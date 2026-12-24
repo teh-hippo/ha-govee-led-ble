@@ -9,6 +9,8 @@ from functools import partial
 
 from bleak.exc import BleakError
 
+from ..models.lamp_presets import LampPreset, PresetEdit
+from ..models.product import Product, Resolved
 from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
@@ -18,7 +20,6 @@ from ..models.vocab import (
     Evidence,
     InlineVideoState,
     LowBlueLightSpec,
-    Model,
     PartDialect,
     Read,
     Register,
@@ -74,10 +75,10 @@ _CALIBRATION_COMPLETION_TIMEOUT = 30.0
 class CompiledSubmission:
     """Bind precompiled content to its model and distinguish skipped from unconfirmed writes."""
 
-    model: Model
+    model: Resolved
     attempted: bool = False
 
-    def check(self, current: Model) -> None:
+    def check(self, current: Resolved) -> None:
         if self.model != current:
             raise ValueError("effect identity changed; retry")
 
@@ -86,7 +87,7 @@ class Commands:
     """One operation at a time per device. The first request starts at once; queued requests for the
     same control are skipped when a newer one arrives before their turn, so the latest wins."""
 
-    def __init__(self, model: Model, link: Link, identity: Identity, state: DeviceState, bulk: BulkAssembly) -> None:
+    def __init__(self, model: Product, link: Link, identity: Identity, state: DeviceState, bulk: BulkAssembly) -> None:
         self.model, self.link, self.identity, self.state = model, link, identity, state
         self._exchange = Exchange(link, identity, bulk)
         self._lock = asyncio.Lock()
@@ -96,11 +97,12 @@ class Commands:
         self._recovery: asyncio.Task[None] | None = None
         self._next_state_poll = self._next_segment_poll = 0.0
         self._full_refresh_requested = False
+        self._power_refresh_requested = False
         # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
         self.owner: object = None
         self.saved: intents.Saved = intents.unsaved
 
-    def observe(self, event: Ack | Reply) -> None:
+    def observe(self, event: Ack | Reply) -> bool:
         if isinstance(event, Reply):
             if type(level := event.fields.get("low_blue_light_level")) is int:
                 self._low_blue_level = level
@@ -108,7 +110,7 @@ class Commands:
                 "mode"
             ) == ("video", observed.source):
                 self._inline_video_identity = self.identity.video_observation_key()
-        self._exchange.observe(event)
+        return self._exchange.observe(event)
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply."""
@@ -163,7 +165,7 @@ class Commands:
             return await self._submit_inline_video(intent, owner, when, still_current, submission)
         mode, m = self.state.value("mode"), self.identity.current
         intent = intents.complete(intent, self.state.reported, self.saved, model=m)
-        steps = [] if (deferred := policy.build_under_lock(self.model, intent)) else self._built(m, intent)
+        steps = [] if (deferred := policy.build_under_lock(m, intent)) else self._built(m, intent)
         values = operations.expected_state(m, intent, steps)
         key = operations.control(m, intent)
         token = self._latest[key] = self.state.next_generation()
@@ -178,8 +180,7 @@ class Commands:
                         self.link.trace.stage("session")
                         async with self._session() as new:
                             attempts = self._exchange.mutation_attempts
-                            if new:  # the lamp may have changed while disconnected: read who it is, then build again
-                                await self._read_identity()
+                            await self._command_identity(new, intent)
                             await self._check_scene_layout(m, intent)
                             if still_current is not None and not still_current():
                                 return self._skip(generations)
@@ -249,7 +250,7 @@ class Commands:
 
     def _request(
         self,
-        m: Model,
+        m: Resolved,
         values: Mapping[FieldKey, object],
         token: int,
         *,
@@ -271,7 +272,7 @@ class Commands:
         self._built(m, intents.complete(intent, self.state.reported, self.saved, model=m))
 
     def _inline_steps(
-        self, m: Model, intent: intents.VideoIntent
+        self, m: Resolved, intent: intents.VideoIntent
     ) -> tuple[list[operations.Operation], dict[FieldKey, object]]:
         steps = [
             item
@@ -328,7 +329,7 @@ class Commands:
         return all(fresh.get(key) == value for key, value in values.items())
 
     def _video_target(
-        self, m: Model, intent: intents.VideoIntent, observed: InlineVideoState | intents.PictureSettings | None
+        self, m: Resolved, intent: intents.VideoIntent, observed: InlineVideoState | intents.PictureSettings | None
     ) -> tuple[list[bytes], dict[FieldKey, object]]:
         if m.video is not None and m.video.inline_zones:
             if isinstance(observed, intents.PictureSettings):
@@ -346,14 +347,14 @@ class Commands:
         }
 
     def _rebuild_inline_steps(
-        self, m: Model, steps: list[operations.Operation], values: Mapping[FieldKey, object]
+        self, m: Resolved, steps: list[operations.Operation], values: Mapping[FieldKey, object]
     ) -> list[operations.Operation]:
         rebuilt = self._build_steps(m, (op.intent for op in steps))
         if values != {key: value for op in rebuilt for key, value in operations.requested_fields(m, op.intent).items()}:
             raise ValueError("video setting identity changed while connecting; retry")
         return rebuilt
 
-    async def _inline_model(self, submission: CompiledSubmission | None) -> Model:
+    async def _inline_model(self, submission: CompiledSubmission | None) -> Resolved:
         await self._read_identity()
         if self.identity.missing:
             raise ValueError("inline video identity is incomplete")
@@ -429,8 +430,8 @@ class Commands:
             self._forget(key, token)
 
     def _ready_model(
-        self, m: Model, intent: Intent, deferred: bool, submission: CompiledSubmission | None
-    ) -> tuple[Model, bool]:
+        self, m: Resolved, intent: Intent, deferred: bool, submission: CompiledSubmission | None
+    ) -> tuple[Resolved, bool]:
         if (
             (self.model.identity.require_named_protocol_id or self.model.identity.queries_protocol)
             and not isinstance(intent, Query)
@@ -438,13 +439,17 @@ class Commands:
         ):
             raise ValueError(f"incomplete command identity: {', '.join(missing)}")
         current = self.identity.current
+        if isinstance(
+            intent, intents.SegmentColour | intents.SegmentColourTemp | intents.SegmentBrightness | intents.PutBack
+        ) and self._no_complete_sections(current):
+            raise ValueError("installed lights do not form a complete section")
         if submission is not None:
             submission.check(current)
         return current, deferred or current != m
 
     def _ready_steps(
         self,
-        m: Model,
+        m: Resolved,
         intent: Intent,
         steps: list[operations.Operation],
         new: bool,
@@ -468,10 +473,10 @@ class Commands:
             steps = self._build_steps(m, [op.intent for op in steps])
         return intent, steps
 
-    def _built(self, m: Model, intent: Intent) -> list[operations.Operation]:
+    def _built(self, m: Resolved, intent: Intent) -> list[operations.Operation]:
         return self._build_steps(m, intents.steps(m, intent))
 
-    def _build_steps(self, m: Model, every: Iterable[Intent]) -> list[operations.Operation]:
+    def _build_steps(self, m: Resolved, every: Iterable[Intent]) -> list[operations.Operation]:
         built: list[operations.Operation] = []
         for requested in every:
             step = requested
@@ -480,7 +485,7 @@ class Commands:
             ):
                 step = replace(step, retained=retained)
             if isinstance(step, projector.SourceEdit):
-                if Read.PROJECTOR_APPEARANCE not in m.reads:
+                if not m.edits_projection:
                     raise ValueError("independent edits require projector readback")
                 built.append(operations.Operation(step))
             elif isinstance(step, intents.SetRegister) and step.register is Register.LOCAL_SOUND_PLAYBACK:
@@ -497,6 +502,36 @@ class Commands:
                 built.append(operations.Operation.from_frames(m, step, intents.frames(m, step, defer_edges=True)))
         return built
 
+    async def _preset_inventory(self) -> tuple[LampPreset, ...]:
+        fresh = await self.read([Query(Read.LAMP_PRESETS)], once=True)
+        records = fresh.get(Read.LAMP_PRESETS.value)
+        if not isinstance(records, tuple):
+            raise UnansweredError("No complete lamp preset inventory")
+        return records
+
+    async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
+        """Read the current order under the command lock, never from restored state."""
+        if not self.identity.current.device_presets:
+            raise ValueError("The lamp does not expose presets")
+        async with self._lock, self._session() as new:
+            if new:
+                await self._read_identity()
+            presets = self.identity.current.device_presets
+            if not presets or self.identity.missing:
+                raise ValueError("Lamp preset inventory unavailable")
+            records = await self._preset_inventory()
+            if edit is not None:
+                model = self.identity.current
+                expected, frames = edit.prepare(presets, records, model.commands.kelvin, model.segments, model.scenes)
+                if frames:
+                    events = await self._exchange.send(guard(model.schema, frames), model.pacing.reply, ack_each=True)
+                    if not isinstance(events[-1], Ack) or not events[-1].ok:
+                        raise UnansweredError("Lamp preset change not acknowledged")
+                    records = await self._preset_inventory()
+                    if [item.description for item in records] != [item.description for item in expected]:
+                        raise UnansweredError("Lamp preset order not confirmed")
+            return [item.description for item in records]
+
     async def refresh(self, *, give_way: bool = True) -> None:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
         update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
@@ -511,7 +546,11 @@ class Commands:
                     return
             elif not self.identity.missing:
                 try:
-                    due = self._full_refresh_requested or await self._rereads(poll=give_way)
+                    due = (
+                        self._full_refresh_requested
+                        or self._power_refresh_requested
+                        or await self._rereads(poll=give_way)
+                    )
                 except _PollYieldError:
                     self._record_yield()
                     return
@@ -537,7 +576,23 @@ class Commands:
         self.link.trace.stage("state_recovery")
         if self.identity.missing:
             return
+        power_only = self._power_refresh_requested and not (bulk_read or self._full_refresh_requested)
+        self._power_refresh_requested = False
         self._full_refresh_requested = False
+        m = self.identity.current
+        refresh = m.product.connection.power_refresh
+        if power_only and refresh != "full":
+            if refresh == "mode_on" and self.state.field("power").observed is not True:
+                return
+            queries = [Query(Read.COLOUR_MODE, standalone=True)]
+            if refresh == "mode_brightness_pages":
+                queries.append(Query(Read.BRIGHTNESS))
+                queries.extend(self._queries(m, Read.SEGMENTS))
+            elif refresh == "mode_and_pages":
+                pages = operations.segment_pages(m, range(1, m.segments + 1))
+                queries.extend(Query(Read.SEGMENTS, page, standalone=True) for page in pages)
+            await self.read(queries, poll=poll)
+            return
         if self.identity.current.scene_groups_enabled:
             await self._read_scene_layout(poll=poll)
         if self.identity.current.status.part_dialect is PartDialect.INDEXED_PALETTE:
@@ -557,7 +612,9 @@ class Commands:
         self._next_state_poll = now + m.pacing.state_poll
         self._next_segment_poll = now + m.pacing.segment_poll
 
-    async def _recover_settings(self, m: Model, done: set[Read], fresh: dict[FieldKey, object], *, poll: bool) -> None:
+    async def _recover_settings(
+        self, m: Resolved, done: set[Read], fresh: dict[FieldKey, object], *, poll: bool
+    ) -> None:
         """Settings change only by command: read them on a new link, and after power changed outside the integration."""
         combined = any(intents.combined_query(m, read) for read in done)
         mode = fresh.get("mode")
@@ -584,6 +641,18 @@ class Commands:
                 item = self.state.field(read.value)
                 item.observed, item.stale = None, True
 
+    async def _command_identity(self, new: bool, intent: Intent) -> None:
+        if new:
+            await self._read_identity()
+        if (
+            Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect
+            and self.identity.physical_ic_count is None
+            and (policy.build_under_lock(self.identity.current, intent) or isinstance(intent, intents.Uploaded))
+        ):
+            await self.read([Query(Read.BULK_STATUS)], identity=True)
+            if self.identity.physical_ic_count is None:
+                raise UnansweredError("installed light count is unavailable")
+
     async def _read_identity(self) -> None:
         """The connect reads that say who the lamp is, in their order."""
         self.link.trace.stage("identity")
@@ -593,8 +662,10 @@ class Commands:
         identity.queried_protocol_id = None
         complete = False
         try:
-            if self.identity.model.status.bulk_connect:
-                await self.read([Query(Read.BULK_STATUS)], identity=True)
+            if self.identity.model.connection.bulk_connect:
+                fresh = await self.read([Query(Read.BULK_STATUS)], identity=True)
+                if Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect and Read.PHYSICAL_IC_COUNT not in fresh:
+                    identity.physical_ic_count = None
             for step in self.model.identity.reads:
                 if step.read is Read.PROTOCOL_ID and not identity.needs_protocol_query:
                     continue
@@ -651,7 +722,7 @@ class Commands:
             return False
         return True
 
-    async def _check_scene_layout(self, planned: Model, intent: Intent) -> None:
+    async def _check_scene_layout(self, planned: Resolved, intent: Intent) -> None:
         if not policy.uses_scene_groups(intent):
             return
         if not self.identity.current.scene_groups_enabled:
@@ -662,8 +733,11 @@ class Commands:
             raise ValueError("scene group layout changed; compile again")
 
     def power_changed_outside(self) -> None:
-        """As after a poll that saw power change: everything is read at the next poll, where the model says so."""
-        self._full_refresh_requested = Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on
+        """Schedule the model's external power recovery at the next poll."""
+        m = self.identity.current
+        self._power_refresh_requested = Reread.POWER_CHANGED_OUTSIDE in m.status.reread_on and (
+            m.product.connection.power_refresh != "mode_on" or self.state.field("power").observed is True
+        )
 
     def _due(self) -> list[Query]:
         """What the model polls whose clock has come round: power on every poll by default; brightness and mode, then
@@ -679,9 +753,16 @@ class Commands:
             due.add(Clock.SEGMENTS)
         return [query for step in m.status.polled if step.clock in due for query in self._queries(m, step.read)]
 
-    @staticmethod
-    def _queries(m: Model, read: Read) -> list[Query]:
+    def _no_complete_sections(self, m: Resolved) -> bool:
+        if (minimum := m.status.minimum_page_lights) is None:
+            return False
+        reported = self.state.field(Read.PHYSICAL_IC_COUNT.value).observed
+        return isinstance(reported, int) and reported < minimum
+
+    def _queries(self, m: Resolved, read: Read) -> list[Query]:
         if read is Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
+            if self._no_complete_sections(m):
+                return []
             return [Query(Read.SEGMENTS, group) for group in operations.segment_pages(m, range(1, m.segments + 1))]
         return [Query(read)]
 
@@ -695,9 +776,11 @@ class Commands:
         except _PollYieldError:
             self._next_state_poll, self._next_segment_poll = deadlines
             if self._power_changed(before, self.state.field("power").observed):
-                self._full_refresh_requested = True
+                self.power_changed_outside()
             raise
-        return self._power_changed(before, fresh.get("power"))
+        if self._power_changed(before, fresh.get("power")):
+            self.power_changed_outside()
+        return self._power_refresh_requested
 
     def _power_changed(self, before: object, after: object) -> bool:
         """Whether fresh replies show power changed outside the integration, where the model reads everything again."""
@@ -742,7 +825,7 @@ class Commands:
 
     async def _execute(
         self,
-        m: Model,
+        m: Resolved,
         intent: Intent,
         steps: list[operations.Operation],
         generations: dict[FieldKey, int],
@@ -782,7 +865,7 @@ class Commands:
         return confirmed
 
     async def _execute_layout_step(
-        self, m: Model, op: operations.Operation, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+        self, m: Resolved, op: operations.Operation, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> bool:
         changes_layout = m.scene_groups_enabled and policy.changes_scene_layout(op.intent)
         if changes_layout:
@@ -797,7 +880,7 @@ class Commands:
             await self._read_scene_layout()
         return confirmed
 
-    async def _edit_projector(self, m: Model, intent: projector.SourceEdit) -> None:
+    async def _edit_projector(self, m: Resolved, intent: projector.SourceEdit) -> None:
         queries = [Query(Read.POWER), Query(Read.COLOUR_MODE), Query(Read.PROJECTOR_APPEARANCE)]
         fresh = await self.read(queries, once=True)
         current = fresh.get(Read.PROJECTOR_APPEARANCE.value)
@@ -811,7 +894,7 @@ class Commands:
         if not required.items() <= observed.items() or observed.get(Read.PROJECTOR_APPEARANCE.value) != changed:
             raise UnansweredError("the projector did not confirm the source edit")
 
-    async def _initialise_projector(self, m: Model, op: operations.Operation) -> None:
+    async def _initialise_projector(self, m: Resolved, op: operations.Operation) -> None:
         self.state.invalidate_appearance()
         await self._send_step(m, op, ack_each=True)
         fresh = await self.read([Query(Read.POWER), Query(Read.BRIGHTNESS), Query(Read.COLOUR_MODE)], once=True)
@@ -823,7 +906,7 @@ class Commands:
 
     async def _execute_step(
         self,
-        m: Model,
+        m: Resolved,
         op: operations.Operation,
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
@@ -903,7 +986,7 @@ class Commands:
 
     async def _install_strings(
         self,
-        model: Model,
+        model: Resolved,
         intent: intents.RefreshInstallation | intents.SetRegister,
         frames: list[bytes],
         generations: dict[FieldKey, int],
@@ -933,7 +1016,7 @@ class Commands:
         await self._refresh_configured_segments(True)
         return True
 
-    async def _calibrate_white_balance(self, model: Model, frames: list[bytes]) -> None:
+    async def _calibrate_white_balance(self, model: Resolved, frames: list[bytes]) -> None:
         key = status.CALIBRATION_COMPLETE
         self.link.trace.stage("calibration_completion")
         async with self._exchange.waiting(key, model.pacing.reply) as completed:
@@ -949,8 +1032,10 @@ class Commands:
             except (BleakError, TimeoutError) as err:
                 raise CalibrationUncertainError("white balance calibration completion is unknown") from err
 
-    def _start_evidence(self, m: Model, intent: Intent, generations: Mapping[FieldKey, int]) -> None:
+    def _start_evidence(self, m: Resolved, intent: Intent, generations: Mapping[FieldKey, int]) -> None:
         self.state.start_evidence(generations)
+        if isinstance(intent, intents.Brightness) and intents.evidence(m, intent) == ACK:
+            self.state.acknowledged_brightness = intent.percent
         if (
             isinstance(intent, intents.MusicIntent)
             and m.status.inline_music is InlineMusic.DEVICE_STYLE
@@ -963,7 +1048,7 @@ class Commands:
             )
 
     def _indexed_switch(
-        self, m: Model, intent: Intent, generations: Mapping[FieldKey, int], values: Mapping[FieldKey, object]
+        self, m: Resolved, intent: Intent, generations: Mapping[FieldKey, int], values: Mapping[FieldKey, object]
     ) -> None:
         """Apply the ACK in wire order, before a following report can supersede it."""
 
@@ -992,7 +1077,7 @@ class Commands:
         await self.read(self._queries(self.identity.current, Read.SEGMENTS), once=True)
 
     async def _prepare_step(
-        self, m: Model, intent: Intent, frames: list[bytes], values: Mapping[FieldKey, object]
+        self, m: Resolved, intent: Intent, frames: list[bytes], values: Mapping[FieldKey, object]
     ) -> tuple[list[bytes], Mapping[FieldKey, object]]:
         if isinstance(intent, intents.SetRegister) and intent.register in {
             Register.LOCAL_SOUND,
@@ -1015,8 +1100,10 @@ class Commands:
             return intents.frames(m, replace(intent, track=selected)), playback
         if isinstance(intent, intents.EdgeBrightness) and not frames:
             (query,) = intents.frames(m, Query(Read.RELATIVE_BRIGHTNESS))
-            _, retained = await self._read_retained_edges(m, query)
-            return intent.frames(m, retained), {**values, "retained_edge_pair": retained}
+            reply, retained = await self._read_retained_edges(m, query)
+            count = reply.fields["edge_count"]
+            assert isinstance(count, int)
+            return intent.frames(m, retained, count), {**values, "retained_edge_pair": retained, "edge_count": count}
         if isinstance(intent, intents.SetLowBlueLight) and intent.level is None:
             spec = m.control_spec(Control.LOW_BLUE_LIGHT)
             assert isinstance(spec, LowBlueLightSpec)
@@ -1038,7 +1125,7 @@ class Commands:
 
     async def _send_step(
         self,
-        m: Model,
+        m: Resolved,
         op: operations.Operation,
         *,
         ack_each: bool,
@@ -1070,6 +1157,7 @@ class Commands:
                 on_ack, before_write = before_write, None
             enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
             dreamview_ack = policy.requires_dreamview_ack(m, intent)
+            guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
             events = await self._exchange.send(
                 frames,
                 m.pacing.reply,
@@ -1078,7 +1166,10 @@ class Commands:
                 on_ack=on_ack,
                 before_write=before_write,
                 upload_reply=op.upload_reply,
+                geometry=m.geometry if guard_layout else None,
             )
+            if guard_layout and self.identity.current.geometry != m.geometry:
+                raise UnansweredError("installed geometry changed before confirmation")
             if dreamview_ack and not all(isinstance(event, Ack) for event in events):
                 raise UnansweredError("DreamView setting was not acknowledged")
             return events
@@ -1092,7 +1183,11 @@ class Commands:
                     await self.read([query for read in reads for query in self._queries(m, read)], once=True)
 
     async def _confirm(
-        self, m: Model, evidence: Evidence | None, generations: dict[FieldKey, int], values: Mapping[FieldKey, object]
+        self,
+        m: Resolved,
+        evidence: Evidence | None,
+        generations: dict[FieldKey, int],
+        values: Mapping[FieldKey, object],
     ) -> bool:
         """Read what confirms a write. A mismatch earns one re-read, never acceptance; without a matching fresh reply
         the value stays requested."""
@@ -1104,6 +1199,8 @@ class Commands:
         try:
             for _attempt in range(_CONFIRMATION_ATTEMPTS):
                 fresh = await self.read(queries)
+                if not fresh and all(query.read in m.asked_once for query in queries):
+                    break
                 replied = replied or not fresh.keys().isdisjoint(values)
                 if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
                     self.state.confirm(generations)
@@ -1116,11 +1213,8 @@ class Commands:
             )
         return False
 
-    def _yield_poll(self, unanswered: Read | None = None) -> None:
+    def _yield_poll(self) -> None:
         if self._latest and self.link.connected:
-            if unanswered is Read.POWER and Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on:
-                # A late reply may change observed power after this poll has stopped checking it.
-                self._full_refresh_requested = True
             raise _PollYieldError
 
     async def read(
@@ -1157,21 +1251,20 @@ class Commands:
                 if query.read is Read.PROTOCOL_ID and self.identity.protocol_advertised:
                     break
                 if poll:
-                    before_write = partial(self._yield_poll, query.read)
-                    before_write()
+                    self._yield_poll()
                 await self._exchange.missed_read(query.read)
             if isinstance(event, Reply):
                 fresh.update(event.fields)
         return fresh
 
     async def _read_retained_edges(
-        self, m: Model, query: bytes, *, before_write: Callable[[], None] | None = None
+        self, m: Resolved, query: bytes, *, before_write: Callable[[], None] | None = None
     ) -> tuple[Reply, bytes]:
         (reply,) = await self._exchange.send([query], m.pacing.read, before_write=before_write)
         if isinstance(reply, Reply) and isinstance(pair := reply.fields.get("retained_edge_pair"), bytes):
             return reply, pair
         raise UnansweredError("relative brightness needs a fresh complete edge reply")
 
-    async def _cancel_light_count(self, m: Model) -> None:
+    async def _cancel_light_count(self, m: Resolved) -> None:
         with suppress(BleakError, TimeoutError, RejectedError, UnansweredError):
             await self._exchange.send([intents.cancel_light_count(m)], m.pacing.reply)

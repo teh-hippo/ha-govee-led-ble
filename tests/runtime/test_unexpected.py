@@ -3,8 +3,10 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.runtime.unexpected import Unexpected, UnexpectedMessages, explain, kind
-from tests.fake_lamp import frame
-from tests.lamps import HRGBIC as MODEL
+from tests.frames import frame
+from tests.lamps import HRGBIC
+
+MODEL = HRGBIC.resolve()
 
 
 @pytest.mark.parametrize(

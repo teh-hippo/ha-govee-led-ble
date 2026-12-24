@@ -3,12 +3,12 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from tests.fake_lamp import ADDRESS
+from tests import ADDRESS
 
 
 @pytest.fixture
 async def listening_device(hass, lamp):
-    device = Device(hass, ADDRESS, lamp.speaks.model)
+    device = Device(hass, ADDRESS, lamp.speaks.model.product)
     try:
         async with device.link.session():
             yield device, lamp.clients[-1].notify

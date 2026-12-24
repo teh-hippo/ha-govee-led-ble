@@ -61,6 +61,7 @@ from custom_components.ha_govee_led_ble.protocol.writers import paired_colour
 from custom_components.ha_govee_led_ble.protocol.writers import parts as part_writers
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.studio.projection import templates
+from tests.models import supports_static_restore
 
 _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_RGB,
@@ -70,11 +71,6 @@ _SEGMENT_CAPABILITIES = {
 _INTEGRATION = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble"
 _STRINGS = _INTEGRATION / "strings.json"
 _TRANSLATIONS = _INTEGRATION / "translations/en.json"
-
-
-def supports_static_restore(model: Model) -> bool:
-    colour_read = Read.SEGMENTS in model.reads or model.status.mode_colour or model.status.mode_pair_colour
-    return colour_read and bool(model.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP})
 
 
 def _validated_outcomes(model: Model) -> tuple[Model, ...]:

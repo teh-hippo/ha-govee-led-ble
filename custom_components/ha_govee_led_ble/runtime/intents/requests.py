@@ -5,11 +5,11 @@ from dataclasses import dataclass, field, fields
 from typing import Any, Literal
 
 from ...models.geometry import SceneGroupLayout
+from ...models.product import Resolved
 from ...models.vocab import (
     BlankScreenPolicy,
     EffectKind,
     LayeredReply,
-    Model,
     PictureStyle,
     Read,
     Register,
@@ -105,6 +105,7 @@ class SwapParts:
 class Query:
     read: Read
     group: int = 0  # segment page, 1-based
+    standalone: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -190,11 +191,11 @@ class WhiteBalance:
 class EdgeBrightness:
     levels: tuple[int, ...]  # in the model's edge order
 
-    def frames(self, m: Model, retained: bytes | None = None) -> list[bytes]:
+    def frames(self, m: Resolved, retained: bytes | None = None, count: int | None = None) -> list[bytes]:
         """A shared register is valid to plan, but cannot be encoded until its pair is read."""
         _require(m, VideoSetting.RELATIVE_BRIGHTNESS)
         assert m.video is not None
-        if m.video.inline_zones and not m.video.independent_zone_register:
+        if m.video.inline_zones:
             raise ValueError("inline video brightness requires a fresh mode reply")
         if len(self.levels) != len(m.video.brightness_zones):
             raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.brightness_zones)}")
@@ -202,6 +203,8 @@ class EdgeBrightness:
             raise ValueError("relative brightness needs one percentage per edge")
         if m.edge_evidence is Read.RELATIVE_BRIGHTNESS and retained is None:
             return []
+        if retained and count == len(self.levels) + len(retained):
+            return guard(m.schema, [video_settings.relative_brightness((*self.levels, *retained))], m.transfers)
         return guard(m.schema, [video_settings.relative_brightness(self.levels, retained or b"")], m.transfers)
 
 
@@ -460,6 +463,6 @@ type Intent = (
 type Saved = Callable[[Intent], Intent | None]
 
 
-def _require(m: Model, setting: VideoSetting) -> None:
+def _require(m: Resolved, setting: VideoSetting) -> None:
     if setting not in m.video_settings:
         raise ValueError(f"{m.sku} with this firmware does not support video {setting}")

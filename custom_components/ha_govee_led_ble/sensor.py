@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import CONTROL_SPECS, Control, Read, SensorSpec, any_identity
+from .models.vocab import CONTROL_SPECS, Control, Read, SensorSpec
 from .runtime.status import CAMERA_UNKNOWN
 
 PARALLEL_UPDATES = 0
@@ -18,7 +18,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = any_identity(coordinator.model).controls  # every identity's entities
+    shown = coordinator.model.controls  # every identity's entities
     async_add_entities(
         GoveeDiagnosticSensor(coordinator, control, spec)
         for control in Control

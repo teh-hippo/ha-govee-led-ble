@@ -209,8 +209,7 @@ types:
           cases:
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
-            'read_mode::rhythm_flag_music': single_byte_music
-            'read_mode::music': single_byte_music
+            'read_mode::rhythm_flag_music': standard_status::floor_music_reply
             'read_mode::big_endian_static': static_mode
             'read_mode::static': static_mode
             'read_mode::music_indicator': external_music
@@ -226,13 +225,6 @@ types:
     instances:
       kelvin:
         value: 'temperature > 0 ? temperature : 0'
-  single_byte_music:
-    doc: Only the one-byte mode identifies the effect. Reported sensitivity can exceed the write range.
-    seq:
-      - id: mode_id
-        type: u1
-      - id: sensitivity
-        type: u1
   external_music:
     seq:
       - id: external_id
@@ -798,7 +790,6 @@ enums:
     0x04: scene
     0x0a: diy
     0x0f: rhythm_flag_music
-    0x13: music
     0x14: big_endian_static
     0x15: static
     0x16: music_indicator

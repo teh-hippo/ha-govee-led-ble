@@ -6,19 +6,14 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
+from custom_components.ha_govee_led_ble.models.capabilities import Capability
+from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    Capability,
-    Model,
-    PartDialect,
-    Read,
-    VideoSetting,
-    outcomes,
-    resolve,
-)
+from custom_components.ha_govee_led_ble.models.status import PartDialect, Read
+from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
-from tests.fake_lamp import frame
+from tests.frames import frame
 
 RED = (255, 0, 0)
 SHIPPED = tuple(MODELS)  # before a test registers its own lamps
@@ -34,10 +29,10 @@ EDGES = ["H605C", "H6097", "H6099", "H6199", "H66A0", "H8604"]
 SOURCE = {("white_kelvin", 3): 4000, ("white_level", 3): 50, ("ripple_speed", 1): 50}
 
 
-def _with(sku: str, *, capability: Capability | None = None, setting: VideoSetting | None = None) -> list[Model]:
+def _with(sku: str, *, capability: Capability | None = None, setting: VideoSetting | None = None) -> list[Resolved]:
     found = [
         model
-        for model in outcomes(MODELS[sku])
+        for model in MODELS[sku].variants
         if (capability is None or capability in model.capabilities)
         and (setting is None or (Capability.VIDEO in model.capabilities and setting in model.video_settings))
     ]
@@ -45,17 +40,17 @@ def _with(sku: str, *, capability: Capability | None = None, setting: VideoSetti
     return found
 
 
-def _h8604(*, hdr: bool = True) -> Model:
-    return resolve(MODELS["H8604"], None, None, (1, 1), wifi_firmware="2.02.11", wifi_hardware=f"2.01.1{2 - hdr}")
+def _h8604() -> Resolved:
+    return MODELS["H8604"].resolve(protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11")
 
 
-def _fields(model: Model, *reply: int | bytes) -> Mapping[FieldKey, object]:
+def _fields(model: Resolved, *reply: int | bytes) -> Mapping[FieldKey, object]:
     event = decode(model, frame(0xAA, *reply))
     assert isinstance(event, Reply)
     return event.fields
 
 
-def _levels(model: Model, value: int) -> list[intents.Intent]:
+def _levels(model: Resolved, value: int) -> list[intents.Intent]:
     baseline: dict[FieldKey, object] = {("colour", 1): RED, ("level", 1): value}
     if model.status.part_dialect is PartDialect.SOURCE:
         baseline |= SOURCE
@@ -66,7 +61,7 @@ def test_section_levels_cover_every_model_that_has_them() -> None:
     assert [
         sku
         for sku in SHIPPED
-        if any(Capability.SEGMENT_BRIGHTNESS in model.capabilities for model in outcomes(MODELS[sku]))
+        if any(Capability.SEGMENT_BRIGHTNESS in model.capabilities for model in MODELS[sku].variants)
     ] == SECTION_LEVELS
 
 
@@ -91,11 +86,15 @@ def test_section_level_goes_back_as_reported(sku: str) -> None:
 @pytest.mark.parametrize("sku", EDGES)
 def test_edge_level_requests_are_limited(sku: str) -> None:
     for model in _with(sku, setting=VideoSetting.RELATIVE_BRIGHTNESS):
-        if Read.RELATIVE_BRIGHTNESS not in model.reads:
-            continue
+        assert model.video is not None
         for value in (0, 101):
-            with pytest.raises(ValueError, match="one percentage per edge"):
-                intents.frames(model, intents.EdgeBrightness((50, 50, 50, value)), defer_edges=True)
+            edges = intents.EdgeBrightness((50, 50, 50, value))
+            if model.video.inline_zones:
+                with pytest.raises(ValueError, match="zone levels must be between"):
+                    intents.check_video(model, intents.VideoIntent("movie", settings=(edges,)))
+            elif Read.RELATIVE_BRIGHTNESS in model.reads:
+                with pytest.raises(ValueError, match="one percentage per edge"):
+                    intents.frames(model, edges, defer_edges=True)
 
 
 @pytest.mark.parametrize("sku", ["H6199", "H8604"])
@@ -105,6 +104,8 @@ def test_a_profile_cannot_ask_for_an_unlit_edge(sku: str) -> None:
     levels = dict.fromkeys(model.video.brightness_zones, 50)
     content = {"kind": "video", "mode": "movie", "relative_brightness": levels}
     compile_content(model, content)
+    with pytest.raises(EffectError, match="unknown zone"):
+        compile_content(model, {**content, "relative_brightness": {**levels, "extra": 50}})
     levels[model.video.brightness_zones[0]] = 0
     with pytest.raises(EffectError, match="must be"):
         compile_content(model, content)
@@ -126,7 +127,7 @@ def test_hdmi_box_light_is_limited_where_it_is_asked_for(box: tuple[bool, int, b
 def test_reported_video_sound_goes_back_where_the_lamp_does_not_offer_it() -> None:
     silent = [
         model
-        for model in outcomes(MODELS["H6199"])
+        for model in MODELS["H6199"].variants
         if Capability.VIDEO in model.capabilities and model.video is not None and not model.video.sound_effects
     ]
     assert silent
@@ -135,6 +136,9 @@ def test_reported_video_sound_goes_back_where_the_lamp_does_not_offer_it() -> No
         resumed = intents.resumed(model, reported["mode"], reported.get)
         assert isinstance(resumed, intents.VideoIntent)
         assert intents.frames(model, resumed) == [frame(0x33, 5, 0, 1, 0, 50, 1, 20, 30)]
+        profile = compile_content(model, {"kind": "video", "mode": "movie", "sound_effects_softness": 37})
+        with pytest.raises(ValueError, match="does not support video sound_effects"):
+            intents.frames(model, profile.intent)
         with pytest.raises(ValueError, match="does not support video sound_effects"):
             intents.frames(model, intents.VideoIntent("movie", sound_effects=True))
 

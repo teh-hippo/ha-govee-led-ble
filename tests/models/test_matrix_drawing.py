@@ -6,10 +6,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
-from custom_components.ha_govee_led_ble.effects.drawing import defaults, encode
-from custom_components.ha_govee_led_ble.models.h70b1 import MODEL as CURTAIN
-from custom_components.ha_govee_led_ble.models.h6020 import MODEL as RASTER
-from custom_components.ha_govee_led_ble.models.h6022 import MODEL as COORDINATES
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.frame import parse_exact, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
     fragment_byte_indexed,
@@ -19,6 +16,17 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.runtime.intents import AuthoredUpload, frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
+
+CURTAIN = MODELS["H70B1"].resolve(protocol="1/1")
+RASTER = MODELS["H6020"].resolve(protocol="1/1")
+COORDINATES = MODELS["H6022"].resolve(protocol="1/1")
+DRAWINGS = {"curtain": CURTAIN, "raster": RASTER, "coordinates": COORDINATES}
+
+
+def _payload(model, content) -> bytes:
+    intent = compile_content(model, content, diy_code=37).intent
+    assert isinstance(intent, AuthoredUpload)
+    return intent.payload
 
 
 @pytest.mark.parametrize(("model", "transport"), [(COORDINATES, 0xA3), (RASTER, 0xA4), (CURTAIN, 0xA3)])
@@ -59,24 +67,24 @@ def test_curtain_animation_uses_single_panel_picture_upload() -> None:
 
 
 def test_curtain_limits_are_checked_before_upload() -> None:
-    content = defaults("curtain")["content"]
+    content = catalogue(CURTAIN)["drawing"]["content"]
     layer = content["layers"][0]
     content["layers"] *= 5
-    encode("curtain", content, CURTAIN.schema)
+    _payload(CURTAIN, content)
     with pytest.raises(EffectError, match="layer count"):
-        encode("curtain", {**content, "layers": [*content["layers"], layer]}, CURTAIN.schema)
+        _payload(CURTAIN, {**content, "layers": [*content["layers"], layer]})
     with pytest.raises(EffectError, match="overlay or animation"):
-        encode("curtain", {**content, "mode": "mixed"}, CURTAIN.schema)
+        _payload(CURTAIN, {**content, "mode": "mixed"})
     layer["pixels"] = [[i % 256, i * 7 % 256, i * 31 % 256] for i in range(520)]
     with pytest.raises(EffectError, match="97"):
-        encode("curtain", content, CURTAIN.schema)
+        _payload(CURTAIN, content)
 
 
 def test_coordinate_colours_are_grouped_by_first_cell() -> None:
-    content = defaults("coordinates")["content"]
+    content = catalogue(COORDINATES)["drawing"]["content"]
     pixels = content["layers"][0]["pixels"]
     pixels[12], pixels[131] = [0, 255, 0], [255, 0, 0]
-    payload = encode("coordinates", content, COORDINATES.schema)
+    payload = _payload(COORDINATES, content)
     assert payload == bytes.fromhex(
         "5a ffffff 64 00 01 1a00 03 0c00 02 02 ff0000 00 83 01 00ff00 0c 32 64 00 00 01 1027 00000000"
     )
@@ -84,17 +92,17 @@ def test_coordinate_colours_are_grouped_by_first_cell() -> None:
 
 
 def test_rotation_is_a_single_overlay_action() -> None:
-    content = defaults("coordinates")["content"]
+    content = catalogue(COORDINATES)["drawing"]["content"]
     content["layers"][0]["action"] = 9
-    payload = encode("coordinates", content, COORDINATES.schema)
+    payload = _payload(COORDINATES, content)
     assert parse_exact(schema_root(COORDINATES.schema).MatrixScene, payload).layers.layers[0].body.action == 9
     content["layers"] *= 2
     with pytest.raises(EffectError, match="rotation"):
-        encode("coordinates", content, COORDINATES.schema)
+        _payload(COORDINATES, content)
 
 
 def test_coordinate_default_upload() -> None:
-    payload = encode("coordinates", defaults("coordinates")["content"], COORDINATES.schema)
+    payload = _payload(COORDINATES, catalogue(COORDINATES)["drawing"]["content"])
     assert fragment_byte_indexed(0x58, payload) == [
         bytes.fromhex("a3000102585affffff6400011400030600010129"),
         bytes.fromhex("a3ffff00000032640000011027000000000000c3"),
@@ -113,16 +121,16 @@ def test_coordinate_upload_limit_excludes_activation() -> None:
 
 
 def test_coordinate_priority_depends_on_playback() -> None:
-    content = defaults("coordinates")["content"]
+    content = catalogue(COORDINATES)["drawing"]["content"]
     layer = content["layers"][0]
     content["layers"] = [layer, {**layer, "duration": 30000, "speed": 1}]
     schema = schema_root(COORDINATES.schema).MatrixScene
-    overlay = parse_exact(schema, encode("coordinates", content, COORDINATES.schema)).layers
+    overlay = parse_exact(schema, _payload(COORDINATES, content)).layers
     assert [item.body.priority for item in overlay.layers] == [1, 2]
     content["mode"] = "mixed"
     layer["priority"] = 3
     content["layers"][1]["role"] = "frame"
-    mixed = parse_exact(schema, encode("coordinates", content, COORDINATES.schema)).layers
+    mixed = parse_exact(schema, _payload(COORDINATES, content)).layers
     assert mixed.show_type == 255
     assert [(item.body.show_type, item.body.priority, item.body.duration) for item in mixed.layers] == [
         (0, 3, 10000),
@@ -131,7 +139,7 @@ def test_coordinate_priority_depends_on_playback() -> None:
 
 
 def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
-    content = defaults("raster")["content"]
+    content = catalogue(RASTER)["drawing"]["content"]
     layer = content["layers"][0]
     content["mode"] = "mixed"
     content["layers"] = [
@@ -140,7 +148,7 @@ def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
         {**layer, "role": "background", "target": "lamp"},
         {**layer, "role": "frame", "speed": 0, "duration": 100},
     ]
-    payload = encode("raster", content, RASTER.schema)
+    payload = _payload(RASTER, content)
     ((_, envelope),) = word_indexed_uploads(fragment_word_indexed(0x58, payload))
     upload = parse_exact(schema_root(RASTER.schema).WordIndexedUploadBody, envelope)
     assert upload.drawing.len_effect == len(payload) - 2
@@ -180,10 +188,11 @@ def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
     ],
 )
 def test_invalid_layer_is_not_encoded(format, change) -> None:
-    content = defaults(format)["content"]
+    model = DRAWINGS[format]
+    content = catalogue(model)["drawing"]["content"]
     content["layers"][0].update(change)
     with pytest.raises(EffectError):
-        encode(format, content, RASTER.schema if format == "raster" else COORDINATES.schema)
+        _payload(model, content)
 
 
 @pytest.mark.parametrize(
@@ -191,12 +200,12 @@ def test_invalid_layer_is_not_encoded(format, change) -> None:
     [("raster", "background", 5), ("raster", "frame", 10), ("raster", "foreground", 5), ("coordinates", "frame", 3)],
 )
 def test_mixed_bank_limits(format, role, count) -> None:
-    content = defaults(format)["content"]
+    model = DRAWINGS[format]
+    content = catalogue(model)["drawing"]["content"]
     content["mode"] = "mixed"
     content["layers"][0]["role"] = role
     content["layers"] *= count
-    schema = RASTER.schema if format == "raster" else COORDINATES.schema
-    encode(format, content, schema)
+    _payload(model, content)
     content["layers"].append(content["layers"][0])
     with pytest.raises(EffectError):
-        encode(format, content, schema)
+        _payload(model, content)

@@ -379,10 +379,10 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::legacy_static': whole_static_reply
-            'standard_status::colour_mode::early_static': whole_static_reply
-            'standard_status::colour_mode::whole_static': whole_static_reply
-            'standard_status::colour_mode::static': whole_static_reply
+            'standard_status::colour_mode::legacy_static': standard_status::signed_kelvin_reply
+            'standard_status::colour_mode::early_static': standard_status::signed_kelvin_reply
+            'standard_status::colour_mode::whole_static': standard_status::signed_kelvin_reply
+            'standard_status::colour_mode::static': standard_status::signed_kelvin_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::single_music': music_reply
@@ -390,22 +390,7 @@ types:
             'standard_status::colour_mode::styled_music': music_reply
             'standard_status::colour_mode::masked_music': music_reply
             'standard_status::colour_mode::music': music_reply
-            'standard_status::colour_mode::big_endian_static': static_indicator
-  static_indicator:
-    doc: Selects static mode without supplying a colour.
-    seq:
-      - id: unknown_tail
-        size-eos: true
-  whole_static_reply:
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: s2be
-      - id: companion
-        type: shared_values::rgb
-      - id: unknown_tail
-        size-eos: true
+            'standard_status::colour_mode::big_endian_static': standard_status::static_indicator
   scene_reply:
     seq:
       - id: scene_id
@@ -485,11 +470,13 @@ types:
             'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: value
-        doc: As the model's brightness reply carries it.
+      - id: raw
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      value:
+        value: 'raw == 0 ? 1 : raw'
   detail_reply:
     seq:
       - id: kind

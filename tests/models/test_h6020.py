@@ -5,8 +5,8 @@ from dataclasses import replace
 import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
 
-from custom_components.ha_govee_led_ble.models.h6020 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register, resolve
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, bulk_frames
 
+MODEL = MODELS["H6020"]
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
 
 
@@ -28,7 +29,8 @@ def _frame(text: str) -> bytes:
 async def test_combined_connection_then_standalone_poll_and_section_confirmation(hass, lamp, code: int) -> None:
     lamp.power, lamp.brightness = True, 37
     lamp.segments[5] = (54, (1, 2, 3))
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=replace(MODEL.pacing, state_poll=0, segment_poll=0)))
+    pacing = replace(MODEL.pacing, state_poll=0, segment_poll=0)
+    device = Device(hass, ADDRESS, replace(MODEL, connection=replace(MODEL.connection, pacing=pacing)))
     device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
     device.link.hold = True
     await device.refresh()
@@ -50,7 +52,7 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
 
 @pytest.mark.parametrize(("records", "power"), [("01 01 00 42 03 20 00 00", True), ("42 03 80 00 00 01 01 01", False)])
 def test_packed_light_or_base_overrides_master_without_inventing_touch(records: str, power: bool) -> None:
-    model = resolve(MODEL, None, None, (1, 3))
+    model = MODEL.resolve(protocol="1/3")
     payload = bytes.fromhex(
         "07 11 10 00 01 02 03 04 05 06 07 01 00 0c 03 05 01 00 00"
         " 07 0d 11 01 02 03 04 05 06 01 02 03 04 05 06"
@@ -69,9 +71,9 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
     assert reply.fields == {"power": power, "brightness": 37, "mode": ("scene", 259)}
 
 
-@pytest.mark.parametrize("identity", [None, (1, 1), (1, 2)])
-def test_no_touch_key_without_protocol_three(identity: tuple[int, int] | None) -> None:
-    model = resolve(MODEL, None, None, identity)
+@pytest.mark.parametrize("identity", [None, "1/1", "1/2"])
+def test_no_touch_key_without_protocol_three(identity: str | None) -> None:
+    model = MODEL.resolve(protocol=identity)
     assert model.controls == {Control.GRADUAL}
     assert Read.TOUCH_KEY not in model.setting_reads
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
@@ -82,7 +84,7 @@ def test_no_touch_key_without_protocol_three(identity: tuple[int, int] | None) -
 
 @pytest.mark.parametrize(("value", "flags"), [(0, "7f"), (1, "80")])
 def test_touch_key_confirmation(value: int, flags: str) -> None:
-    model = resolve(MODEL, None, None, (1, 3))
+    model = MODEL.resolve(protocol="1/3")
     assert Read.TOUCH_KEY in model.setting_reads
     assert intents.frames(model, intents.Query(Read.COLOUR_MODE)) == [_frame("aa 05 01")]
     write = intents.SetRegister(Register.TOUCH_KEY, value)
@@ -127,14 +129,14 @@ async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, l
     ],
 )
 def test_mode_indicator_does_not_invent_a_colour_or_music_code(body, mode) -> None:
-    for pair in MODEL.identity.protocol_ids:
-        model = resolve(MODEL, "1.00.25", "3.01.00", pair)
+    for protocol in ("1/1", "1/2", "1/3"):
+        model = MODEL.resolve(firmware="1.00.25", hardware="3.01.00", protocol=protocol)
         reply = decode(model, _frame(f"aa 05 {body}"))
         assert isinstance(reply, Reply) and reply.fields == {"mode": mode}
 
 
 def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
-    model = resolve(MODEL, None, None, (1, 3))
+    model = MODEL.resolve(protocol="1/3")
     reply = decode(model, _frame("ac 00 0100 09 0300 3604 ffffff80 4101 01"))
     assert isinstance(reply, Reply)
     assert reply.fields == {}
@@ -144,7 +146,7 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
 
 
 def test_combined_read_replaces_only_a_complete_section_palette() -> None:
-    model = resolve(MODEL, None, None, (1, 3))
+    model = MODEL.resolve(protocol="1/3")
     state = DeviceState(lambda: model, retained_palette=False)
     first = bytes.fromhex("a5 0d 01") + bytes((20, 1, 2, 3)) * 3
     second = bytes.fromhex("a5 0d 02") + bytes((30, 4, 5, 6)) * 3

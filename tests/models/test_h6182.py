@@ -2,13 +2,16 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h6182 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId
+from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, frames
 from tests.fake_lamp import Domain, lamp_for
+
+MODEL = MODELS["H6182"]
 
 
 def _identity(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", hardware: str = "2.01.00") -> Identity:
@@ -18,13 +21,13 @@ def _identity(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00",
     return identity
 
 
-def _lamp(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", hardware: str = "2.01.00") -> Model:
+def _lamp(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", hardware: str = "2.01.00") -> Resolved:
     identity = _identity(name, protocol, firmware, hardware)
     assert not identity.missing
     return identity.current
 
 
-def _sent(model: Model, intent: Brightness | ColourTemp) -> list[str]:
+def _sent(model: Resolved, intent: Brightness | ColourTemp) -> list[str]:
     return [frame.hex() for frame in frames(model, intent)]
 
 
@@ -186,14 +189,21 @@ def test_complete_original_name_supersedes_established_protocol_id(found) -> Non
             "1.00.00",
             "1.00.01",
             "aa 05 03 00 64",
-            status.InlineMusicObservation(99, None),
+            status.InlineMusicObservation(100, None),
         ),
-        ("GBK_H6182_1234", ProtocolId(2, 1), "2.04.00", "2.01.00", "aa 05 03 01 32 ff 00 00", None),
+        (
+            "GBK_H6182_1234",
+            ProtocolId(2, 1),
+            "2.04.00",
+            "2.01.00",
+            "aa 05 03 01 32 ff 00 00",
+            status.InlineMusicObservation(50, None, style=1),
+        ),
     ],
 )
 def test_single_music_reply_reads_through_its_selector(name, protocol, firmware, hardware, payload, inline) -> None:
     reply = status.decode(_lamp(name, protocol, firmware, hardware), bytes.fromhex(_hex(payload)))
 
     assert isinstance(reply, status.Reply)
-    assert reply.fields["mode"] == ("music", 0)
+    assert reply.fields["mode"] == ("music", inline.style)
     assert reply.inline_music == inline

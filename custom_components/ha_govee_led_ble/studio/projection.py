@@ -8,6 +8,7 @@ from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, section_templates, source_templates
 from ..models.music import MUSIC_PALETTE_MAX, MusicParameterSpec
+from ..models.product import Resolved
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
     HDMI_INPUTS,
@@ -16,7 +17,6 @@ from ..models.vocab import (
     Capability,
     ChromaticFamily,
     EffectKind,
-    Model,
     VideoLayout,
     VideoSetting,
     WhiteBalanceScale,
@@ -44,7 +44,7 @@ _VIDEO_SETTINGS = (
 )
 
 
-def catalogue(model: Model) -> dict[str, Any]:
+def catalogue(model: Resolved) -> dict[str, Any]:
     sized_palette = _sized_palette(model)
     groups = scene_groups(model)
     canvas = model.effects.get(EffectKind.DRAWING)
@@ -99,7 +99,11 @@ def catalogue(model: Model) -> dict[str, Any]:
         "layered": _layered(model),
         **({"accumulation": accumulation} if accumulation else {}),
         **({"fades": fades} if fades else {}),
-        **({"drawing": drawing.defaults(canvas.encoding)} if canvas and canvas.encoding else {}),
+        **(
+            {"drawing": drawing.defaults(canvas.encoding, canvas.canvas)}
+            if canvas and canvas.encoding and canvas.canvas
+            else {}
+        ),
         **({"bulb_colours": True} if model.commands.bulb_colours else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),
         **(
@@ -118,7 +122,7 @@ def catalogue(model: Model) -> dict[str, Any]:
     }
 
 
-def scene_groups(model: Model) -> dict[str, Any] | None:
+def scene_groups(model: Resolved) -> dict[str, Any] | None:
     if not model.scene_groups_enabled or not model.scene_groups or model.scenes is None:
         return None
     scenes = [
@@ -135,7 +139,7 @@ def scene_groups(model: Model) -> dict[str, Any] | None:
     }
 
 
-def _sized_palette(model: Model) -> dict[str, Any] | None:
+def _sized_palette(model: Resolved) -> dict[str, Any] | None:
     if EffectKind.SIZED_PALETTE not in model.effects:
         return None
     variants = [
@@ -163,7 +167,7 @@ def _sized_palette(model: Model) -> dict[str, Any] | None:
     )
 
 
-def templates(model: Model) -> dict[str, dict[str, Any]]:
+def templates(model: Resolved) -> dict[str, dict[str, Any]]:
     found = {
         f"template:native-diy:{preset.preset_id}": layered_template(model, preset.preset_id)
         for preset in model.layered_presets
@@ -179,19 +183,18 @@ def templates(model: Model) -> dict[str, dict[str, Any]]:
     return found
 
 
-def video_settings(model: Model) -> tuple[VideoSetting, ...]:
+def video_settings(model: Resolved) -> tuple[VideoSetting, ...]:
     if Capability.VIDEO not in model.capabilities or model.video is None:
         return ()
     return tuple(setting for setting in _VIDEO_SETTINGS if setting in model.video_settings)
 
 
-def _painted(model: Model) -> dict[str, Any] | None:
+def _painted(model: Resolved) -> dict[str, Any] | None:
     route = model.effects.get(EffectKind.PAINTED)
     if route is None or model.paint is None:
         return None
-    count = model.lights if model.paint.addressing == "lights" and model.lights is not None else model.segments
     return {
-        "count": count,
+        "count": model.paint_count,
         "addressing": model.paint.addressing,
         "background": list(model.paint.background),
         "effects": [{"id": style.key, "label": style.label} for style in model.paint.styles],
@@ -207,7 +210,7 @@ def _painted(model: Model) -> dict[str, Any] | None:
     }
 
 
-def _palette(model: Model) -> dict[str, Any] | None:
+def _palette(model: Resolved) -> dict[str, Any] | None:
     kinds = {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED}
     routes = [
         model.effects[kind] for kind in (EffectKind.PALETTE, EffectKind.PALETTE_COMBINED) if kind in model.effects
@@ -226,7 +229,7 @@ def _palette(model: Model) -> dict[str, Any] | None:
     }
 
 
-def _effects(model: Model, *, sections: bool = False) -> list[dict[str, Any]]:
+def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]:
     if model.palette is None:
         return []
     speed_max = min(
@@ -273,7 +276,7 @@ def _effects(model: Model, *, sections: bool = False) -> list[dict[str, Any]]:
     ]
 
 
-def _layered(model: Model) -> dict[str, Any] | None:
+def _layered(model: Resolved) -> dict[str, Any] | None:
     if EffectKind.LAYERED not in model.effects:
         return None
     return {
@@ -289,18 +292,18 @@ def _layered(model: Model) -> dict[str, Any] | None:
     }
 
 
-def _music(model: Model) -> dict[str, Any] | None:
+def _music(model: Resolved) -> dict[str, Any] | None:
     if Capability.MUSIC not in model.capabilities or model.music is None:
         return None
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.music.modes],
         "settings": _music_settings(model),
-        "sensitivity_min": 0,
+        "sensitivity_min": model.music.sensitivity_max if model.status.reuse_music_colour else 0,
         "sensitivity_max": model.music.sensitivity_max,
     }
 
 
-def _music_settings(model: Model) -> dict[str, Any]:
+def _music_settings(model: Resolved) -> dict[str, Any]:
     if model.music is None:
         return {}
     return {
@@ -327,6 +330,11 @@ def _music_settings(model: Model) -> dict[str, Any]:
             ),
             "style": mode.supports_calm,
             "calm_default": False,
+            **(
+                {"positional_day_and_night": True}
+                if mode.slug == "day_and_night" and model.music.rgbic.positional_day_and_night
+                else {}
+            ),
             "parameters": {key: _music_parameter(spec) for key, spec in mode.parameters.items()},
             "evidence": "model music preset",
         }
@@ -347,7 +355,7 @@ def _music_parameter(spec: MusicParameterSpec) -> dict[str, Any]:
     }
 
 
-def _video(model: Model) -> dict[str, Any] | None:
+def _video(model: Resolved) -> dict[str, Any] | None:
     if Capability.VIDEO not in model.capabilities or model.video is None:
         return None
     return {
@@ -356,7 +364,7 @@ def _video(model: Model) -> dict[str, Any] | None:
     }
 
 
-def _video_setting(model: Model, setting: VideoSetting) -> dict[str, Any]:
+def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
     video = model.video
     if video is None:
         raise ValueError("video settings need a video specification")

@@ -3,8 +3,8 @@
 Start with [evidence](evidence.md) and [upgrade obligations](compatibility.md).
 Use the [implementation contracts](model-contracts.md) to represent the behaviour established for each identity.
 Paths are relative to `custom_components/ha_govee_led_ble/`. The [architecture](architecture.md) owns the
-design; this page owns the files. Examples: `models/h617a/` (one rule), `models/h618a/` (a labelled
-deviation), `models/h6199/` (protocol-ID rules, video and its own writers on protocol 1/1).
+design; this page owns the files. Examples: `models/h617a/` (shared operations), `models/h618a/` (a documented
+deviation), `models/h6199/` (protocol selection, video and its own writers on protocol 1/1).
 
 ## Approval boundaries
 
@@ -53,7 +53,7 @@ A model's own files are declarative, apart from an [extension file](architecture
 
 | File | What it holds |
 |---|---|
-| `models/<sku>/__init__.py` | `MODEL`: compose typed values from `vocab` and the [model modules](architecture.md#3-a-model-on-disk). |
+| `models/<sku>/__init__.py` | `identity`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
 | `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
@@ -103,8 +103,12 @@ Use separate writers for different wire layouts.
 
 ## Layout of `__init__.py`
 
-Declare `MODEL` directly.  Keep discovery conditions and [identity reads](model-contracts.md#status-and-confirmation)
-together under `identity`.  Studio derives its categories from capabilities, effect routes and scene groups.
+Use **compositional model declarations**: small typed descriptions of capabilities, operations and observations.
+Keep discovery conditions and [identity reads](model-contracts.md#status-and-confirmation) under `identity`.
+`connection` describes link behaviour.  In `describe(unit, spec, via, read)`, use `unit` for identity and menus,
+`spec` for what the product offers, `via` for how to perform it and `read` for observations.
+See [H6008](../custom_components/ha_govee_led_ble/models/h6008/__init__.py) for a complete example.
+Pair each editor with its apply operation.  Declaration order is not command order.
 
 ## Named fields, not byte strings
 
@@ -123,16 +127,13 @@ Native `0x58` uploads can carry layers or a single palette effect.
 The single-effect bodies use either a direct variant with named parameters or a length-prefixed variant with conditional direction.
 Sharing the upload subtype does not make these bodies interchangeable; the model's declaration must limit the reachable variants and editor values.
 
-## Writing rules
+## Selecting operations
 
-- Only one rule sets a facet. Leave that facet at its default in `Model(...)`: omit a set member or mapping key,
-  or use the declared field default. Where a field has no default, use one of the rule's outcomes as the starting
-  value. Every case must be reached by some identity, and each facet must vary between cases. What rules may not
-  change is in [identity and rules](architecture.md#31-identity-and-rules).
-- A rule mentions only what matters to it. Its `otherwise` is a real outcome, never a catch-all for unknown lamps.
-- Names say what a thing is ("scene format 1", "segment read-back"), never a version label or a model.
-- Use `Outcome` keyword arguments, not string paths.  Omitting a field leaves it unchanged; explicit `None` clears an optional value.
-- Keep protocol numbers in the schema.  Share a behaviour only when each device independently supports it, not because two models look similar.
+Use ordinary conditions on [identity](architecture.md#31-identity-and-rules) to select typed operations.
+Keep independent decisions separate: a controller may allow section writes without reading section pages.
+Reuse an existing operation when its parameters, target and confirmation match.  Otherwise identify the
+smallest new behaviour, not a new model family switch.  Wire layout belongs in the schema.
+Compare the [operation inventories](evidence.md#compare-operation-inventories) before calling the model complete.
 
 ## Done
 
@@ -140,5 +141,5 @@ Demonstrate [mode transitions](evidence.md#mode-transitions) from each relevant 
 A valid packet alone does not prove the user can reach that operation.
 
 A `tests/models/check.py` failure is an evidence alarm (usually an unrouted screen or `master`
-holdover); never relax `check.py` or `Model` invariants unless a real lamp or a reachable reference call chain proves a
+holdover); never relax `check.py` or product invariants unless a real lamp or a reachable reference call chain proves a
 lamp breaks them.

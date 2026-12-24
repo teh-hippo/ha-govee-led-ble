@@ -16,7 +16,7 @@ LAMP_SKU = "H6006"
 
 @pytest.fixture
 async def device(hass, lamp):
-    device = Device(hass, ADDRESS, lamp.speaks.model)
+    device = Device(hass, ADDRESS, lamp.speaks.model.product)
     yield device
     await device.release()
 

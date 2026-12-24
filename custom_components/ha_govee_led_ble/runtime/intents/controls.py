@@ -3,13 +3,12 @@
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 
+from ...models.product import Part, Resolved
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
     DREAMVIEW_READS,
     Control,
     LowBlueLightSpec,
-    Model,
-    Part,
     PartDialect,
     Read,
     Register,
@@ -71,16 +70,16 @@ from .requests import (
 )
 
 
-def cancel_light_count(m: Model) -> bytes:
+def cancel_light_count(m: Resolved) -> bytes:
     """Build the guarded cancel frame that exits cuttable-strip calibration mode."""
     return guard(m.schema, [m.commands.writers.light_count_cancel()], m.transfers)[0]
 
 
-def low_blue_light_frame(m: Model, enabled: bool, level: int) -> bytes:
+def low_blue_light_frame(m: Resolved, enabled: bool, level: int) -> bytes:
     return guard(m.schema, [standard_commands.set_low_blue_light(enabled, level)], m.transfers)[0]
 
 
-def _source_frames(m: Model, intent: Intent) -> list[bytes] | None:
+def _source_frames(m: Resolved, intent: Intent) -> list[bytes] | None:
     cmd = m.commands
     write = cmd.writers
     if m.status.part_dialect is PartDialect.SOURCE:
@@ -111,7 +110,7 @@ def _source_frames(m: Model, intent: Intent) -> list[bytes] | None:
     return None
 
 
-def _device_frames(m: Model, intent: Intent) -> list[bytes]:
+def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
     cmd = m.commands
     every = tuple(range(1, m.segments + 1))
     write = cmd.writers
@@ -146,6 +145,12 @@ def _device_frames(m: Model, intent: Intent) -> list[bytes]:
             return [video_settings.calibrate_white_balance()]
         case SwapParts():
             return [_swap_parts(m)]
+        case Query(Read.COLOUR_MODE, standalone=True) if m.product.connection.power_refresh != "full":
+            return [m.status.queries.colour_mode()]
+        case Query(Read.SEGMENTS, group, standalone=True) if m.product.connection.power_refresh == "mode_and_pages":
+            return [m.status.queries.segments(group)]
+        case Query(standalone=True):
+            raise ValueError("Standalone power recovery is not available")
         case Query(read, group):
             return [_query(m, read, group)]
         case SetRegister():
@@ -170,14 +175,14 @@ def _device_frames(m: Model, intent: Intent) -> list[bytes]:
     raise ValueError(f"unknown intent {intent!r}")
 
 
-def _one_colour(m: Model, colour: Rgb | BulbColours) -> Rgb:
+def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
     match colour:
         case (int(), int(), int()):
             return colour
     raise ValueError(f"{m.sku} takes one colour for each segment")
 
 
-def _segment_colour(m: Model, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
+def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
     mask = m.commands.mask(segments, m.segments)
     match colour:
         case ((_, _, _), _, _) if m.commands.bulb_colours:
@@ -185,7 +190,7 @@ def _segment_colour(m: Model, segments: Iterable[int], colour: Rgb | BulbColours
     return m.commands.writers.static_colour(_one_colour(m, colour), 0, (0, 0, 0), mask)
 
 
-def _low_blue_light(m: Model, enabled: bool, level: int | None) -> bytes:
+def _low_blue_light(m: Resolved, enabled: bool, level: int | None) -> bytes:
     if Control.LOW_BLUE_LIGHT not in m.controls:
         raise ValueError(f"{m.sku} with this identity has no low-blue-light setting")
     spec = m.control_spec(Control.LOW_BLUE_LIGHT)
@@ -197,17 +202,19 @@ def _low_blue_light(m: Model, enabled: bool, level: int | None) -> bytes:
     return standard_commands.set_low_blue_light(enabled, spec.default_level if level is None else level)
 
 
-def combined_query(m: Model, read: Read) -> bool:
+def combined_query(m: Resolved, read: Read) -> bool:
     if m.status.bulk_connect or m.status.part_dialect is PartDialect.INDEXED_PALETTE:
-        return read is Read.BULK_STATUS
+        return read is Read.BULK_STATUS or (read in m.status.bulk and read in m.status.bulk_connect)
     return bool(m.status.bulk) and (
         read in {Read.COLOUR_MODE, Read.BULK_STATUS} or (Read.GRADUAL in m.status.bulk and read in m.status.bulk)
     )
 
 
-def _query(m: Model, read: Read, group: int) -> bytes:
+def _query(m: Resolved, read: Read, group: int) -> bytes:
     if read not in m.reads:
         raise ValueError(f"{m.sku} cannot read {read}")
+    if read is Read.LAMP_PRESETS and m.device_presets:
+        return m.device_presets.inventory()
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
     if Read.TOUCH_KEY in m.status.bulk_connect and read in {Read.TOUCH_KEY, Read.BULK_STATUS}:
@@ -262,7 +269,7 @@ def _query(m: Model, read: Read, group: int) -> bytes:
     return standard_queries.query(read.value, group)
 
 
-def _register_frames(m: Model, intent: SetRegister) -> list[bytes]:
+def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
     register, value = intent.register, intent.value
     if register not in m.registers:
         raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
@@ -280,7 +287,7 @@ def _register_frames(m: Model, intent: SetRegister) -> list[bytes]:
     return result
 
 
-def first_sound(m: Model) -> int:
+def first_sound(m: Resolved) -> int:
     sounds = m.control_spec(Control.LOCAL_SOUND)
     assert isinstance(sounds, SelectSpec)
     return sounds.options[0][1]
@@ -304,22 +311,22 @@ _REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
 }
 
 
-def lamp_part(m: Model, key: str) -> Part:
+def lamp_part(m: Resolved, key: str) -> Part:
     found = next((part for part in m.parts if part.key == key), None)
     if found is None:
         raise ValueError(f"{m.sku} with this identity has no part {key}")
     return found
 
 
-def kelvin_segments(m: Model, segments: tuple[int, ...]) -> tuple[int, ...]:
+def kelvin_segments(m: Resolved, segments: tuple[int, ...]) -> tuple[int, ...]:
     return _grouped_segments(m, segments, m.commands.kelvin_groups)
 
 
-def brightness_segments(m: Model, segments: tuple[int, ...]) -> tuple[int, ...]:
+def brightness_segments(m: Resolved, segments: tuple[int, ...]) -> tuple[int, ...]:
     return _grouped_segments(m, segments, m.commands.brightness_groups)
 
 
-def _grouped_segments(m: Model, segments: tuple[int, ...], groups: tuple[tuple[int, ...], ...]) -> tuple[int, ...]:
+def _grouped_segments(m: Resolved, segments: tuple[int, ...], groups: tuple[tuple[int, ...], ...]) -> tuple[int, ...]:
     if not groups:
         return segments
     m.commands.mask(segments, m.segments)
@@ -327,7 +334,7 @@ def _grouped_segments(m: Model, segments: tuple[int, ...], groups: tuple[tuple[i
     return tuple(segment for group in groups if selected.intersection(group) for segment in group)
 
 
-def _part_power(m: Model, key: str, on: bool, mask: int | None) -> bytes:
+def _part_power(m: Resolved, key: str, on: bool, mask: int | None) -> bytes:
     part = lamp_part(m, key)
     writer = m.commands.writers.part_mask
     if writer is None:
@@ -338,13 +345,13 @@ def _part_power(m: Model, key: str, on: bool, mask: int | None) -> bytes:
     return writer(mask)
 
 
-def _swap_parts(m: Model) -> bytes:
+def _swap_parts(m: Resolved) -> bytes:
     if (writer := m.commands.writers.swap_parts) is None:
         raise ValueError(f"{m.sku} cannot swap parts")
     return writer()
 
 
-def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int, companion: Rgb | None = None) -> bytes:
+def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int, companion: Rgb | None = None) -> bytes:
     value, preview = m.commands.kelvin(kelvin)
     if companion is not None:
         if not m.commands.kelvin.palette_aliases or m.commands.kelvin.kelvin_of(companion) != value:
@@ -354,7 +361,7 @@ def _kelvin(m: Model, segments: tuple[int, ...], kelvin: int, companion: Rgb | N
     return m.commands.writers.static_colour(m.commands.kelvin_direct_rgb, value, preview, mask)
 
 
-def _dreamview(m: Model, intent: Intent) -> bytes:
+def _dreamview(m: Resolved, intent: Intent) -> bytes:
     if m.dreamview is None or not m.dreamview.enabled:
         raise ValueError(f"{m.sku} with this identity has no DreamView")
     module = m.dreamview.module_addressed

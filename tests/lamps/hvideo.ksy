@@ -313,7 +313,7 @@ types:
       The lamp follows the picture its camera sees. The same body is read back while the mode runs; the uninterpreted suffix
       stays opaque.
     seq:
-      - id: whole_screen
+      - id: capture
         type: u1
       - id: source
         type: u1
@@ -329,6 +329,9 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      capture_region:
+        value: source.to_i
   music_reply:
     doc: Keep reported sensitivity and flags raw; an unrecognised mode's suffix stays opaque.
     seq:

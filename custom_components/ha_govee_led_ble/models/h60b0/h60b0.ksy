@@ -23,14 +23,9 @@ types:
         type: u1
     seq:
       - id: records
-        type: bulk_record(segment_count, group_size)
+        type: bulk_record
         repeat: eos
   bulk_record:
-    params:
-      - id: segment_count
-        type: u1
-      - id: group_size
-        type: u1
     seq:
       - id: domain
         type: u1
@@ -47,7 +42,8 @@ types:
             'bulk_status::domain::colour_mode': colour_mode
             'bulk_status::domain::device_info': device_info_reply
             'bulk_status::domain::power_on_behaviour': power_on_reply
-            'bulk_status::domain::segments': segment_page_reply(segment_count, group_size)
+            # The connection reply includes all nine positions even before section controls are available.
+            'bulk_status::domain::segments': segment_page_reply(9, 4)
             'bulk_status::domain::source_parts': source_parts::detail
   upload_body:
     seq:
@@ -785,10 +781,17 @@ types:
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
             'read_mode::whole': named_mode_reply
-            'read_mode::static': named_mode_reply
+            'read_mode::static': source_mode_reply
     instances:
       mode:
         value: 'selector == read_mode::whole ? read_mode::static : selector'
+  source_mode_reply:
+    seq:
+      - id: appearance
+        type: source_parts::appearance
+        if: _io.size >= 6
+      - id: unknown_tail
+        size-eos: true
   named_mode_reply:
     doc: The colours of each light source arrive in their own reply.
     seq:

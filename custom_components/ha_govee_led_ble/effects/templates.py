@@ -2,7 +2,8 @@
 
 from typing import Any
 
-from ..models.vocab import NO_COLOUR, EffectKind, Model, NativePreset
+from ..models.product import Resolved
+from ..models.vocab import NO_COLOUR, EffectKind, NativePreset
 from . import grouped
 from .layers import preset_layer_content
 from .native import content as native_content
@@ -10,7 +11,7 @@ from .native import content as native_content
 _DEFAULT_PERCENT = 100
 
 
-def music_template(model: Model, slug: str) -> dict[str, Any]:
+def music_template(model: Resolved, slug: str) -> dict[str, Any]:
     if model.music is None:
         raise KeyError(f"{model.sku} has no music template {slug}")
     mode = next((candidate for candidate in model.music.modes if candidate.slug == slug), None)
@@ -32,7 +33,7 @@ def music_template(model: Model, slug: str) -> dict[str, Any]:
     return content
 
 
-def video_template(model: Model, slug: str) -> dict[str, Any]:
+def video_template(model: Resolved, slug: str) -> dict[str, Any]:
     video = model.video
     if video is None:
         raise KeyError(f"{model.sku} has no video template {slug}")
@@ -65,7 +66,7 @@ def video_template(model: Model, slug: str) -> dict[str, Any]:
     }
 
 
-def layered_template(model: Model, preset_id: int) -> dict[str, Any]:
+def layered_template(model: Resolved, preset_id: int) -> dict[str, Any]:
     preset = next((candidate for candidate in model.layered_presets if candidate.preset_id == preset_id), None)
     if preset is None:
         raise KeyError(f"{model.sku} has no layered preset {preset_id}")
@@ -78,7 +79,7 @@ def layered_template(model: Model, preset_id: int) -> dict[str, Any]:
     }
 
 
-def native_template_id(model: Model, preset: NativePreset) -> str:
+def native_template_id(model: Resolved, preset: NativePreset) -> str:
     family = model.native_families.get(preset.family)
     if family is not None and family.body is EffectKind.DUAL_SECTION:
         index, number = divmod(preset.preset_id, 100)
@@ -87,7 +88,7 @@ def native_template_id(model: Model, preset: NativePreset) -> str:
     return f"template:native:{kind}{preset.preset_id}"
 
 
-def source_templates(model: Model) -> dict[str, dict[str, Any]]:
+def source_templates(model: Resolved) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     prefix = f"template:{model.sku.lower()}"
     for kind, suffix, target in (
@@ -111,7 +112,7 @@ def source_templates(model: Model) -> dict[str, dict[str, Any]]:
     return found
 
 
-def section_templates(model: Model) -> dict[str, dict[str, Any]]:
+def section_templates(model: Resolved) -> dict[str, dict[str, Any]]:
     palette = model.palette
     if not palette or not palette.section_families:
         return {}
@@ -139,7 +140,7 @@ def section_templates(model: Model) -> dict[str, dict[str, Any]]:
     return templates
 
 
-def native_template(model: Model, template_id: str) -> dict[str, Any]:
+def native_template(model: Resolved, template_id: str) -> dict[str, Any]:
     if (section := section_templates(model).get(template_id)) is not None:
         return section
     preset = next((p for p in model.native_presets if native_template_id(model, p) == template_id), None)

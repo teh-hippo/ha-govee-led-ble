@@ -175,7 +175,7 @@ export class GoveeCustomEffectEditor extends LitElement {
 
   private renderSections(content: PaletteCombinedContent, effects: DiyEffectFamily[]) {
     const catalogue = { ...this.catalogue!, palette: { ...this.catalogue!.palette!, effects } };
-    return content.effects.map((pair, index) => {
+    const sections = content.effects.map((pair, index) => {
       const label = index === 0 ? "Pole" : "Base";
       const change = (next: EffectPair, interaction: LivePreviewInteraction = "committed") => {
         const updated = content.effects.map((current, n) => n === index ? next : current);
@@ -204,6 +204,23 @@ export class GoveeCustomEffectEditor extends LitElement {
         </section>
       `;
     });
+    const hasBase = content.effects.length === 2;
+    if (!hasBase && (content.effects.length !== 1 || catalogue.palette.multi_max < 2)) return sections;
+    return html`
+      ${sections}
+      <button type="button" ?disabled=${this.disabled} @click=${() => {
+        if (this.disabled) return;
+        const [pole] = content.effects;
+        if (hasBase) {
+          this.emitContent({ ...content, effects: [pole] });
+          return;
+        }
+        const draft = blankCustomEffect("palette_combined", catalogue);
+        if (draft.kind === "palette_combined" && draft.effects[1]) {
+          this.emitContent({ ...content, effects: [pole, draft.effects[1]] });
+        }
+      }}>${hasBase ? "Remove base" : "Add base"}</button>
+    `;
   }
 
   private renderPaletteSwitch(content: PaletteContent) {

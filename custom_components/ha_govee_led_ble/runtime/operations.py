@@ -3,18 +3,17 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from ..models.product import Resolved
 from ..models.vocab import (
     ACK,
-    BOUNDED_PICKER_WHOLE_COLOUR,
     EffectKind,
     Evidence,
     LayeredReply,
-    Model,
     PartDialect,
     Read,
     Register,
 )
-from ..protocol.writers import projector, whole_colour
+from ..protocol.writers import projector
 from . import intents, status
 from .intents import Intent, Query
 from .status import FieldKey, ReplyKey
@@ -29,7 +28,7 @@ class Operation:
     projector_activation: bool = False
 
     @classmethod
-    def from_frames(cls, m: Model, intent: Intent, frames: list[bytes]) -> Operation:
+    def from_frames(cls, m: Resolved, intent: Intent, frames: list[bytes]) -> Operation:
         projection = isinstance(intent, intents.AuthoredUpload) and intent.kind is EffectKind.PROJECTION
         reply: LayeredReply = "status"
         if isinstance(intent, intents.AuthoredUpload):
@@ -44,7 +43,7 @@ class Operation:
         return cls(intent, tuple(frames), tuple(status.reply_keys(m, frames)), reply, activate)
 
 
-def expected_state(m: Model, intent: Intent, steps: list[Operation]) -> dict[FieldKey, object]:
+def expected_state(m: Resolved, intent: Intent, steps: list[Operation]) -> dict[FieldKey, object]:
     """Later steps override earlier requests for the same field."""
     values = {key: value for op in steps for key, value in requested_fields(m, op.intent).items()}
     if isinstance(intent, intents.PutBack) and Read.COLOUR_MODE in m.reads:
@@ -52,7 +51,7 @@ def expected_state(m: Model, intent: Intent, steps: list[Operation]) -> dict[Fie
     return values
 
 
-def indexed_power(m: Model, intent: Intent, value: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
+def indexed_power(m: Resolved, intent: Intent, value: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
     """Additional switch state implied by a successful indexed command, using confirmed siblings only."""
     if m.status.part_dialect is not PartDialect.INDEXED:
         return {}
@@ -67,7 +66,7 @@ def indexed_power(m: Model, intent: Intent, value: Callable[[FieldKey], object])
     return {}
 
 
-def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
+def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
     """The field values an intent requests, in the form replies report them."""
     cmd = m.commands
     every = range(1, m.segments + 1)
@@ -77,11 +76,7 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
         case intents.Brightness(percent):
             return {"brightness": m.status.brightness_reply(cmd.brightness(percent))}
         case intents.Colour(rgb):
-            kelvin = (
-                whole_colour.bounded_picker_kelvin(rgb)
-                if cmd.writers.static_colour is BOUNDED_PICKER_WHOLE_COLOUR
-                else None
-            )
+            kelvin = cmd.swatch_kelvin(rgb) if cmd.swatch_kelvin else None
             return {("colour", n): rgb if kelvin is None else kelvin for n in every}
         case intents.ColourTemp(kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
@@ -144,12 +139,12 @@ def requested_fields(m: Model, intent: Intent) -> dict[FieldKey, object]:
     return {} if mode is None else {"mode": mode}
 
 
-def segment_pages(m: Model, segments: Iterable[int]) -> list[int]:
+def segment_pages(m: Resolved, segments: Iterable[int]) -> list[int]:
     size = m.status.page_size
     return sorted({(n - 1) // size + 1 for n in segments})
 
 
-def confirmation_queries(m: Model, evidence: Evidence | None, values: Mapping[FieldKey, object]) -> list[Query]:
+def confirmation_queries(m: Resolved, evidence: Evidence | None, values: Mapping[FieldKey, object]) -> list[Query]:
     """The reads that confirm a write, when a read does."""
     if evidence is None or evidence == ACK:
         return []
@@ -179,18 +174,17 @@ def inline_control(intent: intents.VideoIntent) -> tuple[object, ...]:
     )
 
 
-def control(m: Model, intent: Intent) -> tuple[object, ...]:
+def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
-        case projector.SourceEdit(stars):
-            return projector.SourceEdit, stars
         case (
-            intents.SwapParts()
+            projector.SourceEdit()
+            | intents.SwapParts()
             | intents.CalibrateWhiteBalance()
             | intents.RefreshInstallation()
             | intents.InitialiseProjector()
         ):
-            return (object(),)  # Each press is an action, not a replaceable setting.
+            return (object(),)  # Actions and partial edits must run in submission order.
         case intents.ColourTemp():
             return (intents.Colour,)
         case intents.SegmentColour(groups):
@@ -210,10 +204,8 @@ def control(m: Model, intent: Intent) -> tuple[object, ...]:
     return (type(intent),)
 
 
-def required_fields(m: Model, read: Read) -> frozenset[FieldKey]:
+def required_fields(m: Resolved, read: Read) -> frozenset[FieldKey]:
     """What a combined read must carry to count as answered."""
-    if read is Read.TOUCH_KEY:
-        return frozenset({read.value})
     if m.status.part_dialect is PartDialect.INDEXED_PALETTE and read is Read.PARTS:
         return frozenset(("part", part.enable) for part in m.parts)
     if m.status.bulk_connect or m.status.bulk_partial or not intents.combined_query(m, read):

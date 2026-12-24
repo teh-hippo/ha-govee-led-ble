@@ -2,8 +2,8 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h6144 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import ProtocolId, resolve
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, SegmentColour, frames
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
@@ -20,7 +20,7 @@ from tests.fake_lamp import frame
     ],
 )
 def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music, rhythm) -> None:
-    model = resolve(MODEL, firmware, hardware, pair)
+    model = MODELS["H6144"].resolve(firmware=firmware, hardware=hardware, protocol=str(pair), advertised=True)
     if colour == 0x0B:
         command = frame(0x33, 5, colour, 17, 34, 51, 1, 0)
         page = frame(0xAA, 0xA2, 1, bytes((1, 2, 3)) * 4)
@@ -39,9 +39,11 @@ def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music
     for kelvin in (3000, 0, 3000, -1):
         observe(frame(0xAA, 5, 0x0B, 1, kelvin.to_bytes(2, "big", signed=True)))
         assert state.value("mode") == ("static", kelvin)
+        assert not state.matches("mode", ("static", None), state.field("mode").observed)
         observe(frame(0xAA, 5, 0x0C, rhythm, 37))
         assert state.value("mode") == ("music", rhythm)
         observe(frame(0xAA, 5, 0x14))
         assert state.value("mode") == ("static", None)
+        assert state.matches("mode", ("static", None), state.field("mode").observed)
         observe(page)
         assert state.value(("colour", 1)) == ((255, 185, 105) if kelvin > 0 else (1, 2, 3))

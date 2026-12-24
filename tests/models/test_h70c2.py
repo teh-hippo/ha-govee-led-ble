@@ -1,12 +1,12 @@
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
-from custom_components.ha_govee_led_ble.models.h70c2 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
+from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 
 
-def _at(firmware: str) -> Model:
-    return resolve(MODEL, firmware, "1.00.00", protocol_id=(1, 1))
+def _at(firmware: str) -> Resolved:
+    return MODELS["H70C2"].resolve(firmware=firmware, hardware="1.00.00", protocol="1/1")
 
 
 def test_extended_music_modes_start_at_firmware_1_00_09() -> None:

@@ -1,80 +1,37 @@
-"""Govee Permanent Outdoor Lights 2, 150 ft."""
+"""H705F Govee Permanent Outdoor Lights 2, 150 ft."""
 
-from .. import capabilities, outdoor_lights
-from ..vocab import (
-    FLAGGED_COLOUR_QUERY,
-    PHYSICAL_IC_PAINT,
-    VERSION_READS,
-    WIFI_VERSION_READS,
-    Case,
-    ConfiguredStrings,
-    ConnectRead,
-    Control,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Outcome,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    SectionLayout,
-    StandardCommands,
-    StandardStatus,
-    When,
+from collections.abc import Iterator
+
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+
+identity = product_identity(
+    query="physical_ic_count", protocols=("1/1", "1/2", "2/1"), optional=("wifi_firmware", "wifi_hardware")
 )
 
-_SCENE_GROUP_PROTOCOLS = frozenset({ProtocolId(1, 2), ProtocolId(2, 1)})
 
-MODEL = Model(
-    sku="H705F",
-    identity=IdentityPolicy(
-        protocol_ids=frozenset({ProtocolId(1, 1)}) | _SCENE_GROUP_PROTOCOLS,
-        reads=(*VERSION_READS, *WIFI_VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
-    ),
-    capabilities=capabilities.segmented_rgbic,
-    geometry=Geometry(
-        SectionLayout(4, 27, round_up=False, max_lights=108),
-        lights=108,
-        configured_strings=ConfiguredStrings(12, 9),
-    ),
-    commands=StandardCommands(kelvin=KelvinRange(2700, 6500)),
-    status=StandardStatus(
-        segment_group_size=4,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    music=outdoor_lights.MUSIC,
-    scenes=Scenes("h705f", scene_formats=frozenset({0, 1})),
-    effects=outdoor_lights.EFFECTS,
-    paint=PHYSICAL_IC_PAINT,
-    palette=outdoor_lights.PALETTE,
-    layered_presets=outdoor_lights.LAYERED_PRESETS,
-    controls=frozenset(
-        {Control.POWER_ON_BEHAVIOUR, Control.BRIGHTNESS_MODE, Control.CONFIGURED_STRINGS, Control.GRADUAL}
-    ),
-    rules=(
-        Rule(
-            "Scene groups require a compatible protocol and one of two Wi-Fi controller revisions",
-            cases=(
-                Case(
-                    (
-                        When(
-                            protocol_ids=_SCENE_GROUP_PROTOCOLS,
-                            wifi_hardware_at_least="1.04.01",
-                            wifi_firmware_at_least="1.02.05",
-                        ),
-                        When(
-                            protocol_ids=_SCENE_GROUP_PROTOCOLS,
-                            wifi_hardware_at_least="1.07.00",
-                            wifi_firmware_at_least="1.01.09",
-                        ),
-                    ),
-                    Outcome(scene_groups=True),
-                ),
-            ),
-            otherwise=Outcome(scene_groups=False),
-        ),
-    ),
-)
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    installation = via.strings(range(1, 10), bulbs=12, nominal=108, physical_limit=224)
+    yield spec.settings(installation)
+    lights = installation.lights
+    fw, hw = unit.wifi_firmware, unit.wifi_hardware
+    groups = unit.protocol in ("1/2", "2/1") and (
+        (fw.at_least("1.02.05") and hw.at_least("1.04.01")) or (fw.at_least("1.01.09") and hw.at_least("1.07.00"))
+    )
+    white = via.kelvin(2700, 6500)
+
+    yield spec.layout(lights=lights)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(
+        lights.groups(4, limit=56, round_up=False), rgb=via.rgb, white=white, brightness=via.relative_level
+    )
+    yield spec.settings(via.gradual, via.power_return, via.brightness_mode("fixed", "smart"))
+    if groups:
+        yield spec.actions(via.scene_groups)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.music(unit.menu.programmes(family="outdoor"), via.counted_palette, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers(recipe="outdoor"), via.fixed_workshop_then_start)
+
+    yield spec.reports(read.mode, read.sections(4, minimum_lights=4))

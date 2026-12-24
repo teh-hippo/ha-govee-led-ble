@@ -1,70 +1,41 @@
 """H6139 RGB LED Strip."""
 
-from .. import status, whole_light
-from ..vocab import (
-    FLAGGED_COLOUR_QUERY,
-    RGB_SCENE_OPERATIONS,
-    WHOLE_BASIC_FAMILIES,
-    Capability,
-    Clock,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    PaletteSpec,
-    PolledRead,
-    ProtocolId,
-    Queries,
-    Read,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-)
+from collections.abc import Iterator
 
-_PROTOCOL_IDS = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)})
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Read
 
-MODEL = Model(
-    sku="H6139",
-    identity=IdentityPolicy(
-        protocol_ids=_PROTOCOL_IDS,
-        protocol_id_names=("GBK_",),
-        require_named_protocol_id=True,
-        original_controller_below=ProtocolId(10, 1),
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    geometry=Geometry(sections=1),
-    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
-    status=StandardStatus(
-        connect=status.connection_reads,
-        polled=(
-            PolledRead(Read.POWER, Clock.EVERY_POLL),
-            PolledRead(Read.BRIGHTNESS, Clock.STATE),
-            PolledRead(Read.COLOUR_MODE, Clock.STATE),
-        ),
-        mode_colour=True,
-        companion_kelvin=KelvinRange(2000, 9000),
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    music=Music(),
-    scenes=Scenes("h6139", operations=RGB_SCENE_OPERATIONS),
-    palette=PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0),
-    rules=(
-        whole_light.brightness,
-        whole_light.colour_write,
-        whole_light.colour_reply,
-        whole_light.palette_transfer,
-        *whole_light.music,
-        whole_light.music_modes,
-        whole_light.scene_uploads,
-    ),
-)
+identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), original_below="10/1")
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, pair = unit.firmware, unit.protocol
+    type_ten = pair in ("10/1", "10/2")
+    upload = via.upload_then_start if type_ten else via.early_upload_then_start
+    white = via.kelvin(2000, 9000)
+
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent if type_ten else via.scaled(6, 254),
+        rgb=via.repeat_tint if type_ten else via.early_colour,
+        white=white,
+        confirm_rgb=Read.COLOUR_MODE,
+        confirm_white=Read.COLOUR_MODE,
+    )
+    if type_ten or fw.at_least("1.03.00"):
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
+    else:
+        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    yield spec.music(
+        unit.picker_music if type_ten else unit.menu.original_music(fw),
+        via.music if type_ten else via.styled_music if fw.at_least("1.03.00") else via.single_music,
+        sensitivity=(0, 99),
+    )
+    yield spec.design(unit.menu.palettes(combined=True, speed_min=0), upload)
+
+    yield spec.reports(
+        read.mode,
+        read.signed_kelvin if type_ten else read.flagged_colour,
+        read.picker_music(unit) if type_ten else read.original_music(fw),
+    )

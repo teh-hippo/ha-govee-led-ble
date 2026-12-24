@@ -534,76 +534,107 @@ test("Live off stops preview without offering Cancel", async ({ page }) => {
   await expect(panel.locator(".error-dialog")).toHaveCount(0);
 });
 
+async function openDesignWorkspace(page: Page) {
+  await page.evaluate(async () => {
+    const modulePath = "/src/panel.ts";
+    const { GoveeLedEffectStudio } = await import(modulePath);
+    const contracts = (window as unknown as { studioContracts: any }).studioContracts;
+    const device = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-PAINT");
+    device.catalogue.painted.addressing = "lights";
+    const userState = {
+      owner_id: "test-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
+      navigation: { section: "custom", custom_category: "single-layer" },
+    };
+    device.effect_compatibilities[contracts.responses.library_item.id] = {
+      state: "compatible",
+      reasons: [],
+      version: contracts.responses.library_item.version,
+    };
+    let saved: typeof contracts.responses.library_item | undefined;
+    const library = () => ({
+      generation: saved ? 1 : 0,
+      items: saved ? [{
+        id: saved.id,
+        updated_at: saved.updated_at,
+        kind: saved.content.kind,
+        name: saved.name,
+        version: saved.version,
+        content_hash: saved.content_hash,
+        origin: saved.origin,
+      }] : [],
+    });
+    const panel = new GoveeLedEffectStudio();
+    panel.hass = {
+      user: { is_admin: true },
+      async callWS<T>(message: Record<string, unknown>): Promise<T> {
+        const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
+        if (type === "apply") {
+          panel.dataset.applied = JSON.stringify(message);
+          return { deployment: { phase: "confirmed" } } as T;
+        }
+        if (type === "library/create") {
+          saved = {
+            ...contracts.responses.library_item, name: message.name, content: message.content,
+            content_hash: "a".repeat(64), origin: { kind: "authored", source_id: null },
+          };
+          device.effect_compatibilities[saved.id] = {
+            state: "compatible", reasons: [], version: saved.version,
+          };
+          panel.dataset.saved = JSON.stringify(saved.content);
+          return { item: saved, library: library() } as T;
+        }
+        if (type === "validate") {
+          return {
+            compatibility: { state: "compatible", reasons: [], version: 1 },
+          } as T;
+        }
+        const responses: Record<string, unknown> = {
+          devices: { integration_version: contracts.integration_version, devices: [device] }, device: { device },
+          "library/list": library(), "library/get": { item: saved },
+          "user_state/get": { user_state: userState }, "user_state/update": { user_state: userState },
+          "preview/release": { released: true },
+          "preview/stop": { stopped: true },
+        };
+        if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
+        return structuredClone(responses[type]) as T;
+      },
+      async callService() { throw new Error("Saving must not control a light"); },
+      connection: { async subscribeMessage() { return () => undefined; } },
+    } as HomeAssistant;
+    document.body.replaceChildren(panel);
+  });
+  const live = page.getByRole("button", { name: "Live", exact: true });
+  await expect(live).toBeVisible();
+  if (await live.getAttribute("aria-pressed") === "true") await live.click();
+  return page.locator("ha-govee-led-ble-editor");
+}
+
+test("Paint preserves the last physical light and applies the saved version", async ({ page }) => {
+  const panel = await openDesignWorkspace(page);
+  const button = (name: string | RegExp) => panel.getByRole("button", { name, exact: true });
+  await button("Paint").click();
+  const last = button(/^IC 15, /);
+  await last.click();
+  await expect(last).toHaveAttribute("aria-label", /^IC 15, #/);
+  const colour = await last.getAttribute("aria-label");
+  await button("Save").click();
+  await expect(panel).toHaveAttribute("data-saved", /"kind":"painted"/);
+  expect(JSON.parse((await panel.getAttribute("data-saved"))!)).toMatchObject({ addressing: "lights" });
+  await button("Flow").click();
+  await button(/Paint User-created effect/).click();
+  await expect(last).toHaveAttribute("aria-label", colour!);
+  await expect(panel).not.toHaveAttribute("data-applied");
+  await button("Apply").click();
+  await expect(panel).toHaveAttribute("data-applied");
+  expect(JSON.parse((await panel.getAttribute("data-applied"))!)).toMatchObject({
+    config_entry_id: "entry-test-paint", item_id: "item-a", expected_version: 1,
+  });
+});
+
 for (const width of [320, 1280]) {
   test(`Canvas saves and recalls in the normal workspace at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.evaluate(async () => {
-      const modulePath = "/src/panel.ts";
-      const { GoveeLedEffectStudio } = await import(modulePath);
-      const contracts = (window as unknown as { studioContracts: any }).studioContracts;
-      const device = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-PAINT");
-      const userState = {
-        owner_id: "test-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
-        navigation: { section: "custom", custom_category: "single-layer" },
-      };
-      device.effect_compatibilities[contracts.responses.library_item.id] = {
-        state: "compatible",
-        reasons: [],
-        version: contracts.responses.library_item.version,
-      };
-      let saved: typeof contracts.responses.library_item | undefined;
-      const library = () => ({
-        generation: saved ? 1 : 0,
-        items: saved ? [{
-          id: saved.id,
-          updated_at: saved.updated_at,
-          kind: saved.content.kind,
-          name: saved.name,
-          version: saved.version,
-          content_hash: saved.content_hash,
-          origin: saved.origin,
-        }] : [],
-      });
-      const panel = new GoveeLedEffectStudio();
-      panel.hass = {
-        user: { is_admin: true },
-        async callWS<T>(message: Record<string, unknown>): Promise<T> {
-          const type = String(message.type).replace("ha_govee_led_ble/editor/", "");
-          if (type === "library/create") {
-            saved = {
-              ...contracts.responses.library_item, name: message.name, content: message.content,
-              content_hash: "a".repeat(64), origin: { kind: "authored", source_id: null },
-            };
-            device.effect_compatibilities[saved.id] = {
-              state: "compatible", reasons: [], version: saved.version,
-            };
-            panel.dataset.saved = JSON.stringify(saved.content);
-            return { item: saved, library: library() } as T;
-          }
-          if (type === "validate") {
-            return {
-              compatibility: { state: "compatible", reasons: [], version: 1 },
-            } as T;
-          }
-          const responses: Record<string, unknown> = {
-            devices: { integration_version: contracts.integration_version, devices: [device] }, device: { device },
-            "library/list": library(), "library/get": { item: saved },
-            "user_state/get": { user_state: userState }, "user_state/update": { user_state: userState },
-            "preview/release": { released: true },
-            "preview/stop": { stopped: true },
-          };
-          if (!(type in responses)) throw new Error(`Unexpected WebSocket call: ${type}`);
-          return structuredClone(responses[type]) as T;
-        },
-        async callService() { throw new Error("Saving must not control a light"); },
-        connection: { async subscribeMessage() { return () => undefined; } },
-      } as HomeAssistant;
-      document.body.replaceChildren(panel);
-    });
-    const panel = page.locator("ha-govee-led-ble-editor");
-    const live = page.getByRole("button", { name: "Live", exact: true });
-    await expect(live).toBeVisible();
-    if (await live.getAttribute("aria-pressed") === "true") await live.click();
+    const panel = await openDesignWorkspace(page);
     await page.getByRole("button", { name: "Canvas", exact: true }).click();
     await page.getByRole("button", { name: "New", exact: true }).click();
     const save = page.getByRole("button", { name: "Save", exact: true });
@@ -628,6 +659,7 @@ for (const width of [320, 1280]) {
     expect(Math.abs(underlineOffset)).toBeLessThan(1);
     await save.click();
     await expect(panel).toHaveAttribute("data-saved", /"kind":"static_rgb".*"rgb_scale":100/);
+    await expect(panel).not.toHaveAttribute("data-applied");
     const savedSegments = JSON.parse((await panel.getAttribute("data-saved"))!).segments;
     expect(savedSegments[0]).not.toEqual([0, 0, 0]);
     expect(savedSegments.slice(7)).toEqual(Array(8).fill([0, 0, 0]));

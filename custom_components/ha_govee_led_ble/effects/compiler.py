@@ -7,6 +7,7 @@ from typing import Any
 
 from ..models.catalogue import Scene
 from ..models.music import MusicMode, check_music_palette, check_music_parameters
+from ..models.product import Resolved
 from ..models.vocab import (
     BLUE,
     HDMI_INPUTS,
@@ -18,7 +19,6 @@ from ..models.vocab import (
     ChromaticFamily,
     EffectKind,
     EffectRoute,
-    Model,
     PaletteFamily,
     PictureStyle,
     Read,
@@ -27,7 +27,6 @@ from ..models.vocab import (
     Video,
     VideoSetting,
     VideoSubmode,
-    outcomes,
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.writers import dual_section, effect_bodies
@@ -120,7 +119,7 @@ def _group_signature(composite_id: int | None, codes: tuple[int, ...]) -> str:
     return f"{SCENE_GROUPS_KIND}:{composite_id}:" + ",".join(map(str, codes))
 
 
-def reported_signatures(model: Model, mode: tuple[str, int | None], *, scene_assignments: object = None) -> set[str]:
+def reported_signatures(model: Resolved, mode: tuple[str, int | None], *, scene_assignments: object = None) -> set[str]:
     """The signatures a compiled effect has that leaves the lamp reporting this mode: music by the name of each mode
     this lamp reports by that code."""
     if mode[0] == "music" and model.music is not None:
@@ -136,7 +135,7 @@ def reported_signatures(model: Model, mode: tuple[str, int | None], *, scene_ass
     return {f"{mode[0]}:{mode[1]}"}
 
 
-def content_route(model: Model, content: Mapping[str, Any]) -> EffectRoute | None:
+def content_route(model: Resolved, content: Mapping[str, Any]) -> EffectRoute | None:
     """The upload route content uses, excluding catalogue scenes that start by their catalogue identity."""
     kind = content.get("kind")
     if not isinstance(kind, str):
@@ -160,7 +159,7 @@ def content_route(model: Model, content: Mapping[str, Any]) -> EffectRoute | Non
     return None
 
 
-def automatic_code(model: Model, content: Mapping[str, Any], key: str) -> int | None:
+def automatic_code(model: Resolved, content: Mapping[str, Any], key: str) -> int | None:
     """The DIY number an effect always uses, derived from its key; the light only needs one to start the upload by."""
     route = content_route(model, content)
     if route is None or route.destination_range is None:
@@ -170,7 +169,7 @@ def automatic_code(model: Model, content: Mapping[str, Any], key: str) -> int | 
 
 
 def compile_content(
-    model: Model, content: Mapping[str, Any], diy_code: int | None = None, *, draft: bool = False
+    model: Resolved, content: Mapping[str, Any], diy_code: int | None = None, *, draft: bool = False
 ) -> Compiled:
     """The content as the model runs it, with the mode its start leaves the lamp reporting."""
     intent = _compile(model, content, diy_code, draft=draft)
@@ -180,7 +179,7 @@ def compile_content(
     return Compiled(intent, content["kind"], mode, assignments)
 
 
-def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, draft: bool) -> intents.Intent:
+def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, *, draft: bool) -> intents.Intent:
     kind = content["kind"]
     if kind == EffectKind.GROUPED:
         code = _diy_code(model, content_route(model, content), diy_code)
@@ -193,9 +192,9 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, 
             return intents.AuthoredUpload(EffectKind.PROJECTION, code, optics.encode(content))
         if route.encoding == "matrix_motion":
             return intents.AuthoredUpload(EffectKind.SPATIAL, code, matrix_motion.encode(content))
-        if route.encoding in ("coordinates", "raster", "curtain", "bulb"):
+        if route.canvas and route.encoding in ("coordinates", "raster", "curtain", "bulb"):
             return intents.AuthoredUpload(
-                EffectKind.DRAWING, code, drawing.encode(route.encoding, content, model.schema)
+                EffectKind.DRAWING, code, drawing.encode(route.encoding, route.canvas, content, model.schema)
             )
         family, payload = spatial.compile_body(model, content)
         return intents.NativeEffect(payload, code, family, spatial=True)
@@ -246,7 +245,7 @@ def _compile(model: Model, content: Mapping[str, Any], diy_code: int | None, *, 
     raise EffectError(f"{kind} effects cannot be applied by this release")
 
 
-def _source(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.SourceEffect:
+def _source(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -> intents.SourceEffect:
     kind = EffectKind(content["kind"])
     code = _diy_code(model, model.effects.get(kind), diy_code)
     target = content.get("target")
@@ -274,7 +273,7 @@ def _source(model: Model, content: Mapping[str, Any], diy_code: int | None) -> i
     )
 
 
-def _paint(content: Mapping[str, Any], model: Model, speed: int, code: int) -> intents.PaintDiy:
+def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -> intents.PaintDiy:
     paint = model.paint
     if paint is None:
         raise EffectError(f"{model.sku} has no paint authoring specification")
@@ -283,9 +282,7 @@ def _paint(content: Mapping[str, Any], model: Model, speed: int, code: int) -> i
         raise EffectError(f"unknown painted effect {content.get('effect')!r}")
     level = integer(content, "brightness", 0, PERCENT_MAX)
     segments = content.get("segments")
-    capacity = model.lights if paint.addressing == "lights" else model.segments
-    if not isinstance(capacity, int) or capacity < 1:
-        raise EffectError("painted effects need addressing capacity")
+    capacity = model.paint_count
     if not isinstance(segments, Sequence) or len(segments) != capacity:
         raise EffectError(f"painted effects need {capacity} {'lights' if paint.addressing == 'lights' else 'segments'}")
     groups: dict[tuple[int, int, int], list[int]] = {}
@@ -370,7 +367,7 @@ def _bulb_settings(content: Mapping[str, Any], family: PaletteFamily) -> BulbSet
     return replace(settings, direction=integer(content, "direction", 1, 2)) if "direction" in content else settings
 
 
-def _palette(content: Mapping[str, Any], model: Model, speed: int, code: int) -> intents.PaletteDiy:
+def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -> intents.PaletteDiy:
     palette = model.palette
     if palette is None:
         raise EffectError(f"{model.sku} has no palette authoring specification")
@@ -435,7 +432,7 @@ def _palette(content: Mapping[str, Any], model: Model, speed: int, code: int) ->
     )
 
 
-def _bulb_groups(model: Model, content: Mapping[str, Any], code: int) -> intents.AuthoredUpload:
+def _bulb_groups(model: Resolved, content: Mapping[str, Any], code: int) -> intents.AuthoredUpload:
     groups = content.get("groups")
     if not isinstance(groups, list) or not groups:
         raise EffectError("select at least one bulb group")
@@ -467,18 +464,18 @@ def _bulb_groups(model: Model, content: Mapping[str, Any], code: int) -> intents
     return intents.AuthoredUpload(EffectKind.GROUPED, code, payload)
 
 
-def _music(content: Mapping[str, Any], model: Model) -> intents.MusicIntent:
+def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
     # Content is compiled before identity is known; any identity's mode names it, and frames use the lamp's own.
     modes = [
         (mode, resolved.music.modes)
-        for resolved in outcomes(model)
+        for resolved in model.product.variants
         if resolved.music
         for mode in resolved.music.modes
         if mode.slug == content.get("mode")
     ]
     if not modes:
         raise EffectError(f"unknown music mode {content.get('mode')!r}")
-    sensitivity_max = max((m.music.sensitivity_max for m in outcomes(model) if m.music is not None), default=0)
+    sensitivity_max = max((m.music.sensitivity_max for m in model.product.variants if m.music is not None), default=0)
     sensitivity = integer(content, "sensitivity", 0, sensitivity_max)
     errors = []
     for mode, choices in modes:
@@ -567,7 +564,7 @@ def _music_for_mode(
     )
 
 
-def _capture_mode(model: Model, capture: object) -> VideoSubmode | PictureStyle:
+def _capture_mode(model: Resolved, capture: object) -> VideoSubmode | PictureStyle:
     video = model.video
     if video is None or not video.capture_modes:
         raise EffectError(f"{model.sku} has no three-value video capture mode")
@@ -643,7 +640,7 @@ def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
         return None
     if not isinstance(levels, Mapping):
         raise EffectError("relative brightness must give a level for each zone")
-    if video.inline_zones and any(zone not in video.brightness_zones for zone in levels):
+    if any(zone not in video.brightness_zones for zone in levels):
         raise EffectError("relative brightness contains an unknown zone")
     return tuple(
         None if video.inline_zones and zone not in levels else integer(levels, zone, 1, PERCENT_MAX)
@@ -651,7 +648,7 @@ def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
     )
 
 
-def _video(content: Mapping[str, Any], model: Model) -> intents.VideoIntent:
+def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
     """A profile's settings; which ones the lamp takes depends on identity, so frames refuse the rest."""
     video = model.video
     if video is None or content.get("mode") not in {mode.slug for mode in video.modes}:
@@ -720,7 +717,9 @@ def _flag(raw: Mapping[str, Any], key: str) -> bool:
     return value
 
 
-def _advanced(model: Model, content: Mapping[str, Any], diy_code: int | None, *, draft: bool) -> intents.LayeredEffect:
+def _advanced(
+    model: Resolved, content: Mapping[str, Any], diy_code: int | None, *, draft: bool
+) -> intents.LayeredEffect:
     route = model.effects.get(EffectKind.LAYERED)
     if route is None:
         raise EffectError(f"{model.sku} cannot run layered effects")
@@ -763,7 +762,7 @@ def _advanced(model: Model, content: Mapping[str, Any], diy_code: int | None, *,
     )
 
 
-def _scene(model: Model, content: Mapping[str, Any], *, editable: bool) -> intents.Scene:
+def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> intents.Scene:
     """A saved scene runs at its saved speed option, with edited payload bytes when the kind is editable."""
     template = content.get("template")
     if model.scenes is None or not isinstance(template, Mapping):
@@ -784,7 +783,7 @@ def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple
     return found[0] if len(found) == 1 else None
 
 
-def _scene_groups(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.SceneGroups:
+def _scene_groups(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -> intents.SceneGroups:
     if not model.scene_groups_enabled or model.scenes is None:
         raise EffectError(f"{model.sku} does not support scene groups")
     if not model.scene_groups:
@@ -807,7 +806,7 @@ def _scene_groups(model: Model, content: Mapping[str, Any], diy_code: int | None
     return intents.SceneGroups(tuple(keys))
 
 
-def _native(model: Model, content: Mapping[str, Any], diy_code: int | None) -> intents.NativeEffect | intents.Scene:
+def _native(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -> intents.NativeEffect | intents.Scene:
     template = content.get("template")
     body = native.decode(model, content, scene=template is not None)
     family = int(content["family"])
@@ -845,7 +844,7 @@ def _native(model: Model, content: Mapping[str, Any], diy_code: int | None) -> i
     return intents.NativeEffect(body, code, family, scene, speeds)
 
 
-def _segment_colour(model: Model, value: object, scale: int) -> Rgb | intents.BulbColours:
+def _segment_colour(model: Resolved, value: object, scale: int) -> Rgb | intents.BulbColours:
     def scaled(colour: object) -> Rgb:
         red, green, blue = rgb(colour, "static RGB segment")
         return (red * scale + 50) // 100, (green * scale + 50) // 100, (blue * scale + 50) // 100
@@ -860,7 +859,7 @@ def _segment_colour(model: Model, value: object, scale: int) -> Rgb | intents.Bu
     return top if top == middle == bottom else (top, middle, bottom)
 
 
-def _static_rgb(content: Mapping[str, Any], model: Model) -> intents.SegmentColour:
+def _static_rgb(content: Mapping[str, Any], model: Resolved) -> intents.SegmentColour:
     if Capability.SEGMENT_RGB not in model.capabilities:
         raise EffectError(f"{model.sku} cannot render static RGB segments")
     segments = content.get("segments")
@@ -877,7 +876,7 @@ def _static_rgb(content: Mapping[str, Any], model: Model) -> intents.SegmentColo
 
 
 def _diy_code(
-    model: Model,
+    model: Resolved,
     route: EffectRoute | None,
     supplied: int | None,
     *,

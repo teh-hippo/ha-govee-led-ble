@@ -1,6 +1,7 @@
 """Validate requests and guard outgoing frames against the model schema."""
 
-from ...models.vocab import Model, PartDialect
+from ...models.product import Resolved
+from ...models.vocab import PartDialect
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from .controls import _device_frames, _dreamview, _source_frames
@@ -95,7 +96,7 @@ from .video import picture_video_settings as picture_video_settings
 from .video import video_source as video_source
 
 
-def frames(m: Model, intent: Intent, *, defer_edges: bool = False) -> list[bytes]:
+def frames(m: Resolved, intent: Intent, *, defer_edges: bool = False) -> list[bytes]:
     """Build an intent's frames for a model with its rules applied, refusing anything its schema rejects."""
     cap = capability(intent)
     if cap is not None and cap not in m.capabilities:
@@ -113,14 +114,14 @@ def frames(m: Model, intent: Intent, *, defer_edges: bool = False) -> list[bytes
     return guard(m.schema, _build(m, intent), m.transfers)
 
 
-def _check_section_level(m: Model, intent: SegmentBrightness) -> None:
+def _check_section_level(m: Resolved, intent: SegmentBrightness) -> None:
     """Limit what was asked for. A level repeated from the lamp was not."""
     low = 1 if m.status.part_dialect is PartDialect.SOURCE else 0
     if not intent.reported and not low <= intent.percent <= PERCENT_MAX:
         raise ValueError(f"section brightness must be between {low} and {PERCENT_MAX}")
 
 
-def _build(m: Model, intent: Intent) -> list[bytes]:
+def _build(m: Resolved, intent: Intent) -> list[bytes]:
     if (source := _source_frames(m, intent)) is not None:
         return source
     match intent:

@@ -11,16 +11,20 @@ from tests.studio_client import ws
 )
 async def test_named_and_studio_effect_writes_match(hass, setup_entry, lamp, hass_ws_client, name) -> None:
     lamp.power = True
-    sku = lamp.speaks.model.sku
+    sku = lamp.speaks.model.product.sku
     if sku == "H6099":
         lamp.white_balance_position = bytes([50])
     entry = await setup_entry(sku)
     client = await hass_ws_client(hass)
     target = {"config_entry_id": entry.entry_id}
     if sku != "H6099":
-        scene = entry.runtime_data.resolved.scenes.by_name[name.casefold()]
+        scenes = entry.runtime_data.resolved.scenes
+        assert scenes is not None
+        scene = scenes.by_name[name.casefold()]
+        assert scene.template is not None
         scene_id, effect_id = scene.template
         detail = await ws(client, "scene/catalogue/get", **target, scene_id=scene_id, effect_id=effect_id)
+        assert detail["success"], detail
         content = detail["result"]["content"]
     else:
         content = {"kind": "music", "mode": "separation", "sensitivity": 99}

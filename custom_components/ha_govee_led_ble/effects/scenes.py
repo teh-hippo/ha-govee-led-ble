@@ -6,7 +6,8 @@ from typing import Any
 from kaitaistruct import KaitaiStructError, ValidationFailedError
 
 from ..models.catalogue import Scene, SceneType
-from ..models.vocab import EffectKind, Model
+from ..models.product import Resolved
+from ..models.vocab import EffectKind
 from ..protocol.frame import SharedValues, child, pack, parse, rgb_node, serialize
 from ..protocol.writers import native_bodies
 from ..protocol.writers.effect_bodies import (
@@ -40,7 +41,7 @@ _PALETTE_HEADER_SIZE = 2
 
 
 def catalogue_content(
-    model: Model, scene: Scene, body: bytes | None = None, speed: int | None = None
+    model: Resolved, scene: Scene, body: bytes | None = None, speed: int | None = None
 ) -> dict[str, Any]:
     param = scene.param if body is None else body
     speed_index = scene.speed_default if speed is None and scene.speed_range is None else speed
@@ -70,7 +71,7 @@ def catalogue_content(
     return {"kind": SCENE_BUILTIN_KIND, "template": template, "speed_index": speed_index}
 
 
-def encode(model: Model, content: Mapping[str, Any], scene: Scene) -> bytes:
+def encode(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bytes:
     kind = content.get("kind")
     if kind == SCENE_BUILTIN_KIND:
         return scene.param

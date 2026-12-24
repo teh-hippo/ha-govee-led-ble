@@ -1,297 +1,106 @@
 """H6199 DreamView T1."""
 
-from .. import scenes
-from ..vocab import (
-    CAMERA_CONTROLS,
-    COLOUR_SEGMENTS,
-    EARLY_COMMANDS,
-    EARLY_EDITOR_ROUTE,
-    EDITOR_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    GAME,
-    MOVIE,
-    RGBIC_LOCAL_SCENES,
-    STANDARD_MUSIC_MODES,
-    STANDARD_PALETTE,
-    VERSION_READS,
-    WIFI_VERSION_READS,
-    WORKSHOP_ROUTE,
-    BlankScreenPolicy,
-    BrightnessRegister,
-    Capability,
-    Case,
-    ConnectRead,
-    DreamView,
-    EarlyMusicCode,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    MusicMode,
-    Outcome,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    SectionColour,
-    StandardCommands,
-    StandardStatus,
-    Video,
-    VideoSettings,
-    When,
-    WhiteBalanceGains,
-    Writers,
-    replace,
-)
-from .music import early_selector
-from .video import VIDEO
+from collections.abc import Iterator
 
-_EARLY = frozenset({ProtocolId(1, 1)})
-_STANDARD = frozenset({ProtocolId(2, 1)})
-_SCENE_UPLOAD_IDS = frozenset({ProtocolId(3, 1), ProtocolId(4, 1)})
-_PROTOCOL_IDS = _EARLY | _STANDARD | _SCENE_UPLOAD_IDS
-_KNOWN_LANGUAGE = When(protocol_ids=_PROTOCOL_IDS)
-_ZONES = When(
-    "1.10.02",
-    hardware_one_of=frozenset({"3.02.01", "3.02.10"}),
-    wifi_firmware_at_least="1.00.30",
-    wifi_hardware_one_of=frozenset({"1.03.00"}),
-)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Read
 
-_CAPABILITIES = frozenset(
-    {
-        Capability.POWER,
-        Capability.BRIGHTNESS,
-        Capability.RGB,
-        Capability.COLOUR_TEMP,
-        Capability.SEGMENT_RGB,
-        Capability.SEGMENT_BRIGHTNESS,
-        Capability.SCENE,
-        Capability.MUSIC,
-        Capability.VIDEO,
-    }
-)
+identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
+connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL))
 
-_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
-_BRIGHTNESS_REGISTER = BrightnessRegister(20, 254)
-_COMMANDS_EARLY = replace(
-    _COMMANDS,
-    brightness=_BRIGHTNESS_REGISTER.to_wire,
-    writers=Writers(
-        brightness=EARLY_COMMANDS.brightness,
-        static_colour=EARLY_COMMANDS.static_colour,
-        music_selector=early_selector,
-    ),
-)
 
-_MUSIC_EARLY = Music(
-    modes=(
-        MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
-        MusicMode("rhythm", EarlyMusicCode.rhythm, supports_calm=True),
-        MusicMode("spectrum", EarlyMusicCode.spectrum),
-        MusicMode("rolling", EarlyMusicCode.rolling),
-    ),
-)
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    if not unit.listed:
+        yield spec.light(power=via.power)
+        return
+    original = unit.protocol == "1/1"
+    fw, hw = unit.firmware, unit.hardware
+    expanded = (
+        unit.protocol in ("3/1", "4/1")
+        or (fw.at_least("1.06.01") and hw.at_least("1.00.00") and hw.below("2.00.00"))
+        or (
+            fw.at_least("1.07.02")
+            and hw.at_least("3.00.00")
+            and hw.below("4.00.00")
+            and (hw.below("3.04.00") or hw.at_least("3.05.00"))
+        )
+    )
+    white = via.kelvin(2000, 9000)
 
-_QUERIES_EARLY = Queries(colour_mode=FLAGGED_COLOUR_QUERY, segments=COLOUR_SEGMENTS)
+    yield spec.light(
+        power=via.power,
+        brightness=via.scaled(20, 254) if original else via.percent,
+        rgb=via.early_rgb if original else via.rgb,
+        white=white,
+    )
+    yield spec.sections(
+        15, rgb=via.early_rgb if original else via.rgb, brightness=None if original else via.relative_level
+    )
+    yield spec.settings(
+        via.camera_position("top", "bottom"), via.gradient, via.strip_direction("clockwise", "anticlockwise")
+    )
+    if expanded:
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    else:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+    yield spec.music(
+        unit.menu.original_programmes if original else unit.menu.strip_programmes,
+        via.early_video_music if original else via.music,
+        sensitivity=(0, 99),
+    )
+    yield from _describe_video(unit, spec, via, read, original, expanded)
+    yield spec.sync(via.controller, max_members=5, same_brightness=fw.at_least("1.09.00") and hw.at_least("3.02.01"))
+    yield spec.design(
+        unit.menu.palettes(combined=True, video_only=True),
+        via.early_upload_then_start if original else via.upload_then_start,
+    )
+    if expanded:
+        yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+    yield spec.reports(
+        read.mode, read.camera_status, read.sections(4, colour=read.tint, colour_only=original), read.video
+    )
 
-MODEL = Model(
-    sku="H6199",
-    identity=IdentityPolicy(
-        protocol_ids=_PROTOCOL_IDS,
-        reads=(*VERSION_READS, *WIFI_VERSION_READS),
-    ),
-    capabilities=_CAPABILITIES,
-    geometry=Geometry(sections=15),
-    commands=_COMMANDS,
-    status=StandardStatus(
-        segment_group_size=4,
-        section_colour=SectionColour.TINT,
-        # Only power is required: some lamps leave the other state reads unanswered.
-        connect=(
-            ConnectRead(Read.POWER),
-            ConnectRead(Read.BRIGHTNESS, optional=True),
-            ConnectRead(Read.COLOUR_MODE, optional=True),
-            ConnectRead(Read.SEGMENTS, optional=True),
-        ),
-        requires_blending=False,
-    ),
-    scenes=Scenes("h6199"),
-    palette=STANDARD_PALETTE,
-    video=Video(
-        modes=(MOVIE, GAME),
-        contract=VIDEO,
-        authoring_defaults=VideoSettings(whole_screen=True),
-        white_balance=(
-            WhiteBalanceGains(7, 10),
-            WhiteBalanceGains(8, 8),
-            WhiteBalanceGains(9, 5),
-            WhiteBalanceGains(10, 8),
-            WhiteBalanceGains(10, 6),
-            WhiteBalanceGains(11, 6),
-            WhiteBalanceGains(12, 7),
-            WhiteBalanceGains(12, 6),
-            WhiteBalanceGains(13, 5),
-            WhiteBalanceGains(13, 3),
-            WhiteBalanceGains(14, 5),
-            WhiteBalanceGains(14, 3),
-            WhiteBalanceGains(15, 4),
-            WhiteBalanceGains(15, 3),
-            WhiteBalanceGains(16, 5),
-            WhiteBalanceGains(16, 4),
-            WhiteBalanceGains(16, 3),
-            WhiteBalanceGains(18, 6),
-            WhiteBalanceGains(18, 4),
-            WhiteBalanceGains(21, 5),
-        ),
-        brightness_zones=("left", "top", "right", "bottom"),
-        blank_screen=BlankScreenPolicy(2, 10, 120),
-    ),
-    dreamview=DreamView(max_members=5),
-    rules=(
-        Rule(
-            "command language by protocol ID; without a protocol ID only power is shared",
-            cases=(
-                Case(
-                    (When(protocol_ids=_STANDARD | _SCENE_UPLOAD_IDS),),
-                    Outcome(
-                        capabilities=_CAPABILITIES,
-                        commands=_COMMANDS,
-                        video_white_balance_read_only=False,
-                        status_brightness_reply=StandardStatus.brightness_reply,
-                        status_queries=Queries(),
-                        music=Music(modes=STANDARD_MUSIC_MODES),
-                        effects_palette=EDITOR_ROUTE,
-                        effects_palette_combined=EDITOR_ROUTE,
-                    ),
-                ),
-                Case(
-                    (When(protocol_ids=_EARLY),),
-                    Outcome(
-                        capabilities=_CAPABILITIES - {Capability.SEGMENT_BRIGHTNESS},
-                        commands=_COMMANDS_EARLY,
-                        video_white_balance_read_only=True,
-                        status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                        status_queries=_QUERIES_EARLY,
-                        music=_MUSIC_EARLY,
-                        effects_palette=EARLY_EDITOR_ROUTE,
-                        effects_palette_combined=EARLY_EDITOR_ROUTE,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                capabilities=frozenset({Capability.POWER}),
-                commands=_COMMANDS_EARLY,
-                video_white_balance_read_only=False,
-                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                status_queries=_QUERIES_EARLY,
-                music=_MUSIC_EARLY,
-                effects_palette=None,
-                effects_palette_combined=None,
-            ),
-        ),
-        Rule(
-            "scene uploads and video sound effects",
-            cases=(
-                Case(
-                    (
-                        When("1.06.01", "1.00.00", hardware_below="2.00.00", protocol_ids=_EARLY | _STANDARD),
-                        When("1.07.02", "3.00.00", hardware_below="3.04.00", protocol_ids=_EARLY | _STANDARD),
-                        When("1.07.02", "3.05.00", hardware_below="4.00.00", protocol_ids=_EARLY | _STANDARD),
-                        When(protocol_ids=_SCENE_UPLOAD_IDS),
-                    ),
-                    Outcome(
-                        scenes_operations=scenes.operations_with_all_layered_formats,
-                        scenes_selector_codes=frozenset(),
-                        scenes_uploads=True,
-                        video_sound_effects=True,
-                        effects_layered=WORKSHOP_ROUTE,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                scenes_operations=None,
-                scenes_selector_codes=RGBIC_LOCAL_SCENES,
-                scenes_uploads=False,
-                video_sound_effects=False,
-                effects_layered=None,
-            ),
-        ),
-        Rule(
-            "relative brightness and blank screen",
-            cases=(
-                Case(
-                    (_ZONES,),
-                    Outcome(video_registers_relative_brightness=True, video_registers_blank_screen=True),
-                ),
-            ),
-            otherwise=Outcome(video_registers_relative_brightness=False, video_registers_blank_screen=False),
-        ),
-        Rule(
-            "whole-strip brightness in the original video selector",
-            cases=(
-                Case(
-                    (
-                        When(
-                            "1.07.01",
-                            "1.00.01",
-                            protocol_ids=_EARLY,
-                            wifi_firmware_at_least="1.00.28",
-                            wifi_hardware_at_least="1.00.01",
-                        ),
-                    ),
-                    Outcome(video_mode_brightness=True),
-                ),
-            ),
-            otherwise=Outcome(video_mode_brightness=False),
-        ),
-        Rule(
-            "whole-strip brightness register unless zones replace it",
-            cases=(
-                Case((_ZONES,), Outcome(video_registers_whole_relative_brightness=False)),
-                Case(
-                    (
-                        When(
-                            "1.09.11",
-                            "3.02.01",
-                            wifi_firmware_at_least="1.00.28",
-                            wifi_hardware_at_least="1.00.01",
-                            wifi_hardware_below="1.01.00",
-                        ),
-                        When("1.09.11", "3.02.01", wifi_firmware_at_least="1.00.29", wifi_hardware_at_least="1.03.00"),
-                    ),
-                    Outcome(video_registers_whole_relative_brightness=True),
-                ),
-            ),
-            otherwise=Outcome(video_registers_whole_relative_brightness=False),
-        ),
-        Rule(
-            "white balance",
-            cases=(
-                Case(
-                    (When("1.08.11", "3.02.01", wifi_firmware_at_least="1.00.23", wifi_hardware_at_least="1.03.00"),),
-                    Outcome(video_registers_white_balance=True),
-                ),
-            ),
-            otherwise=Outcome(video_registers_white_balance=False),
-        ),
-        Rule(
-            "camera controls",
-            cases=(Case((_KNOWN_LANGUAGE,), Outcome(controls=CAMERA_CONTROLS)),),
-            otherwise=Outcome(controls=frozenset()),
-        ),
-        Rule(
-            "DreamView",
-            cases=(Case((_KNOWN_LANGUAGE,), Outcome(dreamview_enabled=True)),),
-            otherwise=Outcome(dreamview_enabled=False),
-        ),
-        Rule(
-            "DreamView group brightness",
-            cases=(Case((When("1.09.00", "3.02.01"),), Outcome(dreamview_same_brightness=True)),),
-            otherwise=Outcome(dreamview_same_brightness=False),
-        ),
-    ),
-    default_effect_families=frozenset({"video"}),
-)
+
+def _describe_video(
+    unit: Unit, spec: Specification, via: Operations, read: Reports, original: bool, expanded: bool
+) -> Iterator[Declaration]:
+    fw, hw = unit.firmware, unit.hardware
+    wifi, board = unit.wifi_firmware, unit.wifi_hardware
+    edges = (
+        fw.at_least("1.10.02")
+        and hw.one_of("3.02.01", "3.02.10")
+        and wifi.at_least("1.00.30")
+        and board.one_of("1.03.00")
+    )
+    inline = (
+        original
+        and fw.at_least("1.07.01")
+        and hw.at_least("1.00.01")
+        and wifi.at_least("1.00.28")
+        and board.at_least("1.00.01")
+    )
+    whole = (
+        not edges
+        and fw.at_least("1.09.11")
+        and hw.at_least("3.02.01")
+        and (
+            (wifi.at_least("1.00.28") and board.at_least("1.00.01") and board.below("1.01.00"))
+            or (wifi.at_least("1.00.29") and board.at_least("1.03.00"))
+        )
+    )
+    balance = (
+        fw.at_least("1.08.11") and hw.at_least("3.02.01") and wifi.at_least("1.00.23") and board.at_least("1.03.00")
+    )
+    yield spec.video(
+        ("movie", "game"),
+        via.camera,
+        sound=via.sound_effects if expanded else None,
+        edges=via.edge_levels(preserve_pair=True) if edges else None,
+        brightness=via.video_level if whole else None,
+        inline_brightness=via.inline_level if inline else None,
+        white_balance=via.white_balance if balance and not original else None,
+        blank_screen=via.blank_screen(10, 120) if edges else None,
+    )
+    if balance:
+        yield spec.reports(read.white_balance)

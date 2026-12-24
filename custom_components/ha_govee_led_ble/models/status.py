@@ -24,6 +24,7 @@ class Read(StrEnum):
     CONFIGURED_STRINGS = "configured_strings"
     SEGMENTS = "segments"
     BULK_STATUS = "bulk_status"
+    LAMP_PRESETS = "lamp_presets"
     TOUCH_KEY = "touch_key"
     PROJECTOR_APPEARANCE = "projector_appearance"
     PARTS = "parts"
@@ -60,6 +61,33 @@ class Read(StrEnum):
 
 
 type BulkReads = tuple[Read | Literal["source_parts", "source_mode", "section_chunk"], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Pacing:
+    """Timeouts and operation intervals in seconds."""
+
+    reply: float = 6.0
+    read: float = 3.0
+    byte_index_upload_interval: float = 0.0
+    identity_interval: float = 0.0
+    idle_release: float = 3.0
+    hold_poll: float = 2.0
+    state_poll: float = 15.0
+    segment_poll: float = 60.0
+    handshake: float = 6.0
+
+
+@dataclass(frozen=True, slots=True)
+class Connection:
+    pacing: Pacing = Pacing()
+    retained_palette: bool = False
+    power_refresh: Literal["full", "mode_on", "mode_and_pages", "mode_brightness_pages"] = "full"
+    bulk_connect: BulkReads = ()
+    optional_reads: tuple[Read, ...] = ()
+    part_poll: Clock | None = None
+    bulk_partial: bool = False
+
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
 IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, *COUNT_READS)
@@ -143,6 +171,7 @@ class InlineMusic(StrEnum):
 
     SINGLE = "single"
     STYLED = "styled"
+    STYLED_CAPPED = "styled_capped"
     STYLED_SENSITIVITY = "styled_sensitivity"
     DEVICE_STYLE = "device_style"
     STANDARD_PALETTE = "standard_palette"
@@ -164,10 +193,12 @@ class StandardStatus:
 
     brightness_reply: Callable[[int], int] = brightness_percent
     segment_group_size: int | None = None  # None: the lamp has no segment pages
+    minimum_page_lights: int | None = None
+    replay_levels_through: int | None = None
     # Initial state after identity has been resolved.
     connect: tuple[ConnectRead, ...] = STANDARD_READS
     requires_blending: bool = True  # setup waits for the blending setting, where the lamp has one
-    # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write (Model.confirm) keep
+    # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
     reread_on: frozenset[Reread] = frozenset({Reread.POWER_CHANGED_OUTSIDE})
@@ -184,6 +215,7 @@ class StandardStatus:
     legacy_scene_id: bool = False
     remapped_mode: bool = False  # the shared strip controller replaces the original mode reader
     inline_music: InlineMusic | None = None
+    inline_all_music_colours: bool = False
     reuse_music_colour: bool = False
     mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
     section_colour: SectionColour = SectionColour.PAGE

@@ -13,24 +13,25 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models.capabilities import Capability
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Capability, Read, WhiteBalanceScale
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, lamp_for
-from tests.models.check import supports_static_restore
+from tests.models import supports_static_restore
 
 UNLISTED_MODE = b"\x7b\x01"
 
 
 @pytest.mark.parametrize(
-    ("model", "lamp"),
-    [(model, model.sku) for model in MODELS.values()]
+    "lamp",
+    sorted(MODELS)
     + [
-        (
-            MODELS[sku],
+        pytest.param(
             Speaks(
-                MODELS[sku],
+                MODELS[sku].resolve(protocol="10/2", advertised=True, firmware="3.00.03", hardware="3.01.10"),
                 f"GBK_{sku}_EEFF",
                 b"3.00.03",
                 b"3.01.10",
@@ -39,15 +40,18 @@ UNLISTED_MODE = b"\x7b\x01"
                 advertised={0x8801: b"\xec\x00\x0a\x02"},
                 whole_colour=True,
             ),
+            id=f"{sku}-10-2",
         )
         for sku in ("H613B", "H613C", "H613D", "H613E")
     ],
     indirect=["lamp"],
 )
-async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model, lamp) -> None:
+async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, lamp) -> None:
+    model = lamp.speaks.model
     if model.video and model.video.white_balance is WhiteBalanceScale.DIRECT_POSITION:
         lamp.white_balance_position = bytes([37])  # simulated observed state, not a model default
     entry = await setup_entry(model.sku)
+    assert entry.state is ConfigEntryState.LOADED, entry.reason
     entity = f"light.govee_{model.sku.lower()}"
     resolved = entry.runtime_data.resolved
 
@@ -79,7 +83,7 @@ async def test_every_model_sets_up_controls_and_unloads(hass, setup_entry, model
 
 
 @pytest.mark.parametrize(
-    "lamp", [sku for sku, model in MODELS.items() if Read.COLOUR_MODE in model.reads], indirect=True
+    "lamp", [sku for sku in sorted(MODELS) if Read.COLOUR_MODE in lamp_for(sku).model.reads], indirect=True
 )
 async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, lamp, quick_reads) -> None:
     sku = lamp.speaks.model.sku

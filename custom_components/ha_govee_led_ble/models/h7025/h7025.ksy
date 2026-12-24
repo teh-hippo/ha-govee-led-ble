@@ -776,7 +776,7 @@ types:
   configured_strings_reply:
     seq:
       - id: count
-        type: u1
+        type: s1
       - id: unknown_tail
         size-eos: true
   power_on_reply:

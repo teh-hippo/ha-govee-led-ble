@@ -1,178 +1,51 @@
 """H6144 RGBIC Strip Lights: two 5 m strips with 50 lights and 15 colour sections."""
 
-from .. import capabilities, scenes
-from ..vocab import (
-    COLOUR_SEGMENTS,
-    EARLY_COMMANDS,
-    EARLY_EDITOR_ROUTE,
-    EDITOR_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    MASKED_COLOUR,
-    MASKED_MUSIC_MODES,
-    PHYSICAL_IC_PAINT,
-    SHORT_ENERGETIC_MUSIC,
-    STANDARD_MUSIC_MODES,
-    STANDARD_PALETTE,
-    WORKSHOP_ROUTE,
-    BrightnessRegister,
-    Capability,
-    Case,
-    Control,
-    EffectRoute,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    Outcome,
-    Pacing,
-    ProtocolId,
-    Queries,
-    Recipe,
-    Rule,
-    Scenes,
-    SectionColour,
-    StandardCommands,
-    StandardStatus,
-    Start,
-    Transfer,
-    When,
-)
+from collections.abc import Iterator
 
-_TELINK = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})
-_BK = frozenset({ProtocolId(2, 1)})
-_SECTION_LEVELS = (
-    When("0.00.01", "0.00.01", hardware_below="1.00.00"),
-    When("1.06.00", "1.00.01", hardware_below="2.00.00"),
-    When("0.00.01", "2.00.00"),
-)
-_SCENE_GATE = (When("1.04.00"), When(protocol_ids=frozenset({ProtocolId(1, 2)})))
-_NORMAL_DIY = (*_SCENE_GATE, *_SECTION_LEVELS)
-_BRIGHTNESS = BrightnessRegister(20, 254)
-_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000), repeats_section_levels=False)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Pacing
 
-MODEL = Model(
-    sku="H6144",
-    identity=IdentityPolicy(
-        protocol_ids=_TELINK | _BK,
-        require_listed_protocol_id=True,
-    ),
-    capabilities=capabilities.segmented_rgbic - {Capability.SEGMENT_BRIGHTNESS},
-    geometry=Geometry(sections=15, lights=50),
-    commands=_COMMANDS,
-    status=StandardStatus(section_colour=SectionColour.TINT, queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY)),
-    music=Music(),
-    scenes=Scenes("h6144"),
-    palette=STANDARD_PALETTE,
-    rules=(
-        Rule(
-            "colour controller and part brightness",
-            cases=(
-                Case(
-                    _SECTION_LEVELS,
-                    Outcome(
-                        commands_writers_static_colour=_COMMANDS.writers.static_colour,
-                        capabilities_segment_brightness=True,
-                        status_segment_group_size=3,
-                        status_queries_segments=Queries().segments,
-                        effects_painted=EffectRoute(Transfer.BYTE_INDEX, Start.DIY, default_code=800),
-                        paint=PHYSICAL_IC_PAINT,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_writers_static_colour=MASKED_COLOUR,
-                capabilities_segment_brightness=False,
-                status_segment_group_size=4,
-                status_queries_segments=COLOUR_SEGMENTS,
-                effects_painted=None,
-                paint=None,
-            ),
-        ),
-        Rule(
-            "brightness register on Telink controllers",
-            cases=(
-                Case(
-                    (When(protocol_ids=_TELINK),),
-                    Outcome(
-                        commands_brightness=_BRIGHTNESS.to_wire,
-                        status_brightness_reply=_BRIGHTNESS.from_wire,
-                        commands_writers_brightness=EARLY_COMMANDS.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_COMMANDS.brightness,
-                status_brightness_reply=StandardStatus.brightness_reply,
-                commands_writers_brightness=_COMMANDS.writers.brightness,
-            ),
-        ),
-        Rule(
-            "music selector on Telink controllers",
-            cases=(
-                Case(
-                    (When(protocol_ids=_TELINK),),
-                    Outcome(commands_writers_music_selector=SHORT_ENERGETIC_MUSIC, music_modes=MASKED_MUSIC_MODES),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_writers_music_selector=_COMMANDS.writers.music_selector, music_modes=STANDARD_MUSIC_MODES
-            ),
-        ),
-        Rule(
-            "companion music",
-            cases=(
-                Case(
-                    (
-                        When("1.07.00", "1.00.00", hardware_below="2.00.00", protocol_ids=_TELINK),
-                        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_BK),
-                    ),
-                    Outcome(music_recipe=Recipe.RGBIC),
-                ),
-            ),
-            otherwise=Outcome(music_recipe=None),
-        ),
-        Rule(
-            "palette transfer",
-            cases=(
-                Case(
-                    (When(protocol_ids=_BK),),
-                    Outcome(effects_palette=EDITOR_ROUTE, effects_palette_combined=EDITOR_ROUTE),
-                ),
-            ),
-            otherwise=Outcome(effects_palette=EARLY_EDITOR_ROUTE, effects_palette_combined=EARLY_EDITOR_ROUTE),
-        ),
-        Rule(
-            "normal template DIY version",
-            cases=(
-                Case(
-                    _NORMAL_DIY,
-                    Outcome(effects_layered=WORKSHOP_ROUTE, layered_recipe=Recipe.NORMAL),
-                ),
-            ),
-            otherwise=Outcome(effects_layered=None, layered_recipe=None),
-        ),
-        Rule(
-            "catalogue scene format",
-            cases=(
-                Case(
-                    _SECTION_LEVELS,
-                    Outcome(scenes_scene_formats=frozenset({0, 1})),
-                ),
-            ),
-            otherwise=Outcome(scenes_scene_formats=frozenset({0})),
-        ),
-        Rule(
-            "catalogue scene upload admission",
-            cases=(Case(_SCENE_GATE, Outcome(scenes_uploads=True)),),
-            otherwise=Outcome(scenes_uploads=False),
-        ),
-        Rule(
-            "local scene roster",
-            cases=(Case(_SCENE_GATE, Outcome(scenes_selector_codes=frozenset())),),
-            otherwise=Outcome(scenes_selector_codes=scenes.RGBIC_LOCAL_SCENES),
-        ),
-    ),
-    controls=frozenset({Control.GRADUAL}),
-    pacing=Pacing(byte_index_upload_interval=0.12),
-)
+identity = product_identity(protocols=("1/1", "1/2", "2/1"), listed_only=True)
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    early = pair in ("1/1", "1/2")
+    levels = (
+        fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
+    ) or (fw.at_least("1.06.00") and hw.at_least("1.00.01") and hw.below("2.00.00"))
+    layers = levels or fw.at_least("1.04.00") or pair == "1/2"
+    upload = via.early_upload_then_start if early else via.upload_then_start
+    white = via.kelvin(2000, 9000)
+    colour = via.rgb if levels else via.masked_rgb
+    lights = 50
+
+    yield spec.layout(lights=lights)
+    yield spec.light(
+        power=via.power, brightness=via.scaled(20, 254) if unit.first_board else via.percent, rgb=colour, white=white
+    )
+    yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
+    yield spec.settings(via.gradual)
+    if fw.at_least("1.04.00") or pair == "1/2":
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    else:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+    uploaded_music = (early and fw.at_least("1.07.00") and unit.first_board) or (
+        pair == "2/1" and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")
+    )
+    yield spec.music(
+        unit.menu.strip_programmes(uploaded=uploaded_music),
+        via.short_energetic if early else via.music,
+        sensitivity=(0, 99),
+    )
+    yield spec.design(unit.menu.palettes(combined=True), upload)
+    if levels:
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
+    if layers:
+        yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
+    yield spec.reports(
+        read.mode,
+        read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels, replay_levels_through=100),
+    )

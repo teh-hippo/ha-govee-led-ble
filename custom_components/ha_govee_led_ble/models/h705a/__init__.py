@@ -1,89 +1,37 @@
 """H705A permanent outdoor lights."""
 
-from .. import outdoor_lights
-from ..vocab import (
-    FLAGGED_COLOUR_QUERY,
-    PHYSICAL_IC_PAINT,
-    VERSION_READS,
-    Capability,
-    Case,
-    ConfiguredStrings,
-    ConnectRead,
-    Control,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Outcome,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    SectionLayout,
-    StandardCommands,
-    StandardStatus,
-    When,
-)
+from collections.abc import Iterator
 
-_REFRESH = ProtocolId(1, 1)
-_MANUAL = ProtocolId(1, 2)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
 
-MODEL = Model(
-    sku="H705A",
-    identity=IdentityPolicy(
-        protocol_ids=frozenset({_REFRESH, _MANUAL}),
-        reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SEGMENT_RGB,
-            Capability.SEGMENT_BRIGHTNESS,
-            Capability.SEGMENT_COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    geometry=Geometry(
-        SectionLayout(4, 27, round_up=False, max_lights=108),
-        lights=36,
-    ),
-    commands=StandardCommands(kelvin=KelvinRange(2000, 9000)),
-    status=StandardStatus(
-        segment_group_size=4,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    controls=frozenset({Control.GRADUAL}),
-    rules=(
-        Rule(
-            "The installation report listener checks the protocol code separately from the settings screen",
-            cases=(Case((When(protocol_ids=frozenset({_REFRESH})),), Outcome(status_reports_light_count=True)),),
-            otherwise=Outcome(status_reports_light_count=False),
-        ),
-        Rule(
-            "Installation refresh requires protocol 1/1",
-            cases=(Case((When(protocol_ids=frozenset({_REFRESH})),), Outcome(refresh_installation=True)),),
-            otherwise=Outcome(refresh_installation=False),
-        ),
-        Rule(
-            "The manual string selector requires the registered non-refresh protocol",
-            cases=(
-                Case(
-                    (When(protocol_ids=frozenset({_MANUAL})),),
-                    Outcome(geometry_configured_strings=ConfiguredStrings(12, 9), controls_configured_strings=True),
-                ),
-            ),
-            otherwise=Outcome(geometry_configured_strings=None, controls_configured_strings=False),
-        ),
-    ),
-    scenes=Scenes("h705a", scene_formats=frozenset({0, 1})),
-    effects=outdoor_lights.EFFECTS,
-    paint=PHYSICAL_IC_PAINT,
-    palette=outdoor_lights.PALETTE,
-    layered_presets=outdoor_lights.LAYERED_PRESETS,
-    music=outdoor_lights.MUSIC,
-)
+identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2"))
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    if unit.protocol == "1/2":
+        installation = via.strings(range(1, 10), bulbs=12, nominal=36, physical_limit=224)
+        yield spec.settings(installation)
+        lights = installation.lights
+    elif unit.protocol == "1/1":
+        lights = read.installed_lights(nominal=36, maximum=108, physical_limit=224)
+    else:
+        lights = read.unknown_length
+    white = via.kelvin(2000, 9000)
+
+    yield spec.layout(lights=lights)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.sections(
+        lights.groups(4, limit=56, round_up=False), rgb=via.rgb, white=white, brightness=via.relative_level
+    )
+    yield spec.settings(via.gradual)
+    if unit.protocol == "1/1":
+        yield spec.actions(via.refresh_installation)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.music(unit.menu.programmes(family="outdoor"), via.counted_palette, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    if lights.count is not None:
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers(recipe="outdoor"), via.fixed_workshop_then_start)
+
+    yield spec.reports(read.mode, read.sections(4, minimum_lights=4))

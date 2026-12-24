@@ -5,7 +5,9 @@ import signal
 import pytest
 
 from custom_components.ha_govee_led_ble.effect_names import entries, normalise, resolve
-from tests.lamps import HRGBIC
+from tests.lamps import HRGBIC as STRIP
+
+HRGBIC = STRIP.resolve()
 
 
 @pytest.mark.parametrize("with_unrelated_collision", [False, True])

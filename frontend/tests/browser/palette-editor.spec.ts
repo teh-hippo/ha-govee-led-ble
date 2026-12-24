@@ -41,6 +41,32 @@ test("the combined palette editor stops removal at the strictest selected family
   await expect(context.getByRole("button", { name: "Remove colour 1" })).toHaveCount(0);
 });
 
+test("paired palettes can drop and restore only the base", async ({ page }) => {
+  const context = page.getByTestId("multi-context");
+  const editor = context.locator("govee-custom-effect-editor").first();
+  await editor.evaluate(element => {
+    const target = element as HTMLElementTagNameMap["govee-custom-effect-editor"];
+    const catalogue = target.catalogue!;
+    catalogue.palette!.section_effects = catalogue.palette!.effects;
+    catalogue.palette!.multi_max = 2;
+    const content = target.content!;
+    if (content.kind !== "palette_combined") throw new Error("Expected combined palette");
+    target.content = { ...content, effects: content.effects.slice(0, 2) };
+    target.disabled = true;
+  });
+  const remove = context.getByRole("button", { name: "Remove base" });
+  const add = context.getByRole("button", { name: "Add base" });
+  await expect(remove).toBeDisabled();
+  await editor.evaluate(element => {
+    (element as HTMLElementTagNameMap["govee-custom-effect-editor"]).disabled = false;
+  });
+  await remove.tap();
+  await expect(context.getByTestId("multi-order")).toHaveText("[2]");
+  await add.tap();
+  await expect(context.getByTestId("multi-order")).toHaveText("[2,1]");
+  await expect(add).toHaveCount(0);
+});
+
 test("effect sequences retain their card layout without container-query support", async ({ page }) => {
   await page.route("**/src/custom-effect-editor.ts*", async route => {
     const response = await route.fetch();

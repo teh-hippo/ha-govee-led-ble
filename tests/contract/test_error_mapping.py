@@ -113,7 +113,7 @@ async def test_only_an_identity_conflict_fails_a_check_after_setup(setup_entry, 
         (RuntimeError, "unknown"),
     ],
 )
-async def test_manual_config_flow_reports_connection_failure(hass, exception, code) -> None:
+async def test_manual_config_flow_reports_connection_failure(hass, lamp, exception, code) -> None:
     flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     with (
         patch(
@@ -128,7 +128,7 @@ async def test_manual_config_flow_reports_connection_failure(hass, exception, co
     assert result["errors"] == {"base": code}
 
 
-async def test_manual_config_flow_logs_redacted_connection_failure(hass, caplog) -> None:
+async def test_manual_config_flow_logs_redacted_connection_failure(hass, lamp, caplog) -> None:
     error = BleakError(f"Connection failed for {ADDRESS}")
     with (
         caplog.at_level(logging.DEBUG, logger="custom_components.ha_govee_led_ble.config_flow"),
@@ -195,7 +195,7 @@ async def test_studio_apply_does_not_expose_backend_errors(hass, setup_entry, la
             "effect": "clockwise",
             "speed": 50,
             "brightness": 80,
-            "segments": [None] * HRGBIC.segments,
+            "segments": [None] * entry.runtime_data.resolved.segments,
         },
     )
     for failure, code, target, method in [

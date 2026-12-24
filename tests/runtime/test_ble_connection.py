@@ -4,11 +4,58 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from bleak.exc import BleakDBusError
+from bleak.exc import BleakDBusError, BleakError
 from bleak_retry_connector import BleakClientWithServiceCache
 
 from custom_components.ha_govee_led_ble.runtime import ble_connection as ble
-from tests.fake_lamp import ADDRESS
+from custom_components.ha_govee_led_ble.runtime import link
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import Power
+from tests.fake_lamp import ADDRESS, Domain
+from tests.lamps import HRGBIC
+
+LAMP_SKU = HRGBIC.sku
+
+
+@pytest.mark.parametrize("hold", [False, True])
+async def test_shutdown_retires_a_late_connection_without_subscribing(hass, lamp, hold) -> None:
+    device = Device(hass, ADDRESS, HRGBIC)
+    establish = link.async_establish_ble_connection
+
+    async def connect(*args, **kwargs):
+        client = await establish(*args, **kwargs)
+        await device.shutdown()
+        return client
+
+    device.link.hold = hold
+    with patch.object(link, "async_establish_ble_connection", side_effect=connect), pytest.raises(BleakError):
+        await device.refresh()
+    client = lamp.clients[-1]
+    assert client.callback is None and client.disconnect_count == 1
+    assert not device.link.connected and not client.connected
+    with pytest.raises(BleakError):
+        await device.refresh()
+    assert len(lamp.clients) == 1
+
+
+async def test_shutdown_ends_a_pending_reply_and_blocks_queued_commands(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, HRGBIC)
+    requested = asyncio.Event()
+
+    def observe(data: bytes) -> None:
+        if data[:2] == bytes([0xAA, Domain.brightness]):
+            requested.set()
+
+    lamp.on_write = observe
+    lamp.drop[Domain.brightness] = 1
+    reading = asyncio.create_task(device.refresh(give_way=False))
+    await asyncio.wait_for(requested.wait(), 1)
+    queued = asyncio.create_task(device.submit(Power(False)))
+    await device.shutdown()
+    for task in (reading, queued):
+        with pytest.raises(BleakError):
+            await asyncio.wait_for(task, 1)
+    assert len(lamp.clients) == 1 and not lamp.clients[0].connected
 
 
 async def test_failed_connect_leaves_recovery_to_the_connector(hass) -> None:

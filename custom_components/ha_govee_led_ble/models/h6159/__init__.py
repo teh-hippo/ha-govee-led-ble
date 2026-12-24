@@ -1,161 +1,47 @@
 """H6159 RGB strip light."""
 
-from .. import status, whole_light
-from ..vocab import (
-    COMPANION_WHOLE_COLOUR,
-    EARLY_COMMANDS,
-    FLAGGED_COLOUR_QUERY,
-    FLAGGED_WHOLE_COLOUR,
-    RGB_MUSIC,
-    RGB_MUSIC_WITH_PALETTE,
-    STANDARD_CONFIRM,
-    WHOLE_BASIC_FAMILIES,
-    BrightnessRegister,
-    Capability,
-    Case,
-    Clock,
-    EffectRoute,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    MusicCode,
-    MusicMode,
-    Outcome,
-    Pacing,
-    PaletteSpec,
-    PolledRead,
-    ProtocolId,
-    Queries,
-    Read,
-    Rule,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-    Start,
-    Transfer,
-    When,
-    WholeColourLayout,
+from collections.abc import Iterator
+
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Pacing
+
+identity = product_identity(
+    protocols=("2/1",),
+    named=("GBK_",),
+    original_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
+    unlisted_is_original=True,
+    retry_unknown_firmware=True,
 )
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
-_PROTOCOL_IDS = frozenset({ProtocolId(2, 1)})
-_BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
-_STANDARD_COMMANDS = StandardCommands(kelvin=KelvinRange(2000, 9000))
-_MUSIC_ONLY = (MusicMode("music", MusicCode.dynamic),)
-_PALETTE_UPLOAD = EffectRoute(Transfer.BYTE_INDEX, Start.DIY, destination_range=(1, 240), default_code=1)
-_EARLY_PALETTE_UPLOAD = EffectRoute(Transfer.EARLY, Start.DIY, destination_range=(1, 240), default_code=1)
 
-_MATCH_PROTOCOL = When(protocol_ids=_PROTOCOL_IDS)
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    type_two = pair == "2/1"
+    first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
+    upload = via.early_upload_then_start if first_board and not type_two else via.upload_then_start
+    white = via.kelvin(2000, 9000)
 
-MODEL = Model(
-    sku="H6159",
-    identity=IdentityPolicy(
-        protocol_ids=_PROTOCOL_IDS,
-        protocol_id_names=("GBK_",),
-        original_controller_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
-        require_named_protocol_id=True,
-        unlisted_protocol_id_is_original=True,
-        retry_unknown_optional_firmware=True,
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    geometry=Geometry(sections=1),
-    commands=_STANDARD_COMMANDS,
-    status=StandardStatus(
-        connect=status.connection_reads,
-        polled=(
-            PolledRead(Read.POWER, Clock.EVERY_POLL),
-            PolledRead(Read.BRIGHTNESS, Clock.STATE),
-            PolledRead(Read.COLOUR_MODE, Clock.STATE),
-        ),
-        mode_colour=True,
-        companion_kelvin=KelvinRange(2000, 9000),
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    music=Music(),
-    scenes=Scenes("h6159", selector_codes=frozenset({0, 1, 4, 5, 7, 8, 9})),
-    palette=PaletteSpec(
-        families=WHOLE_BASIC_FAMILIES,
-        basic_speed_min=0,
-        combined_speed_min=0,
-    ),
-    pacing=Pacing(byte_index_upload_interval=0.3),
-    rules=(
-        Rule(
-            "whole-light brightness range",
-            cases=(
-                Case(
-                    (_MATCH_PROTOCOL,),
-                    Outcome(
-                        commands_brightness=_STANDARD_COMMANDS.brightness,
-                        status_brightness_reply=StandardStatus.brightness_reply,
-                        commands_writers_brightness=_STANDARD_COMMANDS.writers.brightness,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                commands_brightness=_BRIGHTNESS_REGISTER.to_wire,
-                status_brightness_reply=_BRIGHTNESS_REGISTER.from_wire,
-                commands_writers_brightness=EARLY_COMMANDS.brightness,
-            ),
-        ),
-        Rule(
-            "picker whole-colour writer",
-            cases=(Case((_MATCH_PROTOCOL,), Outcome(commands_writers_static_colour=COMPANION_WHOLE_COLOUR)),),
-            otherwise=Outcome(commands_writers_static_colour=FLAGGED_WHOLE_COLOUR),
-        ),
-        Rule(
-            "picker whole-colour reply",
-            cases=(Case((_MATCH_PROTOCOL,), Outcome(status_mode_colour_layout=WholeColourLayout.SIGNED_KELVIN)),),
-            otherwise=Outcome(status_mode_colour_layout=WholeColourLayout.FLAGGED),
-        ),
-        Rule(
-            "music mode menu",
-            cases=(
-                Case(whole_light.palette_versions(_MATCH_PROTOCOL), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
-                Case((_MATCH_PROTOCOL,), Outcome(music_modes=RGB_MUSIC.modes)),
-                Case((When("1.07.00"),), Outcome(music_modes=RGB_MUSIC_WITH_PALETTE.modes)),
-                Case((When("1.03.00"),), Outcome(music_modes=RGB_MUSIC.modes)),
-            ),
-            otherwise=Outcome(music_modes=_MUSIC_ONLY),
-        ),
-        *whole_light.music_rules(_MATCH_PROTOCOL, STANDARD_CONFIRM),
-        Rule(
-            "scene options or built-in scenes",
-            cases=(Case((_MATCH_PROTOCOL, When("1.03.00")), Outcome(scenes_uploads=True)),),
-            otherwise=Outcome(scenes_uploads=False),
-        ),
-        Rule(
-            "normal palette DIY transfer",
-            cases=(
-                Case((_MATCH_PROTOCOL,), Outcome(effects_palette=_PALETTE_UPLOAD)),
-                Case(
-                    (When(hardware_at_least="1.00.00", hardware_below="2.00.00"),),
-                    Outcome(effects_palette=_EARLY_PALETTE_UPLOAD),
-                ),
-            ),
-            otherwise=Outcome(effects_palette=_PALETTE_UPLOAD),
-        ),
-        Rule(
-            "normal combined palette DIY route",
-            cases=(
-                Case((_MATCH_PROTOCOL,), Outcome(effects_palette_combined=_PALETTE_UPLOAD)),
-                Case(
-                    (When("1.02.03", "1.00.00", hardware_below="2.00.00"),),
-                    Outcome(effects_palette_combined=_EARLY_PALETTE_UPLOAD),
-                ),
-                Case((When("1.02.03"),), Outcome(effects_palette_combined=_PALETTE_UPLOAD)),
-            ),
-            otherwise=Outcome(effects_palette_combined=None),
-        ),
-    ),
-)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent if type_two else via.scaled(6, 254),
+        rgb=via.repeat_tint if type_two else via.early_colour,
+        white=white,
+    )
+    if type_two or fw.at_least("1.03.00"):
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload, local=(0, 1, 4, 5, 7, 8, 9))
+    else:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
+    yield spec.music(
+        unit.picker_music if type_two else unit.menu.original_music(fw, single="music"),
+        via.music if type_two else via.styled_music if fw.at_least("1.03.00") else via.single_music,
+        sensitivity=(0, 99),
+    )
+    yield spec.design(unit.menu.palettes(combined=type_two or fw.at_least("1.02.03"), speed_min=0), upload)
+
+    yield spec.reports(
+        read.mode,
+        read.signed_kelvin if type_two else read.flagged_colour,
+        read.picker_music(unit) if type_two else read.original_music(fw),
+    )

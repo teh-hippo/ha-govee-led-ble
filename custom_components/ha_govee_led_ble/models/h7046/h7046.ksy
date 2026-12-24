@@ -56,7 +56,14 @@ types:
             'bulk_status::domain::colour_mode': colour_mode(true)
             'bulk_status::domain::device_info': device_info_reply
             'bulk_status::domain::power_on_behaviour': power_on_reply
+            'bulk_status::domain::physical_ic_count': physical_ic_count_reply
             'bulk_status::domain::segments': segments_reply(segment_count, group_size)
+  physical_ic_count_reply:
+    seq:
+      - id: count
+        type: u2be
+      - id: unknown_tail
+        size-eos: true
   write:
     seq:
       - id: header
@@ -101,7 +108,7 @@ types:
         type:
           switch-on: header
           cases:
-            'framing::prefix::query': status_reply(segment_count, segment_group_size)
+            'framing::prefix::query': status_reply
             'framing::prefix::report': lamp_reports_reply
             'framing::prefix::bulk': bulk_status_frame_reply
             _: ack_reply(header.to_i)
@@ -165,7 +172,6 @@ types:
             - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
             - standard_queries::domain::power_on_behaviour
-            - standard_queries::domain::segments
       - id: body
         size: 17
         type:
@@ -175,13 +181,7 @@ types:
             'standard_queries::domain::brightness': zero_body
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::power_on_behaviour': zero_body
-            'standard_queries::domain::segments': segment_query_body(20)
   status_reply:
-    params:
-      - id: segment_count
-        type: u1
-      - id: segment_group_size
-        type: u1
     seq:
       - id: domain
         type: u1
@@ -192,7 +192,6 @@ types:
             - standard_status::domain::brightness
             - standard_status::domain::colour_mode
             - standard_status::domain::power_on_behaviour
-            - standard_status::domain::segments
       - id: body
         size: 17
         type:
@@ -202,7 +201,6 @@ types:
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode(false)
             'standard_status::domain::power_on_behaviour': power_on_reply
-            'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
     params:
       - id: combined
@@ -387,21 +385,6 @@ types:
         enum: standard_queries::colour_request
         valid:
           in-enum: true
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
-  segment_query_body:
-    doc: Selects one of the model's segment reply groups.
-    params:
-      - id: group_count
-        type: u1
-    seq:
-      - id: group
-        type: u1
-        valid:
-          min: 1
-          max: group_count
       - id: zeros
         type: u1
         valid: 0
@@ -803,7 +786,7 @@ types:
       - id: mask_size
         type: u1
         valid: 2
-        doc: Ten bulb positions.  Each one is the matching bulb on both strings.
+        doc: Ten logical effect positions, distinct from the twenty direct colour targets.
       - id: groups
         type: group
         repeat: expr
@@ -859,34 +842,6 @@ types:
         enum: power_on::power_on_state
       - id: unknown_tail
         size-eos: true
-  segment_page_reply:
-    doc: |
-      Brightness and colour by segment. A page can have more slots than segments;
-      the unused bytes are kept but never read as segments.
-    params:
-      - id: segment_count
-        type: u1
-      - id: group_size
-        type: u1
-    seq:
-      - id: group
-        type: u1
-        valid:
-          min: 1
-          max: (segment_count + group_size - 1) / group_size
-      - id: segments
-        type: segment_record_reply
-        repeat: expr
-        repeat-expr: num_segments
-      - id: unused
-        doc: Bytes of the slots without a segment, zero or not.
-        type: u1
-        repeat: expr
-        repeat-expr: (4 - num_segments) * 4
-    instances:
-      num_segments:
-        doc: Meaningful record count, independent of unused wire slots and record values.
-        value: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
   segment_record_reply:
     seq:
       - id: brightness

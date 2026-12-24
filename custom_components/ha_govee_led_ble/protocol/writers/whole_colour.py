@@ -22,6 +22,10 @@ _PICKER_KELVIN = {
 }
 
 
+def picker_kelvin(rgb: Rgb) -> int | None:
+    return _PICKER_KELVIN.get(rgb)
+
+
 def bounded_picker_kelvin(rgb: Rgb) -> int | None:
     return _BOUNDED_PICKER.kelvin_of(rgb)
 
@@ -44,7 +48,7 @@ def companion_static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: in
 
 def picker_static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
     """Keep the picked RGB; an exact white-palette match also carries its temperature and canonical colour."""
-    if not kelvin and (value := _PICKER_KELVIN.get(rgb_direct)) is not None:
+    if not kelvin and (value := picker_kelvin(rgb_direct)) is not None:
         kelvin, preview = _WARM_WHITE(value)
     return static_colour(rgb_direct, kelvin, preview, mask)
 

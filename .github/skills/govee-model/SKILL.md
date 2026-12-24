@@ -20,6 +20,20 @@ Use the same verified description in the model's Kaitai documentation.
   the whole model for a SKU without a narrower scope.
 - `repair <scope>`: investigate and correct confirmed defects across affected callers.
 
+## Build or audit a compositional declaration
+
+1. Start with the [evidence guide](../../../docs/evidence.md#start-here) and the private route index it points to.
+   Search closed issues and released behaviour as well as open reports.  Record the example that would disprove the proposed route.
+2. Derive the **protocol inventory** from reachable actions before looking at the implementation inventory.
+   Include exclusions, different entry points and failure behaviour.  Reuse navigation freely; reuse a conclusion
+   only after proving the same dispatch, parameters and reply consumer for this identity.
+3. For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from those facts.
+   For `assess` or `repair`, generate the [operation comparison](../../../docs/evidence.md#compare-operation-inventories).
+   Follow each operation through HA or Studio to the user-visible result.  A narrow investigation need not audit unrelated operations.
+4. Reconcile the two inventories on one source fingerprint.  Record shared findings once, member differences
+   separately and unresolved claims explicitly.  Update the owning evidence entry when a counterexample changes it.
+   Read-only work returns proposed corrections, not edits.  Report partial coverage as partial.
+
 ## Compare and act
 
 Use [model evidence](../../../docs/evidence.md) to check the claim.

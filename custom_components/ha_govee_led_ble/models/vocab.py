@@ -1,10 +1,10 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import KW_ONLY, dataclass, field, replace
-from enum import Enum, IntEnum, StrEnum, auto
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import KW_ONLY, dataclass, replace
+from enum import IntEnum, StrEnum
 from types import MappingProxyType
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, Protocol
 
 from ..protocol.advertisement import ProtocolId
 from ..protocol.converters import (
@@ -47,7 +47,6 @@ from ..protocol.writers.masked_colour import static_colour as MASKED_COLOUR  # n
 from ..protocol.writers.masked_music import music_selector as MASKED_MUSIC  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.masked_music import short_energetic_selector as SHORT_ENERGETIC_MUSIC  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.plain_music import music_selector as PLAIN_MUSIC  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.plain_music import retained_selector as RETAINED_MUSIC  # noqa: N812 - selected callable.
 from ..protocol.writers.single_palette_diy import Sized
 from ..protocol.writers.whole_colour import companion_static_colour as COMPANION_WHOLE_COLOUR  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.whole_music import music_selector as WHOLE_MUSIC  # noqa: N812 - model data names the selected callable.
@@ -92,7 +91,7 @@ from .effects import (
     Start,
     native_body_kind,
 )
-from .geometry import ConfiguredStrings, Geometry, Recipe, SceneGroupLayout, SectionLayout
+from .geometry import ConfiguredStrings, Geometry, Recipe, SectionLayout
 from .identity import IdentityPolicy, ProtocolConflictError
 from .layer_patterns import BULB_RIBBON, bloom_layers, bulb_spin_layers, meteor_layers, shower_layers, stack_layers
 from .layered_presets import (
@@ -142,20 +141,6 @@ from .music import (
     rgbic_music,
 )
 from .normal_presets import normal_presets
-from .rules import (
-    Case,
-    IdentityValue,
-    Rule,
-    Seen,
-    When,
-    _given,
-    any_identity,
-    build,
-    facet,
-    outcomes,
-    raw_outcomes,
-    required,
-)
 from .scenes import RGB_LOCAL_SCENES, RGB_SCENE_OPERATIONS, RGBIC_LOCAL_SCENES, Scenes
 from .status import (
     COUNT_READS,
@@ -167,7 +152,7 @@ from .status import (
     WIFI_VERSION_READS,
     Clock,
     ConnectRead,
-    InlineMusic,
+    Pacing,
     PartDialect,
     PolledRead,
     Queries,
@@ -191,7 +176,6 @@ PROJECTOR_POWER = projector.power
 PROJECTOR_POWER_QUERY = standard_queries.projection
 PROJECTOR_SCENE = projector.scene
 PICKER_WHOLE_COLOUR = whole_colour.picker_static_colour
-BOUNDED_PICKER_WHOLE_COLOUR = whole_colour.bounded_picker_static_colour
 EARLY_COMMANDS = early_commands
 PAIRED_COLOUR = paired_colour
 PART_COMMANDS = parts
@@ -203,9 +187,7 @@ POWER_ON_STATE_QUERY = standard_queries.power_on_state
 BRANDED_AND_GBK_NAMES = ("ihoment_", "Govee_", "Minger_", "GBK_")  # GVH and GV names carry no ID for type 0
 
 
-HDMI_BOX_SELECTIONS = range(1, 11)
 HDMI_INPUTS = range(1, 5)
-HDMI_BOX_FALLBACK = 9  # what the reference selects when the box reports a selection it does not list
 HDR_POSITIONS = range(
     int(video_settings.Video.HdrPositionLimit.minimum), int(video_settings.Video.HdrPositionLimit.maximum) + 1
 )
@@ -502,24 +484,8 @@ STANDARD_CONFIRM: Mapping[Capability | EffectKind, Evidence] = MappingProxyType(
 
 
 @dataclass(frozen=True)
-class Pacing:
-    """Timeouts and operation intervals in seconds."""
-
-    reply: float = 6.0  # the reference waits this long for a write's answer
-    read: float = 3.0  # and this long for a read's
-    byte_index_upload_interval: float = 0.0
-    identity_interval: float = 0.0
-    idle_release: float = 3.0  # release mode: disconnect after this long unused
-    # Power queries keep the connection alive.  Brightness, mode and segments need less frequent polling.
-    hold_poll: float = 2.0
-    state_poll: float = 15.0
-    segment_poll: float = 60.0
-    handshake: float = 6.0
-
-
-@dataclass(frozen=True)
 class Writers:
-    """The writer each action uses, standard unless named; a rule swaps any of them by version."""
+    """Writers selected by the resolved product."""
 
     power: Callable[[bool], bytes] = standard_commands.power
     brightness: Callable[[int], bytes] = standard_commands.brightness
@@ -544,36 +510,21 @@ class StandardCommands:
     writers: Writers = Writers()
     boolean_power_on: bool = False
     kelvin_direct_rgb: Rgb = RGB_WHITE
+    swatch_kelvin: Callable[[Rgb], int | None] | None = None
     bulb_colours: bool = False  # a segment takes three colours, top first, as well as one
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
     kelvin_groups: tuple[tuple[int, ...], ...] = ()
-    repeats_section_levels: bool = True  # the reference sends a reported section brightness back, even past 100
 
 
-# What a part's light can take: its colour and Kelvin are its own segments'; its brightness is its own segments'
-# (SEGMENT_BRIGHTNESS) or the whole lamp's (BRIGHTNESS).
-PART_CAPABILITIES = frozenset(
-    {Capability.RGB, Capability.COLOUR_TEMP, Capability.BRIGHTNESS, Capability.SEGMENT_BRIGHTNESS}
-)
 _PART_MASK_WIDTH = 8
 
 
-@dataclass(frozen=True)
-class Part:
-    """A physically separate light of the lamp, shown as its own light entity beside the main light."""
-
-    key: str  # its entity's translation key and unique ID suffix
-    segments: tuple[int, ...]  # the lamp's segments it is made of, from 1
-    enable: int  # its number in the part enable command and in the light status report
-    capabilities: frozenset[Capability] = frozenset()  # from PART_CAPABILITIES; none: on and off only
-
-    def __post_init__(self) -> None:
-        if not self.capabilities <= PART_CAPABILITIES:
-            extra = sorted(self.capabilities - PART_CAPABILITIES)
-            raise ValueError(f"part {self.key} names capabilities a part cannot take: {extra}")
+class _SwitchPosition(Protocol):
+    @property
+    def enable(self) -> int: ...
 
 
-def part_mask_bits(parts: tuple[Part, ...]) -> int:
+def part_mask_bits(parts: tuple[_SwitchPosition, ...]) -> int:
     indices = [part.enable for part in parts]
     if not indices or len(set(indices)) != len(indices) or any(not 0 <= index < _PART_MASK_WIDTH for index in indices):
         raise ValueError("combined parts need distinct bit positions in one byte")
@@ -653,6 +604,13 @@ class InlineVideoState:
     zones: tuple[int, int, int, int]
 
 
+@dataclass(frozen=True, slots=True)
+class EnclosureLight:
+    brightness: range
+    selections: range
+    fallback: int
+
+
 @dataclass(frozen=True)
 class BlankScreenPolicy:
     """When the lamp treats the screen as blank: by low brightness (1) or a single tone (2), each after its delay."""
@@ -694,17 +652,15 @@ class Video:
     registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
     preserve_edge_pair: bool = False
     inline_zones: bool = False  # four brightness values travel in the mode selector, not 0xae
+    fresh_mode: bool = False
     mode_brightness: bool = False  # editable whole-strip level in the standard mode selector
     independent_zone_register: bool = False
     hdmi: bool = False
+    enclosure: EnclosureLight | None = None
     hdmi_hdr: bool = False
     three_submodes: bool = False  # the resolved inline layout offers value 2 as well as 0 and 1
     layout: VideoLayout = VideoLayout.STANDARD
     blank_screen_timer_choices: BlankScreenTimerChoices | None = None
-
-    @property
-    def fresh_mode(self) -> bool:
-        return self.inline_zones or self.layout is not VideoLayout.STANDARD
 
     @property
     def saturation_bounds(self) -> tuple[int, int]:
@@ -750,501 +706,11 @@ class DreamView:
     music_group: bool = False
 
 
-class _Unset(Enum):
-    VALUE = auto()
-
-
-@dataclass(frozen=True, kw_only=True)
-class Outcome:
-    """Changes owned by one rule. An explicit None clears a value; omission leaves it alone."""
-
-    calibrate_white_balance: bool | _Unset = _Unset.VALUE
-    capabilities: frozenset[Capability] | _Unset = _Unset.VALUE
-    capabilities_brightness: bool | _Unset = _Unset.VALUE
-    capabilities_colour_temp: bool | _Unset = _Unset.VALUE
-    capabilities_music: bool | _Unset = _Unset.VALUE
-    capabilities_rgb: bool | _Unset = _Unset.VALUE
-    capabilities_scene: bool | _Unset = _Unset.VALUE
-    capabilities_segment_brightness: bool | _Unset = _Unset.VALUE
-    capabilities_segment_colour_temp: bool | _Unset = _Unset.VALUE
-    capabilities_segment_rgb: bool | _Unset = _Unset.VALUE
-    commands: StandardCommands | _Unset = _Unset.VALUE
-    commands_brightness: Callable[[int], int] | _Unset = _Unset.VALUE
-    commands_kelvin: KelvinRange | _Unset = _Unset.VALUE
-    commands_kelvin_groups: tuple[tuple[int, ...], ...] | _Unset = _Unset.VALUE
-    commands_mask: Callable[[Iterable[int], int], int] | _Unset = _Unset.VALUE
-    commands_writers: Writers | _Unset = _Unset.VALUE
-    commands_writers_brightness: Callable[[int], bytes] | _Unset = _Unset.VALUE
-    commands_writers_gradual: Callable[[int], bytes] | _Unset = _Unset.VALUE
-    commands_writers_music_selector: Callable[..., bytes] | _Unset = _Unset.VALUE
-    commands_writers_static_colour: Callable[[Rgb, int, Rgb, int], bytes] | _Unset = _Unset.VALUE
-    confirm: Mapping[Capability | EffectKind, Evidence] | _Unset = _Unset.VALUE
-    controls: frozenset[Control] | _Unset = _Unset.VALUE
-    controls_configured_strings: bool | _Unset = _Unset.VALUE
-    controls_current_limit: bool | _Unset = _Unset.VALUE
-    controls_dreamview_laser: bool | _Unset = _Unset.VALUE
-    controls_gradual: bool | _Unset = _Unset.VALUE
-    controls_low_blue_light: bool | _Unset = _Unset.VALUE
-    controls_power_on_behaviour: bool | _Unset = _Unset.VALUE
-    controls_white_balance_calibrated: bool | _Unset = _Unset.VALUE
-    dreamview_enabled: bool | _Unset = _Unset.VALUE
-    dreamview_same_brightness: bool | _Unset = _Unset.VALUE
-    effects: Mapping[EffectKind, EffectRoute] | _Unset = _Unset.VALUE
-    effects_layered: EffectRoute | _Unset | None = _Unset.VALUE
-    effects_painted: EffectRoute | _Unset | None = _Unset.VALUE
-    effects_drawing: EffectRoute | _Unset | None = _Unset.VALUE
-    effects_palette: EffectRoute | _Unset | None = _Unset.VALUE
-    effects_palette_combined: EffectRoute | _Unset | None = _Unset.VALUE
-    geometry_configured_strings: ConfiguredStrings | _Unset | None = _Unset.VALUE
-    geometry_lights: int | _Unset | None = _Unset.VALUE
-    geometry_sections: int | SectionLayout | _Unset = _Unset.VALUE
-    layered_presets: tuple[LayeredPreset, ...] | _Unset = _Unset.VALUE
-    layered_recipe: Recipe | _Unset | None = _Unset.VALUE
-    music: Music | _Unset | None = _Unset.VALUE
-    music_mode_overrides: Mapping[str, MusicModeOverride] | _Unset = _Unset.VALUE
-    music_modes: tuple[MusicMode, ...] | _Unset = _Unset.VALUE
-    music_recipe: Recipe | _Unset | None = _Unset.VALUE
-    music_sensitivity_max: int | _Unset = _Unset.VALUE
-    paint: PaintSpec | _Unset | None = _Unset.VALUE
-    palette: PaletteSpec | _Unset | None = _Unset.VALUE
-    palette_families: tuple[PaletteFamily, ...] | _Unset = _Unset.VALUE
-    palette_multi_families: frozenset[int] | _Unset | None = _Unset.VALUE
-    parts: tuple[Part, ...] | _Unset = _Unset.VALUE
-    projector_split: bool | _Unset | None = _Unset.VALUE
-    refresh_installation: bool | _Unset = _Unset.VALUE
-    scene_groups: bool | _Unset = _Unset.VALUE
-    scenes: Scenes | _Unset | None = _Unset.VALUE
-    scenes_operations: frozenset[SceneOperation] | _Unset | None = _Unset.VALUE
-    scenes_scene_formats: frozenset[int] | _Unset = _Unset.VALUE
-    scenes_selector_codes: frozenset[int] | _Unset = _Unset.VALUE
-    scenes_uploads: bool | _Unset = _Unset.VALUE
-    status: StandardStatus | _Unset = _Unset.VALUE
-    status_brightness_reply: Callable[[int], int] | _Unset = _Unset.VALUE
-    status_connect: tuple[ConnectRead, ...] | _Unset = _Unset.VALUE
-    status_kelvin_bars: tuple[tuple[int, ...], ...] | _Unset = _Unset.VALUE
-    status_legacy_scene_id: bool | _Unset = _Unset.VALUE
-    status_remapped_mode: bool | _Unset = _Unset.VALUE
-    status_mode_colour: bool | _Unset = _Unset.VALUE
-    status_inline_music: InlineMusic | _Unset | None = _Unset.VALUE
-    status_mode_colour_layout: WholeColourLayout | _Unset | None = _Unset.VALUE
-    status_mode_pair_colour: bool | _Unset = _Unset.VALUE
-    status_polled: tuple[PolledRead, ...] | _Unset = _Unset.VALUE
-    status_queries: Queries | _Unset = _Unset.VALUE
-    status_queries_gradual: Callable[[], bytes] | _Unset = _Unset.VALUE
-    status_queries_segments: Callable[[int], bytes] | _Unset = _Unset.VALUE
-    status_reports_light_count: bool | _Unset = _Unset.VALUE
-    status_reuse_music_colour: bool | _Unset = _Unset.VALUE
-    status_segment_group_size: int | _Unset | None = _Unset.VALUE
-    video_hdmi_hdr: bool | _Unset = _Unset.VALUE
-    video_mode_brightness: bool | _Unset = _Unset.VALUE
-    video_registers_black_border: bool | _Unset = _Unset.VALUE
-    video_registers_blank_screen: bool | _Unset = _Unset.VALUE
-    video_registers_relative_brightness: bool | _Unset = _Unset.VALUE
-    video_registers_white_balance: bool | _Unset = _Unset.VALUE
-    video_registers_whole_relative_brightness: bool | _Unset = _Unset.VALUE
-    video_sound_effects: bool | _Unset = _Unset.VALUE
-    video_three_submodes: bool | _Unset = _Unset.VALUE
-    video_white_balance_read_only: bool | _Unset = _Unset.VALUE
-
-    def facets(self) -> dict[tuple[str, ...], object]:
-        values: tuple[tuple[tuple[str, ...], object], ...] = (
-            (("calibrate_white_balance",), self.calibrate_white_balance),
-            (("capabilities",), self.capabilities),
-            (("capabilities", Capability.BRIGHTNESS), self.capabilities_brightness),
-            (("capabilities", Capability.COLOUR_TEMP), self.capabilities_colour_temp),
-            (("capabilities", Capability.MUSIC), self.capabilities_music),
-            (("capabilities", Capability.RGB), self.capabilities_rgb),
-            (("capabilities", Capability.SCENE), self.capabilities_scene),
-            (("capabilities", Capability.SEGMENT_BRIGHTNESS), self.capabilities_segment_brightness),
-            (("capabilities", Capability.SEGMENT_COLOUR_TEMP), self.capabilities_segment_colour_temp),
-            (("capabilities", Capability.SEGMENT_RGB), self.capabilities_segment_rgb),
-            (("commands",), self.commands),
-            (("commands", "brightness"), self.commands_brightness),
-            (("commands", "kelvin"), self.commands_kelvin),
-            (("commands", "kelvin_groups"), self.commands_kelvin_groups),
-            (("commands", "mask"), self.commands_mask),
-            (("commands", "writers"), self.commands_writers),
-            (("commands", "writers", "brightness"), self.commands_writers_brightness),
-            (("commands", "writers", "gradual"), self.commands_writers_gradual),
-            (("commands", "writers", "music_selector"), self.commands_writers_music_selector),
-            (("commands", "writers", "static_colour"), self.commands_writers_static_colour),
-            (("confirm",), self.confirm),
-            (("controls",), self.controls),
-            (("controls", Control.CONFIGURED_STRINGS), self.controls_configured_strings),
-            (("controls", Control.CURRENT_LIMIT), self.controls_current_limit),
-            (("controls", Control.DREAMVIEW_LASER), self.controls_dreamview_laser),
-            (("controls", Control.GRADUAL), self.controls_gradual),
-            (("controls", Control.LOW_BLUE_LIGHT), self.controls_low_blue_light),
-            (("controls", Control.POWER_ON_BEHAVIOUR), self.controls_power_on_behaviour),
-            (("controls", Control.WHITE_BALANCE_CALIBRATED), self.controls_white_balance_calibrated),
-            (("dreamview", "enabled"), self.dreamview_enabled),
-            (("dreamview", "same_brightness"), self.dreamview_same_brightness),
-            (("effects",), self.effects),
-            (("effects", EffectKind.LAYERED), self.effects_layered),
-            (("effects", EffectKind.PAINTED), self.effects_painted),
-            (("effects", EffectKind.DRAWING), self.effects_drawing),
-            (("effects", EffectKind.PALETTE), self.effects_palette),
-            (("effects", EffectKind.PALETTE_COMBINED), self.effects_palette_combined),
-            (("geometry", "configured_strings"), self.geometry_configured_strings),
-            (("geometry", "lights"), self.geometry_lights),
-            (("geometry", "sections"), self.geometry_sections),
-            (("layered_presets",), self.layered_presets),
-            (("layered_recipe",), self.layered_recipe),
-            (("music",), self.music),
-            (("music", "mode_overrides"), self.music_mode_overrides),
-            (("music", "modes"), self.music_modes),
-            (("music", "recipe"), self.music_recipe),
-            (("music", "sensitivity_max"), self.music_sensitivity_max),
-            (("paint",), self.paint),
-            (("palette",), self.palette),
-            (("palette", "families"), self.palette_families),
-            (("palette", "multi_families"), self.palette_multi_families),
-            (("parts",), self.parts),
-            (("projector_split",), self.projector_split),
-            (("refresh_installation",), self.refresh_installation),
-            (("scene_groups_enabled",), self.scene_groups),
-            (("scenes",), self.scenes),
-            (("scenes", "operations"), self.scenes_operations),
-            (("scenes", "scene_formats"), self.scenes_scene_formats),
-            (("scenes", "selector_codes"), self.scenes_selector_codes),
-            (("scenes", "uploads"), self.scenes_uploads),
-            (("status",), self.status),
-            (("status", "brightness_reply"), self.status_brightness_reply),
-            (("status", "connect"), self.status_connect),
-            (("status", "kelvin_bars"), self.status_kelvin_bars),
-            (("status", "legacy_scene_id"), self.status_legacy_scene_id),
-            (("status", "remapped_mode"), self.status_remapped_mode),
-            (("status", "mode_colour"), self.status_mode_colour),
-            (("status", "mode_colour_layout"), self.status_mode_colour_layout),
-            (("status", "mode_pair_colour"), self.status_mode_pair_colour),
-            (("status", "inline_music"), self.status_inline_music),
-            (("status", "polled"), self.status_polled),
-            (("status", "queries"), self.status_queries),
-            (("status", "queries", "gradual"), self.status_queries_gradual),
-            (("status", "queries", "segments"), self.status_queries_segments),
-            (("status", "reports_light_count"), self.status_reports_light_count),
-            (("status", "reuse_music_colour"), self.status_reuse_music_colour),
-            (("status", "segment_group_size"), self.status_segment_group_size),
-            (("video", "hdmi_hdr"), self.video_hdmi_hdr),
-            (("video", "mode_brightness"), self.video_mode_brightness),
-            (("video", "registers", VideoSetting.BLACK_BORDER), self.video_registers_black_border),
-            (("video", "registers", VideoSetting.BLANK_SCREEN), self.video_registers_blank_screen),
-            (("video", "registers", VideoSetting.RELATIVE_BRIGHTNESS), self.video_registers_relative_brightness),
-            (("video", "registers", VideoSetting.WHITE_BALANCE), self.video_registers_white_balance),
-            (
-                ("video", "registers", VideoSetting.WHOLE_RELATIVE_BRIGHTNESS),
-                self.video_registers_whole_relative_brightness,
-            ),
-            (("video", "sound_effects"), self.video_sound_effects),
-            (("video", "three_submodes"), self.video_three_submodes),
-            (("video", "white_balance_read_only"), self.video_white_balance_read_only),
-        )
-        return {path: value for path, value in values if value is not _Unset.VALUE}
-
-
-EARLY_GRADUAL_FACETS = Outcome(
-    commands_writers_gradual=standard_commands.gradual_early, status_queries_gradual=EARLY_GRADUAL_QUERY
-)
-STANDARD_GRADUAL_FACETS = Outcome(
-    commands_writers_gradual=standard_commands.gradual, status_queries_gradual=standard_queries.gradual
-)
-
-
-@dataclass(frozen=True)
-class Model:
-    sku: str
-    identity: IdentityPolicy
-    capabilities: frozenset[Capability]
-    geometry: Geometry
-    commands: StandardCommands
-    status: StandardStatus
-    rules: tuple[Rule, ...] = ()
-    confirm: Mapping[Capability | EffectKind, Evidence] = STANDARD_CONFIRM
-    parts: tuple[Part, ...] = ()  # physically separate lights, each its own entity; none: the main light only
-    scenes: Scenes | None = None
-    scene_groups_enabled: bool = False
-    scene_groups: SceneGroupLayout = ()
-    music: Music | None = None
-    effects: Mapping[EffectKind, EffectRoute] = field(default_factory=dict)
-    paint: PaintSpec | None = None
-    palette: PaletteSpec | None = None
-    layered_recipe: Recipe | None = None
-    layered_presets: tuple[LayeredPreset, ...] = ()
-    native_presets: tuple[NativePreset, ...] = ()
-    # Native effect families by ID: how each body travels. Its scenes need only this; authored content of a family also
-    # needs the family's body format among `effects`.
-    native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
-    video: Video | None = None
-    calibrate_white_balance: bool = False
-    refresh_installation: bool = False
-    projector_split: bool | None = None
-    controls: frozenset[Control] = frozenset()
-    write_only_registers: frozenset[Register] = frozenset()
-    installation_diagrams: bool = False  # strip direction is an installation diagram rather than a rotation
-    dreamview: DreamView | None = None  # DreamView sync-group leadership
-    # Effect families (scenes, music, video) an entry lists when its options name none; None: every supported one.
-    default_effect_families: frozenset[str] | None = None
-    pacing: Pacing = Pacing()
-
-    @property
-    def segments(self) -> int:
-        sections = self.geometry.sections
-        if isinstance(sections, SectionLayout):
-            return sections.count(self.geometry.lights) if self.geometry.lights is not None else 0
-        return sections
-
-    @property
-    def lights(self) -> int | None:
-        return self.geometry.lights
-
-    @property
-    def transfers(self) -> frozenset[Transfer]:
-        """The transfers its uploads may travel in."""
-        effects = {route.transfer for route in self.effects.values()}
-        return frozenset(
-            {Transfer.BYTE_INDEX, *effects, *(family.transfer for family in self.native_families.values())}
-        )
-
-    def evidence(self, capability: Capability | EffectKind) -> Evidence | None:
-        """What confirms a capability. A section write trusts its ACK where the section pages are not read."""
-        found = self.confirm.get(capability)
-        if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
-            return ACK
-        return found
-
-    @property
-    def registers(self) -> frozenset[Register]:
-        """The registers something on the lamp writes."""
-        return frozenset(
-            spec.register
-            for control in Control
-            if control in self.controls
-            and isinstance(spec := self.control_spec(control), SwitchSpec | SelectSpec | NumberSpec)
-            and spec.register is not None
-        )
-
-    def control_spec(self, control: Control) -> ControlSpec:
-        if control is Control.STRIP_DIRECTION and self.installation_diagrams:
-            return INSTALLATION_DIAGRAMS
-        if control is Control.POWER_ON_BEHAVIOUR and self.commands.boolean_power_on:
-            return SwitchSpec(Register.POWER_ON_BEHAVIOUR)
-        if control is Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
-            return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
-        return CONTROL_SPECS[control]
-
-    def register_values(self, register: Register) -> frozenset[int]:
-        if register is Register.CONFIGURED_STRINGS and self.geometry.configured_strings is None:
-            return frozenset()
-        values: set[int] = set()
-        for control in CONTROL_SPECS:
-            spec = self.control_spec(control)
-            if isinstance(spec, NumberSpec) and spec.register is register and spec.bounds:
-                values.update(range(spec.bounds[0], spec.bounds[1] + 1))
-            if isinstance(spec, SwitchSpec | SelectSpec) and spec.register is register:
-                values.update((0, 1) if isinstance(spec, SwitchSpec) else (wire for _, wire in spec.options))
-        return frozenset(values)
-
-    @property
-    def light_capacity(self) -> int | None:
-        """The uncut factory light count, preserved when `SectionLayout` resolves a reported count."""
-        sections = self.geometry.sections
-        if isinstance(sections, SectionLayout):
-            return sections.max_lights or self.geometry.lights
-        return self.geometry.lights
-
-    @property
-    def setting_reads(self) -> tuple[Read, ...]:
-        controls = tuple(
-            read
-            for control in Control
-            if control in self.controls
-            and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.POWER)
-            and not any(register.read is read for register in self.write_only_registers)
-        )
-        video = (
-            tuple(
-                read
-                for setting, read in VIDEO_SETTING_READS.items()
-                if setting in self.video.registers
-                and not (
-                    self.video.inline_zones
-                    and not self.video.independent_zone_register
-                    and setting is VideoSetting.RELATIVE_BRIGHTNESS
-                )
-            )
-            if self.video is not None
-            else ()
-        )
-        if self.video is not None and self.video.hdmi_hdr:
-            video += (Read.VIDEO_SATURATION,)
-        dreamview = tuple(
-            read
-            for read in DREAMVIEW_READS
-            if self.dreamview is not None
-            and self.dreamview.enabled
-            and (
-                not self.dreamview.music_group
-                or read in {Read.DREAMVIEW, Read.DREAMVIEW_BRIGHTNESS, Read.DREAMVIEW_SAME_BRIGHTNESS}
-            )
-            and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview.same_brightness)
-        )
-        parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
-        return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
-
-    @property
-    def supplementary_zones(self) -> bool:
-        """Inline video does not depend on the separate zone observation."""
-        return (
-            self.video is not None
-            and self.video.inline_zones
-            and self.video.independent_zone_register
-            and VideoSetting.RELATIVE_BRIGHTNESS in self.video.registers
-        )
-
-    @property
-    def recovery_settings(self) -> tuple[ConnectRead, ...]:
-        return tuple(
-            ConnectRead(read, optional=read is not Read.GRADUAL or not self.status.requires_blending)
-            for read in self.setting_reads
-        )
-
-    @property
-    def connect_reads(self) -> tuple[ConnectRead, ...]:
-        """Individual queries on connection, excluding the combined reply and settings."""
-        return self.identity.reads + self.status.connect
-
-    @property
-    def asked_once(self) -> frozenset[Read]:
-        """The reads the lamp may leave unanswered."""
-        return frozenset(step.read for step in (*self.connect_reads, *self.recovery_settings) if step.optional)
-
-    @property
-    def reads(self) -> frozenset[Read]:
-        bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
-        groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
-        identity = frozenset(step.read for step in self.identity.reads)
-        return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
-
-    @property
-    def bulk_domains(self) -> tuple[Read, ...]:
-        """What the combined read asks for on this identity, in the reference's order."""
-        settings = tuple(read for read in self.setting_reads if read in self.status.bulk and read is not Read.GRADUAL)
-        segments = (Read.SEGMENTS,) if Read.SEGMENTS in self.status.bulk else ()
-        gradual = (Read.GRADUAL,) if Read.GRADUAL in self.setting_reads and Read.GRADUAL in self.status.bulk else ()
-        if self.status.part_dialect is PartDialect.INDEXED_PALETTE:
-            return (*settings, *gradual, *segments)
-        return (*settings, *segments, *gradual)
-
-    @property
-    def edge_evidence(self) -> Evidence:
-        return Read.RELATIVE_BRIGHTNESS if self.video is not None and self.video.preserve_edge_pair else ACK
-
-    @property
-    def video_settings(self) -> frozenset[VideoSetting]:
-        if self.video is None:
-            return frozenset()
-        sound = {VideoSetting.SOUND_EFFECTS} if self.video.sound_effects else set()
-        brightness = {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.mode_brightness else set()
-        settings = VIDEO_MODE_SETTINGS | sound | brightness | self.video.registers
-        return settings - {VideoSetting.WHITE_BALANCE} if self.video.white_balance_read_only else settings
-
-    @property
-    def folder(self) -> str:
-        """models/<folder>/ holds the model's schema, scenes and Studio facts; it is named for the model."""
-        return self.sku.lower()
-
-    @property
-    def schema(self) -> str:
-        """The generated Kaitai module of models/<folder>/<folder>.ksy."""
-        return self.folder
-
-
-def control_specs[T: ControlSpec](model: Model, kind: type[T]) -> Iterator[tuple[Control, T]]:
-    """A control can be a switch on one controller and a select on another."""
-    found = outcomes(model)
-    for control in Control:
-        for resolved in found:
-            if control in resolved.controls and isinstance(spec := resolved.control_spec(control), kind):
-                yield control, spec
-                break
-
-
-def resolve(
-    model: Model,
-    firmware: str | None,
-    hardware: str | None,
-    protocol_id: ProtocolId | tuple[int, int] | None = None,
-    *,
-    protocol_known: bool = True,
-    protocol_advertised: bool = False,
-    wifi_firmware: str | None = None,
-    wifi_hardware: str | None = None,
-    lights: int | None = None,
-    configured_strings: int | None = None,
-) -> Model:
-    """The model with each rule's outcome for this identity, and the segments its installed lights give.
-
-    An unlisted protocol ID is our miss: the lamp uses the newest listed rules, without projector split or laser,
-    unless the model runs it as the original controller.
-    """
-    resolved = resolve_rules(
-        model,
-        firmware,
-        hardware,
-        protocol_id,
-        protocol_known=protocol_known,
-        protocol_advertised=protocol_advertised,
-        wifi_firmware=wifi_firmware,
-        wifi_hardware=wifi_hardware,
-    )
-    sections = resolved.geometry.sections
-    if (strings := resolved.geometry.configured_strings) is not None and configured_strings is not None:
-        if configured_strings not in strings.counts:
-            raise ValueError(f"{model.sku} cannot configure {configured_strings} strings")
-        lights = configured_strings * strings.per_string
-    if lights is not None:
-        layout = (
-            replace(sections, max_lights=resolved.light_capacity) if isinstance(sections, SectionLayout) else sections
-        )
-        resolved = replace(resolved, geometry=replace(resolved.geometry, sections=layout, lights=lights))
-    return build(resolved)
-
-
-def resolve_rules(
-    model: Model,
-    firmware: str | None,
-    hardware: str | None,
-    protocol_id: ProtocolId | tuple[int, int] | None = None,
-    *,
-    protocol_known: bool = True,
-    protocol_advertised: bool = False,
-    wifi_firmware: str | None = None,
-    wifi_hardware: str | None = None,
-) -> Model:
-    """Apply identity rules before installed geometry and recipes are resolved."""
-    normalised = None if protocol_id is None else ProtocolId(*protocol_id)
-    selection = model.identity.select(normalised)
-    seen = Seen(
-        parse(firmware),
-        parse(hardware),
-        selection.effective,
-        protocol_known,
-        parse(wifi_firmware),
-        parse(wifi_hardware),
-        protocol_advertised,
-    )
-    resolved = _given(model, [rule.outcome(seen) for rule in model.rules])
-    if selection.unlisted:
-        return replace(resolved, projector_split=None, controls=resolved.controls - {Control.DREAMVIEW_LASER})
-    return resolved
-
-
 __all__ = [
     "ACK",
     "BAR_PALETTE",
     "BIG_ENDIAN_DIRECT_COLOUR",
     "BLUE",
-    "BOUNDED_PICKER_WHOLE_COLOUR",
     "BRANDED_AND_GBK_NAMES",
     "BULB_RIBBON",
     "COLOUR_SEGMENTS",
@@ -1260,7 +726,6 @@ __all__ = [
     "DREAMVIEW_READS",
     "EARLY_COMMANDS",
     "EARLY_EDITOR_ROUTE",
-    "EARLY_GRADUAL_FACETS",
     "EARLY_GRADUAL_QUERY",
     "EDITOR_ROUTE",
     "FIXED_DIY_DESTINATION",
@@ -1307,7 +772,6 @@ __all__ = [
     "PROJECTOR_POWER_QUERY",
     "PROJECTOR_SCENE",
     "RED",
-    "RETAINED_MUSIC",
     "RGBIC_LOCAL_SCENES",
     "RGBIC_SLUGS",
     "RGB_LOCAL_SCENES",
@@ -1320,7 +784,6 @@ __all__ = [
     "SINGLE_WHOLE_MUSIC",
     "SPRAWL_MUSIC_MODE",
     "STANDARD_CONFIRM",
-    "STANDARD_GRADUAL_FACETS",
     "STANDARD_MUSIC_MODES",
     "STANDARD_PAINT",
     "STANDARD_PALETTE",
@@ -1341,7 +804,6 @@ __all__ = [
     "BrightnessRegister",
     "BulbMusic",
     "Capability",
-    "Case",
     "ChromaticFamily",
     "ChromaticMusic",
     "ChromaticPalette",
@@ -1360,7 +822,6 @@ __all__ = [
     "Evidence",
     "Geometry",
     "IdentityPolicy",
-    "IdentityValue",
     "InlineVideoState",
     "KelvinRange",
     "LayeredAreaSpec",
@@ -1370,7 +831,6 @@ __all__ = [
     "LayeredMovementSpec",
     "LayeredPreset",
     "LayeredReply",
-    "Model",
     "Music",
     "MusicCode",
     "MusicMode",
@@ -1380,14 +840,12 @@ __all__ = [
     "NativeFamily",
     "NativePreset",
     "NumberSpec",
-    "Outcome",
     "Pacing",
     "PaintSpec",
     "PaintStyle",
     "PaletteFamily",
     "PaletteSpec",
     "PaletteSubstyle",
-    "Part",
     "PartDialect",
     "PolledRead",
     "ProtocolConflictError",
@@ -1401,14 +859,12 @@ __all__ = [
     "Reread",
     "Rgb",
     "RgbicMusicOptions",
-    "Rule",
     "Scene",
     "SceneOperation",
     "SceneType",
     "Scenes",
     "SectionColour",
     "SectionLayout",
-    "Seen",
     "SelectSpec",
     "SensorSpec",
     "SizedEffect",
@@ -1426,30 +882,20 @@ __all__ = [
     "VideoSetting",
     "VideoSettings",
     "VideoSubmode",
-    "When",
     "WhiteBalanceGains",
     "WholeColourLayout",
     "Writers",
-    "any_identity",
     "bloom_layers",
     "brightness_block",
     "brightness_percent",
-    "build",
     "bulb_spin_layers",
-    "control_specs",
-    "facet",
     "floor_lamp_music_with_presets",
     "meteor_layers",
     "native_body_kind",
     "normal_presets",
-    "outcomes",
     "parse",
     "preset_layer",
-    "raw_outcomes",
     "replace",
-    "required",
-    "resolve",
-    "resolve_rules",
     "rgbic_layered_presets",
     "rgbic_music",
     "segment_mask_lsb",

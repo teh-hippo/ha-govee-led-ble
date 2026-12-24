@@ -75,7 +75,7 @@ Scale review to the risk of the change.  Trace affected callers and fix the caus
 Review related changes together and revisit conclusions only when their assumptions change.
 
 Get a [second review](docs/evidence.md#independent-review) for new models, behaviour changes spanning multiple
-controllers or when a [release hold](docs/known-problems.md#release-holds) requires it.
+controllers or when a [release hold](docs/release-candidates.md#release-holds) requires it.
 Group models that follow the same path; check selection and exceptions separately.
 For new models, check the [implementation scope](docs/models.md#approval-boundaries).
 

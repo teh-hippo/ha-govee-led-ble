@@ -1,52 +1,28 @@
 """H6006 Smart LED Bulb."""
 
-from .. import status
-from ..scenes import RGB_SCENE_OPERATIONS
-from ..vocab import (
-    EDITOR_ROUTE,
-    FLAGGED_COLOUR_QUERY,
-    STANDARD_CONFIRM,
-    WHOLE_COLOUR,
-    WHOLE_LIGHT_PALETTE,
-    Capability,
-    Clock,
-    EffectKind,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Pacing,
-    PolledRead,
-    ProtocolId,
-    Queries,
-    Read,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-    Writers,
-)
+from collections.abc import Iterator
 
-MODEL = Model(
-    sku="H6006",
-    identity=IdentityPolicy(protocol_ids=frozenset({ProtocolId(1, 1), ProtocolId(2, 1)})),
-    capabilities=frozenset(
-        {Capability.POWER, Capability.BRIGHTNESS, Capability.RGB, Capability.COLOUR_TEMP, Capability.SCENE}
-    ),
-    geometry=Geometry(sections=1),
-    commands=StandardCommands(kelvin=KelvinRange(2700, 6500), writers=Writers(static_colour=WHOLE_COLOUR)),
-    status=StandardStatus(
-        connect=status.connection_reads,
-        polled=(
-            PolledRead(Read.POWER, Clock.EVERY_POLL),
-            PolledRead(Read.BRIGHTNESS, Clock.STATE),
-            PolledRead(Read.COLOUR_MODE, Clock.STATE),
-        ),
-        mode_colour=True,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    scenes=Scenes("h6006", operations=RGB_SCENE_OPERATIONS),
-    effects={EffectKind.PALETTE: EDITOR_ROUTE, EffectKind.PALETTE_COMBINED: EDITOR_ROUTE},
-    palette=WHOLE_LIGHT_PALETTE,
-    confirm={**STANDARD_CONFIRM, Capability.RGB: Read.COLOUR_MODE, Capability.COLOUR_TEMP: Read.COLOUR_MODE},
-    pacing=Pacing(byte_index_upload_interval=0.13),
-)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Pacing, Read
+
+identity = product_identity(protocols=("1/1", "2/1"))
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.13))
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent,
+        rgb=via.whole_colour,
+        white=via.kelvin(2700, 6500),
+        confirm_rgb=Read.COLOUR_MODE,
+        confirm_white=Read.COLOUR_MODE,
+    )
+
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
+    yield spec.design(unit.menu.palettes(profile="bulb", combined=True, speed_min=0), via.upload_then_start)
+
+    yield spec.reports(
+        read.power, read.brightness, read.static_mode, read.colour_if_present, read.scene, read.external_music
+    )

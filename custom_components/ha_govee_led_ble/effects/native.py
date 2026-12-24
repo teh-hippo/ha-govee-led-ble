@@ -4,7 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
-from ..models.vocab import EffectKind, Model, NativeFamily
+from ..models.product import Resolved
+from ..models.vocab import EffectKind, NativeFamily
 from ..protocol.writers import native_bodies as bodies
 from ..protocol.writers import single_palette_diy as single
 from .content import (
@@ -28,7 +29,7 @@ _SIGNED_MAX = 127
 _LAYER_KINDS = bodies.Layers.LayerKind
 
 
-def decode(model: Model, content: Mapping[str, Any], *, scene: bool = False) -> bodies.Body:
+def decode(model: Resolved, content: Mapping[str, Any], *, scene: bool = False) -> bodies.Body:
     """The body of saved native content: a scene needs only its family's route; authored content also the lamp's
     permission for the family's body format."""
     family = model.native_families.get(integer(content, "family", 0, _WORD))
@@ -94,7 +95,7 @@ def decode(model: Model, content: Mapping[str, Any], *, scene: bool = False) -> 
     )
 
 
-def _section(model: Model, value: object, *, first: bool) -> bodies.Section | None:
+def _section(model: Resolved, value: object, *, first: bool) -> bodies.Section | None:
     if value is None:
         return None
     layer = _mapping(value)

@@ -1,40 +1,55 @@
 """An HPAGES through HA, for each identity: the lamp only answers the segment page layout it speaks."""
 
 from dataclasses import replace
+from functools import partial
 from unittest.mock import patch
 
 import pytest
 from homeassistant.const import STATE_ON
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.protocol.converters import BrightnessRegister
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import WHITE, Domain, Lamp, Speaks
-from tests.lamps import HPAGES as MODEL
-from tests.lamps import STANDARD_CONFIRM, Capability, Read
+from tests.lamps.pages import HPAGES, describe
 
 ENTITY = "light.govee_hpages"
 NAME = "ihoment_HPAGES_EEFF"
 RED = (255, 0, 0)
+
+
+def _three_per_page(product: Product) -> Speaks:
+    model = product.resolve(protocol="2/1", firmware="1.06.00", hardware="1.00.02")
+    return Speaks(model, NAME, b"1.06.00", b"1.00.02", "segments", 3, {0x8803: bytes.fromhex("ec000201")})
+
+
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
-THREE_PER_PAGE = Speaks(MODEL, NAME, b"1.06.00", b"1.00.02", "segments", 3, {0x8803: bytes.fromhex("ec000201")})
+THREE_PER_PAGE = _three_per_page(HPAGES)
 # As an owner's lamp reported itself (architecture §3.1, the labelled deviation).
-FOUR_PER_PAGE = Speaks(MODEL, NAME, b"1.00.11", b"3.08.01", "segments", 4, {0x8803: bytes.fromhex("ec000301")})
+FOUR_PER_PAGE = Speaks(
+    HPAGES.resolve(protocol="3/1", firmware="1.00.11", hardware="3.08.01"),
+    NAME,
+    b"1.00.11",
+    b"3.08.01",
+    "segments",
+    4,
+    {0x8803: bytes.fromhex("ec000301")},
+)
 # An older lamp, read as every HPAGES is: broadcast version 0 carries no protocol ID.
-OLDER = Speaks(MODEL, NAME, b"1.05.00", b"1.00.01", "segments", 3, {0x8800: bytes.fromhex("ec000201")})
-_BRIGHTNESS_REGISTER = BrightnessRegister(6, 254)
-SCALED_MODEL = replace(
-    MODEL,
-    commands=replace(MODEL.commands, brightness=_BRIGHTNESS_REGISTER.to_wire),
-    status=replace(MODEL.status, brightness_reply=_BRIGHTNESS_REGISTER.from_wire),
+OLDER = Speaks(
+    HPAGES.resolve(firmware="1.05.00", hardware="1.00.01"),
+    NAME,
+    b"1.05.00",
+    b"1.00.01",
+    "segments",
+    3,
+    {0x8800: bytes.fromhex("ec000201")},
 )
-SCALED_LAMP = replace(THREE_PER_PAGE, model=SCALED_MODEL)
-KELVIN_MODEL = replace(
-    MODEL,
-    confirm={**STANDARD_CONFIRM, Capability.COLOUR_TEMP: Read.SEGMENTS},
-)
-KELVIN_LAMP = replace(THREE_PER_PAGE, model=KELVIN_MODEL)
+SCALED_MODEL = replace(HPAGES, describe=partial(describe, scaled=True))
+SCALED_LAMP = _three_per_page(SCALED_MODEL)
+KELVIN_MODEL = replace(HPAGES, describe=partial(describe, confirm_white=True))
+KELVIN_LAMP = _three_per_page(KELVIN_MODEL)
 LAMPS = pytest.mark.parametrize(
     "lamp",
     [
@@ -53,8 +68,8 @@ def _pages_read(lamp: Lamp) -> set[int]:
 @LAMPS
 async def test_setup_reads_every_segment_in_the_layout_the_lamp_speaks(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    lamp.segments = [(n * 5, (n, 2 * n, 3 * n)) for n in range(1, MODEL.segments + 1)]
-    await setup_loaded(setup_entry, MODEL)
+    lamp.segments = [(n * 5, (n, 2 * n, 3 * n)) for n in range(1, lamp.speaks.model.segments + 1)]
+    await setup_loaded(setup_entry, HPAGES)
 
     state = hass.states.get(ENTITY)
     assert state.state == STATE_ON
@@ -67,7 +82,7 @@ async def test_setup_reads_every_segment_in_the_layout_the_lamp_speaks(hass, set
 @LAMPS
 async def test_segment_colour_and_brightness_are_confirmed(hass, setup_entry, lamp) -> None:
     lamp.power = True
-    await setup_loaded(setup_entry, MODEL)
+    await setup_loaded(setup_entry, HPAGES)
 
     state = await call(hass, ENTITY, "set_segment_color", domain=DOMAIN, segments=["1", "15"], color=list(RED))
     assert [rgb for _level, rgb in lamp.segments] == [RED, *[WHITE] * 13, RED]
@@ -88,7 +103,7 @@ async def test_kelvin_write_is_confirmed_by_segment_readback(hass, setup_entry, 
         state = await call(hass, ENTITY, color_temp_kelvin=2500)
 
     assert _pages_read(lamp) == {Domain.segments}
-    expected = KELVIN_MODEL.commands.kelvin(2500)[1]
+    expected = KELVIN_LAMP.model.commands.kelvin(2500)[1]
     assert [colour for _level, colour in lamp.segments] == [expected] * len(lamp.segments)
     assert "unconfirmed_state_fields" not in state.attributes
 
@@ -100,14 +115,15 @@ async def test_segment_brightness_uses_raw_percent_with_scaled_whole_brightness(
     hass, setup_entry, lamp, brightness: int, selection: str
 ) -> None:
     lamp.power = True
-    segments = ["1"] if selection == "first" else [str(n) for n in range(1, MODEL.segments + 1)]
+    indices = range(1, lamp.speaks.model.segments + 1)
+    segments = ["1"] if selection == "first" else [str(n) for n in indices]
     with patch.dict(MODELS, {SCALED_MODEL.sku: SCALED_MODEL}):
         await setup_loaded(setup_entry, SCALED_MODEL)
         state = await call(
             hass, ENTITY, "set_segment_brightness", domain=DOMAIN, segments=segments, brightness=brightness
         )
 
-    expected = [brightness if str(n) in segments else 100 for n in range(1, MODEL.segments + 1)]
+    expected = [brightness if str(n) in segments else 100 for n in indices]
     assert [level for level, _rgb in lamp.segments] == expected
     assert state.attributes["segment_brightness"] == expected
     assert "unconfirmed_state_fields" not in state.attributes
@@ -117,7 +133,7 @@ async def test_segment_brightness_uses_raw_percent_with_scaled_whole_brightness(
 @pytest.mark.parametrize("effect", ["Afternoon", "Separation"])
 async def test_scene_and_music_run_and_read_back(hass, setup_entry, lamp, effect: str) -> None:
     lamp.power = True
-    await setup_loaded(setup_entry, MODEL)
+    await setup_loaded(setup_entry, HPAGES)
 
     state = await call(hass, ENTITY, effect=effect)
 

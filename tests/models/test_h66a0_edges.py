@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h66a0 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -12,10 +12,14 @@ from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, Edge
 from tests.fake_lamp import ADDRESS, frame, lamp_for
 from tests.models.test_h66a0_video import SPEAKS
 
+PRODUCT = MODELS["H66A0"]
+
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.02, read=0.02)))
+    device = Device(
+        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    )
     query = frame(0xAA, 0xAE, 1)
     levels = (12, 34, 56, 78)
     lamp.edges = bytes([1, 4, 90, 80, 70, 60, 5, 6])
@@ -59,7 +63,9 @@ async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.02, read=0.02)))
+    device = Device(
+        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    )
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
     lamp.edges = bytes([1, 3, 10, 20, 30])
     try:
@@ -73,7 +79,7 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6099")], indirect=True)
 async def test_ordinary_edges_write_without_readback(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, lamp.speaks.model)
+    device = Device(hass, ADDRESS, lamp.speaks.model.product)
     levels = (12, 34, 56, 78)
     try:
         assert await device.submit(EdgeBrightness(levels))

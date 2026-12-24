@@ -10,18 +10,19 @@ from homeassistant.const import STATE_ON
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
-from custom_components.ha_govee_led_ble.models.h6199 import MODEL
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, setup_loaded
 
+MODEL = MODELS["H6199"]
+
 
 @pytest.mark.parametrize("protocol", [2, 3, 4])
 def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
-    model = resolve(MODEL, "1.10.04", "3.02.01", (protocol, 1))
+    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
     (selector,) = intents.frames(model, intents.MusicIntent("rhythm", power_on=False))
     assert selector[2:5] == bytes.fromhex("13 03 63")
     (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0, power_on=False))
@@ -32,7 +33,13 @@ def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
 
 @pytest.mark.parametrize("protocol", [1, 2, 3, 4])
 def test_manual_white_balance(protocol) -> None:
-    model = resolve(MODEL, "1.08.11", "3.02.01", (protocol, 1), wifi_firmware="1.00.23", wifi_hardware="1.03.00")
+    model = MODEL.resolve(
+        firmware="1.08.11",
+        hardware="3.02.01",
+        protocol=f"{protocol}/1",
+        wifi_firmware="1.00.23",
+        wifi_hardware="1.03.00",
+    )
     assert Read.WHITE_BALANCE in model.reads
     assert intents.frames(model, intents.Query(Read.WHITE_BALANCE))[0][:3] == bytes.fromhex("aa a9 00")
     payload = bytes.fromhex("aa a9 00 06 00 00 00 01 07 0a").ljust(19, b"\0")
@@ -52,7 +59,7 @@ def test_manual_white_balance(protocol) -> None:
 
 
 def test_early_catalogue_uses_scene_codes() -> None:
-    model = resolve(MODEL, "1.06.01", "1.00.00", (1, 1))
+    model = MODEL.resolve(firmware="1.06.01", hardware="1.00.00", protocol="1/1")
     for name, code in (
         ("sweet", 107),
         ("dracarys", 16182),
@@ -81,7 +88,9 @@ def test_early_catalogue_uses_scene_codes() -> None:
     ],
 )
 def test_video_level(protocol, firmware, wifi, board, route, zones) -> None:
-    model = resolve(MODEL, firmware, "3.02.01", (protocol, 1), wifi_firmware=wifi, wifi_hardware=board)
+    model = MODEL.resolve(
+        firmware=firmware, hardware="3.02.01", protocol=f"{protocol}/1", wifi_firmware=wifi, wifi_hardware=board
+    )
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video_settings) is zones
     assert (VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in model.video_settings) is (route is not None)
     content = {"kind": "video", "mode": "movie", "whole_relative_brightness": 37}
@@ -125,7 +134,7 @@ def _mode_reply(body: str) -> bytes:
     ],
 )
 def test_changing_the_picture_repeats_the_reported_video_settings(protocol, reported, repeated) -> None:
-    model = resolve(MODEL, "1.10.04", "3.02.01", (protocol, 1))
+    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
     reply = decode(model, _mode_reply(reported))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("video", 0)
     game = intents.complete(intents.VideoIntent("game"), reply.fields.get, model=model)
@@ -146,7 +155,7 @@ def test_changing_the_picture_repeats_the_reported_video_settings(protocol, repo
     ],
 )
 def test_a_reported_video_value_outside_the_limits_cannot_be_asked_for(asked) -> None:
-    model = resolve(MODEL, "1.10.04", "3.02.01", (2, 1))
+    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol="2/1")
     reply = decode(model, _mode_reply("02 00 46 02 65 fe"))
     assert isinstance(reply, Reply)
     with pytest.raises(ValueError, match=f"video {next(iter(asked))} must be"):
@@ -163,7 +172,7 @@ async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, hold
     lamp.drop = dict.fromkeys(_SILENT[silent], sys.maxsize)
     every_poll = replace(MODELS["H6199"].pacing, state_poll=0, segment_poll=0)
     options = {CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}
-    with patch.dict(MODELS, {"H6199": replace(MODELS["H6199"], pacing=every_poll)}):
+    with patch.dict(MODELS, {"H6199": replace(MODEL, connection=replace(MODEL.connection, pacing=every_poll))}):
         await setup_loaded(setup_entry, MODELS["H6199"], **options)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     entity = "light.govee_h6199"

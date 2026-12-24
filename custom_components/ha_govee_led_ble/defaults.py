@@ -17,7 +17,7 @@ from .effects.compiler import compile_content
 from .effects.content import EffectError, canonical_hash
 from .effects.templates import layered_template, music_template, native_template, source_templates, video_template
 from .models.catalogue import Scene as CatalogueScene
-from .models.vocab import Model
+from .models.product import Resolved
 from .protocol.writers import native_bodies
 from .runtime import intents
 from .runtime.intents import Intent, MusicIntent, NativeEffect, Scene, VideoIntent
@@ -51,7 +51,7 @@ class Defaults:
         found: dict[str, Any] | None = self._lamp(TEMPLATE_DEFAULTS, entry_id).get(template_id)
         return found
 
-    def saved(self, entry_id: str, model: Model, intent: Intent) -> Intent | None:
+    def saved(self, entry_id: str, model: Resolved, intent: Intent) -> Intent | None:
         """The lamp's saved default for the named effect a request runs, as a request; None: the catalogue's. One
         that no longer compiles is refused rather than passed over, so the lamp never runs what the user replaced."""
         match intent:
@@ -68,7 +68,7 @@ class Defaults:
             return None
         return compile_content(model, record["content"]).intent
 
-    def check_template(self, model: Model, template_id: str, content: Mapping[str, Any]) -> bool:
+    def check_template(self, model: Resolved, template_id: str, content: Mapping[str, Any]) -> bool:
         """Validate a template without changing the lamp or filling its omitted fields."""
         if not template_id.startswith(("template:music:", "template:video:")):
             raise EffectError("only music and video templates keep per-lamp defaults")
@@ -86,7 +86,7 @@ class Defaults:
         return canonical_hash(content) != canonical_hash(catalogue)
 
     async def set_template(
-        self, entry_id: str, model: Model, template_id: str, content: Mapping[str, Any], updated_at: str
+        self, entry_id: str, model: Resolved, template_id: str, content: Mapping[str, Any], updated_at: str
     ) -> bool:
         """Save the user's own version of a catalogue template, one the lamp runs; one equal to the catalogue's
         removes it instead. Whether a default is now kept."""
@@ -114,7 +114,7 @@ class Defaults:
     async def set_scene(
         self,
         entry_id: str,
-        model: Model,
+        model: Resolved,
         scene_id: int,
         effect_id: int,
         content: Mapping[str, Any],
@@ -206,7 +206,7 @@ class Defaults:
             await document.update(lambda d: {**d, "devices": {k: v for k, v in d["devices"].items() if k != entry_id}})
 
 
-def catalogue_template(model: Model, template_id: str) -> dict[str, Any]:
+def catalogue_template(model: Resolved, template_id: str) -> dict[str, Any]:
     """The catalogue's version of a template the model's Studio lists."""
     prefix, _, identity = template_id.rpartition(":")
     if prefix == "template:music":
@@ -227,7 +227,7 @@ def catalogue_template(model: Model, template_id: str) -> dict[str, Any]:
     return native_template(model, template_id)
 
 
-def _scene(model: Model, scene_id: int, effect_id: int) -> CatalogueScene:
+def _scene(model: Resolved, scene_id: int, effect_id: int) -> CatalogueScene:
     if model.scenes is None:
         raise EffectError(f"{model.sku} has no scene catalogue")
     found = [

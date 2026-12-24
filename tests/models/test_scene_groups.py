@@ -9,9 +9,8 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content,
 from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
-from custom_components.ha_govee_led_ble.models.h705f import MODEL as OUTDOOR_MODEL
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Pacing, Read, Register, resolve
+from custom_components.ha_govee_led_ble.models.vocab import Read, Register
 from custom_components.ha_govee_led_ble.protocol.writers import scene_groups as scene_group_writer
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -29,10 +28,21 @@ from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 from tests.studio_client import saved, ws
 
-SCENE_GROUP_MODEL = replace(MODELS["H705F"], controls=frozenset(), pacing=Pacing(reply=0.02, read=0.02))
+OUTDOOR = MODELS["H705F"]
+SCENE_GROUP_MODEL = replace(
+    OUTDOOR, connection=replace(OUTDOOR.connection, pacing=replace(OUTDOOR.pacing, reply=0.02, read=0.02))
+)
+SPEAKS = lamp_for("H705F")
+CONTROLLER = SCENE_GROUP_MODEL.resolve(
+    protocol="2/1",
+    firmware=SPEAKS.firmware.decode(),
+    hardware=SPEAKS.hardware.decode(),
+    wifi_firmware="1.02.05",
+    wifi_hardware="1.04.01",
+)
 SCENE_GROUP_LAMP = pytest.mark.parametrize(
     "lamp",
-    [replace(lamp_for("H705F"), wifi=(b"1.02.05", b"1.04.01"))],
+    [replace(SPEAKS, model=CONTROLLER, wifi=(b"1.02.05", b"1.04.01"))],
     indirect=True,
 )
 GROUP_LAYOUT = b"\x01\x03\x09\x00\x07\x00\x0b\x00\x05"
@@ -43,18 +53,22 @@ GROUP_SCENES = SceneGroups(("first", "second", "first"))
 @pytest.mark.parametrize(
     ("protocol", "wifi_hardware", "wifi_firmware", "eligible"),
     [
-        ((1, 2), "1.04.01", "1.02.05", True),
-        ((2, 1), "1.07.00", "1.01.09", True),
-        ((1, 1), "1.07.00", "1.02.05", False),
-        ((2, 1), "1.04.00", "1.02.05", False),
-        ((2, 1), "1.06.99", "1.02.04", False),
-        ((2, 1), "1.07.00", "1.01.08", False),
-        ((2, 1), None, "1.02.05", False),
+        ("1/2", "1.04.01", "1.02.05", True),
+        ("2/1", "1.07.00", "1.01.09", True),
+        ("1/1", "1.07.00", "1.02.05", False),
+        ("2/1", "1.04.00", "1.02.05", False),
+        ("2/1", "1.06.99", "1.02.04", False),
+        ("2/1", "1.07.00", "1.01.08", False),
+        ("2/1", None, "1.02.05", False),
     ],
 )
 def test_scene_groups_use_controller_versions_and_reported_layout(protocol, wifi_hardware, wifi_firmware, eligible):
-    model = resolve(
-        OUTDOOR_MODEL, "1.02.04", "3.06.01", protocol, wifi_hardware=wifi_hardware, wifi_firmware=wifi_firmware
+    model = OUTDOOR.resolve(
+        firmware="1.02.04",
+        hardware="3.06.01",
+        protocol=protocol,
+        wifi_hardware=wifi_hardware,
+        wifi_firmware=wifi_firmware,
     )
     assert "scene_groups" not in catalogue(model)["custom_kinds"]
     model = replace(model, scene_groups=((16, False), (20, True)))
@@ -65,24 +79,18 @@ def test_scene_groups_use_controller_versions_and_reported_layout(protocol, wifi
 
 
 def test_saved_scene_groups_require_complete_assignments_and_identify_their_readback() -> None:
-    model = resolve(OUTDOOR_MODEL, "1.02.04", "3.06.01", (2, 1), wifi_hardware="1.07.00", wifi_firmware="1.01.09")
-    model = replace(model, scene_groups=((12, False), (24, True)))
-    assert model.scenes is not None
-    scenes = {item.code: item for item in model.scenes.by_name.values() if model.scenes.accepts_group(item)}
-    first, second = min(scenes), max(scenes)
-    assignments = []
-    for code in (first, second):
-        template = scenes[code].template
-        assert template is not None
-        assignments.append(dict(zip(("scene_id", "effect_id"), template, strict=True)))
+    model = OUTDOOR.resolve(
+        protocol="2/1", wifi_hardware="1.07.00", wifi_firmware="1.01.09", scene_groups=((12, False), (24, True))
+    )
+    assignments = [{"scene_id": 10737, "effect_id": 17942}, {"scene_id": 33896, "effect_id": 46134}]
     content = {"kind": "scene_groups", "assignments": assignments}
     compiled = compile_content(model, content)
     assert compiled.diy_code is None
-    reported = (first, int.from_bytes(second.to_bytes(2), signed=True), 0, 0, 0)
+    reported = (11219, -31707, 0, 0, 0)  # Sunrise and A&M (33829 on upload)
     assert reported_signatures(model, compiled.mode, scene_assignments=reported) == {compiled.signature}
     assert resumed_groups(model, reported) == compiled.intent
     assert compiled.signature not in reported_signatures(
-        model, compiled.mode, scene_assignments=(second, first, 0, 0, 0)
+        model, compiled.mode, scene_assignments=(-31707, 11219, 0, 0, 0)
     )
     assert not reported_signatures(model, compiled.mode)
     with pytest.raises(EffectError, match="fresh layout"):
@@ -192,13 +200,13 @@ async def test_scene_groups_refuses_missing_or_changed_layout_before_upload(
 
 @pytest.mark.usefixtures("scene_group_catalogue")
 def test_scene_group_plan_refuses_unassigned_or_unsupported_scenes() -> None:
-    resolved = replace(SCENE_GROUP_MODEL, scene_groups_enabled=True, scene_groups=((9, False), (9, False)))
+    resolved = replace(CONTROLLER, scene_groups=((9, False), (9, False)))
     with pytest.raises(ValueError, match="every observed group"):
         frames(resolved, SceneGroups(("first",)))
     with pytest.raises(ValueError, match="has no group scene"):
         frames(resolved, SceneGroups(("first", "unknown")))
     with pytest.raises(ValueError, match="does not support"):
-        frames(replace(resolved, scene_groups_enabled=False), SceneGroups(("first", "first")))
+        frames(OUTDOOR.resolve(protocol="1/1", scene_groups=resolved.scene_groups), SceneGroups(("first", "first")))
 
 
 @SCENE_GROUP_LAMP
@@ -246,7 +254,7 @@ async def test_scene_group_layout_refuses_a_layout_changed_since_it_was_seen(has
 
 def test_scene_group_layout_plan_keeps_every_light_in_a_large_enough_group() -> None:
     current = ((9, False), (9, False))
-    resolved = replace(SCENE_GROUP_MODEL, scene_groups_enabled=True, scene_groups=current)
+    resolved = replace(CONTROLLER, scene_groups=current)
     with pytest.raises(ValueError, match="cover all 18 lights"):
         frames(resolved, SetSceneGroupLayout(current, ((9, False), (10, False))))
     with pytest.raises(ValueError, match="at least 5 lights"):
@@ -271,11 +279,9 @@ async def test_studio_applies_saved_scene_groups_then_edits_the_layout_separatel
     spec = device["catalogue"]["scene_groups"]
     assert spec["groups"] == [{"lights": 54, "reversed": False}, {"lights": 54, "reversed": True}]
     assert spec["layout"] == {"max_groups": 5, "min_group_lights": 5}
-    first, second = ({"scene_id": s["scene_id"], "effect_id": s["effect_id"]} for s in spec["scenes"][:2])
-    item = await saved(client, "Eaves", {"kind": "scene_groups", "assignments": [first, second]})
-    model = entry.runtime_data.resolved
-    compiled = compile_content(model, item["content"])
-    codes = b"".join(code.to_bytes(2, "little") for code in compiled.scene_assignments)
+    assignments = [{"scene_id": 10737, "effect_id": 17942}, {"scene_id": 10738, "effect_id": 17943}]
+    item = await saved(client, "Eaves", {"kind": "scene_groups", "assignments": assignments})
+    codes = bytes.fromhex("d32bf22b000000000000")  # Sunrise and Sunset
     apply = lamp.apply_command
 
     def report_mode(command, data):
@@ -313,16 +319,16 @@ async def test_studio_applies_saved_scene_groups_then_edits_the_layout_separatel
 @pytest.mark.usefixtures("scene_group_catalogue")
 def test_scene_group_plans_refuse_without_a_usable_layout_or_catalogue(monkeypatch) -> None:
     layout = ((9, False), (9, False))
-    enabled = replace(SCENE_GROUP_MODEL, scene_groups_enabled=True, scene_groups=layout)
+    enabled = replace(CONTROLLER, scene_groups=layout)
     with pytest.raises(ValueError, match="fresh layout"):
         frames(replace(enabled, scene_groups=()), SceneGroups(("first", "first")))
     with pytest.raises(ValueError, match="does not support"):
-        frames(replace(enabled, scene_groups_enabled=False), SetSceneGroupLayout(layout, layout))
+        frames(OUTDOOR.resolve(protocol="1/1", scene_groups=layout), SetSceneGroupLayout(layout, layout))
     with pytest.raises(ValueError, match="fresh layout"):
         frames(replace(enabled, scene_groups=()), SetSceneGroupLayout((), layout))
     with pytest.raises(ValueError, match="unsupported group scene body"):
         scene_group_writer.assignment(1, 0x1234, None, b"\x01")
-    assert resumed_groups(replace(enabled, scene_groups_enabled=False), (0x1234,) * 5) is None
+    assert resumed_groups(OUTDOOR.resolve(protocol="1/1", scene_groups=layout), (0x1234,) * 5) is None
     assert resumed_groups(enabled, (0x1234, 0x1234)) is None
     assert resumed_groups(enabled, (0x1234, 0x1234, 0x1234, 0, 0)) is None
     assert resumed_groups(enabled, (0x1234, 0x7856, 0, 0, 0)) == SceneGroups(("first", "second"))
@@ -342,8 +348,7 @@ def test_scene_group_plans_refuse_without_a_usable_layout_or_catalogue(monkeypat
 @SCENE_GROUP_LAMP
 async def test_installation_change_rereads_the_scene_group_layout(hass, lamp) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    model = replace(MODELS["H705F"], pacing=Pacing(reply=0.02, read=0.02))
-    device = Device(hass, ADDRESS, model)
+    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     lamp.versions[0x48] = b"\x00\x01\x6c\x00\x00"

@@ -102,7 +102,6 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::configured_strings
-            - standard_queries::domain::gradual
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -622,7 +621,7 @@ types:
   configured_strings_reply:
     seq:
       - id: count
-        type: u1
+        type: s1
       - id: unknown_tail
         size-eos: true
   flag_reply:

@@ -8,8 +8,9 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.models.h6159 import MODEL
-from custom_components.ha_govee_led_ble.models.vocab import Model, ProtocolId, resolve
+from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
@@ -25,6 +26,17 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.fake_lamp import Domain, lamp_for
+
+MODEL = MODELS["H6159"]
+
+
+def _lamp(firmware: str, hardware: str, protocol: tuple[int, int] | None = None) -> Resolved:
+    return MODEL.resolve(
+        firmware=firmware,
+        hardware=hardware,
+        protocol=str(ProtocolId(*protocol)) if protocol else None,
+        advertised=protocol is not None,
+    )
 
 
 @pytest.mark.parametrize(
@@ -94,7 +106,7 @@ def test_an_unlisted_gbk_id_needs_firmware_only_as_the_original_controller_does(
     assert (identity.missing == []) is optional
 
 
-def _reply(model: Model, prefix: bytes) -> status.Reply:
+def _reply(model: Resolved, prefix: bytes) -> status.Reply:
     body = prefix.ljust(19, b"\x00")
     decoded = status.decode(model, body + bytes([xor_checksum(body)]))
     assert isinstance(decoded, status.Reply)
@@ -106,17 +118,20 @@ def _reply(model: Model, prefix: bytes) -> status.Reply:
     [(None, "1.06.99", 0), ((2, 1), "2.03.99", 2), ((2, 1), "2.04.00", 1)],
 )
 def test_styled_observation_is_independent_of_playback_catalogue(protocol, firmware, style) -> None:
-    model = resolve(MODEL, firmware, "2.01.00", protocol)
+    model = _lamp(firmware, "2.01.00", protocol)
     selector = 0x13 if protocol else 0x0E
     prefix = bytes((0xAA, 5, selector, 1, 255)) + (b"\x02" if protocol else b"") + bytes.fromhex("03 11 22 33")
     expected = status.InlineMusicObservation(255, (17, 34, 51), style=style)
     assert _reply(model, prefix).inline_music == expected
-    assert _reply(replace(model, music=None), prefix).inline_music == expected
+    music = model.music_spec
+    assert music is not None
+    without_music = replace(model, declarations=tuple(item for item in model.declarations if item is not music))
+    assert _reply(without_music, prefix).inline_music == expected
 
 
 @pytest.mark.parametrize("colour", [None, (17, 34, 51)])
 def test_singleton_music_confirms_and_resumes_without_a_wire_mode_byte(colour: tuple[int, int, int] | None) -> None:
-    model = resolve(MODEL, "1.02.99", "1.00.00")
+    model = _lamp("1.02.99", "1.00.00")
     intent = MusicIntent("music", sensitivity=73, colour=colour)
     command = frames(model, intent)[-1]
     assert command[:5] == bytes([0x33, 5, 3, int(colour is not None), 73])
@@ -136,7 +151,7 @@ def test_singleton_music_confirms_and_resumes_without_a_wire_mode_byte(colour: t
 def test_brightness_and_picker_kelvin_follow_the_effective_identity(
     protocol: tuple[int, int] | None, brightness: int, selector: int
 ) -> None:
-    model = resolve(MODEL, "1.03.00", "1.00.00", protocol)
+    model = _lamp("1.03.00", "1.00.00", protocol)
     assert frames(model, Brightness(50))[-1][2] == brightness
     assert frames(model, Colour((0xFF, 0x61, 0x00)))[-1][:6] == bytes([0x33, 5, selector, 0xFF, 0x61, 0x00])
     command = frames(model, ColourTemp(4000))[-1]
@@ -171,7 +186,7 @@ def test_brightness_and_picker_kelvin_follow_the_effective_identity(
 def test_expanded_music_boundaries(
     protocol: tuple[int, int] | None, firmware: str, hardware: str, expanded: bool
 ) -> None:
-    model = resolve(MODEL, firmware, hardware, protocol)
+    model = _lamp(firmware, hardware, protocol)
     assert model.music is not None
     assert ("bloom" in {mode.slug for mode in model.music.modes}) is expanded
     for code in (48, 49):
@@ -204,7 +219,7 @@ def test_expanded_music_boundaries(
     [(None, "1.00.00", 0xA1), (None, "2.01.00", 0xA3), ((2, 1), "1.00.00", 0xA3)],
 )
 def test_palette_transport_and_destination(protocol: tuple[int, int] | None, hardware: str, header: int) -> None:
-    model = resolve(MODEL, "1.02.03", hardware, protocol)
+    model = _lamp("1.02.03", hardware, protocol)
     written = frames(model, PaletteDiy(((0, 0),), 50, ((255, 0, 0),), combined=False, code=17))
     assert written[0][0] == header
     assert written[-1][:5] == b"\x33\x05\x0a\x11\x00"
@@ -233,7 +248,7 @@ def test_palette_transport_and_destination(protocol: tuple[int, int] | None, har
 def test_mixed_diy_and_scene_uploads_keep_their_own_cutoffs(
     protocol: tuple[int, int] | None, firmware: str, mixed: bool, uploads: bool
 ) -> None:
-    model = resolve(MODEL, firmware, "1.00.00", protocol)
+    model = _lamp(firmware, "1.00.00", protocol)
     assert model.scenes is not None
     assert model.scenes.uploads is uploads
     intent = PaletteDiy(((0, 0), (1, 0)), 50, ((255, 0, 0),), combined=True, code=17)

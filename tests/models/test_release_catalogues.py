@@ -7,7 +7,6 @@ from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.ha_govee_led_ble.effect_names import entries, native_categories, resolve
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import outcomes
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, MusicIntent, PaletteDiy, frames
 from tests.fake_lamp import frame, lamp_for
@@ -49,7 +48,7 @@ def test_release_scene_names_select_original_template(sku: str) -> None:
     label, template = _RELEASE_SCENES[sku]
     options = {"effect_categories": ["scenes"], "effect_families": []}
     matches = []
-    for model in outcomes(MODELS[sku]):
+    for model in MODELS[sku].variants:
         names = entries(model, native_categories(model, options), prefix=False)
         selected = resolve(names, f"Scene: {label}")
         if selected is not None:
@@ -59,8 +58,21 @@ def test_release_scene_names_select_original_template(sku: str) -> None:
     assert set(matches) == {template}
 
 
+@pytest.mark.parametrize(("sku", "protocol"), [("H618A", "3/1"), ("H619A", "2/1")])
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "available"),
+    [("1.05.99", "3.00.00", False), ("1.06.00", "1.00.01", False), ("1.06.00", "1.00.02", True)],
+)
+def test_layered_scene_versions_are_independent_of_page_size(sku, protocol, firmware, hardware, available) -> None:
+    model = MODELS[sku].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    scenes = model.scenes
+    assert scenes is not None
+    versioned = [scene for scene in scenes.by_name.values() if scene.scene_format == 1]
+    assert versioned and all(scenes.accepts(scene) is available for scene in versioned)
+
+
 def test_release_h6179_scene_name_retains_selection_code() -> None:
-    model = MODELS["H6179"]
+    model = MODELS["H6179"].resolve()
     names = entries(model, frozenset({"scenes"}), prefix=False)
     selected = resolve(names, "Scene: Breathe")
     assert selected is not None and model.scenes is not None

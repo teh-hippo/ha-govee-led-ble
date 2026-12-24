@@ -3,6 +3,7 @@ import type { EffectStudioApi } from "../../src/api";
 import { PanelController } from "../../src/panel-controller";
 import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
+import { decodeDeviceLiveState } from "../../src/validation";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { activeStudioContext, editorDevicePath, synchroniseDeviceSelect } from "../../src/studio-navigation";
 import { blankPainted } from "../../src/effect-editor-model";
@@ -98,6 +99,89 @@ test("draft eligibility coalesces changes and never publishes an old recipient's
   await published;
   expect(model.previewCapability).toBe("unsupported");
   expect(model.compatibilityNotice).toBe("Target palette limit");
+});
+
+test("opening an editor during device selection keeps the subscription and newer scene groups", async () => {
+  const model = new PanelModel(() => undefined);
+  const selected = device("entry-a");
+  model.devices = [selected];
+  model.liveApplyEnabled = false;
+  const { controller, editorController } = panelControllerHarness(model);
+  let finish!: (result: DeviceCapabilities) => void;
+  const pending = new Promise<DeviceCapabilities>(resolve => { finish = resolve; });
+  const refresh = vi.fn().mockReturnValue(pending);
+  const subscribeDevice = vi.fn().mockResolvedValue(() => undefined);
+  controller.api = { device: refresh, subscribeDevice, updateUserState: vi.fn() } as unknown as EffectStudioApi;
+  try {
+    const changing = controller.deviceChanged(selected.config_entry_id);
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    editorController.newCustomEffect("static");
+    const groups = {
+      groups: [{ lights: 5, reversed: false }], scenes: [], layout: { max_groups: 2, min_group_lights: 5 },
+    };
+    controller.sceneGroupsChanged(selected.config_entry_id, groups);
+    finish({ ...selected, light_count: 15 });
+    await changing;
+    expect(subscribeDevice).toHaveBeenCalledOnce();
+    expect(model.selectedDevice?.light_count).toBe(15);
+    expect(model.modelCatalogue?.scene_groups).toEqual(groups);
+    expect(model.content.kind).toBe("static_rgb");
+  } finally {
+    controller.disconnect();
+  }
+});
+
+test("count refreshes survive editor transitions, ignore superseded replies and retry unchanged reports", async () => {
+  const model = new PanelModel(() => undefined);
+  const selected = device("entry-a");
+  model.devices = [selected];
+  model.isAdmin = true;
+  model.liveApplyEnabled = false;
+  const { controller, editorController } = panelControllerHarness(model);
+  let publish!: (state: DeviceLiveState) => void;
+  const report = vi.fn();
+  model.setErrorHandler(report);
+  let finish!: (device: DeviceCapabilities) => void;
+  const first = new Promise<DeviceCapabilities>(resolve => { finish = resolve; });
+  const latest = { ...selected, segment_count: 9, light_count: 27 };
+  const refresh = vi.fn().mockResolvedValueOnce(selected).mockReturnValueOnce(first)
+    .mockRejectedValueOnce(new Error("unavailable")).mockResolvedValueOnce(latest);
+  controller.api = {
+    device: refresh,
+    subscribeDevice: vi.fn(async (_id: string, callback: typeof publish) => {
+      publish = callback;
+      return () => undefined;
+    }),
+    updateUserState: vi.fn(),
+  } as unknown as EffectStudioApi;
+  try {
+    await controller.deviceChanged(selected.config_entry_id);
+    editorController.newCustomEffect("static");
+    expect(model.canSaveCurrentDraft).toBe(true);
+    publish({ ...selected, segment_count: 9 });
+    expect(model.canSaveCurrentDraft).toBe(false);
+    expect(await controller.saveAs("old draft")).toBe(false);
+    publish(latest);
+    await vi.waitFor(() => expect(report).toHaveBeenCalledWith(expect.stringContaining("unavailable"), expect.anything()));
+    publish(latest);
+    editorController.beginTransition();
+    await vi.waitFor(() => expect(model.canControlSelectedDevice).toBe(true));
+    finish({ ...selected, segment_count: 9 });
+    await first;
+    expect(model.selectedDevice?.light_count).toBe(27);
+    expect(model.canSaveCurrentDraft).toBe(false);
+    editorController.newCustomEffect("static");
+    expect(model.canSaveCurrentDraft).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(4);
+    const catalogue = { ...latest.catalogue, custom_kinds: [] };
+    refresh.mockResolvedValueOnce({ ...latest, catalogue });
+    publish(decodeDeviceLiveState({ ...latest, capabilities_changed: true }));
+    expect(model.canControlSelectedDevice).toBe(false);
+    await vi.waitFor(() => expect(model.selectedDevice?.catalogue).toBe(catalogue));
+    expect(model.canControlSelectedDevice).toBe(true);
+  } finally {
+    controller.disconnect();
+  }
 });
 
 test("Live sends complete scene groups without a destination and geometry updates invalidate pending validation", async () => {

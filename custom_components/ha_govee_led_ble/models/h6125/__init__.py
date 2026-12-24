@@ -1,230 +1,71 @@
 """H6125 LED Strip."""
 
-from .. import early_strips, effects
-from ..vocab import (
-    BRANDED_AND_GBK_NAMES,
-    COLOUR_SEGMENTS,
-    EARLY_COMMANDS,
-    EARLY_EDITOR_ROUTE,
-    EARLY_GRADUAL_FACETS,
-    FLAGGED_COLOUR_QUERY,
-    MASKED_COLOUR,
-    MASKED_MUSIC,
-    MASKED_MUSIC_MODES,
-    PHYSICAL_IC_PAINT,
-    RGBIC_LOCAL_SCENES,
-    STANDARD_CONFIRM,
-    STANDARD_GRADUAL_FACETS,
-    STANDARD_MUSIC_MODES,
-    STANDARD_PALETTE,
-    Capability,
-    Case,
-    Control,
-    EarlyMusicCode,
-    EffectKind,
-    Geometry,
-    IdentityPolicy,
-    KelvinRange,
-    Model,
-    Music,
-    MusicMode,
-    Outcome,
-    ProtocolId,
-    Queries,
-    Read,
-    Recipe,
-    Rule,
-    Scenes,
-    StandardCommands,
-    StandardStatus,
-    When,
-    Writers,
-)
+from collections.abc import Iterator
 
-_ONE_X = frozenset({ProtocolId(1, 1), ProtocolId(1, 2)})
-_TEN_X = frozenset({ProtocolId(10, 1), ProtocolId(10, 2)}) | early_strips.TEN_THREE
-_PROTOCOL_IDS = _ONE_X | _TEN_X
-_EARLY_CATALOGUE_IDS = frozenset({ProtocolId(1, 2), ProtocolId(10, 2)})
-_BUILT_IN_SCENES = RGBIC_LOCAL_SCENES - {0, 1}
-_BUILT_IN_MUSIC_MODES = (
-    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", EarlyMusicCode.rhythm_without_style),
-    MusicMode("spectrum", EarlyMusicCode.spectrum),
-    MusicMode("rolling", EarlyMusicCode.rolling),
-)
-_CATALOGUE = (When("1.04.00"), When("1.03.01", protocol_ids=_EARLY_CATALOGUE_IDS))
-_STANDARD_COMMAND_VERSIONS = (When("1.03.01", protocol_ids=_TEN_X), When(protocol_ids=early_strips.TEN_THREE))
-_COMMANDS = StandardCommands(
-    kelvin=KelvinRange(2700, 6500),
-)
+from ..identity import product_identity
+from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Read
 
-MODEL = Model(
-    sku="H6125",
-    identity=IdentityPolicy(
-        protocol_ids=_PROTOCOL_IDS,
-        protocol_id_names=BRANDED_AND_GBK_NAMES,
-    ),
-    capabilities=frozenset(
-        {
-            Capability.POWER,
-            Capability.BRIGHTNESS,
-            Capability.RGB,
-            Capability.COLOUR_TEMP,
-            Capability.SEGMENT_RGB,
-            Capability.SCENE,
-            Capability.MUSIC,
-        }
-    ),
-    geometry=Geometry(sections=15, lights=50, fit_layered=True),
-    commands=_COMMANDS,
-    status=StandardStatus(
-        retained_palette=True,
-        queries=Queries(colour_mode=FLAGGED_COLOUR_QUERY),
-    ),
-    scenes=Scenes("h6125", scene_formats=frozenset({0})),
-    music=Music(),
-    confirm={**STANDARD_CONFIRM, Capability.COLOUR_TEMP: Read.SEGMENTS},
-    controls=frozenset({Control.GRADUAL}),
-    palette=STANDARD_PALETTE,
-    rules=(
-        early_strips.brightness,
-        Rule(
-            "mode reply controller",
-            cases=(Case(early_strips.SHARED_PAGE, Outcome(status_remapped_mode=True)),),
-            otherwise=Outcome(status_remapped_mode=False),
-        ),
-        Rule(
-            "device page scene selectors",
-            cases=(
-                Case(
-                    (
-                        *_CATALOGUE,
-                        When(protocol_ids=early_strips.TEN_THREE),
-                    ),
-                    Outcome(scenes_selector_codes=frozenset()),
-                ),
-                Case((When("1.03.01", protocol_ids=_ONE_X),), Outcome(scenes_selector_codes=RGBIC_LOCAL_SCENES)),
-                Case((When("1.03.01"),), Outcome(scenes_selector_codes=frozenset())),
-            ),
-            otherwise=Outcome(scenes_selector_codes=_BUILT_IN_SCENES),
-        ),
-        Rule(
-            "device page Kelvin range",
-            cases=(Case(early_strips.SHARED_PAGE, Outcome(commands_kelvin=KelvinRange(2000, 9000))),),
-            otherwise=Outcome(commands_kelvin=_COMMANDS.kelvin),
-        ),
-        Rule(
-            "part brightness",
-            cases=(
-                Case(
-                    (
-                        When(protocol_ids=_TEN_X),
-                        When("1.06.00", "1.00.03", protocol_ids=_ONE_X),
-                    ),
-                    Outcome(
-                        capabilities_segment_brightness=True,
-                        capabilities_segment_colour_temp=True,
-                        status_segment_group_size=3,
-                        status_queries_segments=Queries().segments,
-                        effects_painted=effects.editor_routes[EffectKind.PAINTED],
-                        paint=PHYSICAL_IC_PAINT,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                capabilities_segment_brightness=False,
-                capabilities_segment_colour_temp=False,
-                status_segment_group_size=4,
-                status_queries_segments=COLOUR_SEGMENTS,
-                effects_painted=None,
-                paint=None,
-            ),
-        ),
-        Rule(
-            "colour writer",
-            cases=(
-                Case(
-                    (When("1.03.01", protocol_ids=_TEN_X), When("1.06.00", "1.00.03")),
-                    Outcome(commands_writers_static_colour=Writers().static_colour),
-                ),
-            ),
-            otherwise=Outcome(commands_writers_static_colour=MASKED_COLOUR),
-        ),
-        Rule(
-            "gradual register",
-            cases=(Case(_STANDARD_COMMAND_VERSIONS, STANDARD_GRADUAL_FACETS),),
-            otherwise=EARLY_GRADUAL_FACETS,
-        ),
-        Rule(
-            "music selector by device page and protocol type",
-            cases=(
-                Case(
-                    _STANDARD_COMMAND_VERSIONS,
-                    Outcome(music_modes=STANDARD_MUSIC_MODES, commands_writers_music_selector=Writers().music_selector),
-                ),
-                Case(
-                    (When("1.03.01", protocol_ids=_ONE_X),),
-                    Outcome(music_modes=MASKED_MUSIC_MODES, commands_writers_music_selector=MASKED_MUSIC),
-                ),
-            ),
-            otherwise=Outcome(
-                music_modes=_BUILT_IN_MUSIC_MODES,
-                commands_writers_music_selector=EARLY_COMMANDS.music_selector,
-            ),
-        ),
-        Rule(
-            "format 1 catalogue scenes",
-            cases=(Case((When("1.06.00", "1.00.03"),), Outcome(scenes_scene_formats=frozenset({0, 1}))),),
-            otherwise=Outcome(scenes_scene_formats=frozenset({0})),
-        ),
-        Rule(
-            "scene catalogue uploads",
-            cases=(Case(_CATALOGUE, Outcome(scenes_uploads=True)),),
-            otherwise=Outcome(scenes_uploads=False),
-        ),
-        Rule(
-            "DIY transport by protocol type",
-            cases=(
-                Case(
-                    (When(protocol_ids=_TEN_X),),
-                    Outcome(
-                        effects_palette=effects.editor_routes[EffectKind.PALETTE],
-                        effects_palette_combined=effects.editor_routes[EffectKind.PALETTE_COMBINED],
-                    ),
-                ),
-            ),
-            otherwise=Outcome(
-                effects_palette=EARLY_EDITOR_ROUTE,
-                effects_palette_combined=EARLY_EDITOR_ROUTE,
-            ),
-        ),
-        Rule(
-            "uploaded music modes",
-            cases=(
-                Case(
-                    (
-                        When("1.07.00", protocol_ids=_ONE_X),
-                        When("2.04.00", "2.01.00", hardware_below="2.02.00", protocol_ids=_TEN_X),
-                        When("3.01.00", "3.00.00", hardware_below="3.04.00", protocol_ids=_TEN_X),
-                        When("3.01.00", "3.05.00", hardware_below="4.00.00", protocol_ids=_TEN_X),
-                    ),
-                    Outcome(music_recipe=Recipe.RGBIC),
-                ),
-            ),
-            otherwise=Outcome(music_recipe=None),
-        ),
-        Rule(
-            "catalogue layered effects",
-            cases=(
-                Case(
-                    (*_CATALOGUE, *_STANDARD_COMMAND_VERSIONS),
-                    Outcome(
-                        effects_layered=effects.editor_routes[EffectKind.LAYERED],
-                        layered_recipe=Recipe.NORMAL,
-                    ),
-                ),
-            ),
-            otherwise=Outcome(effects_layered=None, layered_recipe=None),
-        ),
-    ),
+identity = product_identity(
+    protocols=("1/1", "1/2", "10/1", "10/2", "10/3"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
 )
+connection = Connection(retained_palette=True)
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    early = pair in ("1/1", "1/2")
+    segmented = fw.at_least("1.03.01")
+    ten = unit.listed and not early
+    standard = ten and segmented
+    extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
+    layers = pair == "10/3" or fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
+    shared_reader = segmented or pair == "10/3"
+    levels = ten or (early and extended)
+    upload = via.upload_then_start if ten else via.early_upload_then_start
+    white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
+    colour = via.rgb if standard or extended else via.masked_rgb
+    lights = 50
+
+    yield spec.layout(lights=lights)
+    yield spec.light(
+        power=via.power,
+        brightness=via.scaled(6, 254) if unit.first_board else via.percent,
+        rgb=colour,
+        white=white,
+        confirm_white=Read.SEGMENTS if shared_reader else None,
+    )
+    yield spec.sections(
+        15, rgb=colour, white=white if levels else None, brightness=via.relative_level if levels else None
+    )
+    yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
+    if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    elif pair == "10/3" or (segmented and ten):
+        yield spec.scenes(unit.menu.scenes, via.select_scene)
+    elif segmented:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+    else:
+        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+    uploaded_music = (
+        (early and fw.at_least("1.07.00"))
+        or (ten and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
+        or (
+            ten
+            and fw.at_least("3.01.00")
+            and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
+        )
+    )
+    yield spec.music(
+        unit.menu.strip_programmes(uploaded=uploaded_music),
+        via.music if standard or pair == "10/3" else via.masked_music if early and segmented else via.early_music,
+        sensitivity=(0, 99),
+    )
+    yield spec.design(unit.menu.palettes(combined=True), upload)
+    if levels:
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    if layers:
+        yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
+    yield spec.reports(read.strip_mode(shared_reader))
+    if shared_reader:
+        yield spec.reports(read.sections(3 if levels else 4, colour_only=not levels))

@@ -9,13 +9,14 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import EffectError, compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template
-from custom_components.ha_govee_led_ble.models.h61f5 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call
 from tests.e2e.test_studio import compact_live_status
 from tests.fake_lamp import Domain, frame, lamp_for
 from tests.studio_client import live
 
+MODEL = MODELS["H61F5"].resolve()
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 INSTALLED = {  # AA 40 replies as the lamp sends them: lights, segments, piano keys, day-and-night pieces
     "aa 40 00 15 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff": (21, 5, 16, 10),

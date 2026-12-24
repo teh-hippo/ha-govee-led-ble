@@ -36,11 +36,10 @@ class ConfiguredStrings:
 
     per_string: int
     maximum: int
-    bulb_counts: tuple[int, ...] = ()
 
     @property
     def counts(self) -> tuple[int, ...]:
-        return self.bulb_counts or tuple(range(1, self.maximum + 1))
+        return tuple(range(1, self.maximum + 1))
 
     @property
     def options(self) -> tuple[tuple[str, int], ...]:
@@ -55,3 +54,4 @@ class Geometry:
     lights: int | None = None
     fit_layered: bool = False
     configured_strings: ConfiguredStrings | None = None
+    physical_limit: int | None = None

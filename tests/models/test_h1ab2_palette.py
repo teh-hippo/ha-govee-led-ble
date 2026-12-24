@@ -4,8 +4,10 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError
-from custom_components.ha_govee_led_ble.models.h1ab2 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import frames
+
+MODEL = MODELS["H1AB2"].resolve()
 
 
 @pytest.mark.parametrize("variant", [0, 2])

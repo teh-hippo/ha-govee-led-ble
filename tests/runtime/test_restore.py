@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from custom_components.ha_govee_led_ble.models.vocab import Model, resolve
+from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
@@ -20,16 +20,20 @@ from tests.lamps import HVIDEO as VIDEO_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
 
 RED = (255, 0, 0)
+WHOLE = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/1")
+SECTIONS = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03")
+LEVELS = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/2")
+EARLY = VIDEO_MODEL.resolve(firmware="1.05.00", hardware="1.00.05", protocol="1/1")
 
 
-def _state(model: Model) -> DeviceState:
+def _state(model: Resolved) -> DeviceState:
     state = DeviceState(lambda: model, retained_palette=True)
     state.observe({"power": True, "brightness": 60})
     return state
 
 
 def test_a_whole_colour_lamp_restores_its_one_colour() -> None:
-    model = resolve(CEILING_MODEL, "1.00.41", "1.04.03", (1, 1))
+    model = WHOLE
     state = _state(model)
     before = state.baseline
     state.observe({("colour", 1): RED})
@@ -39,7 +43,7 @@ def test_a_whole_colour_lamp_restores_its_one_colour() -> None:
 
 
 def test_sections_without_section_brightness_restore_colours_only() -> None:
-    for model in (resolve(CEILING_MODEL, "1.00.41", "1.04.03"), resolve(VIDEO_MODEL, "1.05.00", "1.00.05", (1, 1))):
+    for model in (SECTIONS, EARLY):
         state = _state(model)
         state.observe({("colour", n): RED for n in range(1, model.segments + 1)})
         assert state.baseline is not None, model.sku
@@ -49,7 +53,7 @@ def test_sections_without_section_brightness_restore_colours_only() -> None:
 
 
 def test_baseline_needs_neither_power_nor_brightness() -> None:
-    model = resolve(CEILING_MODEL, "1.00.41", "1.04.03")
+    model = SECTIONS
     state = DeviceState(lambda: model, retained_palette=True)
     before = state.baseline
     expected = {("colour", n): RED for n in range(1, model.segments + 1)}
@@ -60,7 +64,7 @@ def test_baseline_needs_neither_power_nor_brightness() -> None:
 
 
 def test_one_kelvin_goes_back_as_whole_lamp_kelvin_where_sections_take_no_kelvin() -> None:
-    model = resolve(CEILING_MODEL, "1.00.41", "1.04.03", (1, 2))
+    model = LEVELS
     state = _state(model)
     state.observe({("colour", n): RED for n in range(1, model.segments + 1)})
     state.observe({("level", n): 100 for n in range(1, model.segments + 1)})
@@ -72,7 +76,7 @@ def test_one_kelvin_goes_back_as_whole_lamp_kelvin_where_sections_take_no_kelvin
 
 
 def test_a_whole_lamp_kelvin_report_stays_kelvin() -> None:
-    model = resolve(CEILING_MODEL, "1.00.41", "1.04.03", (1, 1))
+    model = WHOLE
     state = _state(model)
     state.observe({("colour", 1): 4000})
     baseline = state.baseline
@@ -81,18 +85,20 @@ def test_a_whole_lamp_kelvin_report_stays_kelvin() -> None:
 
 
 def test_mixed_kelvin_and_rgb_restore_as_groups_when_only_whole_lamp_kelvin_is_available() -> None:
-    model = resolve(CEILING_MODEL, "1.00.41", "1.04.03", (1, 2))
+    model = LEVELS
     white = model.commands.kelvin(4000)[1]
     restored = restore(model, {("colour", 1): 4000, ("colour", 2): RED, ("colour", 3): white})
     assert restored == [SegmentColour((((1, 3), white),)), SegmentColour((((2,), RED),))]
 
 
 def test_direct_and_music_power_follow_the_resolved_writer() -> None:
-    model = resolve(VIDEO_MODEL, "1.05.00", "1.00.05", (1, 1))
+    model = EARLY
     commands = model.commands
     standard = commands.writers.power
-    writers = replace(commands.writers, power=lambda on: standard(not on))
-    alternate = replace(model, commands=replace(commands, writers=writers))
+    light = replace(model.light, power=lambda on: standard(not on))
+    alternate = replace(
+        model, declarations=tuple(light if item is model.light else item for item in model.declarations)
+    )
     for on in (True, False):
         assert frames(alternate, Power(on)) == [standard(not on)]
     music = MusicIntent("rhythm")
@@ -101,7 +107,7 @@ def test_direct_and_music_power_follow_the_resolved_writer() -> None:
 
 
 def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identity() -> None:
-    model = resolve(CEILING_MODEL, "1.00.41", "1.04.03")
+    model = SECTIONS
     state = DeviceState(lambda: model, retained_palette=False)
     observed = InlineMusicObservation(37, RED)
     mode = {"mode": ("music", 0)}
@@ -119,7 +125,7 @@ def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identi
     state.observe(mode)
     assert current_detail() is None
     state.observe(mode, observed)
-    model = resolve(CEILING_MODEL, "1.00.42", "1.04.03")
+    model = CEILING_MODEL.resolve(firmware="1.00.42", hardware="1.04.03")
     assert current_detail() is None
     assert not state.mode_current
     state.observe(mode)

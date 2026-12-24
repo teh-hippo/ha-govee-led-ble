@@ -50,6 +50,22 @@ class Start(StrEnum):
     SCENE = "scene"
 
 
+type Encoding = Literal["matrix_motion", "raster", "coordinates", "curtain", "projection", "bulb"]
+
+
+@dataclass(frozen=True, slots=True)
+class Canvas:
+    width: int
+    height: int
+    layers: int
+    speed_min: int = 0
+    max_upload_frames: int | None = None
+    cells: int | None = None
+
+
+BULB_CANVAS = Canvas(10, 6, 3, cells=55)
+
+
 @dataclass(frozen=True)
 class EffectRoute:
     """How a lamp takes one kind of uploaded effect: the transfer its body travels in, and what starts it."""
@@ -63,9 +79,8 @@ class EffectRoute:
     upload_destination: bool = field(default=False, kw_only=True)
     positions: int | None = field(default=None, kw_only=True)  # the bulbs a group's mask covers
     upload_reply: LayeredReply = field(default="status", kw_only=True)
-    encoding: Literal["matrix_motion", "raster", "coordinates", "curtain", "projection", "bulb"] | None = field(
-        default=None, kw_only=True
-    )
+    encoding: Encoding | None = field(default=None, kw_only=True)
+    canvas: Canvas | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:
         assert self.destination_range is not None

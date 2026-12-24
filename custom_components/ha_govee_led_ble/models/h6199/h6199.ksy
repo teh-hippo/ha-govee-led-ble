@@ -302,7 +302,7 @@ types:
             'standard_status::domain::wifi_hardware': version_reply
             'standard_status::domain::wifi_firmware': version_reply
             'standard_status::domain::display_setting': display_setting_reply
-            'standard_status::domain::relative_brightness': relative_brightness_reply
+            'standard_status::domain::relative_brightness': standard_status::relative_brightness_reply
             'standard_status::domain::dreamview_members': connections_reply
             'standard_status::domain::dreamview_brightness': levels_reply
             'standard_status::domain::dreamview_saturation': flag_reply
@@ -340,7 +340,7 @@ types:
       - id: unknown_tail
         size-eos: true
   video_reply:
-    doc: Values as reported. Saturation is signed, and sound is on only for 1.
+    doc: Signed slider readings. Sound is on only for 1.
     seq:
       - id: capture
         type: u1
@@ -352,9 +352,9 @@ types:
       - id: sound_effects
         type: u1
       - id: softness
-        type: u1
+        type: s1
       - id: brightness
-        type: u1
+        type: s1
       - id: unread
         size-eos: true
   upload_body:
@@ -1287,19 +1287,6 @@ types:
     seq:
       - id: is_on
         type: u1
-  relative_brightness_reply:
-    doc: Brightness of each screen edge, as a percentage of the strip's.
-    seq:
-      - id: selector
-        contents: [0x01]
-      - id: num_edges
-        type: u1
-      - id: edges
-        type: u1
-        repeat: expr
-        repeat-expr: num_edges
-      - id: unknown_tail
-        size-eos: true
   connections_reply:
     doc: One byte per member slot, in group order; zero means not connected.
     seq:

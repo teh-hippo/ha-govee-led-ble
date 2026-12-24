@@ -276,6 +276,9 @@ function decodeMusicCatalogue(value: unknown, name: string): NonNullable<DeviceC
 
 function decodeMusicSettings(value: unknown, name: string): void {
   const settings = record(value, name);
+  if (settings.positional_day_and_night !== undefined) {
+    boolean(settings.positional_day_and_night, `${name}.positional_day_and_night`);
+  }
   for (const key of ["available", "style", "calm_default", "colour"]) boolean(settings[key], `${name}.${key}`);
   nullableString(settings.evidence, `${name}.evidence`);
   number(settings.palette_size, `${name}.palette_size`);
@@ -501,6 +504,7 @@ export function decodeDeviceLiveState(value: unknown): DeviceLiveState {
   }
   return {
     config_entry_id: string(state.config_entry_id, "device config entry ID"),
+    ...(state.capabilities_changed === undefined ? {} : { capabilities_changed: boolean(state.capabilities_changed, "device capabilities changed") }),
     can_control: boolean(state.can_control, "device can control"),
     ...(state.segment_count === undefined ? {} : { segment_count: number(state.segment_count, "device segment count") }),
     ...(state.light_count === undefined ? {} : { light_count: nullableNumber(state.light_count, "device light count") }),

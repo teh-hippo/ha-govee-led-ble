@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.h66a0 import MODEL
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import DREAMVIEW_READS, Pacing, Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
@@ -12,12 +12,18 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 
-SPEAKS = Speaks(MODEL, "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14)
+PRODUCT = MODELS["H66A0"]
+
+SPEAKS = Speaks(
+    PRODUCT.resolve(), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
+)
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_existing_group_reads_writes_and_target_evidence(hass, lamp, monkeypatch):
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.03, read=0.03)))
+    device = Device(
+        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03)))
+    )
     handle = lamp.handle
     wire = []
 
@@ -60,7 +66,9 @@ async def test_existing_group_reads_writes_and_target_evidence(hass, lamp, monke
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 @pytest.mark.parametrize("matching", [None, 1, 0])
 async def test_only_matching_setting_ack_can_start_readback(hass, lamp, monkeypatch, matching):
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.03, read=0.03)))
+    device = Device(
+        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03)))
+    )
     handle = lamp.handle
     writes = []
 
@@ -89,7 +97,9 @@ async def test_only_matching_setting_ack_can_start_readback(hass, lamp, monkeypa
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypatch):
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.03, read=0.03)))
+    device = Device(
+        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03)))
+    )
     handle = lamp.handle
     writes = []
 
@@ -116,7 +126,9 @@ async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypat
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_old_observation_and_other_setting_reply_do_not_confirm(hass, lamp, monkeypatch):
-    device = Device(hass, ADDRESS, replace(MODEL, pacing=Pacing(reply=0.03, read=0.01)))
+    device = Device(
+        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.01)))
+    )
     action = intents.DreamviewSaturation(41)
     handle = lamp.handle
     try:
@@ -138,4 +150,4 @@ async def test_old_observation_and_other_setting_reply_do_not_confirm(hass, lamp
 def test_unknown_selector_and_damaged_frames_are_not_replies():
     valid = frame(0xAA, 0x60, 9, 41)
     for invalid in (valid[:-1], valid[:-1] + bytes([valid[-1] ^ 1]), frame(0xAA, 0x60, 13)):
-        assert decode(MODEL, invalid) is None
+        assert decode(SPEAKS.model, invalid) is None

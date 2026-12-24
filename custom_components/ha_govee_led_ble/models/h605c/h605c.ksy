@@ -273,7 +273,7 @@ types:
             'standard_status::domain::strip_direction': control_value_reply
             'standard_status::domain::camera_status': camera_reply
             'standard_status::domain::display_setting': display_setting_reply
-            'standard_status::domain::relative_brightness': relative_brightness_reply
+            'standard_status::domain::relative_brightness': standard_status::relative_brightness_reply
   upload_body:
     seq:
       - id: header
@@ -1400,19 +1400,6 @@ types:
     seq:
       - id: is_on
         type: u1
-  relative_brightness_reply:
-    doc: Brightness of each screen edge, as a percentage of the strip's.
-    seq:
-      - id: selector
-        contents: [0x01]
-      - id: num_edges
-        type: u1
-      - id: edges
-        type: u1
-        repeat: expr
-        repeat-expr: num_edges
-      - id: unknown_tail
-        size-eos: true
   with_dreamview_reply:
     seq:
       - id: report

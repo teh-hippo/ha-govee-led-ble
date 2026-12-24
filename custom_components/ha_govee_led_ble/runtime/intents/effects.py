@@ -1,11 +1,11 @@
 """Build effect uploads and playback commands."""
 
 from ...models.catalogue import CHROMATIC_SPEED_FAMILIES, SceneType
+from ...models.product import Resolved
 from ...models.vocab import (
     ChromaticFamily,
     EffectKind,
     EffectRoute,
-    Model,
     NativeFamily,
     Start,
     native_body_kind,
@@ -22,7 +22,7 @@ from ...protocol.writers import (
 from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, SourceEffect, Uploaded
 
 
-def _source_effect(m: Model, intent: SourceEffect) -> list[bytes]:
+def _source_effect(m: Resolved, intent: SourceEffect) -> list[bytes]:
     route = m.effects[intent.kind]
     if route.transfer is not Transfer.BYTE_INDEX:
         raise ValueError("source effect requires a byte-indexed upload")
@@ -42,7 +42,7 @@ def _source_effect(m: Model, intent: SourceEffect) -> list[bytes]:
     return [*upload, _start(route, intent)]
 
 
-def _authored(m: Model, intent: AuthoredUpload) -> list[bytes]:
+def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
     route = m.effects[intent.kind]
     if (
         (route.encoding is None and intent.kind is not EffectKind.GROUPED)
@@ -60,7 +60,7 @@ def _authored(m: Model, intent: AuthoredUpload) -> list[bytes]:
     ]
 
 
-def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[bytes]:
+def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[bytes]:
     """An uploaded effect through the lamp's route for its kind: its body, then what starts it."""
     match intent:
         case PaintDiy(effect, speed, level, background, groups):
@@ -114,7 +114,7 @@ def _uploaded(m: Model, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[b
 _PALETTE_UPLOADS = {Transfer.BYTE_INDEX: effect_bodies.palette_diy, Transfer.EARLY: effect_bodies.early_palette_diy}
 
 
-def _transferred(m: Model, kind: EffectKind, transfer: Transfer) -> EffectRoute:
+def _transferred(m: Resolved, kind: EffectKind, transfer: Transfer) -> EffectRoute:
     """The lamp's route for a kind whose only writer uses this transfer."""
     route = m.effects[kind]
     if route.transfer is not transfer:
@@ -146,7 +146,7 @@ def _start_code(route: EffectRoute, intent: Uploaded) -> int:
     return intent.code
 
 
-def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
+def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
     assert m.scenes is not None
     scene = m.scenes.by_name.get(key)
     if scene is None:
@@ -197,7 +197,7 @@ def _scene(m: Model, key: str, speed_option: int | None = None, body: bytes | No
     return [*upload, standard_commands.scene_selector(scene.code)]
 
 
-def _native(m: Model, intent: NativeEffect) -> list[bytes]:
+def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
     family = m.native_families.get(intent.family)
     if family is None:
         raise ValueError(f"{m.sku} with this identity has no native family {intent.family}")

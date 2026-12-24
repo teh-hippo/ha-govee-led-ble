@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import CONTROL_SPECS, Control, LowBlueLightSpec, NumberSpec, any_identity, outcomes
+from .models.vocab import CONTROL_SPECS, Control, LowBlueLightSpec, NumberSpec
 from .runtime.intents import SetLightCount, SetLowBlueLight, SetRegister
 
 PARALLEL_UPDATES = 0
@@ -18,7 +18,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = any_identity(coordinator.model).controls
+    shown = coordinator.model.controls
     async_add_entities(
         [
             *(
@@ -58,7 +58,7 @@ class GoveeNumber(GoveeEntity, NumberEntity):
             return float(self._bounds[1])
         capacity = self.coordinator.resolved.light_capacity
         if capacity is None:
-            capacity = max(m.light_capacity for m in outcomes(self.coordinator.model) if m.light_capacity is not None)
+            capacity = max(m.light_capacity for m in self.coordinator.model.variants if m.light_capacity is not None)
         return float(capacity)
 
     @property

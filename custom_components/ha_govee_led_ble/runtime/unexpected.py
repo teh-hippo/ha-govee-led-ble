@@ -3,8 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from ..models.status import InlineMusic
-from ..models.vocab import Model
+from ..models.product import Resolved
 from ..protocol.frame import parse_partly, schema_root
 from ..protocol.transport import FRAME_SIZE, QUERY_PREFIX, REPORT_PREFIX, xor_checksum
 
@@ -39,7 +38,7 @@ def _mode(number: int) -> str:
     return f"mode 0x{number:02x}"
 
 
-def explain(model: Model, frame: bytes) -> Unexpected | None:
+def explain(model: Resolved, frame: bytes) -> Unexpected | None:
     """Why a frame could not be read, or could only be read in part."""
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
         return Unexpected("frame", "corrupt")
@@ -54,8 +53,6 @@ def explain(model: Model, frame: bytes) -> Unexpected | None:
     if not model.status.remapped_mode and getattr(detail, "remapped_only", False):
         return Unexpected(kind(frame), "not described", reportable=True)
     if _is_opaque_mode(detail):
-        if model.status.inline_music is InlineMusic.DEVICE_STYLE and getattr(detail, "device_music", None) is not None:
-            return None
         return Unexpected(kind(frame), "not described", reportable=True)
     return None
 
@@ -91,7 +88,7 @@ def combined_kinds(data: bytes) -> set[str]:
     return {_record(*record) for record in _records(data)}
 
 
-def explain_combined(model: Model, data: bytes) -> Unexpected | None:
+def explain_combined(model: Resolved, data: bytes) -> Unexpected | None:
     """As `explain`, for the records of a combined reply."""
     payload_type = getattr(schema_root(model.schema), "BulkPayload", None)
     if payload_type is None:
@@ -117,7 +114,9 @@ class UnexpectedMessages:
     def __init__(self) -> None:
         self.seen: dict[Unexpected, Seen] = {}
 
-    def note(self, model: Model, frame: bytes, combined: bytes, connection: int, *, decoded: bool) -> Unexpected | None:
+    def note(
+        self, model: Resolved, frame: bytes, combined: bytes, connection: int, *, decoded: bool
+    ) -> Unexpected | None:
         """Sort what just arrived; `combined` is the whole combined reply a frame completed."""
         if combined:
             found = explain_combined(model, combined)

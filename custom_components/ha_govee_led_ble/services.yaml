@@ -4,6 +4,17 @@ set_logo:
     color: {selector: {color_rgb:}}
     brightness:
       selector: {number: {min: 1, max: 100, step: 1, unit_of_measurement: "%"}}
+get_lamp_presets:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+edit_lamp_presets:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    rgb_color: {selector: {color_rgb:}}
+    color_temp_kelvin: {selector: {color_temp: {unit: kelvin, min: 1000, max: 10000}}}
+    segment_colors: {selector: {object:}}
+    scene: {selector: {text:}}
+    order: {selector: {object:}}
+    remove: {selector: {number: {min: 1, max: 6, step: 1}}}
 swap_light_bars:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
 paint_segments:
