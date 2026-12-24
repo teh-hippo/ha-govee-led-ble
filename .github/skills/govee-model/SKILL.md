@@ -23,7 +23,7 @@ Use the same verified description in the model's Kaitai documentation.
 
 Finish one model, or a group proved to share a page, before starting the next.  Save findings as you go.
 Start with the [evidence guide](../../../docs/evidence.md#start-here) and its private route index.
-Search closed issues and released behaviour too, and record the example that would disprove the proposed route.
+Search closed issues and released behaviour too when online, and record the example that would disprove the proposed route.
 Write down what the reference does before reading our declaration.  Cover these in order:
 
 1. **Page.** Find the product type and the page it opens for every protocol ID and firmware range.
@@ -33,9 +33,11 @@ Write down what the reference does before reading our declaration.  Cover these 
 3. **Commands.** Compare the bytes sent for power, brightness, colour, white, sections, scenes, music and
    effect uploads on each page.
 4. **Limits.** Compare version checks, menus and ranges.
-5. **Recovery.** Follow Effect Off, reconnect, reload and an interrupted upload.
+5. **Recovery.** List what the page reads on connect, polls and listens for, and check we do the same.
+   Then follow our Effect Off, reconnect, reload and interrupted upload with those replies.
 
 Call an item matching only after comparing what is sent or decoded on both sides.
+Expand every branch of a support check: it can be true for a whole product type.
 The same version check can still select the wrong format.  Check each protocol ID, not just the newest.
 An existing test shows what we do, not that it is right.
 
@@ -43,7 +45,7 @@ Then list what our [operation inventory](../../../docs/evidence.md#compare-opera
 lacks, and the reverse.  For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 Reuse a conclusion only after proving the same page, parameters and reply reader.
-Name every step you did not reach.  Read-only work returns proposed corrections, not edits.
+Finish all five steps before starting another model, and name anything you did not reach.  Read-only work returns proposed corrections, not edits.
 
 ## Compare and act
 
