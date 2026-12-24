@@ -65,6 +65,19 @@ _BACKLIGHT = Music(
 
 _POLE_PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
+_POLE_SOFT_PALETTE = MusicPreset(
+    (
+        (255, 100, 100),
+        (255, 125, 10),
+        (255, 255, 10),
+        (30, 255, 30),
+        (10, 255, 255),
+        (5, 10, 255),
+        (200, 20, 255),
+    ),
+    {},
+)
+
 _POLE_PART_MODES = ("touching", "rhythm", "hopping", "fusion", "luminous", "fantasy", "stippling", "splash", "spring")
 
 _POLE_PART_CODES = tuple(CountedPaletteMusic.PoleMode[slug] for slug in _POLE_PART_MODES)
@@ -126,8 +139,8 @@ _POLE = Music(
             palette_range=(4, 8),
         ),
         MusicMode("fantasy", CountedPaletteMusic.PoleMode.fantasy, _POLE_PALETTE),
-        MusicMode("stippling", CountedPaletteMusic.PoleMode.stippling, _POLE_PALETTE),
-        MusicMode("splash", CountedPaletteMusic.PoleMode.splash, _POLE_PALETTE),
+        MusicMode("stippling", CountedPaletteMusic.PoleMode.stippling, _POLE_SOFT_PALETTE),
+        MusicMode("splash", CountedPaletteMusic.PoleMode.splash, _POLE_SOFT_PALETTE),
         MusicMode("spring", CountedPaletteMusic.PoleMode.spring, _POLE_PALETTE, palette_range=(2, 8)),
     ),
 )

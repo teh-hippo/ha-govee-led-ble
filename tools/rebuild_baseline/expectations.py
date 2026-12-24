@@ -200,6 +200,18 @@ REFERENCE_FRAMES = {
             ],
         }.items()
     },
+    ("H607C", "music.splash"): [
+        _SELECT_MUSIC,
+        "a3000102418407ff6464ff7d0affff0a1eff1ee0",
+        "a3ff0affff050affc814ff000000000000000085",
+        "33051384630000000000000000000000000000c2",
+    ],
+    ("H607C", "music.stippling"): [
+        _SELECT_MUSIC,
+        "a3000102418307ff6464ff7d0affff0a1eff1ee7",
+        "a3ff0affff050affc814ff000000000000000085",
+        "33051383630000000000000000000000000000c5",
+    ],
     ("H612A", "music.day_and_night"): _DAY_AND_NIGHT_10_20,
     ("H612A", "music.fountain"): [
         _SELECT_MUSIC,

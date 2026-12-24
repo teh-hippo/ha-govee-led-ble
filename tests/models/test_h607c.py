@@ -165,3 +165,11 @@ async def test_part_switch_requires_ack_and_fresh_flags(hass, lamp, monkeypatch,
     assert lamp.written[0] == frame(0x33, 0x30, 1, 0)
     assert (PARTS in lamp.written) is (response != "missing_ack")
     await device.release()
+
+
+@pytest.mark.parametrize(("mode", "code"), [("stippling", 131), ("splash", 132)])
+def test_soft_colours_start_stippling_and_splash(mode, code) -> None:
+    [(_, envelope)] = uploads(frames(MODEL, MusicIntent(mode)))
+    colours = bytes.fromhex("ff6464 ff7d0a ffff0a 1eff1e 0affff 050aff c814ff")
+    expected = bytes((0x41, code, 7)) + colours
+    assert envelope[2 : 2 + len(expected)] == expected
