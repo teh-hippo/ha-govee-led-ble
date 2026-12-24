@@ -10,7 +10,10 @@ Use [govee-model](.github/skills/govee-model/SKILL.md) for model behaviour,
 Resolve technical questions from evidence.  Ask when the goal or scope is unclear.
 Flag unrelated problems without expanding the task.
 
-Batch related work.  Give agents distinct tasks and reuse their findings unless new evidence challenges them.
+Correct behaviour to match the evidence.  Do not add migration or keep wrong behaviour for old installations.
+After confirming a fault, check every identity and model that makes the same choice before calling it fixed.
+
+Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
 
 ## Public communication

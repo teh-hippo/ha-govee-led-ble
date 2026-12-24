@@ -45,7 +45,8 @@ Then list what our [operation inventory](../../../docs/evidence.md#compare-opera
 lacks, and the reverse.  For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 Reuse a conclusion only after proving the same page, parameters and reply reader.
-Finish all five steps before starting another model, and name anything you did not reach.  Read-only work returns proposed corrections, not edits.
+Finish all five steps before starting another model, and name anything you did not reach.
+Read-only work returns proposed corrections, not edits.
 
 ## Compare and act
 
@@ -53,6 +54,7 @@ Use [model evidence](../../../docs/evidence.md) to check the claim.
 If the protocol ID is unknown, trace the routes the model can actually select.
 Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
 
+For a confirmed fault, check the other IDs, firmware ranges and models that make the same choice.
 Prefer model data and schemas.  Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
 Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
 

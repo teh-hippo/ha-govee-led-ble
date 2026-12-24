@@ -1,6 +1,6 @@
 # Models
 
-Start with [evidence](evidence.md) and [upgrade obligations](compatibility.md).
+Start with [evidence](evidence.md).
 Use the [implementation contracts](model-contracts.md) to represent the behaviour established for each identity.
 Paths are relative to `custom_components/ha_govee_led_ble/`. The [architecture](architecture.md) owns the
 design; this page owns the files. Examples: `models/h617a/` (shared operations), `models/h618a/` (a documented
@@ -26,7 +26,7 @@ is a new encoding; offering a distinct authoring operation the drawing model can
 | A new decision about what to allow, confirm or restore | Ask first |
 | New control, register, intent or effect kind | Ask first |
 | New geometry source, identity input or architectural responsibility | Ask first |
-| Change of scope, deliberate departure from the reference or compatibility break | Ask first |
+| Change of scope or deliberate departure from the reference | Ask first |
 
 Ask about the change in behaviour, not the name or number of fields.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
