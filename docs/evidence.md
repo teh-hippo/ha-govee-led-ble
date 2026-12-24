@@ -38,7 +38,7 @@ Distinguish Bluetooth behaviour from steps that depend on another transport.
 When two pages accept the same identity, trace the home action through its registered destination to the callback
 that schedules the operation.  A version check on the other page does not establish a restriction here.
 For paged reads, follow the selected controller's count back to its initial value, overrides and fallback.
-For example, H617C has 30 physical lights but reads 15 sections in five pages of three.
+The number of physical lights, reported sections and sections per page can all differ.
 Check the reported length separately from the settings menu.  Exercise zero, a partial section and the first
 page beyond the largest selectable installation.  Check both the page calculation and the schema that accepts the query.
 
@@ -77,19 +77,19 @@ An independent reader should derive expectations without seeing the proposed ver
 From the repository root, in the development environment:
 
 ```sh
-python -m scripts.model_audit H6008 --summary
-python -m scripts.model_audit H6008
-python -m scripts.model_audit H6008 --compare "$private_claims"
+python -m scripts.model_audit <SKU> --summary
+python -m scripts.model_audit <SKU>
+python -m scripts.model_audit <SKU> --compare "$private_claims"
 ```
 
 Start with `--summary`: one row per operation with the variants that offer it.  Omit SKUs for the fleet.
-The inventory lists what we offer, not proof that it is right.  One row can hide many values:
-`light:music` covers every programme, setting and reply, so compare those before closing it.
+The inventory lists what we offer, not proof that it is right.  One row can hide many values,
+so compare each selectable value, setting and reply before closing it.
 Different identities can share a variant.  Check missing, unfamiliar and queried IDs separately.
 
 When the reference keeps one settings table for many models, compare that table with every model at once.
 A difference is a lead: the model may use another product type, or its page may replace that setting.
-Trace each part of an older page separately.  It can replace music while sharing palettes.
+Trace each feature of a page separately.  A page can replace one and share the rest.
 
 Record the compared example with each verdict.  Recheck a verdict when anything it depends on changes.
 `--compare` checks a private TSV of fingerprint, SKU, variant, operation, verdict and evidence key.
@@ -100,10 +100,9 @@ If they still conflict, leave the behaviour unchanged and mark it unresolved.
 When a shared reader calls a version service, check which implementation handles the model and which
 predicate returns first.  A firmware threshold in a fallback does not govern a route that returns earlier.
 
-For example, [#931](https://github.com/teh-hippo/ha-govee-led-ble/issues/931) requires crossing protocol and
-hardware.  A writer and reader using the same wrong scale can round-trip every percentage.
-On H6008, follow `EE 20` through `notify` to brightness state: a different parser name is not a missing operation.
-For a shared palette, check Single and Multi separately, including the first unsupported effect and colour count.
+Vary protocol ID, firmware and hardware independently.  A writer and reader that share a mistake still agree
+with each other, so compare each with the reference.  A different name is not a missing operation: follow the value.
+For editors, check each authoring mode separately, including the first value beyond its limits.
 
 ### Prove the outcome
 

@@ -27,11 +27,10 @@ Search closed issues and released behaviour too when online, and record the exam
 Write down what the reference does before reading our declaration.  Cover these in order:
 
 1. **Page.** Find the product type and the page it opens for every protocol ID and firmware range.
-   Settings are chosen by product type first, then SKU.  Older firmware can open a different page.
-2. **Replies.** For each reply the page reads, decode a sample with our code and compare every field:
-   mode, level, colour, style, sensitivity, parts and unsolicited reports.
-3. **Commands.** Compare the bytes sent for power, brightness, colour, white, sections, scenes, music and
-   effect uploads on each page.
+   Settings are chosen by product type first, then SKU.  Different versions can open different pages.
+2. **Replies.** For each reply the page reads, decode a sample with our code and compare every field.
+   Include unsolicited reports and fields we drop.
+3. **Commands.** Compare the bytes sent for every control, effect and upload the page offers.
 4. **Limits.** Compare version checks, menus and ranges.
 5. **Recovery.** List what the page reads on connect, polls and listens for, and check we do the same.
    Then follow our Effect Off, reconnect, reload and interrupted upload with those replies.
