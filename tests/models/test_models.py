@@ -728,6 +728,8 @@ def test_paint_maps_the_centre_and_each_ring() -> None:
 def test_strip_palette_admission_and_transfer_are_independent(
     sku: str, protocol: str, prefix: int, firmware: str, multi: bool
 ) -> None:
+    if (sku, protocol) == ("H6127", "10/1"):
+        prefix = 0xA3
     model = registry.MODELS[sku].resolve(protocol=protocol, firmware=firmware, hardware="1.00.01")
     for family in STANDARD_PALETTE.families:
         for style in family.substyles:

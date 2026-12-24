@@ -257,6 +257,7 @@ Before firmware 1.03.01, H6102 and H6127 exclude Stream, Flow and Chase.
 Before 1.01.20, Basic accepts up to four colours and Mixed is unavailable.  From 1.01.20, both accept up to eight colours.
 
 On H6117, H6125, H6127 and H6195 the A1 palette upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
+On H6127, protocol 10/1, 10/2 and 10/3 use the A3 upload for custom palettes on all firmware.
 These saved palettes appear by name in the light's effect picker.
 
 Reconcile the actual release and candidate at publication; this dated comparison is not a live registry.

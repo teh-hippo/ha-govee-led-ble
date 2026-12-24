@@ -22,7 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     layers = fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
     shared_reader = segmented or pair == "10/3"
     levels = (ten and segmented) or extended
-    upload = via.strip_palette_upload if standard else via.early_upload_then_start
+    upload = via.strip_palette_upload if ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = via.rgb if levels else via.masked_rgb if segmented else via.early_colour
     lights = 50

@@ -123,5 +123,22 @@ def test_early_10_3_blending_keeps_one_section_with_standard_music_and_uploads()
 
     previous = MODELS["H6127"].resolve(firmware="1.03.00", hardware="2.01.00", protocol="10/2")
     assert Read.GRADUAL not in previous.setting_reads
-    assert frames(previous, palette)[0][0] == EARLY_UPLOAD_PREFIX
     assert frames(previous, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]
+
+
+@pytest.mark.parametrize(
+    ("protocol", "prefix"),
+    [
+        (None, EARLY_UPLOAD_PREFIX),
+        ("1/1", EARLY_UPLOAD_PREFIX),
+        ("1/2", EARLY_UPLOAD_PREFIX),
+        ("10/1", BYTE_INDEX_UPLOAD_PREFIX),
+        ("10/2", BYTE_INDEX_UPLOAD_PREFIX),
+        ("10/3", BYTE_INDEX_UPLOAD_PREFIX),
+    ],
+)
+@pytest.mark.parametrize("sku", ["H6125", "H6127"])
+def test_palette_upload_follows_the_protocol_before_sections(sku: str, protocol: str | None, prefix: int) -> None:
+    model = MODELS[sku].resolve(firmware="1.03.00", hardware="2.01.00", protocol=protocol)
+    palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
+    assert frames(model, palette)[0][0] == prefix
