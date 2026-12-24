@@ -34,11 +34,9 @@ def _lamp(
 
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6179")], indirect=True)
-@pytest.mark.parametrize(
-    ("prefix", "pair"), [("GBK", (1, 1)), ("ihoment", (10, 1)), ("Govee", (10, 3)), ("GBK", None), ("Minger", None)]
-)
-async def test_setup_refuses_wrong_route_or_missing_pair(hass, lamp, prefix, pair) -> None:
-    data = {0x8803: bytes((0xEC, 0, *pair))} if pair else {}
+@pytest.mark.parametrize(("prefix", "pair"), [("GBK", (1, 1)), ("ihoment", (10, 1)), ("Govee", (10, 3))])
+async def test_setup_refuses_wrong_route(hass, lamp, prefix, pair) -> None:
+    data = {0x8803: bytes((0xEC, 0, *pair))}
     info = bluetooth.BluetoothServiceInfo(f"{prefix}_H6179_ABCD", ADDRESS, -60, data, {}, [], "local")
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")

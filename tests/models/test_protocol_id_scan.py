@@ -1,0 +1,122 @@
+"""A lamp may send its name before the scan response that carries its protocol ID."""
+
+import asyncio
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from homeassistant.components import bluetooth
+from homeassistant.components.bluetooth import BluetoothServiceInfo
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
+
+from custom_components.ha_govee_led_ble.const import DOMAIN
+from tests import ADDRESS
+from tests.conftest import govee_entry
+from tests.fake_lamp import lamp_for
+
+BULB = "H6008"
+NAME = f"ihoment_{BULB}_EEFF"
+NAME_ONLY = replace(lamp_for(BULB), name=NAME, advertised={})
+
+
+def _seen(hass, manufacturer_data) -> None:
+    inject_bluetooth_service_info(hass, BluetoothServiceInfo(NAME, ADDRESS, -60, manufacturer_data, {}, [], "local"))
+
+
+@pytest.fixture
+def scans(hass, enable_bluetooth):
+    """Every active scan asked for; `answer` is what the lamp then sends."""
+    manager = bluetooth.api._get_manager(hass)
+    asked = []
+
+    async def scan(duration=None) -> None:
+        asked.append(duration)
+        if scan.answer:
+            await asyncio.sleep(0)
+            _seen(hass, scan.answer)
+
+    scan.answer = {0x8802: bytes.fromhex("ec000101")}
+    scan.asked = asked
+    with patch.object(type(manager), "async_request_active_scan", lambda _self, duration=None: scan(duration)):
+        yield scan
+
+
+async def _add_by_hand(hass):
+    flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
+        return await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": ADDRESS, "model": BULB})
+
+
+async def test_discovery_scans_for_a_missing_protocol_id(hass, scans) -> None:
+    _seen(hass, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    (flow,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["step_id"] == "bluetooth_confirm"
+    assert len(scans.asked) == 1
+
+
+@pytest.mark.parametrize("answers", [True, False])
+async def test_manual_setup_scans_for_a_missing_protocol_id(hass, scans, answers) -> None:
+    answer, scans.answer = scans.answer, None  # discovery gives up first
+    _seen(hass, {})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    if answers:
+        scans.answer = answer
+    result = await _add_by_hand(hass)
+    if answers:
+        assert (result["type"], result.get("errors")) == (FlowResultType.FORM, None)
+        assert result["step_id"] == "effect_studio"
+    else:
+        assert result["errors"] == {"base": "missing_protocol_id"}
+
+
+async def test_reconfigure_scans_for_a_missing_protocol_id(hass, scans) -> None:
+    entry = govee_entry(BULB)
+    entry.add_to_hass(hass)
+    _seen(hass, {})
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": BULB})
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
+
+
+@pytest.mark.parametrize("lamp", [NAME_ONLY], indirect=True)
+async def test_startup_scans_before_choosing_a_controller(hass, scans, lamp, setup_entry) -> None:
+    entry = await setup_entry(BULB)
+    assert entry.state is ConfigEntryState.LOADED, entry.reason
+    assert len(scans.asked) == 1
+
+
+async def test_a_received_protocol_id_needs_no_scan(hass, scans) -> None:
+    _seen(hass, scans.answer)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    (flow,) = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+    assert flow["step_id"] == "bluetooth_confirm"
+    assert not scans.asked
+
+
+async def test_an_unsupported_protocol_id_needs_no_scan(hass, scans) -> None:
+    _seen(hass, {0x8802: bytes.fromhex("ec000909")})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    result = await _add_by_hand(hass)
+    assert result["errors"] == {"base": "unsupported_protocol_id"}
+    assert not scans.asked
+
+
+@pytest.mark.parametrize("lamp", [NAME_ONLY], indirect=True)
+async def test_startup_uses_a_protocol_id_heard_by_another_scanner(hass, scans, lamp, setup_entry) -> None:
+    """The preferred scanner may hold only the name."""
+    preferred = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
+    other = SimpleNamespace(
+        scanner=SimpleNamespace(source="other"), advertisement=SimpleNamespace(manufacturer_data=scans.answer)
+    )
+    with patch.object(bluetooth, "async_scanner_devices_by_address", return_value=[other]):
+        entry = await setup_entry(BULB)
+    assert not preferred.manufacturer_data
+    assert entry.state is ConfigEntryState.LOADED, entry.reason
+    assert not scans.asked

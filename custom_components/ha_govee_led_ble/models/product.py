@@ -777,6 +777,10 @@ class Product:
             reads.add(Read.PHYSICAL_IC_COUNT)
         return frozenset(reads)
 
+    def awaits_protocol_id(self, name: str) -> bool:
+        """Whether this lamp's behaviour depends on an ID that its Bluetooth name does not already settle."""
+        return Read.PROTOCOL_ID in self.required_reads and not self.identity.names_original_controller(name)
+
     @property
     def pacing(self) -> Pacing:
         return self.connection.pacing

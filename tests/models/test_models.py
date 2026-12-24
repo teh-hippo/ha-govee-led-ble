@@ -1185,7 +1185,7 @@ async def test_whole_strip_discovery_requires_a_supported_controller(hass, enabl
         info = BluetoothServiceInfo(name, address, -60, manufacturer, {}, [], "local")
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
         assert result["type"] is FlowResultType.ABORT
-        assert result["reason"] == "unsupported_protocol_id"
+        assert result["reason"] == ("unsupported_protocol_id" if manufacturer else "missing_protocol_id")
     for advertisement in (b"\xec\x00\x0a\x01", b"\xec\x00\x0a\x02", b"\xec\xff\xff\xff"):
         info = BluetoothServiceInfo(name, address, -60, {0x8801: advertisement}, {}, [], "local")
         result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
@@ -1233,7 +1233,8 @@ async def test_bulb_discovery_requires_a_registered_pair(hass, enable_bluetooth,
     elif pair in {(1, 1), (2, 1)}:
         assert result["type"] is FlowResultType.FORM and result["step_id"] == "bluetooth_confirm"
     else:
-        assert result["type"] is FlowResultType.ABORT and result["reason"] == "unsupported_protocol_id"
+        reason = "missing_protocol_id" if pair is None else "unsupported_protocol_id"
+        assert result["type"] is FlowResultType.ABORT and result["reason"] == reason
 
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)

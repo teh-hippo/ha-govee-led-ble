@@ -17,6 +17,7 @@ lazy from tests.fake_lamp import FakeClient, Lamp, Speaks, lamp_for
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
 QUICK_READ = 0.01  # seconds
+QUICK_SCAN = 0.01  # seconds
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
@@ -45,6 +46,13 @@ def hass_config_dir(hass_tmp_config_dir: str) -> str:
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations):
     return
+
+
+@pytest.fixture(autouse=True)
+def quick_protocol_id_scan():
+    """A lamp without a protocol ID waits out the whole scan; a short one keeps such tests quick."""
+    with patch("custom_components.ha_govee_led_ble.runtime.ble_connection.PROTOCOL_ID_WAIT", QUICK_SCAN):
+        yield
 
 
 @pytest.fixture

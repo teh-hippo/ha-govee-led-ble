@@ -29,7 +29,11 @@ from .const import (
 from .effect_names import every_category
 from .models.registry import MODELS, discovery_model_from_ble_name, model_from_ble_name, resolve_model
 from .protocol.advertisement import protocol_ids
-from .runtime.ble_connection import async_validate_ble_connection
+from .runtime.ble_connection import (
+    async_identifying_advertisement,
+    async_scan_for_protocol_id,
+    async_validate_ble_connection,
+)
 from .runtime.identity import Identity, ProtocolConflictError
 from .studio import entry_removed
 
@@ -54,13 +58,18 @@ def _log_validation_failure(err: BleakError | TimeoutError) -> None:
 def _protocol_error(sku: str, info: BluetoothServiceInfo | None, *, discovery: bool = False) -> str | None:
     if info is None:
         return None
+    received = bool(protocol_ids(info.manufacturer_data))
     identity = Identity(MODELS[sku])
     identity.advertisement(info.manufacturer_data, info.name)
     try:
         _ = identity.protocol_id
     except ProtocolConflictError:
-        return "unsupported_protocol_id"
-    if discovery and identity.model.identity.require_named_protocol_id and not identity.protocol_known:
+        return "unsupported_protocol_id" if received else "missing_protocol_id"
+    policy = identity.model.identity
+    if discovery and (
+        (policy.require_named_protocol_id and not identity.protocol_known)
+        or not policy.accepts_discovery_name(info.name, has_protocol_id=received)
+    ):
         return "not_supported"
     return None
 
@@ -75,26 +84,29 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(_config_entry: ConfigEntry) -> GoveeOptionsFlow:
         return GoveeOptionsFlow()
 
-    def _advertisement_error(self, address: str, model: str) -> str | None:
-        info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+    async def _advertisement_error(self, address: str, model: str) -> str | None:
+        info = await async_identifying_advertisement(self.hass, address, MODELS[model])
         if info is not None and (advertised := model_from_ble_name(info.name)) is not None and advertised != model:
             return "model_mismatch"
         return _protocol_error(model, info)
+
+    async def _claim(self, address: str) -> None:
+        await self.async_set_unique_id(address.strip().upper())
+        self._abort_if_unique_id_configured()
 
     async def async_step_bluetooth(self, discovery_info: BluetoothServiceInfo) -> ConfigFlowResult:
         model = discovery_model_from_ble_name(discovery_info.name)
         if model is None:
             return self.async_abort(reason="not_supported")
-        if error := _protocol_error(model, discovery_info, discovery=True):
+        error = _protocol_error(model, discovery_info, discovery=True)
+        if error and not protocol_ids(discovery_info.manufacturer_data):
+            await self._claim(discovery_info.address)  # one scan per lamp, and none for a configured one
+            info = await async_scan_for_protocol_id(self.hass, discovery_info.address)
+            error = _protocol_error(model, info or discovery_info, discovery=True)
+        if error:
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
             return self.async_abort(reason=error)
-        if not MODELS[model].identity.accepts_discovery_name(
-            discovery_info.name, has_protocol_id=bool(protocol_ids(discovery_info.manufacturer_data))
-        ):
-            bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
-            return self.async_abort(reason="not_supported")
-        await self.async_set_unique_id(discovery_info.address.strip().upper())
-        self._abort_if_unique_id_configured()
+        await self._claim(discovery_info.address)
         self._model = model
         self.context["title_placeholders"] = {"name": model}  # the model only, never the name or address
         return await self.async_step_bluetooth_confirm()
@@ -114,7 +126,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(address, raise_on_progress=False)
         self._abort_if_unique_id_configured()
         model = user_input[CONF_MODEL]
-        if error := self._advertisement_error(address, model):
+        if error := await self._advertisement_error(address, model):
             return self._user_form({"base": error})
         try:
             await async_validate_ble_connection(self.hass, address)
@@ -145,7 +157,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             options[CONF_REGISTER_EFFECT_STUDIO] = user_input[CONF_REGISTER_EFFECT_STUDIO]
         self._abort_if_unique_id_configured()
         assert self.unique_id is not None
-        if error := self._advertisement_error(self.unique_id, self._model):
+        if error := await self._advertisement_error(self.unique_id, self._model):
             return self.async_abort(reason=error)
         return self.async_create_entry(title=f"Govee {self._model}", data={CONF_MODEL: self._model}, options=options)
 
@@ -155,7 +167,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
             return self._reconfigure_form(entry)
         model = user_input[CONF_MODEL]
         assert entry.unique_id is not None
-        if error := self._advertisement_error(entry.unique_id, model):
+        if error := await self._advertisement_error(entry.unique_id, model):
             return self._reconfigure_form(entry, {"base": error})
         dropped: set[str] = set()
         if model != resolve_model(

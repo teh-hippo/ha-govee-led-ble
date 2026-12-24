@@ -42,12 +42,14 @@
       "device_not_found": "The device could not be found during Bluetooth connection setup.",
       "no_connection_slots": "No Bluetooth connection slot was available.",
       "model_mismatch": "The device at this address advertises a different supported model.",
+      "missing_protocol_id": "The light's Bluetooth protocol ID has not been received. Move an adapter or proxy closer and check that it is not set to passive scanning.",
       "unsupported_protocol_id": "The light advertises an unsupported or conflicting Bluetooth protocol ID.",
       "unknown": "Unexpected error while validating the device."
     },
     "abort": {
       "already_configured": "Device is already configured",
       "not_supported": "This device is not a supported Govee model",
+      "missing_protocol_id": "The light's Bluetooth protocol ID has not been received. Move an adapter or proxy closer and check that it is not set to passive scanning.",
       "unsupported_protocol_id": "The light advertises an unsupported or conflicting Bluetooth protocol ID.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "already_in_progress": "This device is already being set up",

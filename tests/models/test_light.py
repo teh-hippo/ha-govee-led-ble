@@ -18,6 +18,7 @@ from tests.fake_lamp import ADDRESS, lamp_for
     [
         ("H605C", {0x8803: bytes.fromhex("ec000102")}),
         ("H6144", {}),
+        ("H6179", {}),
         ("H7046", {0x8803: bytes.fromhex("ec000901")}),
         ("H6022", {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")}),
     ],
@@ -25,7 +26,8 @@ from tests.fake_lamp import ADDRESS, lamp_for
 async def test_discovery_rejects_protocol_conflicts_before_connecting(hass, enable_bluetooth, sku, data) -> None:
     info = BluetoothServiceInfo(f"GBK_{sku}_EEFF", ADDRESS, -60, data, {}, [], "local")
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
-    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
+    reason = "unsupported_protocol_id" if data else "missing_protocol_id"
+    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, reason)
 
 
 @pytest.mark.parametrize("sku", ["H6138", "H6139", "H6159", "H6181", "H6182"])

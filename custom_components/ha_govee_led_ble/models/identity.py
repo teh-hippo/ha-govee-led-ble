@@ -143,6 +143,9 @@ class IdentityPolicy:
         """Only a pairless observation can fall back to a query. Validate any advertised IDs together."""
         return self.queries_protocol and not (self.prefer_advertised_protocol_id and observed and observed.ids)
 
+    def names_original_controller(self, name: str) -> bool:
+        return any(_original_name(name, prefix) for prefix in self.original_controller_names)
+
     def accepts_discovery_name(self, name: str, *, has_protocol_id: bool) -> bool:
         if not name.startswith("GVH"):
             return True
@@ -163,7 +166,7 @@ class IdentityPolicy:
                 return None
         names = self.protocol_id_names
         if self.original_controller_names:
-            if any(_original_name(name, prefix) for prefix in self.original_controller_names):
+            if self.names_original_controller(name):
                 return AdvertisedProtocols(frozenset())
             prefix, _, rest = name.partition("_")
             candidate, _, suffix = rest.partition("_")

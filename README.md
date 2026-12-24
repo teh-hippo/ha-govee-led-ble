@@ -141,6 +141,7 @@ Do not repeat an uncertain write just to capture a log.
 ## Troubleshooting setup
 
 If Home Assistant reports an unsupported Bluetooth protocol ID, adding the light by address will not bypass the check.
+If it says the ID has not been received, move an adapter or proxy closer and check that it is not set to passive scanning.
 H6179 needs 1/1 on original Bluetooth names and 10/1 or 10/2 on `GBK_` names.
 H6181 and H6182 accept their original Bluetooth names or a `GBK_` name with a [listed protocol ID](docs/compatibility.md#breaking-changes).
 

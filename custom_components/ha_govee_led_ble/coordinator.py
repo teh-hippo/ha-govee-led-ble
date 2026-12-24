@@ -24,6 +24,7 @@ from .models.lamp_presets import PresetEdit
 from .models.product import Part, Product, Resolved
 from .models.registry import model_from_ble_name
 from .protocol.advertisement import ProtocolId
+from .runtime.ble_connection import async_identifying_advertisement
 from .runtime.commands import CompiledSubmission, DeviceCommandError, UnansweredError
 from .runtime.device import Device
 from .runtime.encryption import EncryptionLatch
@@ -112,6 +113,10 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             if self._resolved is None:
                 raise self._update_failure("not_seen")
             return
+        if self._resolved is None and (
+            info := await async_identifying_advertisement(self.hass, self.address, self.model)
+        ):
+            self.device.advertisement(info.manufacturer_data, info.name)
         try:
             await self.device.refresh()
             identity = self.device.identity

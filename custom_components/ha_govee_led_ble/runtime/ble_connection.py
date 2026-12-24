@@ -12,10 +12,14 @@ from bleak_retry_connector import BleakClientWithServiceCache, BleakNotFoundErro
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 
+from ..models.product import Product
+from ..protocol.advertisement import protocol_ids
+
 _LOGGER = logging.getLogger(__name__)
 
 DISCONNECT_TIMEOUT = 10
 VALIDATION_CONNECT_TIMEOUT = 30
+PROTOCOL_ID_WAIT = 10  # one of HA's on-demand active scans
 
 # ATT error codes saying the cached service table no longer matches the lamp (#662, #765): invalid handle,
 # attribute not found, database out of sync.
@@ -64,6 +68,46 @@ def _with_reachability(hass: HomeAssistant, address: str, err: BleakError | Time
             hass, address, bluetooth.BluetoothReachabilityIntent.CONNECTION
         ):
             err.add_note(f"Bluetooth reachability: {diagnostic}")
+
+
+def _last_advertisement(hass: HomeAssistant, address: str) -> bluetooth.BluetoothServiceInfo | None:
+    """HA joins a lamp's packets per scanner and keeps the preferred scanner's; another may hold the protocol ID."""
+    info = bluetooth.async_last_service_info(hass, address, connectable=True)
+    if info is None or protocol_ids(info.manufacturer_data):
+        return info
+    for scanner in bluetooth.async_scanner_devices_by_address(hass, address, connectable=True):
+        if protocol_ids(found := scanner.advertisement.manufacturer_data):
+            return bluetooth.BluetoothServiceInfo(
+                info.name, address, info.rssi, found, info.service_data, info.service_uuids, scanner.scanner.source
+            )
+    return info
+
+
+async def async_scan_for_protocol_id(hass: HomeAssistant, address: str) -> bluetooth.BluetoothServiceInfo | None:
+    """The lamp's last advertisement, after an active scan if no protocol ID has arrived. A lamp may send its ID only
+    in a scan response, which passive scanners never request."""
+    info = _last_advertisement(hass, address)
+    if info is None or protocol_ids(info.manufacturer_data):
+        return info
+    with suppress(TimeoutError):
+        await bluetooth.async_process_advertisements(
+            hass,
+            lambda seen: bool(protocol_ids(seen.manufacturer_data)),
+            bluetooth.BluetoothCallbackMatcher(address=address, connectable=True),
+            bluetooth.BluetoothScanningMode.ACTIVE,
+            PROTOCOL_ID_WAIT,
+        )
+    return _last_advertisement(hass, address)
+
+
+async def async_identifying_advertisement(
+    hass: HomeAssistant, address: str, model: Product
+) -> bluetooth.BluetoothServiceInfo | None:
+    """The lamp's last advertisement, with its protocol ID when the model depends on one and the lamp sends it."""
+    info = bluetooth.async_last_service_info(hass, address, connectable=True)
+    if info is None or not model.awaits_protocol_id(info.name):
+        return info
+    return await async_scan_for_protocol_id(hass, address)
 
 
 async def async_establish_ble_connection(
