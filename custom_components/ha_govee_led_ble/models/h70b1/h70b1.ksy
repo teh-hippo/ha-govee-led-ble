@@ -416,7 +416,7 @@ types:
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': music_reply
+            'standard_status::colour_mode::music': standard_status::short_music_reply
   whole_static_reply:
     seq:
       - id: rgb
@@ -441,30 +441,6 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   version_reply:
     seq:
       - id: text_bytes

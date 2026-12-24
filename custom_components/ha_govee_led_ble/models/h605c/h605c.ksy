@@ -1103,11 +1103,11 @@ types:
         type: u1
         enum: selectors::video_source
       - id: saturation
-        type: u1
+        type: s1
       - id: sound_effects
         type: u1
       - id: softness
-        type: u1
+        type: s1
       - id: reserved
         size: 1
       - id: zones

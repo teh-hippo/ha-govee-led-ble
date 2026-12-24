@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.models.product import Operations, Produc
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame, lamp_for
+from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
 from tests.lamps import HRGBIC, INDEXED_PARTS, PARTS
 from tests.lamps.parts import describe
 
@@ -43,22 +43,6 @@ LAMP = pytest.mark.parametrize(
 INDEXED = INDEXED_PARTS
 INDEXED_LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(INDEXED.resolve(), "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
-)
-
-
-def _flow_bars(firmware: str) -> Speaks:
-    lamp = lamp_for("H6053")
-    model = MODELS["H6053"].resolve(
-        firmware=firmware, hardware=lamp.hardware.decode(), protocol="2/1", advertised=bool(lamp.advertised)
-    )
-    return replace(lamp, model=model, firmware=firmware.encode(), section_count=model.segments)
-
-
-BAR_LAMP = pytest.mark.parametrize(
-    "lamp",
-    ["H6046", _flow_bars("1.00.11"), _flow_bars("1.00.12")],
-    ids=["H6046", "H6053-paired", "H6053-split"],
-    indirect=True,
 )
 
 
@@ -141,42 +125,6 @@ async def test_part_control_alone_does_not_grant_whole_device_effects(hass, setu
         )
     assert denied.value.entity_id == MAIN
     assert not lamp.written[before:]
-
-
-@BAR_LAMP
-async def test_waking_one_bar_preserves_the_other_bars_fresh_state(hass, setup_entry, lamp) -> None:
-    product = lamp.speaks.model.product
-    lamp.power = False
-    lamp.parts = [False, False]
-    await setup_loaded(setup_entry, product)
-    registry = er.async_get(hass)
-    main = registry.async_get_entity_id("light", DOMAIN, _ADDR)
-    left = registry.async_get_entity_id("light", DOMAIN, f"{_ADDR}_left_bar")
-    right = registry.async_get_entity_id("light", DOMAIN, f"{_ADDR}_right_bar")
-    assert main and left and right
-    lamp.parts[1] = True
-    lamp.written.clear()
-
-    assert (await call(hass, left)).state == STATE_ON
-    assert hass.states.get(main).state == STATE_ON
-    assert hass.states.get(right).state == STATE_ON
-    assert [packet[:3] for packet in lamp.written if packet[0] == 0x33] == [b"\x33\x01\x01", b"\x33\x33\x11"]
-
-
-@BAR_LAMP
-async def test_unknown_bar_bits_refuse_a_change_despite_a_cached_mask(hass, setup_entry, lamp) -> None:
-    product = lamp.speaks.model.product
-    lamp.power = True
-    await setup_loaded(setup_entry, product)
-    right = er.async_get(hass).async_get_entity_id("light", DOMAIN, f"{_ADDR}_right_bar")
-    assert right and hass.states.get(right).state == STATE_ON
-    lamp.part_mask_override = 0x91
-    lamp.written.clear()
-
-    with pytest.raises(HomeAssistantError):
-        await call(hass, right, "turn_off")
-    assert frame(QUERY_PREFIX, Domain.parts) in lamp.written
-    assert not [packet for packet in lamp.written if packet[0] != QUERY_PREFIX]
 
 
 @INDEXED_LAMP

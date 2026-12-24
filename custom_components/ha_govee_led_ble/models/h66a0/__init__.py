@@ -48,6 +48,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.grouped_meteors_layers, via.fixed_workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4), read.video)
+    yield spec.reports(read.mode, read.camera_status, read.sections(4), read.video)
     if wifi.at_least("1.01.16"):
         yield spec.reports(read.calibrated)

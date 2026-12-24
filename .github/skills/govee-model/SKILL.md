@@ -27,6 +27,7 @@ Use the same verified description in the model's Kaitai documentation.
 2. Derive the **protocol inventory** from reachable actions before looking at the implementation inventory.
    Include exclusions, different entry points and failure behaviour.  Reuse navigation freely; reuse a conclusion
    only after proving the same dispatch, parameters and reply consumer for this identity.
+   Before declaring a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 3. For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from those facts.
    For `assess` or `repair`, generate the [operation comparison](../../../docs/evidence.md#compare-operation-inventories).
    Follow each operation through HA or Studio to the user-visible result.  A narrow investigation need not audit unrelated operations.

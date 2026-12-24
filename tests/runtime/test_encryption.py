@@ -28,7 +28,8 @@ from tests.lamps import SYNTHETIC_MODELS
 
 MODEL = next(
     candidate
-    for candidate in SYNTHETIC_MODELS.values()
+    for product in SYNTHETIC_MODELS.values()
+    for candidate in product.variants
     if {Capability.POWER, Capability.BRIGHTNESS} <= candidate.capabilities
     and not candidate.parts
     and candidate.video is None

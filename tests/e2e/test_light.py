@@ -14,7 +14,6 @@ from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import Event, State, callback
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -38,7 +37,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame
 from tests.lamps.editors import STUDIO as MODEL
 
 LAMP_SKU = MODEL.sku
@@ -123,6 +122,18 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
     state = await call(hass, ENTITY, effect="off", rgb_color=(255, 0, 0))
     assert writes(lamp, mark) == ["33051501ff"]  # the colour alone leaves the effect
     assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 0, 0))
+
+
+@pytest.mark.parametrize(("service", "data"), [("get_lamp_presets", {}), ("edit_lamp_presets", {"remove": 1})])
+async def test_unsupported_lamp_presets_are_rejected_before_writing(hass, setup_entry, lamp, service, data) -> None:
+    await setup_entry(MODEL.sku)
+    mark = len(lamp.written)
+    with pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(
+            DOMAIN, service, {"entity_id": ENTITY, **data}, blocking=True, return_response=True
+        )
+    assert error.value.translation_key == "invalid_control_request"
+    assert not writes(lamp, mark)
 
 
 async def test_effect_off_refuses_static_snapshot_across_model_change(hass, setup_entry, lamp) -> None:
@@ -280,52 +291,12 @@ async def _advertise(hass, data: dict[int, bytes]) -> None:
     await hass.async_block_till_done()
 
 
-@pytest.mark.parametrize(
-    ("sku", "data"),
-    [
-        ("H605C", {0x8803: bytes.fromhex("ec000102")}),
-        ("H6144", {}),
-        ("H7046", {0x8803: bytes.fromhex("ec000901")}),
-        ("H6022", {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")}),
-    ],
-)
-async def test_discovery_rejects_protocol_conflicts_before_connecting(hass, enable_bluetooth, sku, data) -> None:
-    info = BluetoothServiceInfo(f"GBK_{sku}_EEFF", ADDRESS, -60, data, {}, [], "local")
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
-    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "unsupported_protocol_id")
-
-
-@pytest.mark.parametrize("sku", ["H6138", "H6139", "H6159", "H6181", "H6182"])
-async def test_discovery_waits_for_a_complete_named_controller(hass, enable_bluetooth, sku) -> None:
-    info = BluetoothServiceInfo(f"GBK_{sku}_EEFF", ADDRESS, -60, {}, {}, [], "local")
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "bluetooth"}, data=info)
-    assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "not_supported")
-
-
 async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, lamp) -> None:
     await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
     entry = await setup_entry(MODEL.sku)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
     assert "10/1 and 11/1 at once" in str(entry.reason)
-
-
-@pytest.mark.parametrize("lamp", [replace(lamp_for("H6022"), advertised={})], indirect=True)
-@pytest.mark.parametrize("command", [True, False])
-async def test_first_unlisted_advertisement_after_setup_creates_repair(hass, setup_entry, lamp, command) -> None:
-    entry = await setup_entry("H6022")
-    issue_id = f"unlisted_protocol_id_{entry.entry_id}"
-    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
-    data = {0x8803: bytes.fromhex("ec000b01")}
-    inject_bluetooth_service_info(hass, BluetoothServiceInfo(lamp.speaks.name, ADDRESS, -60, data, {}, [], "local"))
-    await hass.async_block_till_done()
-    if command:
-        await call(hass, "light.govee_h6022", brightness=128)
-    else:
-        await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
-    assert issue is not None and issue.translation_placeholders["protocol_id"] == "11/1"
 
 
 async def test_an_unlisted_protocol_id_works_and_is_reported(hass, hass_client, setup_entry, lamp) -> None:

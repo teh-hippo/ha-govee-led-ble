@@ -23,6 +23,7 @@ class Session:
     owner: object
     entry_id: str | None = None
     first_submission: CompiledSubmission | None = None
+    latest_submission: CompiledSubmission | None = None
     confirmed_signature: str | None = None
     sequence: int = 0
     revision: int = 0
@@ -42,6 +43,19 @@ class Session:
     @property
     def written(self) -> bool:
         return self.first_submission is not None and self.first_submission.attempted
+
+    def check_target(self, entry_id: str) -> None:
+        if self.entry_id not in (None, entry_id):
+            raise SessionError("preview_target_unavailable", "a Live session drives one light")
+
+    def can_preview(self, owner: object, state: DeviceState) -> bool:
+        if self.written:
+            return owner is self and self.appearance_revision == state.appearance_revision
+        if state.value("power") is not True:
+            raise SessionError("preview_target_off", "Live runs only while the light is on")
+        if isinstance(owner, Session) and owner is not self:
+            raise SessionError("preview_target_unavailable", "another editor owns Live on this light")
+        return True
 
     def begin_write(self, submission: CompiledSubmission) -> None:
         if not self.written:

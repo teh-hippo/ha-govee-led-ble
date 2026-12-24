@@ -1,7 +1,6 @@
 """Studio service and storage contracts."""
 
 import asyncio
-from dataclasses import replace
 from hashlib import sha256
 from typing import Any
 
@@ -10,7 +9,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
 from custom_components.ha_govee_led_ble.effects.drawing import defaults
-from custom_components.ha_govee_led_ble.models.vocab import Recipe, resolve
+from custom_components.ha_govee_led_ble.models.effects import BULB_CANVAS
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
@@ -18,7 +17,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.storage import Document
 from custom_components.ha_govee_led_ble.studio import SavedNameError, Studio
 from custom_components.ha_govee_led_ble.studio.store import LIBRARY, STORES, ConflictError, Library, NotFoundError
-from tests.lamps import HRGBIC
+from tests.effects.fixtures import METEORS
 
 
 async def test_removing_a_device_forgets_only_its_music(hass) -> None:
@@ -32,7 +31,7 @@ async def test_removing_a_device_forgets_only_its_music(hass) -> None:
 async def test_linked_drawing_cannot_link_to_itself_and_deletes_atomically(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    design = await studio.saved.create("Stars", defaults("bulb")["content"], None)
+    design = await studio.saved.create("Stars", defaults("bulb", BULB_CANVAS)["content"], None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     with pytest.raises(EffectError, match="itself"):
         await studio.saved.update(design.id, design.name, content, design.version, design.updated_at, None)
@@ -71,7 +70,7 @@ async def test_linked_palettes_delete_to_plain_colours_even_without_a_palette(ha
 async def test_editing_a_linked_design_ends_the_confirmed_match(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    design = await studio.saved.create("Stars", defaults("bulb")["content"], None)
+    design = await studio.saved.create("Stars", defaults("bulb", BULB_CANVAS)["content"], None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     effect = await studio.saved.create("Patio", content, None)
     active = {
@@ -105,7 +104,7 @@ async def test_unusable_bulb_groups_are_refused(hass, groups, reason) -> None:
 async def test_a_linked_design_cannot_become_another_kind(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    design = await studio.saved.create("Stars", defaults("bulb")["content"], None)
+    design = await studio.saved.create("Stars", defaults("bulb", BULB_CANVAS)["content"], None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     await studio.saved.create("Patio", content, None)
     music = {"kind": "music", "mode": "fire"}
@@ -139,8 +138,7 @@ async def test_offline_grouped_create_and_update_reopen_as_expanded_records(hass
     assert content["preset_id"] == 19
     assert [layer["overall_movement"]["speed"] for layer in content["layers"]] == [211] * 3
     assert [layer["selection"]["param_2"] for layer in content["layers"]] == [16] * 3
-    resized = resolve(replace(HRGBIC, layered_recipe=Recipe.GROUPED_METEORS), None, None, lights=90)
-    replay = frames(resized, compile_content(resized, content).intent)
+    replay = frames(METEORS, compile_content(METEORS, content).intent)
     assert replay[-1] == standard_commands.scene_selector(504)
     original = b"".join(replay[:-1]) + standard_commands.scene_selector(2002)
     assert sha256(original).hexdigest() == "2752a6c97f079ae8bbba839ea9468c37a543fe5af42572131f74a49b8d155821"

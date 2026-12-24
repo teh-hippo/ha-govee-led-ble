@@ -50,6 +50,8 @@ class Scenes(SceneRoute):
             return scene.code in self.selector_codes if self.selector_codes else scene.scene_type is SceneType.PLAIN
         if self.operations is not None:
             return scene.operation in self.operations
+        if scene.scene_type is SceneType.PLAIN:
+            return scene.scene_format in {0, 1}
         if scene.scene_type is SceneType.GRAFFITI:
             return True
         return scene.scene_format in (self.scene_formats if scene.scene_type is SceneType.LAYERED else {0})
@@ -81,7 +83,9 @@ class SceneRoutes:
 
     @staticmethod
     def layered_scenes(*, versioned: bool) -> SceneRoute:
-        return SceneRoutes.select_or_upload if versioned else SceneRoute()
+        return SceneRoute(
+            operations=operations_with_all_layered_formats if versioned else operations_with_layered_format_zero
+        )
 
 
 def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = ()) -> Scenes:

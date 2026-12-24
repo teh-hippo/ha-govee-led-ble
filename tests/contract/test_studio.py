@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.effects.content import (
     PALETTE_KIND,
     canonical_hash,
 )
-from custom_components.ha_govee_led_ble.models.vocab import EffectKind, resolve
+from custom_components.ha_govee_led_ble.models.vocab import EffectKind
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, frames
 from custom_components.ha_govee_led_ble.studio import get_studio
@@ -33,9 +33,10 @@ from custom_components.ha_govee_led_ble.studio.projection import video_settings
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, Domain
 from tests.lamps import ACCUMULATION, HVIDEO
-from tests.lamps import HRGBIC as MODEL
+from tests.lamps.editors import STUDIO
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
+MODEL = STUDIO.resolve(firmware="1.06.10")
 LAMP_SKU = MODEL.sku
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -401,7 +402,7 @@ async def test_the_scene_list_follows_the_lamps_firmware(hass, setup_entry, lamp
     result = await ws(client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     listed = {(scene["scene_id"], scene["effect_id"]) for scene in result["result"]["catalogue"]["scenes"]}
     newer = entry.runtime_data.resolved.scenes
-    older = resolve(MODEL, "1.05.00", "1.00.05", (10, 1)).scenes
+    older = STUDIO.resolve(firmware="1.05.00", hardware="1.00.05", protocol="10/1").scenes
     assert newer is not None and older is not None
     format_one = {
         scene.template
@@ -548,8 +549,9 @@ async def test_accumulation_template_library_reload_and_compile(
     hass, hass_storage, setup_entry, hass_ws_client, variant, monkeypatch
 ) -> None:
     entry = await setup_entry(MODEL.sku)
-    monkeypatch.setattr(type(entry.runtime_data), "resolved", property(lambda _: ACCUMULATION))
-    monkeypatch.setattr(type(entry.runtime_data.device.identity), "current", property(lambda _: ACCUMULATION))
+    model = ACCUMULATION.resolve()
+    monkeypatch.setattr(type(entry.runtime_data), "resolved", property(lambda _: model))
+    monkeypatch.setattr(type(entry.runtime_data.device.identity), "current", property(lambda _: model))
     client = await hass_ws_client(hass)
     template_id = f"template:native:accumulation:{variant}"
     detail = await ws(client, "template/default/get", config_entry_id=entry.entry_id, template_id=template_id)
@@ -581,10 +583,10 @@ async def test_accumulation_template_library_reload_and_compile(
     reloaded = await ws(client, "library/get", item_id=item["id"])
     assert reloaded["success"], reloaded
     assert reloaded["result"]["item"]["content"] == edited
-    intent = compile_content(ACCUMULATION, reloaded["result"]["item"]["content"]).intent
+    intent = compile_content(model, reloaded["result"]["item"]["content"]).intent
     assert isinstance(intent, NativeEffect)
     assert native_bodies.encode(intent.body) == bytes([0x22, 55, 2, variant, 2, 1, 2, 3, 4, 5, 6])
-    assert frames(ACCUMULATION, intent)[-1].hex() == "33050afe000000000000000000000000000000c2"
+    assert frames(model, intent)[-1].hex() == "33050afe000000000000000000000000000000c2"
 
 
 async def test_apply_custom_effect_requires_primary_light_control(
@@ -659,7 +661,7 @@ async def test_each_saved_effect_keeps_its_own_diy_number(hass, setup_entry, lam
 
 def assert_custom_playback(hass, lamp) -> None:
     preview = hass.states.get(f"light.govee_{HVIDEO.sku.lower()}")
-    assert preview.attributes["effect"] == "Custom"
+    assert preview.attributes["effect"] == "External Edit"
     assert preview.attributes["brightness"] == round(lamp.brightness * 255 / 100)
 
 

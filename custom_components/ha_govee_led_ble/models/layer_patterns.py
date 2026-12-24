@@ -9,12 +9,25 @@ from .layered_presets import (
     LayeredDistributionSpec,
     LayeredLayerSpec,
     LayeredMovementSpec,
+    LayeredPreset,
     _brightness,
     _layer,
 )
 from .music import MUSIC_PALETTE, Rgb
 
 _STILL = LayeredMovementSpec(0, 0, False, False, 0)
+
+
+def _reverse_meteors(layers: tuple[LayeredLayerSpec, ...], starts: tuple[int, ...]) -> tuple[LayeredLayerSpec, ...]:
+    return tuple(
+        replace(
+            layer,
+            area=replace(layer.area, start_tenths=position),
+            brightness_blocks=tuple(replace(block, order=0) for block in layer.brightness_blocks),
+            overall_movement=replace(layer.overall_movement, direction=2),
+        )
+        for layer, position in zip(layers, starts, strict=True)
+    )
 
 
 def meteor_layers() -> tuple[tuple[LayeredLayerSpec, ...], ...]:
@@ -31,13 +44,7 @@ def meteor_layers() -> tuple[tuple[LayeredLayerSpec, ...], ...]:
         selected_movement=LayeredMovementSpec(0, 0, False, False, 250),
         overall_movement=LayeredMovementSpec(0, 1, True, False, 253),
     )
-    meteor_reverse = replace(
-        meteor,
-        area=replace(meteor.area, start_tenths=9),
-        brightness_blocks=tuple(replace(block, order=0) for block in meteor.brightness_blocks),
-        overall_movement=replace(meteor.overall_movement, direction=2),
-    )
-    return (meteor,), (meteor_reverse,)
+    return (meteor,), _reverse_meteors((meteor,), (9,))
 
 
 def shower_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
@@ -56,16 +63,7 @@ def shower_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
         )
         for index, offset in enumerate((0, 4, 7))
     )
-    shower_reverse = tuple(
-        replace(
-            layer,
-            area=replace(layer.area, start_tenths=position),
-            brightness_blocks=tuple(replace(block, order=0) for block in layer.brightness_blocks),
-            overall_movement=replace(layer.overall_movement, direction=2),
-        )
-        for layer, position in zip(shower, (9, 5, 2), strict=True)
-    )
-    return shower, shower_reverse
+    return shower, _reverse_meteors(shower, (9, 5, 2))
 
 
 def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
@@ -129,14 +127,40 @@ def stack_layers(*, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tuple[tuple[Layer
             (sweep, True, 0, 255, 0),
         )
     )
-    stack_reverse = tuple(
+    return stack, _reverse_stack(stack)
+
+
+def _reverse_stack(stack: tuple[LayeredLayerSpec, ...]) -> tuple[LayeredLayerSpec, ...]:
+    return tuple(
         replace(
             layer,
             selected_movement=replace(layer.selected_movement, direction=2 - layer.selected_movement.direction),
         )
         for layer in stack
     )
-    return stack, stack_reverse
+
+
+def rgbic_variants(presets: tuple[LayeredPreset, ...], lights: int) -> tuple[LayeredPreset, ...]:
+    brilliant, sky, meteor, shower, shine, bloom, stack = presets
+    forward, reverse, _ = bloom_layers(lights)
+    gradual = tuple(replace(layer, colour_retention=50) for layer in brilliant.layers)
+    return (
+        LayeredPreset(5011, "Brilliant / Colorful (gradual)", "advanced", gradual, scene_code=501),
+        brilliant,
+        sky,
+        meteor,
+        LayeredPreset(5032, "Meteor (reverse)", "advanced", _reverse_meteors(meteor.layers, (9,)), scene_code=503),
+        shower,
+        LayeredPreset(
+            5042, "Meteor Shower (reverse)", "advanced", _reverse_meteors(shower.layers, (9, 5, 2)), scene_code=504
+        ),
+        shine,
+        LayeredPreset(5061, "Bloom DIY (forward)", "advanced", bloom.layers[:2] + forward[2:], scene_code=506),
+        LayeredPreset(5062, "Bloom DIY (reverse)", "advanced", bloom.layers[:2] + reverse[2:], scene_code=506),
+        bloom,
+        stack,
+        LayeredPreset(5072, "Stack (reverse)", "advanced", _reverse_stack(stack.layers), scene_code=507),
+    )
 
 
 _SPIN_PALETTE = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255), (139, 0, 255))

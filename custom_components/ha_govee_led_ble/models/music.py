@@ -172,12 +172,15 @@ class Music:
     mode_overrides: Mapping[str, MusicModeOverride] = field(default_factory=dict)
     body_format: Literal["standard", "compact", "counted_palette"] = "standard"
     companion_sensitivity_only: bool = False
+    sensitivity_only_modes: tuple[str, ...] = ()
 
     def has_preset(self, slug: str) -> bool:
         return any(mode.slug == slug and mode.preset is not None for mode in self.modes)
 
     def can_update_sensitivity(self, slug: str) -> bool:
-        return self.format_for(slug) != "standard" or (self.companion_sensitivity_only and self.has_preset(slug))
+        return self.format_for(slug) != "standard" or (
+            (self.companion_sensitivity_only or slug in self.sensitivity_only_modes) and self.has_preset(slug)
+        )
 
     def __post_init__(self) -> None:
         for mode in self.modes:

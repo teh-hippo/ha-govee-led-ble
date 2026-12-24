@@ -23,7 +23,10 @@ Compatible options, saved effects, preferences and scene defaults load automatic
 On startup the integration tries to convert older music and video profiles, saved mode defaults,
 and generic Paint, single, combined palette and Advanced effects.  Check segment counts
 before applying them.  Upgrading never uploads an effect to a light.
-Each saved effect starts from its own number (1–240), chosen automatically.  `diy_destination` in `apply_custom_effect`
+Studio assigns numbers separately for each light.  Previous numbers do not establish which designs are on the light.
+You do not need to renumber saved designs.  When you next apply one, Studio automatically assigns a number
+if needed and uploads the design, replacing any content already at that number.
+`diy_destination` in `apply_custom_effect`
 still overrides it, and `overwrite_confirmed` is accepted but changes nothing.
 It keeps a private backup before replacing each document.  If a profile cannot be safely converted,
 the affected document stays unchanged.  Named modes may then use catalogue settings instead of your custom settings.
@@ -77,8 +80,17 @@ on earlier firmware with protocol 10/3.  Only a matching music code can identify
 
 H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults to 99.  Change saved values of 100 to 99 before applying.
 
+Original H6159 controllers now report numeric colour temperatures instead of showing the accompanying RGB colour.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
+H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
+H618A protocol 3/1 now reads four sections per page only on hardware 3.08.01 with firmware 1.00.11.
+Previously this applied to all hardware from 3.00.00.  Other revisions now use three sections per page.
+If sections appear shifted or missing after reconnecting, include both versions and the protocol ID in your report.
+H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195 and H619A recognise exact
+white swatches from 2000 to 9000 K.  Nearby RGB colours and pure RGB white remain ordinary colours.
+H6006, H600A, H600B, H601C, H6022, H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195, H619A, H61E5 and H61F5 now
+recognise hardware versions sent with or without the query tag.
 H6179, H6181 and H6182 no longer set up `GBK_` advertisements with an unlisted protocol ID.
 Existing entries keep their settings but are not controlled while the lamp advertises an unlisted ID.
 Original names remain supported.  `GBK_` requires 10/1 or 10/2 on H6179 and H6181, and 2/1 on H6182.
@@ -88,10 +100,14 @@ The original controller's `FE` upload prefix is not the activation slot.  Keep t
 H607C has a separate sketch
 control that always activates 800.  Remove any explicit palette slot from H607C Paint automations.
 
+H601C pairs recognised RGB swatches with their white temperature from 2700 to 6500 K.
+Other RGB colours remain unpaired.
+
 H1771 retains the [owner-reported](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) behaviour from `1f8be35b`.
 It keeps the numbered switch IDs and labels them Main and Back.  The reference header sends `33 36 00 <0|1>`
 for main and `33 36 01 <0|1>` for back.  In the combined `36` record, bits 0, 1 and 2 are master, source 0
 and source 1 respectively.  Standalone `AA 36` instead reports two separate source bytes.
+Only `EE 30` notifications with subtype `01` update power and both source switches.
 The colour preview gates the first three positions on source 0 and the last on source 1, but its artwork
 labels the three as back and the single position as main.  Physical mapping remains unconfirmed.
 The reference reads static mode `0D`; hardware 3.08.01 with firmware 1.00.09 reported `AA 05 15 00 08 98`
@@ -102,7 +118,10 @@ Studio offers four first-section and sixteen second-section presets.  Basic deri
 the second's temperature or colours.  Advanced permits independent sections, including switching one off.
 Authored effects start at DIY code 254 only after upload acknowledgement.
 
-On H605C, H6097, H6099 and H6199, recovery checks **Camera status** only in video mode.
+H6097 and H6099 now restore the last reported picture settings when returning to Video, including after a reconnect
+with the same identity.  Reloading the integration clears those settings.
+
+On H605C, H6097, H6099, H6199 and H66A0, recovery checks **Camera status** only in video mode.
 After a cold start in another mode the sensor can show `unknown` until the first report.
 Switching to video on a held connection does not itself trigger recovery.  Reconnecting in video mode does.
 Skipped reads do not erase a known status.  On H66A0, an unanswered white balance calibration
@@ -111,11 +130,17 @@ diagnostic no longer blocks setup.  The sensor keeps its last report or shows `u
 H605C requires an advertised 1/1 pair.  Existing entries keep their data and options but cannot connect
 on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and calibration, not light control.
 H605C no longer exposes or queries power-on behaviour because the reference does not register that setting.
+H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
+
+When H6125 omits its protocol ID, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.
+From firmware 1.06.00 and hardware 1.00.03, this route also supports section white and relative brightness.
 Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
 The lamp must report the requested percentage before it is confirmed.
 Setup and reconnect do not require a reply to the supplementary independent zone query.  If it goes unanswered,
 the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
+H6097 and H6099 now read and confirm Video edge brightness changes, preserving the two additional values
+whether the lamp reports four or six slots.  Without a fresh reading, the change stops before writing.
 H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
 the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both
@@ -124,9 +149,11 @@ switch and brightness settings without a video group identifier.  Existing nativ
 
 All 48 models in the master device table at `a00d1864` are registered.
 
-H1A42 has 12 nominal physical ICs.  Paint and music use the installed count; section reads and writes use
-the lesser of that count and five on both protocol IDs (1/1 and 1/2).
-Use editor variants 20–32 instead of selector 501 as a template ID.
+H1A42, H1A43 and H1AB2 use the installed count for Paint and music, even above their nominal 12, 20 and 50 ICs respectively.
+Paint can address the first 256 positions, with up to 255 colours and 255 positions per colour.
+Section reads and writes use the installed count up to 5, 15 and 10 sections respectively.
+
+On H1A42 (1/1 and 1/2), use editor variants 20–32 instead of selector 501 as a template ID.
 Fire and Forest apply catalogue speed defaults.  Leave codes 42 and 43 out on catalogue refresh (issue #769).
 
 H6093 replays projection power, packed settings, brightness, RGB and catalogue selectors.
@@ -173,8 +200,12 @@ H7020 rhythm was sending Calm for Dynamic and Dynamic for Calm.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
+H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
 H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
 They use percentages on other or unknown hardware, regardless of protocol or firmware.
+
+On H6102, H6117, H6125 and H6127 controllers using the shared section reader, refreshing sections
+keeps the active white temperature.  When the lamp reports zero Kelvin, fresh section colours take over.
 
 On H6125, protocol 10/3 uses 2000–9000 K even on early firmware.
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
@@ -183,7 +214,7 @@ Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
 
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
-Before that switch, protocol 10/3 supports blending and keeps the original music selector.
+Before that switch, protocol 10/3 supports blending and uses the newer music and palette upload commands.
 Its single section reports a positive temperature but no direct RGB in the mode reply.
 Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
 Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
@@ -193,16 +224,52 @@ require 1.01.20.  Unregistered 10/4 uses the unlisted-ID 10/3 fallback,
 not a verified 10/4 command set.
 
 H60B0 combined scenes still start at scene 510.
+When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
+turn one source off before enabling a third.  Protocol 1/1 allows switching directly between top and bottom.
+H6046 now requests the current mode with selector `01` instead of `00`.
+H6046 selects White Light directly without uploading an effect first.
+H605C, H6097 and H6099 accept Mixed palette speeds from 1 to 100.  Change saved speeds of zero to 1 before applying.
+H8604 requires speeds from 1 to 100 for both Basic and Multi.
+Basic Music hides the sensitivity slider on H605C, H6097, H6099 and H8604.  New designs use 50 and saved designs keep their stored value.
+On H70C2, Stacking and Colorful are Basic-only and require a speed of at least 1.  Other Basic styles accept zero.
+H70C2 keeps saved Day and Night settings and custom Sprawl colours.
+On supported music programmes, changing only sensitivity in Live no longer resends the entire design unless the lamp needs resynchronising.
+H6199, H619A, H61F5, H66A0, H7020, H7046, H705A, H705F, H70C2 and H8604 now recover sensitivity, style and colour
+where the active music programme reports them.  Music commands are unchanged.
+H60A1 reads panel brightness on connection, including when the protocol ID is unknown.
+H6072 and H6076 now update power even when the lamp sends a different detail prefix.
+H6022 now offers the Gradual switch and sends `#FFF9FD` as RGB rather than white.
+
 H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.
 H6020 still checks section changes with standalone page reads.  Only protocol 1/3 offers the touch-key switch.
+H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
+H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
+On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
+
+On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
+
+H6053 bars advertising without a protocol ID now offer all eight music modes even below firmware 1.08.00.
+
+On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
+to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
 H60B2 sized palettes now store direction as `up` or `down`.  Recreate drafts saved with numeric direction codes; there is no migration.
-On H6117, H6125 and H6127 the A1 upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
+Before firmware 1.03.01, H6102 and H6127 exclude Stream, Flow and Chase.
+Before 1.01.20, Basic accepts up to four colours and Mixed is unavailable.  From 1.01.20, both accept up to eight colours.
+
+On H6117, H6125, H6127 and H6195 the A1 palette upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
 These saved palettes appear by name in the light's effect picker.
 
 Reconcile the actual release and candidate at publication; this dated comparison is not a live registry.
 
 H6072 now displays 2200–6500 K in Home Assistant.  Automations requesting colour temperature use this
 range instead of the historical 2000–9000 K command range.  The wire range is unchanged.
+On H6072 without section dimming, whole-lamp white now sends `ff 00` instead of the RGB mask `00 ff`.
+RGB and partial section selections are unchanged.
+
+H1A42 and H605C refresh displayed section colours on white reports without treating them as confirmed section readings.
+H1A43, H1AB2 and H6042 show the reported white tint at full relative brightness until each section page supplies its own colours and levels.
+When the two H6042 temperatures disagree, the bars reuse the last matching temperature.
+H6042 also updates power from periodic bar reports, showing the light as on when either bar is on.
 
 H1A43 retains all 161 catalogue ID pairs and labels from `master`.  Fire and Forest now use the catalogue
 speed defaults.  Piano Keys starts with 15 keys rather than 10 at the nominal 20 lights.
@@ -318,7 +385,7 @@ Fresh replies and advertisements replace configured values.  Before firmware 1.0
 slider.  Spectrum and Rolling also retain the last reported RGB unless a new colour is chosen.
 On protocol 1, a saved palette upload starts with
 the effect's number before firmware 1.03.01 and with `FE` from 1.03.01.
-On H6102 and H6127 protocol 1/1, catalogue selection requires firmware 1.06.00 and hardware 1.00.03 or later
+On H6102, H6125 and H6127, catalogue selection requires firmware 1.06.00 and hardware 1.00.03 or later
 for format 1 scenes such as Universe B.  The reference's shared-effect check accepts hardware 1.00.02,
 but that does not establish catalogue playback.  Earlier versions that support uploads can still select Universe A.
 H66A0 saved grouped effects keep their layers and start the scene for their family rather than the editor's
@@ -329,13 +396,18 @@ Protocol 1/1 can offer this alongside zone brightness because the whole-strip va
 Where brightness uses a separate register, zone controls replace that register.  Missing Wi-Fi versions leave
 these controls unavailable.  Profiles that omit brightness keep the reported mode value.
 
+H6199 reads white balance during recovery even when the editor cannot change it.
 On H6199 protocol 1/1, white balance is read-only where available.
 Remove `white_balance_position` from saved Video profiles before applying them on that protocol.
 
-H6117 uses a 6–254 brightness register on 1/1 and 1/2, and percentages on 2/1, 2/2 and 3/1, regardless of board revision.
+H6117 uses a 6–254 brightness register on 1.x hardware and percentages otherwise, including when the hardware version is unknown.
+Below hardware 1.00.02, H6117 supports up to eight colours and offers Mixed palettes from firmware 1.02.03.
 H6117 accepts scene uploads from firmware 1.04.00 on hardware 1.00.02 or later.
 Format 1 scenes such as Green Reign and Awaken C also require firmware 1.06.00.
 H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03.18.  Either threshold suffices.
+Earlier hardware skips the Gradual query during connection and recovery, even when firmware enables the switch.
+On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
+H612A uses the retained output count for section reads after calibration without changing the logical segment count.
 Version 8 uses the configured model and `effect_categories`, not the entry title or `effect_families`.
 
 ### Current saved effects

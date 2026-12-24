@@ -957,6 +957,7 @@ export class GoveeLedEffectStudio extends LitElement {
         this.controller.api && {
           api: this.controller.api, admin: this.isAdmin && !this.model.stateUpdatesUnavailable,
           items: this.model.library.items, available: item => this.libraryItemAvailable(item),
+          configEntryId: this.model.selectedDeviceId,
           effectId: this.currentItem?.id, remove: (look, shown) => this.controller.deleteLook(look, shown),
           saved: () => { this.editor.clearUndo(); this.requestUpdate(); },
         },

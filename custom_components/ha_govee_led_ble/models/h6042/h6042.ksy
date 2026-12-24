@@ -142,6 +142,7 @@ types:
         valid:
           any-of:
             - standard_status::domain::power
+            - standard_status::domain::indexed_parts
             - standard_status::domain::brightness
             - standard_status::domain::colour_mode
             - standard_status::domain::firmware
@@ -156,6 +157,7 @@ types:
           switch-on: domain
           cases:
             'standard_status::domain::power': power_reply
+            'standard_status::domain::indexed_parts': bar_power_reply
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode_body
             'standard_status::domain::firmware': version_reply
@@ -192,7 +194,7 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      sensitivity:
+      reported_sensitivity:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   upload_body:
     seq:
@@ -742,6 +744,17 @@ types:
         type: u1
         valid:
           max: 1
+  bar_power_reply:
+    seq:
+      - id: first_bar
+        type: u1
+      - id: second_bar
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_on:
+        value: first_bar == 1 or second_bar == 1
   power_reply:
     doc: Only the first byte is power.
     seq:

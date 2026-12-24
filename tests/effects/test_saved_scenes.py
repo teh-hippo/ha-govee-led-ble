@@ -12,24 +12,21 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content, encode, layer_from_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
-from custom_components.ha_govee_led_ble.models.vocab import (
-    DEFAULT_BLANK_LAYER,
-    MATRIX_SCENE,
-    Model,
-    resolve,
-)
+from custom_components.ha_govee_led_ble.models.product import Operations, Resolved, Specification
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
+from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER, MATRIX_SCENE
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
 from tests.lamps import HEARLY as EARLY_MODEL
-from tests.lamps import HRGBIC as RGBIC_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
+from tests.lamps.editors import STUDIO
 
-LISTED_CEILING_MODEL = resolve(CEILING_MODEL, "1.00.41", "1.04.03", (1, 3))
-CURRENT_EARLY_MODEL = resolve(EARLY_MODEL, "1.06.10", "1.00.05")
-CURRENT_RGBIC_MODEL = resolve(RGBIC_MODEL, "1.06.10", "1.00.05", (10, 1))
+LISTED_CEILING_MODEL = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/3")
+CURRENT_EARLY_MODEL = EARLY_MODEL.resolve(firmware="1.06.10", hardware="1.00.05")
+CURRENT_RGBIC_MODEL = STUDIO.resolve(firmware="1.06.10", hardware="1.00.05", protocol="10/1")
 
 
 def test_opaque_catalogue_scene_compiles_and_starts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -79,9 +76,11 @@ async def test_matrix_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
     assert LISTED_CEILING_MODEL.scenes is not None
     model = replace(
         LISTED_CEILING_MODEL,
-        sku="HMATRIXSCENE",
-        scenes=replace(LISTED_CEILING_MODEL.scenes, native_upload=MATRIX_SCENE),
-        native_families={},
+        product=replace(CEILING_MODEL, sku="HMATRIXSCENE"),
+        declarations=(
+            Specification.light(power=Operations.power),
+            Specification.scenes(SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue), Operations.matrix_scene),
+        ),
     )
     key = "sunset glow"
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _: {key: scene})
@@ -156,7 +155,7 @@ def test_saved_scene_requires_catalogue_identity_even_with_a_body() -> None:
         (CURRENT_EARLY_MODEL, _saved(29884, 41599), "dracarys"),
     ],
 )
-def test_a_saved_builtin_scene_sends_what_choosing_the_scene_sends(model: Model, item, scene: str) -> None:
+def test_a_saved_builtin_scene_sends_what_choosing_the_scene_sends(model: Resolved, item, scene: str) -> None:
     compiled = compile_content(model, item)
     assert frames(model, compiled.intent) == frames(model, Scene(scene))
     assert compiled.signature.startswith("scene:")
@@ -178,7 +177,7 @@ def test_a_saved_speed_changes_only_the_scene_layers_that_hold_it() -> None:
         (LISTED_CEILING_MODEL, SceneType.NATIVE),
     ],
 )
-def test_an_editable_scene_refuses_a_boolean_speed(model: Model, scene_type: SceneType) -> None:
+def test_an_editable_scene_refuses_a_boolean_speed(model: Resolved, scene_type: SceneType) -> None:
     assert model.scenes is not None
     scene = next(
         scene
@@ -230,7 +229,7 @@ def test_an_edited_layered_scene_keeps_its_own_speeds_without_a_speed_choice() -
         (CURRENT_EARLY_MODEL, _saved(1013, 11836)),
     ],
 )
-def test_a_scene_from_another_catalogue_is_refused(model: Model, saved: dict[str, object]) -> None:
+def test_a_scene_from_another_catalogue_is_refused(model: Resolved, saved: dict[str, object]) -> None:
     with pytest.raises(EffectError):
         compile_content(model, saved)
 

@@ -6,13 +6,22 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.vocab import DreamView, Read
+from custom_components.ha_govee_led_ble.models.product import Operations, Sync
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import FakeClient, Lamp, frame, lamp_for
 from tests.lamps import HVIDEO
 
-MODEL = replace(HVIDEO, dreamview=DreamView(10, enabled=True, same_brightness=True, module_addressed=True))
+
+def _model(group):
+    base = HVIDEO.resolve(protocol="3/1")
+    declarations = tuple(item for item in base.declarations if not isinstance(item, Sync))
+    return replace(base, declarations=declarations if group is None else (*declarations, group))
+
+
+MODULE = Sync(Operations.module, same_brightness=True, max_members=10)
+MODEL = _model(MODULE)
 
 
 @pytest.mark.parametrize(
@@ -53,17 +62,17 @@ def test_module_setting(read, intent, selector, write, query, result, value):
     ("group", "intent"),
     [
         (None, intents.DreamviewSwitch(True)),
-        (DreamView(4, enabled=True), intents.DreamviewMemberConnection(4, True)),
-        (DreamView(4, enabled=True), intents.DreamviewMemberBrightness(5, 50)),
-        (DreamView(None, enabled=True), intents.DreamviewMemberBrightness(1, 50)),
-        (DreamView(None, enabled=True), intents.DreamviewMemberConnection(0, True)),
-        (DreamView(4, enabled=True, same_brightness=False), intents.DreamviewSameBrightness(True)),
-        (MODEL.dreamview, intents.DreamviewSound(True, 101)),
+        (Sync(Operations.controller, False, 4), intents.DreamviewMemberConnection(4, True)),
+        (Sync(Operations.controller, False, 4), intents.DreamviewMemberBrightness(5, 50)),
+        (Sync(Operations.controller, False), intents.DreamviewMemberBrightness(1, 50)),
+        (Sync(Operations.controller, False), intents.DreamviewMemberConnection(0, True)),
+        (Sync(Operations.controller, False, 4), intents.DreamviewSameBrightness(True)),
+        (MODULE, intents.DreamviewSound(True, 101)),
     ],
 )
 def test_unavailable_group_controls_are_refused_before_encoding(group, intent):
     with pytest.raises(ValueError, match=r"DreamView|member|softness|position"):
-        intents.frames(replace(MODEL, dreamview=group), intent)
+        intents.frames(_model(group), intent)
 
 
 def test_switch_report_is_not_query_or_ack():
@@ -86,7 +95,7 @@ async def test_module_switch_write_changes_switch_only():
 
 
 def test_direct_model_keeps_module_brightness_ack_and_flag_semantics():
-    direct = replace(HVIDEO, dreamview=DreamView(7, enabled=True, same_brightness=True))
+    direct = _model(Sync(Operations.controller, True, 7))
     writes = intents.frames(direct, intents.DreamviewSameBrightness(True))
     assert reply_keys(direct, writes) == [("ack", 0x33, 0x60)]
     assert decode(direct, frame(0x33, 0x60, 4, 0)) == Ack(("ack", 0x33, 0x60), True)

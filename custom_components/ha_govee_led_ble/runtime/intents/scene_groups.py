@@ -5,7 +5,7 @@ from ...models.product import Resolved
 from ...protocol.writers import effect_bodies, scene_groups, standard_commands
 from .requests import SceneGroups, SetSceneGroupLayout
 
-MIN_GROUP_LIGHTS = 5  # the reference editor splits only groups of at least twice this
+MIN_GROUP_LIGHTS = 1
 _SIGNED_CODE_LIMIT = 32768
 
 _OPCODES = {
@@ -92,7 +92,7 @@ def scene_group_layout_frames(model: Resolved, intent: SetSceneGroupLayout) -> l
         raise ValueError(f"use between 1 and {scene_groups.MAX_GROUPS} scene groups")
     for length, reversed_ in groups:
         if type(length) is not int or length < MIN_GROUP_LIGHTS or type(reversed_) is not bool:
-            raise ValueError(f"each scene group needs at least {MIN_GROUP_LIGHTS} lights and a direction")
+            raise ValueError("each scene group needs at least one light and a direction")
     total = sum(length for length, _reversed in current)
     if sum(length for length, _reversed in groups) != total:
         raise ValueError(f"scene groups must cover all {total} lights")

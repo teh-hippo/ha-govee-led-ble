@@ -210,6 +210,7 @@ types:
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
             'read_mode::rhythm_flag_music': standard_status::floor_music_reply
+            'read_mode::music': standard_status::floor_music_reply
             'read_mode::big_endian_static': static_mode
             'read_mode::static': static_mode
             'read_mode::music_indicator': external_music
@@ -790,6 +791,7 @@ enums:
     0x04: scene
     0x0a: diy
     0x0f: rhythm_flag_music
+    0x13: music
     0x14: big_endian_static
     0x15: static
     0x16: music_indicator

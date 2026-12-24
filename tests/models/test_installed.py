@@ -1,0 +1,185 @@
+"""Installed geometry and changes during model-specific writes."""
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Read, SectionLayout
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Brightness,
+    Intent,
+    PutBack,
+    Query,
+    SegmentColour,
+    SetLightCount,
+    frames,
+)
+from tests.fake_lamp import ADDRESS, Domain
+
+
+@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H8604", "H66A0"])
+def test_installed_count_sizes_paint_not_sections(sku: str) -> None:
+    model = MODELS[sku].resolve(lights=17)
+    assert model.paint_count == 17
+    assert model.segments == 14
+
+
+def test_paint_byte_indices_and_group_counts_have_different_limits() -> None:
+    model = MODELS["H1A42"].resolve(protocol="1/1", lights=32767)
+    assert model.lights == 32767
+    assert model.paint_count == 256
+    assert model.paint is not None
+    draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
+    red = [255, 0, 0]
+    compile_content(model, {**draft, "segments": [None] + [red] * 255}, diy_code=24)
+    for segments in ([red] * 256, [[i, 0, 0] for i in range(256)]):
+        with pytest.raises(EffectError, match="255 positions"):
+            compile_content(model, {**draft, "segments": segments}, diy_code=24)
+
+
+COUNTING = sorted(sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT in model.required_reads)
+
+
+@pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
+async def test_failed_output_read_does_not_replace_the_installation(hass, lamp, quick_reads) -> None:
+    device = Device(hass, ADDRESS, MODELS["H612A"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    device.identity.physical_ic_count = 14
+    lamp.versions[Domain.physical_ic_count] = bytes((0, 20, 5))
+    lamp.drop[Domain.power] = 100
+    try:
+        with pytest.raises(TimeoutError):
+            await device.refresh()
+        assert device.identity.physical_ic_count == 14
+        assert device.commands.read_sections == 10
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
+@pytest.mark.parametrize(("sections", "records"), [((4, 1), 5), ((14, 255), 13), ((1, 255), 10)])
+async def test_output_sections_size_only_the_current_read(hass, lamp, quick_reads, sections, records) -> None:
+    device = Device(hass, ADDRESS, MODELS["H612A"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    lamp.versions[Domain.physical_ic_count] = bytes((0, 20, sections[0], 0, 0, sections[1]))
+    lamp.segments = lamp.segments[:1] * 16
+    try:
+        await device.refresh()
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == list(range(1, (records + 3) // 4 + 1))
+        evidence = device.connection_evidence()
+        assert evidence is not None and isinstance(evidence["field_revisions"], dict)
+        assert str(("colour", records)) in evidence["field_revisions"]
+        assert str(("colour", records + 1)) not in evidence["field_revisions"]
+        assert (device.identity.current.lights, device.identity.current.segments) == (20, 10)
+        last_page = await device.commands.read([Query(Read.SEGMENTS, (records + 3) // 4)], once=True)
+        assert ("colour", records) in last_page
+        assert ("colour", records + 1) not in last_page
+        await device.link.release()
+        lamp.written.clear()
+        lamp.versions[Domain.physical_ic_count] = bytes((0, 14))
+        await device.refresh()
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1]
+        assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
+async def test_calibration_uses_retained_outputs_not_connection_sections(hass, lamp, quick_reads) -> None:
+    device = Device(hass, ADDRESS, MODELS["H612A"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+
+    def report_sections(packet: bytes) -> None:
+        if packet.startswith(b"\xaa\x40"):
+            lamp.versions[Domain.physical_ic_count] = bytes((0, lamp.lights, 7))
+
+    lamp.on_write = report_sections
+    try:
+        await device.refresh()
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1, 2]
+        lamp.written.clear()
+        assert await device.submit(SetLightCount(14))
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1]
+        assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_missing_bulk_count_cannot_authorise_old_segments(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        await device.link.release()
+        lamp.bulk_omissions[Domain.physical_ic_count] = 20
+        lamp.written.clear()
+        with pytest.raises(UnansweredError, match="installed light count"):
+            await device.submit(SegmentColour((((20,), (1, 2, 3)),)))
+        assert not any(packet[0] == 0x33 for packet in lamp.written)
+        assert await device.submit(Brightness(70))
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+@pytest.mark.parametrize("restore", [False, True])
+async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkeypatch, restore) -> None:
+    lamp.power, lamp.mode = True, bytes((0x15, 1, 0, 0))
+    lamp.segments = [(100, (255, 0, 0))] * 20
+    lamp.lower_colours = {2: ((0, 255, 0), (0, 0, 255))}
+    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        model = device.identity.current
+        if restore:
+            snapshot = device.static_snapshot()
+            assert snapshot is not None
+            intent: Intent = PutBack(snapshot)
+            trigger = b"\x33"
+        else:
+            child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+            content = {"kind": "grouped", "groups": [{"bulbs": [2], "child": child}]}
+            intent = compile_content(model, content, diy_code=23).intent
+            trigger = frames(model, intent)[-2]
+        handle = lamp.handle
+
+        def shrink(client, data: bytes) -> None:
+            handle(client, data)
+            if data.startswith(trigger):
+                device.identity.update({Read.PHYSICAL_IC_COUNT.value: "55"})
+
+        monkeypatch.setattr(lamp, "handle", shrink)
+        lamp.written.clear()
+        with pytest.raises(UnansweredError, match="geometry changed"):
+            await device.submit(intent)
+        assert sum(packet[0] == 0x33 for packet in lamp.written) == int(restore)
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize("lamp", COUNTING, indirect=True)
+@pytest.mark.parametrize("reported", [-1, 0, 0x7FFF])
+async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
+    speaks = lamp.speaks
+    full_range = speaks.model.sku in {"H8604", "H1A42", "H1A43", "H1AB2"}
+    limit = 0x7FFF if full_range else speaks.model.light_capacity
+    expected = limit if reported > 0 else speaks.lights
+    sections = speaks.model.geometry.sections
+    lamp.white_balance_position = b"\x01"  # the HDMI-free video lamps report a position before setup completes
+    lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2, signed=True)
+    lamp.segments = lamp.segments[:1] * (
+        sections.count(expected) if isinstance(sections, SectionLayout) else speaks.model.segments
+    )
+
+    entry = await setup_entry(speaks.model.sku)
+
+    assert entry.state is ConfigEntryState.LOADED, entry.reason
+    identity = entry.runtime_data.device.identity
+    assert identity.physical_ic_count == expected
+    assert reported > 0 or identity.factory_geometry().lights == expected

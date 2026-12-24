@@ -1,13 +1,25 @@
 import { expect, test, vi } from "vitest";
-import type { EffectStudioApi } from "../../src/api";
+import { EffectStudioApi } from "../../src/api";
 import { PanelController } from "../../src/panel-controller";
 import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { serialiseEditable } from "../../src/effect-editor-model";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
-import type { BuiltinSceneContent, LibraryItem } from "../../src/types";
+import type { BuiltinSceneContent, HomeAssistant, LibraryItem } from "../../src/types";
 import { device, painted, videoProfile, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
+
+test("confirmed overwrite validates against the original lamp and propagates its capacity error", async () => {
+  const capacity = { code: "invalid_content", message: "Too many layers for this light." };
+  const callWS = vi.fn().mockRejectedValueOnce({ code: "name_conflict" }).mockRejectedValueOnce(capacity);
+  const api = new EffectStudioApi({ callWS } as unknown as HomeAssistant);
+  const target = { ...item(painted()), kind: "painted" };
+  vi.spyOn(api, "nameStatus").mockResolvedValue({ kind: "saved", item: target });
+  api.setOverwriteConfirmation(async () => true);
+  await expect(api.createItem(target.name, painted(), undefined, "entry-a")).rejects.toBe(capacity);
+  expect(callWS).toHaveBeenNthCalledWith(1, expect.objectContaining({ config_entry_id: "entry-a" }));
+  expect(callWS).toHaveBeenNthCalledWith(2, expect.objectContaining({ config_entry_id: "entry-a", item_id: target.id, expected_version: target.version }));
+});
 
 function installPaintCatalogue(model: PanelModel): void {
   installTestCatalogue(model);

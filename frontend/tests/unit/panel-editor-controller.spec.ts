@@ -53,7 +53,7 @@ test("scene compositions are authored, saved and reopened in group order", async
   expect(model.canSaveCurrentDraft).toBe(false);
   editorController.customContentChanged(content);
   expect(await controller.save()).toBe(true);
-  expect(createItem).toHaveBeenCalledWith(expect.any(String), content, expect.any(Function));
+  expect(createItem).toHaveBeenCalledWith(expect.any(String), content, expect.any(Function), "entry-a");
   expect(model.content).toEqual(content);
   expect(model.content).not.toBe(saved.content);
 

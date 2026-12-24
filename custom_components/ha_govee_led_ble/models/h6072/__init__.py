@@ -35,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.stock_layers, via.upload_then_scene(default=402))
 
     yield spec.reports(
-        read.plain_mode,
+        read.mode,
         read.external_music(inline_all=not extended),
         read.sections(3, colour=read.tint, colour_only=not levels),
     )

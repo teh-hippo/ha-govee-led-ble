@@ -33,6 +33,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.paired_music,
         sensitivity=(0, 99),
     )
-    yield spec.design(unit.menu.palettes(combined=True, combined_speed_min=1), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(profile="paired_bar", combined=True), via.upload_then_start)
 
-    yield spec.reports(read.switch_mask, read.sections(4, white_by=bars, replay_levels_through=100), read.plain_mode)
+    yield spec.reports(read.switch_mask, read.sections(4, white_by=bars, replay_levels_through=100), read.mode)

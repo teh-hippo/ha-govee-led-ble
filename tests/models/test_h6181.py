@@ -46,6 +46,13 @@ def _frame(payload: str) -> bytes:
     return data + bytes((xor_checksum(data),))
 
 
+@pytest.mark.parametrize("protocol", [(10, 1), (10, 2)])
+def test_advertised_brightness_preserves_zero_only_on_query(protocol: tuple[int, int]) -> None:
+    model = _lamp("GBK_", protocol)
+    assert decode(model, _frame("aa0400")) == Reply(("brightness", 0), {"brightness": 0})
+    assert decode(model, _frame("ee2000")) == Reply(("report", 0x20), {"brightness": 1})
+
+
 @pytest.mark.parametrize("tag", ["02", "0d"])
 def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
     known_companion = _frame(f"aa05{tag}ffffff01ffeede")

@@ -578,8 +578,9 @@ export class SceneBrowserWorkflow {
             name,
             savedContent,
             guard,
+            request.deviceId,
           )
-        : await request.api.createItem(name, savedContent, guard);
+        : await request.api.createItem(name, savedContent, guard, request.deviceId);
       if (!isSceneContent(result.content)) {
         throw new Error("The saved scene returned an unsupported definition.");
       }

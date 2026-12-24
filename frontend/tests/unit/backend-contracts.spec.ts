@@ -68,7 +68,8 @@ items = [
 library_doc = SimpleNamespace(data={"generation": len(items), "items": {item.id: item.to_dict() for item in items}})
 hass = SimpleNamespace(data={DEFAULTS_KEY: SimpleNamespace(scene=lambda *_args: None)})
 saved = SavedEffects(hass, Library(library_doc))
-view = DeviceView(saved, SimpleNamespace(data={"devices": {}}), Live(hass, saved, lambda _entry_id: None))
+cache = SimpleNamespace(data={"devices": {}})
+view = DeviceView(saved, cache, Live(hass, saved, lambda _entry_id: None, cache))
 
 devices = []
 scene_catalogues = []
@@ -226,12 +227,16 @@ test("per-device, library, preview and scene contracts round-trip", () => {
     id: item.id, version: item.version, updated_at: item.updated_at, name: item.name,
     kind: item.content.kind, content_hash: item.content_hash, origin: item.origin,
   }] }).items[0].kind).toBe("painted");
-  expect(decodePreviewStatus({
+  const preview = {
     session_id: "session-a", revision: 1, sequence: 1, config_entry_id: "entry-a",
     phase: "confirmed", content_kind: "painted", confidence: "write_completed",
-    error_code: null, error_message: null, write_disposition: "completed",
+    error_code: null, error_message: null,
     scene_id: null, effect_id: null,
-  }).phase).toBe("confirmed");
+  };
+  expect(decodePreviewStatus(preview).write_disposition).toBe("unknown");
+  expect(decodePreviewStatus({ ...preview, write_disposition: "completed" })).toMatchObject({
+    phase: "confirmed", write_disposition: "completed",
+  });
   const scene = {
     scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
     display_name: "Flow", selector_only: false,

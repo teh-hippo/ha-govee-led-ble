@@ -166,22 +166,7 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': music_mode
-  music_mode:
-    seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: mode_id == selectors::music_mode::spectrum
-      - id: has_fixed_colour
-        type: u1
-      - id: rgb
-        type: shared_values::rgb
-        if: has_fixed_colour != 0
+            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(false)
   upload_body:
     seq:
       - id: header

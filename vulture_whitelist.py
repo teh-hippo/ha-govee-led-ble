@@ -5,6 +5,8 @@ unused symbol with that name: prefer deleting code over adding an entry, and giv
 """
 
 # --- Home Assistant calls these by name ---
+_.async_get_lamp_presets  # services.py registers get_lamp_presets
+_.async_edit_lamp_presets  # services.py registers edit_lamp_presets
 CONFIG_SCHEMA  # __init__.py
 async_setup  # __init__.py
 async_setup_entry  # __init__.py, light.py
@@ -109,6 +111,10 @@ _.SMOOTH
 _.DELICATE
 
 # --- Kaitai generated classes expose these through their generated protocols ---
+_.num_entries  # H61F5 preset list length
+_.len_segments  # H61F5 preset segment payload length
+_.num_positions  # H61F5 preset reorder count
+_.colour_flag  # whole-light music colour selector
 _.len_effect  # raster_drawing prefixes the complete graffiti body
 _.unknown_extra  # grouped_effect.ksy writes zero
 _.aurora_speed

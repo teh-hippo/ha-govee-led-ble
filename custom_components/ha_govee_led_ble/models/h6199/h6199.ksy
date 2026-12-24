@@ -328,7 +328,7 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::music': music_reply
-            'standard_status::colour_mode::early_music': early_commands_music_reply
+            'standard_status::colour_mode::early_music': music_reply
   group_scene_reply:
     seq:
       - id: composite_id
@@ -1048,53 +1048,40 @@ types:
       code:
         value: signed_code & 0xffff
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+    doc: Both selectors use the layout of the connected controller.
     seq:
-      - id: mode_id
-        type: u1
-        enum: selectors::music_mode
-      - id: sensitivity
-        type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
+      - id: payload
+        size-eos: true
     instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      original_music:
+        pos: 0
+        type: early_commands_music_reply
+      modern_music:
+        pos: 0
+        type: standard_status::styled_music_reply(false)
   early_commands_music_reply:
-    doc: Keep reported sensitivity and flags raw; an unrecognised mode's suffix stays opaque.
     seq:
       - id: mode_id
         type: u1
         enum: early_commands::music_mode
-      - id: sensitivity
+      - id: raw_sensitivity
         type: u1
-      - id: is_calm
+      - id: style
         type: u1
         if: mode_id == early_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
-        if: has_colour_fields
+        if: has_colour_flag
       - id: rgb
         type: shared_values::rgb
-        if: has_colour_fields
+        if: has_colour_flag and has_fixed_colour != 0
       - id: unknown_tail
         size-eos: true
     instances:
-      has_colour_fields:
-        value: >-
-          mode_id == early_commands::music_mode::rolling or mode_id == early_commands::music_mode::spectrum or mode_id ==
-          early_commands::music_mode::rhythm_without_style or mode_id == early_commands::music_mode::rhythm
+      sensitivity:
+        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+      has_colour_flag:
+        value: mode_id != early_commands::music_mode::energetic
   version_reply:
     seq:
       - id: text_bytes

@@ -80,6 +80,9 @@
     "unknown_effect": {
       "message": "Unknown effect \"{effect}\"."
     },
+    "white_bar_brightness": {
+      "message": "Use the main brightness control or change the selected bar to RGB before adjusting segment brightness."
+    },
     "invalid_segments": {
       "message": "Select at least one valid segment."
     },
@@ -115,6 +118,9 @@
     },
     "effect_storage_unavailable": {
       "message": "Saved effect storage is unavailable."
+    },
+    "effect_slots_full": {
+      "message": "All effect slots on this light are in use. Delete a saved effect in Effect Studio to free a slot, then try again."
     },
     "effect_result_unsaved": {
       "message": "The light operation ran, but its result could not be saved."

@@ -432,6 +432,7 @@ def _mutation(studio: Studio, item: Item) -> dict[str, Any]:
 
 
 _WRITE = {
+    vol.Optional("config_entry_id"): IDENTIFIER,
     vol.Required("name"): NAME,
     vol.Required("content"): CONTENT,
     vol.Required("expected_version"): SAFE_INTEGER,
@@ -443,6 +444,7 @@ _WRITE = {
 @_command(
     {
         "type": "library/create",
+        vol.Optional("config_entry_id"): IDENTIFIER,
         vol.Required("name"): NAME,
         vol.Required("content"): CONTENT,
         vol.Optional("layer_labels"): LABELS,
@@ -452,19 +454,19 @@ _WRITE = {
 async def _library_create(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
-    return _mutation(studio, await studio.saved.create(msg["name"], msg["content"], msg.get("layer_labels")))
-
-
-async def _update(studio: Studio, item_id: str, msg: dict[str, Any]) -> Any:
-    args = (msg["name"], msg["content"], msg["expected_version"], msg["expected_updated_at"])
-    return _mutation(studio, await studio.saved.update(item_id, *args, msg.get("layer_labels")))
+    entry = _entry(hass, connection, msg, control=True) if "config_entry_id" in msg else None
+    item = await studio.saved.create(msg["name"], msg["content"], msg.get("layer_labels"), entry=entry)
+    return _mutation(studio, item)
 
 
 @_command({"type": "library/update", vol.Required("item_id"): UUID_TEXT, **_WRITE}, admin=True)
 async def _library_update(
     studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> Any:
-    return await _update(studio, msg["item_id"], msg)
+    entry = _entry(hass, connection, msg, control=True) if "config_entry_id" in msg else None
+    args = (msg["name"], msg["content"], msg["expected_version"], msg["expected_updated_at"])
+    item = await studio.saved.update(msg["item_id"], *args, msg.get("layer_labels"), entry=entry)
+    return _mutation(studio, item)
 
 
 @_command(
@@ -542,6 +544,8 @@ async def _run_apply(
         raise CommandError("unsupported_model", "This effect is not valid for this light.") from err
     except ValueError as err:
         raise CommandError(*operation_error(err)) from err
+    except LimitError, ConflictError, NotFoundError:
+        raise
     except StorageError as err:
         raise CommandError("storage_failed", "Effect Studio could not save the result of the light operation.") from err
     return {"deployment": public_record(record)}

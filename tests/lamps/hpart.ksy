@@ -292,10 +292,13 @@ types:
         size-eos: true
   parts_reply:
     seq:
-      - id: mask
+      - id: wire_mask
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      mask:
+        value: '(wire_mask & shared_values::bar_mask::both.to_i) == wire_mask ? wire_mask : 0'
   power_on_reply:
     seq:
       - id: unknown_prefix

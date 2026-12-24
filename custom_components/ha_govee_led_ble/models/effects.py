@@ -1,9 +1,7 @@
 """Upload routes and native effect families."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from types import MappingProxyType
 from typing import Literal
 
 from ..protocol.transport import Transfer
@@ -79,6 +77,7 @@ class EffectRoute:
     upload_destination: bool = field(default=False, kw_only=True)
     positions: int | None = field(default=None, kw_only=True)  # the bulbs a group's mask covers
     upload_reply: LayeredReply = field(default="status", kw_only=True)
+    before_write_interval: float | None = field(default=None, kw_only=True)
     encoding: Encoding | None = field(default=None, kw_only=True)
     canvas: Canvas | None = field(default=None, kw_only=True)
 
@@ -155,13 +154,3 @@ EDITOR_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
 EARLY_EDITOR_ROUTE = replace(EDITOR_ROUTE, transfer=Transfer.EARLY)
 WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, default_code=402, upload_reply="prefix_status")
 FIXED_WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, fixed_code=402, upload_reply="prefix_status")
-
-
-editor_routes: Mapping[EffectKind, EffectRoute] = MappingProxyType(
-    {
-        EffectKind.PAINTED: EDITOR_ROUTE,
-        EffectKind.PALETTE: EDITOR_ROUTE,
-        EffectKind.PALETTE_COMBINED: EDITOR_ROUTE,
-        EffectKind.LAYERED: WORKSHOP_ROUTE,
-    }
-)

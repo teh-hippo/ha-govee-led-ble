@@ -146,6 +146,9 @@ class KelvinRange:
         return self.kelvin_of(rgb) or self.low
 
 
+WHITE_SWATCHES = KelvinRange(2700, 6500, palette_aliases=True)
+
+
 def segment_mask_lsb(segments: Iterable[int], count: int) -> int:
     """One-based logical segments to a least-significant-bit-first mask."""
     mask = 0

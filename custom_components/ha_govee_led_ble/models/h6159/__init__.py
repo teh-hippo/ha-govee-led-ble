@@ -20,13 +20,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     type_two = pair == "2/1"
     first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
-    upload = via.early_upload_then_start if first_board and not type_two else via.upload_then_start
+    upload = via.early_upload_then_start if first_board and not type_two else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_two else via.scaled(6, 254),
-        rgb=via.repeat_tint if type_two else via.early_colour,
+        rgb=via.swatch_or_rgb(repeat_tint=True) if type_two else via.early_swatch,
         white=white,
     )
     if type_two or fw.at_least("1.03.00"):
@@ -42,6 +42,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.signed_kelvin if type_two else read.flagged_colour,
+        read.signed_kelvin,
         read.picker_music(unit) if type_two else read.original_music(fw),
     )

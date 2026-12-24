@@ -1,8 +1,6 @@
 """Effects shared by the permanent outdoor lights."""
 
 from .vocab import (
-    EDITOR_ROUTE,
-    FIXED_WORKSHOP_ROUTE,
     MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_FADE,
@@ -13,7 +11,6 @@ from .vocab import (
     STANDARD_MUSIC_MODES,
     STANDARD_PALETTE,
     CountedPaletteMusic,
-    EffectKind,
     LayeredPreset,
     Music,
     MusicMode,
@@ -25,12 +22,6 @@ from .vocab import (
 
 _DIRECTION = MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)
 
-EFFECTS = {
-    EffectKind.PAINTED: EDITOR_ROUTE,
-    EffectKind.PALETTE: EDITOR_ROUTE,
-    EffectKind.PALETTE_COMBINED: EDITOR_ROUTE,
-    EffectKind.LAYERED: FIXED_WORKSHOP_ROUTE,
-}
 PALETTE = replace(
     STANDARD_PALETTE,
     families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_STREAM, PALETTE_FLOW),

@@ -25,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     layers = fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
     levels = standard or extended
     upload = (
-        via.upload_then_start
+        via.strip_palette_upload
         if standard
         else via.early_upload_then_start
         if segmented
@@ -48,7 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if fw.at_least("1.01.20") and hw.at_least("1.00.02"):
         yield spec.settings(via.current_limit)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=extended))
     else:
         yield spec.scenes(
             unit.menu.scenes.only(
@@ -70,12 +70,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.music if standard else via.masked_music if segmented else via.keep_music_setting,
         sensitivity=(0, 99) if segmented else None,
     )
-    yield spec.design(unit.menu.palettes(combined=fw.at_least("1.01.20")), upload)
+    palettes = (
+        unit.menu.palettes(combined=True)
+        if segmented
+        else unit.menu.palettes(profile="early_strip", combined=fw.at_least("1.01.20"))
+    )
+    yield spec.design(palettes, upload)
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
         yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
     if segmented:
-        yield spec.reports(read.strip_mode(True), read.sections(3 if levels else 4, colour_only=not levels))
+        yield spec.reports(
+            read.strip_mode(True), read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
+        )
     else:
         yield spec.reports(read.mode, read.flagged_colour, read.legacy_scene)

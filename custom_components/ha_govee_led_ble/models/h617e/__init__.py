@@ -11,12 +11,12 @@ connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, palette_aliases=True)
     lights = 30
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(15, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.section_swatch, white=white)
+    yield spec.sections(15, rgb=via.section_swatch, white=white, brightness=via.relative_level)
     yield spec.settings(via.gradual)
 
     yield spec.scenes(
@@ -26,6 +26,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
+    yield spec.design(unit.menu.rgbic_layers(variants=True), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(3, colour=read.tint))

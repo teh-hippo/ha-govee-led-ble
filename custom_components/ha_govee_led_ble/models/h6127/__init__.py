@@ -17,12 +17,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     early = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
     ten = unit.listed and not early
-    standard = ten and segmented
+    standard = pair == "10/3" or (ten and segmented)
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     layers = fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
     shared_reader = segmented or pair == "10/3"
-    levels = standard or extended
-    upload = via.upload_then_start if standard else via.early_upload_then_start
+    levels = (ten and segmented) or extended
+    upload = via.strip_palette_upload if standard else via.early_upload_then_start
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = via.rgb if levels else via.masked_rgb if segmented else via.early_colour
     lights = 50
@@ -39,7 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if pair == "10/3" or (segmented and unit.listed):
         yield spec.settings(via.early_gradual if early else via.gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=extended))
     else:
         yield spec.scenes(
             unit.menu.scenes.only(
@@ -61,7 +61,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.music if standard else via.masked_music if segmented else via.plain_music,
         sensitivity=(0, 99),
     )
-    yield spec.design(unit.menu.palettes(combined=fw.at_least("1.01.20")), upload)
+    palettes = (
+        unit.menu.palettes(combined=True)
+        if segmented
+        else unit.menu.palettes(profile="early_strip", combined=fw.at_least("1.01.20"))
+    )
+    yield spec.design(palettes, upload)
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
@@ -70,5 +75,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     report = read.colour_if_present if shared_reader else read.flagged_colour
     if segmented:
-        report = read.sections(3 if levels else 4, colour_only=not levels)
+        report = read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
     yield spec.reports(read.strip_mode(shared_reader), report)

@@ -14,19 +14,27 @@ Shared library and default changes remain administrator-only.
 
 Live preview runs only while the light is on.
 Turning Live off stops previewing and leaves both the light and draft as they are.
+If Live fails, Studio tells you when nothing was sent or the light may have changed.  In the latter case, check the light before retrying.
 Leaving the editor does not restore the light.
 If something else changes the light's colour or effect, the next Live edit stops Live and Studio says why.
 A successful Apply or newer light command takes precedence.
+On H70C2, changing only sensitivity in a confirmed Live preview keeps the uploaded music settings on the lamp,
+except for Energetic, Rhythm, Spectrum and Rolling.  After reconnecting, Studio sends the full settings again.
 **Effect off** restores a known static appearance only when the light accepts a static colour command.
 
-## The Custom effect name
+## External Edit
 
-After Studio applies an unsaved effect, the light shows **Custom** if its report matches the confirmed application and no listed native effect names it.
-An uploaded template's selector alone does not identify its contents.
-After Home Assistant restarts, an uploaded saved effect shows **Custom** because the light reports only its number, not its contents.
+The light shows **External Edit** when Home Assistant cannot identify the active custom design.
+This can happen after reconnecting even if Studio started the effect.
+The light may report only a number, and several designs can use the same number.
+To play a particular saved design, apply it again from Studio.
 See [known limits](known-problems.md) for what the light cannot report.
 
 ## Editors
+
+On H617A, H617C, H617E, H617F and H619A, **Advanced** offers 13 starting points across seven families.
+Choose a reverse template to start a moving pattern near the far end of the strip.
+Variants share a playback number, so the strip cannot report which variant is playing.
 
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
 Frame durations are real seconds.
@@ -67,8 +75,11 @@ It sets static segment colours rather than starting an animation.
 
 ### Drawings, Spatial motions and projections
 
-The integration chooses the number a light needs to start an uploaded effect, and each saved effect keeps its own.
-Saving to the Studio library alone does not write to the light.
+For effects that need a number, Studio reserves one on the selected light in Home Assistant when you save.
+Saving does not write to the light.  Applying the same design to another light assigns a number there on first use.
+Editing a design keeps its number reserved, even if the new effect type does not use it.
+Switching back reuses that number.  To free the design's numbers on all lights, delete it from the shared library.
+Deletion does not erase the design from the light.  Uploads can replace designs written by another app.
 
 ## Model notes
 
@@ -164,7 +175,8 @@ The **Brightness mode** configuration select chooses Fixed or Smart brightness, 
 Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
 Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.
 Below the assignments, **Edit scene-group layout** splits, merges, resizes or reverses the groups, then saves the layout to the light only when you choose **Save layout to light**.
-Each group keeps at least five lights, and Apply and Live never change the layout.
+Each group needs at least one light.  You can split a group of ten or more lights until you have five groups.
+Apply and Live never change the layout.
 
 On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or frames.
 **Default frame duration** sets the time for new frames.  Use **Apply to all frames** to change existing timings too.

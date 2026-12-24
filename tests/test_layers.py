@@ -153,17 +153,11 @@ def test_imports_into_integration_root_are_upward() -> None:
 
 def test_models_import_only_data_and_protocol_dependencies() -> None:
     vocabulary = {
-        ("models", name)
-        for name in (
-            "vocab",
-            "capabilities",
-            "early_strips",
-            "effects",
-            "outdoor_lights",
-            "scenes",
-            "status",
-            "whole_light",
-        )
+        ("collections", "abc"),
+        ("models", "identity"),
+        ("models", "product"),
+        ("models", "status"),
+        ("models", "music_routes"),
     }
     model_files = [path for path in SOURCES if path.relative_to(PACKAGE).parts[0] == "models"]
     invalid: list[tuple[str, object]] = []
@@ -172,7 +166,7 @@ def test_models_import_only_data_and_protocol_dependencies() -> None:
         relative = path.relative_to(PACKAGE)
         if len(relative.parts) == 3 and relative.name == "__init__.py":
             own = {module for module in modules if module[:2] == relative.parts[:2]}
-            if not modules - own <= vocabulary or ("models", "vocab") not in modules:
+            if not modules - own <= vocabulary or ("models", "product") not in modules:
                 invalid.append((str(relative), sorted(".".join(module) for module in modules)))
             continue
         if len(relative.parts) == 3:  # a model's own extension never borrows from another model

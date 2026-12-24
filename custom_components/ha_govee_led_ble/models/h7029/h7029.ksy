@@ -585,11 +585,10 @@ types:
       - id: unknown_tail
         size-eos: true
   static_reply:
+    doc: Only the flag is reported here. Bulb pages supply the colours.
     seq:
       - id: sub
         type: u1
-      - id: kelvin
-        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:

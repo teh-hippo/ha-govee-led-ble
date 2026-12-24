@@ -11,11 +11,15 @@ connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    white = via.kelvin(2700, 6500)
+    white = via.kelvin(2700, 6500, palette_aliases=True)
 
     yield spec.layout(lights=250)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(6, rgb=via.rgb, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.section_swatch, white=white)
+    if unit.listed:
+        yield spec.part("top", 0, power=via.part_switch)
+        yield spec.part("base", 1, power=via.part_switch)
+        yield spec.reports(read.indexed_switches)
+    yield spec.sections(6, rgb=via.section_swatch, brightness=via.relative_level)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":
         yield spec.settings(via.touch_key)

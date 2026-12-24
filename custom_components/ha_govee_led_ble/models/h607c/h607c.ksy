@@ -831,7 +831,15 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': standard_status::floor_music_reply
+            'standard_status::colour_mode::music': music_reply
+  music_reply:
+    seq:
+      - id: mode_id
+        type: u1
+      - id: reported_sensitivity
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   static_reply:
     seq:
       - id: sub

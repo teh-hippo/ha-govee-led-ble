@@ -11,7 +11,8 @@ identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0))
 
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.palette_picker, white=white)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.swatch_or_rgb, white=white)
+    yield spec.settings(via.gradual)
 
     yield spec.scenes(unit.menu.scenes, via.matrix_scene)
     yield spec.music(unit.menu.programmes, via.compact_music, sensitivity=(0, 99))
@@ -21,4 +22,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.palettes(combined=False), via.upload_then_start)
 
-    yield spec.reports(read.mode, read.colour_if_present, read.gradual)
+    yield spec.reports(read.mode, read.colour_if_present)

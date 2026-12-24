@@ -22,8 +22,9 @@ from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE, Domain
-from tests.lamps import HRGBIC as MODEL
+from tests.lamps.editors import STUDIO
 
+MODEL = STUDIO.resolve(firmware="1.06.10")
 assert MODEL.scenes is not None
 SCENE = next(iter(scenes(MODEL.scenes.catalogue).values())).label
 LAMP_SKU = MODEL.sku
@@ -236,6 +237,8 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     services = hass.services.async_services_for_domain(DOMAIN)
     assert sorted(services) == [
         "apply_custom_effect",  # registered because Studio storage loaded
+        "edit_lamp_presets",
+        "get_lamp_presets",
         "paint_segments",
         "set_dreamview_member_brightness",
         "set_dreamview_member_connect",
@@ -467,7 +470,10 @@ async def test_reconfiguring_a_stored_name_in_another_case_keeps_the_effect_opti
 
 async def test_a_different_model_seen_during_setup_is_not_added(hass) -> None:
     flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    with patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"):
+    with (
+        patch("custom_components.ha_govee_led_ble.config_flow.bluetooth.async_last_service_info", return_value=None),
+        patch("custom_components.ha_govee_led_ble.config_flow.async_validate_ble_connection"),
+    ):
         flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"address": ADDRESS, "model": MODEL.sku})
     assert flow["step_id"] == "effect_studio"
     seen = bluetooth.BluetoothServiceInfo("ihoment_HPART_EEFF", ADDRESS, -60, {}, {}, [], "local")

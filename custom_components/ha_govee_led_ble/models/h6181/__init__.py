@@ -18,7 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
-        rgb=via.repeat_tint if type_ten else via.early_colour,
+        rgb=via.swatch_or_rgb(repeat_tint=True) if type_ten else via.early_swatch,
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
@@ -32,7 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if type_ten:
         yield spec.music(unit.picker_music, via.music, sensitivity=(0, 99))
         yield spec.reports(read.picker_music(unit))
-    upload = via.upload_then_start if type_ten else via.early_upload_then_start
+    upload = via.strip_palette_upload if type_ten else via.early_upload_then_start
     yield spec.design(unit.menu.palettes(combined=True, speed_min=0), upload)
 
     yield spec.reports(read.mode, read.signed_kelvin if type_ten else read.flagged_colour)

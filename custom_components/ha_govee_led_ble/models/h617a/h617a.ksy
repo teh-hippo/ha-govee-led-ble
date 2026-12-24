@@ -837,9 +837,7 @@ types:
         size-eos: true
   hardware_version_reply:
     seq:
-      - id: prefix
-        contents: [0x03]
-      - id: text_bytes
+      - id: version_bytes
         size-eos: true
   segment_page_reply:
     doc: |

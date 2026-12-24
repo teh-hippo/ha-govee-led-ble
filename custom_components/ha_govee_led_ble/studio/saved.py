@@ -12,12 +12,12 @@ from homeassistant.core import HomeAssistant
 from ..const import DOMAIN, EFFECT_CATEGORIES, EFFECT_CUSTOM, EFFECT_OFF
 from ..effect_names import entries, normalise, reserved_template_names
 from ..effects import drawing, grouped
-from ..effects.compiler import Compiled, automatic_code, compile_content, content_route
+from ..effects.compiler import Compiled, compile_content, content_route
 from ..effects.content import EffectError, Item
 from ..models.effects import BULB_CANVAS
 from ..models.product import Resolved
 from ..models.vocab import EffectKind
-from .store import Library, NotFoundError
+from .store import Destination, Library, NotFoundError
 
 EDITOR_EXTENSION_KEY = f"{DOMAIN}.editor"
 ACTIVATION_MATCH = "activation_match"
@@ -204,7 +204,33 @@ class SavedEffects:
         if self.resolve_designs(item.content) != item.content:
             raise EffectError("a linked design changed; refresh the effect")
 
-    async def create(self, name: str, content: dict[str, Any], labels: list[int] | None) -> Item:
+    @staticmethod
+    def pool(entry: ConfigEntry | None, content: dict[str, Any]) -> Destination | None:
+        if entry is None:
+            return None
+        route = content_route(entry.runtime_data.resolved, content)
+        if route is None or route.destination_range is None:
+            return None
+        if not entry.unique_id:
+            raise EffectError("This light has no stable identity.")
+        return Destination(f"{entry.unique_id.upper()}/{route.start}", route.destination_range)
+
+    def pin(self, entry: ConfigEntry, content: dict[str, Any], code: int | None) -> tuple[str, int] | None:
+        if code is None or (pool := self.pool(entry, content)) is None:
+            return None
+        return pool.pool, code
+
+    async def destination(
+        self, entry: ConfigEntry, content: dict[str, Any], item_id: str | None = None, version: int | None = None
+    ) -> int | None:
+        if (pool := self.pool(entry, content)) is None:
+            return None
+        self.compile(entry.runtime_data.resolved, content, pool.bounds[0], draft=item_id is None)
+        return await self.library.reserve(pool, item_id, version)
+
+    async def create(
+        self, name: str, content: dict[str, Any], labels: list[int] | None, *, entry: ConfigEntry | None = None
+    ) -> Item:
         self._check_name(name)
         item = Item.new(name, self.resolve_designs(grouped.materialise(content)))
         item = replace(item, extensions=_labels(item, {}, labels))
@@ -213,11 +239,19 @@ class SavedEffects:
             self._check_name(name)
             self._check_links(item)
 
-        await self.library.put(item, new=True, check=check)
+        await self.library.put(item, new=True, check=check, destination=self.pool(entry, item.content))
         return item
 
     async def update(
-        self, item_id: str, name: str, content: dict[str, Any], version: int, updated_at: str, labels: list[int] | None
+        self,
+        item_id: str,
+        name: str,
+        content: dict[str, Any],
+        version: int,
+        updated_at: str,
+        labels: list[int] | None,
+        *,
+        entry: ConfigEntry | None = None,
     ) -> Item:
         current = self.library.expect(item_id, version, updated_at)
         self._check_name(name, item_id, current.name)
@@ -238,7 +272,7 @@ class SavedEffects:
             self._check_name(name, item_id, current.name)
             self._check_links(item)
 
-        await self.library.put(item, new=False, check=check)
+        await self.library.put(item, new=False, check=check, destination=self.pool(entry, item.content))
         return item
 
     async def delete(self, item_id: str, version: int, updated_at: str, keep: Keep | None = None) -> Item | None:
@@ -256,7 +290,8 @@ class SavedEffects:
                 shown = groups
                 if keep is not None and keeping:
                     self.library.expect(item.id, keep.version, keep.updated_at)
-                    code = automatic_code(keep.model, item.content, item.id)
+                    route = content_route(keep.model, item.content)
+                    code = route.destination_range[0] if route and route.destination_range else None
                     shown = self._shown(keep.model, item.content, code)["groups"]
                 groups = [
                     group

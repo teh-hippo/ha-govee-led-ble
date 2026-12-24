@@ -87,6 +87,7 @@ class Connection:
     optional_reads: tuple[Read, ...] = ()
     part_poll: Clock | None = None
     bulk_partial: bool = False
+    output_section_defaults: tuple[int, int] | None = None  # before and after learning the physical output pair
 
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
@@ -156,7 +157,7 @@ class SectionColour(StrEnum):
     """Source of section RGB while the mode reports a positive colour temperature."""
 
     PAGE = "page"
-    PREFILL = "prefill"  # use the mode tint until each page arrives
+    REFILL = "refill"  # each white report seeds tint and full levels until the next pages
     TINT = "tint"  # the tint takes precedence over standalone pages
     RETAIN = "retain"  # standalone pages update levels but keep established colours
 
@@ -222,6 +223,7 @@ class StandardStatus:
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     require_numeric_kelvin: bool = False
     source_kelvin_bounds: tuple[int, int] | None = None
+    exchange_ends: bool = False
     part_dialect: PartDialect | None = None
     part_mask_reply: bool = False
     queries: Queries = Queries()

@@ -186,7 +186,7 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': music_mode
+            'standard_status::colour_mode::music': standard_status::short_music_reply
   music_selector:
     seq:
       - id: mode_id
@@ -205,12 +205,6 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: mode_id == bulb_music::mode_code::rhythm and has_fixed_colour != 0
-  music_mode:
-    seq:
-      - id: mode_id
-        type: u1
-      - id: sensitivity
-        type: u1
   upload_body:
     seq:
       - id: header

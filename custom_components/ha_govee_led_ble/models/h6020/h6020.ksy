@@ -132,7 +132,7 @@ types:
             'standard_commands::command_op::brightness': brightness_cmd
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::gradual': flag_cmd
-            'standard_commands::command_op::strip_direction': touch_key_cmd
+            'standard_commands::command_op::strip_direction': switch_cmd
   multi:
     seq:
       - id: sub
@@ -436,10 +436,13 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  touch_key_cmd:
+  switch_cmd:
     seq:
       - id: selector
-        contents: [0x0a]
+        doc: 0 selects the light, 1 the base and 10 the touch key.
+        type: u1
+        valid:
+          any-of: [0, 1, 0x0a]
       - id: value
         type: u1
         valid:
@@ -520,7 +523,7 @@ types:
         value: signed_code & 0xffff
   static_reply:
     seq:
-      - id: sub
+      - id: gradual
         type: u1
       - id: kelvin
         type: s2be
@@ -651,8 +654,12 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
+      part_0:
+        value: light == 1
+      part_1:
+        value: base == 1
       is_on:
-        value: light == 1 or base == 1
+        value: part_0 or part_1
   bulk_status_frame_reply:
     seq:
       - id: index
@@ -713,9 +720,13 @@ types:
       - id: tail
         size-eos: true
     instances:
+      part_0:
+        value: (switches & 0x40) != 0
+      part_1:
+        value: (switches & 0x20) != 0
       is_on:
         doc: Either the lamp or the base is lit.
-        value: (switches & 0x60) != 0
+        value: part_0 or part_1
       enabled:
         value: (flags & 0x80) != 0
         if: _io.size >= 4

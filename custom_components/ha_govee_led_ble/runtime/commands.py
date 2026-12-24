@@ -64,6 +64,20 @@ __all__ = [
 _CONFIRMATION_ATTEMPTS = 2
 
 
+def _reported_picture(model: Resolved, fields: Mapping[FieldKey, object]) -> intents.PictureSettings | None:
+    video = model.video
+    mode = fields.get("mode")
+    if video is None or not isinstance(mode, tuple) or mode[1] not in {item.source for item in video.modes}:
+        return None
+    capture = fields.get(f"video_{video.picture_field}")
+    raw = fields.get("video_capture_raw")
+    if video.layout is VideoLayout.PICTURE_CAPTURE_CLAMPED and isinstance(raw, int):
+        capture = raw >= CaptureRegion.all
+    return intents.picture_video_settings(
+        capture, *(fields.get(f"video_{name}") for name in intents.PICTURE_PARAMETERS)
+    )
+
+
 class _PollYieldError(Exception):
     """A queued request takes the next turn on the held link."""
 
@@ -94,10 +108,15 @@ class Commands:
         self._latest: dict[Hashable, int] = {}
         self._low_blue_level: int | None = None
         self._inline_video_identity: tuple[object, ...] | None = None
+        self._picture_cache: tuple[tuple[object, ...], intents.PictureSettings] | None = None
         self._recovery: asyncio.Task[None] | None = None
         self._next_state_poll = self._next_segment_poll = 0.0
         self._full_refresh_requested = False
         self._power_refresh_requested = False
+        self._output_counts: tuple[int, int] | None = None
+        self._output_reply: Reply | None = None
+        self._session_sections: int | None = None
+        self._previous_total: int | None = None
         # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
         self.owner: object = None
         self.saved: intents.Saved = intents.unsaved
@@ -110,12 +129,31 @@ class Commands:
                 "mode"
             ) == ("video", observed.source):
                 self._inline_video_identity = self.identity.video_observation_key()
+            if "video_capture_raw" in event.fields:
+                model = self.identity.current
+                video = model.video
+                if video and video.retain_picture:
+                    picture = _reported_picture(model, event.fields)
+                    self._picture_cache = (self.identity.video_observation_key(), picture) if picture else None
         return self._exchange.observe(event)
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply."""
         self.state.fields.pop(Read.PROJECTOR_APPEARANCE.value, None)
         self._exchange.reset()
+        self._finish_outputs(success=False)
+        self._session_sections = None
+
+    @property
+    def read_sections(self) -> int | None:
+        if defaults := self.model.connection.output_section_defaults:
+            if self._output_reply:
+                if self._output_reply.read_sections:
+                    return self._output_reply.read_sections
+            elif self._session_sections is not None:
+                return self._session_sections
+            return defaults[0] if self._output_counts is None else defaults[1]
+        return None
 
     async def submit(
         self,
@@ -297,16 +335,7 @@ class Commands:
             and isinstance(mode, tuple)
             and mode[0] == "video"
         ):
-            capture = fresh.get(f"video_{m.video.picture_field}")
-            raw = fresh.get("video_capture_raw")
-            if m.video.layout is VideoLayout.PICTURE_CAPTURE_CLAMPED and isinstance(raw, int):
-                capture = raw >= CaptureRegion.all
-            target = intents.picture_video_settings(
-                capture, *(fresh.get(f"video_{name}") for name in intents.PICTURE_PARAMETERS)
-            )
-            if mode[1] in {item.source for item in m.video.modes} and target is not None:
-                return target
-            return None
+            return _reported_picture(m, fresh)
         match mode:
             case ("static" | Start.SCENE | Start.DIY | "music", _):
                 if intent != intents.VideoIntent(intent.mode):
@@ -321,6 +350,11 @@ class Commands:
                         ):
                             raise ValueError("inline video needs a fresh complete video reply after an identity change")
                         return previous
+                if self._picture_cache is not None:
+                    key, picture = self._picture_cache
+                    if key == self.identity.video_observation_key():
+                        return picture
+                    self._picture_cache = None
                 return intents.initial_video(m, intent)
         raise ValueError("video needs a fresh complete video reply or a recognised non-video mode")
 
@@ -474,7 +508,20 @@ class Commands:
         return intent, steps
 
     def _built(self, m: Resolved, intent: Intent) -> list[operations.Operation]:
+        self._check_source(m, intent)
         return self._build_steps(m, intents.steps(m, intent))
+
+    def _check_source(self, m: Resolved, intent: Intent) -> None:
+        if not isinstance(intent, intents.PartPower) or m.status.part_dialect is not PartDialect.SOURCE:
+            return
+        # Pending requests overlay the target, so count the lamp's flags instead.
+        flags = [self.state.field(("part", part.enable)).observed for part in m.parts]
+        if None in flags:
+            return
+        if not intent.on and flags.count(True) == 1:
+            raise ValueError("Cannot turn off the last light source")
+        if intent.on and flags.count(False) == 1 and not m.status.exchange_ends:
+            raise ValueError("Cannot turn on a third light source")
 
     def _build_steps(self, m: Resolved, every: Iterable[Intent]) -> list[operations.Operation]:
         built: list[operations.Operation] = []
@@ -560,13 +607,29 @@ class Commands:
 
     async def _recover_unless_queued(self, *, bulk_read: bool = False, poll: bool) -> bool:
         """Read the state; False where a queued request cut the reads short, so they are still due."""
+        complete = False
         try:
             await self._recover_state(bulk_read=bulk_read, poll=poll)
+            complete = not self.identity.missing
         except _PollYieldError:
             self._full_refresh_requested = True
             self._record_yield()
             return False
+        finally:
+            self._finish_outputs(success=complete)
         return True
+
+    def _finish_outputs(self, *, success: bool, calibration: bool = False) -> None:
+        if not self._output_reply or not (pair := self._output_reply.output_counts):
+            return
+        if success:
+            # Calibration ignores the transient section counts and only supplies a pair for two outputs.
+            self._session_sections = None if calibration else self.read_sections
+            if pair[0] and (not calibration or pair[1]):
+                self._output_counts = pair
+        if not success or (not sum(pair) and self._previous_total is not None):
+            self.identity.physical_ic_count = self._previous_total
+        self._output_reply = None
 
     def _record_yield(self) -> None:
         self.link.trace.record(self.link.generation, "poll_yielded", reason="request_queued")
@@ -763,7 +826,8 @@ class Commands:
         if read is Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
             if self._no_complete_sections(m):
                 return []
-            return [Query(Read.SEGMENTS, group) for group in operations.segment_pages(m, range(1, m.segments + 1))]
+            count = self.read_sections or m.segments
+            return [Query(Read.SEGMENTS, group) for group in operations.segment_pages(m, range(1, count + 1))]
         return [Query(read)]
 
     async def _rereads(self, *, poll: bool) -> bool:
@@ -831,6 +895,7 @@ class Commands:
         generations: dict[FieldKey, int],
         values: Mapping[FieldKey, object],
     ) -> bool:
+        self._check_source(m, intent)
         self.state.revise_appearance(values)
         covered: set[FieldKey] = set()
         confirmed = True
@@ -1158,6 +1223,8 @@ class Commands:
             enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
             dreamview_ack = policy.requires_dreamview_ack(m, intent)
             guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
+            kind = intents.effect_kind(intent)
+            route = m.effects.get(kind) if kind is not None else None
             events = await self._exchange.send(
                 frames,
                 m.pacing.reply,
@@ -1166,6 +1233,7 @@ class Commands:
                 on_ack=on_ack,
                 before_write=before_write,
                 upload_reply=op.upload_reply,
+                before_write_interval=route.before_write_interval if route else None,
                 geometry=m.geometry if guard_layout else None,
             )
             if guard_layout and self.identity.current.geometry != m.geometry:
@@ -1196,6 +1264,7 @@ class Commands:
         self.link.trace.stage("confirm")
         queries = operations.confirmation_queries(m, evidence, values)
         replied = False
+        confirmed = False
         try:
             for _attempt in range(_CONFIRMATION_ATTEMPTS):
                 fresh = await self.read(queries)
@@ -1204,9 +1273,13 @@ class Commands:
                 replied = replied or not fresh.keys().isdisjoint(values)
                 if all(key in fresh and self.state.matches(key, value, fresh[key]) for key, value in values.items()):
                     self.state.confirm(generations)
-                    return not self.state.requires_fresh_position(evidence) or self.state.confirmed(generations)
+                    confirmed = not self.state.requires_fresh_position(evidence) or self.state.confirmed(generations)
+                    return confirmed
         except UnansweredError:
             return False  # the write was sent; the value stays requested until the next connection reads it
+        finally:
+            if evidence is Read.PHYSICAL_IC_COUNT:
+                self._finish_outputs(success=confirmed, calibration=True)
         if replied:
             self.link.trace.failure(
                 self.link.generation, "confirmation_failed", "unconfirmed", reason="readback_mismatch"
@@ -1242,6 +1315,7 @@ class Commands:
                 if identity
                 else operations.required_fields(model, query.read)
             )
+            previous_total = self.identity.physical_ic_count
             while True:
                 (event,) = await self._exchange.send(
                     [frame], self.identity.current.pacing.read, required=required, before_write=before_write
@@ -1254,6 +1328,10 @@ class Commands:
                     self._yield_poll()
                 await self._exchange.missed_read(query.read)
             if isinstance(event, Reply):
+                if event.output_counts:
+                    if self._output_reply is None:
+                        self._previous_total = previous_total
+                    self._output_reply = event
                 fresh.update(event.fields)
         return fresh
 

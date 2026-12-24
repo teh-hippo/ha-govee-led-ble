@@ -12,7 +12,7 @@ connection = Connection(retained_palette=True, power_refresh="mode_and_pages")
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     bulk = unit.protocol == "2/1"
-    extended = unit.firmware.at_least("1.02.00")
+    extended = unit.listed and unit.firmware.at_least("1.02.00")
     white = via.kelvin(2700 if bulk else 2200, 6500)
     lights = 14
 
@@ -28,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        unit.menu.floor_programmes(separation_speed=97, extended=extended),
+        unit.menu.floor_programmes(separation_speed=97, extended=extended, sensitivity_only=True),
         via.rhythm_flag,
         sensitivity=(0, 99),
     )

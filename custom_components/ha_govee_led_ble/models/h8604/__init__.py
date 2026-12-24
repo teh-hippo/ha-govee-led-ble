@@ -35,7 +35,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         saturation=via.independent_saturation if hdr else None,
     )
     yield spec.sync(via.module, same_brightness=True)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(
+        unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start
+    )
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
 

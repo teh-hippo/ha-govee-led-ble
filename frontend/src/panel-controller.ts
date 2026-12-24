@@ -1212,8 +1212,8 @@ export class PanelController {
     this.model.patch({ saving: true, notice: undefined });
     try {
       const result = originatingItem
-        ? await api.updateItem(originatingItem, name, content, guard)
-        : await api.createItem(name, content, guard);
+        ? await api.updateItem(originatingItem, name, content, guard, selectedDeviceId)
+        : await api.createItem(name, content, guard, selectedDeviceId);
       if (!isEditableEffectContent(result.content)) {
         throw new Error("The saved effect returned an unsupported definition.");
       }
@@ -1410,7 +1410,7 @@ export class PanelController {
       this.currentEditorDocument() === sourceDocument;
     this.model.patch({ saving: true, notice: undefined });
     try {
-      const result = await api.createItem(name, content, guard);
+      const result = await api.createItem(name, content, guard, selectedDeviceId);
       this.model.patch({
         library: {
           ...this.model.library,

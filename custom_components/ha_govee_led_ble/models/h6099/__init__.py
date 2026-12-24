@@ -24,15 +24,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.video(
         ("movie", "game"),
         via.normalised_capture,
-        edit=via.edit_fresh_video,
+        edit=via.edit_fresh_video(retain_picture=True),
         sound=via.sound_effects,
-        edges=via.edge_levels,
+        edges=via.edge_levels(preserve_pair=True),
         white_balance=via.position,
         blank_screen=via.blank_screen(10, 120),
         border=via.black_border if unit.wifi_firmware.at_least("1.00.11") else None,
     )
     yield spec.sync(via.module, max_members=7, same_brightness=True)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(
+        unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start
+    )
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
 

@@ -5,8 +5,9 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing, Read, resolve
+from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing, Read
 from custom_components.ha_govee_led_ble.runtime import intents, status
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
@@ -15,10 +16,35 @@ from tests.fake_lamp import ADDRESS, Domain, frame
 LAMP_SKU = "H8604"
 
 
+@pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099"])
+@pytest.mark.parametrize("variant", [6, 7, 8])
+def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, variant: int) -> None:
+    model = MODELS[sku].resolve(protocol="1/1")
+    effects = {effect["family"]: effect for effect in catalogue(model)["palette"]["effects"]}
+    assert effects[4]["rate_min"] == effects[4]["rate_max"] == 50
+    assert (effects[0]["rate_min"], effects[0]["rate_max"]) == (1, 100)
+    content = {"kind": "palette", "family": 4, "variant": variant, "speed": 37, "palette": [[1, 2, 3]]}
+    intent = compile_content(model, content, diy_code=37).intent
+    assert isinstance(intent, intents.PaletteDiy)
+    assert intent.speed == 37
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1"])
+@pytest.mark.parametrize("kind", ["palette", "palette_combined"])
+def test_hdmi_palette_minimum_speed(protocol: str, kind: str) -> None:
+    model = MODELS[LAMP_SKU].resolve(protocol=protocol)
+    family = {"family": 0, "variant": 0}
+    selection = family if kind == "palette" else {"effects": [family]}
+    content = {"kind": kind, "palette": [[1, 2, 3]], **selection}
+    with pytest.raises(EffectError, match="speed"):
+        compile_content(model, {**content, "speed": 0}, diy_code=37)
+    compile_content(model, {**content, "speed": 1}, diy_code=37)
+
+
 @pytest.mark.parametrize("hdr", [False, True])
 def test_hdmi_studio_fields_compile_and_guard_box_and_calibration(hdr) -> None:
-    model = resolve(
-        MODELS[LAMP_SKU], None, None, (1, 1), wifi_firmware="2.02.11", wifi_hardware="2.01.11" if hdr else "2.01.12"
+    model = MODELS[LAMP_SKU].resolve(
+        protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11" if hdr else "2.01.12"
     )
     projection = catalogue(model)["video"]
     assert projection is not None
@@ -39,7 +65,9 @@ def test_hdmi_studio_fields_compile_and_guard_box_and_calibration(hdr) -> None:
 
 @pytest.fixture
 async def device(hass, lamp):
-    model = replace(MODELS[LAMP_SKU], pacing=Pacing(reply=0.05, read=0.05))
+    model = replace(
+        MODELS[LAMP_SKU], connection=replace(MODELS[LAMP_SKU].connection, pacing=Pacing(reply=0.05, read=0.05))
+    )
     device = Device(hass, ADDRESS, model)
     lamp.ignore_writes = True
     yield device
@@ -103,7 +131,9 @@ async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matc
     ],
 )
 def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
-    model = resolve(MODELS["H8604"], None, None, protocol, wifi_firmware=firmware, wifi_hardware=hardware)
+    model = MODELS[LAMP_SKU].resolve(
+        protocol=f"{protocol[0]}/{protocol[1]}", wifi_firmware=firmware, wifi_hardware=hardware
+    )
     mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=100)
     steps = intents.steps(model, mode)
     expected = [frame(0x33, 5, 0, 0, 8, 50, 1, 2, 100)]
@@ -151,11 +181,11 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
 )
 def test_hdmi_refuses_profile_fields_from_other_video_layouts(intent) -> None:
     with pytest.raises(ValueError, match=r"HDMI|video"):
-        intents.frames(resolve(MODELS[LAMP_SKU], None, None, (1, 1)), intent)
+        intents.frames(MODELS[LAMP_SKU].resolve(protocol="1/1"), intent)
 
 
 def test_hdmi_profile_settings_and_readback() -> None:
-    model = resolve(MODELS["H8604"], None, None, (1, 1))
+    model = MODELS[LAMP_SKU].resolve(protocol="1/1")
     profile = compile_content(
         model,
         {

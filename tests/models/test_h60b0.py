@@ -19,7 +19,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call
-from tests.fake_lamp import bulk_frames
+from tests.fake_lamp import bulk_frames, lamp_for
 
 
 def _model(revision: int) -> Resolved:
@@ -27,6 +27,13 @@ def _model(revision: int) -> Resolved:
 
 
 MODEL = _model(2)
+
+
+@pytest.mark.parametrize("protocol", [None, "1/4"])
+def test_unknown_controller_skips_colour_mode(protocol: str | None) -> None:
+    model = MODELS["H60B0"].resolve(protocol=protocol)
+    assert Read.COLOUR_MODE not in model.reads
+    assert Read.COLOUR_MODE in MODEL.reads
 
 
 @pytest.mark.parametrize(
@@ -257,6 +264,34 @@ def test_pending_or_contradicted_colour_is_not_restored() -> None:
     _observe(state, "aa a5 03 32 ff f9 fb")
     assert state.confirmed_colours() is None
     assert state.value(("colour", 9)) == (255, 249, 251)
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H60B0"), model=_model(1), advertised={0x8803: b"\xec\x00\x01\x01"})],
+    indirect=True,
+)
+async def test_source_exchange_sends_only_requested_switch(setup_entry, lamp) -> None:
+    lamp.parts = [False, True, True]
+    entry = await setup_entry("H60B0")
+    device = entry.runtime_data.device
+    lamp.written.clear()
+    assert await device.commands.submit(intents.PartPower("top", True))
+    assert [frame for frame in lamp.written if frame[0] == 0x33] == [_frame("33 30 01 01")]
+    assert device.state.value(("part", 3)) is True
+
+
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
+@pytest.mark.parametrize("on", [False, True])
+async def test_direct_source_switch_checks_reported_count(setup_entry, lamp, on) -> None:
+    lamp.parts = [not on, on, on]
+    entry = await setup_entry("H60B0")
+    device = entry.runtime_data.device
+    lamp.written.clear()
+    with pytest.raises(ValueError, match="source"):
+        await device.commands.submit(intents.PartPower("top", on))
+    assert not any(frame[0] == 0x33 for frame in lamp.written)
+    assert device.state.value(("part", 1)) is not on
 
 
 @pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)

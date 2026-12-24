@@ -1,15 +1,17 @@
 """Saved documents survive transport, but playback still checks the destination."""
 
-from dataclasses import replace
-
 import pytest
 
 from custom_components.ha_govee_led_ble.effects import drawing, grouped
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content, content_route
 from custom_components.ha_govee_led_ble.effects.content import MAX_EFFECT_DOCUMENT_BYTES, EffectError, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template, video_template
-from custom_components.ha_govee_led_ble.models.vocab import Recipe, resolve
-from tests.lamps import HRGBIC, HVIDEO
+from custom_components.ha_govee_led_ble.models.effects import Canvas
+from tests.effects.fixtures import METEORS
+from tests.lamps import HRGBIC as STRIP
+from tests.lamps import HTRANSFER, HVIDEO
+
+HRGBIC = STRIP.resolve()
 
 
 def test_unknown_editor_round_trips_without_granting_playback() -> None:
@@ -47,11 +49,11 @@ def test_import_rejects_invalid_documents(field: str, value: object, reason: str
 
 def test_removed_templates_cannot_be_recreated_from_another_lamp() -> None:
     with pytest.raises(KeyError, match="music template"):
-        music_template(replace(HRGBIC, music=None), "rhythm")
+        music_template(HTRANSFER.resolve(), "rhythm")
     with pytest.raises(KeyError, match="music template"):
         music_template(HRGBIC, "withdrawn")
     with pytest.raises(KeyError, match="video template"):
-        video_template(HVIDEO, "withdrawn")
+        video_template(HVIDEO.resolve(protocol="2/1"), "withdrawn")
     with pytest.raises(KeyError, match="video template"):
         video_template(HRGBIC, "movie")
     with pytest.raises(KeyError, match="layered preset"):
@@ -59,7 +61,7 @@ def test_removed_templates_cannot_be_recreated_from_another_lamp() -> None:
 
 
 def test_grouped_editor_requires_every_colour_group() -> None:
-    model = resolve(replace(HRGBIC, layered_recipe=Recipe.GROUPED_METEORS), None, None, lights=90)
+    model = METEORS
     draft = layered_template(model, model.layered_presets[0].preset_id)
     draft["grouped"]["palettes"].pop()
     with pytest.raises(EffectError, match="number of template colour groups"):
@@ -67,6 +69,7 @@ def test_grouped_editor_requires_every_colour_group() -> None:
 
 
 def test_drawing_refuses_an_unknown_mode_before_encoding() -> None:
-    draft = drawing.defaults("raster")["content"]
+    canvas = Canvas(16, 16, 3)
+    draft = drawing.defaults("raster", canvas)["content"]
     with pytest.raises(EffectError, match="drawing kind or mode"):
-        drawing.encode("raster", {**draft, "mode": "unknown"}, HRGBIC.schema)
+        drawing.encode("raster", canvas, {**draft, "mode": "unknown"}, HRGBIC.schema)

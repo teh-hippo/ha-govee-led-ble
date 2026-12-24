@@ -18,6 +18,7 @@ import { clamp, errorMessage, rgbToHex } from "./ui-utils";
 type Group = GroupedContent["groups"][number];
 type Change = (value: GroupedContent, interaction?: LivePreviewInteraction) => void;
 interface Library {
+  configEntryId?: string;
   api: EffectStudioApi;
   admin: boolean;
   items: LibrarySummary[];
@@ -342,9 +343,11 @@ class BulbEditor extends PaintedStrip {
     }
     this.busy = true;
     try {
-      const { api } = this.library;
+      const { api, configEntryId } = this.library;
       const content = original && !group.designDraft ? original.content as Group["child"] : group.child;
-      const item = original ? await api.updateItem(original, name, content, () => false) : await api.createItem(name, group.child, () => false);
+      const item = original
+        ? await api.updateItem(original, name, content, () => false, configEntryId)
+        : await api.createItem(name, content, () => false, configEntryId);
       this.looks.originals.set(item.id, item);
       const bulbs = original ? group.bulbs : group.bulbs.filter(n => this.chosen.includes(n));
       this.look ??= this.lookOf(group);

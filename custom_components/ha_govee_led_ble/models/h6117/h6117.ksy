@@ -93,7 +93,6 @@ types:
             - standard_queries::domain::hardware
             - standard_queries::domain::colour_segments
             - standard_queries::domain::segments
-            - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::gradual
       - id: body
         size: 17
@@ -107,7 +106,6 @@ types:
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::colour_segments': segment_query_body(4)
             'standard_queries::domain::segments': segment_query_body(5)
-            'standard_queries::domain::power_on_behaviour': query_body
             'standard_queries::domain::gradual': zero_body
   notify:
     params:
@@ -150,7 +148,6 @@ types:
             - standard_status::domain::hardware
             - standard_status::domain::colour_segments
             - standard_status::domain::segments
-            - standard_status::domain::power_on_behaviour
             - standard_status::domain::gradual
       - id: body
         size: 17
@@ -164,7 +161,6 @@ types:
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::colour_segments': colour_segment_page_reply(segment_count, 4)
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
-            'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::gradual': flag_reply
   mode_reply:
     seq:
@@ -481,17 +477,6 @@ types:
         valid:
           min: 1
           max: group_count
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
-  query_body:
-    seq:
-      - id: selector
-        type: u1
-        enum: power_on::request
-        valid:
-          in-enum: true
       - id: zeros
         type: u1
         valid: 0
@@ -1123,15 +1108,6 @@ types:
         type: u1
       - id: colour
         type: shared_values::rgb
-  power_on_reply:
-    seq:
-      - id: unknown_prefix
-        type: u1
-      - id: state
-        type: u1
-        enum: power_on::power_on_state
-      - id: unknown_tail
-        size-eos: true
   flag_reply:
     doc: Only the first byte is the value.
     seq:

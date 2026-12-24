@@ -36,8 +36,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         regions=3 if fw.at_least("1.00.15") and wifi.at_least("1.00.09") else 2,
     )
     yield spec.sync(via.controller, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(
+        unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start
+    )
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.camera_status, read.sections(4), read.video, read.inline_edge_levels)
+    yield spec.reports(
+        read.mode, read.camera_status, read.sections(4, colour=read.refill), read.video, read.inline_edge_levels
+    )

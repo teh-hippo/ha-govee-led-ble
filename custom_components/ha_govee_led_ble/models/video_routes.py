@@ -129,6 +129,7 @@ def bind_video(model: Resolved) -> vocab.Video | None:
         preserve_edge_pair=bool(spec.edges and spec.edges.options.get("preserve_pair")),
         inline_zones=route == "capture",
         fresh_mode=spec.edit is not None,
+        retain_picture=bool(spec.edit and spec.edit.options.get("retain_picture")),
         mode_brightness=spec.inline_brightness is not None,
         independent_zone_register="inline_edge_levels" in reports,
         hdmi=hdmi,

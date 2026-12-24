@@ -57,6 +57,8 @@ class Document:
         """Apply `change` to the latest document and save it; concurrent writers queue, so none is lost."""
         async with self.lock:
             data = change(self.data)
+            if data is self.data:
+                return data
             await self.store.async_save(data)
             self.data = data
             return data

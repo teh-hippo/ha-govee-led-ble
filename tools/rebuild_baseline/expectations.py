@@ -67,6 +67,7 @@ H6046_NO_PROTOCOL = (
     "master withholds these actions without an advertised protocol ID; the rebuild retains the reference's "
     "product-type controls when no protocol ID is advertised"
 )
+H6046_MODE_QUERY = "The H6046 connection status read requests colour mode with selector 1, not the historical 0."
 H6046_BAR_KELVIN = (
     "master writes only the selected section; the reference expands a colour-temperature selection to every section "
     "of each selected bar"
@@ -133,6 +134,8 @@ _DAY_AND_NIGHT_28_20 = [
     "3305133763000000000000000000000000000071",
 ]
 REFERENCE_FRAMES = {
+    # The detail controller requests the current mode with selector 1.
+    ("H6199", "query.colour_mode"): ["aa050100000000000000000000000000000000ae"],
     # Enabling sound starts the first offered track; disabling only changes the setting.
     ("H6093", "boolean.local_sound_enabled.on"): [
         "3330060100000000000000000000000000000004",
@@ -307,6 +310,7 @@ H6097_NO_PROTOCOL = (
     "Master withheld this operation without an advertised protocol ID; the reference selects the type 273 "
     "controller by product type, not protocol values."
 )
+RETAINED_EDGE_PAIR = "The recorded input lacks the current pair the reference retains after the four edge levels."
 DIY_DESTINATION_FROM_ONE = (
     "master accepted destination 0, while the reference allocates saved DIY effects at destinations 1 through 240"
 )
@@ -382,25 +386,23 @@ H6102_RGB_MUSIC = (
     "rgb.",
 )
 H6102_SCENES = ("scene.awaken c", "scene.dracarys", "scene.green reign", "scene.halloween-a")
+CATALOGUE_FORMAT_ONE = "master allowed uploads; catalogue format 1 requires firmware 1.06.00 and hardware 1.00.03"
 H6102_REFERENCE_DIFFERENCES = (
+    (
+        (
+            *H6102_SECTIONED[2:],
+            *H6102_MASKED,
+            *(f"pact10.{code}-fw2.04.00-hw1.00.0{board}" for code in (1, 2) for board in (1, 2)),
+        ),
+        ("scene.awaken c", "scene.green reign"),
+        "refused",
+        CATALOGUE_FORMAT_ONE,
+    ),
     (
         (*H6102_CONFIGURED, *H6102_LATER, *H6102_SECTIONED[2:], *H6102_EXTENDED, *H6102_MASKED, "pact1.2-fw1.03.01"),
         ("effect.advanced.template:native-diy:501",),
         "refused",
         NORMAL_TEMPLATES,
-    ),
-    (
-        (
-            "pact1.1-fw1.04.00-hw1.00.03",
-            "pact1.1-fw1.05.99-hw1.00.03",
-            "pact1.1-fw1.06.00-hw1.00.02",
-            "pact1.1-fw1.07.00-hw1.00.00",
-            "pact10.1-fw2.04.00-hw1.00.01",
-            "pact10.2-fw2.04.00-hw1.00.01",
-        ),
-        ("scene.awaken c", "scene.green reign"),
-        "refused",
-        "master checked uploads alone; the 1/1 catalogue needs firmware 1.06.00 and hardware 1.00.03 for format 1",
     ),
     (
         (*H6102_LEGACY, *H6102_SECTIONED, *H6102_EXTENDED, *H6102_MASKED, *H6102_LATER, *H6102_CONFIGURED),
@@ -415,10 +417,10 @@ H6102_REFERENCE_DIFFERENCES = (
         "master offered preset 501 on code 2 before the remap; the original editor has only palette effects",
     ),
     (
-        (*H6102_CONFIGURED_EARLY, *H6102_EXTENDED),
+        (*H6102_CONFIGURED, *H6102_EXTENDED, *H6102_LATER),
         ("effect.single-layer.template:paint",),
-        "differs",
-        "master replaced destination zero with 800; the paint controller keeps supplied destinations",
+        "refused",
+        DIY_DESTINATION_FROM_ONE,
     ),
     (
         (*H6102_SECTIONED, *H6102_EXTENDED, *H6102_MASKED, *H6102_CONFIGURED_EARLY, *H6102_UNLISTED),
@@ -491,7 +493,7 @@ H6102_REFERENCE_DIFFERENCES = (
     ),
     (
         H6102_UNLISTED,
-        ("effect.single-layer.template:paint", *H6102_SCENES),
+        H6102_SCENES,
         "extra",
         "master withheld the remapped screen for unlisted combinations; it selects scene uploads and paint by version",
     ),
@@ -516,10 +518,6 @@ H6117_KELVIN = (
 H6117_NORMAL_TEMPLATES = (
     "master offered generic layered template 501; the reached normal editor offers thirteen variants 20..32, "
     "started through scene 2002, not that template"
-)
-H6117_PAINT_DESTINATION = (
-    "master replaced the requested destination 0 with the paint default 800; the rebuild keeps the supplied "
-    "destination and uses 800 only when no destination is supplied"
 )
 H6117_PART_BRIGHTNESS = (
     "master granted paint and part brightness by protocol ID alone; the reached RGBIC screen requires hardware "
@@ -585,6 +583,15 @@ H6127_UNLISTED = ("pact1.1-fw2.04.00", "pact10.4-fw2.04.00")
 H6127_FULL = (*H6127_OUTSIDE_MUSIC_BANDS, *H6127_UNLISTED)
 H6127_REMAP = (*H6127_FULL, "fw1.03.01-hw1.00.03")
 H6127_SINGLE = ("effect.single-layer.template:single:0:0",)
+H6127_NORMAL_LATER = (
+    "pact10.1-fw2.03.99",
+    "pact10.1-fw2.04.00-hw2.01.",
+    "pact10.1-fw3.00.99",
+    "pact10.1-fw3.01.00-hw3.00.",
+    "pact10.1-fw3.01.00-hw3.03.",
+    "pact10.1-fw3.01.00-hw3.05.",
+    "pact10.1-fw3.01.00-hw3.99.",
+)
 H6127_REFERENCE_DIFFERENCES = (
     (
         (*H6127_NORMAL_MASKED, *H6127_EXTENDED),
@@ -603,13 +610,7 @@ H6127_REFERENCE_DIFFERENCES = (
             "pact1.2-fw1.03.00",
             *H6127_MASKED,
             *H6127_EXTENDED,
-            "pact10.1-fw2.03.99",
-            "pact10.1-fw2.04.00-hw2.01.",
-            "pact10.1-fw3.00.99",
-            "pact10.1-fw3.01.00-hw3.00.",
-            "pact10.1-fw3.01.00-hw3.03.",
-            "pact10.1-fw3.01.00-hw3.05.",
-            "pact10.1-fw3.01.00-hw3.99.",
+            *H6127_NORMAL_LATER,
             "pact10.2-fw2.04.00",
             "pact10.3-fw2.04.00",
         ),
@@ -630,10 +631,10 @@ H6127_REFERENCE_DIFFERENCES = (
         "master converted layer flags below 1.00.03; the 1/1 catalogue excludes format 1 on these boards",
     ),
     (
-        H6127_EXTENDED,
+        (*H6127_EXTENDED, *H6127_NORMAL_LATER, "pact10.2-", "pact10.3-"),
         ("effect.single-layer.template:paint",),
-        "differs",
-        "the paint controller preserves the supplied selector zero instead of substituting 800",
+        "refused",
+        DIY_DESTINATION_FROM_ONE,
     ),
     (
         H6127_REMAP,
@@ -678,7 +679,7 @@ H6127_REFERENCE_DIFFERENCES = (
     ),
     (
         H6127_FULL,
-        ("query.segments.5", "segment.brightness.", "effect.single-layer.template:paint"),
+        ("query.segments.5", "segment.brightness."),
         "extra",
         "extended colour grants section brightness, three records per page and paint on these versions",
     ),
@@ -738,6 +739,14 @@ H6125_PERCENT = (
 )
 H6125_REGISTER = (*H6125_ORIGINAL, *H6125_LOCAL, *H6125_FORMAT_ZERO, *H6125_EXTENDED)
 H6125_REFERENCE_DIFFERENCES = (
+    (H6125_FORMAT_ZERO, ("scene.awaken c", "scene.green reign"), "refused", CATALOGUE_FORMAT_ONE),
+    (
+        H6125_ORIGINAL,
+        ("=query.segments.1", "=query.segments.2", "=query.segments.3", "=query.segments.4"),
+        "refused",
+        "master queried four segment pages on 1/1 and 1/2; before firmware 1.03.01 the reference uses a composite "
+        "status read on these controllers, even though individual sections are writable",
+    ),
     (
         tuple(f"=pact1.1-fw{firmware}-hw1.00.04" for firmware in ("1.03.01", "1.04.00", "1.06.99", "1.07.00")),
         ("=brightness.1", "=brightness.50"),
@@ -756,12 +765,6 @@ H6125_REFERENCE_DIFFERENCES = (
         ("scene.halloween-a", "scene.work [legacy]"),
         "refused",
         "the local scene list before 1.04.00 on 1/1 contains neither selector 110 nor 249",
-    ),
-    (
-        H6125_FORMAT_ZERO,
-        ("scene.awaken c", "scene.green reign"),
-        "refused",
-        "the type 17 catalogue requires firmware 1.06.00 and hardware 1.00.03 to admit format 1",
     ),
     (
         (*H6125_EXTENDED, *H6125_PERCENT, *H6125_FORMAT_ZERO),
@@ -846,12 +849,6 @@ H6117_REFERENCE_DIFFERENCES = (
         "the Colour screen requires hardware 1.00.02 or firmware 1.03.18 for gradual switching",
     ),
     (
-        ("pact1.1-fw1.04.00-hw1.00.02", "pact1.1-fw1.05.99-hw1.00.02", "pact2.1-fw1.04.00-hw1.00.02"),
-        ("scene.awaken c", "scene.green reign"),
-        "refused",
-        "master allowed format 1 at the upload threshold; direct playback requires firmware 1.06.00",
-    ),
-    (
         (*H6117_EARLY_UPLOAD_LABELS, "pact2.1-fw1.", "pact2.1-fw2.", "pact2.1-fw3."),
         ("effect.single-layer.template:single:0:0",),
         "refused",
@@ -904,10 +901,19 @@ H6117_REFERENCE_DIFFERENCES = (
         H6117_NORMAL_TEMPLATES,
     ),
     (
-        ("pact1.1-fw1.06.00-hw1.00.02", "pact1.1-fw1.06.99-hw1.00.02", "pact1.1-fw1.07.00-hw1.00.02"),
+        (
+            "pact1.1-fw1.06.00-hw1.00.02",
+            "pact1.1-fw1.06.99-hw1.00.02",
+            "pact1.1-fw1.07.00-hw1.00.02",
+            "pact2.1-fw1.04.",
+            "pact2.1-fw1.06.",
+            "pact2.1-fw1.07.",
+            "pact2.1-fw2.",
+            "pact2.1-fw3.",
+        ),
         ("effect.single-layer.template:paint",),
-        "differs",
-        H6117_PAINT_DESTINATION,
+        "refused",
+        DIY_DESTINATION_FROM_ONE,
     ),
     (
         ("pact2.1-fw1.03.17-hw1.00.01", "pact2.1-fw1.03.18-hw1.00.01"),
@@ -988,7 +994,6 @@ H6117_REFERENCE_DIFFERENCES = (
     (
         H6117_UNLISTED_SECTIONED_LABELS,
         (
-            "effect.single-layer.template:paint",
             "scene.awaken c",
             "scene.dracarys",
             "scene.green reign",
@@ -999,23 +1004,10 @@ H6117_REFERENCE_DIFFERENCES = (
         H6117_UNLISTED_CONTROLLER,
     ),
     (
-        ("pact0.1-", "pact1.0-", "pact2.1-fw4.01.00-hw4.00.00"),
+        ("pact2.1-fw4.01.00-hw4.00.00",),
         ("brightness.0",),
         "extra",
         H6117_UNLISTED_CONTROLLER,
-    ),
-    *(
-        (
-            (f"pact2.1-fw{firmware}-hw1.",),
-            names,
-            kind,
-            "Protocol 2/1 writes percentages even on first-generation boards; master used the 6-254 register.",
-        )
-        for firmware in ("1.03.17", "1.03.18", "1.04.00", "1.06.00", "1.07.00")
-        for names, kind in (
-            (("=brightness.0",), "extra"),
-            (("=brightness.1", "=brightness.50", "=brightness.100"), "differs"),
-        )
     ),
     (
         ("pact1.1-fw2.04.00-hw2.01.00",),
@@ -1075,8 +1067,39 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     *((sku, "", "=brightness.0", "extra", REPORTED_ZERO) for sku in ("H600A", "H6093")),
     *(
         (sku, f"=pact1.1-fw{firmware}-hw2.01.00", "=brightness.0", "extra", REPORTED_ZERO)
-        for sku, firmware in (("H6125", "1.03.01"), ("H6125", "2.04.00"), ("H6127", "2.04.00"))
+        for sku, firmware in (
+            ("H6102", "2.04.00"),
+            ("H6117", "1.06.00"),
+            ("H6117", "2.04.00"),
+            ("H6125", "1.03.01"),
+            ("H6125", "2.04.00"),
+            ("H6127", "2.04.00"),
+        )
     ),
+    *(
+        (
+            "H6102",
+            "=pact1.1-fw2.04.00-hw2.01.00",
+            f"=brightness.{level}",
+            "differs",
+            "from firmware 1.03.01 hardware 2.x uses percentages; master selected 20-254 by protocol 1/1",
+        )
+        for level in (1, 50, 100)
+    ),
+    *(
+        (
+            "H6102",
+            f"=pact10.{code}-fw2.04.00-hw1.00.0{board}",
+            f"=brightness.{level}",
+            "refused" if level == 0 else "differs",
+            "hardware 1.x uses the 20-254 register with a minimum of 1%; master used percentages including zero",
+        )
+        for code in (1, 2)
+        for board in (1, 2)
+        for level in (0, 1, 50, 100)
+    ),
+    ("H8604", "pact", "=video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
+    ("H605C", "pact1.1-fw1.00.12-wifi-fw1.00.08-", "=video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
     ("H6093", "", "color_temp.", "refused", "master exposed compatibility Kelvin without a native projector control"),
     ("H6093", "", "effect.advanced.template:projector:", "refused", "projector layer authoring is not implemented"),
     ("H6093", "", "effect.single-layer.template:projector:", "refused", "projector layer authoring is not implemented"),
@@ -1120,10 +1143,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "segment.color.two_groups",
             "segment.color_temp.",
         )
-    ),
-    *(
-        ("H8604", "unidentified", f"geometry.ic{count}.effect.video.template:video:movie", "extra", H6046_NO_PROTOCOL)
-        for count in (1, 30, 60)
     ),
     *(
         ("H8604", "unidentified", key, "extra", H6046_NO_PROTOCOL)
@@ -1333,13 +1352,7 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         "differs",
         "The reference uploads the current stock body unchanged; master recorded an older body for the same effect.",
     ),
-    (
-        "H66A0",
-        "unidentified",
-        "video.relative_brightness",
-        "refused",
-        "The recorded builder input lacks the current pair the reference retains after the four edge levels.",
-    ),
+    ("H66A0", "unidentified", "video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
     *(
         (
             "H66A0",
@@ -1678,6 +1691,8 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             ),
         )
     ),
+    ("H6046", "=pact1.1", "=query.colour_mode", "differs", H6046_MODE_QUERY),
+    ("H6046", "=pact2.1", "=query.colour_mode", "differs", H6046_MODE_QUERY),
     ("H6046", "pact", "segment.color_temp.first", "differs", H6046_BAR_KELVIN),
     ("H6046", "unidentified", "boolean.left_bar_enabled.", "extra", H6046_NO_PROTOCOL),
     ("H6046", "unidentified", "boolean.right_bar_enabled.", "extra", H6046_NO_PROTOCOL),
@@ -1734,15 +1749,15 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         ("H6053", label, name, "extra", H6053_MUSIC_WITHOUT_PROTOCOL_ID)
         for label in _H6053_NO_ID
         for name in (
+            "=music.beat",
+            "=music.glitter",
+            "=music.rainbow_ring",
+            "=music.torch",
             "=music.energetic",
             "music.energetic.sensitivity_50",
             "music.rhythm",
             "music.impact",
             "music.spray",
-            "music.beat",
-            "music.torch",
-            "music.rainbow_ring",
-            "music.glitter",
             "effect.music.template:music:energetic",
         )
     ),
@@ -2019,6 +2034,16 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H6076", "pact2.1", "boolean.gradual.query", "differs", H6076_COMBINED_STATUS),
     ("H6076", "", "effect.single-layer.template:paint", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6076", "", "effect.single-layer.template:single:0:1", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6072", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
+    *(
+        ("H6072", label, "color_temp.", "differs", "Legacy whole white sends ff 00, not the RGB mask 00 ff.")
+        for label in (
+            "=fw1.00.10-hw1.00.01",
+            "=fw1.00.11-hw1.00.00",
+            "=fw1.01.00-hw0.00.00",
+            "=pact1.1-fw1.03.00-hw0.00.00",
+        )
+    ),
     ("H6072", "", "effect.single-layer.template:single:0:1", "refused", DIY_DESTINATION_FROM_ONE),
     *(
         ("H6072", label, "effect.single-layer.template:paint", "refused", DIY_DESTINATION_FROM_ONE)
@@ -2047,6 +2072,13 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H60B0", "pact1.3", "effect.advanced.template:h60b0:3:0:2", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60B0", "pact1.3", "effect.multi-layer.template:h60b0:3:1:2", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60A1", "", "query.bulk_status", "refused", H60A1_STANDARD_MODE_QUERY),
+    (
+        "H60A1",
+        "",
+        "query.brightness",
+        "extra",
+        "master refused the standalone AA04 panel brightness read used by the reference on connection",
+    ),
     ("H60A1", "", "query.colour_mode", "differs", H60A1_STANDARD_MODE_QUERY),
     ("H60A6", "pact2.1-fw", "boolean.", "extra", UNLISTED_PROTOCOL),
     ("H60A6", "pact2.1-fw", "color_temp.", "extra", UNLISTED_PROTOCOL),
@@ -2137,9 +2169,44 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         )
         for protocol in (2, 3, 4, 5)
     ),
+    *(
+        (
+            "H6199",
+            f"={label}",
+            f"=video.mode.{mode}",
+            "refused",
+            "master set softness to 100 even with sound off; this controller lacks the sound and softness control",
+        )
+        for label in (
+            "pact1-telink-fw1.6.0",
+            "pact1.1-fw1.07.01-hw3.02.01",
+            "pact1.1-fw1.10.04-hw3.04.00-wifi-fw1.00.33-hw1.03.00",
+            "pact2-fw1.5",
+            "pact2.1-fw1.06.00-hw1.00.05",
+            "pact2.1-fw1.07.01-hw3.02.01",
+            "pact2.1-fw1.10.04-hw3.04.00-wifi-fw1.00.33-hw1.03.00",
+            "pact2.1-fw1.10.04-hw4.00.00-wifi-fw1.00.33-hw1.03.00",
+        )
+        for mode in ("game", "movie")
+    ),
+    *(
+        (
+            "H6199",
+            f"={label}",
+            "=video.relative_brightness",
+            "refused",
+            RETAINED_EDGE_PAIR,
+        )
+        for label in (
+            "pact2-frk-fw1.10.4",
+            "pact2.1-fw1.10.02-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+            "pact2.1-fw1.10.04-hw3.02.01-wifi-fw1.00.30-hw1.03.00",
+            "pact2.1-fw1.10.04-hw3.02.10-wifi-fw1.00.33-hw1.03.00",
+            *(f"pact{protocol}.1-fw1.10.04-hw3.02.01-wifi-fw1.00.33-hw1.03.00" for protocol in (3, 4, 5)),
+        )
+    ),
     ("H6199", "pact5.1-", "dreamview.", "extra", UNLISTED_DREAMVIEW),
     ("H618A", "pact3-hw3", "query.segments.5", "extra", SEGMENT_PAGE_LIMIT),
-    ("H618A", "pact3-hw3", "scene.flying", "extra", CHIP_3_SCENE_FORMAT_1),
     ("H617A", "fw1.6-hw1.0.2", "scene.flying", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
     ("H617A", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     ("H617C", "fw1.06.00-hw1.00.02", "scene.awaken c", "refused", SCENE_FORMAT_AT_HARDWARE_1_00_03),
@@ -2158,8 +2225,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     *(
         (sku, label, f"{prefix}effect.advanced.template:native-diy:501", "refused", NORMAL_TEMPLATES)
         for sku, label, prefixes in (
-            ("H617C", "", ("",)),
-            ("H617F", "", ("",)),
             ("H612A", "pact", ("", "geometry.ic1.")),
             ("H61E5", "pact", ("", "geometry.ic1.", "geometry.ic30.")),
         )

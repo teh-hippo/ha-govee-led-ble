@@ -596,7 +596,7 @@ export function decodePreviewStatus(value: unknown): PreviewStatus {
     confidence: status.confidence as PreviewStatus["confidence"],
     error_code: nullableString(status.error_code, "preview error code"),
     error_message: nullableString(status.error_message, "preview error message"),
-    write_disposition: choice(status.write_disposition,
+    write_disposition: status.write_disposition === undefined ? "unknown" : choice(status.write_disposition,
       ["not_started", "may_have_started", "completed", "unknown"], "preview write disposition"),
     scene_id: nullableNumber(status.scene_id, "preview scene ID"),
     effect_id: nullableNumber(status.effect_id, "preview effect ID"),

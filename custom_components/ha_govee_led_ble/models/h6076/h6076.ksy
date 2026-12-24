@@ -862,6 +862,7 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::rhythm_flag_music': standard_status::floor_music_reply
+            'standard_status::colour_mode::music': standard_status::floor_music_reply
             'standard_status::colour_mode::music_indicator': external_music
   external_music:
     seq:
@@ -995,25 +996,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
+      - id: unknown_tail
+        size-eos: true
   part_status_reply:
     seq:
       - id: unknown_flags
@@ -1095,6 +1089,7 @@ types:
             'bulk_status::mode::scene': scene_reply
             'bulk_status::mode::diy': diy_reply
             'bulk_status::mode::rhythm_flag_music': standard_status::floor_music_reply
+            'bulk_status::mode::music': standard_status::floor_music_reply
             'bulk_status::mode::music_indicator': mode_indicator
             'bulk_status::mode::big_endian_static': bulk_status_static_reply
             'bulk_status::mode::static': mode_indicator

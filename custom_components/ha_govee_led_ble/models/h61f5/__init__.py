@@ -12,7 +12,8 @@ connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    lights = read.installed_lights(nominal=50, maximum=100)
+    # The calibration menu ends at 100, but the reply can span the full section mask.
+    lights = read.installed_lights(nominal=50, maximum=100, physical_limit=56 * 5)
     white = via.kelvin(1000, 10000) if unit.protocol == "4/1" else via.kelvin(2700, 6500)
 
     yield spec.layout(lights=lights)

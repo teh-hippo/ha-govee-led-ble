@@ -1,10 +1,10 @@
 """Writer for the standard "33" command frame and the selectors it carries."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from .. import load_generated_class
-from ..converters import Rgb
+from ..converters import RGB_WHITE, KelvinRange, Rgb
 from ..frame import child, rgb_node, serialize_frame
 from . import low_blue_light as _low_blue_light
 from .scene_groups import MAX_GROUPS
@@ -134,6 +134,20 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     body.rgb_preview = rgb_node(body, preview)
     body.mask = _mask(body, mask, _COLOUR_MASK)
     return serialize_frame(root)
+
+
+def swatch_colour(
+    rgb_direct: Rgb,
+    kelvin: int,
+    preview: Rgb,
+    mask: int,
+    *,
+    swatches: KelvinRange,
+    writer: Callable[[Rgb, int, Rgb, int], bytes],
+) -> bytes:
+    if not kelvin and (value := swatches.kelvin_of(rgb_direct)) is not None:
+        return writer(RGB_WHITE, value, rgb_direct, mask)
+    return writer(rgb_direct, kelvin, preview, mask)
 
 
 def static_gradient(colours: Sequence[Rgb], mask: int) -> bytes:

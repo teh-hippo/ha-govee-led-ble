@@ -39,7 +39,7 @@
     {"category_id":188,"scene_id":34312,"effect_id":46553,"name":"Thick Fog","code":33966,"scene_type":2,"command_version":1,"param":"ATUAAAACAgP/PADGFBT/NwLGFBT/NgDRFBQD8hQG3fL/x//3t93+rf7+6fj/sf74AACAAQDyAA=="},
     {"category_id":188,"scene_id":34313,"effect_id":46554,"name":"Snowing","code":33967,"scene_type":2,"command_version":1,"param":"BB0AAAABAAFcAACAFBQDshQCB1H/B+v/AACAAACAABoAAgEBAgGXAAPJFBQAgBQB////AACAAACAABoAAgEBAgGXAAPMFBQAgBQB////AACAAACAABoAAgEBAgGXAAPJFBQAgBQB////AACAAACAAA=="},
     {"category_id":188,"scene_id":34314,"effect_id":46555,"name":"Windy Day","code":33968,"scene_type":2,"param":"AhoAAAABAgGUGgKAFBQAABQB/+SkFgDjAgDFABoAAAABAAGBgQCAFBQAABQB/+SkBgDXAgDFAA=="},
-    {"category_id":190,"scene_id":10824,"effect_id":41267,"name":"White Light","code":11327,"scene_type":2,"param":"ARoAAAABAAH/AACAFBQAgBQB1+L/AACAAACAAA=="},
+    {"category_id":190,"scene_id":10824,"effect_id":41267,"name":"White Light","code":11327,"scene_type":0},
     {"category_id":190,"scene_id":1735,"effect_id":1841,"name":"Reading","code":13,"scene_type":0},
     {"category_id":190,"scene_id":1736,"effect_id":1842,"name":"Movie","code":4,"scene_type":0},
     {"category_id":190,"scene_id":1737,"effect_id":1843,"name":"Candlelight","code":9,"scene_type":0},

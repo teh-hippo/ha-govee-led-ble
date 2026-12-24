@@ -29,7 +29,7 @@ from .effects.content import EffectError
 from .entity import GoveeEntity, command_error
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
-from .models.vocab import Capability, PartDialect, Read, Start
+from .models.vocab import Capability, EffectKind, PartDialect, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .protocol.writers.projector import SourceEdit
 from .runtime import intents
@@ -39,6 +39,7 @@ from .runtime.status import UNKNOWN_MODE, WHITE_WITHOUT_TEMPERATURE, is_static_m
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
+from .studio.store import LimitError
 
 PARALLEL_UPDATES = 0
 _HA_BRIGHTNESS_MAX = 255
@@ -280,6 +281,15 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             return fallback
         state = self.coordinator.device.state
         running = intents.resumed(self.coordinator.resolved, mode, state.reported)
+        if mode[0] == Start.DIY or (
+            running is None
+            and mode[0] == Start.SCENE
+            and mode[1] is not None
+            and (route := self.coordinator.resolved.effects.get(EffectKind.LAYERED)) is not None
+            and route.start is Start.SCENE
+            and mode[1] in (route.default_code, route.fixed_code)
+        ):
+            return EFFECT_CUSTOM
         name = running.key if isinstance(running, intents.Scene) else getattr(running, "mode", None)
         return next((e.display_label for e in listed if e.source == mode[0] and e.value == name), fallback)
 
@@ -538,16 +548,20 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         content = item.content
         route = content_route(entry.runtime_data.resolved, content)
         metadata = source(item, SourceKind.SAVED_EFFECT)
-        if prelude:
-            await self._submit(*prelude)
-            if content_route(entry.runtime_data.resolved, content) != route:
-                raise invalid
         try:
+            if prelude:
+                if code is None:
+                    code = await studio.saved.destination(entry, content, item.id, item.version)
+                await self._submit(*prelude)
+                if content_route(entry.runtime_data.resolved, content) != route:
+                    raise invalid
             record = await studio.apply(entry, content, metadata, diy_code=code)
         except (EffectError, ValueError) as err:
             raise invalid from err
         except DeviceCommandError as err:
             raise command_error(err, "effect_apply_failed") from err
+        except LimitError as err:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="effect_slots_full") from err
         except StorageError as err:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="effect_result_unsaved") from err
         return public_record(record)

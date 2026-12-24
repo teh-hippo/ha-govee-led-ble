@@ -162,6 +162,7 @@ against its schema, including reports the lamp sends without a request.
 - **Upload acknowledgement:** migrated models wait for the final upload acknowledgement before sending the start
   command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
   before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
+  Modern A3 strip palettes add no delay before upload frames or activation, regardless of hardware.
 
 ## Model structure and reusable features
 
@@ -237,7 +238,7 @@ It is separate from the light's brightness level.
 group write and refuses a layout that changed since it was compiled.  Assignments name a scene for every reported group
 and are confirmed by the colour-mode reply.  The Studio layout editor is a separate device action: it sends the edit
 session open (`33 46 00`), the saved layout (`33 48 01`) and close (`33 46 01`), then reads the layout back.  Each group
-keeps at least five lights and the groups cover the reported total.
+keeps at least one light and the groups cover the reported total.  Only groups of ten or more lights can be split.
 
 `PaletteSpec.section_families` selects single and paired section uploads. The single and paired menus are
 separate: each paired section has its own family, variant, speed and colours. A family may require a second

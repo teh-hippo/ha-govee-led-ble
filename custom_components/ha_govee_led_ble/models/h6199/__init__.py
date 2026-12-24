@@ -102,5 +102,4 @@ def _describe_video(
         white_balance=via.white_balance if balance and not original else None,
         blank_screen=via.blank_screen(10, 120) if edges else None,
     )
-    if balance:
-        yield spec.reports(read.white_balance)
+    yield spec.reports(read.white_balance)

@@ -302,7 +302,8 @@ and protocol ID selects the advertised controller again.  A lamp without an ID m
 The first protocol ID a lamp reports is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
 
 **Select only what the evidence decides.** Write ordinary Python conditions in `describe`.
-For example, H618A protocol 3/1 on hardware 3.00.00 or later reads four sections per page, otherwise three.
+For example, H618A reads three sections per page except on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11,
+where the lamp reported four per page.
 The page width does not select scene formats.  A section writer can be present without a page reader.
 Derive consequences in the shared binder rather than repeating a predicate for every consumer.
 
@@ -334,10 +335,7 @@ Keep waits specific to the operation, such as identity reads or A3 uploads.
 
 **No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of older versions.
 
-**Deliberate deviations are labelled.** Where a real lamp contradicts the reference behaviour, the rule says so and
-points to the evidence. Example: an H618A on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11 gives complete
-read-back although its firmware number is below the threshold (the rule follows hardware 3.00.00 or later). Copying a reference quirk is also a recorded decision,
-not an accident.
+**Deliberate deviations require approval.** A lamp accepting a command does not establish that the reference sends it.
 
 **Names say what a thing is**: "scene format 1", "segment read-back", never "modern" or "legacy".
 
@@ -351,7 +349,7 @@ shared code.
 | Model | Supported protocol IDs | Rules |
 |---|---|---|
 | H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
-| H618A | 2/1, 3/1 | Segment read-back: the two cases above. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02, or 3/1 on hardware ≥ 3.00.00 (observed on hardware 3.08.01, firmware 1.00.11). |
+| H618A | 2/1, 3/1 | Segment read-back: five pages of three, except four pages on 3/1 hardware 3.08.01 with firmware 1.00.11. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
 | H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Each reference check has its own rule (scene uploads and video sound effects, relative brightness and blank screen, white balance, camera controls, DreamView and group brightness), using protocol ID, hardware ranges and firmware. |
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
 Bluetooth-name and handshake-marker rule conditions are not implemented.
@@ -479,10 +477,12 @@ Named scenes and music can use saved defaults; restoration is not a fresh reques
 The device cache records the last deployment, not proof that its saved design is still running.
 The coordinator ties confirmation to the current connection and appearance revision.  A new colour or
 mode request, a conflicting report, reconnect or restart breaks that link.  Studio and the light use the
-same check against the library version and content hash.  A numbered upload can show Custom, not a name.
+same check against the library version and content hash.  Unidentified custom playback shows External Edit.
+The mode reply confirms the selected number, not the design behind it or which other numbers are occupied.
+Reported numbers do not become picker entries.
 
 Live confirmation belongs to the current command owner, not the saved library.  A matching preview can
-show Custom without replacing the committed record.  The next preview clears the previous confirmation.
+show External Edit without replacing the committed record.  The next preview clears the previous confirmation.
 
 **Live preview.** Live requires power on.  Turning Live off stops preview writes without changing the draft or restoring the lamp.
 Undo edits the draft only.  Save persists content; Apply changes the lamp.

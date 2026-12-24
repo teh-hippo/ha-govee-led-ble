@@ -1,7 +1,7 @@
 """Every registered model sends or refuses what master did, for each lamp identity the baseline recorded.
 
 A record holds the request's arguments, master's final outcome (sent or refused) and its bytes. Each is replayed against
-the model with the identity's rules applied: a sent record must produce the same bytes, a refused one must be refused.
+the model with the identity resolved: a sent record must produce the same bytes, a refused one must be refused.
 An identity the rules cannot resolve yet is not ready. An inadmissible identity is graded on the refusal to resolve
 instead of on bytes. Records the rebuild has no command for are listed in UNGRADED with the reason.
 
@@ -30,13 +30,12 @@ from custom_components.ha_govee_led_ble.effects.content import (
     EffectError,
 )
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
+from custom_components.ha_govee_led_ble.models.identity import IdentityValue
+from custom_components.ha_govee_led_ble.models.product import Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     MUSIC_PALETTE,
-    ConnectRead,
-    IdentityValue,
     InlineVideoState,
-    Model,
     ProtocolConflictError,
     ProtocolId,
     Read,
@@ -45,10 +44,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoSetting,
     VideoSubmode,
     WhiteBalanceScale,
-    outcomes,
     part_mask_bits,
-    required,
-    resolve,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import video_settings
 from custom_components.ha_govee_led_ble.runtime.encryption import EncryptionLatch, EncryptionSession
@@ -129,14 +125,49 @@ DREAMVIEW_INTENTS: dict[str, Callable[[dict[str, Any]], Intent]] = {
 }
 
 
+def _installed(model: Resolved, *, lights: int | None = None, configured_strings: int | None = None) -> Resolved:
+    unit = model.unit
+
+    def version(value: tuple[int, ...] | None) -> str | None:
+        return f"{value[0]}.{value[1]:02}.{value[2]:02}" if value else None
+
+    return model.product.resolve(
+        protocol=unit.protocol,
+        advertised=unit.advertised,
+        firmware=version(unit.firmware.value),
+        hardware=version(unit.hardware.value),
+        wifi_firmware=version(unit.wifi_firmware.value),
+        wifi_hardware=version(unit.wifi_hardware.value),
+        lights=lights,
+        configured_strings=configured_strings,
+    )
+
+
+def _resolve_record(
+    product: Product,
+    firmware: str | None,
+    hardware: str | None,
+    protocol_id: tuple[int, int] | None,
+    wifi_firmware: str | None = None,
+    wifi_hardware: str | None = None,
+) -> Resolved:
+    pair = product.identity.select(ProtocolId(*protocol_id) if protocol_id else None).effective
+    return product.resolve(
+        protocol=str(pair) if pair else None,
+        advertised=pair is not None,
+        firmware=firmware,
+        hardware=hardware,
+        wifi_firmware=wifi_firmware,
+        wifi_hardware=wifi_hardware,
+    )
+
+
 @cache
 def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
     templates: dict[str, Any] = {}
     candidates = [
-        resolve(replace(m, rules=()), None, None, max(m.identity.protocol_ids), lights=lights)
-        if lights is not None and Read.PHYSICAL_IC_COUNT in m.reads
-        else m
-        for m in outcomes(MODELS[sku])
+        _installed(m, lights=lights) if lights is not None and Read.PHYSICAL_IC_COUNT in m.reads else m
+        for m in MODELS[sku].variants
     ]
     for resolved in candidates:
         authored = dict(projection.templates(resolved))
@@ -224,23 +255,22 @@ def _ungraded(name: str, sku: str = "") -> str | None:
     return next((reason for prefix, reason in UNGRADED.items() if name.startswith(prefix)), None)
 
 
-def _geometry_target(model: Model, name: str, args: dict[str, Any]) -> tuple[Model, str]:
+def _geometry_target(model: Resolved, name: str, args: dict[str, Any]) -> tuple[Resolved, str]:
     """Resolve geometry records against their installed light count or configured strings."""
     geometry = args.get("geometry", {})
     if name.startswith("geometry.strings") and "strings" in geometry:
         if model.geometry.configured_strings is None:
             raise ValueError(f"{model.sku} has no configured strings")
-        return resolve(replace(model, rules=()), None, None, configured_strings=geometry["strings"]), name.split(
-            ".", 2
-        )[2]
+        return _installed(model, configured_strings=geometry["strings"]), name.split(".", 2)[2]
     if name.startswith("geometry.ic") and "ic_count" in args.get("geometry", {}):
         if Read.PHYSICAL_IC_COUNT not in model.reads:
             raise ValueError(f"{model.sku} does not read an installed light count")
         _, _, rest = name.partition(".")
         _, _, inner = rest.partition(".")
-        return resolve(
-            replace(model, rules=()), None, None, max(model.identity.protocol_ids), lights=args["geometry"]["ic_count"]
-        ), inner
+        return _installed(model, lights=geometry["ic_count"]), inner
+    if model.sku == "H7020":
+        # The original unlabelled vectors address 30 bulbs, including sections 16 through 30.
+        return _installed(model, configured_strings=2), name
     return model, name
 
 
@@ -274,9 +304,8 @@ def test_hdmi_video_wire_formats(label: str) -> None:
 
 @pytest.mark.parametrize("hdr", [False, True])
 def test_hdmi_selection_keeps_mode_settings_without_rewriting_independent_saturation(hdr: bool) -> None:
-    model = MODELS["H8604"]
-    assert model.video is not None
-    model = replace(model, video=replace(model.video, hdmi_hdr=hdr))
+    model = MODELS["H8604"].resolve(wifi_firmware="2.02.11" if hdr else None, wifi_hardware="2.01.11")
+    assert model.video and model.video.hdmi_hdr is hdr
     reported = {
         "video_whole_screen": True,
         "video_saturation": 73,
@@ -334,7 +363,7 @@ def test_h6182_discovery_is_ungraded_without_observed_names() -> None:
 
 
 def _inputs(sku: str, label: str) -> dict[str, Any]:
-    """The identity as the rules' inputs: whatever master was given, with no invented value."""
+    """The identity as product inputs: whatever master was given, with no invented value."""
     context = BASELINE[sku]["revisions"][label]["context"]
     protocol_type, protocol_code = context["pact"]
     wifi_firmware, wifi_hardware = context.get("wifi", (None, None))
@@ -384,7 +413,7 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
 def _missing_required(sku: str, label: str) -> list[IdentityValue]:
     """The values setup waits for that the identity lacks (protocol ID and light count come from the record itself)."""
     inputs = _inputs(sku, label)
-    needs = required(MODELS[sku]) - {
+    needs = {value for value in IdentityValue if Read(value.value) in MODELS[sku].required_reads} - {
         IdentityValue.PROTOCOL_ID,
         IdentityValue.PHYSICAL_IC_COUNT,
         IdentityValue.CONFIGURED_STRINGS,
@@ -397,15 +426,8 @@ def _missing_required(sku: str, label: str) -> list[IdentityValue]:
 
 
 def _missing_inputs(sku: str, label: str) -> list[str]:
-    taken = inspect.signature(resolve).parameters
+    taken = inspect.signature(_resolve_record).parameters
     return sorted(key for key in _inputs(sku, label) if key not in taken)
-
-
-def _records_versions(sku: str) -> bool:
-    return any(
-        entry["context"]["firmware"] is not None or entry["context"]["hardware"] is not None
-        for entry in BASELINE[sku]["revisions"].values()
-    )
 
 
 def _records_version(sku: str, field: str) -> bool:
@@ -416,15 +438,15 @@ def _version_independent(sku: str, inputs: dict[str, Any]) -> bool:
     """Whether no version changes what this recorded identity resolves to (its ID fails every versioned case)."""
     probes = ((LOWEST_VERSION, LOWEST_VERSION), (READY_VERSION, READY_VERSION), QUALIFYING_BOARD)
     try:
-        resolved = [resolve(MODELS[sku], **inputs | {"firmware": fw, "hardware": hw}) for fw, hw in probes]
+        resolved = [_resolve_record(MODELS[sku], **inputs | {"firmware": fw, "hardware": hw}) for fw, hw in probes]
     except ProtocolConflictError:
         return False
     return all(model == resolved[0] for model in resolved)
 
 
 @cache
-def _resolved(sku: str, label: str) -> Model | None:
-    """The model with the identity's rules applied; None where a rule needs a value the identity lacks, or an input
+def _resolved(sku: str, label: str) -> Resolved | None:
+    """The model with the identity resolved; None where a rule needs a value the identity lacks, or an input
     the rebuild cannot take yet (which fails test_the_rebuild_takes_every_recorded_input)."""
     if _missing_inputs(sku, label):
         return None
@@ -433,25 +455,24 @@ def _resolved(sku: str, label: str) -> Model | None:
     if IdentityValue.PROTOCOL_ID in missing:
         return None
     if not missing:
-        return resolve(MODELS[sku], **inputs)
-    if not MODELS[sku].rules and not _records_versions(sku):
-        return resolve(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
-    used = frozenset().union(*(rule.uses() for rule in MODELS[sku].rules))
-    unneeded = {
-        value.value: READY_VERSION for value in missing if value not in used and not _records_version(sku, value.value)
-    }
-    if len(unneeded) == len(missing):
-        return resolve(MODELS[sku], **inputs | unneeded)
+        return _resolve_record(MODELS[sku], **inputs)
+    if all(not _records_version(sku, value.value) for value in missing):
+        probes = [
+            _resolve_record(MODELS[sku], **inputs | {value.value: version for value in missing})
+            for version in (LOWEST_VERSION, READY_VERSION)
+        ]
+        if probes[0] == probes[1]:
+            return probes[1]
     if sku in VERSIONS_ONLY_GATE_THE_ADVERTISED_CONTROLLER and _version_independent(sku, inputs):
-        return resolve(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
+        return _resolve_record(MODELS[sku], **inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION})
     if not BASELINE[sku]["identity_independent"]:
         return None
     protocol_ids = MODELS[sku].identity.protocol_ids
     ready = inputs | {"firmware": READY_VERSION, "hardware": READY_VERSION}
-    return resolve(MODELS[sku], **ready | {"protocol_id": max(protocol_ids, default=None)})
+    return _resolve_record(MODELS[sku], **ready | {"protocol_id": max(protocol_ids, default=None)})
 
 
-def _music_name(model: Model, name: str) -> str:
+def _music_name(model: Resolved, name: str) -> str:
     if model.music is not None and name.startswith("mode_") and name[5:].isdigit():
         return next((mode.slug for mode in model.music.modes if mode.code == int(name[5:])), name)
     return name
@@ -468,7 +489,7 @@ _BOOLEAN_REGISTERS = {
 }
 
 
-def _effect_template(model: Model, template_id: str, lights: int | None) -> dict[str, Any]:
+def _effect_template(model: Resolved, template_id: str, lights: int | None) -> dict[str, Any]:
     template = _templates(model.sku.upper(), lights).get(template_id)
     if template is None:
         raise ValueError(f"{model.sku} has no template {template_id}")
@@ -480,7 +501,7 @@ def _effect_template(model: Model, template_id: str, lights: int | None) -> dict
     return template
 
 
-def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
+def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
     """The request a record was made with, rebuilt from its arguments against the resolved model."""
     family, _, rest = name.partition(".")
     kind = rest.split(".")[0]
@@ -559,7 +580,7 @@ def intent(model: Model, name: str, args: dict[str, Any]) -> Intent:
     raise AssertionError(f"unmapped baseline record {name}")
 
 
-def _video_intent(model: Model, kind: str, args: dict[str, Any]) -> Intent:
+def _video_intent(model: Resolved, kind: str, args: dict[str, Any]) -> Intent:
     match kind:
         case "hdmi_input":
             return HdmiSetting(Read.HDMI_INPUT, args["input"])
@@ -596,7 +617,10 @@ def _video_intent(model: Model, kind: str, args: dict[str, Any]) -> Intent:
     raise AssertionError(f"unmapped video record {kind}")
 
 
-def _frames(model: Model, sent: Intent) -> list[bytes]:
+def _frames(model: Resolved, sent: Intent) -> list[bytes]:
+    if isinstance(sent, EdgeBrightness) and model.sku in {"H6097", "H6099"}:
+        # Replay the four-slot camera builder with a fresh zero pair matching its padding.
+        return sent.frames(model, retained=bytes(2), count=4)
     if isinstance(sent, VideoIntent) and model.video and model.video.inline_zones:
         observed = InlineVideoState(VideoSubmode.ONE, 0, 50, False, 50, (50, 60, 70, 80))
         return inline_video(model, sent, observed)[1]
@@ -653,7 +677,7 @@ def _graded(record: dict[str, Any], name: str, sku: str) -> bool:
     return _ungraded(name, sku) is None and record["outcome"] != "master_fault"
 
 
-def _mismatches(model: Model, sku: str, label: str) -> dict[str, str]:
+def _mismatches(model: Resolved, sku: str, label: str) -> dict[str, str]:
     """Every record the rebuild gets wrong for this identity, and every request it grants that master never did."""
     found: dict[str, str] = {}
     for name, record in _records(sku, label).items():
@@ -714,7 +738,24 @@ def test_matches_baseline(sku: str, label: str) -> None:
     assert not wrong_kind, f"known failures that differ in another way than their reason says: {wrong_kind}"
 
 
-def _graded_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]:
+@pytest.mark.parametrize("sku", ["H6102", "H6117", "H6127"])
+def test_assigned_paint_changes_only_the_activation_destination(sku: str) -> None:
+    name = "effect.single-layer.template:paint"
+    for product, label in _ready_identities():
+        if product != sku or not (record := _records(sku, label).get(name)):
+            continue
+        if sku == "H6117" and label in {"pact2.1-fw1.03.17-hw1.00.01", "pact2.1-fw1.03.18-hw1.00.01"}:
+            continue  # No Paint editor on these boards.
+        model = _resolved(sku, label)
+        assert model is not None
+        with pytest.raises(EffectError, match="DIY destination from 1 to 240"):
+            _graded_frames(model, name, record)
+        assigned = {**record, "args": {**record["args"], "slot": 1}}
+        original = record.get("wire", record["frames"])
+        assert _graded_frames(model, name, assigned) == [*original[:-1], "33050a010000000000000000000000000000003d"]
+
+
+def _graded_frames(model: Resolved, name: str, record: dict[str, Any]) -> list[str]:
     model, name = _geometry_target(model, name, record["args"])
     if name in VIDEO_SETTINGS:
         return _video_setting_frames(model, name, record)
@@ -723,7 +764,7 @@ def _graded_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]
     return [frame.hex() for frame in _frames(model, intent(model, name, record["args"]))]
 
 
-def _video_setting_frames(model: Model, name: str, record: dict[str, Any]) -> list[str]:
+def _video_setting_frames(model: Resolved, name: str, record: dict[str, Any]) -> list[str]:
     """A video setting is sent only where the identity's rules grant it, in the bytes master's builder made."""
     setting = VIDEO_SETTINGS[name]
     if setting not in model.video_settings:
@@ -742,26 +783,24 @@ def _video_setting_frames(model: Model, name: str, record: dict[str, Any]) -> li
 
 def test_scalar_white_balance_record_uses_position_and_rejects_a_gain_pair() -> None:
     name = "video.white_balance"
-    assert _graded_frames(DIRECT_VIDEO, name, {"args": {"gains": [17, None]}}) == [
+    assert _graded_frames(DIRECT_VIDEO.resolve(), name, {"args": {"gains": [17, None]}}) == [
         "33a906011100000000000000000000000000008c"
     ]
     with pytest.raises(ValueError, match="not two gains"):
-        _graded_frames(DIRECT_VIDEO, name, {"args": {"gains": [17, 17]}})
+        _graded_frames(DIRECT_VIDEO.resolve(), name, {"args": {"gains": [17, 17]}})
 
 
 def test_installed_count_record_requires_a_count_read_not_variable_sections() -> None:
     record = {"geometry": {"ic_count": 29}}
     name = "geometry.ic29.music.hopping"
-    lamp = replace(
-        HRGBIC, identity=replace(HRGBIC.identity, reads=(*HRGBIC.identity.reads, ConnectRead(Read.PHYSICAL_IC_COUNT)))
-    )
+    lamp = MODELS["H8604"].resolve(protocol="1/1")
     installed, inner = _geometry_target(lamp, name, record)
     assert (inner, installed.segments, installed.lights) == ("music.hopping", lamp.segments, 29)
     with pytest.raises(ValueError, match="does not read"):
-        _geometry_target(HRGBIC, name, record)
+        _geometry_target(HRGBIC.resolve(), name, record)
 
 
-def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str]:
+def _video_template(model: Resolved, name: str, record: dict[str, Any]) -> list[str]:
     """Compiled settings, not bytes: the template's mode and settings must be the baseline's."""
     profile = intent(model, name, record["args"])
     if model.video and model.video.inline_zones:
@@ -802,7 +841,7 @@ def _video_template(model: Model, name: str, record: dict[str, Any]) -> list[str
     return []
 
 
-def _check_inline_template(model: Model, profile: Intent, payload: dict[str, Any]) -> None:
+def _check_inline_template(model: Resolved, profile: Intent, payload: dict[str, Any]) -> None:
     """Replay Movie over Game, retaining non-default settings rather than applying historical resets."""
     assert payload["mode"] == "movie"
     assert isinstance(profile, VideoIntent)
@@ -862,7 +901,7 @@ def test_every_recorded_identity_and_model_contributes_ready_byte_cases() -> Non
 @pytest.mark.parametrize(("sku", "label"), REFUSED_IDENTITIES)
 def test_an_inadmissible_baseline_identity_cannot_resolve(sku: str, label: str) -> None:
     with pytest.raises(ProtocolConflictError, match="expected a listed protocol ID"):
-        resolve(MODELS[sku], **_inputs(sku, label))
+        _resolve_record(MODELS[sku], **_inputs(sku, label))
 
 
 def test_every_record_is_graded_or_listed_as_ungraded() -> None:
@@ -872,7 +911,7 @@ def test_every_record_is_graded_or_listed_as_ungraded() -> None:
         if _ungraded(name) is None:
             sku = next(sku for sku in MODELS if sku in BASELINE and name in BASELINE[sku]["declared"])
             record = BASELINE[sku]["declared"][name]
-            for candidate in outcomes(MODELS[sku]):
+            for candidate in MODELS[sku].variants:
                 try:
                     target, inner = _geometry_target(candidate, name, record["args"])
                     if inner not in VIDEO_SETTINGS and not inner.startswith(VIDEO_TEMPLATES):
@@ -1083,7 +1122,7 @@ def test_every_model_has_reviewed_evidence() -> None:
     assert NEW_MODELS.keys() == REGISTERED - HISTORICAL_SKUS
     for sku, case in NEW_MODELS.items():
         assert case.release_history.strip() and case.branch_history.strip() and case.reference.strip(), sku
-        model = resolve(MODELS[sku], case.firmware, case.hardware, case.protocol_id)
+        model = _resolve_record(MODELS[sku], case.firmware, case.hardware, case.protocol_id)
         assert case.expected_frames and tuple(_frames(model, case.accepted)) == case.expected_frames, sku
         assert case.refusal_reason.strip(), sku
         with pytest.raises(ValueError, match=rf"\A{re.escape(case.refusal_reason)}\Z"):

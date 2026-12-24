@@ -10,6 +10,7 @@ import type {
   LibraryMutationResult,
   LibraryNameStatus,
   LibrarySnapshot,
+  LibrarySummary,
   PreviewStatus,
   PreviewSnapshotProvenance,
   SceneCatalogue,
@@ -144,57 +145,40 @@ export class EffectStudioApi {
     return decodeLibraryItem(resultField(result, "item"));
   }
 
-  public async createItem(
-    name: string,
-    content: EffectContent,
-    guard?: () => boolean,
-  ): Promise<LibraryItem> {
-    const data = {
-      name,
-      content: effectContentToWire(content),
-      ...(editableLayerLabels(content)
-        ? { layer_labels: editableLayerLabels(content) }
-        : {}),
-    };
-    try {
-      return await this.libraryMutation("library/create", data);
-    } catch (error) {
-      return this.resolveNameCollision(
-        error,
-        name,
-        content,
-        undefined,
-        guard,
-      );
-    }
+  public createItem(name: string, content: EffectContent, guard?: () => boolean, configEntryId?: string): Promise<LibraryItem> {
+    return this.saveItem(undefined, name, content, guard, configEntryId);
   }
 
-  public async updateItem(
-    item: LibraryItem,
+  public updateItem(item: LibraryItem, name: string, content: EffectContent, guard?: () => boolean, configEntryId?: string): Promise<LibraryItem> {
+    return this.saveItem(item, name, content, guard, configEntryId);
+  }
+
+  private async saveItem(
+    item: LibraryItem | undefined,
     name: string,
     content: EffectContent,
     guard?: () => boolean,
+    configEntryId?: string,
   ): Promise<LibraryItem> {
+    const labels = editableLayerLabels(content);
     const data = {
-      item_id: item.id,
       name,
       content: effectContentToWire(content),
-      ...(editableLayerLabels(content)
-        ? { layer_labels: editableLayerLabels(content) }
-        : {}),
-      expected_version: item.version,
-      expected_updated_at: item.updated_at,
+      ...(labels ? { layer_labels: labels } : {}),
+      ...(configEntryId ? { config_entry_id: configEntryId } : {}),
     };
+    const update = (target: LibraryItem | LibrarySummary) => this.libraryMutation("library/update", {
+      ...data,
+      item_id: target.id,
+      expected_version: target.version,
+      expected_updated_at: target.updated_at,
+    });
     try {
-      return await this.libraryMutation("library/update", data);
+      return item ? await update(item) : await this.libraryMutation("library/create", data);
     } catch (error) {
-      return this.resolveNameCollision(
-        error,
-        name,
-        content,
-        item.id,
-        guard,
-      );
+      const target = await this.resolveNameCollision(error, name, item?.id, guard);
+      if (guard && !guard()) throw new EffectSaveCancelledError();
+      return update(target);
     }
   }
 
@@ -464,10 +448,9 @@ export class EffectStudioApi {
   private async resolveNameCollision(
     error: unknown,
     name: string,
-    content: EffectContent,
     excludingItemId?: string,
     guard?: () => boolean,
-  ): Promise<LibraryItem> {
+  ): Promise<LibrarySummary> {
     const code = errorCode(error);
     if (code === "reserved_name") {
       throw new EffectNameUnavailableError(name);
@@ -494,19 +477,7 @@ export class EffectStudioApi {
     ) {
       throw new EffectSaveCancelledError();
     }
-    if (guard && !guard()) {
-      throw new EffectSaveCancelledError();
-    }
-    return this.libraryMutation("library/update", {
-      item_id: status.item.id,
-      expected_version: status.item.version,
-      expected_updated_at: status.item.updated_at,
-      name,
-      content: effectContentToWire(content),
-      ...(editableLayerLabels(content)
-        ? { layer_labels: editableLayerLabels(content) }
-        : {}),
-    });
+    return status.item;
   }
 
   private acceptLibrarySnapshot(

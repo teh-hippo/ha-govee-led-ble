@@ -53,12 +53,12 @@ const snapshot = () => ({ generation: items.reduce((sum, entry) => sum + entry.v
   items: items.map(({ content, ...entry }) => ({ ...entry, kind: content.kind,
     design_ids: content.kind === "grouped" ? content.groups.flatMap(group => group.design_id ?? []) : [] })) });
 const device = () => ({
-  config_entry_id: "entry-a", display_name: "Garden string", model: "TEST", segment_count: 20, light_entity_id: "light.garden",
+  config_entry_id: "entry-a", display_name: "Garden string", model: "TEST", segment_count: 20, light_count: null, light_entity_id: "light.garden",
   effect_categories: ["effects", "multi_layered", "canvas"], hw_version: null, fw_version: null, wifi_fw_version: null,
   wifi_hw_version: null, can_control: true, active_state: null, retained_music_edit: null, catalogue,
   effect_compatibilities: Object.fromEntries(items.map(entry => [entry.id, { state: "compatible", version: entry.version, reasons: [] }])),
 });
-const pushDevice = () => deviceChanged?.({ device_state: { light_count: null, scene_groups: null, ...device() } });
+const pushDevice = () => deviceChanged?.({ device_state: { scene_groups: null, ...device() } });
 const user = { owner_id: "test", recent_colours: [], selected_config_entry_id: "entry-a", navigation: { section: "custom", custom_category: "static" } };
 localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
 const panel = document.createElement("ha-govee-led-ble-editor") as GoveeLedEffectStudio;

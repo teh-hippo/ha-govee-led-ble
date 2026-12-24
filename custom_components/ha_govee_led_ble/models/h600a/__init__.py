@@ -11,7 +11,12 @@ connection = Connection(pacing=Pacing(idle_release=1.5))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.whole_colour, white=via.kelvin(2700, 6500))
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent,
+        rgb=via.swatch_or_rgb(confirm_white=read.numeric_kelvin),
+        white=via.kelvin(2700, 6500),
+    )
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
     yield spec.design(unit.menu.palettes(profile="bulb", combined=True, speed_min=0), via.upload_then_start)

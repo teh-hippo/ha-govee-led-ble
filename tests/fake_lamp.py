@@ -145,6 +145,7 @@ class Speaks:
     section_count: int | None = None
     marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
     protocol_id_reply: tuple[int, int] | None = None
+    music_reply_selector: int | None = None
 
     def identity_replies(self) -> dict[int, bytes]:
         values = {int(Domain.firmware): self.firmware, int(Domain.hardware): HARDWARE_PREFIX + self.hardware}
@@ -466,7 +467,8 @@ class Lamp:
                 extras[int(Domain.physical_ic_count)] = self.versions[Domain.physical_ic_count]
             if Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
                 device_flags = extras[0x42]
-                switches = (device_flags[0] & ~0x60) | (0x60 if self.power else 0)
+                enabled = sum(0x40 >> index for index, on in enumerate(self.parts) if on)
+                switches = (device_flags[0] & ~0x60) | (enabled if self.power else 0)
                 extras[0x42] = bytes([switches]) + device_flags[1:]
             elif "source_parts" in self.speaks.model.status.bulk_connect:
                 extras[0x42] = self._source_details()
@@ -562,12 +564,22 @@ class Lamp:
             self.volume = command.body.level
 
     def _apply_register(self, command: Any, data: bytes) -> None:
-        if data[:3] == b"\x33\x30\x0a":
+        if data[:3] in (b"\x33\x30\x00", b"\x33\x30\x01") and Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
+            if not self.power:
+                self.parts = [False, False]
+            self.parts[data[2]] = bool(data[3])
+            self.power = any(self.parts)
+        elif data[:3] == b"\x33\x30\x0a":
             flags = bytearray(self.bulk_settings[0x42])
             flags[3] = (flags[3] & 0x7F) | (data[3] << 7)
             self.bulk_settings[0x42] = bytes(flags)
         else:
             self.camera[int(command.opcode)] = command.body.value
+
+    def _apply_power(self, on: bool) -> None:
+        self.power = on
+        if Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
+            self.parts = [on] * 2
 
     def apply_command(self, command: Any, data: bytes) -> None:
         if command.opcode == Cmd.CommandOp.multi:
@@ -612,7 +624,9 @@ class Lamp:
             else:
                 self.blank_screen = payload
         elif command.opcode == _RELATIVE_BRIGHTNESS:
-            self.edges = data[2 : 4 + data[3]] + getattr(command.body, "retained_edge_pair", b"")
+            self.edges = (
+                data[2:10] if self.speaks.model.edge_evidence is Read.RELATIVE_BRIGHTNESS else data[2 : 4 + data[3]]
+            )
         elif int(command.opcode) in self.dreamview:
             domain, payload = int(command.opcode), data[2:]
             if (
@@ -624,7 +638,7 @@ class Lamp:
                 domain, payload = _MODULE_QUERY_DOMAINS[payload[0]], payload[1:]
             self._store_dreamview(domain, payload)
         elif command.opcode == Cmd.CommandOp.power:
-            self.power = bool(command.body.is_on)
+            self._apply_power(bool(command.body.is_on))
         elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
             body = command.body
             self.brightness = body.register if hasattr(body, "register") else body.percent
@@ -645,6 +659,8 @@ class Lamp:
             self.mode = bytes([multi.sub])
         elif multi.sub in _MODE_SUBS:
             self.mode = data[_MODE_ECHO]
+            if multi.sub == Cmd.MultiSub.music and self.speaks.music_reply_selector is not None:
+                self.mode = bytes([self.speaks.music_reply_selector]) + self.mode[1:]
         elif int(multi.sub) == Cmd.MultiSub.whole_static:
             self.mode, body = None, multi.sub_body
             self.kelvin = body.kelvin

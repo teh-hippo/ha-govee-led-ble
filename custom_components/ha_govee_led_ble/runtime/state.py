@@ -314,7 +314,7 @@ class DeviceState:
         combined = source == Read.BULK_STATUS
         colours = [key for key in values if isinstance(key, tuple) and key[0] == "colour"]
         previous = self._section_kelvin
-        if reported is not None or (policy is SectionColour.PREFILL and mode is not None):
+        if reported is not None or (policy is SectionColour.REFILL and mode is not None and not is_static_mode(mode)):
             self._section_kelvin = reported
         elif combined and (mode is not None or colours):
             self._section_kelvin = None
@@ -328,6 +328,15 @@ class DeviceState:
                 for key, item in self.fields.items()
                 if item.rendered is not _USE_OBSERVED and item.rendered is not None and key not in values
             }
+        if policy is SectionColour.REFILL:
+            if not is_static_mode(mode):
+                return {}
+            tint = temperature_tint(kelvin)
+            return {
+                (key, n): value
+                for n in range(1, model.segments + 1)
+                for key, value in (("colour", tint), ("level", 100))
+            }
         if source in (Read.SEGMENTS, "colour_segments"):
             keys = colours
         elif reported is not None:
@@ -340,7 +349,7 @@ class DeviceState:
             if kelvin == previous:
                 return {key: self.field(key).appearance for key in keys}
             return dict.fromkeys(keys, kelvin)
-        if combined or (policy is SectionColour.PREFILL and kelvin == previous):
+        if combined:
             return {}
         return dict.fromkeys(keys, temperature_tint(kelvin))
 
@@ -425,18 +434,23 @@ class DeviceState:
         self._prune_segments()
         return changed
 
-    def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
-        """Combine fresh numeric per-bar temperatures with their section pages."""
-        out = dict(values)
+    def white_bars(self) -> Iterable[tuple[tuple[int, ...], int]]:
+        """Bars with a fresh temperature in the current static mode."""
         if not self._observed_static:
-            return out
+            return
         for index, segments in enumerate(self._model().status.kelvin_bars, 1):
             item = self.field(("bar_kelvin", index))
             kelvin = item.observed
             if not item.stale and isinstance(kelvin, int) and kelvin > 0:
-                for segment in segments:
-                    if ("colour", segment) in out:
-                        out["colour", segment] = kelvin
+                yield segments, kelvin
+
+    def overlay_bar_kelvin(self, values: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
+        """Combine fresh numeric per-bar temperatures with their section pages."""
+        out = dict(values)
+        for segments, kelvin in self.white_bars():
+            for segment in segments:
+                if ("colour", segment) in out:
+                    out["colour", segment] = kelvin
         return out
 
     def _prune_segments(self) -> None:
@@ -531,5 +545,9 @@ class DeviceState:
                 ):
                     continue
                 if (kelvin := self.kelvin.kelvin_of(item.observed)) is not None:
-                    appearance[key] = PaletteTemperature(kelvin, item.observed)
+                    appearance[key] = (
+                        PaletteTemperature(kelvin, item.observed)
+                        if Capability.SEGMENT_COLOUR_TEMP in capabilities
+                        else item.observed
+                    )
         return appearance

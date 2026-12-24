@@ -22,9 +22,8 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Brightness and segment controls
 
-- **H6117 and H6102:** Brightness may differ from the reference on H6117 with 1.x hardware and on freshly paired H6102 strips with firmware 1.02.00.
 - **H6195:** Brightness and music controls can differ when the strip does not advertise its protocol ID.
-- **H60A1:** Panel brightness is write-only and individual segment brightness is unavailable without a protocol ID.
+- **H60A1:** Home Assistant requests panel brightness on connection, but a physical reply is unconfirmed.  Individual segment brightness is unavailable without a protocol ID.
   Only firmware 1.02.20 with hardware 1.04.03 offers colour controls without that ID.
 - **H60A6:** Without a protocol ID, only firmware 1.00.41 with hardware 1.04.03 offers colour controls.
   Other versions without an ID cannot leave a scene using **Effect Off**.

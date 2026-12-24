@@ -419,7 +419,6 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         ),
     }
 )
-CAMERA_CONTROLS = frozenset({Control.STRIP_DIRECTION, Control.CAMERA_POSITION, Control.GRADIENT, Control.CAMERA_STATUS})
 
 
 # In the reference's order: settings, then the members' connections and brightness.
@@ -653,6 +652,7 @@ class Video:
     preserve_edge_pair: bool = False
     inline_zones: bool = False  # four brightness values travel in the mode selector, not 0xae
     fresh_mode: bool = False
+    retain_picture: bool = False
     mode_brightness: bool = False  # editable whole-strip level in the standard mode selector
     independent_zone_register: bool = False
     hdmi: bool = False

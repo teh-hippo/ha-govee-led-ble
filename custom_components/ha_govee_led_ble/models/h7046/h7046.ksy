@@ -215,7 +215,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::static': static_reply(combined)
-            'standard_status::colour_mode::music': music_reply
+            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(false)
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
   static_reply:
@@ -229,13 +229,6 @@ types:
       - id: kelvin
         type: u2be
         if: not combined and _io.size >= 3
-  music_reply:
-    seq:
-      - id: mode_id
-        type: u1
-      - id: sensitivity
-        type: u1
-        if: not _io.eof
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:

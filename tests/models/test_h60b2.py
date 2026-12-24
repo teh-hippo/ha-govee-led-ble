@@ -17,7 +17,7 @@ PRODUCT = MODELS["H60B2"]
 
 def _lamp(firmware: str, hardware: str) -> Speaks:
     model = PRODUCT.resolve(firmware=firmware, hardware=hardware, protocol="1/1")
-    return Speaks(model, "synthetic", firmware.encode(), hardware.encode(), "segments", 3)
+    return Speaks(model, "synthetic", firmware.encode(), hardware.encode(), "segments", 3, music_reply_selector=0x0F)
 
 
 DEFAULT = _lamp("1.00.00", "1.00.00")
@@ -89,7 +89,7 @@ def test_sized_palette_activates_the_selected_destination() -> None:
         ("16 34 12 58", ("music", None)),
         ("0f 4b ff", ("music", 0x4B)),
         ("13 4b 63 00 01 ff", ("music", 0x4B)),
-        ("13 83 ff 00 01 ff", ("music", 0x83)),
+        ("0f 83 ff 00 01 ff", ("music", 0x83)),
         ("7b 34 12 58", UNKNOWN_MODE),
     ],
 )
@@ -123,7 +123,7 @@ async def test_music_survives_reconnect_and_restores_colour(hass, setup_entry, l
     for name, code in (("Bloom", 0x43), ("Rhythm", 0x4B), ("Stippling", 0x83), ("Colourful", 0x63), ("Luminous", 0x51)):
         state = await call(hass, entity, effect=name)
         assert state.attributes["effect"] == name and not state.attributes.get("assumed_state")
-        lamp.mode = bytes([0x13, code, 0x63, 0, 1, 0xFF])
+        lamp.mode = bytes([0x0F, code, 0x63, 0, 1, 0xFF])
         await entry.runtime_data.device.link.release()
         await entry.runtime_data.async_refresh()
         await hass.async_block_till_done()
@@ -141,16 +141,16 @@ async def test_music_survives_reconnect_and_restores_colour(hass, setup_entry, l
 async def test_music_follows_lamp_on_setup_poll_and_reload(hass, setup_entry, lamp) -> None:
     lamp.power = True
     lamp.segments = [(100, (128, 0, 255))] * 3
-    lamp.mode = bytes.fromhex("13 4b 63 00 01 ff")
+    lamp.mode = bytes.fromhex("0f 4b 63 00 01 ff")
     entry = await setup_entry(PRODUCT.sku)
     entity = "light.govee_h60b2"
     assert hass.states.get(entity).attributes["effect"] == "Rhythm"
     await entry.runtime_data.device.link.release()
-    lamp.mode = bytes.fromhex("13 83 63 00 01 ff")
+    lamp.mode = bytes.fromhex("0f 83 63 00 01 ff")
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get(entity).attributes["effect"] == "Stippling"
-    lamp.mode = bytes.fromhex("13 63 63 00 01 ff")
+    lamp.mode = bytes.fromhex("0f 63 63 00 01 ff")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(entity).attributes["effect"] == "Colourful"

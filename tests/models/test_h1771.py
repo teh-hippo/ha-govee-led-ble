@@ -42,6 +42,18 @@ def test_recover_mixed_palette_and_both_switches(selector: str, temperature: int
     assert writes[-2:] == [_frame("33 36 00 00"), _frame("33 36 01 01")]
 
 
+@pytest.mark.parametrize("protocol", ["1/1", "1/2"])
+def test_only_switch_detail_updates_power_and_sources(protocol: str) -> None:
+    model = MODELS["H1771"].resolve(protocol=protocol)
+    for subtype in ("00", "ff"):
+        other = decode(model, _frame(f"ee 30 {subtype} 95"))
+        assert isinstance(other, Reply)
+        assert not other.fields
+    reply = decode(model, _frame("ee 30 01 95"))
+    assert isinstance(reply, Reply)
+    assert reply.fields == {"power": True, ("part", 0): False, ("part", 1): True}
+
+
 def test_separate_and_combined_source_evidence() -> None:
     assert intents.frames(MODEL, intents.Query(Read.BULK_STATUS)) == [_frame("ac 03 04 41 36 a3 a5")]
     assert intents.frames(MODEL, intents.Query(Read.COLOUR_MODE)) == [_frame("aa 05 01")]

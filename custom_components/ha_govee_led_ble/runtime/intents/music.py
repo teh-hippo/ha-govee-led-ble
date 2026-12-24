@@ -68,6 +68,8 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     else:
         if intent.sensitivity_only:
             if m.music.can_update_sensitivity(intent.mode):
+                if m.music_spec and m.music_spec.start.name == "rhythm_flag":
+                    return [m.commands.writers.music_selector(mode, value)]
                 return [counted_palette_music.selector(mode, value)]
             raise ValueError("this music format has no sensitivity-only selector")
         options = {"mask": target_mask} if target_mask is not None else {}
