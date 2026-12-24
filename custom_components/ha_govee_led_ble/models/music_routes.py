@@ -476,6 +476,8 @@ def camera_music(
     )
 
 
+_ENERGETIC_COLOUR = MusicModeOverride(colour_modes=("auto", "specified"), default_colour_mode="auto")
+
 _PANEL = Music(
     modes=(
         MusicMode("splash", CountedPaletteMusic.PanelMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
@@ -497,7 +499,10 @@ _PANEL = Music(
         ),
     ),
     recipe=Recipe.RGBIC,
-    mode_overrides={"piano_keys": MusicModeOverride(code=MusicCode.piano_keys_alternate)},
+    mode_overrides={
+        "energetic": _ENERGETIC_COLOUR,
+        "piano_keys": MusicModeOverride(code=MusicCode.piano_keys_alternate),
+    },
     rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True, zero_fountain_pieces=True),
 )
 
@@ -522,6 +527,7 @@ _SPLASH = Music(
         ),
     ),
     recipe=Recipe.RGBIC,
+    mode_overrides={"energetic": _ENERGETIC_COLOUR},
     rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True),
     companion_sensitivity_only=True,
 )

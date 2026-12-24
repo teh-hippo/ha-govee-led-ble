@@ -483,3 +483,14 @@ def test_uploaded_floor_music_has_no_inline_colour(sku: str, code: int) -> None:
     assert music.raw_sensitivity == 100
     assert music.sensitivity == 99
     assert music.unknown_tail == packet[5:-1]
+
+
+@pytest.mark.parametrize("sku", ["H1A42", "H1A43", "H1AB2", "H61F5"])
+def test_energetic_takes_a_fixed_colour_on_splash_lamps(sku) -> None:
+    model = MODELS[sku].resolve(protocol="1/1")
+    assert catalogue(model)["music"]["settings"]["energetic"]["colour"]
+    selected = intents.frames(model, intents.MusicIntent("energetic", 50, colour=(1, 2, 3), power_on=False))
+    assert selected == [frame(0x33, 5, 0x13, 5, 50, 0, 1, 1, 2, 3)]
+    assert intents.frames(model, intents.MusicIntent("energetic", 50, power_on=False)) == [
+        frame(0x33, 5, 0x13, 5, 50, 0, 0)
+    ]
