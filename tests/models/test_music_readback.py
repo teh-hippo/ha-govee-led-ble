@@ -27,6 +27,7 @@ def test_h6042_sensitivity_precedes_music_code(protocol) -> None:
     reply = decode(model, frame(0xAA, 5, 0x13, 100, 75, 1))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", 75)
     assert reply.inline_music is not None and reply.inline_music.sensitivity == 99
+    assert reply.inline_music.style == 1
     assert not reply.inline_music.complete
 
 
