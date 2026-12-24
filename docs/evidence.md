@@ -77,14 +77,16 @@ An independent reader should derive expectations without seeing the proposed ver
 From the repository root, in the development environment:
 
 ```sh
-python -m scripts.model_audit H6006 H6008 H600A H600B H601C
+python -m scripts.model_audit H6008 --summary
+python -m scripts.model_audit H6008
 python -m scripts.model_audit H6008 --compare "$private_claims"
-python -c 'from scripts.model_audit import fingerprint; print(fingerprint())'
 ```
 
-Omit SKUs for the fleet.  The first command lists implementation obligations, not proof of support.
-The last command prints the production fingerprint, not a Git revision.  Run it before and after an
-implementation trace.  It covers integration files and Studio source, including local edits.  A variant is a distinct
+Start with `--summary`: one row per operation with the variants that offer it.  Omit SKUs for the fleet.
+The inventory lists implementation obligations, not proof of support.  One row can hide many values:
+`light:music` covers every programme, setting and reply, so compare those before closing it.
+The first column is a fingerprint, not a Git revision.  It covers that model's folder, shared integration code and
+Studio source, including local edits.  Editing another model leaves it unchanged.  A variant is a distinct
 declaration, **not** a controller count.  Its sample is protocol, advertised flag, BLE firmware and hardware,
 then Wi-Fi firmware and hardware.  `-` means absent.  `registered_ids` lists the whole model's declared pairs,
 not the pairs proved to select that sample.  Check all aliases and boundary cases separately, including

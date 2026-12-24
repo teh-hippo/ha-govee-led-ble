@@ -16,24 +16,34 @@ Use the same verified description in the model's Kaitai documentation.
   [reference evidence](../../../docs/evidence.md#reference-code-that-counts) without waiting for owner testing.  Follow
   [model policy](../../../CONTRIBUTING.md#adding-a-model).
 - `investigate <issue or SKU>`: read-only.  Distinguish the reported symptom from its possible causes.
-- `assess <scope>`: read-only.  Review every distinct behaviour across the requested identities, including
-  the whole model for a SKU without a narrower scope.
+- `assess <scope>`: read-only.  Review the whole model for a SKU without a narrower scope.
 - `repair <scope>`: investigate and correct confirmed defects across affected callers.
 
-## Build or audit a compositional declaration
+## Work through one model at a time
 
-1. Start with the [evidence guide](../../../docs/evidence.md#start-here) and the private route index it points to.
-   Search closed issues and released behaviour as well as open reports.  Record the example that would disprove the proposed route.
-2. Derive the **protocol inventory** from reachable actions before looking at the implementation inventory.
-   Include exclusions, different entry points and failure behaviour.  Reuse navigation freely; reuse a conclusion
-   only after proving the same dispatch, parameters and reply consumer for this identity.
-   Before declaring a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
-3. For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from those facts.
-   For `assess` or `repair`, generate the [operation comparison](../../../docs/evidence.md#compare-operation-inventories).
-   Follow each operation through HA or Studio to the user-visible result.  A narrow investigation need not audit unrelated operations.
-4. Reconcile the two inventories on one source fingerprint.  Record shared findings once, member differences
-   separately and unresolved claims explicitly.  Update the owning evidence entry when a counterexample changes it.
-   Read-only work returns proposed corrections, not edits.  Report partial coverage as partial.
+Finish one model, or a group proved to share a page, before starting the next.  Save findings as you go.
+Start with the [evidence guide](../../../docs/evidence.md#start-here) and its private route index.
+Search closed issues and released behaviour too, and record the example that would disprove the proposed route.
+Write down what the reference does before reading our declaration.  Cover these in order:
+
+1. **Page.** Find the product type and the page it opens for every protocol ID and firmware range.
+   Settings are chosen by product type first, then SKU.  Older firmware can open a different page.
+2. **Replies.** For each reply the page reads, decode a sample with our code and compare every field:
+   mode, level, colour, style, sensitivity, parts and unsolicited reports.
+3. **Commands.** Compare the bytes sent for power, brightness, colour, white, sections, scenes, music and
+   effect uploads on each page.
+4. **Limits.** Compare version checks, menus and ranges.
+5. **Recovery.** Follow Effect Off, reconnect, reload and an interrupted upload.
+
+Call an item matching only after comparing what is sent or decoded on both sides.
+The same version check can still select the wrong format.  Check each protocol ID, not just the newest.
+An existing test shows what we do, not that it is right.
+
+Then list what our [operation inventory](../../../docs/evidence.md#compare-operation-inventories) has that the reference
+lacks, and the reverse.  For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
+Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
+Reuse a conclusion only after proving the same page, parameters and reply reader.
+Name every step you did not reach.  Read-only work returns proposed corrections, not edits.
 
 ## Compare and act
 

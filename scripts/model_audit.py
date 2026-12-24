@@ -83,18 +83,38 @@ def inventory(skus: list[str]) -> dict[Key, str]:
     return rows
 
 
-def fingerprint() -> str:
-    digest = sha256()
+def fingerprints(skus: list[str]) -> dict[str, str]:
+    """Stamp each model with its own files and everything shared, but not other models' files."""
+    others = {sku.lower() for sku in MODELS}
+    shared = sha256()
+    own = {sku: sha256() for sku in skus}
     for root in (Path("custom_components"), Path("frontend/src")):
         for path in sorted(root.rglob("*"), key=str):
-            if path.is_file() and "__pycache__" not in path.parts:
-                digest.update(f"{sha256(path.read_bytes()).hexdigest()}  {path}\n".encode())
-    return digest.hexdigest()
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            line = f"{sha256(path.read_bytes()).hexdigest()}  {path}\n".encode()
+            model = path.stem if path.parent.name == "generated" else path.parent.name
+            if model not in others:
+                shared.update(line)
+            elif model.upper() in own:
+                own[model.upper()].update(line)
+    return {sku: sha256(shared.digest() + digest.digest()).hexdigest() for sku, digest in own.items()}
+
+
+def summarise(actual: dict[Key, str]) -> Iterator[tuple[str, str, str]]:
+    """Yield one row per operation with the variants that offer it."""
+    variants: dict[tuple[str, str], list[str]] = {}
+    for sku, variant, operation in actual:
+        variants.setdefault((sku, operation), []).append(variant)
+    for (sku, operation), offered in sorted(variants.items()):
+        every = len(offered) == len(MODELS[sku].variants)
+        yield sku, operation, "all" if every else ",".join(sorted(offered, key=int))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("skus", nargs="*", type=str.upper)
+    parser.add_argument("--summary", action="store_true", help="One row per operation, without evidence")
     parser.add_argument("--compare", type=Path, help="Private evidence TSV (see docs/evidence.md)")
     args = parser.parse_args()
     skus = args.skus or sorted(MODELS)
@@ -102,8 +122,15 @@ def main() -> None:
         parser.error(f"Unknown models: {sorted(unknown)}")
     if not all(Path(folder).is_dir() for folder in ("custom_components", "frontend/src")):
         parser.error("Run from the repository root")
-    revision = fingerprint()
     actual = inventory(skus)
+    output = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
+    if args.summary:
+        if args.compare:
+            parser.error("Use --summary or --compare, not both")
+        output.writerow(("sku", "operation", "variants"))
+        output.writerows(summarise(actual))
+        return
+    revisions = fingerprints(skus)
     claims: dict[Key, tuple[str, str]] = {}
     if args.compare:
         with args.compare.open(encoding="utf-8", newline="") as source:
@@ -112,12 +139,11 @@ def main() -> None:
                     parser.error(f"Expected six non-empty fields at row {number}")
                 stamp, sku, variant, operation, verdict, evidence = row
                 key = sku, variant, operation
-                if stamp != revision or sku not in skus or key in claims:
+                if sku not in skus or stamp != revisions[sku] or key in claims:
                     parser.error(f"Stale, out-of-scope or duplicate claim at row {number}")
                 if verdict not in {"reused", "distinct", "unsupported", "unresolved"}:
                     parser.error(f"Invalid verdict at row {number}")
                 claims[key] = verdict, evidence
-    output = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     output.writerow(("revision", "sku", "variant", "operation", "status", "evidence", "sample", "registered_ids"))
     gaps = False
     for key in sorted(actual.keys() | claims.keys()):
@@ -126,7 +152,7 @@ def main() -> None:
             status = "missing"
         gaps |= status not in {"reused", "distinct"}
         pairs = sorted(MODELS[key[0]].identity.protocol_ids)
-        output.writerow((revision, *key, status, evidence, actual.get(key, ""), ",".join(map(str, pairs))))
+        output.writerow((revisions[key[0]], *key, status, evidence, actual.get(key, ""), ",".join(map(str, pairs))))
     if args.compare and gaps:
         sys.exit(1)
 
