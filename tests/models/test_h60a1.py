@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
@@ -8,7 +10,8 @@ from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
-from tests.fake_lamp import frame
+from tests.fake_lamp import frame, lamp_for
+from tests.studio_client import apply_custom_effect, saved
 
 MODEL = MODELS["H60A1"].resolve()
 
@@ -60,3 +63,27 @@ def test_h60a1_palette_whole_label_music_and_chase_limit() -> None:
             {"kind": PALETTE_KIND, "family": 10, "variant": 0, "speed": 50, "palette": [[255, 0, 0]] * 9},
             diy_code=37,
         )
+
+
+NEWER_FIRMWARE = replace(
+    lamp_for("H60A1"),
+    model=MODELS["H60A1"].resolve(firmware="1.02.35", hardware="1.04.03", protocol="2/2", advertised=True),
+    firmware=b"1.02.35",
+    hardware=b"1.04.03",
+    advertised={0x8803: bytes((0xEC, 0, 2, 2))},
+)
+
+
+@pytest.mark.parametrize("lamp", [NEWER_FIRMWARE], indirect=True)
+async def test_newer_firmware_runs_a_saved_effect_from_both_actions(hass, setup_entry, lamp, hass_ws_client) -> None:
+    entity = "light.govee_h60a1"
+    lamp.power = True
+    await setup_entry("H60A1")
+    content = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    await saved(await hass_ws_client(hass), "Ambient red", content)
+
+    for effect in ("Ambient red", "off"):
+        await hass.services.async_call("light", "turn_on", {"entity_id": entity, "effect": effect}, blocking=True)
+        assert hass.states.get(entity).attributes["effect"] == effect
+    record = await apply_custom_effect(hass, entity, effect="Ambient red")
+    assert record["phase"] == "confirmed"
