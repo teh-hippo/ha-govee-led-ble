@@ -329,7 +329,7 @@ def _music_settings(model: Resolved) -> dict[str, Any]:
                 else {}
             ),
             "style": mode.supports_calm,
-            "calm_default": False,
+            "calm_default": mode.default_calm,
             **(
                 {"positional_day_and_night": True}
                 if mode.slug == "day_and_night" and model.music.rgbic.positional_day_and_night

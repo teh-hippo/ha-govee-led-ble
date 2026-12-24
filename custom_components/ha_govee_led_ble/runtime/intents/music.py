@@ -118,6 +118,8 @@ def _music(
     body_format = m.music.format_for(slug)
     if calm is not None and body_format != "standard":
         raise ValueError("music styles must use mode parameters")
+    if calm is None and mode.default_calm:
+        calm = True
     if colour is not None and "specified" not in mode.colour_modes:
         raise ValueError(f"music mode {slug} has no fixed colour")
     if palette is not None:

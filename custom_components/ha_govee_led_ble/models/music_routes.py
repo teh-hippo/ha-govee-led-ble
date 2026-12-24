@@ -470,7 +470,11 @@ def camera_music(
         ),
         recipe=Recipe.RGBIC,
         rgbic=RgbicMusicOptions(
-            scaled_piano=True, scaled_day_and_night=True, zero_fountain_pieces=True, include_shiny=False
+            scaled_piano=True,
+            scaled_day_and_night=True,
+            zero_fountain_pieces=True,
+            include_shiny=False,
+            soft_start=True,
         ),
         mode_overrides={"energetic": MusicModeOverride(colour_modes=energetic, default_colour_mode=energetic[0])},
     )

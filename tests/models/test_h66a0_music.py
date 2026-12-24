@@ -7,6 +7,8 @@ import pytest
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import fragment_byte_indexed
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.frames import frame
 
 PRODUCT = MODELS["H66A0"]
 
@@ -80,3 +82,14 @@ def test_fountain_direction_geometry(lights, two, one, speed) -> None:
         assert packets[:-1] == fragment_byte_indexed(
             0x41, b"\x35" + _DEFAULT + bytes((start, 1 if speed == 80 else length, count, speed))
         )
+
+
+@pytest.mark.parametrize(("calm", "style", "speed"), [(None, 1, 20), (True, 1, 20), (False, 0, 80)])
+def test_rhythm_and_bloom_start_soft(calm, style, speed) -> None:
+    model = PRODUCT.resolve()
+    settings = catalogue(model)["music"]["settings"]
+    assert all(settings[mode]["calm_default"] for mode in ("rhythm", "bloom"))
+    rhythm = frames(model, MusicIntent("rhythm", 50, calm=calm, power_on=False))
+    assert rhythm == [frame(0x33, 5, 0x13, 3, 50, style, 0)]
+    bloom = frames(model, MusicIntent("bloom", 50, calm=calm, power_on=False))
+    assert bloom[:-1] == fragment_byte_indexed(0x41, b"\x30" + _DEFAULT + bytes((10, speed)))

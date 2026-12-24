@@ -81,6 +81,7 @@ class MusicMode:
     colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
     default_colour_mode: Literal["auto", "specified"] | None = "auto"
     supports_calm: bool = False
+    default_calm: bool = False
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
     palette_range: tuple[int, int] = (1, MUSIC_PALETTE_MAX)
     colour_targets: Mapping[str, int] = field(default_factory=dict)
@@ -159,6 +160,7 @@ class RgbicMusicOptions:
     positional_day_and_night: bool = False
     zero_fountain_pieces: bool = False
     include_shiny: bool = True
+    soft_start: bool = False
     energetic_companion: bool = False
 
 
@@ -436,12 +438,13 @@ def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -
         modes=tuple(
             replace(
                 mode,
+                default_calm=options.soft_start and mode.supports_calm,
                 parameters=_rgbic_parameter_specs(
                     mode.slug, lights, mode.preset.settings, 50 if options.scaled_day_and_night else _DEFAULT_PERCENT
-                ),
+                )
+                if mode.preset is not None
+                else {},
             )
-            if mode.preset is not None
-            else mode
             for mode in modes
             if options.include_shiny or mode.slug != "shiny"
         ),

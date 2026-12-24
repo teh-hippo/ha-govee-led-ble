@@ -186,6 +186,20 @@ REFERENCE_FRAMES = {
     ],
     # The scale editor fixes red and green at 100. The historical probe injected arbitrary gains (37, 86).
     ("H6072", "low_blue_light.set"): ["33ba01016464140000000000000000000000009d"],
+    # Rhythm and Bloom start soft: style 1, and speed 20 while there is sound.
+    **{
+        ("H66A0", f"{prefix}music.{mode}"): sent
+        for prefix in ("", "geometry.ic1.", "geometry.ic30.", "geometry.ic60.")
+        for mode, sent in {
+            "rhythm": [_SELECT_MUSIC, "3305130363010000000000000000000000000044"],
+            "bloom": [
+                _SELECT_MUSIC,
+                "a3000102413007ff0000ff7f00ffff0000ff0056",
+                "a3ff0000ff00ffff8b00ff0a14000000000000c9",
+                "3305133063000000000000000000000000000076",
+            ],
+        }.items()
+    },
     ("H612A", "music.day_and_night"): _DAY_AND_NIGHT_10_20,
     ("H612A", "music.fountain"): [
         _SELECT_MUSIC,
