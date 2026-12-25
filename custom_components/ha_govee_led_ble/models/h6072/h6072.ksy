@@ -2,6 +2,7 @@ meta:
   id: h6072
   title: Govee H6072 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -1187,3 +1188,11 @@ types:
       template_success:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  colour_write:
+    seq:
+      - id: header
+        contents: [0x33, 0x05, 0x14]
+      - id: body
+        type: colour
+      - id: checksum
+        type: u1

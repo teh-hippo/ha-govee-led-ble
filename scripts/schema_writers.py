@@ -41,7 +41,7 @@ def emit(source: Path, output: Path) -> None:
         )
         return
     bodies = {"": schema} if "seq" in schema else schema.get("types", {})
-    if source.stem not in {"bulb_music", "chromatic_music", "compact_music", "counted_palette_music"}:
+    if source.stem not in {"bulb_music", "counted_palette_music"}:
         if source.parent.name != source.stem:
             return
         # A lamp's own music body is one whose effect list it also owns.

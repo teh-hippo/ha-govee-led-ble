@@ -93,7 +93,7 @@ command, and the user's limit applies to what they ask for.  [One test](../tests
 Blocks also name the numbers, such as `music_mode::rhythm`.  A model picks a writer, and its own `.ksy` then has to accept
 the result, so changing a block cannot quietly change what a lamp is sent.  If a lamp needs different bytes, change its
 `.ksy` and give it a writer that produces them: another shared one, or one in its extension file.
-Beyond the frame and upload wrappers and RGB, a model uses a block's types only when it is the one lamp that has them.
+A layout only one lamp has belongs in that lamp's `.ksy`, filled in by its extension file.
 
 A model's types only read, which keeps the generated code small.  A model that builds messages from its own types says so
 with `-builds-messages: true` under `meta`.

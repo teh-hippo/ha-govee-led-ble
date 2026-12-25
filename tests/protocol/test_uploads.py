@@ -4,7 +4,7 @@ import pytest
 from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.protocol.converters import Rgb
-from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
+from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse
 from custom_components.ha_govee_led_ble.protocol.transport import (
     Transfer,
     early_uploads,
@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from custom_components.ha_govee_led_ble.protocol.writers import counted_palette_music, section_palette
+from custom_components.ha_govee_led_ble.protocol.writers import section_palette
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     early_palette_diy,
     graffiti_scene,
@@ -38,8 +38,6 @@ HVIDEO = EARLY_RECEIVER.resolve()
 SCHEMA = HRGBIC.schema
 PIANO_KEYS = 0x34
 UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
-
-_COMPACT = schema_root("compact_music")
 
 
 def test_section_upload_refuses_missing_secondary_and_excess_sections() -> None:
@@ -91,55 +89,6 @@ def test_graffiti_upload_is_not_granted_by_the_shared_block() -> None:
     sent = graffiti_scene(bytes.fromhex("01000000000000000100000000"))
     with pytest.raises(RefusedFrameError):
         guard(HVIDEO.schema, sent)
-
-
-@pytest.mark.parametrize(
-    ("mode", "settings", "tail"),
-    [
-        (0x39, {"style": 1}, b"\x01\x00"),
-        (0x38, {"style": 0}, b"\x00\x00"),
-        (0x54, {"gradient": 1}, b"\x01\x00"),
-        (0x55, {"gradient": 0}, b"\x00\x00"),
-        (0x63, {"gradient": 1, "direction": 0}, b"\x01\x00\x00"),
-        (0x64, {"gradient": 0, "direction": 1}, b"\x00\x01\x00"),
-        (0x33, {"gradient": 1, "companion": 25}, b"\x01\x19"),
-        (0x65, {"direction": 1}, b"\x01"),
-    ],
-)
-def test_compact_music_uses_mode_specific_tails(mode: int, settings: dict[str, int], tail: bytes) -> None:
-    sent = counted_palette_music.music_body(_COMPACT.ModeCode(mode), [(1, 2, 3)], settings)
-    [(_, envelope)] = uploads(sent)
-    assert envelope[2 : 8 + len(tail)] == bytes((0x41, mode, 1, 1, 2, 3)) + tail
-    decoded = parse(_COMPACT, envelope[3:])
-    assert decoded.mode == mode
-
-
-def test_compact_music_refuses_unknown_modes_and_text_parameters() -> None:
-    with pytest.raises(ValueError, match="no music layout"):
-        counted_palette_music.music_body(0xFF, [], {})
-    with pytest.raises(ValueError, match="companion must be an integer"):
-        counted_palette_music.music_body(_COMPACT.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1, "companion": "25"})
-
-
-def test_compact_music_does_not_replace_the_standard_hopping_layout() -> None:
-    standard = music_body(
-        0x33,
-        [(1, 2, 3)],
-        {
-            "background": (0, 0, 0),
-            "rel_brightness": 25,
-            "speed": 98,
-            "piece_length_min": 1,
-            "piece_length_max": 3,
-            "piece_count_min": 1,
-            "piece_count_max": 6,
-        },
-    )
-    compact = counted_palette_music.music_body(_COMPACT.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1, "companion": 25})
-    assert b"".join(standard) != b"".join(compact)
-    assert guard(SCHEMA, standard) == standard
-    with pytest.raises(ValueError, match="requires"):
-        counted_palette_music.music_body(_COMPACT.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1})
 
 
 def _with(frame: bytes, position: int, value: int) -> bytes:

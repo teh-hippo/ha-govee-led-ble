@@ -44,7 +44,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     WhiteBalanceScale,
     rgbic_music,
 )
-from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     BlankScreen,
@@ -100,7 +99,6 @@ def _video_model(base: Resolved, **settings) -> Resolved:
     )
 
 
-COMPACT = schema_root("compact_music").ModeCode
 MODEL = HRGBIC.resolve(firmware="1.06.00", hardware="1.00.03", protocol="10/1")
 VIDEO_MODEL = lamps.HVIDEO.resolve(
     protocol="2/1", firmware="1.10.04", hardware="3.02.01", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
@@ -293,41 +291,41 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
     assert selector[:5] == bytes.fromhex("3305134863")
 
 
-def test_compact_music_uses_identity_format_and_mode_specific_palette_limits() -> None:
+def test_counted_palette_music_uses_mode_specific_palette_limits() -> None:
     mode = MusicMode(
         "hopping",
-        COMPACT.hopping,
-        MusicPreset(((1, 2, 3), (4, 5, 6)), {"gradient": 0, "companion": 25}),
-        parameters={"gradient": MusicParameterSpec("switch", False)},
+        CountedPaletteMusic.OutdoorMode.hopping,
+        MusicPreset(((1, 2, 3), (4, 5, 6)), {"background": (0, 0, 0), "relative_brightness": 25}),
+        parameters={"relative_brightness": MusicParameterSpec("number", 25, maximum=50)},
         palette_range=(2, 3),
     )
-    model = _music_model(Music(modes=(mode,), body_format="counted_palette"), sku="HZCOMPACT")
+    model = _music_model(Music(modes=(mode,), body_format="counted_palette"), sku="MUSICCOUNTED")
     limits = projection.catalogue(model)["music"]["settings"]["hopping"]["palette"]
     assert (limits["min"], limits["max"]) == (2, 3)
     content = {"kind": "music", "mode": "hopping", "sensitivity": 50, "palette": [[1, 2, 3]], "parameters": {}}
     with pytest.raises(EffectError, match="palette"):
         compile_content(model, content)
     content["palette"] = [[1, 2, 3], [4, 5, 6]]
-    content["parameters"] = {"gradient": True}
+    content["parameters"] = {"relative_brightness": 30}
     compiled = compile_content(model, content)
     assert isinstance(compiled.intent, MusicIntent)
     sent = frames(model, replace(compiled.intent, power_on=False))
-    assert sent[0][4:16] == bytes.fromhex("413302010203040506011900")
-    assert sent[-1][:5] == bytes.fromhex("3305133332")
+    assert sent[0][4:17] == bytes.fromhex("4148020102030405060000001e")
+    assert sent[-1][:5] == bytes.fromhex("3305134832")
     with pytest.raises(ValueError, match="2 to 3"):
         frames(model, MusicIntent("hopping", palette=((1, 2, 3),), power_on=False))
 
 
-def test_compact_music_select_parameter_uses_its_declared_wire_value() -> None:
+def test_music_select_parameter_uses_its_declared_wire_value() -> None:
     mode = MusicMode(
         "directional",
-        COMPACT.rolling,
-        MusicPreset(((1, 2, 3),), {"gradient": 0, "direction": 0}),
+        CountedPaletteMusic.OutdoorMode.jumping,
+        MusicPreset(((1, 2, 3),), {"direction": 0}),
         parameters={"direction": MusicParameterSpec("select", "up", options=("up", "down"), wire_values=(0, 1))},
     )
-    model = _music_model(Music(modes=(mode,), body_format="counted_palette"), sku="HZCOMPACT")
+    model = _music_model(Music(modes=(mode,), body_format="counted_palette"), sku="MUSICCOUNTED")
     sent = frames(model, MusicIntent("directional", parameters=(("direction", "down"),), power_on=False))
-    assert sent[0][4:13] == bytes.fromhex("416301010203000100")
+    assert sent[0][4:11] == bytes.fromhex("414a0101020301")
     with pytest.raises(ValueError, match="wire values"):
         MusicParameterSpec("select", "up", options=("up", "down"), wire_values=(0,))
 
@@ -335,14 +333,20 @@ def test_compact_music_select_parameter_uses_its_declared_wire_value() -> None:
 def test_music_body_format_follows_resolved_identity() -> None:
     compact = Music(
         body_format="counted_palette",
-        modes=(MusicMode("hopping", COMPACT.hopping, MusicPreset(((1, 2, 3),), {"gradient": 0, "companion": 25})),),
+        modes=(
+            MusicMode(
+                "hopping",
+                CountedPaletteMusic.OutdoorMode.hopping,
+                MusicPreset(((1, 2, 3),), {"background": (0, 0, 0), "relative_brightness": 25}),
+            ),
+        ),
     )
     model = _music_product(Music(recipe=Recipe.RGBIC), newer=compact)
     standard = model.resolve(firmware="1.00.00")
-    resolved_compact = replace(model, sku="HZCOMPACT").resolve(firmware="2.00.00")
+    resolved_compact = replace(model, sku="MUSICCOUNTED").resolve(firmware="2.00.00")
     intent = MusicIntent("hopping", sensitivity=50, power_on=False)
     assert frames(standard, intent) != frames(resolved_compact, intent)
-    assert frames(resolved_compact, intent)[0][4:13] == bytes.fromhex("413301010203001900")
+    assert frames(resolved_compact, intent)[0][4:14] == bytes.fromhex("41480101020300000019")
 
 
 @pytest.mark.parametrize("field", ["brightness_algorithm", "unknown_type_high", "unknown_type_low"])

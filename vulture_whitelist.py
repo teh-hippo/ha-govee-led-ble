@@ -119,7 +119,7 @@ _.len_effect  # raster_drawing prefixes the complete graffiti body
 _.unknown_extra  # grouped_effect.ksy writes zero
 _.aurora_speed
 _.effect_speed
-_.opaque_tail  # projector.ksy retains the extension on source edits
+_.opaque_tail  # h6093.ksy retains the extension on source edits
 _.flow_speed  # source_fade.ksy writes the top flow speed
 _.zero  # h8604.ksy sends it between the music style and the fixed-colour flag
 

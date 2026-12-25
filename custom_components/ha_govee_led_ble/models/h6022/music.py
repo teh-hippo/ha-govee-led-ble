@@ -3,13 +3,13 @@
 from ...protocol.frame import schema_root
 from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, Music, MusicMode, MusicParameterSpec, MusicPreset
 
-CompactMusic = schema_root("compact_music")
+_WIRE = schema_root("h6022")
 
-_SOFT = CompactMusic.Style.soft
+_SOFT = _WIRE.Style.soft
 
-_UP = CompactMusic.VerticalDirection.up
+_UP = _WIRE.VerticalDirection.up
 
-_LEFT = CompactMusic.HorizontalDirection.left
+_LEFT = _WIRE.HorizontalDirection.left
 
 _STYLE = {"style": MusicParameterSpec.choice(_SOFT)}
 
@@ -21,7 +21,7 @@ _VERTICAL_GRADIENT = {**_GRADIENT, "direction": MusicParameterSpec.choice(_UP)}
 def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours: int = 1, **settings: int) -> MusicMode:
     return MusicMode(
         slug,
-        CompactMusic.ModeCode[slug],
+        _WIRE.ModeCode[slug],
         MusicPreset(MUSIC_PALETTE, settings),
         colour_modes=(),
         default_colour_mode=None,

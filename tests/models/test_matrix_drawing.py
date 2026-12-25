@@ -44,7 +44,7 @@ def test_canvas_uses_declared_geometry_and_confirmed_slot(model, transport) -> N
 def test_new_curtain_picture_starts_still() -> None:
     intent = compile_content(CURTAIN, catalogue(CURTAIN)["drawing"]["content"], diy_code=37).intent
     assert isinstance(intent, AuthoredUpload)
-    drawing = parse_exact(schema_root("curtain_drawing"), intent.payload)
+    drawing = parse_exact(schema_root("h70b1").CurtainDrawing, intent.payload)
     assert drawing.layers[0].record.speed == 0
 
 
@@ -56,7 +56,7 @@ def test_curtain_animation_uses_single_panel_picture_upload() -> None:
     assert isinstance(intent, AuthoredUpload)
     ((_, envelope),) = uploads(frames(CURTAIN, intent))
     assert envelope[2:9] == bytes.fromhex("53 ffffff 64 01 02")
-    drawing = parse_exact(schema_root("curtain_drawing"), intent.payload)
+    drawing = parse_exact(schema_root("h70b1").CurtainDrawing, intent.payload)
     first, second = drawing.layers
     assert first.len_record == len(first.record.image) + 9
     assert first.record.image[16:26] == bytes.fromhex("00000014 0000001a 0802")

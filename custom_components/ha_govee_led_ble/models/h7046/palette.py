@@ -4,15 +4,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from ...protocol import load_generated_class
 from ...protocol.converters import Rgb
-from ...protocol.frame import parse, rgb_node, serialize
+from ...protocol.frame import parse, rgb_node, schema_root, serialize
 from ..editing import EffectError, integer, rgb
 from ..vocab import BLUE, OwnPaletteFamily
 
-ChromaticPalette = load_generated_class("chromatic_palette", "ChromaticPalette")
-ChromaticScene = load_generated_class("chromatic_scene", "ChromaticScene")
-Effect = ChromaticPalette.Effect
+_WIRE = schema_root("h7046")
+Effect = _WIRE.Effect
 _RGB_SIZE = 3
 _HEAD_SIZE = 3  # effect, speed and colour count
 
@@ -40,7 +38,7 @@ class ChromaticFamily(OwnPaletteFamily):
 
     def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         enabled, width, background = self._settings(content)
-        root = ChromaticPalette()
+        root = _WIRE.ChromaticPaletteBody()
         root.family = Effect(self.effect)
         root.speed = speed
         size = _HEAD_SIZE + _RGB_SIZE * len(palette)
@@ -85,6 +83,6 @@ class ChromaticFamily(OwnPaletteFamily):
 
 def set_speed(data: bytes, speeds: tuple[int, ...]) -> bytes:
     """Set the one speed a catalogue scene has."""
-    root = parse(ChromaticScene, data)
+    root = parse(_WIRE.SceneSpeed, data)
     (root.speed,) = speeds
     return serialize(root, len(data))

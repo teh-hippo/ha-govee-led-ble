@@ -5,9 +5,8 @@ from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from ...protocol import load_generated_class
 from ...protocol.converters import PERCENT_MAX, Rgb
-from ...protocol.frame import child, rgb_node, serialize, serialize_frame
+from ...protocol.frame import child, rgb_node, schema_root, serialize, serialize_frame
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers import standard_queries
 from ...protocol.writers.effect_bodies import Subtype
@@ -19,15 +18,14 @@ from ..status import PartStatus
 if TYPE_CHECKING:
     from ..product import Resolved
 
-Sources = load_generated_class("source_parts", "SourceParts")
-Fade = load_generated_class("source_fade", "SourceFade")
-Light = Sources.Light
-Setting = Sources.Setting
+_WIRE = schema_root("h60b0")
+Light = _WIRE.Light
+Setting = _WIRE.SourceSetting
 
 
 def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask: int = 0) -> bytes:
-    root = Sources()
-    body = root.body = child(Sources.Command, root)
+    root = _WIRE.SourceWrite()
+    body = root.body = child(_WIRE.Command, root)
     body.source, body.operation = source, operation
     if rgb is not None:
         body.rgb = rgb_node(body, rgb)
@@ -42,11 +40,11 @@ def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask
 
 
 def palette(mask: int, value: int, rgb: Rgb | None = None) -> list[bytes]:
-    if not 0 < mask <= Sources.Positions.top | Sources.Positions.side:
+    if not 0 < mask <= _WIRE.Positions.top | _WIRE.Positions.side:
         raise ValueError("invalid source positions")
     operation = Setting.brightness if rgb is None else Setting.colour
-    frames = [_write(Light.top, operation, value, rgb)] if mask & Sources.Positions.top else []
-    if side := mask & Sources.Positions.side:
+    frames = [_write(Light.top, operation, value, rgb)] if mask & _WIRE.Positions.top else []
+    if side := mask & _WIRE.Positions.side:
         frames.append(_write(Light.side, operation, value, rgb, side))
     return frames
 
@@ -60,27 +58,27 @@ def ripple(speed: int) -> bytes:
 
 
 def _palette(parent: Any, speed: int, colours: tuple[Rgb, ...]) -> Any:
-    palette = child(Fade.Palette, parent)
+    palette = child(_WIRE.Palette, parent)
     palette.speed, palette.num_colours = speed, len(colours)
     palette.colours = [rgb_node(palette, colour) for colour in colours]
     return palette
 
 
 def fade(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -> list[bytes]:
-    root = Fade()
+    root = _WIRE.SourceFadeBody()
     root.padding = []
     palette_size = 2 + 3 * len(colours)
     if sections:
         if target not in {"top", "side"}:
             raise ValueError("section fades target the top or side")
         top = target == "top"
-        body = root.body = child(Fade.Sections, root)
-        body.top = child(Fade.Ripple, body)
+        body = root.body = child(_WIRE.Sections, root)
+        body.top = child(_WIRE.Ripple, body)
         body.top.flow_speed, body.top.enabled = 50, int(top)
-        body.side = child(Fade.SideZone, body)
+        body.side = child(_WIRE.SideZone, body)
         body.side.family = 1 if top else 2
         if top:
-            body.top.family = Fade.Ripple.fixed_family
+            body.top.family = _WIRE.Ripple.fixed_family
             body.top.fade = _palette(body.top, speed, colours)
         else:
             body.side.fade = _palette(body.side, speed, colours)
@@ -91,13 +89,13 @@ def fade(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -
     else:
         if target == "side":
             root.layout = 13
-            body = root.body = child(Fade.Advanced, root)
+            body = root.body = child(_WIRE.Advanced, root)
             body.len_side = 1 + palette_size
-            whole = body.side = child(Fade.Whole, body)
+            whole = body.side = child(_WIRE.Whole, body)
             size = 5 + body.len_side
         elif target == "whole":
             root.layout = 1
-            whole = root.body = child(Fade.Whole, root)
+            whole = root.body = child(_WIRE.Whole, root)
             size = 2 + palette_size
         else:
             raise ValueError("legacy fades target the whole lamp or side")

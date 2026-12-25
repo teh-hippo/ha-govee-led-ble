@@ -4,9 +4,8 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from ...protocol import load_generated_class
 from ...protocol.converters import Rgb
-from ...protocol.frame import child, rgb_node, serialize
+from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.native_bodies import OwnBody
 from ..editing import EffectError, integer, rgb
 
@@ -18,7 +17,7 @@ _BYTE = 0xFF
 _PERCENT = 100
 _PALETTE_MAX = 8
 _FIELDS = {"effect", "speed", "palette", "parameter", "flag", "kelvin", "background"}
-Dual = load_generated_class("dual_section", "DualSection")
+_WIRE = schema_root("h1771")
 
 
 @dataclass(frozen=True)
@@ -62,7 +61,7 @@ class DualBody(OwnBody):
 
 
 def _section(parent: Any, section: Section | None, *, first: bool) -> Any:
-    node = child(Dual.Section, parent, first)
+    node = child(_WIRE.Section, parent, first)
     node.tail = b""
     node.enabled = int(section is not None)
     if section is None:
@@ -91,8 +90,8 @@ def _encode(content: DualBody) -> bytes:
     first, second = content.first, content.second
     if content.basic and second is not None:
         first = basic_first(second)
-    root = Dual()
-    body = root.body = child(Dual.Sections, root)
+    root = _WIRE.DualSectionBody()
+    body = root.body = child(_WIRE.Sections, root)
     body.tail = b""
     body.first = _section(body, first, first=True)
     body.second = _section(body, second, first=False)

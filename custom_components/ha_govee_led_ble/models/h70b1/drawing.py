@@ -6,21 +6,21 @@ from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
 from ..drawing import Canvas, Drawing
 
-_Curtain = schema_root("curtain_drawing")
+_WIRE = schema_root("h70b1")
 _WORD = 2
 _HEADER = RGB_SIZE + 3  # background, brightness, mode, count
 _RECORD = 1 + _WORD + 4 + _WORD  # kind, image length, controls, duration
 
 
 def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
-    root = _Curtain()
+    root = _WIRE.CurtainDrawing()
     root.background = rgb_node(root, background)
     root.background_brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
     root.layers = []
     size = _HEADER
     for ordinal, layer in enumerate(layers, 1):
-        node = child(_Curtain.Layer, root)
-        record = node.record = child(_Curtain.Painting, node)
+        node = child(_WIRE.PictureLayer, root)
+        record = node.record = child(_WIRE.Painting, node)
         record.image = png(layer, canvas.width)
         record.len_image = len(record.image)
         record.action, record.speed, record.brightness = layer.action, layer.speed, 100
