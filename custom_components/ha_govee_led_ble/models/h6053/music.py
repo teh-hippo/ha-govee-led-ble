@@ -1,13 +1,15 @@
 """Music for the pair of bars."""
 
-from ...protocol.writers import paired_colour
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.writers import paired_music
+from ...protocol.writers.standard_commands import Cmd
 from ..vocab import (
     BLUE,
     GREEN,
     MUSIC_PALETTE,
     RED,
     BarMask,
-    EarlyBarCode,
     Music,
     MusicCode,
     MusicMode,
@@ -15,7 +17,9 @@ from ..vocab import (
     MusicPreset,
 )
 
-early_selector = paired_colour.legacy_music
+_WIRE = schema_root("h6053")
+_EARLY = _WIRE.EarlyMode
+_EARLY_SELECTOR = Cmd.MultiSub.early_music
 
 _TARGETS = {target.name: target for target in BarMask}
 
@@ -26,12 +30,7 @@ _BASE_MODES = (
     MusicMode("spray", MusicCode.spray, colour_targets=_TARGETS),
 )
 
-_EARLY_CODES = {
-    "energetic": MusicModeOverride(code=EarlyBarCode.energetic),
-    "rhythm": MusicModeOverride(code=EarlyBarCode.rhythm),
-    "impact": MusicModeOverride(code=EarlyBarCode.impact),
-    "spray": MusicModeOverride(code=EarlyBarCode.spray),
-}
+_EARLY_CODES = {mode.name: MusicModeOverride(code=mode) for mode in _EARLY}
 
 _EXTENDED_MODES = (
     *_BASE_MODES,
@@ -44,3 +43,12 @@ _EXTENDED_MODES = (
 
 def music(*, extended: bool, early: bool) -> Music:
     return Music(modes=_EXTENDED_MODES if extended else _BASE_MODES, mode_overrides=_EARLY_CODES if early else {})
+
+
+def early_selector(
+    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, mask: int = BarMask.both
+) -> bytes:
+    root = _WIRE.EarlyMusicFrame()
+    root.body = child(_WIRE.MusicWrite, root, _EARLY_SELECTOR)
+    paired_music.fill(root.body, mode_id, sensitivity, calm, colour, mask)
+    return serialize_frame(root)

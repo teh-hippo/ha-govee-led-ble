@@ -30,7 +30,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol.converters import PAIR_SIZE, PERCENT_MAX, temperature_tint
+from ..protocol.converters import PERCENT_MAX, temperature_tint
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -544,8 +544,8 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
         fields.update(_whole_colour(model, mode, body))
         if reported == ("static", None) and getattr(mode, "name", None) == "big_endian_static":
             fields["colour", 1] = None
-    if model.status.mode_pair_colour:
-        fields.update(_pair_colour(model, data))
+    if model.status.pair_kelvin:
+        fields.update(_pair_colour(data))
     if model.status.kelvin_bars:
         fields.update(_bar_kelvin(model, data))
     detail = _music_observation(
@@ -620,8 +620,8 @@ def _whole_colour(model: Resolved, mode: Any, body: Any) -> dict[FieldKey, objec
     return {} if (rgb := getattr(body, "rgb", None)) is None else {("colour", 1): _rgb(rgb)}
 
 
-def _pair_colour(model: Resolved, data: Any) -> dict[FieldKey, object]:
-    if getattr(data.mode, "name", None) not in ("whole_static", "static") or model.segments != PAIR_SIZE:
+def _pair_colour(data: Any) -> dict[FieldKey, object]:
+    if getattr(data.mode, "name", None) not in ("whole_static", "static"):
         return {}
     sources = data.mode_body.legacy.sources
     fields: dict[FieldKey, object] = {}

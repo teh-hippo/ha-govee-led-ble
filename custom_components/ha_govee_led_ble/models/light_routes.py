@@ -9,14 +9,11 @@ from ..protocol.converters import (
     RGB_WHITE,
     Rgb,
     brightness_percent,
-    segment_mask_lsb,
-    segment_mask_pair,
 )
 from ..protocol.writers import (
     early_commands,
     early_whole_colour,
     masked_colour,
-    paired_colour,
     parts,
     standard_commands,
     whole_colour,
@@ -33,7 +30,6 @@ _COLOURS: dict[str, Callable[[Rgb, int, Rgb, int], bytes]] = {
     "masked_rgb": masked_colour.static_colour,
     "repeat_tint": whole_colour.companion_static_colour,
     "whole_colour": whole_colour.static_colour,
-    "paired_rgb": paired_colour.static_colour,
 }
 
 
@@ -74,7 +70,6 @@ def bind_commands(model: Resolved) -> StandardCommands:
         kelvin=model.kelvin,
         brightness=register.to_wire if register else brightness_percent,
         writers=writers,
-        mask=segment_mask_pair if rgb == "paired_rgb" else segment_mask_lsb,
         boolean_power_on=bool(model.power_return.get("switch")),
         kelvin_direct_rgb=white.direct_rgb if white and white.direct_rgb else RGB_WHITE,
         swatch_kelvin=swatches.kelvin_of if swatches else None,

@@ -11,7 +11,6 @@ RGB_WHITE: Rgb = (255, 255, 255)
 
 PERCENT_MAX = 100
 KELVIN_STEP = 100
-PAIR_SIZE = 2
 BarMask = load_generated_class("shared_values", "SharedValues").BarMask
 _KELVIN_GRID_START = 1000
 
@@ -139,12 +138,6 @@ class KelvinRange:
             kelvin = _PALETTE_KELVIN.get(companion)
         return kelvin if kelvin is not None and self.low <= kelvin <= self.high else None
 
-    def paired_kelvin(self, rgb: Rgb) -> int | None:
-        """Paired bars use the lower endpoint for a recognised white outside the bar range."""
-        if rgb not in _RGB_KELVIN and rgb not in _PALETTE_KELVIN:
-            return None
-        return self.kelvin_of(rgb) or self.low
-
 
 WHITE_SWATCHES = KelvinRange(2700, 6500, palette_aliases=True)
 
@@ -159,11 +152,3 @@ def segment_mask_lsb(segments: Iterable[int], count: int) -> int:
     if not mask:
         raise ValueError("no segments selected")
     return mask
-
-
-def segment_mask_pair(segments: Iterable[int], count: int) -> int:
-    """Map logical sections to the pair's non-adjacent mask bits."""
-    if count != PAIR_SIZE:
-        raise ValueError("paired addressing requires exactly two sections")
-    mask = segment_mask_lsb(segments, count)
-    return int((BarMask.left_bar, BarMask.right_bar, BarMask.both)[mask - 1])

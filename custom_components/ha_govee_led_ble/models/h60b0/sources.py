@@ -5,7 +5,7 @@ from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.converters import PERCENT_MAX, Rgb
+from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import child, rgb_node, schema_root, serialize, serialize_frame
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers import standard_queries
@@ -116,13 +116,13 @@ def _white_source(m: Resolved, request: Any) -> list[bytes]:
 
 def _section_colours(m: Resolved, request: Any) -> list[bytes]:
     return [
-        frame for positions, rgb in request.groups for frame in palette(m.commands.mask(positions, m.segments), 0, rgb)
+        frame for positions, rgb in request.groups for frame in palette(segment_mask_lsb(positions, m.segments), 0, rgb)
     ]
 
 
 def _section_white(m: Resolved, request: Any) -> list[bytes]:
     value, preview = m.commands.kelvin(request.kelvin)
-    return palette(m.commands.mask(request.segments, m.segments), value, preview)
+    return palette(segment_mask_lsb(request.segments, m.segments), value, preview)
 
 
 def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
@@ -150,7 +150,9 @@ OWN_PROTOCOL = OwnProtocol(
         "WhiteSource": _white_source,
         "SegmentColour": _section_colours,
         "SegmentColourTemp": _section_white,
-        "SegmentBrightness": lambda m, request: palette(m.commands.mask(request.segments, m.segments), request.percent),
+        "SegmentBrightness": lambda m, request: palette(
+            segment_mask_lsb(request.segments, m.segments), request.percent
+        ),
     },
     replies={
         "source_parts": lambda m, reply: _appearance(m, reply.appearance),

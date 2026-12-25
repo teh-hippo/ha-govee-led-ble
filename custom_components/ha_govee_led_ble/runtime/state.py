@@ -17,7 +17,6 @@ from .status import (
 )
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
-_PAIRED_RGB = KelvinRange(2000, 9000, palette_aliases=True)
 _USE_OBSERVED = object()
 
 
@@ -252,9 +251,9 @@ class DeviceState:
             colour
             and isinstance(requested, tuple)
             and isinstance(observed, int)
-            and self._model().status.mode_pair_colour
+            and (written := self._model().status.pair_kelvin)
         ):
-            return _PAIRED_RGB.paired_kelvin(requested) == observed
+            return written(requested) == observed
         return requested == observed
 
     def invalidate_mode(self) -> None:

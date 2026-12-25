@@ -148,12 +148,12 @@ against its schema, including reports the lamp sends without a request.
   `PLAIN_MUSIC` uses selector `01`, with RGB only for Spectrum and Rolling and no fixed-colour flag.
   `MASKED_MUSIC` uses selector `11`, with a style byte only for mode `17`, then a fixed-colour flag and optional RGB.
   Neither writer establishes a corresponding receive selector; follow the [reply evidence](evidence.md#writes-and-replies).
-- **Paired static colour:** `mode_pair_colour` names a two-section identity whose mode reply carries one RGB and
-  Kelvin record per section. Use `paired_colour::ambiguous_reply` when the same selector has a different layout on
-  another identity. It preserves both interpretations; the resolved identity chooses one. Its segment writes use
-  `segment_mask_pair` and the paired-colour writer. Confirm each declared segment RGB and segment colour temperature
-  capability through `Read.COLOUR_MODE`, even when segment pages are not read. Paired mode colours and per-bar Kelvin
-  currently require standalone mode replies, not bulk reads.
+- **Paired static colour:** `read.paired_colour` names a two-section identity whose mode reply carries one RGB and
+  Kelvin record per section, and takes the lamp's rule for the whites it stores as a temperature. Give the reply an
+  `ambiguous_reply` when the same selector has a different layout on another identity. It preserves both
+  interpretations; the resolved identity chooses one. The lamp supplies its own colour writer. Confirm each declared
+  segment RGB and segment colour temperature capability through `Read.COLOUR_MODE`, even when segment pages are not
+  read. Paired mode colours and per-bar Kelvin currently require standalone mode replies, not bulk reads.
 - **Whole-light colour replies:** when tags `02` and `0d` can both carry either colour layout, map both to
   a sized `whole_colour::ambiguous_reply` as `whole_static` and select `status.mode_colour_layout` by identity.
   This requires standalone `Read.COLOUR_MODE` and `mode_colour`. `FLAGGED` looks up the companion RGB only when
