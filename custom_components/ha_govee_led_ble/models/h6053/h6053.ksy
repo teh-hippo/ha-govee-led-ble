@@ -13,6 +13,8 @@ meta:
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/early_upload
     - ../../protocol/blocks/effect_bodies
+    - ../../protocol/blocks/dreamview_module
+    - ../../protocol/blocks/lamp_reports
 doc: A pair of Flow light bars for ambient lighting around a screen.
 types:
   write:
@@ -67,6 +69,7 @@ types:
             - command_op::multi
             - command_op::combined_enable
             - command_op::swap
+            - command_op::dreamview_module
       - id: body
         size: 17
         type:
@@ -77,6 +80,7 @@ types:
             'command_op::multi': multi
             'command_op::combined_enable': combined
             'command_op::swap': empty
+            'command_op::dreamview_module': music_group_command
   multi:
     seq:
       - id: sub
@@ -101,6 +105,109 @@ types:
             'standard_commands::multi_sub::whole_static': colour_write
             'standard_commands::multi_sub::music': music_write(sub.to_i)
             'standard_commands::multi_sub::static': static_cmd
+  music_group_command:
+    seq:
+      - id: setting
+        type: u1
+        enum: dreamview_module::selector
+        valid:
+          any-of:
+            - dreamview_module::selector::switch
+            - dreamview_module::selector::brightness
+            - dreamview_module::selector::same_brightness
+            - dreamview_module::selector::members
+      - id: body
+        size-eos: true
+        type:
+          switch-on: setting
+          cases:
+            'dreamview_module::selector::brightness': music_group_level
+            'dreamview_module::selector::members': music_group_connection
+            _: music_group_flag
+  music_group_query:
+    seq:
+      - id: setting
+        type: u1
+        enum: dreamview_module::selector
+        valid:
+          any-of:
+            - dreamview_module::selector::switch
+            - dreamview_module::selector::brightness
+            - dreamview_module::selector::same_brightness
+            - dreamview_module::selector::members
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  music_group_reply:
+    seq:
+      - id: setting
+        type: u1
+        enum: dreamview_module::selector
+        valid:
+          any-of:
+            - dreamview_module::selector::switch
+            - dreamview_module::selector::brightness
+            - dreamview_module::selector::same_brightness
+            - dreamview_module::selector::members
+      - id: body
+        size-eos: true
+        type:
+          switch-on: setting
+          cases:
+            'dreamview_module::selector::brightness': music_group_levels
+            'dreamview_module::selector::members': music_group_connections
+            _: music_group_flag
+  music_group_report:
+    doc: The group was switched on or off elsewhere.
+    seq:
+      - id: kind
+        type: u1
+        enum: lamp_reports::dreamview_kind
+      - id: is_on
+        type: u1
+        if: kind == lamp_reports::dreamview_kind::switch
+      - id: unknown_tail
+        size-eos: true
+  music_group_flag:
+    seq:
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  music_group_level:
+    doc: Sets one position's brightness; position 0 is the lamp itself, or the whole group with one brightness.
+    seq:
+      - id: level
+        type: u1
+      - id: position
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  music_group_connection:
+    doc: Connects or disconnects one member, numbered from 0 in group order.
+    seq:
+      - id: member
+        type: u1
+      - id: connected
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  music_group_levels:
+    doc: Brightness by position; position 0 is the lamp itself, then each member in group order.
+    seq:
+      - id: level
+        type: u1
+        repeat: eos
+  music_group_connections:
+    doc: One byte per member slot, in group order; zero means not connected.
+    seq:
+      - id: connected
+        type: u1
+        repeat: expr
+        repeat-expr: 10
+      - id: unknown_tail
+        size-eos: true
   status_query:
     seq:
       - id: domain
@@ -115,6 +222,7 @@ types:
             - standard_queries::domain::hardware
             - standard_queries::domain::parts
             - standard_queries::domain::segments
+            - standard_queries::domain::dreamview_module
       - id: body
         size: 17
         type:
@@ -127,6 +235,7 @@ types:
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::parts': zero_body
             'standard_queries::domain::segments': segment_query_body(3)
+            'standard_queries::domain::dreamview_module': music_group_query
   status_reply:
     params:
       - id: segment_count
@@ -146,6 +255,7 @@ types:
             - standard_status::domain::hardware
             - standard_status::domain::parts
             - standard_status::domain::segments
+            - standard_status::domain::dreamview_module
       - id: body
         size: 17
         type:
@@ -158,6 +268,7 @@ types:
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::parts': parts_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
+            'standard_status::domain::dreamview_module': music_group_reply
   colour_mode:
     seq:
       - id: mode
@@ -180,7 +291,7 @@ types:
         type: u1
         enum: report_kind
         valid:
-          any-of: [report_kind::brightness, report_kind::diagnostic]
+          any-of: [report_kind::brightness, report_kind::diagnostic, report_kind::dreamview]
       - id: body
         size-eos: true
         type:
@@ -188,6 +299,7 @@ types:
           cases:
             'report_kind::brightness': lamp_reports_brightness_reply
             'report_kind::diagnostic': diagnostic
+            'report_kind::dreamview': music_group_report
   diagnostic:
     seq:
       - id: unknown_status
@@ -945,6 +1057,10 @@ types:
       - id: unknown_upload_prefix
         type: u1
         if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+      - id: module_setting
+        doc: A module command (DreamView's 0x60) echoes its setting before the status, as the reference matches it.
+        type: u1
+        if: protocol == framing::prefix::command.to_i and opcode == standard_commands::command_op::dreamview_module.to_i
       - id: status
         type: u1
       - id: unknown_tail
@@ -965,9 +1081,11 @@ enums:
   report_kind:
     0x20: brightness
     0x40: diagnostic
+    0x60: dreamview
   command_op:
     0x01: power
     0x04: brightness
     0x05: multi
     0x33: combined_enable
     0x34: swap
+    0x60: dreamview_module

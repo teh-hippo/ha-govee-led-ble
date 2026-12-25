@@ -19,7 +19,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call
-from tests.fake_lamp import bulk_frames, lamp_for
+from tests.fake_lamp import MUSIC_GROUP_READS, bulk_frames, lamp_for
 
 
 def _model(revision: int) -> Resolved:
@@ -301,7 +301,7 @@ async def test_source_entities_confirm_separately(hass, setup_entry, lamp) -> No
     snapshot = device.static_snapshot()
     assert snapshot is not None
     combined = _frame("ac 03 04 41 a5 42 2c")
-    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined]
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined, *MUSIC_GROUP_READS]
     lamp.written.clear()
     top = await call(hass, "light.govee_h60b0_top", brightness=153)
     assert not top.attributes.get("assumed_state")
@@ -325,7 +325,11 @@ async def test_combined_connection_retries_missing_identity(setup_entry, lamp) -
     lamp.bulk_omissions[7] = 1
     entry = await setup_entry("H60B0")
     combined = _frame("ac 03 04 41 a5 42 2c")
-    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined, combined]
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [
+        combined,
+        combined,
+        *MUSIC_GROUP_READS,
+    ]
     device = entry.runtime_data.device
     assert device.identity.firmware == lamp.speaks.firmware.decode()
     assert device.identity.hardware == lamp.speaks.hardware.decode()

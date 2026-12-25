@@ -123,6 +123,9 @@ with the same identity.  Reloading the integration clears those settings.
 
 H66A0, H8604 and H607C can now set each DreamView member's brightness and connection, for up to ten members.
 
+H1771, H1AB2, H6020, H6053, H6072, H6076, H60B0, H60B2, H61E5, H61F5, H705F and H70C2 can now control an existing
+music DreamView group: switch it, set each member's brightness and connection, or use one brightness for them all.
+
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
 

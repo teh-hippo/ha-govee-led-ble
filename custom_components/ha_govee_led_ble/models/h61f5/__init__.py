@@ -27,6 +27,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         unit.menu.rgbic_with_splash(companion=unit.menu.sensitivity_only), via.scaled_music, sensitivity=(0, 99)
     )
+    yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.device_presets(
         limit=6,
         inventory=presets.inventory,

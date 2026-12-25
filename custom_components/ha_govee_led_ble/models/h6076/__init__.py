@@ -32,6 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.rhythm_flag,
         sensitivity=(0, 99),
     )
+    yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(profile="floor", combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
 

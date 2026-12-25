@@ -24,6 +24,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.protocol == "1/3":
         yield spec.settings(via.touch_key)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.drawing(21, 11, layers=10), via.upload_then_start("a4", encoding="raster"))
     yield spec.design(unit.menu.spatial, via.upload_then_start("a3", encoding="matrix_motion"))
 

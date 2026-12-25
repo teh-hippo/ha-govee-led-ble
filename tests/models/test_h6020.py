@@ -13,7 +13,7 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, bulk_frames
+from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, bulk_frames
 
 MODEL = MODELS["H6020"]
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
@@ -62,7 +62,11 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
     device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
     device.link.hold = True
     await device.refresh()
-    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [_frame(_GROUP), _frame("aa a3")]
+    assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [
+        _frame(_GROUP),
+        _frame("aa a3"),
+        *MUSIC_GROUP_READS,
+    ]
     assert device.identity.firmware == lamp.speaks.firmware.decode()
     assert device.identity.hardware == lamp.speaks.hardware.decode()
     assert device.state.value("power") is True
