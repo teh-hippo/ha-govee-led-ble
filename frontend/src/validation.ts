@@ -286,6 +286,7 @@ function decodeMusicSettings(value: unknown, name: string): void {
     array(settings.palette_targets, `${name}.palette_targets`).forEach(target => string(target, "palette target"));
   }
   if (settings.colour_default !== undefined) rgb(settings.colour_default, `${name}.colour_default`);
+  if (settings.colour_fixed !== undefined) boolean(settings.colour_fixed, `${name}.colour_fixed`);
   if (settings.colour_targets !== undefined) decodeModeOptions(settings.colour_targets, `${name}.colour_targets`);
   if (settings.palette !== undefined) {
     const palette = record(settings.palette, `${name}.palette`);

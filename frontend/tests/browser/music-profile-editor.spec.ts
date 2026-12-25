@@ -15,6 +15,12 @@ test("music target selects one light and resets for automatic colour", async ({ 
   await expect(target).toHaveValue("");
 });
 
+test("music without an automatic colour offers only the fixed one", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html?fixed-only");
+  await expect(page.locator('govee-single-colour-field[label="Fixed colour"]')).toBeVisible();
+  await expect(page.getByLabel("Colour mode")).toHaveCount(0);
+});
+
 test("music that starts in a fixed colour can switch to automatic and back", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/music-profile-editor.html?fixed-start");
   const mode = page.getByLabel("Colour mode");

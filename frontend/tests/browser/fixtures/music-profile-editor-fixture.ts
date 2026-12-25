@@ -69,6 +69,11 @@ if (query.has("fixed-start")) {
   delete catalogue.music!.settings.separation.parameters.background;
   editor.content = { ...editor.content, colour: [255, 0, 0] };
 }
+if (query.has("fixed-only")) {
+  catalogue.music!.settings.separation.colour = true;
+  catalogue.music!.settings.separation.colour_fixed = true;
+  catalogue.music!.settings.separation.colour_default = [255, 0, 0];
+}
 if (query.has("targets")) {
   catalogue.music!.settings.separation.colour = true;
   catalogue.music!.settings.separation.colour_targets = [

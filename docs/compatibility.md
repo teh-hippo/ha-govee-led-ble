@@ -123,6 +123,9 @@ with the same identity.  Reloading the integration clears those settings.
 
 H66A0, H8604 and H607C can now set each DreamView member's brightness and connection, for up to ten members.
 
+On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
+Those controllers only take a fixed colour, and **Automatic** played red.
+
 On H6097 and H6099, choosing **Game** or **Movie** for DreamView now selects that option rather than the other one.
 Swap the choice in any automation that worked around it.
 
