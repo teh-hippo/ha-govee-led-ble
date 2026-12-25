@@ -54,7 +54,8 @@ If the protocol ID is unknown, trace the routes the model can actually select.
 Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
 
 For a confirmed fault, check the other IDs, firmware ranges and models that make the same choice.
-Prefer model data and schemas.  Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
+Prefer model data and schemas.  If fixing one lamp means editing shared code, stop and check who owns that detail.
+Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
 Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
 
 Describe the user impact and affected identities.  Distinguish confirmed defects from gaps in evidence.

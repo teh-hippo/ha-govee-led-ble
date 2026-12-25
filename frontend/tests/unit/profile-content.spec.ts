@@ -1,33 +1,8 @@
 import { expect, test } from "vitest";
 
-import { cloneMusicProfileContent, cloneVideoProfileContent, positionalMusicControls, updateVideoSetting, videoSettingIncluded } from "../../src/profile-model";
+import { cloneMusicProfileContent, cloneVideoProfileContent, updateVideoSetting, videoSettingIncluded } from "../../src/profile-model";
 import { decodeEffectContent, decodeModelEffectCatalogue } from "../../src/validation";
-import type { MusicProfileContent, MusicSettings, VideoSettingDescriptor, VideoProfileContent } from "../../src/types";
-
-test("positional controls edit only the effective fields of a saved music profile", () => {
-  const settings: MusicSettings = {
-    available: true, colour: false, style: false, calm_default: false, evidence: null, palette_size: 0,
-    parameters: {
-      segment_count: { kind: "number", default: 7, min: 1, max: 10, options: [] },
-      speed: { kind: "number", default: 20, min: 1, max: 50, options: [] },
-      gradient: { kind: "switch", default: false, min: 0, max: 0, options: [] },
-    },
-  };
-  const parameters: MusicProfileContent["parameters"] = { segment_count: 3, speed: 50, gradient: true };
-  const controls = (values = parameters) => positionalMusicControls(settings, values, (key, value) => { values[key] = value; });
-  expect(controls()).toBeUndefined();
-  settings.positional_day_and_night = true;
-  expect(controls({})).toMatchObject({ speed: 7, min: 1, max: 10, fade: false });
-  expect(controls()).toMatchObject({ speed: 3, fade: false });
-  controls()!.setSpeed(10);
-  expect(parameters).toEqual({ segment_count: 10, speed: 50, gradient: true });
-  controls()!.setFade(true);
-  expect(parameters.speed).toBe(1);
-  expect(controls()!.fade).toBe(true);
-  controls()!.setFade(false);
-  expect(parameters).toEqual({ segment_count: 10, speed: 20, gradient: true });
-  expect(controls({ speed: 2 })!.fade).toBe(false);
-});
+import type { MusicProfileContent, VideoSettingDescriptor, VideoProfileContent } from "../../src/types";
 
 test("music profiles normalise omitted optional fields when decoding and cloning", () => {
   const raw = {

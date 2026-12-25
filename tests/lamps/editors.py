@@ -63,7 +63,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.layout(lights=15)
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
     yield spec.music(
-        unit.menu.rgbic(positional=True, energetic_companion=True, companion_sensitivity_only=True),
+        unit.menu.rgbic(count_sets_speed=True, energetic_companion=True, companion_sensitivity_only=True),
         via.music,
         sensitivity=(0, 99),
     )

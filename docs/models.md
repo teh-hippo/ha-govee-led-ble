@@ -22,6 +22,7 @@ is a new encoding; offering a distinct authoring operation the drawing model can
 | New decoder for an existing observation, including the same count in a combined reply | Proceed |
 | New preset or protocol variant using existing concepts | Proceed |
 | Refactoring, including fields that only represent an existing decision differently | Proceed |
+| Moving a model's lists, defaults or presets into shared code | Ask first |
 | Fixing a confirmed defect within the existing contract | Proceed |
 | A new decision about what to allow, confirm or restore | Ask first |
 | New control, register, intent or effect kind | Ask first |
@@ -32,6 +33,9 @@ Ask about the change in behaviour, not the name or number of fields.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
 
 ## Refactoring and behavioural fixes
+
+A model's lists, defaults, presets and one-off abilities stay in its folder, even where two models match today.
+A change to one model should touch only that folder.
 
 Migrate related declarations and callers together.  A refactor preserves observable behaviour;
 it does not prove the old behaviour was correct.
@@ -55,6 +59,7 @@ A model's own files are declarative, apart from an [extension file](architecture
 |---|---|
 | `models/<sku>/__init__.py` | `identity`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
 | `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
+| `models/<sku>/music.py`, `effects.py`, `video.py` | The choices it offers where they are not the standard set, passed directly to its declaration. |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |

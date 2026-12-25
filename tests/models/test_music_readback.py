@@ -255,13 +255,15 @@ def test_h7025_music_reports_sensitivity_without_palette(code, raw, expected) ->
     assert not reply.inline_music.complete
 
 
-@pytest.mark.parametrize(("sku", "maximum", "default"), [("H6097", 12, 12), ("H6099", 10, 7), ("H612A", 10, 10)])
-def test_day_and_night_studio_controls(sku: str, maximum: int, default: int) -> None:
+@pytest.mark.parametrize(
+    ("sku", "control", "maximum", "default"),
+    [("H6097", "speed", 12, 12), ("H6099", "speed", 10, 7), ("H612A", "segment_count", 10, 10)],
+)
+def test_day_and_night_studio_controls(sku: str, control: str, maximum: int, default: int) -> None:
     settings = catalogue(MODELS[sku].resolve(protocol="1/1"))["music"]["settings"]
-    positional = {name for name, mode in settings.items() if mode.get("positional_day_and_night")}
-    assert positional == (set() if sku == "H612A" else {"day_and_night"})
     parameters = settings["day_and_night"]["parameters"]
-    speed = parameters["segment_count"]
+    assert ("segment_count" in parameters) is (control == "segment_count")
+    speed = parameters[control]
     assert (speed["min"], speed["max"], speed["default"]) == (1, maximum, default)
     assert parameters["gradient"]["default"] is False
 

@@ -276,9 +276,6 @@ function decodeMusicCatalogue(value: unknown, name: string): NonNullable<DeviceC
 
 function decodeMusicSettings(value: unknown, name: string): void {
   const settings = record(value, name);
-  if (settings.positional_day_and_night !== undefined) {
-    boolean(settings.positional_day_and_night, `${name}.positional_day_and_night`);
-  }
   for (const key of ["available", "style", "calm_default", "colour"]) boolean(settings[key], `${name}.${key}`);
   nullableString(settings.evidence, `${name}.evidence`);
   number(settings.palette_size, `${name}.palette_size`);

@@ -20,7 +20,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.rgbic(positional=True, energetic_companion=True), via.scaled_music, sensitivity=(0, 99))
+    yield spec.music(
+        unit.menu.rgbic(count_sets_speed=True, energetic_companion=True), via.scaled_music, sensitivity=(0, 99)
+    )
     yield spec.video(
         ("movie", "game"),
         via.normalised_capture,

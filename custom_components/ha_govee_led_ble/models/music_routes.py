@@ -67,7 +67,7 @@ def _rgbic(spec: Specification, options: Mapping[str, object]) -> Music:
         rgbic=RgbicMusicOptions(
             scaled_piano=scaled,
             scaled_day_and_night=scaled,
-            positional_day_and_night=bool(options.get("positional")),
+            count_sets_speed=bool(options.get("count_sets_speed")),
             zero_fountain_pieces=spec.start.options.get("fountain_pieces") == 0,
             energetic_companion=bool(options.get("energetic_companion")),
         ),

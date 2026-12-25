@@ -136,15 +136,6 @@ def _music(
         check_music_palette(mode, palette)
     checked = check_music_parameters(slug, mode.parameters, parameters)
     preset = mode.preset
-    if slug == "day_and_night" and m.music.rgbic.positional_day_and_night:
-        # The first two editor positions feed speed and fade; neither piece count nor the fade picker is written.
-        speed = mode.parameters["speed"]
-        pieces = checked.get("segment_count", mode.parameters["segment_count"].default)
-        assert isinstance(pieces, int)
-        checked = {
-            "speed": min(speed.maximum, max(speed.minimum, pieces)),
-            "gradient": checked.get("speed", speed.default) == 1,
-        }
     changed_parameters = {
         name: value
         for name, value in checked.items()
