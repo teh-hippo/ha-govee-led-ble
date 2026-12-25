@@ -406,6 +406,12 @@ def test_bar_part_flags_follow_the_reference(sku: str, firmware: str) -> None:
         assert parsed.body.body.wire_mask == wire_mask
 
 
+@pytest.mark.parametrize("sku", ["H6046", "H6053"])
+def test_bars_take_power_only_from_their_own_reply(sku: str) -> None:
+    model = registry.MODELS[sku].resolve(protocol="1/1", firmware="1.00.12", hardware="1.00.00")
+    assert status.decode(model, frame(0xEE, 0x30, 1, 1)) is None
+
+
 @pytest.mark.parametrize(
     ("firmware", "reply", "selector"), [("1.00.11", Read.COLOUR_MODE, 0x0D), ("1.00.12", Read.SEGMENTS, 0x15)]
 )
