@@ -19,8 +19,8 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 - **Identity reads:** `IdentityPolicy.reads` defaults to `VERSION_READS` (firmware, then hardware).
   Append only the extra identity reads this lamp needs, such as a Wi-Fi version or `Read.PHYSICAL_IC_COUNT`.
-  Declare `Read.PROTOCOL_ID` when a query supplies the ID.  With `prefer_advertised_protocol_id`, a known advertised
-  pair takes precedence and skips the query.  Use `unit.advertised` where a query-only match does not qualify.
+  Declare `Read.PROTOCOL_ID` when a query supplies the ID.  A lamp that departs from the common rules
+  passes its own `IdentityPolicy` class, as H6195 does to skip the query when it advertises a pair.  Use `unit.advertised` where a query-only match does not qualify.
   Reads used only for network setup or update checks do not belong in the BLE control path.
   Use `optional=True` only where the reference goes on without a reply, as for
   Wi-Fi versions, or where an owner's lamp is known not to answer. A required identity read whose opcode must answer but whose value can be empty declares a finite,

@@ -1,12 +1,13 @@
 """How a model recognises a lamp and selects the protocol ID used by its rules."""
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import ClassVar
 
 from ..protocol.advertisement import ProtocolId
 from .status import VERSION_READS, ConnectRead, Read
-from .versions import parse
 
 _BRANDED_NAME = re.compile(r"(?:ihoment|Govee|Minger|GBK)_(H[0-9A-Z]+)_[^_]+")
 _GVH_SUFFIX = re.compile(r"[0-9A-Z]+", re.IGNORECASE | re.ASCII)
@@ -47,14 +48,11 @@ def product_identity(
     names_by_protocol: dict[str, tuple[str, ...]] | None = None,
     original_names: tuple[str, ...] = (),
     listed_only: bool = False,
-    prefer_advertised: bool = False,
     original_below: str | None = None,
-    unlisted_is_original: bool = False,
-    configured_fallback: tuple[str, str, str] | None = None,
-    synthetic_hardware_before: str | None = None,
-    retry_unknown_firmware: bool = False,
+    policy: type[IdentityPolicy] | None = None,
 ) -> IdentityPolicy:
-    """Build discovery and connection policy from a package's identity declaration."""
+    """Build discovery and connection policy from a package's identity declaration.
+    A lamp that departs from the common rules passes its own `policy` class."""
     routes: dict[tuple[str, ...], set[ProtocolId]] = {}
     if required_names:
         routes[required_names] = set(map(_pair, protocols))
@@ -68,20 +66,15 @@ def product_identity(
     )
     if query:
         reads += (ConnectRead(Read(query)),)
-    return IdentityPolicy(
+    return (policy or IdentityPolicy)(
         protocol_ids=frozenset(map(_pair, protocols)),
         reads=reads,
-        prefer_advertised_protocol_id=prefer_advertised,
         protocol_id_names=named or protocol_names,
         protocol_routes=tuple((names, frozenset(ids)) for names, ids in routes.items()),
         original_controller_names=original_names,
         require_named_protocol_id=bool(named or routes),
         require_listed_protocol_id=listed_only,
-        unlisted_protocol_id_is_original=unlisted_is_original,
         original_controller_below=_pair(original_below) if original_below else None,
-        configured_identity_keys=configured_fallback,
-        synthetic_hardware_before=synthetic_hardware_before,
-        retry_unknown_optional_firmware=retry_unknown_firmware,
     )
 
 
@@ -115,21 +108,26 @@ class ProtocolSelection:
         return self.effective is not None and self.effective != self.reported
 
 
+@dataclass(frozen=True)
+class ConfiguredIdentity:
+    """What the config entry already says, for a lamp that may not answer."""
+
+    firmware: str | None = None
+    hardware: str | None = None
+    protocol_id: ProtocolId | None = None
+
+
 @dataclass(frozen=True, kw_only=True)
 class IdentityPolicy:
     protocol_ids: frozenset[ProtocolId]
     reads: tuple[ConnectRead, ...] = VERSION_READS
-    prefer_advertised_protocol_id: bool = False
     protocol_id_names: tuple[str, ...] | None = None
     protocol_routes: tuple[tuple[tuple[str, ...], frozenset[ProtocolId]], ...] = ()
     original_controller_names: tuple[str, ...] = ()
     require_named_protocol_id: bool = False
     require_listed_protocol_id: bool = False
-    unlisted_protocol_id_is_original: bool = False
     original_controller_below: ProtocolId | None = None
-    configured_identity_keys: tuple[str, str, str] | None = None
-    synthetic_hardware_before: str | None = None
-    retry_unknown_optional_firmware: bool = False
+    retries_unknown_firmware: ClassVar[bool] = False
 
     @property
     def accepts_original(self) -> bool:
@@ -140,8 +138,7 @@ class IdentityPolicy:
         return any(step.read is Read.PROTOCOL_ID for step in self.reads)
 
     def needs_protocol_query(self, observed: AdvertisedProtocols | None) -> bool:
-        """Only a pairless observation can fall back to a query. Validate any advertised IDs together."""
-        return self.queries_protocol and not (self.prefer_advertised_protocol_id and observed and observed.ids)
+        return self.queries_protocol
 
     def names_original_controller(self, name: str) -> bool:
         return any(_original_name(name, prefix) for prefix in self.original_controller_names)
@@ -152,10 +149,14 @@ class IdentityPolicy:
         return has_protocol_id if self.protocol_id_names is None else "_" in name
 
     def hardware(self, firmware: str | None, hardware: str | None) -> str | None:
-        limit = parse(self.synthetic_hardware_before)
-        if limit and (version := parse(firmware)) and version < limit:
-            return "1.00.00"
         return hardware
+
+    def configured(self, data: Mapping[str, object]) -> ConfiguredIdentity:
+        return ConfiguredIdentity()
+
+    def accepts_known_version(self, version: str | None) -> bool:
+        """Whether a lamp that does not answer can go on with the version already known."""
+        return False
 
     def observe(self, sku: str, name: str, found: frozenset[ProtocolId], *, known: bool) -> AdvertisedProtocols | None:
         """None keeps the last observation. A pairless ordinary scan cannot erase a known pair."""
@@ -200,8 +201,8 @@ class IdentityPolicy:
         if pair in self.protocol_ids:
             return False
         below = self.original_controller_below
-        return self.unlisted_protocol_id_is_original or (
-            below is not None and (pair.protocol_type < below.protocol_type or pair.protocol_code < below.protocol_code)
+        return below is not None and (
+            pair.protocol_type < below.protocol_type or pair.protocol_code < below.protocol_code
         )
 
     def select(self, pair: ProtocolId | None) -> ProtocolSelection:
