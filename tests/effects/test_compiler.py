@@ -3,6 +3,7 @@
 import copy
 from dataclasses import replace
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -29,6 +30,7 @@ from custom_components.ha_govee_led_ble.models.music import (
     RgbicMusicOptions,
 )
 from custom_components.ha_govee_led_ble.models.product import Menus, Operations, Product, Resolved, Specification
+from custom_components.ha_govee_led_ble.models.sources import SourceCommands
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankScreenPolicy,
     CountedPaletteMusic,
@@ -366,7 +368,8 @@ def test_source_effects_refuse_missing_or_incompatible_targets() -> None:
         + tuple(
             Specification.design(editor, Operations.upload_then_start)
             for editor in (Menus.section_fade, Menus.ripple_compose)
-        ),
+        )
+        + (SourceCommands(Mock(), Mock(), Mock(), Mock(), {"first": "top", "second": "side"}, ()),),
     )
     fade = {"kind": "section_fade", "speed": 50}
     with pytest.raises(EffectError, match="require a target"):

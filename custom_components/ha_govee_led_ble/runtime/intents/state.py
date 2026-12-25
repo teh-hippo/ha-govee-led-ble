@@ -211,7 +211,7 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
         for value, segments in levels.items()
     ]
-    if m.status.part_dialect is PartDialect.SOURCE:
+    if m.sources:
         temperature = baseline.get(("white_kelvin", 3))
         level = baseline.get(("white_level", 3))
         speed = baseline.get(("ripple_speed", 1))
@@ -234,9 +234,9 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
         for part in m.parts
         if ("part", part.enable) in baseline
     ]
-    if m.status.part_dialect is PartDialect.SOURCE:
-        # Complete snapshots release sources first, with bottom before top and side in each phase.
-        order = {part.key: (3, 1, 2).index(part.enable) for part in m.parts}
+    if m.sources:
+        # Complete snapshots release sources before enabling any.
+        order = {part.key: m.sources.restore_order.index(part.enable) for part in m.parts}
         switches.sort(key=lambda switch: (switch.on, order[switch.key]))
     return switches
 

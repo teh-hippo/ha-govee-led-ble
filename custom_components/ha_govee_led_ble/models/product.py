@@ -32,6 +32,7 @@ from .light_routes import bind_commands
 from .music_routes import bind_music
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
+from .sources import SourceCommands
 from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartDialect, Read, SectionColour, StandardStatus
 from .versions import ReportedVersion, Version, parse
 from .video_routes import bind_video
@@ -653,6 +654,7 @@ type Declaration = (
     | Sync
     | DevicePresets
     | Appearance
+    | SourceCommands
 )
 
 
@@ -1171,6 +1173,10 @@ class Resolved:
     @property
     def appearance(self) -> Appearance | None:
         return self._one(Appearance)
+
+    @property
+    def sources(self) -> SourceCommands | None:
+        return self._one(SourceCommands)
 
     def register_writer(self, register: Register) -> Callable[..., bytes] | None:
         """The lamp's own command for a setting."""
