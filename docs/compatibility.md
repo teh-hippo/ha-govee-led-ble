@@ -203,6 +203,8 @@ and Luminous (4) on H60B0; Sprawl and Graffiti (2) on H70C2.  Add colours to sav
 H7020 rhythm was sending Calm for Dynamic and Dynamic for Calm.
 Energetic takes a fixed colour on H1A42, H1A43, H1AB2 and H61F5.  H66A0 Rhythm and Bloom start as Calm; choose Dynamic
 to keep the livelier style.
+On H6072 and H6076 firmware with the extended music list, Energetic starts in red.  Choose Automatic in Studio and save it
+as the default for several colours.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.

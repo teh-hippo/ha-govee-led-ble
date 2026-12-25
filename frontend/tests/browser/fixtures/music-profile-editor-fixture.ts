@@ -63,11 +63,11 @@ editor.content = {
   kind: "music", mode: query.has("fountain") ? "fountain" : "separation",
   sensitivity: 50, colour: null, calm: null, parameters: {},
 };
-if (query.has("fixed-colour-only")) {
+if (query.has("fixed-start")) {
   catalogue.music!.settings.separation.colour = true;
   catalogue.music!.settings.separation.colour_default = [255, 0, 0];
   delete catalogue.music!.settings.separation.parameters.background;
-  editor.content = { ...editor.content, colour: [12, 34, 56] };
+  editor.content = { ...editor.content, colour: [255, 0, 0] };
 }
 if (query.has("targets")) {
   catalogue.music!.settings.separation.colour = true;

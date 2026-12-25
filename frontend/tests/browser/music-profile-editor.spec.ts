@@ -15,13 +15,17 @@ test("music target selects one light and resets for automatic colour", async ({ 
   await expect(target).toHaveValue("");
 });
 
-test("fixed-colour-only music keeps its picker without offering automatic colour", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/music-profile-editor.html?fixed-colour-only");
-  await expect(page.getByLabel("Colour mode")).toBeHidden();
-  await expect(page.locator("govee-single-colour-field")).toBeVisible();
-  const content = await page.locator("govee-music-profile-editor").evaluate(element =>
-    (element as GoveeMusicProfileEditor).content!);
-  expect(content.colour).toEqual([12, 34, 56]);
+test("music that starts in a fixed colour can switch to automatic and back", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html?fixed-start");
+  const mode = page.getByLabel("Colour mode");
+  const colour = () => page.locator("govee-music-profile-editor").evaluate(element =>
+    (element as GoveeMusicProfileEditor).content!.colour);
+  await expect(mode).toHaveValue("fixed");
+  await mode.selectOption("automatic");
+  await expect(page.locator("govee-single-colour-field")).toBeHidden();
+  expect(await colour()).toBeNull();
+  await mode.selectOption("fixed");
+  expect(await colour()).toEqual([255, 0, 0]);
 });
 
 test("optional music palette edits, bounds and reset at 390px", async ({ page }) => {

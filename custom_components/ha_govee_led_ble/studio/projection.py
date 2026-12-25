@@ -310,6 +310,7 @@ def _music_settings(model: Resolved) -> dict[str, Any]:
         mode.slug: {
             "available": True,
             "colour": "specified" in mode.colour_modes,
+            **({"colour_default": list(mode.default_colour)} if mode.default_colour else {}),
             **(
                 {"colour_targets": [{"id": key, "label": key.replace("_", " ").title()} for key in mode.colour_targets]}
                 if mode.colour_targets

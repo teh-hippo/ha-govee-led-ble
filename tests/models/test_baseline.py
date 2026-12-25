@@ -15,6 +15,7 @@ import inspect
 import json
 import re
 from collections.abc import Callable, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
@@ -490,6 +491,9 @@ _BOOLEAN_REGISTERS = {
 
 
 def _effect_template(model: Resolved, template_id: str, lights: int | None) -> dict[str, Any]:
+    if template_id.startswith("template:music:"):
+        with suppress(KeyError):  # A mode this identity lacks is refused when it is compiled.
+            return music_template(model, template_id.removeprefix("template:music:"))
     template = _templates(model.sku.upper(), lights).get(template_id)
     if template is None:
         raise ValueError(f"{model.sku} has no template {template_id}")

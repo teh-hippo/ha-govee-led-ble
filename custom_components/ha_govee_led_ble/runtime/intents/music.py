@@ -47,7 +47,14 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     if intent.colour_target is not None and (intent.auto_colour or intent.whole_colour):
         raise ValueError("a music colour target cannot be combined with automatic or whole-light colour")
     mode, value, preset, calm, colour = _music(
-        m, intent.mode, intent.sensitivity, intent.calm, intent.colour, intent.palette, dict(intent.parameters)
+        m,
+        intent.mode,
+        intent.sensitivity,
+        intent.calm,
+        intent.colour,
+        intent.auto_colour,
+        intent.palette,
+        dict(intent.parameters),
     )
     assert m.music is not None
     target_mask = _music_colour_target(m, intent.mode, intent.colour_target, colour)
@@ -104,6 +111,7 @@ def _music(
     sensitivity: int | None,
     calm: bool | None,
     colour: Rgb | None,
+    auto_colour: bool,
     palette: tuple[Rgb, ...] | None,
     parameters: Mapping[str, Any],
 ) -> tuple[int, int, MusicPreset | None, bool, Rgb | None]:
@@ -120,6 +128,8 @@ def _music(
         raise ValueError("music styles must use mode parameters")
     if calm is None and mode.default_calm:
         calm = True
+    if colour is None and not auto_colour:
+        colour = mode.default_colour
     if colour is not None and "specified" not in mode.colour_modes:
         raise ValueError(f"music mode {slug} has no fixed colour")
     if palette is not None:

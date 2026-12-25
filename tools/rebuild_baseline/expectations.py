@@ -1116,6 +1116,17 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
         )
     ),
     *(
+        (sku, label, name, "differs", "The extended music page starts Energetic in fixed red; master sent automatic.")
+        for sku, label in (
+            ("H6072", "pact1.1-fw1.03.00"),
+            ("H6072", "pact2.1-fw2.02.00"),
+            ("H6072", "pact2.1-fw2.04."),
+            ("H6076", "pact1.1-fw1.02.00"),
+            ("H6076", "pact2.1-fw1.02.00"),
+        )
+        for name in ("=music.energetic", "=music.energetic.sensitivity_50", "=effect.music.template:music:energetic")
+    ),
+    *(
         ("H6127", label, "segment.color_temp.", "refused", SECTION_WHITE)
         for label in (*H6127_EXTENDED, *H6127_NORMAL_LATER, "pact10.2-", "pact10.3-")
     ),

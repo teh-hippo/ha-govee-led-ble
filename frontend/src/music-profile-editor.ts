@@ -95,8 +95,8 @@ export class GoveeMusicProfileEditor extends LitElement {
       sensitivityMinimum,
       sensitivityMaximum,
     );
-    const colourMode = this.content.colour === null && !this.settings?.colour_default ? "automatic" : "fixed";
-    const fixedColour = this.content.colour ?? this.settings?.colour_default ?? this.lastFixedColour ?? recentColour(0);
+    const colourMode = this.content.colour === null ? "automatic" : "fixed";
+    const fixedColour = this.content.colour ?? this.lastFixedColour ?? this.settings?.colour_default ?? recentColour(0);
     const wholeColour = this.settings?.colour;
 
     return html`
@@ -116,7 +116,7 @@ export class GoveeMusicProfileEditor extends LitElement {
               }),
           ) : nothing}
 
-          ${wholeColour && !this.settings?.colour_default ? html`<label class="field">
+          ${wholeColour ? html`<label class="field">
             <span>Colour mode</span>
             <select
               aria-label="Colour mode"
@@ -446,7 +446,7 @@ export class GoveeMusicProfileEditor extends LitElement {
         return content;
       }
 
-      const colour = content.colour ?? this.lastFixedColour ?? recentColour(0);
+      const colour = content.colour ?? this.lastFixedColour ?? this.settings?.colour_default ?? recentColour(0);
       this.lastFixedColour = cloneRgb(colour);
       content.colour = cloneRgb(colour);
       return content;

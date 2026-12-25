@@ -373,6 +373,7 @@ def complete[I: Intent](
                     if intent.colour_target is not None
                     else default.colour_target
                 ),
+                auto_colour=intent.auto_colour or (intent.colour is None and default.auto_colour),
                 palette=intent.palette if intent.palette is not None else default.palette,
                 part_palettes=(
                     intent.part_palettes

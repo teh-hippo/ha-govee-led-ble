@@ -80,6 +80,7 @@ class MusicMode:
     default_sensitivity: int | None = None  # None: Music.sensitivity
     colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
     default_colour_mode: Literal["auto", "specified"] | None = "auto"
+    default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for
     supports_calm: bool = False
     default_calm: bool = False
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
@@ -265,9 +266,11 @@ FLOOR_LAMP_MUSIC = Music(
 
 
 def floor_lamp_music_with_presets(*, separation_speed: int) -> Music:
+    energetic, *others = FLOOR_LAMP_MUSIC.modes
     return Music(
         modes=(
-            *FLOOR_LAMP_MUSIC.modes,
+            replace(energetic, default_colour=RED),
+            *others,
             MusicMode(
                 "skittles", Selectors.RhythmFlagMusicMode.skittles, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
             ),
