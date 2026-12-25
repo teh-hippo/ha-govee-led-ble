@@ -1,4 +1,4 @@
-"""H61F5 controller inventory, edits and invalid replies."""
+"""The mixed preset list: inventory, edits and invalid replies."""
 
 import pytest
 from kaitaistruct import ValidationFailedError
@@ -7,7 +7,10 @@ from custom_components.ha_govee_led_ble.models.catalogue import Scene, SceneType
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset, PresetEdit, SegmentColours
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
-from custom_components.ha_govee_led_ble.protocol.transport import fragment_byte_indexed
+from custom_components.ha_govee_led_ble.protocol.frame import guard
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, fragment_byte_indexed
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import frame
 
 MODEL = MODELS["H61F5"].resolve()
 assert MODEL.device_presets is not None
@@ -37,10 +40,10 @@ def _edit(edit: PresetEdit, current: tuple[LampPreset, ...] = ()) -> tuple[tuple
     ],
 )
 def test_add_read_and_remove_second_preset(edit: PresetEdit, reply: str, upload: str, identifier: str) -> None:
-    current = PRESETS.decode(bytes.fromhex("00 04 01 19 64 00"))
+    current = PRESETS.decode(MODEL.schema, bytes.fromhex("00 04 01 19 64 00"))
     updated, frames = _edit(edit, current)
     assert frames == fragment_byte_indexed(11, bytes.fromhex("03 " + upload))
-    assert updated == (*current, *PRESETS.decode(bytes.fromhex(reply)))
+    assert updated == (*current, *PRESETS.decode(MODEL.schema, bytes.fromhex(reply)))
     remaining, deletion = _edit(PresetEdit(remove=2), updated)
     assert remaining == current
     (packet,) = deletion
@@ -52,16 +55,16 @@ def test_layered_scene_upload_includes_data_only_when_added() -> None:
     scene = MODEL.scenes.by_name["aurora"]
     updated, frames = _edit(PresetEdit(scene="Aurora"))
     assert frames == fragment_byte_indexed(11, bytes.fromhex("03 01 48 2f 00 00 02 22 00") + scene.param)
-    assert updated == PRESETS.decode(bytes.fromhex("01 04 48 2f 00 00"))
+    assert updated == PRESETS.decode(MODEL.schema, bytes.fromhex("01 04 48 2f 00 00"))
     with pytest.raises(ValueError, match="Unsupported lamp preset scene format"):
         PRESETS.add(Scene("Palette", 1, SceneType.PALETTE, b""))
 
 
 def test_reorder_preserves_segment_tail_but_uses_only_scene_selector() -> None:
     assert PRESETS.inventory() == bytes.fromhex("ac 04") + bytes(17) + b"\xa8"
-    assert PRESETS.decode(b"") == ()
+    assert PRESETS.decode(MODEL.schema, b"") == ()
     groups = bytes.fromhex("02 0d 02 00 01 01 02 03 01 01 02 32 00 02 fe")
-    current = PRESETS.decode(bytes.fromhex("01 04 34 12 07 00") + groups)
+    current = PRESETS.decode(MODEL.schema, bytes.fromhex("01 04 34 12 07 00") + groups)
     scene, strip = current
     assert scene.description == {"type": "scene", "scene_code": 0x1234, "music_code": 7}
     assert strip.description == {
@@ -91,11 +94,11 @@ def test_reorder_preserves_segment_tail_but_uses_only_scene_selector() -> None:
 )
 def test_invalid_edit(edit: PresetEdit, message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        _edit(edit, PRESETS.decode(COLOUR))
+        _edit(edit, PRESETS.decode(MODEL.schema, COLOUR))
 
 
 def test_full_inventory_still_allows_removal() -> None:
-    current = PRESETS.decode(b"".join(COLOUR[:-1] + bytes([blue]) for blue in range(6)))
+    current = PRESETS.decode(MODEL.schema, b"".join(COLOUR[:-1] + bytes([blue]) for blue in range(6)))
     with pytest.raises(ValueError, match="inventory is full"):
         _edit(PresetEdit(colour=3000), current)
     remaining, _ = _edit(PresetEdit(remove=1), current)
@@ -105,10 +108,28 @@ def test_full_inventory_still_allows_removal() -> None:
 @pytest.mark.parametrize("invalid", ["03 04 00 00 00 00", "00 03 00 01 02", "01 02 16 00", "02 00"])
 def test_invalid_record_rejects_whole_inventory(invalid: str) -> None:
     with pytest.raises(ValidationFailedError):
-        PRESETS.decode(COLOUR + bytes.fromhex(invalid))
+        PRESETS.decode(MODEL.schema, COLOUR + bytes.fromhex(invalid))
 
 
 @pytest.mark.parametrize("truncated", ["01 04 16 00", "02 05 01 01 02 32 00"])
 def test_truncated_record_rejects_whole_inventory(truncated: str) -> None:
     with pytest.raises(EOFError):
-        PRESETS.decode(COLOUR + bytes.fromhex(truncated))
+        PRESETS.decode(MODEL.schema, COLOUR + bytes.fromhex(truncated))
+
+
+@pytest.mark.parametrize("sku", ["H61F5", "H61E5", "H1AB2"])
+def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
+    model = MODELS[sku].resolve()
+    presets = model.device_presets
+    assert presets is not None and presets.limit == 6 and model.scenes is not None
+    scene = next(scene for scene in model.scenes.by_name.values() if scene.scene_type is SceneType.PLAIN)
+    records, sent = [], [presets.inventory()]
+    for value in (RGB, 2700, STRIP, scene):
+        record, frames = presets.add(value)
+        records.append(record)
+        sent += [*frames, *presets.delete(record, 0)]
+    sent += presets.reorder(tuple(records))
+    assert guard(model.schema, sent) == sent
+    reply = frame(0xAC, 0, 1, 0, len(COLOUR), 4, 0, COLOUR)
+    event = decode(model, reply, BulkAssembly())
+    assert isinstance(event, Reply) and event.fields == {"lamp_presets": presets.decode(model.schema, COLOUR)}

@@ -24,7 +24,11 @@ enums:
     0x05: multi
     0x41: power_on_behaviour
     0x60: dreamview_module
+    0x7c: delete_preset
     0xa3: gradual
+  preset_operation:
+    3: add
+    4: reorder
 types:
   write:
     seq:
@@ -32,7 +36,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::bulk]
       - id: body
         size: 18
         type:
@@ -41,6 +45,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
+            'framing::prefix::bulk': preset_query
       - id: checksum
         type: u1
   notify:
@@ -54,7 +59,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::report, framing::prefix::bulk]
       - id: body
         size: 18
         type:
@@ -62,9 +67,159 @@ types:
           cases:
             'framing::prefix::query': status_reply(segment_count, segment_group_size)
             'framing::prefix::report': lamp_reports_reply
+            'framing::prefix::bulk': preset_frame
             _: ack_reply(header.to_i)
       - id: checksum
         type: u1
+  preset_query:
+    seq:
+      - id: command
+        contents: [0x04]
+      - id: padding
+        size: 17
+  preset_frame:
+    seq:
+      - id: index
+        type: u1
+      - id: body
+        size: 17
+        type:
+          switch-on: index
+          cases:
+            0: preset_start
+  preset_start:
+    seq:
+      - id: frame_count
+        type: u2
+      - id: final_size
+        type: u1
+      - id: command
+        contents: [0x04, 0x00]
+      - id: payload
+        size: 12
+  preset_inventory:
+    seq:
+      - id: records
+        type: preset_record
+        repeat: eos
+  preset_record:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          max: 2
+      - id: len_value
+        type: u1
+        valid:
+          expr: 'kind == 2 ? _ > 0 : _ == 4'
+      - id: value
+        size: len_value
+        type:
+          switch-on: kind
+          cases:
+            0: preset_colour
+            1: preset_scene
+            2: preset_segments
+  preset_segments:
+    seq:
+      - id: num_groups
+        type: u1
+      - id: groups
+        type: preset_group
+        repeat: expr
+        repeat-expr: num_groups
+      - id: tail
+        size-eos: true
+  preset_group:
+    seq:
+      - id: kind
+        type: u1
+      - id: num_positions
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: kind == 0
+      - id: brightness
+        type: u1
+        if: kind != 0
+      - id: positions
+        type: u1
+        repeat: expr
+        repeat-expr: num_positions
+  preset_colour:
+    seq:
+      - id: white
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: white == 0
+      - id: kelvin
+        type: u2be
+        if: white != 0
+      - id: reserved
+        type: u1
+        if: white != 0
+  preset_scene:
+    seq:
+      - id: scene_code
+        type: u2
+      - id: music_code
+        type: u2
+  preset_edit:
+    seq:
+      - id: operation
+        type: u1
+        enum: preset_operation
+        valid:
+          in-enum: true
+      - id: num_entries
+        type: u1
+        if: operation == preset_operation::reorder
+      - id: entries
+        type: preset_entry
+        repeat: expr
+        repeat-expr: 'operation == preset_operation::add ? 1 : num_entries'
+      - id: scene
+        type: preset_scene_add
+        if: operation == preset_operation::add and entries[0].kind == 1
+  preset_scene_add:
+    seq:
+      - id: music_code
+        type: u2
+      - id: subtype
+        type: u1
+        valid:
+          any-of: [0xff, 2]
+      - id: len_data
+        type: u2
+        if: subtype != 0xff
+      - id: data
+        size: len_data
+        if: subtype != 0xff
+  preset_entry:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          max: 2
+      - id: len_segments
+        type: u1
+        if: kind == 2
+      - id: value
+        size: 'kind == 2 ? len_segments : (kind == 1 ? 2 : 4)'
+  delete_preset:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          max: 2
+      - id: white
+        type: u1
+        if: kind == 0
+      - id: identifier
+        size: 'kind == 2 ? 1 : (kind == 0 and white == 0 ? 3 : 2)'
+      - id: padding
+        size-eos: true
   command_write:
     seq:
       - id: opcode
@@ -81,6 +236,7 @@ types:
             'command_op::brightness': brightness_cmd
             'command_op::multi': segmented_multi
             'command_op::power_on_behaviour': setting
+            'command_op::delete_preset': delete_preset
             'command_op::gradual': flag_cmd
             'command_op::dreamview_module': music_group_command
   music_group_command:
@@ -271,11 +427,13 @@ types:
             - effect_bodies::upload_subtype::palette_diy
             - effect_bodies::upload_subtype::music_body
             - effect_bodies::upload_subtype::native_layers
+            - effect_bodies::upload_subtype::lamp_presets
       - id: body
         size-eos: true
         type:
           switch-on: subtype
           cases:
+            'effect_bodies::upload_subtype::lamp_presets': preset_edit
             'effect_bodies::upload_subtype::palette_scene': palette_scene
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::paint_diy': paint_diy

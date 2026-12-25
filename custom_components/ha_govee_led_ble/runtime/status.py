@@ -157,7 +157,7 @@ def _decode_bulk(
         if data is None:
             return None
         if presets := model.device_presets:
-            records = presets.decode(data)
+            records = presets.decode(model.schema, data)
             if len(records) > presets.limit:
                 return None
             return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: records})
