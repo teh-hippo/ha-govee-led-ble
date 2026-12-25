@@ -69,13 +69,6 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         for template_id, content in source_templates(model).items()
         if content["kind"] in {EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE}
     ]
-    accumulation = [
-        {"id": native_template_id(model, preset), "label": preset.name}
-        for preset in model.native_presets
-        if (family := model.native_families.get(preset.family)) is not None
-        and family.body is EffectKind.ACCUMULATION
-        and family.body in model.effects
-    ]
     for preset in model.native_presets:
         if isinstance(preset.body, OwnBody) and EffectKind(preset.body.kind) in model.effects:
             authored.setdefault(f"{preset.body.kind}s", []).append(
@@ -91,7 +84,6 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         "painted": _painted(model),
         "palette": _palette(model),
         "layered": _layered(model),
-        **({"accumulation": accumulation} if accumulation else {}),
         **({"fades": fades} if fades else {}),
         **({"bulb_colours": True} if model.commands.bulb_colours else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),

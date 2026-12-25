@@ -4,7 +4,6 @@ meta:
   imports:
     - /protocol/blocks/upload
     - /protocol/blocks/selectors
-    - /protocol/blocks/accumulation
     - /protocol/blocks/standard_commands
 types:
   write:
@@ -39,8 +38,4 @@ types:
       - id: subtype
         contents: [0x58]
       - id: body
-        type: accumulation
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+        size-eos: true

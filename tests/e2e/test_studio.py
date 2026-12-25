@@ -131,7 +131,7 @@ async def test_preset_studio_saves_previews_and_applies(hass, setup_entry, lamp,
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-    assert [preset["label"] for preset in catalogue["accumulation"]] == ["Accumulation", "Accumulation Return"]
+    assert [preset["label"] for preset in catalogue["accumulations"]] == ["Accumulation", "Accumulation Return"]
     item = await saved(client, "Sweep draft", PRESET_DRAFT)
     assert item["content"] == PRESET_DRAFT
     mark = len(lamp.written)
@@ -153,7 +153,7 @@ async def test_preset_not_offered_or_sent_by_an_unsupported_lamp(hass, setup_ent
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-    assert "accumulation" not in catalogue["custom_kinds"] and "accumulation" not in catalogue
+    assert "accumulation" not in catalogue["custom_kinds"] and "accumulations" not in catalogue
     item = await saved(client, "Sweep draft", PRESET_DRAFT)
     mark = len(lamp.written)
     result = await ws(

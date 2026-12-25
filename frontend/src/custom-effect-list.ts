@@ -53,7 +53,7 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
       kind: "spatial" as const, key: `draft:spatial:${motion}`, category: spatialCategory(context, motion), motion,
       label: motion[0].toUpperCase() + motion.slice(1).replace("_", " "),
     })),
-    ...[...catalogue?.accumulation ?? [], ...catalogue?.dual_sections ?? [], ...catalogue?.fades ?? []].map(template => ({
+    ...[...catalogue?.accumulations ?? [], ...catalogue?.dual_sections ?? [], ...catalogue?.fades ?? []].map(template => ({
       kind: "preset" as const, key: template.id, label: template.label, category: "single-layer" as const,
     })),
     ...(catalogue?.layered?.templates.map(template => ({
@@ -108,12 +108,12 @@ export function customEffectCategoryAvailable(context: CustomEffectListContext, 
   if (category === "music") return Boolean(context.catalogue?.music?.modes.length);
   if (category === "all") return customEffectKindAvailable(context, "scene_groups") || Boolean(context.catalogue &&
     (context.catalogue.painted?.effects.length || context.catalogue.palette?.effects.length ||
-      context.catalogue.music?.modes.length || context.catalogue.layered?.templates.length || context.catalogue.accumulation?.length ||
+      context.catalogue.music?.modes.length || context.catalogue.layered?.templates.length || context.catalogue.accumulations?.length ||
       context.catalogue.dual_sections?.length || context.catalogue.fades?.length ||
       context.catalogue.custom_kinds.includes("layered")));
   if (category === "single-layer") {
     return Boolean(context.catalogue?.painted?.effects.length || context.catalogue?.palette?.effects.length ||
-      context.catalogue?.accumulation?.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length);
+      context.catalogue?.accumulations?.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length);
   }
   if (category === "multi-layer") {
     return ["palette_combined", "scene_groups"].some(kind => customEffectKindAvailable(context, kind));

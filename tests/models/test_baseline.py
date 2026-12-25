@@ -171,6 +171,8 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
         for preset in resolved.layered_presets:
             if preset.name == "Shine":
                 authored["template:layered:shine"] = authored[f"template:native-diy:{preset.preset_id}"]
+        if resolved.sku == "H1AB2":
+            authored["template:native:accumulation:0"] = authored["template:native:0"]
         if resolved.sku == "H60B2":
             authored["template:native-diy:fade"] = {
                 "kind": PALETTE_KIND,

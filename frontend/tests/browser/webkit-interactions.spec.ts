@@ -85,7 +85,7 @@ test("accumulation-only catalogue offers a new single-layer effect", async ({ pa
         palette: null,
         layered: null,
         music: null,
-        accumulation: [{ id: "template:native:accumulation:0", label: "Accumulation" }],
+        accumulations: [{ id: "template:native:0", label: "Accumulation" }],
       },
       libraryItems: [],
     };
@@ -181,7 +181,7 @@ for (const variant of [0, 1]) {
       device.effect_categories = ["effects"];
       device.catalogue = {
         ...device.catalogue, custom_kinds: ["accumulation"], painted: null, palette: null, layered: null, music: null, video: null,
-        accumulation: [0, 1].map(index => ({ id: `template:native:accumulation:${index}`, label: `Accumulation ${index + 1}` })),
+        accumulations: [0, 1].map(index => ({ id: `template:native:${index}`, label: `Accumulation ${index + 1}` })),
       };
       device.effect_compatibilities[contracts.responses.library_item.id] = {
         state: "compatible", reasons: [], version: contracts.responses.library_item.version,

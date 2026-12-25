@@ -75,7 +75,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     painted: catalogue.painted === null ? null : decodePaintedCatalogue(catalogue.painted, `${name}.painted`),
     palette: catalogue.palette === null ? null : decodePaletteCatalogue(catalogue.palette, `${name}.palette`),
     layered: catalogue.layered === null ? null : decodeLayeredCatalogue(catalogue.layered, `${name}.layered`),
-    ...(catalogue.accumulation === undefined ? {} : { accumulation: decodeTemplates(catalogue.accumulation, `${name}.accumulation`) }),
+    ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeTemplates(catalogue.accumulations, `${name}.accumulations`) }),
     ...(catalogue.fades === undefined ? {} : { fades: decodeTemplates(catalogue.fades, `${name}.fades`) }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
     ...(catalogue.bulb_colours === true ? { bulb_colours: true } : {}),

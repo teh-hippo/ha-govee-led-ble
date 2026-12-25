@@ -553,7 +553,7 @@ async def test_accumulation_template_library_reload_and_compile(
     monkeypatch.setattr(type(entry.runtime_data), "resolved", property(lambda _: model))
     monkeypatch.setattr(type(entry.runtime_data.device.identity), "current", property(lambda _: model))
     client = await hass_ws_client(hass)
-    template_id = f"template:native:accumulation:{variant}"
+    template_id = f"template:native:{variant}"
     detail = await ws(client, "template/default/get", config_entry_id=entry.entry_id, template_id=template_id)
     assert detail["success"], detail
     draft = {**detail["result"]["content"], "speed": 54, "direction": 2, "palette": [[1, 2, 3], [4, 5, 6]]}

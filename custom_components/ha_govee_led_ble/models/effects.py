@@ -99,8 +99,6 @@ def native_body_kind(body: native_bodies.Body) -> EffectKind:
     match body:
         case native_bodies.OwnBody():
             return EffectKind(body.kind)
-        case native_bodies.AccumulationBody():
-            return EffectKind.ACCUMULATION
         case native_bodies.PaintBody():
             return EffectKind.NATIVE_PAINT
         case native_bodies.DiyBody():
