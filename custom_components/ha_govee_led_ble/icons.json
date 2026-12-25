@@ -37,6 +37,9 @@
       "right_bar": {
         "default": "mdi:led-strip-variant"
       },
+      "projection": {
+        "default": "mdi:projector"
+      },
       "pole": {
         "default": "mdi:floor-lamp"
       },
@@ -175,6 +178,9 @@
       },
       "right_bar_enabled": {
         "default": "mdi:led-strip-variant"
+      },
+      "projection_enabled": {
+        "default": "mdi:projector"
       },
       "pole_enabled": {
         "default": "mdi:floor-lamp"

@@ -934,10 +934,10 @@ class Commands:
         return confirmed
 
     async def _edit_projector(self, m: Resolved, intent: SourceEdit) -> None:
-        queries = [Query(Read.POWER), Query(Read.COLOUR_MODE), Query(Read.PROJECTOR_APPEARANCE)]
+        queries = [Query(read) for read in (Read.POWER, Read.PARTS, Read.COLOUR_MODE, Read.PROJECTOR_APPEARANCE)]
         fresh = await self.read(queries, once=True)
         current = fresh.get(Read.PROJECTOR_APPEARANCE.value)
-        required = {"power": True, "mode": ("appearance", None)}
+        required = {**intents.lit(m), "mode": ("appearance", None)}
         if not isinstance(current, bytes) or not required.items() <= fresh.items() or self.identity.current is not m:
             raise UnansweredError("a live projector appearance is required for editing")
         assert m.appearance is not None
@@ -951,8 +951,9 @@ class Commands:
     async def _initialise_projector(self, m: Resolved, op: operations.Operation) -> None:
         self.state.invalidate_appearance()
         await self._send_step(m, op, ack_each=True)
-        fresh = await self.read([Query(Read.POWER), Query(Read.BRIGHTNESS), Query(Read.COLOUR_MODE)], once=True)
-        expected = {"power": True, "brightness": 100, "mode": ("appearance", None)}
+        queries = [Query(read) for read in (Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE)]
+        fresh = await self.read(queries, once=True)
+        expected = {**intents.lit(m), "brightness": 100, "mode": ("appearance", None)}
         if not expected.items() <= fresh.items():
             raise UnansweredError("the projector did not confirm initialisation")
         if Read.PROJECTOR_APPEARANCE in m.reads:
@@ -975,7 +976,7 @@ class Commands:
         ack_each = isinstance(intent, intents.SetLightCount)
         if combined := (
             (isinstance(intent, intents.PartPower) and m.commands.writers.part_mask is not None)
-            or (isinstance(intent, intents.SetRegister) and intent.register.read is Read.POWER)
+            or (isinstance(intent, intents.SetRegister) and intent.register.read is Read.PARTS)
             or isinstance(intent, intents.SceneGroups | intents.SetSceneGroupLayout)
         ):
             self.state.guard(generations)
@@ -1138,7 +1139,7 @@ class Commands:
             Register.LOCAL_SOUND,
             Register.LOCAL_SOUND_PLAYBACK,
         }:
-            fresh = await self.read([Query(Read.POWER)], once=True)
+            fresh = await self.read([Query(Read.PARTS)], once=True)
             if intent.value:
                 if "bluetooth_speaker" not in fresh:
                     raise UnansweredError("no current Bluetooth speaker status")

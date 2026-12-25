@@ -37,11 +37,9 @@ _MUSIC = {
 
 
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
-    light = model.light
     settings = {route.name for route in model.setting_operations}
     flagged = all(report.options.get("flagged", True) for report in model.reports if report.name == "mode")
     return Queries(
-        power=light.power_query or standard_queries.power,
         colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
         gradual=standard_queries.gradual_early if "early_gradual" in settings else standard_queries.gradual,

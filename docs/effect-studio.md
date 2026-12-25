@@ -147,11 +147,11 @@ H6020 also offers background and foreground layers around a sequence, and Spatia
 Choose a projection preset under **Effects**, or open **Advanced** to control Stars and Aurora independently.
 Saved projections are separate from the projector's first-use initialisation.
 
-**Initialise projector** turns projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
+**Initialise projector** turns the lamp and its projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
 Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
 On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialising the lamp does not enable individual edits on those revisions.
 On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
-Keep at least one source on during live edits.  To turn both off, use the main projector switch.
+Keep at least one source on during live edits.  To turn both off, use **Projection**, or the main light to turn off the sound as well.
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
 ### Outdoor and curtain lights: H7025, H7046, H705F and H70B1

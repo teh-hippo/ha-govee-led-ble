@@ -181,7 +181,7 @@ class Register(StrEnum):
     @property
     def read(self) -> Read:
         if self in PROJECTOR_REGISTERS:
-            return Read.POWER
+            return Read.PARTS
         if self in DEVICE_SWITCHES:
             return Read.TOUCH_KEY
         return Read(self.value)
@@ -316,7 +316,7 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         Control.DREAMVIEW_LASER: SwitchSpec(Register.DREAMVIEW_LASER),
         Control.LOCAL_SOUND_PLAYBACK: SwitchSpec(Register.LOCAL_SOUND_PLAYBACK),
         Control.LOCAL_VOLUME: NumberSpec(
-            Read.POWER, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=(0, 100)
+            Read.PARTS, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=(0, 100)
         ),
         Control.LOCAL_SOUND: SelectSpec(
             Register.LOCAL_SOUND,

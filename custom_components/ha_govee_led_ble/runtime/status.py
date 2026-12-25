@@ -21,7 +21,6 @@ from ..models.vocab import (
     MusicCode,
     PictureStyle,
     Read,
-    Register,
     SectionLayout,
     Start,
     VideoLayout,
@@ -215,23 +214,9 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
     return Reply(key, counts, identity={domain: str(count)})
 
 
-def _sound_status(model: Resolved, data: Any) -> dict[FieldKey, object]:
-    fields: dict[FieldKey, object] = {"power": bool(data.is_on), "bluetooth_speaker": data.bluetooth_speaker}
-    for register in model.registers:
-        if register is Register.LOCAL_SOUND:
-            fields[register.value] = data.track
-        elif register is Register.LOCAL_VOLUME:
-            fields[register.value] = data.volume
-        else:
-            fields[register.value] = int(getattr(data, register.value))
-    return fields
-
-
 def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
     domain, data = body.domain.name, body.body
     match domain:
-        case Read.POWER if model.sounds and hasattr(data, "track"):
-            return Reply((domain, 0), _sound_status(model, data))
         case Read.POWER | "indexed_parts" if hasattr(data, "is_on"):
             return Reply((domain, 0), {"power": data.is_on == 1})
         case Read.BRIGHTNESS:
@@ -374,17 +359,6 @@ def _device_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
 
 def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
-    if report == "detail" and hasattr(body.body, "projection_on"):
-        return {"power": bool(body.body.projection_on)}
-    if report == "projector_audio":
-        audio = body.body
-        if hasattr(audio, "volume"):
-            return {"local_volume": audio.volume}
-        return {
-            "local_sound": audio.track,
-            "local_sound_playback": int(audio.local_sound_playback),
-            "bluetooth_speaker": audio.bluetooth_speaker,
-        }
     if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
         switches = body.body.switches
         if not model.status.part_status.replies:  # an identity without its part switches still reports power

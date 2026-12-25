@@ -420,6 +420,9 @@
       "right_bar": {
         "name": "Right light bar"
       },
+      "projection": {
+        "name": "Projection"
+      },
       "pole": {
         "name": "Pole"
       },
@@ -629,6 +632,9 @@
       },
       "right_bar_enabled": {
         "name": "Right light bar enabled"
+      },
+      "projection_enabled": {
+        "name": "Projection enabled"
       },
       "pole_enabled": {
         "name": "Pole enabled"

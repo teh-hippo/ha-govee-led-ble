@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DisconnectSpeaker,
     InitialiseProjector,
+    PartPower,
     Power,
     Query,
     Scene,
@@ -30,20 +31,28 @@ PRODUCT = MODELS[LAMP_SKU]
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
-def test_projector_initialisation_is_separate_from_power(protocol: str) -> None:
+def test_main_power_projection_and_initialisation_are_separate(protocol: str) -> None:
     model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
-    assert frames(model, Power(True)) == [frame(0x33, 0x30, 1, 1)]
-    assert frames(model, Query(Read.POWER)) == [frame(0xAA, 0x34)]
+    assert frames(model, Power(True)) == [frame(0x33, 1, 1)]
+    assert frames(model, PartPower("projection", True)) == [frame(0x33, 0x30, 1, 1)]
+    assert frames(model, Query(Read.POWER)) == [frame(0xAA, 1)]
+    assert frames(model, Query(Read.PARTS)) == [frame(0xAA, 0x34)]
+    power = decode(model, frame(0xAA, 1, 1))
+    assert isinstance(power, Reply) and power.fields == {"power": True}
     for flags, enabled in ((0x40, True), (0x2E, False)):
         reply = decode(model, frame(0xAA, 0x34, flags))
-        assert isinstance(reply, Reply) and reply.fields["power"] is enabled
+        assert isinstance(reply, Reply) and reply.fields["part", 1] is enabled
+        assert "power" not in reply.fields
     for overall, projection in ((0, 1), (1, 0)):
         report = decode(model, frame(0xEE, 0x30, 1, overall, projection))
-        assert isinstance(report, Reply) and report.fields == {"power": bool(projection)}
+        assert isinstance(report, Reply) and report.fields == {
+            "power": bool(overall),
+            ("part", 1): bool(projection),
+        }
     mode = decode(model, frame(0xAA, 5, 12))
     assert isinstance(mode, Reply) and mode.fields["mode"] == ("appearance", None)
     packets = frames(model, InitialiseProjector())
-    assert packets[:2] == [frame(0x33, 0x30, 1, 1), frame(0x33, 4, 100)]
+    assert packets[:3] == [frame(0x33, 1, 1), frame(0x33, 0x30, 1, 1), frame(0x33, 4, 100)]
     assert packets[-1] == frame(0x33, 5, 12)
     assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
     ((_, envelope),) = uploads(packets)
@@ -90,7 +99,40 @@ def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) 
                 frames(model, SetRegister(Register.DREAMVIEW_LASER, 1))
         else:
             assert status.fields[name] == 1
-        assert not status.fields["power"]
+        assert status.fields["part", 1] is False
+
+
+async def test_main_light_is_power_and_projection_shows_only_when_both_are_on(hass, lamp, setup_entry) -> None:
+    lamp.power, lamp.parts = True, [False]
+    await setup_entry(LAMP_SKU)
+    main, projection = "light.govee_h6093", "light.govee_h6093_projection"
+
+    def shown() -> tuple[str, str]:
+        return hass.states.get(main).state, hass.states.get(projection).state
+
+    assert shown() == ("on", "off")
+    lamp.written.clear()
+    await call(hass, main, "turn_off")
+    assert shown() == ("off", "off")
+    await call(hass, projection)
+    assert shown() == ("on", "on")
+    await call(hass, main, "turn_off")
+    assert lamp.parts == [True] and shown() == ("off", "off")
+    await call(hass, main)
+    assert shown() == ("on", "on")
+    await call(hass, projection, "turn_off")
+    assert lamp.power and shown() == ("on", "off")
+    assert [packet for packet in lamp.written if packet[0] == 0x33] == [
+        frame(0x33, 1, 0),
+        frame(0x33, 1, 1),
+        frame(0x33, 0x30, 1, 1),
+        frame(0x33, 1, 0),
+        frame(0x33, 1, 1),
+        frame(0x33, 0x30, 1, 0),
+    ]
+    lamp.clients[-1].notify(frame(0xEE, 0x30, 1, 0, 1))
+    await hass.async_block_till_done()
+    assert shown() == ("off", "off")
 
 
 def test_projector_audio_reports_change_only_the_reported_fields() -> None:
@@ -301,7 +343,7 @@ async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp
     assert lamp.written.count(frame(0x33, 0x30, 1, 1)) == 1
 
 
-@pytest.mark.parametrize(("domain", "wrong"), [(0x34, 0), (4, 99), (5, 4)])
+@pytest.mark.parametrize(("domain", "wrong"), [(1, 0), (0x34, 0), (4, 99), (5, 4)])
 @pytest.mark.parametrize("missing", [False, True])
 async def test_initialisation_needs_all_fresh_observations(
     lamp, setup_entry, monkeypatch, domain, wrong, missing

@@ -558,7 +558,7 @@ class Lamp:
     def _apply_projector(self, command: Any) -> None:
         if _named(command.opcode) == "projection":
             if command.body.selector == 1:
-                self.power = bool(command.body.enabled)
+                self.parts[0] = bool(command.body.enabled)
             else:
                 mask = {3: 8, 4: 32, 6: 4, 7: 2}[command.body.selector]
                 self.projector_flags = self.projector_flags & ~mask | (mask if command.body.enabled else 0)
@@ -738,7 +738,7 @@ class Lamp:
 
     def query_reply(self, domain: int, group: int) -> bytes | None:
         if domain == Domain.projection:
-            flags = self.projector_flags | int(self.power) << 6
+            flags = self.projector_flags | int(self.parts[0]) << 6
             speaker = self.playing << 7 | int(self.bluetooth_speaker) << 6
             return frame(QUERY_PREFIX, domain, flags, self.brightness, speaker, self.track, self.volume)
         if domain == Domain.source_parts and self.speaks.model.status.part_status.keep_one_on:

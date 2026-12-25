@@ -23,6 +23,7 @@ enums:
     3: blink
     4: stream
   command_op:
+    0x01: power
     0x30: projection
     0x31: playback
     0x32: volume
@@ -34,7 +35,7 @@ enums:
     0x58: scene
   report_kind:
     0x20: brightness
-    0x30: detail
+    0x30: projection_switches
     0x31: projector_audio
   mode:
     0x04: scene
@@ -42,7 +43,8 @@ enums:
     0x0c: appearance
     0x0d: whole_static
   domain:
-    0x34: power
+    0x01: power
+    0x34: parts
     0x04: brightness
     0x05: colour_mode
     0x06: firmware
@@ -103,7 +105,7 @@ types:
           switch-on: report
           cases:
             'report_kind::brightness': lamp_reports_brightness_reply
-            'report_kind::detail': projection_change
+            'report_kind::projection_switches': projection_change
             'report_kind::projector_audio': audio_change
   audio_change:
     seq:
@@ -138,6 +140,8 @@ types:
       - id: remainder
         size-eos: true
     instances:
+      is_on:
+        value: (overall & 1) != 0
       projection_on:
         value: (projection & 1) != 0
   command_write:
@@ -152,12 +156,17 @@ types:
         type:
           switch-on: opcode
           cases:
+            'command_op::power': power_cmd
             'command_op::projection': setting
             'command_op::playback': playback
             'command_op::volume': volume
             'command_op::brightness': brightness_cmd
             'command_op::multi': multi
             'command_op::disconnect_speaker': zero_body
+  power_cmd:
+    seq:
+      - id: is_on
+        type: u1
   brightness_cmd:
     seq:
       - id: percent
@@ -198,6 +207,7 @@ types:
         valid:
           any-of:
             - domain::power
+            - domain::parts
             - domain::brightness
             - domain::colour_mode
             - domain::firmware
@@ -208,6 +218,7 @@ types:
           switch-on: domain
           cases:
             'domain::power': zero_body
+            'domain::parts': zero_body
             'domain::brightness': zero_body
             'domain::colour_mode': colour_mode_query_body
             'domain::firmware': zero_body
@@ -220,6 +231,7 @@ types:
         valid:
           any-of:
             - domain::power
+            - domain::parts
             - domain::brightness
             - domain::colour_mode
             - domain::firmware
@@ -229,7 +241,8 @@ types:
         type:
           switch-on: domain
           cases:
-            'domain::power': status
+            'domain::power': power_reply
+            'domain::parts': status
             'domain::brightness': brightness_reply
             'domain::colour_mode': colour_mode
             'domain::firmware': version_reply
@@ -248,6 +261,13 @@ types:
             'mode::diy': diy_reply
             'mode::whole_static': whole_static_reply
             'mode::appearance': named_mode_reply
+  power_reply:
+    doc: Only the first byte is power.
+    seq:
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   named_mode_reply:
     doc: What the lamp shows arrives in the combined reply.
     seq:
@@ -684,7 +704,7 @@ types:
       - id: remainder
         size-eos: true
     instances:
-      is_on:
+      projection_on:
         value: (flags & 0x40) != 0
       projector_pairing:
         value: (flags & 0x10) != 0
