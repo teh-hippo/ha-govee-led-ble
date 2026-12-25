@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from habluetooth import get_manager
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import BluetoothServiceInfo
 from homeassistant.config_entries import ConfigEntryState
@@ -30,7 +31,7 @@ def _seen(hass, manufacturer_data) -> None:
 @pytest.fixture
 def scans(hass, enable_bluetooth, request):
     """Every active scan asked for; `answer` is what the lamp then sends."""
-    manager = bluetooth.api._get_manager(hass)
+    manager = get_manager()
     asked = []
 
     async def scan(duration=None) -> None:
