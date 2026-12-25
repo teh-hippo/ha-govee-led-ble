@@ -705,6 +705,7 @@ class DreamView:
     same_brightness: bool = False
     module_addressed: bool = False
     music_group: bool = False
+    movie_first: bool = False  # picture sampling numbers Movie before Game
 
 
 __all__ = [

@@ -299,6 +299,7 @@ class Sync:
     same_brightness: bool
     max_members: int | None = None
     music_group: bool = False
+    movie_first: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -913,6 +914,7 @@ class Resolved:
             same_brightness=sync.same_brightness,
             module_addressed=sync.route == Operations.module,
             music_group=sync.music_group,
+            movie_first=sync.movie_first,
         )
 
     @property
