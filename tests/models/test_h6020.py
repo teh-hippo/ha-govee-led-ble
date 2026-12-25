@@ -254,6 +254,7 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
         (Register.PAIRING_EFFECT, 4, "00200000"),
         (Register.BLUETOOTH_SPEAKER, 6, "00800000"),
         (Register.ENERGY_SAVING, 7, "00040000"),
+        (Register.INDICATOR_LIGHT, 8, "00020000"),
         (Register.TOUCH_WAKE, 11, "00000040"),
     ],
 )
@@ -275,9 +276,19 @@ def test_switching_the_speaker_on_also_starts_pairing() -> None:
     ]
 
 
-@pytest.mark.parametrize(("firmware", "offered"), [(None, False), ("1.00.38", False), ("1.00.39", True)])
-def test_touch_wake_needs_its_firmware(firmware: str | None, offered: bool) -> None:
-    assert (Control.TOUCH_WAKE in MODEL.resolve(firmware=firmware, protocol="1/1").controls) is offered
+@pytest.mark.parametrize(
+    ("firmware", "offered"),
+    [
+        (None, set()),
+        ("1.00.24", set()),
+        ("1.00.25", {Control.INDICATOR_LIGHT}),
+        ("1.00.38", {Control.INDICATOR_LIGHT}),
+        ("1.00.39", {Control.INDICATOR_LIGHT, Control.TOUCH_WAKE}),
+    ],
+)
+def test_later_switches_need_their_firmware(firmware: str | None, offered: set[Control]) -> None:
+    controls = MODEL.resolve(firmware=firmware, protocol="1/1").controls
+    assert controls & {Control.INDICATOR_LIGHT, Control.TOUCH_WAKE} == offered
 
 
 def test_speaker_report_updates_both_switches() -> None:

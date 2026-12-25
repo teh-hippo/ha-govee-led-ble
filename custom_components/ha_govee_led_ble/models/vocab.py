@@ -228,6 +228,7 @@ class Register(StrEnum):
     PAIRING_SOUND = "pairing_sound"
     PAIRING_EFFECT = "pairing_effect"
     ENERGY_SAVING = "energy_saving"
+    INDICATOR_LIGHT = "indicator_light"
     TOUCH_WAKE = "touch_wake"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
@@ -272,6 +273,7 @@ DEVICE_SWITCHES = frozenset(
         Register.PAIRING_SOUND,
         Register.PAIRING_EFFECT,
         Register.ENERGY_SAVING,
+        Register.INDICATOR_LIGHT,
         Register.TOUCH_WAKE,
     }
 )
@@ -289,6 +291,7 @@ class Control(StrEnum):
     PAIRING_SOUND = "pairing_sound"
     PAIRING_EFFECT = "pairing_effect"
     ENERGY_SAVING = "energy_saving"
+    INDICATOR_LIGHT = "indicator_light"
     TOUCH_WAKE = "touch_wake"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
@@ -419,6 +422,7 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         Control.PAIRING_SOUND: SwitchSpec(Register.PAIRING_SOUND, visible_default=False),
         Control.PAIRING_EFFECT: SwitchSpec(Register.PAIRING_EFFECT, visible_default=False),
         Control.ENERGY_SAVING: SwitchSpec(Register.ENERGY_SAVING),
+        Control.INDICATOR_LIGHT: SwitchSpec(Register.INDICATOR_LIGHT, visible_default=False),
         Control.TOUCH_WAKE: SwitchSpec(Register.TOUCH_WAKE, visible_default=False),
         Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
         Control.CURTAIN_DIRECTION: SelectSpec(

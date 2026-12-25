@@ -143,6 +143,9 @@
       "energy_saving": {
         "default": "mdi:leaf"
       },
+      "indicator_light": {
+        "default": "mdi:led-on"
+      },
       "touch_wake": {
         "default": "mdi:gesture-tap"
       },

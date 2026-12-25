@@ -26,6 +26,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.device_switch("pairing_effect", 4),
             via.device_switch("energy_saving", 7),
         )
+        if unit.firmware.at_least("1.00.25"):
+            yield spec.settings(via.device_switch("indicator_light", 8))
         if unit.firmware.at_least("1.00.39"):
             yield spec.settings(via.device_switch("touch_wake", 11))
         yield spec.actions(via.disconnect_speaker)
