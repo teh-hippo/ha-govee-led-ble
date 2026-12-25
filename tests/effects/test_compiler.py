@@ -555,7 +555,9 @@ def _palette_model(monkeypatch, palette: PaletteSpec) -> Resolved:
 
 def test_section_palette_checks_each_part_after_inheriting_defaults(monkeypatch) -> None:
     family = STANDARD_PALETTE.families[0]
-    model = _palette_model(monkeypatch, replace(STANDARD_PALETTE, section_families=(family,)))
+    model = _palette_model(
+        monkeypatch, replace(STANDARD_PALETTE, section_families=(family,), section_body=lambda *_: b"")
+    )
     part = {"family": family.code, "variant": family.substyles[0].code}
     draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]]}
     for parts, reason in (

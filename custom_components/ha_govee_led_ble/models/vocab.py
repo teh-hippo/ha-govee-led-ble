@@ -53,6 +53,7 @@ from .authoring import (
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
+    SectionPalette,
 )
 from .capabilities import Capability
 from .effects import (
@@ -784,6 +785,7 @@ __all__ = [
     "Scenes",
     "SectionColour",
     "SectionLayout",
+    "SectionPalette",
     "SelectSpec",
     "SensorSpec",
     "SizedEffect",

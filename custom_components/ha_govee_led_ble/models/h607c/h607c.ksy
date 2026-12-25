@@ -15,11 +15,11 @@ meta:
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
-    - ../../protocol/blocks/part_info
     - ../../protocol/blocks/dreamview_module
-    - ../../protocol/blocks/section_palette
 doc: A floor lamp with separately controlled lighting in the pole and base.
 enums:
+  section_layout:
+    0x99: paired
   pole_mode:
     0x00: none
     0x08: strike
@@ -210,7 +210,7 @@ types:
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode_reply
             'standard_status::domain::firmware': version_reply
-            'standard_status::domain::hardware': part_info::reply
+            'standard_status::domain::hardware': part_info_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::dreamview_module': dreamview_module_reply
             'standard_status::domain::gradual': standard_status_flag_reply
@@ -618,6 +618,20 @@ types:
         type: b1
       - id: direction
         type: b2
+  part_info_reply:
+    seq:
+      - id: selector
+        type: u1
+        valid:
+          any-of: [3, 8]
+      - id: text_bytes
+        size-eos: true
+        if: selector == 3
+      - id: status
+        type: packed_status_reply
+        if: selector == 8
+      - id: padding
+        size-eos: true
   section_palette_body:
     seq:
       - id: marker
@@ -626,10 +640,10 @@ types:
         type: u1
       - id: single
         type: settings(family)
-        if: family != section_palette::layout::paired.to_i
+        if: family != section_layout::paired.to_i
       - id: sections
         type: section
-        if: family == section_palette::layout::paired.to_i
+        if: family == section_layout::paired.to_i
         repeat: expr
         repeat-expr: section_count
       - id: padding
@@ -640,7 +654,7 @@ types:
       section_count:
         value: 2
       encoded_size:
-        value: '2 + (family == section_palette::layout::paired.to_i ? sections[0].encoded_size + sections[1].encoded_size
+        value: '2 + (family == section_layout::paired.to_i ? sections[0].encoded_size + sections[1].encoded_size
           : single.encoded_size) + padding.size'
   settings:
     instances:

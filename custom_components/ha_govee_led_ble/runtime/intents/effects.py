@@ -14,7 +14,6 @@ from ...protocol.transport import Transfer, fragment_byte_indexed, fragment_word
 from ...protocol.writers import (
     effect_bodies,
     native_bodies,
-    section_palette,
     standard_commands,
 )
 from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, SourceEffect, Uploaded
@@ -69,8 +68,10 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
             if m.palette is None:
                 raise ValueError("model has no palette authoring specification")
-            if m.palette.section_families:
-                return [*section_palette.upload(intent.sections, paired=combined), _start(route, intent)]
+            if m.palette.section_body is not None:
+                if intent.own_body is None:
+                    raise ValueError("palette settings do not match this controller")
+                return [*fragment_byte_indexed(m.palette.own_subtype, intent.own_body), _start(route, intent)]
             minimum, maximum = m.palette.colour_bounds(pairs)
             if not minimum <= len(palette) <= maximum:
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
@@ -79,7 +80,7 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
                 if intent.own_body is None or combined or len(pairs) != 1 or pairs[0][0] not in own:
                     raise ValueError("palette settings do not match this controller")
                 return [
-                    *fragment_byte_indexed(effect_bodies.Subtype.native_layers, intent.own_body),
+                    *fragment_byte_indexed(m.palette.own_subtype, intent.own_body),
                     _start(route, intent),
                 ]
             if route.upload_destination:
