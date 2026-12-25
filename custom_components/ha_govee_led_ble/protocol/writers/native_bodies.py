@@ -1,19 +1,16 @@
 """Native layer and point-group bodies, serialized by their shared schemas."""
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from kaitaistruct import ConsistencyError, KaitaiStructError
 
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, parse, rgb_node, serialize
-from . import dual_section
 from . import single_palette_diy as single
 from .effect_bodies import MatrixMarker, Subtype
-
-DualBody = dual_section.DualBody
-Section = dual_section.Section
 
 Layers = load_generated_class("native_layers", "NativeLayers")
 Points = load_generated_class("point_layers", "PointLayers")
@@ -27,6 +24,23 @@ _PALETTE_HEAD = 1
 _CHANNELS = 3
 _ACCUMULATION_HEAD = 5
 _PAINT_SETTINGS = 10  # action, speed, level, priority, duration and four unknown bytes
+
+
+class OwnBody(ABC):
+    """A body whose format belongs to one lamp."""
+
+    kind: ClassVar[str]
+
+    @abstractmethod
+    def encode(self) -> bytes: ...
+
+    @abstractmethod
+    def content(self) -> dict[str, Any]:
+        """The saved fields, without its kind and family."""
+
+    @abstractmethod
+    def studio(self) -> dict[str, Any]:
+        """What Studio needs beside a preset's name and content."""
 
 
 @dataclass(frozen=True)
@@ -203,7 +217,7 @@ class SizedPaletteBody:
             raise ValueError("sized palette colour count is outside the authoring range")
 
 
-type Body = DiyBody | PaintBody | AccumulationBody | SizedPaletteBody | DualBody
+type Body = DiyBody | PaintBody | AccumulationBody | SizedPaletteBody | OwnBody
 
 
 def decode(data: bytes, *, body_type: type[DiyBody] | type[PaintBody] | type[AccumulationBody]) -> Body:
@@ -334,8 +348,8 @@ def _rgb(value: Any) -> Rgb:
 
 def encode(content: Body) -> bytes:
     try:
-        if isinstance(content, DualBody):
-            return dual_section.encode(content)
+        if isinstance(content, OwnBody):
+            return content.encode()
         if isinstance(content, SizedPaletteBody):
             return single.sized_body(content.variant, content.speed, content.palette, direction=content.direction)
         if isinstance(content, AccumulationBody):

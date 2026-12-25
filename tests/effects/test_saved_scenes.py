@@ -10,13 +10,13 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content, scene_layer_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content, encode, layer_from_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
-from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.catalogue import SceneOperation, SceneType
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Operations, Resolved, Specification
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER, MATRIX_SCENE
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
+from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
-from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.protocol.transport import fragment_byte_indexed, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
@@ -53,7 +53,11 @@ def _saved(scene_id: int, effect_id: int, speed: int | None = None) -> dict[str,
     }
 
 
-async def test_matrix_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch) -> None:
+def _upload(param: bytes) -> list[bytes]:
+    return fragment_byte_indexed(0x58, b"\x5a" + param[1:])
+
+
+async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch) -> None:
     # Sunset Glow's catalogue body: the first layer runs at 50, not the slider default of 70.
     body = base64.b64decode(
         "QQEBAWQAA68AA6EABxj7VgcAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcP/38AGBkaYmNkZWZsbW50dXZ3EP+3ABscHR4f"
@@ -79,7 +83,10 @@ async def test_matrix_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
         product=replace(CEILING_MODEL, sku="HMATRIXSCENE"),
         declarations=(
             Specification.light(power=Operations.power),
-            Specification.scenes(SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue), Operations.matrix_scene),
+            Specification.scenes(
+                SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue),
+                SceneRoute(operations=frozenset({SceneOperation.NATIVE}), native_upload=_upload),
+            ),
         ),
     )
     key = "sunset glow"
@@ -104,13 +111,6 @@ async def test_matrix_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
     for rejected in (0, 101, True, 40.5):
         with pytest.raises(EffectError, match="speed index"):
             compile_content(model, {**content, "speed_index": rejected})
-
-
-@pytest.mark.parametrize(("prefix", "wire"), [(0x40, b"\x58\x5a"), (0x41, b"\x58\x5a"), (0x42, b"\x04")])
-def test_matrix_scene_prefix_precedes_fragmentation(prefix: int, wire: bytes) -> None:
-    tail = bytes(range(32))
-    [(_, envelope)] = uploads(MATRIX_SCENE(bytes([prefix]) + tail))
-    assert envelope[2:] == (wire + tail).ljust(len(envelope) - 2, b"\0")
 
 
 def test_preset_and_scene_layers_share_one_content_shape() -> None:

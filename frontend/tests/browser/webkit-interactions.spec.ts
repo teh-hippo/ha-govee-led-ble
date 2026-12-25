@@ -303,8 +303,8 @@ test("Studio can create either palette format when a device advertises both", as
       ...regular, config_entry_id: "entry-sections", display_name: "Two sections", light_entity_id: "light.sections",
       catalogue: {
         ...regular.catalogue, custom_kinds: ["dual_section"], palette: null, dual_sections: [
-          { id: "first", label: "First fade", speed_min: 1, content: { ...basic, basic: false, first: layer, second: null } },
-          { id: "second", label: "Second swing", speed_min: 1, content: basic },
+          { id: "first", label: "First fade", speed_min: 1, kelvin: [1000, 10000], content: { ...basic, basic: false, first: layer, second: null } },
+          { id: "second", label: "Second swing", speed_min: 1, kelvin: [1000, 10000], content: basic },
         ],
       },
     };

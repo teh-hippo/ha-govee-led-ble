@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
+from .scenes import SCENES
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 
@@ -17,7 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.swatch_or_rgb, white=white)
     yield spec.settings(via.gradual)
 
-    yield spec.scenes(unit.menu.scenes, via.matrix_scene)
+    yield spec.scenes(unit.menu.scenes, SCENES)
     yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),

@@ -32,7 +32,6 @@ from ..protocol.writers.effect_bodies import (
     RandomSelection,
     Subtype,
 )
-from ..protocol.writers.effect_bodies import matrix_scene as MATRIX_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.single_palette_diy import Sized
 from .authoring import (
     EARLY_STRIP_FOUR_COLOURS,
@@ -713,7 +712,6 @@ __all__ = [
     "IDENTITY_READS",
     "INLINE_VIDEO_ZONES",
     "INSTALLATION_DIAGRAMS",
-    "MATRIX_SCENE",
     "MOVIE",
     "MUSIC_PALETTE",
     "MUSIC_PALETTE_MAX",

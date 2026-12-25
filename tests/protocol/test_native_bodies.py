@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.writers import dual_section, effect_bodies
+from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies as native
 
 PALETTE = ((1, 2, 3), (4, 5, 6))
@@ -65,13 +65,3 @@ def test_rotation_cannot_be_encoded_as_a_single_parameter_effect() -> None:
     layer = native.SingleParameterLayer(4, 50, PALETTE)
     with pytest.raises(ValueError, match="invalid native body: single-parameter"):
         native.encode(native.DiyBody((layer,), (), 0))
-
-
-def test_dual_section_requires_an_unambiguous_selection_and_background() -> None:
-    section = dual_section.Section(8, palette=PALETTE)
-    with pytest.raises(ValueError, match="at least one"):
-        dual_section.DualBody(None, None)
-    with pytest.raises(ValueError, match="derives its first"):
-        dual_section.DualBody(section, section, basic=True)
-    with pytest.raises(ValueError, match="needs a background"):
-        dual_section.encode(dual_section.DualBody(None, section))

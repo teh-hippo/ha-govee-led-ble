@@ -3,6 +3,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6020.motion import defaults as motion_defaults
 from custom_components.ha_govee_led_ble.models.h6022.drawing import DRAWING
+from custom_components.ha_govee_led_ble.models.h6022.scenes import upload
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
@@ -159,3 +160,10 @@ def test_music_settings_reach_the_upload(name: str, parameters: tuple[tuple[str,
 def test_music_palette_minimum(name: str, minimum: int) -> None:
     with pytest.raises(ValueError, match=f"{minimum} to 8 colours"):
         frames(MODEL, MusicIntent(name, palette=((1, 2, 3),) * (minimum - 1)))
+
+
+@pytest.mark.parametrize(("prefix", "wire"), [(0x40, b"\x58\x5a"), (0x41, b"\x58\x5a"), (0x42, b"\x04")])
+def test_matrix_scene_prefix_precedes_fragmentation(prefix: int, wire: bytes) -> None:
+    tail = bytes(range(32))
+    [(_, envelope)] = uploads(upload(bytes([prefix]) + tail))
+    assert envelope[2:] == (wire + tail).ljust(len(envelope) - 2, b"\0")
