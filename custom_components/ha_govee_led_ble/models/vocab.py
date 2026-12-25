@@ -11,46 +11,29 @@ from ..protocol.converters import (
     PERCENT_MAX,
     RGB_WHITE,
     BarMask,
-    BrightnessRegister,
     KelvinRange,
     brightness_percent,
     segment_mask_lsb,
-    segment_mask_pair,
 )
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     early_commands,
     native_bodies,
-    paired_colour,
     parts,
-    projector,
     standard_commands,
     standard_queries,
     video_settings,
-    whole_colour,
 )
 from ..protocol.writers import light_count as _light_count
-from ..protocol.writers.big_endian_colour import direct_colour as BIG_ENDIAN_DIRECT_COLOUR  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.compact_music import CompactMusic
 from ..protocol.writers.counted_palette_music import BulbMusic, ChromaticMusic, CountedPaletteMusic
-from ..protocol.writers.early_whole_colour import static_colour as FLAGGED_WHOLE_COLOUR  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.effect_bodies import (
-    FIXED_DIY_DESTINATION,
     ChromaticPalette,
     QuantitySelection,
     RandomSelection,
     Subtype,
 )
-from ..protocol.writers.effect_bodies import curtain_scene as CURTAIN_SCENE  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.effect_bodies import matrix_scene as MATRIX_SCENE  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.masked_colour import static_colour as MASKED_COLOUR  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.masked_music import music_selector as MASKED_MUSIC  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.masked_music import short_energetic_selector as SHORT_ENERGETIC_MUSIC  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.plain_music import music_selector as PLAIN_MUSIC  # noqa: N812 - model data names the selected callable.
 from ..protocol.writers.single_palette_diy import Sized
-from ..protocol.writers.whole_colour import companion_static_colour as COMPANION_WHOLE_COLOUR  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.whole_music import music_selector as WHOLE_MUSIC  # noqa: N812 - model data names the selected callable.
-from ..protocol.writers.whole_music import single_music_selector as SINGLE_WHOLE_MUSIC  # noqa: N812 - model data names the selected callable.
 from .authoring import (
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
@@ -61,10 +44,7 @@ from .authoring import (
     PALETTE_FLOW,
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
-    PALETTE_MUSIC,
     PALETTE_STREAM,
-    PHYSICAL_IC_PAINT,
-    STANDARD_PAINT,
     STANDARD_PALETTE,
     STRIP_NON_MUSIC_FAMILIES,
     WHOLE_BASIC_PALETTE,
@@ -77,13 +57,7 @@ from .authoring import (
     PaletteSubstyle,
 )
 from .capabilities import Capability
-from .catalogue import Scene, SceneOperation, SceneType
 from .effects import (
-    DIY_ROUTE,
-    EARLY_EDITOR_ROUTE,
-    EDITOR_ROUTE,
-    FIXED_WORKSHOP_ROUTE,
-    WORKSHOP_ROUTE,
     EffectKind,
     EffectRoute,
     NativeEffects,
@@ -93,40 +67,28 @@ from .effects import (
     Start,
     native_body_kind,
 )
-from .geometry import ConfiguredStrings, Geometry, Recipe, SectionLayout
-from .identity import IdentityPolicy, ProtocolConflictError
-from .layer_patterns import BULB_RIBBON, bloom_layers, bulb_spin_layers, meteor_layers, shower_layers, stack_layers
+from .geometry import Geometry, Recipe, SectionLayout
+from .identity import ProtocolConflictError
+from .layer_patterns import BULB_RIBBON, bulb_spin_layers
 from .layered_presets import (
     DEFAULT_BLANK_LAYER,
     LayeredAreaSpec,
-    LayeredBrightnessBlock,
-    LayeredDistributionSpec,
-    LayeredLayerSpec,
     LayeredMovementSpec,
     LayeredPreset,
     LayeredReply,
-    rgbic_layered_presets,
 )
 from .layered_presets import _brightness as brightness_block
 from .layered_presets import _layer as preset_layer
 from .music import (
     BLUE,
     CYAN,
-    FLOOR_LAMP_MUSIC,
-    GRAFFITI_MUSIC_MODE,
     GREEN,
-    MASKED_MUSIC_MODES,
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
     NO_COLOUR,
     ORANGE,
     PANEL_MUSIC,
-    PLAIN_MUSIC_MODES,
     RED,
-    RGB_MUSIC,
-    RGB_MUSIC_WITH_PALETTE,
-    RGBIC_SLUGS,
-    SPRAWL_MUSIC_MODE,
     STANDARD_MUSIC_MODES,
     VIOLET,
     YELLOW,
@@ -140,54 +102,30 @@ from .music import (
     MusicPreset,
     Rgb,
     RgbicMusicOptions,
-    floor_lamp_music_with_presets,
     rgbic_music,
 )
-from .normal_presets import normal_presets
-from .scenes import RGB_LOCAL_SCENES, RGB_SCENE_OPERATIONS, RGBIC_LOCAL_SCENES, Scenes
+from .scenes import RGBIC_LOCAL_SCENES, Scenes
 from .status import (
     COUNT_READS,
     IDENTITY_READS,
-    SEGMENT_READS,
-    STANDARD_POLLED,
-    STANDARD_READS,
     VERSION_READS,
-    WIFI_VERSION_READS,
     Clock,
     ConnectRead,
     Pacing,
     PartDialect,
     PolledRead,
-    Queries,
     Read,
     Reread,
     SectionColour,
-    StandardStatus,
     WholeColourLayout,
 )
-from .versions import Version, parse
 
 NATIVE_BODIES = native_bodies
 NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
 GROUPED_BODY_SUBTYPE = Subtype.grouped_effect
 SizedEffect = Sized.Effect
-PAIRED_MUSIC = paired_colour.music
-COMBINED_PARTS = parts.combined
-SWAP_PARTS = parts.swap
-WHOLE_COLOUR = whole_colour.static_colour
-PROJECTOR_POWER = projector.power
-PROJECTOR_POWER_QUERY = standard_queries.projection
-PROJECTOR_SCENE = projector.scene
-PICKER_WHOLE_COLOUR = whole_colour.picker_static_colour
 EARLY_COMMANDS = early_commands
-PAIRED_COLOUR = paired_colour
-PART_COMMANDS = parts
-RHYTHM_FLAG_MUSIC_SELECTOR = standard_commands.rhythm_flag_music_selector
-FLAGGED_COLOUR_QUERY = standard_queries.flagged_colour_mode
 COLOUR_SEGMENTS = standard_queries.colour_segments
-EARLY_GRADUAL_QUERY = standard_queries.gradual_early
-POWER_ON_STATE_QUERY = standard_queries.power_on_state
-BRANDED_AND_GBK_NAMES = ("ihoment_", "Govee_", "Minger_", "GBK_")  # GVH and GV names carry no ID for type 0
 
 
 HDMI_INPUTS = range(1, 5)
@@ -756,43 +694,25 @@ class DreamView:
 
 __all__ = [
     "ACK",
-    "BIG_ENDIAN_DIRECT_COLOUR",
     "BLUE",
-    "BRANDED_AND_GBK_NAMES",
     "BULB_RIBBON",
     "COLOUR_SEGMENTS",
-    "COMBINED_PARTS",
-    "COMPANION_WHOLE_COLOUR",
     "CONTROL_SPECS",
     "COUNT_READS",
-    "CURTAIN_SCENE",
     "CYAN",
     "DEFAULT_BLANK_LAYER",
     "DISPLAY_SETTING_READS",
-    "DIY_ROUTE",
     "DREAMVIEW_READS",
     "EARLY_COMMANDS",
-    "EARLY_EDITOR_ROUTE",
-    "EARLY_GRADUAL_QUERY",
     "EARLY_STRIP_FOUR_COLOURS",
     "EARLY_STRIP_PALETTE",
-    "EDITOR_ROUTE",
-    "FIXED_DIY_DESTINATION",
-    "FIXED_WORKSHOP_ROUTE",
-    "FLAGGED_COLOUR_QUERY",
-    "FLAGGED_WHOLE_COLOUR",
-    "FLOOR_LAMP_MUSIC",
     "FLOOR_LAMP_PALETTE",
     "GAME",
-    "GRAFFITI_MUSIC_MODE",
     "GREEN",
     "GROUPED_BODY_SUBTYPE",
     "IDENTITY_READS",
     "INLINE_VIDEO_ZONES",
     "INSTALLATION_DIAGRAMS",
-    "MASKED_COLOUR",
-    "MASKED_MUSIC",
-    "MASKED_MUSIC_MODES",
     "MATRIX_SCENE",
     "MOVIE",
     "MUSIC_PALETTE",
@@ -801,66 +721,33 @@ __all__ = [
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",
     "ORANGE",
-    "PAIRED_COLOUR",
-    "PAIRED_MUSIC",
     "PALETTE_BLINKING",
     "PALETTE_CHASE",
     "PALETTE_FADE",
     "PALETTE_FLOW",
     "PALETTE_JUMPING",
     "PALETTE_MARQUEE",
-    "PALETTE_MUSIC",
     "PALETTE_STREAM",
     "PANEL_MUSIC",
-    "PART_COMMANDS",
-    "PHYSICAL_IC_PAINT",
-    "PICKER_WHOLE_COLOUR",
-    "PLAIN_MUSIC",
-    "PLAIN_MUSIC_MODES",
-    "POWER_ON_STATE_QUERY",
-    "PROJECTOR_POWER",
-    "PROJECTOR_POWER_QUERY",
-    "PROJECTOR_SCENE",
     "RED",
     "RGBIC_LOCAL_SCENES",
-    "RGBIC_SLUGS",
-    "RGB_LOCAL_SCENES",
-    "RGB_MUSIC",
-    "RGB_MUSIC_WITH_PALETTE",
-    "RGB_SCENE_OPERATIONS",
-    "RHYTHM_FLAG_MUSIC_SELECTOR",
-    "SEGMENT_READS",
-    "SHORT_ENERGETIC_MUSIC",
-    "SINGLE_WHOLE_MUSIC",
-    "SPRAWL_MUSIC_MODE",
     "STANDARD_CONFIRM",
     "STANDARD_MUSIC_MODES",
-    "STANDARD_PAINT",
     "STANDARD_PALETTE",
-    "STANDARD_POLLED",
-    "STANDARD_READS",
     "STRIP_NON_MUSIC_FAMILIES",
-    "SWAP_PARTS",
     "VERSION_READS",
     "VIOLET",
     "WHOLE_BASIC_PALETTE",
-    "WHOLE_COLOUR",
     "WHOLE_LIGHT_PALETTE",
-    "WHOLE_MUSIC",
-    "WIFI_VERSION_READS",
-    "WORKSHOP_ROUTE",
     "YELLOW",
     "BarMask",
     "BlankScreenTimerChoices",
-    "BrightnessRegister",
     "BulbMusic",
     "Capability",
     "ChromaticFamily",
     "ChromaticMusic",
     "ChromaticPalette",
     "Clock",
-    "CompactMusic",
-    "ConfiguredStrings",
     "ConnectRead",
     "Control",
     "ControlSpec",
@@ -872,13 +759,9 @@ __all__ = [
     "EffectRoute",
     "Evidence",
     "Geometry",
-    "IdentityPolicy",
     "InlineVideoState",
     "KelvinRange",
     "LayeredAreaSpec",
-    "LayeredBrightnessBlock",
-    "LayeredDistributionSpec",
-    "LayeredLayerSpec",
     "LayeredMovementSpec",
     "LayeredPreset",
     "LayeredReply",
@@ -903,17 +786,12 @@ __all__ = [
     "ProtocolConflictError",
     "ProtocolId",
     "QuantitySelection",
-    "Queries",
     "RandomSelection",
     "Read",
     "Recipe",
     "Register",
     "Reread",
-    "Rgb",
     "RgbicMusicOptions",
-    "Scene",
-    "SceneOperation",
-    "SceneType",
     "Scenes",
     "SectionColour",
     "SectionLayout",
@@ -922,36 +800,22 @@ __all__ = [
     "SizedEffect",
     "SizedPaletteVariant",
     "StandardCommands",
-    "StandardStatus",
     "Start",
     "SwitchSpec",
     "Transfer",
-    "Version",
     "Video",
     "VideoContract",
     "VideoLayout",
-    "VideoMode",
     "VideoSetting",
     "VideoSettings",
     "VideoSubmode",
     "WhiteBalanceGains",
     "WholeColourLayout",
     "Writers",
-    "bloom_layers",
     "brightness_block",
-    "brightness_percent",
     "bulb_spin_layers",
-    "floor_lamp_music_with_presets",
-    "meteor_layers",
     "native_body_kind",
-    "normal_presets",
-    "parse",
     "preset_layer",
     "replace",
-    "rgbic_layered_presets",
     "rgbic_music",
-    "segment_mask_lsb",
-    "segment_mask_pair",
-    "shower_layers",
-    "stack_layers",
 ]

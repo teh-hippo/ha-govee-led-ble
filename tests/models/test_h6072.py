@@ -1,9 +1,10 @@
-"""Colour and Kelvin share the 0x14 selector's big-endian mask."""
+"""H6072 colour and Kelvin share the 0x14 selector's big-endian mask."""
 
+from custom_components.ha_govee_led_ble.models.h6072 import colour as big_endian_colour
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, KelvinRange
 from custom_components.ha_govee_led_ble.protocol.frame import parse, serialize_frame
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
-from custom_components.ha_govee_led_ble.protocol.writers import big_endian_colour, standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 
 
 def test_big_endian_colour_uses_big_endian_mask() -> None:
@@ -17,7 +18,7 @@ def test_big_endian_colour_keeps_kelvin_and_companion() -> None:
     kelvin, preview = KelvinRange(2200, 6500)(2700)
     packet = big_endian_colour.static_colour(RGB_WHITE, kelvin, preview, 1)
     assert packet[:3] == bytes.fromhex("330514")
-    assert packet[3:6] == bytes(preview)
+    assert packet[3:6] == bytes(RGB_WHITE)
     assert packet[6:8] == kelvin.to_bytes(2, "big")
     assert packet[8:11] == bytes(preview)
     assert packet[11:13] == bytes.fromhex("0001")

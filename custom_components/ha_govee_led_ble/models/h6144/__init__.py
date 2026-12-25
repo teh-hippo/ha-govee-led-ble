@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
+from .music import short_energetic_selector
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"), listed_only=True)
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
@@ -37,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.music(
         unit.menu.strip_programmes(uploaded=uploaded_music),
-        via.short_energetic if early else via.music,
+        via.masked_music.using(short_energetic_selector) if early else via.music,
         sensitivity=(0, 99),
     )
     yield spec.design(unit.menu.palettes(combined=True), upload)

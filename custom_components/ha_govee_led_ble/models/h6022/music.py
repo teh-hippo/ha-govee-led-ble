@@ -1,6 +1,9 @@
 """The matrix's music modes."""
 
-from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, CompactMusic, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ...protocol.frame import schema_root
+from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, Music, MusicMode, MusicParameterSpec, MusicPreset
+
+CompactMusic = schema_root("compact_music")
 
 _SOFT = CompactMusic.Style.soft
 
@@ -28,7 +31,7 @@ def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours:
 
 
 MUSIC = Music(
-    body_format="compact",
+    body_format="counted_palette",
     modes=(
         _mode("energetic", _STYLE, style=_SOFT),
         _mode("rhythm", _STYLE, style=_SOFT),

@@ -6,7 +6,15 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from ..protocol.writers import early_commands, masked_music, paired_colour, plain_music, standard_commands, whole_music
+from ..protocol.writers import (
+    counted_palette_music,
+    early_commands,
+    masked_music,
+    paired_colour,
+    plain_music,
+    standard_commands,
+    whole_music,
+)
 from . import music
 from .geometry import Recipe
 from .music import (
@@ -24,14 +32,11 @@ if TYPE_CHECKING:
 _SELECTORS: dict[str, Callable[..., bytes]] = {
     "music": standard_commands.music_selector,
     "scaled_music": standard_commands.music_selector,
-    "compact_music": standard_commands.music_selector,
-    "counted_palette": standard_commands.music_selector,
+    "counted_palette": counted_palette_music.selector,
     "bulb_music": standard_commands.music_selector,
     "early_music": early_commands.music_selector,
-    "keep_music_setting": plain_music.retained_selector,
     "plain_music": plain_music.music_selector,
     "masked_music": masked_music.music_selector,
-    "short_energetic": masked_music.short_energetic_selector,
     "styled_music": whole_music.music_selector,
     "single_music": whole_music.single_music_selector,
     "rhythm_flag": standard_commands.rhythm_flag_music_selector,
@@ -45,9 +50,7 @@ def music_selector(model: Resolved) -> Callable[..., bytes]:
     spec = model.music_spec
     if spec is None:
         return standard_commands.music_selector
-    if spec.selector is not None:
-        return spec.selector
-    return _SELECTORS[spec.start.name]
+    return spec.start.writer or _SELECTORS[spec.start.name]
 
 
 def _rgbic(spec: Specification, options: Mapping[str, object]) -> Music:
@@ -76,9 +79,9 @@ def _rgbic(spec: Specification, options: Mapping[str, object]) -> Music:
 
 def _strip(spec: Specification, *, uploaded: bool) -> Music:
     match spec.start.name:
-        case "plain_music" | "keep_music_setting":
+        case "plain_music":
             modes = music.PLAIN_MUSIC_MODES
-        case "masked_music" | "short_energetic":
+        case "masked_music":
             modes = music.MASKED_MUSIC_MODES
         case _:
             modes = music.STANDARD_MUSIC_MODES

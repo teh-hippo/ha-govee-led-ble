@@ -2,6 +2,7 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.h6144.music import short_energetic_selector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, SegmentColour, frames
@@ -55,3 +56,10 @@ def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music
         assert state.matches("mode", ("static", None), state.field("mode").observed)
         observe(page)
         assert state.value(("colour", 1)) == ((255, 185, 105) if kelvin > 0 else (1, 2, 3))
+
+
+def test_short_energetic_music_omits_the_fixed_colour_flag() -> None:
+    energetic = short_energetic_selector(16, 49)
+    assert energetic[:-1] == bytes.fromhex("3305111031").ljust(19, b"\0")
+    rhythm = short_energetic_selector(17, 49, calm=True, colour=(18, 52, 86))
+    assert rhythm[:-1] == bytes.fromhex("33051111310101123456").ljust(19, b"\0")

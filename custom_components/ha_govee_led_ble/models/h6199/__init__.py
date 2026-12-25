@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from ..vocab import EARLY_COMMANDS
 from .music import ORIGINAL, early_selector
 from .video import DEFAULTS, VIDEO, WHITE_BALANCE_GAINS
 
@@ -29,15 +30,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     )
     white = via.kelvin(2000, 9000)
+    colour = via.rgb.using(EARLY_COMMANDS.static_colour) if original else via.rgb
 
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if original else via.percent,
-        rgb=via.early_rgb if original else via.rgb,
+        rgb=colour,
         white=white,
     )
     yield spec.sections(
-        15, rgb=via.early_rgb if original else via.rgb, brightness=None if original else via.relative_level
+        15,
+        rgb=colour,
+        brightness=None if original else via.relative_level,
     )
     yield spec.settings(
         via.camera_position("top", "bottom"), via.gradient, via.strip_direction("clockwise", "anticlockwise")
@@ -48,9 +52,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
         ORIGINAL if original else unit.menu.strip_programmes,
-        via.early_video_music if original else via.music,
+        via.early_music.using(early_selector) if original else via.music,
         sensitivity=(0, 99),
-        selector=early_selector if original else None,
     )
     yield from _describe_video(unit, spec, via, read, original, expanded)
     yield spec.sync(via.controller, max_members=5, same_brightness=fw.at_least("1.09.00") and hw.at_least("3.02.01"))

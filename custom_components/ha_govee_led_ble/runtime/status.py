@@ -511,7 +511,7 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
     inline = model.status.inline_music
     mode, body = data.mode, data.mode_body
     if hasattr(type(body), "original_music"):
-        original = model.music_spec and model.music_spec.start.name == "early_video_music"
+        original = model.music_spec and model.music_spec.start.name == "early_music"
         body = body.original_music if original else body.modern_music
     if inline is not None and getattr(mode, "name", None) == "music" and not isinstance(body, bytes):
         code, detail = _inline_music(inline, body)

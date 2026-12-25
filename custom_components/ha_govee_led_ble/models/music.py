@@ -187,7 +187,7 @@ class Music:
     sensitivity_default: int | None = None  # what a mode starts with when none is asked for; None: the maximum
     rgbic: RgbicMusicOptions = field(default_factory=RgbicMusicOptions)
     mode_overrides: Mapping[str, MusicModeOverride] = field(default_factory=dict)
-    body_format: Literal["standard", "compact", "counted_palette"] = "standard"
+    body_format: Literal["standard", "counted_palette"] = "standard"
     companion_sensitivity_only: bool = False
     sensitivity_only_modes: tuple[str, ...] = ()
 
@@ -230,7 +230,7 @@ class Music:
                 if mode.preset.settings[name] != default:
                     raise ValueError(f"counted-palette music parameter {name} must match its preset default")
 
-    def format_for(self, slug: str) -> Literal["standard", "compact", "counted_palette"]:
+    def format_for(self, slug: str) -> Literal["standard", "counted_palette"]:
         return (
             "counted_palette"
             if any(mode.slug == slug and mode.counted_palette for mode in self.modes)

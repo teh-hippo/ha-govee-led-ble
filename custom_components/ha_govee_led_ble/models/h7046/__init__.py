@@ -18,7 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.bulb_colour, white=white)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb(per_bulb=True), white=white)
     yield spec.sections(
         lights.groups(55, limit=20, round_up=False), rgb=via.rgb, white=white, brightness=via.relative_level
     )

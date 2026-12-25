@@ -23,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual, via.power_return_state, via.hdmi_input)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.strip_programmes, via.hdmi_music, sensitivity=(0, 99), selector=selector)
+    yield spec.music(unit.menu.strip_programmes, via.music.using(selector), sensitivity=(0, 99))
     yield spec.video(
         ("movie",),
         via.hdmi,

@@ -6,6 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import EARLY_STRIP_FOUR_COLOURS, EARLY_STRIP_PALETTE
+from .music import retained_selector
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2"),
@@ -66,9 +67,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
+    oldest_music = via.plain_music(keeps_setting=True).using(retained_selector)
     yield spec.music(
         unit.menu.strip_programmes(uploaded=uploaded_music),
-        via.music if standard else via.masked_music if segmented else via.keep_music_setting,
+        via.music if standard else via.masked_music if segmented else oldest_music,
         sensitivity=(0, 99) if segmented else None,
     )
     palettes = (

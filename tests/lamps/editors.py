@@ -27,7 +27,7 @@ def _forest_menu() -> SceneMenu:
 
 
 _FOREST = _forest_menu()
-_COMPACT_MUSIC = choices.music("compact_music", "meteor").programmes
+_COMPACT_MUSIC = choices.music("counted_palette", "meteor").programmes
 _COUNTED_MUSIC = choices.music("counted_palette", "combined").programmes
 _SIZED = choices.editor("sized_palette")
 
@@ -49,7 +49,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
-    yield spec.music(_COMPACT_MUSIC, via.compact_music, sensitivity=(0, 99))
+    yield spec.music(_COMPACT_MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 

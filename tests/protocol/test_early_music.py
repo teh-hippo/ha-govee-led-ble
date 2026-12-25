@@ -37,13 +37,6 @@ def test_masked_music_rhythm_style_is_not_added_to_companion_modes() -> None:
     assert masked_music.music_selector(50, 49, calm=True)[5:-1] == bytes(14)
 
 
-def test_short_energetic_music_omits_the_fixed_colour_flag() -> None:
-    energetic = masked_music.short_energetic_selector(16, 49)
-    assert energetic[:-1] == bytes.fromhex("3305111031").ljust(19, b"\0")
-    rhythm = masked_music.short_energetic_selector(17, 49, calm=True, colour=(18, 52, 86))
-    assert rhythm[:-1] == bytes.fromhex("33051111310101123456").ljust(19, b"\0")
-
-
 @pytest.mark.parametrize(
     ("mode", "prefix"), [(0, "3305010031"), (3, "3305010331"), (1, "3305010131123456"), (2, "3305010231123456")]
 )
