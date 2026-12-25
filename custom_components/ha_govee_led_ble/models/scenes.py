@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
+from typing import Any
 
 from ..protocol.transport import Upload
 from .catalogue import Scene, SceneOperation, SceneType, scenes
@@ -19,7 +20,7 @@ class SceneRoute:
     uploads: bool = True  # it takes scene uploads, which every other scene needs
     operations: frozenset[SceneOperation] | None = None
     native_upload: Callable[[bytes], Upload] | None = None
-    native_speeds: Callable[[bytes, tuple[tuple[int, ...], ...]], bytes] | None = None
+    native_speeds: Callable[[bytes, Any], bytes] | None = None  # takes the catalogue's own speed option
     confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
 
 
@@ -76,7 +77,7 @@ class SceneRoutes:
     def own_scene(
         upload: Callable[[bytes], Upload],
         *,
-        speeds: Callable[[bytes, tuple[tuple[int, ...], ...]], bytes],
+        speeds: Callable[[bytes, Any], bytes],
         confirm_start: bool = False,
     ) -> SceneRoute:
         return SceneRoute(

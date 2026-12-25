@@ -9,7 +9,7 @@ from kaitaistruct import ConsistencyError, KaitaiStructError
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, parse, rgb_node, serialize
-from .effect_bodies import MatrixMarker, Subtype
+from .effect_bodies import Subtype
 
 Layers = load_generated_class("native_layers", "NativeLayers")
 Points = load_generated_class("point_layers", "PointLayers")
@@ -478,15 +478,3 @@ def layer_speeds(data: bytes, speeds: tuple[int, ...]) -> bytes:
             raise ValueError("an unknown layer has no qualified speed")
         layer.body.speed = speed
     return serialize(root, len(data))
-
-
-def matrix_speed(data: bytes, speed: int) -> bytes:
-    """Apply one selected speed to every coordinate layer, keeping the catalogue prefix."""
-    if not data or data[0] != MatrixMarker.catalogue_layers:
-        raise ValueError("invalid matrix scene prefix")
-    root = parse(load_generated_class("matrix_layers", "MatrixLayers"), data[1:])
-    if root._io.pos() != len(data) - 1:
-        raise ValueError("trailing matrix scene data")
-    for layer in root.layers:
-        layer.body.speed = speed
-    return data[:1] + serialize(root, len(data) - 1)

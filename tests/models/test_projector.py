@@ -152,7 +152,7 @@ async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) 
     entry = await setup_entry(LAMP_SKU)
     lamp.written.clear()
     with pytest.raises(ValueError, match="require projector readback"):
-        await entry.runtime_data.submit(SourceEdit(True, False))
+        await entry.runtime_data.submit(SourceEdit("stars", False))
     assert not lamp.written
 
 
@@ -190,18 +190,18 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     lamp.written.clear()
     await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6093_stars"}, blocking=True)
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 55 04 00 01 04 08 0f bb cc")
-    assert await entry.runtime_data.submit(SourceEdit(False, True, 80, (1, 2, 3)))
+    assert await entry.runtime_data.submit(SourceEdit("aurora", True, 80, (1, 2, 3)))
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 50 04 00 01 01 02 03 bb cc")
     async with lamp.pause_poll(entry.runtime_data.device):
-        level = asyncio.create_task(entry.runtime_data.submit(SourceEdit(False, True, brightness=40)))
-        colour = asyncio.create_task(entry.runtime_data.submit(SourceEdit(False, True, colour=(4, 5, 6))))
+        level = asyncio.create_task(entry.runtime_data.submit(SourceEdit("aurora", True, brightness=40)))
+        colour = asyncio.create_task(entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6))))
         await asyncio.sleep(0)
     assert all(await asyncio.gather(level, colour))
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
     current = b""
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="live projector appearance"):
-        await entry.runtime_data.submit(SourceEdit(True, True))
+        await entry.runtime_data.submit(SourceEdit("stars", True))
     assert not any(packet[0] in (0x33, 0xA3) for packet in lamp.written)
     state = entry.runtime_data.device.state
     assert state.reported(Read.PROJECTOR_APPEARANCE.value) is not None
@@ -443,14 +443,14 @@ async def test_disconnect_speaker_button(hass, setup_entry, lamp) -> None:
 def test_projector_stars_require_brightness_not_colour() -> None:
     appearance = bytes.fromhex("0000 0032 0032 0100640400 010000ff")
     with pytest.raises(ValueError, match="no colour palette"):
-        projector.edit(appearance, SourceEdit(True, True, colour=(1, 2, 3)))
+        projector.edit(appearance, SourceEdit("stars", True, colour=(1, 2, 3)))
     with pytest.raises(ValueError, match="explicit projector source brightness"):
-        projector.edit(appearance, SourceEdit(True, True))
+        projector.edit(appearance, SourceEdit("stars", True))
     bright = b"\x01\x65" + appearance[2:]
     assert projector.observed(bright)["stars"] is True
     with pytest.raises(ValueError, match="invalid projector appearance"):
-        projector.edit(bright, SourceEdit(False, False))
-    changed = projector.edit(appearance, SourceEdit(True, True, brightness=50))
+        projector.edit(bright, SourceEdit("aurora", False))
+    changed = projector.edit(appearance, SourceEdit("stars", True, brightness=50))
     assert changed == b"\x01\x32" + appearance[2:]
 
 
@@ -472,4 +472,4 @@ def test_projector_observes_source_flags_independently_of_levels_and_palette(pal
     assert observed["projector_appearance"] == appearance
     assert not projector.observed(b"\xff" + appearance[1:])["stars"]
     with pytest.raises(ValueError, match="invalid projector appearance"):
-        projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit(True, False))
+        projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit("stars", False))

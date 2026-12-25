@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from .drawing import DRAWING
 from .effects import NATIVE, PALETTE
+from .grouped import BULBS
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=(), listed_only=True)
@@ -27,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
-    yield spec.design(unit.menu.grouped(NATIVE, positions=10), via.upload_then_start("a4"))
+    yield spec.design(unit.menu.grouped(NATIVE, positions=BULBS), via.upload_then_start("a4"))
     if unit.protocol in ("1/2", "1/3"):
         yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"))
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55))

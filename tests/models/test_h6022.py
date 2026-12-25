@@ -3,7 +3,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.h6020.motion import defaults as motion_defaults
 from custom_components.ha_govee_led_ble.models.h6022.drawing import DRAWING
-from custom_components.ha_govee_led_ble.models.h6022.scenes import upload
+from custom_components.ha_govee_led_ble.models.h6022.scenes import set_speed, upload
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
@@ -210,3 +210,13 @@ def test_music_refuses_unknown_modes_and_text_parameters() -> None:
         music_body(_WIRE.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1, "companion": "25"})
     with pytest.raises(ValueError, match="requires"):
         music_body(_WIRE.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1})
+
+
+def test_a_scene_speed_needs_a_whole_layered_catalogue_scene() -> None:
+    scenes = MODELS["H6022"].resolve(protocol="1/1").scenes
+    assert scenes is not None
+    layered = next(scene.param for scene in scenes.by_name.values() if scene.speed_range)
+    with pytest.raises(ValueError, match="trailing matrix scene data"):
+        set_speed(layered + b"\0", 50)
+    with pytest.raises(ValueError, match="matrix scene prefix"):
+        set_speed(b"\0", 50)

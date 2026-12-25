@@ -358,8 +358,6 @@ class Reports:
     tint = SectionColour.TINT
     refill = SectionColour.REFILL
     retain = SectionColour.RETAIN
-    legacy_scene = Observation("legacy_scene")
-
     ack = Observation("ack")
     brightness = Observation("brightness")
     calibrated = Observation("calibrated")

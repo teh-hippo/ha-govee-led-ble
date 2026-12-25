@@ -1,6 +1,6 @@
 """Real authoring data for made-up lamps, found by what it is for rather than by model."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
@@ -53,3 +53,14 @@ def drawing() -> dict[str, Any]:
     """A drawing a bulb group can hold."""
     content: dict[str, Any] = own_editor("drawing", cells=True).studio()["drawing"]["content"]
     return content
+
+
+def scene_speeds() -> Callable[[bytes, Any], bytes]:
+    """How a lamp applies a speed the user picks from a range to its own scenes."""
+    return next(
+        model.scenes.native_speeds
+        for model in _shipped()
+        if model.scenes
+        and model.scenes.native_speeds
+        and any(scene.speed_range for scene in model.scenes.by_name.values())
+    )

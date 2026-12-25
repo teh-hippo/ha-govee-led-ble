@@ -11,6 +11,7 @@ from ..vocab import (
     PaletteSubstyle,
     Transfer,
 )
+from .grouped import rewrite_scene
 from .palette import ChromaticFamily, Effect, set_speed
 
 _UP = PaletteSubstyle(3, "up", "Up")
@@ -66,7 +67,9 @@ def _palette(
 
 _FAMILIES = {
     891: NativeFamily(EffectKind.DRAWING, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, set_speeds=set_speed, marked=True),
-    892: NativeFamily(EffectKind.GROUPED, Transfer.WORD_INDEX, GROUPED_BODY_SUBTYPE, marked=True),
+    892: NativeFamily(
+        EffectKind.GROUPED, Transfer.WORD_INDEX, GROUPED_BODY_SUBTYPE, rewrite_scene=rewrite_scene, marked=True
+    ),
     894: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, set_speeds=set_speed, marked=True),
     895: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, set_speeds=set_speed, marked=True),
 }

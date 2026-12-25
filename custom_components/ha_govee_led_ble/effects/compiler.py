@@ -543,11 +543,13 @@ def _hdmi_settings(content: Mapping[str, Any], video: Video) -> list[intents.Vid
     if any(content.get(key) is not None for key in _BOX_KEYS):
         if not all(content.get(key) is not None for key in _BOX_KEYS):
             raise EffectError("HDMI box light needs all four settings")
+        if video.enclosure is None:
+            raise EffectError("This lamp has no HDMI box light")
         box = (
             _flag(content, "box_enabled"),
-            integer(content, "box_brightness", 1, PERCENT_MAX),
+            integer(content, "box_brightness", video.enclosure.brightness.start, video.enclosure.brightness[-1]),
             _flag(content, "box_automatic"),
-            integer(content, "box_selection", 1, 10),
+            integer(content, "box_selection", video.enclosure.selections.start, video.enclosure.selections[-1]),
         )
         settings.append(intents.HdmiSetting(Read.HDMI_BOX_LIGHT, box))
     if content.get("hdmi_input") is not None:

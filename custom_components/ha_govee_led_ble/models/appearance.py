@@ -6,14 +6,24 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class SourceEdit:
-    stars: bool
+    source: str
     enabled: bool
     brightness: int | None = None
     colour: tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
+class LightSource:
+    """One source, by the names `observe` reports it under. A source without a colour field has a fixed colour."""
+
+    key: str
+    brightness: str
+    colour: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Appearance:
+    sources: tuple[LightSource, ...]
     query: Callable[[], bytes]
     observe: Callable[[bytes], Mapping[str, object]]
     edit: Callable[[bytes, SourceEdit], bytes]

@@ -90,4 +90,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             read.strip_mode(True), read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
         )
     else:
-        yield spec.reports(read.mode, read.flagged_colour, read.legacy_scene)
+        yield spec.reports(read.mode(scene_field="legacy_scene_id"), read.flagged_colour)

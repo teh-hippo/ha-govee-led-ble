@@ -6,11 +6,15 @@ from ...protocol.converters import PERCENT_MAX, brightness_percent
 from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
 from ...protocol.transport import Upload, fragment_byte_indexed
 from ...protocol.writers import parts, standard_commands
-from ..appearance import Appearance, SourceEdit
+from ..appearance import Appearance, LightSource, SourceEdit
 from .status import PROJECTION
 
 Wire = schema_root("h6093")
 _MAX_COLOURS = 8
+
+
+STARS = LightSource("stars", "star_brightness")
+AURORA = LightSource("aurora", "aurora_brightness", colour="aurora_rgb")
 
 
 def observed(data: bytes) -> dict[str, object]:
@@ -33,19 +37,18 @@ def edit(data: bytes, request: SourceEdit) -> bytes:
         raise ValueError("invalid projector appearance for editing") from error
     if not 1 <= body.coarse.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
         raise ValueError("invalid projector appearance for editing")
-    if request.stars and request.colour is not None:
+    stars = request.source == STARS.key
+    if stars and request.colour is not None:
         raise ValueError("stars have no colour palette")
-    if not request.enabled and not (body.aurora if request.stars else body.stars):
+    if not request.enabled and not (body.aurora if stars else body.stars):
         raise ValueError("turn off projection instead of disabling the last active source")
     level = (
-        request.brightness
-        if request.brightness is not None
-        else (body.star_brightness if request.stars else body.brightness)
+        request.brightness if request.brightness is not None else (body.star_brightness if stars else body.brightness)
     )
     if request.enabled and not 1 <= level <= PERCENT_MAX:
         raise ValueError("set an explicit projector source brightness")
     length = len(data)
-    if request.stars:
+    if stars:
         body.stars, body.star_brightness = int(request.enabled), level
     else:
         body.aurora, body.brightness = int(request.enabled), level
@@ -163,4 +166,4 @@ def scene(param: bytes) -> Upload:
 initialise_split = partial(initialise, expanded=True)
 set_pairing, set_pairing_prompt, set_quiet_start = (partial(setting, selector) for selector in (2, 3, 4))
 enable_sound, set_dreamview_laser = (partial(setting, selector) for selector in (6, 7))
-APPEARANCE = Appearance(appearance_query, observed, edit, activate)
+APPEARANCE = Appearance((STARS, AURORA), appearance_query, observed, edit, activate)
