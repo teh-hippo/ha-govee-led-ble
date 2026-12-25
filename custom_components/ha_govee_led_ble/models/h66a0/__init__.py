@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         border=via.black_border,
         contrast=via.hdr_contrast,
     )
-    yield spec.sync(via.module, same_brightness=True)
+    yield spec.sync(via.module, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.grouped_meteors_layers, via.fixed_workshop_then_start)

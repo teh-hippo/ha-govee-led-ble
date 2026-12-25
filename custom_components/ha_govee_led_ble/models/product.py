@@ -297,7 +297,7 @@ class Sounds:
 class Sync:
     route: Operation
     same_brightness: bool
-    max_members: int | None = None
+    max_members: int
     music_group: bool = False
     movie_first: bool = False
 

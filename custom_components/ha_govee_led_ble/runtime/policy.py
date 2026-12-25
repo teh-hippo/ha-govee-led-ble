@@ -40,11 +40,3 @@ def changes_scene_layout(intent: Intent) -> bool:
         isinstance(intent, intents.SetRegister)
         and intent.register in {Register.CONFIGURED_STRINGS, Register.STRIP_DIRECTION}
     )
-
-
-def requires_dreamview_ack(model: Resolved, intent: Intent) -> bool:
-    return (
-        isinstance(intent, intents.DREAMVIEW_INTENTS)
-        and model.dreamview is not None
-        and model.dreamview.max_members is None
-    )

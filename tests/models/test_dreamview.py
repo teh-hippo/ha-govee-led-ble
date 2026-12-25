@@ -1,4 +1,4 @@
-"""Which DreamView value means Game or Movie differs by lamp."""
+"""Which DreamView value means Game or Movie, and how many members a group holds, differ by lamp."""
 
 import pytest
 
@@ -18,6 +18,17 @@ def _group(sku: str) -> DreamView:
     return group
 
 
+def test_member_limits() -> None:
+    assert {sku: _group(sku).max_members for sku in VIDEO_LAMPS} == {
+        "H605C": 5,
+        "H6097": 7,
+        "H6099": 7,
+        "H6199": 5,
+        "H66A0": 10,
+        "H8604": 10,
+    }
+
+
 @pytest.mark.parametrize("lamp", VIDEO_LAMPS, indirect=True)
 async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> None:
     sku = lamp.speaks.model.sku
@@ -30,3 +41,13 @@ async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> No
         assert await device.submit(intents.DreamviewSample("part", content))
         assert await device.submit(intents.Query(Read.DREAMVIEW_SAMPLE))
         assert device.state.reported(Read.DREAMVIEW_SAMPLE.value) == ("part", content)
+
+
+@pytest.mark.parametrize("lamp", ["H607C", "H66A0", "H8604"], indirect=True)
+async def test_the_last_member_can_be_dimmed_and_disconnected(lamp, setup_entry) -> None:
+    device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
+    assert await device.submit(intents.DreamviewMemberBrightness(10, 40))
+    assert await device.submit(intents.DreamviewMemberConnection(9, False))
+    for refused in (intents.DreamviewMemberBrightness(11, 40), intents.DreamviewMemberConnection(10, True)):
+        with pytest.raises(ValueError, match="member"):
+            await device.submit(refused)

@@ -700,7 +700,7 @@ class Video:
 class DreamView:
     """DreamView sync-group leadership: member capacity and identity-gated capabilities."""
 
-    max_members: int | None  # None when no member roster or capacity is available
+    max_members: int
     enabled: bool = False  # leads a DreamView group of member lamps
     same_brightness: bool = False
     module_addressed: bool = False

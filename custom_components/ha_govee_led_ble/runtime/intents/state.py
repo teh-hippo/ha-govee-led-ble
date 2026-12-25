@@ -22,7 +22,6 @@ from ...protocol.converters import PaletteTemperature
 from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
 from .effects import _start_code, _start_mode
 from .requests import (
-    _DREAMVIEW_EVIDENCE,
     DREAMVIEW_INTENTS,
     VIDEO_MODE_FIELDS,
     AuthoredUpload,
@@ -265,8 +264,6 @@ def also_changed(m: Resolved, intent: Intent, mode: object) -> list[Read]:
 
 def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
-    if isinstance(intent, DREAMVIEW_INTENTS) and m.dreamview is not None and m.dreamview.max_members is None:
-        return _DREAMVIEW_EVIDENCE[type(intent)]
     if isinstance(intent, InitialiseProjector):
         return ACK
     if isinstance(intent, SceneGroups):
@@ -427,8 +424,6 @@ def setting_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {Read.BLACK_BORDER.value: enabled}
         case HdmiSetting(read, value):
             return {read.value: value}
-        case DreamviewMemberBrightness(0, level) if m.dreamview is not None and m.dreamview.max_members is None:
-            return {("dreamview_brightness", 0): level}
         case DreamviewSwitch(enabled):
             return {Read.DREAMVIEW.value: enabled}
         case DreamviewSaturation(percent):

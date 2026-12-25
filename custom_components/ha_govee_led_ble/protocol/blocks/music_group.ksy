@@ -27,13 +27,14 @@ types:
         type: u1
         enum: dreamview_module::selector
         valid:
-          any-of: [dreamview_module::selector::switch, dreamview_module::selector::brightness, dreamview_module::selector::same_brightness]
+          any-of: [dreamview_module::selector::switch, dreamview_module::selector::brightness, dreamview_module::selector::same_brightness, dreamview_module::selector::members]
       - id: body
         size-eos: true
         type:
           switch-on: setting
           cases:
             'dreamview_module::selector::brightness': dreamview::member_level
+            'dreamview_module::selector::members': dreamview::member_connection
             _: dreamview::flag
   query:
     seq:
@@ -41,7 +42,7 @@ types:
         type: u1
         enum: dreamview_module::selector
         valid:
-          any-of: [dreamview_module::selector::switch, dreamview_module::selector::brightness, dreamview_module::selector::same_brightness]
+          any-of: [dreamview_module::selector::switch, dreamview_module::selector::brightness, dreamview_module::selector::same_brightness, dreamview_module::selector::members]
       - id: zeros
         type: u1
         valid: 0

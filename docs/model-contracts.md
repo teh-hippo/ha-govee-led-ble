@@ -68,9 +68,9 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   on both switch reads and writes, and do not expose video settings. A write acknowledgement matches its
   selector, not a member or transaction, so a retry relies on the shared
   [correlation rule](architecture.md#4-runtime-responsibilities) to keep a late acknowledgement from answering it.
-  With no evidenced group capacity or member roster, set `max_members=None`: only group settings and brightness
-  position zero are writable. Each requires a matching acknowledgement and fresh readback; connection status bytes
-  are not evidence of a member's identity or presence. Direct-command lamps keep their existing schema and dialect.
+  `max_members` is the reference's member limit for that lamp. Connection status bytes are not evidence of a member's
+  identity or presence. Set `movie_first=True` where the reference numbers Movie before Game, and use
+  `dreamview::sample_content_movie_first` in that schema. Direct-command lamps keep their existing schema and dialect.
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
   the entity's existing translation key; its segments are the lamp's numbers.
   A combined part writer uses `Part.enable` as a bit position and requires a standalone `Read.PARTS`: each write reads

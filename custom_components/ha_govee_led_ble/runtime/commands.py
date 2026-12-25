@@ -1221,7 +1221,6 @@ class Commands:
             if on_ack is None and intents.evidence(m, intent) == ACK:
                 on_ack, before_write = before_write, None
             enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
-            dreamview_ack = policy.requires_dreamview_ack(m, intent)
             guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
             kind = intents.effect_kind(intent)
             route = m.effects.get(kind) if kind is not None else None
@@ -1238,8 +1237,6 @@ class Commands:
             )
             if guard_layout and self.identity.current.geometry != m.geometry:
                 raise UnansweredError("installed geometry changed before confirmation")
-            if dreamview_ack and not all(isinstance(event, Ack) for event in events):
-                raise UnansweredError("DreamView setting was not acknowledged")
             return events
         self.state.invalidate_appearance()
         try:

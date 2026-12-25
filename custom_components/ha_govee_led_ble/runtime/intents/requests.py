@@ -296,18 +296,15 @@ type DreamviewIntent = (
 )
 
 
-_DREAMVIEW_EVIDENCE: dict[type, Read] = {
-    DreamviewSwitch: Read.DREAMVIEW,
-    DreamviewSaturation: Read.DREAMVIEW_SATURATION,
-    DreamviewSample: Read.DREAMVIEW_SAMPLE,
-    DreamviewSound: Read.DREAMVIEW_SOUND,
-    DreamviewSameBrightness: Read.DREAMVIEW_SAME_BRIGHTNESS,
-    DreamviewMemberBrightness: Read.DREAMVIEW_BRIGHTNESS,
-    DreamviewMemberConnection: Read.DREAMVIEW_MEMBERS,
-}
-
-
-DREAMVIEW_INTENTS = tuple(_DREAMVIEW_EVIDENCE)
+DREAMVIEW_INTENTS = (
+    DreamviewSwitch,
+    DreamviewSaturation,
+    DreamviewSample,
+    DreamviewSound,
+    DreamviewSameBrightness,
+    DreamviewMemberBrightness,
+    DreamviewMemberConnection,
+)
 
 
 @dataclass(frozen=True)
