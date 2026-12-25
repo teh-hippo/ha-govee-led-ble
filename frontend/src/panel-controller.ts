@@ -414,7 +414,7 @@ export class PanelController {
       await this.requestTransition(() => this.editor.newEffect(entry.kind), returnFocus);
       return;
     }
-    if (entry.kind !== "saved" && entry.kind !== "sized_palette" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing") {
+    if (entry.kind !== "saved" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing") {
       await this.requestTransition(
         async () => {
           const owner: EditorOwner = {
@@ -444,8 +444,7 @@ export class PanelController {
     returnFocus?: HTMLElement,
   ): Promise<void> {
     const catalogue = this.model.modelCatalogue;
-    if (category === "single-layer" && !catalogue?.painted?.effects.length && !catalogue?.palette?.effects.length &&
-        !catalogue?.sized_palette?.variants.length) {
+    if (category === "single-layer" && !catalogue?.painted?.effects.length && !catalogue?.palette?.effects.length) {
       const preset = catalogue?.accumulation?.[0] ?? catalogue?.dual_sections?.[0] ?? catalogue?.fades?.[0];
       if (preset) {
         await this.requestTransition(async () => {

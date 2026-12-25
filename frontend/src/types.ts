@@ -60,7 +60,6 @@ export interface DeviceCatalogue {
   drawing?: DrawingCatalogue;
   bulb_colours?: boolean;
   grouped_positions?: number;
-  sized_palette?: SizedPaletteCatalogue;
   scene_groups?: SceneGroupsCatalogue;
   music: MusicCatalogue | null;
   video: VideoCatalogue | null;
@@ -68,7 +67,7 @@ export interface DeviceCatalogue {
 
 export type ModelEffectCatalogue = DeviceCatalogue;
 export type CustomEffectKind =
-  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "sized_palette" | "dual_section" | "spatial" | "projection" | "drawing" | "scene_groups" | FadeContent["kind"];
+  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "dual_section" | "spatial" | "projection" | "drawing" | "scene_groups" | FadeContent["kind"];
 
 export interface SceneGroup {
   lights: number;
@@ -79,25 +78,6 @@ export interface SceneGroupsCatalogue {
   groups: SceneGroup[];
   scenes: (SceneRef & { name: string })[];
   layout: { max_groups: number; min_group_lights: number };
-}
-
-export const PALETTE_DIRECTIONS = ["up", "down"] as const;
-type PaletteDirection = typeof PALETTE_DIRECTIONS[number];
-
-export interface SizedPaletteVariant {
-  family: number;
-  variant: number;
-  label: string;
-  palette_min: number;
-  directions: PaletteDirection[];
-}
-
-export interface SizedPaletteCatalogue {
-  variants: SizedPaletteVariant[];
-  palette_max: number;
-  speed_min: number;
-  speed_max: number;
-  default_speed: number;
 }
 
 export interface PaintedCatalogue {
@@ -182,14 +162,6 @@ export interface AccumulationContent {
   palette: RGB[];
   preset_id?: number;
 }
-export interface SizedPaletteContent {
-  kind: "sized_palette";
-  family: number;
-  variant: number;
-  speed: number;
-  palette: RGB[];
-  direction?: PaletteDirection;
-}
 export interface ColourSection {
   effect: number;
   speed: number;
@@ -238,7 +210,7 @@ export interface SceneGroupsContent {
   assignments: (SceneRef | null)[];
 }
 export type CustomEffectContent = PaintedContent | PaletteContent | PaletteCombinedContent | GroupedContent | LayeredContent |
-  AccumulationContent | SizedPaletteContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | SceneGroupsContent;
+  AccumulationContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | SceneGroupsContent;
 
 export interface Area { start_tenths: number; width_tenths: number }
 export interface Selection { type: number; param_1: number; param_2: number }

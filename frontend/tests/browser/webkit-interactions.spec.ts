@@ -274,7 +274,7 @@ for (const variant of [0, 1]) {
   });
 }
 
-test("Studio can create either palette format when a device advertises both", async ({ page }) => {
+test("Studio opens each lamp's own kind of single-layer effect", async ({ page }) => {
   await page.evaluate(async () => {
     localStorage.setItem("ha_govee_led_ble/effect_studio/live_apply", "false");
     const modulePath = "/src/panel.ts";
@@ -283,19 +283,12 @@ test("Studio can create either palette format when a device advertises both", as
     const source = contracts.responses.devices[0];
     const mixed = {
       ...source, display_name: "Mixed lamp", effect_categories: ["effects"], catalogue: {
-        ...source.catalogue, painted: null, layered: null, video: null, custom_kinds: ["palette", "sized_palette"],
-        sized_palette: {
-          variants: [
-            { family: 7, variant: 0, label: "Blend", palette_min: 1, directions: [] },
-            { family: 7, variant: 4, label: "Sweep", palette_min: 2, directions: ["up", "down"] },
-          ],
-          palette_max: 8, speed_min: 1, speed_max: 100, default_speed: 50,
-        },
+        ...source.catalogue, painted: null, layered: null, video: null, custom_kinds: ["palette"],
       },
     };
     const regular = {
       ...mixed, config_entry_id: "entry-regular", display_name: "Regular lamp", light_entity_id: "light.regular",
-      catalogue: { ...mixed.catalogue, custom_kinds: ["palette"], sized_palette: undefined },
+      catalogue: { ...mixed.catalogue, custom_kinds: ["palette"] },
     };
     const layer = { effect: 4, speed: 50, palette: [[255, 0, 0]], kelvin: 0, parameter: 0, flag: 0, background: null };
     const basic = { kind: "dual_section", family: 957, basic: true, first: null, second: { ...layer, effect: 6 } };
@@ -363,22 +356,9 @@ test("Studio can create either palette format when a device advertises both", as
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel).toHaveAttribute("data-saved", /"kind":"palette"/);
 
-  await panel.getByRole("button", { name: "Blend", exact: true }).click();
-  await expect(panel.getByRole("combobox", { name: "Direction", exact: true })).toHaveCount(0);
-  await panel.getByRole("button", { name: "Sweep", exact: true }).click();
-  const direction = panel.getByRole("combobox", { name: "Direction", exact: true });
-  await expect(direction).toHaveValue("up");
-  await direction.selectOption("down");
-  await panel.getByRole("textbox", { name: "Effect name" }).fill("My sized palette");
-  await panel.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(panel).toHaveAttribute("data-saved", /"kind":"sized_palette"/);
-  expect(JSON.parse((await panel.getAttribute("data-saved"))!)).toMatchObject({ family: 7, variant: 4, direction: "down" });
-
   await panel.getByRole("combobox", { name: "Light", exact: true }).selectOption("entry-regular");
   await expect(panel.getByRole("combobox", { name: "Light", exact: true })).toHaveValue("entry-regular");
   await expect(panel.getByRole("button", { name: "New", exact: true })).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Sweep", exact: true })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Blend", exact: true })).toHaveCount(0);
 
   await panel.getByRole("combobox", { name: "Light", exact: true }).selectOption("entry-sections");
   await panel.getByRole("button", { name: "Second swing", exact: true }).click();
@@ -394,6 +374,7 @@ test("Studio can create either palette format when a device advertises both", as
 
   await panel.getByRole("combobox", { name: "Light", exact: true }).selectOption("entry-spatial");
   await panel.getByRole("button", { name: "Flow", exact: true }).click();
+  const direction = panel.getByRole("combobox", { name: "Direction", exact: true });
   await expect(direction).toHaveValue("left");
   await expect(direction.getByRole("option")).toHaveText(["Left", "Up", "Down", "Right", "Flow 4"]);
   await expect(panel.getByRole("checkbox", { name: "Colourful" })).toHaveCount(0);

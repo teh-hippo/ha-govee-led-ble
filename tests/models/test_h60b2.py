@@ -3,8 +3,9 @@ import asyncio
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, Power, SegmentColour, frames
@@ -74,11 +75,32 @@ async def test_only_bare_master_on_enables_siblings(hass, setup_entry, lamp) -> 
     assert any(packet.startswith(b"\x33\x01\x01") for packet in lamp.written)
 
 
-def test_sized_palette_activates_the_selected_destination() -> None:
-    content = {"kind": "sized_palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0], [0, 0, 255]]}
+@pytest.mark.parametrize(
+    ("family", "variant", "header"),
+    [
+        *((family, 0, f"0900 {family:02x} 32") for family in (0, 1, 2, 3, 5, 8, 9)),
+        *((family, way, f"0a00 {family:02x} {way:02x} 32") for family in (4, 6, 7) for way in (13, 14)),
+    ],
+)
+def test_palette_effects_carry_their_length_and_direction(family: int, variant: int, header: str) -> None:
+    content = {"kind": "palette", "family": family, "variant": variant, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     sent = frames(MODEL, compile_content(MODEL, content, diy_code=37).intent)
-    assert sent[0][4] == 0x58
+    [(_, envelope)] = uploads(sent)
+    assert envelope[2:].rstrip(b"\x00") == bytes.fromhex(f"58 {header} 02 010203 040506")
     assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
+
+
+def test_palette_effects_keep_their_own_limits() -> None:
+    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[1, 2, 3]] * 2}
+    for change in (
+        {"speed": 0},
+        {"palette": [[1, 2, 3]]},
+        {"palette": [[1, 2, 3]] * 9},
+        {"variant": 13},
+        {"family": 4},
+    ):
+        with pytest.raises(EffectError):
+            compile_content(MODEL, content | change, diy_code=37)
 
 
 @pytest.mark.parametrize(

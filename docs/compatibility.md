@@ -287,7 +287,8 @@ H6053 bars advertising without a protocol ID now offer all eight music modes eve
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
-H60B2 sized palettes now store direction as `up` or `down`.  Recreate drafts saved with numeric direction codes; there is no migration.
+H60B2 palette effects use the same Studio editor as other lamps, with direction as a variation.
+Recreate H60B2 palette effects saved from the earlier editor; there is no migration.
 Before firmware 1.03.01, H6102 and H6127 exclude Stream, Flow and Chase.
 Before 1.01.20, Basic accepts up to four colours and Mixed is unavailable.  From 1.01.20, both accept up to eight colours.
 

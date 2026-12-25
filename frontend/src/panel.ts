@@ -20,7 +20,6 @@ import {
   advancedEditorContent,
   effectOriginDescription,
   isAdvancedEditableContent,
-  selectSizedPaletteVariant,
 } from "./effect-editor-model";
 import type { EditorActionDescriptor } from "./editor-state";
 import { renderDualSections } from "./dual-section-editor";
@@ -992,7 +991,7 @@ export class GoveeLedEffectStudio extends LitElement {
     const editor = customEffectEditorForKind(this.content.kind);
     if (editor === "painted") return this.renderPaintedEditor();
     if (editor === "palette") return this.renderPaletteEffectEditor();
-    if (this.content.kind === "accumulation" || this.content.kind === "sized_palette" ||
+    if (this.content.kind === "accumulation" ||
         this.content.kind === "source_fade" || this.content.kind === "section_fade") return this.renderNativePaletteEditor();
     if (this.content.kind === "music") {
       return this.renderMusicProfileEditor();
@@ -1008,62 +1007,36 @@ export class GoveeLedEffectStudio extends LitElement {
   private renderNativePaletteEditor() {
     const content = this.content;
     const fade = content.kind === "source_fade" || content.kind === "section_fade";
-    if (content.kind !== "accumulation" && content.kind !== "sized_palette" && !fade) return nothing;
-    const catalogue = this.model.modelCatalogue?.sized_palette;
-    const variants = catalogue?.variants ?? [];
-    const selected = variants.find(variant =>
-      content.kind === "sized_palette" && variant.family === content.family && variant.variant === content.variant);
-    if (content.kind === "sized_palette" && (!catalogue || !selected)) return nothing;
-    const directions = content.kind === "accumulation" ? [1, 2] : selected?.directions ?? [];
-    const sized = content.kind === "sized_palette";
+    if (content.kind !== "accumulation" && !fade) return nothing;
     return html`
         ${this.renderEditorHeading()}
         <section class="card">
           <div class="parameter-stack">
             ${fade ? html`<span class="parameter-label">Fade: ${content.target}</span>` : nothing}
-            ${content.kind === "sized_palette" && catalogue ? html`
-              <label class="field">
-                <span>Effect</span>
-                <select .value=${String(selected ? variants.indexOf(selected) : -1)} ?disabled=${this.editorDisabled}
-                  @change=${(event: Event) => {
-                    const option = variants[(event.target as HTMLSelectElement).selectedIndex];
-                    if (option) this.editor.customContentChanged(selectSizedPaletteVariant(content, option, catalogue.palette_max));
-                  }}>
-                  ${variants.map((variant, index) => html`<option value=${index}>${variant.label}</option>`)}
-                </select>
-              </label>
-            ` : nothing}
             <div class="parameter-group">
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
                 .palette=${content.palette}
-                .minColours=${fade ? 2 : selected?.palette_min ?? 1}
-                .maxColours=${sized ? catalogue?.palette_max : 8}
+                .minColours=${fade ? 2 : 1}
+                .maxColours=${8}
                 .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
                   this.editor.customContentChanged({ ...content, palette: event.detail.palette }, event.detail.interaction)}
               ></govee-palette-editor>
             </div>
             <govee-slider-control
-              label="Speed" .value=${content.speed} .minimum=${sized ? catalogue?.speed_min : 1} .maximum=${sized ? catalogue?.speed_max : 100}
+              label="Speed" .value=${content.speed} .minimum=${1} .maximum=${100}
               .disabled=${this.editorDisabled}
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 this.editor.customContentChanged({ ...content, speed: event.detail.value }, event.detail.interaction)}
             ></govee-slider-control>
-            ${!fade && directions.length ? html`<label class="field">
+            ${content.kind === "accumulation" ? html`<label class="field">
               <span>Direction</span>
               <select .value=${String(content.direction)} ?disabled=${this.editorDisabled}
-                @change=${(event: Event) => {
-                  const index = (event.target as HTMLSelectElement).selectedIndex;
-                  if (content.kind === "accumulation") {
-                    this.editor.customContentChanged({ ...content, direction: Number(directions[index]) });
-                  } else {
-                    const direction = selected?.directions[index];
-                    if (direction) this.editor.customContentChanged({ ...content, direction });
-                  }
-                }}>
-                ${directions.map(direction => html`<option value=${direction}>${sized
-                  ? direction === "up" ? "Up" : "Down" : `Direction ${direction}`}</option>`)}
+                @change=${(event: Event) => this.editor.customContentChanged({
+                  ...content, direction: Number((event.target as HTMLSelectElement).value),
+                })}>
+                ${[1, 2].map(direction => html`<option value=${direction}>Direction ${direction}</option>`)}
               </select>
             </label>` : nothing}
           </div>

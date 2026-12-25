@@ -140,19 +140,6 @@ def _music_model(music: Music, lights: int = 15) -> Resolved:
     )
 
 
-def test_sized_palette_variants_must_be_distinct_and_match_the_upload() -> None:
-    family = next(iter(registry.MODELS["H60B2"].resolve().native_families.values()))
-    variant = family.variants[0]
-    with pytest.raises(ValueError, match="distinct variants"):
-        replace(family, variants=(variant, variant))
-    with pytest.raises(ValueError, match="only sized palette"):
-        replace(family, body=EffectKind.LAYERED)
-    with pytest.raises(ValueError, match="sized palette families"):
-        replace(family, transfer=Transfer.EARLY)
-    with pytest.raises(ValueError, match="valid palette minimum"):
-        replace(variant, palette_min=0)
-
-
 MODELS = list(registry.MODELS.values())
 
 

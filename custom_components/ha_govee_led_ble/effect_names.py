@@ -22,7 +22,6 @@ from .effects.content import (
     PALETTE_COMBINED_KIND,
     PALETTE_KIND,
     SCENE_GROUPS_KIND,
-    SIZED_PALETTE_KIND,
     VIDEO_KIND,
 )
 from .models.product import Product, Resolved
@@ -43,7 +42,6 @@ _EFFECT_CATEGORIES = {
     EffectKind.PALETTE_COMBINED: "multi_layered",
     EffectKind.LAYERED: "advanced",
     EffectKind.ACCUMULATION: "effects",
-    EffectKind.SIZED_PALETTE: "effects",
     EffectKind.DUAL_SECTION: "effects",
     EffectKind.SPATIAL: "effects",
     EffectKind.PROJECTION: "effects",
@@ -67,7 +65,6 @@ _KIND_CATEGORIES = {
     NATIVE_DIY_KIND: "advanced",
     NATIVE_PAINT_KIND: "advanced",
     ACCUMULATION_KIND: "effects",
-    SIZED_PALETTE_KIND: "effects",
     DUAL_SECTION_KIND: "effects",
 }
 _ORDER = {category: index for index, category in enumerate(EFFECT_CATEGORIES)}

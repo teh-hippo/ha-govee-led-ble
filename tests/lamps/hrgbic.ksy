@@ -14,7 +14,6 @@ meta:
     - /protocol/blocks/segment_page
     - /protocol/blocks/upload
     - /protocol/blocks/effect_bodies
-    - /protocol/blocks/sized_palette_diy
 doc: A test-only lamp for standard RGBIC frames and uploads.
 types:
   write:
@@ -186,15 +185,11 @@ types:
             'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
             'effect_bodies::upload_subtype::graffiti_scene': effect_bodies::graffiti_scene_body
             'effect_bodies::upload_subtype::music_body': effect_bodies::music_body
-            'effect_bodies::upload_subtype::native_layers': sized_palette_upload
-  sized_palette_upload:
+            'effect_bodies::upload_subtype::native_layers': native_body
+  native_body:
     seq:
-      - id: body
-        type: sized_palette_diy
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: data
+        size-eos: true
   power_reply:
     doc: Only the first byte is power.
     seq:

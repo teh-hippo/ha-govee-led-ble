@@ -170,9 +170,7 @@ against its schema, including reports the lamp sends without a request.
   transfer and upload subtype, as the reference routes it. Its own scenes need only that. Content authored for a
   family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
   it come from the templates whose family the identity runs, never granted wholesale.
-  For `EffectKind.SIZED_PALETTE`, the family instead lists its named `SizedPaletteVariant` options and minimum palette
-  sizes. Studio derives speed and conditional direction from the sized format; the lamp's schema still admits the
-  upload and its selector independently.
+  A palette effect with the lamp's own body is an `OwnPaletteFamily` in the lamp's ordinary `PaletteSpec`.
 - **Geometry and recipes:** `Resolved.geometry` holds `Geometry(sections, lights, fit_layered, configured_strings)`, where
   `sections` is a fixed count or a `SectionLayout` resolved from the installed light count or configured strings times
   lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to

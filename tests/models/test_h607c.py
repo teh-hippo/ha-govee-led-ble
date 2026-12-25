@@ -129,6 +129,13 @@ def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
         compile_content(MODEL, {**content, "speed": 51}, diy_code=1)
 
 
+def test_a_palette_without_the_lamps_own_body_is_never_sent() -> None:
+    intent = compile_content(MODEL, native_template(MODEL, "template:native:paired"), diy_code=1).intent
+    assert isinstance(intent, intents.PaletteDiy)
+    with pytest.raises(ValueError, match="do not match this controller"):
+        frames(MODEL, replace(intent, own_body=None))
+
+
 def test_part_info_selector_distinguishes_switches_from_hardware() -> None:
     reply = decode(MODEL, frame(0xAA, 7, 8, 100, 5))
     assert isinstance(reply, Reply) and reply.key == ("parts", 0)

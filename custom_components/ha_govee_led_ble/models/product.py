@@ -575,7 +575,6 @@ class Menus:
     ripple_compose = Menu("ripple_compose")
     scenes: SceneMenu
     section_fade = Menu("section_fade")
-    sized_palette = Menu("sized_palette")
     source_fade = Menu("source_fade")
     spatial = Menu("spatial")
     stock_layers = Menu("stock_layers")

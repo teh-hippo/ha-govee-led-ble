@@ -20,7 +20,6 @@ from ..models.vocab import (
     VideoSetting,
     WhiteBalanceScale,
 )
-from ..protocol.writers import single_palette_diy as single
 from ..protocol.writers.native_bodies import OwnBody
 from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
@@ -44,7 +43,6 @@ _VIDEO_SETTINGS = (
 
 
 def catalogue(model: Resolved) -> dict[str, Any]:
-    sized_palette = _sized_palette(model)
     groups = scene_groups(model)
     authored: dict[str, Any] = {}
     for route in model.effects.values():
@@ -61,7 +59,6 @@ def catalogue(model: Resolved) -> dict[str, Any]:
             EffectKind.NATIVE_PAINT,
             EffectKind.RIPPLE_COMPOSE,
         }
-        and (kind is not EffectKind.SIZED_PALETTE or sized_palette is not None)
     ]
     if Capability.SEGMENT_RGB in model.capabilities and model.segments > 0:
         custom_kinds.append(STATIC_RGB_KIND)
@@ -99,7 +96,6 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         **({"bulb_colours": True} if model.commands.bulb_colours else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),
         **authored,
-        **({"sized_palette": sized_palette} if sized_palette is not None else {}),
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
         "music": _music(model),
         "video": _video(model),
@@ -121,34 +117,6 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
         "scenes": scenes,
         "layout": {"max_groups": MAX_GROUPS, "min_group_lights": MIN_GROUP_LIGHTS},
     }
-
-
-def _sized_palette(model: Resolved) -> dict[str, Any] | None:
-    if EffectKind.SIZED_PALETTE not in model.effects:
-        return None
-    variants = [
-        {
-            "family": family_id,
-            "variant": variant.variant,
-            "label": variant.label,
-            "palette_min": variant.palette_min,
-            "directions": list(single.sized_directions(variant.variant)),
-        }
-        for family_id, family in model.native_families.items()
-        if family.body is EffectKind.SIZED_PALETTE
-        for variant in family.variants
-    ]
-    return (
-        {
-            "variants": variants,
-            "palette_max": single.SIZED_PALETTE_MAX,
-            "speed_min": single.SIZED_SPEED_MIN,
-            "speed_max": single.SIZED_SPEED_MAX,
-            "default_speed": single.SIZED_SPEED_DEFAULT,
-        }
-        if variants
-        else None
-    )
 
 
 def templates(model: Resolved) -> dict[str, dict[str, Any]]:

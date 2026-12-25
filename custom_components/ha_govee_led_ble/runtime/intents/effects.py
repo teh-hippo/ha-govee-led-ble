@@ -171,7 +171,7 @@ def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes |
         if m.scenes.native_upload is not None:
             upload = m.scenes.native_upload(param)
         else:
-            if family is None or family.body is EffectKind.SIZED_PALETTE:
+            if family is None:
                 raise ValueError("native scene has no family route on this identity")
             if family.body is EffectKind.GROUPED:
                 positions = m.effects[EffectKind.GROUPED].positions
@@ -193,22 +193,12 @@ def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
         raise ValueError(f"{m.sku} with this identity has no native family {intent.family}")
     if native_body_kind(intent.body) is not family.body:
         raise ValueError("native body does not match its family")
-    if isinstance(intent.body, native_bodies.SizedPaletteBody):
-        body = intent.body
-        if intent.scene or intent.speeds:
-            raise ValueError("sized palette families take only authored content")
-        if not any(
-            variant.variant == body.variant and len(body.palette) >= variant.palette_min for variant in family.variants
-        ):
-            raise ValueError("sized palette body is outside the family's variant bounds")
     if intent.scene:
         route = EffectRoute(family.transfer, Start.SCENE)
     elif intent.spatial:
         route = m.effects[EffectKind.SPATIAL]
-    elif (authored := m.effects.get(family.body)) is not None:
-        route = authored
     else:
-        raise ValueError(f"{m.sku} with this identity takes no authored content of family {intent.family}")
+        route = m.effects[family.body]
     encoded = native_bodies.encode(intent.body)
     if intent.speeds:
         encoded = native_bodies.layer_speeds(encoded, intent.speeds)

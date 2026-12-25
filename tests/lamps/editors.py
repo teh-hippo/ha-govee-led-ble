@@ -29,7 +29,7 @@ def _forest_menu() -> SceneMenu:
 _FOREST = _forest_menu()
 _COMPACT_MUSIC = choices.music("counted_palette", "meteor").programmes
 _COUNTED_MUSIC = choices.music("counted_palette", "combined").programmes
-_SIZED = choices.editor("sized_palette")
+_ACCUMULATION = choices.editor("accumulation")
 
 
 def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -70,9 +70,9 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.reports(read.mode)
 
 
-def _sized(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
-    yield spec.design(unit.menu.sized_palette(_SIZED), via.upload_then_start(fixed=254))
+    yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254))
     yield spec.reports(read.mode)
 
 
@@ -81,4 +81,4 @@ COMPACT = Product("HZCOMPACT", HRGBIC.identity, _compact, _LIVE)
 COUNTED = Product(HRGBIC.sku, HRGBIC.identity, _counted, _LIVE)
 STUDIO = Product(HRGBIC.sku, HRGBIC.identity, _studio, HRGBIC.connection)
 STANDARD = Product(HRGBIC.sku, HRGBIC.identity, _standard, _LIVE)
-SIZED_PALETTE = Product(HRGBIC.sku, HRGBIC.identity, _sized)
+PRESET = Product(HRGBIC.sku, HRGBIC.identity, _accumulation)

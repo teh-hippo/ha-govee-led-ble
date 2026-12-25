@@ -21,27 +21,15 @@ from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, uploads, word_indexed_uploads
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
-from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Scene, frames
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
-from tests.fake_lamp import frame
-from tests.lamps import editors
 
 ACCUMULATION = lamps.ACCUMULATION.resolve()
 HRGBIC = lamps.HRGBIC.resolve()
 NATIVE = lamps.NATIVE.resolve(protocol="1/3")
-SIZED_PALETTE = editors.SIZED_PALETTE.resolve()
 
 RED = [255, 0, 0]
-SIZED: dict[str, Any] = {
-    "kind": "sized_palette",
-    "family": 0,
-    "variant": 4,
-    "speed": 50,
-    "palette": [RED, [0, 0, 255]],
-    "direction": "down",
-}
 DIY: dict[str, Any] = {
     "kind": "native_diy",
     "family": 797,
@@ -139,64 +127,17 @@ def test_accumulation_editor_boundaries_round_trip(speed, direction, count) -> N
     assert native_bodies.decode(native_bodies.encode(body), body_type=native_bodies.AccumulationBody) == body
 
 
-@pytest.mark.parametrize(("variant", "expected"), [(1, "0600013201ff0000"), (4, "0a00040e3202ff00000000ff")])
-def test_sized_palette_authoring_round_trips_via_the_existing_native_route(variant, expected) -> None:
-    content = SIZED.copy()
-    if variant == 1:
-        content.update(variant=variant, palette=[RED])
-        del content["direction"]
-    compiled = compiler.compile_content(SIZED_PALETTE, content)
-    assert isinstance(compiled.intent, NativeEffect)
-    assert native.content(compiled.intent.body, 0) == content
-    sent = frames(SIZED_PALETTE, compiled.intent)
-    assert sent[-1] == frame(0x33, 5, 0x0A, 0xFE, 0)
-    assert next(uploads(sent))[1].startswith(bytes.fromhex(f"010258{expected}"))
-    assert status.reply_keys(SIZED_PALETTE, sent) == [None, ("ack", 0xA3, 0x58), ("ack", 0x33, 5)]
-    assert status.decode(SIZED_PALETTE, frame(0xA3, 0x58, 0xA5, 0)) == status.Ack(("ack", 0xA3, 0x58), True)
-    assert status.decode(SIZED_PALETTE, frame(0xA3, 0x58, 0, 1)) == status.Ack(("ack", 0xA3, 0x58), False)
-
-
-@pytest.mark.parametrize(
-    "invalid",
-    [
-        {"variant": 2},
-        {"variant": 0},
-        {"direction": 12},
-        {"direction": None},
-        {"speed": 101},
-        {"speed": 0},
-        {"palette": [RED]},
-        {"palette": [RED] * 9},
-        {"opaque": "00"},
-        {"template": {}},
-    ],
-)
-def test_sized_palette_authoring_rejects_unadvertised_content(invalid) -> None:
-    with pytest.raises(EffectError):
-        compiler.compile_content(SIZED_PALETTE, SIZED | invalid)
-
-
-def test_saved_palette_cannot_use_scene_or_spatial_routes_after_a_model_change() -> None:
-    intent = compiler.compile_content(SIZED_PALETTE, SIZED).intent
-    assert isinstance(intent, NativeEffect) and isinstance(intent.body, native_bodies.SizedPaletteBody)
-    for change, error in (
-        ({"family": 255}, "no native family"),
-        ({"scene": True}, "does not support scene"),
-        ({"spatial": True}, "spatial"),
-        ({"body": replace(intent.body, variant=255)}, "variant bounds"),
-    ):
-        with pytest.raises(ValueError, match=error):
-            frames(SIZED_PALETTE, replace(intent, **change))
-
-
-def test_sized_palette_does_not_follow_another_family_with_the_same_subtype() -> None:
-    with pytest.raises(EffectError):
-        compiler.compile_content(ACCUMULATION, SIZED | {"family": 948})
-    intent = NativeEffect(native_bodies.AccumulationBody(50, 1, False, ((1, 2, 3),)), 254, 0)
-    mixed = replace(SIZED_PALETTE, declarations=SIZED_PALETTE.declarations + ACCUMULATION.designs)
+def test_saved_preset_cannot_use_scene_or_spatial_routes_after_a_model_change() -> None:
+    content = catalogue_template(ACCUMULATION, "template:native:accumulation:0")
+    intent = compiler.compile_content(ACCUMULATION, content).intent
+    assert isinstance(intent, NativeEffect)
+    with pytest.raises(ValueError, match="no native family"):
+        frames(ACCUMULATION, replace(intent, family=255))
+    with pytest.raises(ValueError, match="spatial"):
+        frames(ACCUMULATION, replace(intent, spatial=True))
+    painted = NativeEffect(native_bodies.PaintBody((), (0, 0, 0), 100, 1), 254, DIY["family"])
     with pytest.raises(ValueError, match="does not match its family"):
-        frames(mixed, intent)
-    assert "sized_palette" not in projection.catalogue(HRGBIC)
+        frames(NATIVE, painted)
 
 
 def test_native_effect_rejects_an_unsupported_upload_format() -> None:

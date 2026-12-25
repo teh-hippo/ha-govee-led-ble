@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from .effects import NATIVE
+from .effects import PALETTE
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1",), hardware_wait_seconds=6)
@@ -25,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
-    yield spec.design(unit.menu.sized_palette(NATIVE), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
     yield spec.reports(
         read.mode,

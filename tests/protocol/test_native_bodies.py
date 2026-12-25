@@ -52,13 +52,6 @@ def test_grouped_scene_merges_identical_effects_and_clears_the_unused_field() ->
     assert effect_bodies.grouped_scene(10, scene) == bytes.fromhex("000202 0900 0a0000 0200 0a02 0600 0a0000 0200 0b01")
 
 
-def test_native_palette_refuses_empty_colours_and_out_of_range_speed() -> None:
-    with pytest.raises(ValueError, match="colour count"):
-        native.SizedPaletteBody(0, 50, ())
-    with pytest.raises(ValueError, match="speed"):
-        native.SizedPaletteBody(0, 101, PALETTE)
-
-
 def test_rotation_cannot_be_encoded_as_a_single_parameter_effect() -> None:
     layer = native.SingleParameterLayer(4, 50, PALETTE)
     with pytest.raises(ValueError, match="invalid native body: single-parameter"):

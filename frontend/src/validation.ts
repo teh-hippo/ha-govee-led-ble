@@ -23,7 +23,7 @@ import type {
   VideoProfileContent,
   VideoSettingDescriptor,
 } from "./types";
-import { PALETTE_DIRECTIONS, PREVIEW_PHASES } from "./types";
+import { PREVIEW_PHASES } from "./types";
 import { cloneRgb } from "./ui-utils";
 
 type JsonRecord = Record<string, unknown>;
@@ -67,7 +67,7 @@ function decodeDevice(value: unknown, name = "device"): DeviceCapabilities {
 
 export function decodeModelEffectCatalogue(value: unknown, name = "model catalogue"): DeviceCatalogue {
   const catalogue = record(value, name);
-  const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation", "sized_palette",
+  const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation",
     "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing", "scene_groups"] as const;
   return {
     custom_kinds: array(catalogue.custom_kinds, `${name}.custom_kinds`).map((kind, index) =>
@@ -96,9 +96,6 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
           content: decodeDualSection(record(item.content, "section template")) };
       }),
     }),
-    ...(catalogue.sized_palette === undefined ? {} : {
-      sized_palette: decodeSizedPaletteCatalogue(catalogue.sized_palette, `${name}.sized_palette`),
-    }),
     ...(catalogue.scene_groups === undefined ? {} : { scene_groups: decodeSceneGroupsCatalogue(catalogue.scene_groups) }),
     music: catalogue.music === null ? null : decodeMusicCatalogue(catalogue.music, `${name}.music`),
     video: catalogue.video === null ? null : decodeVideoCatalogue(catalogue.video, `${name}.video`),
@@ -120,28 +117,6 @@ export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue
     scenes: array(catalogue.scenes, "eligible scenes").map(value => ({
       ...sceneRef(value), name: string(record(value, "eligible scene").name, "scene name"),
     })),
-  };
-}
-
-function decodeSizedPaletteCatalogue(value: unknown, name: string): NonNullable<DeviceCatalogue["sized_palette"]> {
-  const catalogue = record(value, name);
-  return {
-    variants: array(catalogue.variants, `${name}.variants`).map((value, index) => {
-      const itemName = `${name}.variants[${index}]`;
-      const item = record(value, itemName);
-      return {
-        family: number(item.family, `${itemName}.family`),
-        variant: number(item.variant, `${itemName}.variant`),
-        label: string(item.label, `${itemName}.label`),
-        palette_min: number(item.palette_min, `${itemName}.palette_min`),
-        directions: array(item.directions, `${itemName}.directions`).map(direction =>
-          choice(direction, PALETTE_DIRECTIONS, `${itemName}.direction`)),
-      };
-    }),
-    palette_max: number(catalogue.palette_max, `${name}.palette_max`),
-    speed_min: number(catalogue.speed_min, `${name}.speed_min`),
-    speed_max: number(catalogue.speed_max, `${name}.speed_max`),
-    default_speed: number(catalogue.default_speed, `${name}.default_speed`),
   };
 }
 
@@ -726,16 +701,6 @@ export function decodeEffectContent(value: unknown): EffectContent {
   if (kind === "projection") return decodeProjection(content);
   if (kind === "drawing") return decodeDrawing(content);
   if (kind === "scene_groups") return { kind, assignments: array(content.assignments, "scene group assignments").map(sceneRef) };
-  if (kind === "sized_palette") {
-    return {
-      kind,
-      family: number(content.family, "palette family"),
-      variant: number(content.variant, "palette variant"),
-      speed: number(content.speed, "palette speed"),
-      palette: array(content.palette, "palette").map(colour => rgb(colour, "palette colour")),
-      ...(content.direction === undefined ? {} : { direction: choice(content.direction, PALETTE_DIRECTIONS, "direction") }),
-    };
-  }
   if (kind === "source_fade" || kind === "section_fade") {
     const speed = number(content.speed, "fade speed");
     const palette = array(content.palette, "fade palette").map(colour => rgb(colour, "fade colour"));

@@ -171,16 +171,14 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
         for preset in resolved.layered_presets:
             if preset.name == "Shine":
                 authored["template:layered:shine"] = authored[f"template:native-diy:{preset.preset_id}"]
-        if sized := projection.catalogue(resolved).get("sized_palette"):
-            for variant in sized["variants"]:
-                if variant["variant"] == 0:
-                    authored["template:native-diy:fade"] = {
-                        "kind": "sized_palette",
-                        "family": variant["family"],
-                        "variant": variant["variant"],
-                        "speed": sized["default_speed"],
-                        "palette": [list(colour) for colour in MUSIC_PALETTE],
-                    }
+        if resolved.sku == "H60B2":
+            authored["template:native-diy:fade"] = {
+                "kind": PALETTE_KIND,
+                "family": 0,
+                "variant": 0,
+                "speed": 50,
+                "palette": [list(colour) for colour in MUSIC_PALETTE],
+            }
         if resolved.paint is not None:
             capacity = resolved.lights if resolved.paint.addressing == "lights" else resolved.segments
             if capacity:
