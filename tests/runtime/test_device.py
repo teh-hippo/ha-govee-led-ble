@@ -6,7 +6,7 @@ import sys
 from contextvars import Context
 from dataclasses import replace
 from functools import partial
-from itertools import pairwise
+from itertools import batched, pairwise
 from time import monotonic
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -526,7 +526,14 @@ async def preset_device(hass, lamp):
     handle = lamp.handle
 
     def respond(client: FakeClient, data: bytes) -> None:
-        if data[0] == BULK_PREFIX:
+        if data[:3] == bytes((QUERY_PREFIX, Domain.lamp_presets, 0)):
+            client.notify(frame(QUERY_PREFIX, Domain.lamp_presets, 0, -(-len(inventories[0]) // len(RED_PRESET))))
+        elif data[:2] == bytes((QUERY_PREFIX, Domain.lamp_presets)):
+            records = [bytes(record) for record in batched(inventories.pop(0), len(RED_PRESET), strict=False)]
+            if all(len(record) == len(RED_PRESET) for record in records):
+                page = b"".join(record[:1] + record[2:] for record in records)
+                client.notify(frame(QUERY_PREFIX, Domain.lamp_presets, 1, data[3], page))
+        elif data[0] == BULK_PREFIX:
             assert data == frame(BULK_PREFIX, 4)
             inventory = inventories.pop(0)
             client.notify(frame(BULK_PREFIX, 0, 1, 0, len(inventory), 4, 0, inventory))

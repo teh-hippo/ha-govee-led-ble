@@ -31,7 +31,7 @@ from .lamp_presets import DevicePresets
 from .light_routes import bind_commands
 from .music_routes import bind_music
 from .own_protocol import OwnProtocol
-from .preset_list import preset_list
+from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .sources import SourceCommands
@@ -618,6 +618,7 @@ class Specification:
 
     design = Design
     device_presets = staticmethod(preset_list)
+    paged_presets = staticmethod(paged_presets)
     light = Controls
     music = Music
     scenes = staticmethod(bind_scenes)

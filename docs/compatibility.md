@@ -154,6 +154,9 @@ Setup and reconnect do not require a reply to the supplementary independent zone
 the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
 H6097 and H6099 now read and confirm Video edge brightness changes, preserving the two additional values
 whether the lamp reports four or six slots.  Without a fresh reading, the change stops before writing.
+H61F5, H61E5, H1AB2, H1A42 and H1A43 keep up to six presets that their own button steps through.
+**Get lamp presets** reads them in order.  **Edit lamp presets** adds a colour, white or scene, reorders the list or removes one.
+H61F5, H61E5 and H1AB2 also accept a colour for each segment.
 H607C catalogue playback includes compose scenes and their speed options.  The lamp is on while
 either the pole or the base is on, and switching one never lights the other.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours, and each part now offers its own effects:

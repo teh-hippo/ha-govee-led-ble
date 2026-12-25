@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 
 from bleak.exc import BleakError
+from kaitaistruct import KaitaiStructError
 
 from ..models.appearance import SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
@@ -541,9 +542,20 @@ class Commands:
         return built
 
     async def _preset_inventory(self) -> tuple[LampPreset, ...]:
-        fresh = await self.read([Query(Read.LAMP_PRESETS)], once=True)
-        records = fresh.get(Read.LAMP_PRESETS.value)
-        if not isinstance(records, tuple):
+        model = self.identity.current
+        replies: tuple[object, ...] = ()
+        presets = model.device_presets
+        assert presets is not None
+        while query := presets.request(replies):
+            (event,) = await self._exchange.send(guard(model.schema, [query]), model.pacing.read)
+            if not isinstance(event, Reply) or Read.LAMP_PRESETS.value not in event.fields:
+                raise UnansweredError("No complete lamp preset inventory")
+            replies = (*replies, event.fields[Read.LAMP_PRESETS.value])
+        try:
+            records = presets.decode(model.schema, replies)
+        except (KaitaiStructError, EOFError, ValueError) as err:
+            raise UnansweredError("No complete lamp preset inventory") from err
+        if len(records) > presets.limit:
             raise UnansweredError("No complete lamp preset inventory")
         return records
 

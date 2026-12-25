@@ -20,6 +20,7 @@ seq:
       cases:
         'framing::prefix::command': deletion
         'framing::prefix::bulk': preset_query
+        'framing::prefix::query': page_query
   - id: checksum
     type: u1
 enums:
@@ -27,6 +28,17 @@ enums:
     3: add
     4: reorder
 types:
+  page_query:
+    doc: Group 0 asks how many presets there are; group 1 asks for a page of them.
+    seq:
+      - id: domain
+        contents: [0x7b]
+      - id: group
+        type: u1
+      - id: page
+        type: u1
+      - id: padding
+        size-eos: true
   deletion:
     seq:
       - id: opcode

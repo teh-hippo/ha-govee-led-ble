@@ -156,11 +156,8 @@ def _decode_bulk(
         )
         if data is None:
             return None
-        if presets := model.device_presets:
-            records = presets.decode(model.schema, data)
-            if len(records) > presets.limit:
-                return None
-            return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: records})
+        if model.device_presets:
+            return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: data})
         if model.appearance:
             return Reply((Read.BULK_STATUS.value, 0), dict(model.appearance.observe(data).items()))
         if not (model.status.bulk or model.status.bulk_connect):
@@ -272,6 +269,8 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, 0), {domain: int(data.state)})
         case Read.BRIGHTNESS_MODE if Read.BRIGHTNESS_MODE in model.reads:
             return Reply((domain, 0), {domain: data.value})
+        case Read.LAMP_PRESETS:
+            return Reply((domain, int(data.group)), {domain: data})
         case Read.SCENE_GROUPS:
             return _scene_group_layout(model, data)
         case Read.CAMERA_STATUS:
