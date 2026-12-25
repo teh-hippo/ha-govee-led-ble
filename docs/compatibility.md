@@ -302,6 +302,7 @@ H1A42 and H605C refresh displayed section colours on white reports without treat
 H1A43, H1AB2 and H6042 show the reported white tint at full relative brightness until each section page supplies its own colours and levels.
 When the two H6042 temperatures disagree, the bars reuse the last matching temperature.
 H6042 also updates power from periodic bar reports, showing the light as on when either bar is on.
+H6046 now checks each bar's power regularly, so a bar switched outside Home Assistant shows its new state.
 
 H1A43 retains all 161 catalogue ID pairs and labels from `master`.  Fire and Forest now use the catalogue
 speed defaults.  Piano Keys starts with 15 keys rather than 10 at the nominal 20 lights.

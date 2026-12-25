@@ -4,12 +4,12 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Clock, Connection
 from .effects import PALETTE
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
-connection = Connection(retained_palette=True)
+connection = Connection(retained_palette=True, part_poll=Clock.EVERY_POLL)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

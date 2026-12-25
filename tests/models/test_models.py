@@ -378,11 +378,12 @@ def test_h600b_scene_operations(protocol: ProtocolId) -> None:
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2", None])
-def test_h6046_held_poll_keeps_state_and_segments_fresh(protocol: str | None) -> None:
+def test_h6046_held_poll_keeps_state_bars_and_segments_fresh(protocol: str | None) -> None:
     model = registry.MODELS["H6046"].resolve(protocol=protocol)
     assert frames(model, Query(Read.COLOUR_MODE))[0] == frame(QUERY_PREFIX, 0x05, 1)
     assert {
         PolledRead(Read.POWER, Clock.EVERY_POLL),
+        PolledRead(Read.PARTS, Clock.EVERY_POLL),
         PolledRead(Read.BRIGHTNESS, Clock.STATE),
         PolledRead(Read.COLOUR_MODE, Clock.STATE),
         PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
