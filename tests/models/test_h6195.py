@@ -8,9 +8,8 @@ from pytest_homeassistant.components.diagnostics import get_diagnostics_for_conf
 
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read, Register
+from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
-from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
@@ -201,13 +200,12 @@ def test_scene_activation_changes_at_the_controller_boundary() -> None:
         assert rest[-1] == _packet("33 05 04 7b 00")
 
 
-def test_power_on_behaviour_is_write_only() -> None:
-    model = _strip("1.07.01", "1.00.01", (1, 1))
-    for value in range(3):
-        assert frames(model, SetRegister(Register.POWER_ON_BEHAVIOUR, value)) == [_packet(f"33 41 02 {value:02x}")]
-    assert Read.POWER_ON_BEHAVIOUR not in model.reads
-    with pytest.raises(RefusedFrameError):
-        guard(model.schema, [_packet("33 41 02 03")])
+@pytest.mark.parametrize("pair", ["1/1", "1/2", "2/1"])
+def test_no_power_on_behaviour(pair) -> None:
+    model = MODEL.resolve(firmware="2.04.00", hardware="2.01.00", protocol=pair)
+    assert Control.POWER_ON_BEHAVIOUR not in model.controls
+    with pytest.raises(ValueError, match="power on behaviour"):
+        frames(model, SetRegister(Register.POWER_ON_BEHAVIOUR, 0))
 
 
 @pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
@@ -236,19 +234,6 @@ async def test_reconnect_queries_controller_before_write(hass, setup_entry, lamp
     await call(hass, entity, brightness=255)
 
     assert lamp.written.index(_packet("aa ef")) < lamp.written.index(_packet("33 04 fe"))
-
-
-@pytest.mark.parametrize("lamp", ["H6195"], indirect=True)
-async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp) -> None:
-    await setup_entry(MODEL.sku)
-    entity = "select.govee_h6195_power_on_behaviour"
-    assert hass.states.get(entity).state == "unknown"
-
-    state = await call(hass, entity, "select_option", domain="select", option="off")
-
-    assert state.state == "off"
-    assert _packet("33 41 02 02") in lamp.written
-    assert not any(frame[:2] == bytes.fromhex("aa 41") for frame in lamp.written)
 
 
 @pytest.mark.parametrize("lamp", ["H6195"], indirect=True)

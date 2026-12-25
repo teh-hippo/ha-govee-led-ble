@@ -101,8 +101,6 @@ Protocol 10/2 offers the full catalogue even on earlier firmware.
 The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
 Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
 Use the light's effect list for scenes and onboard music available on your controller.
-H6195 also offers a hidden **Power-on behaviour** entity to choose the previous state, on or off after power returns.
-The lamp acknowledges changes to this setting but the integration cannot read it back.
 
 H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
 It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.

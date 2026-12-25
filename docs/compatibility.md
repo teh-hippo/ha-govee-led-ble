@@ -142,7 +142,7 @@ diagnostic no longer blocks setup.  The sensor keeps its last report or shows `u
 
 H605C requires an advertised 1/1 pair.  Existing entries keep their data and options but cannot connect
 on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and calibration, not light control.
-H605C no longer exposes or queries power-on behaviour because the reference does not register that setting.
+H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 
 When H6125 omits its protocol ID, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.

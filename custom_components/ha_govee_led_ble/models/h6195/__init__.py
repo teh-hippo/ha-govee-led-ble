@@ -37,7 +37,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
     )
-    yield spec.settings(via.write_only_power_return(confirm=read.ack))
     if pair == "1/2" or fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
     else:

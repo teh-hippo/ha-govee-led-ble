@@ -24,6 +24,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetRegister,
     frames,
 )
+from tests.conftest import call
 from tests.fake_lamp import ADDRESS, lamp_for
 from tests.frames import frame
 
@@ -142,3 +143,18 @@ def test_palette_upload_follows_the_protocol_before_sections(sku: str, protocol:
     model = MODELS[sku].resolve(firmware="1.03.00", hardware="2.01.00", protocol=protocol)
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
     assert frames(model, palette)[0][0] == prefix
+
+
+@pytest.mark.parametrize(
+    "lamp", [replace(lamp_for("H6117"), advertised={0x8803: bytes.fromhex("ec 00 03 01")})], indirect=True
+)
+async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp) -> None:
+    await setup_entry("H6117")
+    entity = "select.govee_h6117_power_on_behaviour"
+    assert hass.states.get(entity).state == "unknown"
+
+    state = await call(hass, entity, "select_option", domain="select", option="off")
+
+    assert state.state == "off"
+    assert frame(0x33, 0x41, 2, 2) in lamp.written
+    assert not any(written[:2] == bytes([0xAA, 0x41]) for written in lamp.written)

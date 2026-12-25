@@ -12,7 +12,6 @@ meta:
     - ../../protocol/blocks/early_upload
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
-    - ../../protocol/blocks/power_on
 doc: |
   Govee Smart Multicolour Strip Light with two 10 m RGB strips.
   Both strips display the same colour or effect; white tones are rendered through RGB.
@@ -21,7 +20,6 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
-    0x41: power_on_behaviour
 types:
   write:
     seq:
@@ -78,7 +76,6 @@ types:
             'command_op::power': power_cmd
             'command_op::brightness': brightness_register
             'command_op::multi': multi
-            'command_op::power_on_behaviour': setting
   multi:
     seq:
       - id: sub
@@ -268,19 +265,6 @@ types:
     instances:
       has_inline_colour:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
-  setting:
-    seq:
-      - id: selector
-        type: u1
-        enum: power_on::request
-        valid: power_on::request::state
-      - id: state
-        type: u1
-        enum: power_on::power_on_state
-        valid:
-          in-enum: true
-      - id: unknown_tail
-        size: 15
   zero_body:
     seq:
       - id: zeros
