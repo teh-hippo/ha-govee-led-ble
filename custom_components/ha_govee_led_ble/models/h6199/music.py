@@ -1,7 +1,16 @@
-"""Music selection on the original H6199 controller."""
+"""Music on the original H6199 controller."""
 
 from ...protocol.converters import Rgb
-from ..vocab import EARLY_COMMANDS, EarlyMusicCode
+from ..vocab import EARLY_COMMANDS, EarlyMusicCode, Music, MusicMode
+
+ORIGINAL = Music(
+    modes=(
+        MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
+        MusicMode("rhythm", EarlyMusicCode.rhythm, supports_calm=True),
+        MusicMode("spectrum", EarlyMusicCode.spectrum),
+        MusicMode("rolling", EarlyMusicCode.rolling),
+    )
+)
 
 
 def early_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:

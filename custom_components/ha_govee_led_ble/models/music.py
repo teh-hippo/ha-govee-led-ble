@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, replace
 from enum import IntEnum
 from typing import Any, Literal, cast
 
+from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.early_commands import Early
 from ..protocol.writers.masked_music import Music as MaskedMusic
 from ..protocol.writers.paired_colour import Music as PairedMusic
@@ -264,6 +265,35 @@ _BLOOM_AND_SHINY = (
 )
 RGB_MUSIC_WITH_PALETTE = Music(modes=(*RGB_MUSIC.modes, *_BLOOM_AND_SHINY))
 
+
+_ENERGETIC_COLOUR = MusicModeOverride(colour_modes=("auto", "specified"), default_colour_mode="auto")
+PANEL_MUSIC = Music(
+    modes=(
+        MusicMode("splash", CountedPaletteMusic.PanelMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
+        MusicMode("orbit", CountedPaletteMusic.PanelMode.orbit, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
+        MusicMode("ripple", CountedPaletteMusic.PanelMode.ripple, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
+        MusicMode(
+            "spring",
+            CountedPaletteMusic.PanelMode.spring,
+            MusicPreset(MUSIC_PALETTE, {}),
+            counted_palette=True,
+            palette_range=(2, 8),
+        ),
+        MusicMode(
+            "meteor",
+            CountedPaletteMusic.PanelMode.meteor,
+            MusicPreset(MUSIC_PALETTE, {}),
+            counted_palette=True,
+            palette_range=(4, 8),
+        ),
+    ),
+    recipe=Recipe.RGBIC,
+    mode_overrides={
+        "energetic": _ENERGETIC_COLOUR,
+        "piano_keys": MusicModeOverride(code=MusicCode.piano_keys_alternate),
+    },
+    rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True, zero_fountain_pieces=True),
+)
 
 FLOOR_LAMP_MUSIC = Music(
     modes=(

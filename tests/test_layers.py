@@ -157,7 +157,8 @@ def test_models_import_only_data_and_protocol_dependencies() -> None:
         ("models", "identity"),
         ("models", "product"),
         ("models", "status"),
-        ("models", "music_routes"),
+        ("models", "outdoor_lights"),
+        ("models", "vocab"),
     }
     model_files = [path for path in SOURCES if path.relative_to(PACKAGE).parts[0] == "models"]
     invalid: list[tuple[str, object]] = []

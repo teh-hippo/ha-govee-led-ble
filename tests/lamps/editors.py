@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
-from tests.lamps import HRGBIC
+from tests.lamps import HRGBIC, choices
 
 
 def _forest_menu() -> SceneMenu:
@@ -27,6 +27,9 @@ def _forest_menu() -> SceneMenu:
 
 
 _FOREST = _forest_menu()
+_COMPACT_MUSIC = choices.music("compact_music", "meteor").programmes
+_COUNTED_MUSIC = choices.music("counted_palette", "combined").programmes
+_SIZED = choices.editor("sized_palette")
 
 
 def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -46,26 +49,30 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
-    yield spec.music(unit.menu.programmes, via.compact_music, sensitivity=(0, 99))
+    yield spec.music(_COMPACT_MUSIC, via.compact_music, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 
 def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
-    yield spec.music(unit.menu.programmes(family="side"), via.counted_palette, sensitivity=(0, 99))
+    yield spec.music(_COUNTED_MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 
 def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=15)
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
-    yield spec.music(unit.menu.rgbic(companion=unit.menu.sensitivity_only), via.music, sensitivity=(0, 99))
+    yield spec.music(
+        unit.menu.rgbic(positional=True, energetic_companion=True, companion_sensitivity_only=True),
+        via.music,
+        sensitivity=(0, 99),
+    )
     yield spec.reports(read.mode)
 
 
 def _sized(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
-    yield spec.design(unit.menu.sized_palette, via.upload_then_start(fixed=254))
+    yield spec.design(unit.menu.sized_palette(_SIZED), via.upload_then_start(fixed=254))
     yield spec.reports(read.mode)
 
 

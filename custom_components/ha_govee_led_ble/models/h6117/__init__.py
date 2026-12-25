@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
+from ..vocab import EARLY_STRIP_PALETTE
 
 identity = product_identity(
     protocols=("1/1", "1/2", "2/1", "2/2", "3/1"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
@@ -60,7 +61,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     palettes = (
         unit.menu.palettes(combined=True)
         if shared_reader
-        else unit.menu.palettes(profile="early_strip", combined=fw.at_least("1.02.03"), eight_colours=True)
+        else unit.menu.palettes(EARLY_STRIP_PALETTE, combined=fw.at_least("1.02.03"))
     )
     yield spec.design(palettes, upload)
     if levels:

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from .effects import NATIVE
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
@@ -38,6 +39,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.drawing(21, 11, layers=10), via.upload_then_start("a4", encoding="raster"))
-    yield spec.design(unit.menu.spatial, via.upload_then_start("a3", encoding="matrix_motion"))
+    yield spec.design(unit.menu.spatial(NATIVE), via.upload_then_start("a3", encoding="matrix_motion"))
 
     yield spec.reports(read.mode, read.sections(3, colour=read.retain), read.external_music)

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import WHOLE_BASIC_PALETTE
 
 identity = product_identity(
     protocols=("1/1", "10/1", "10/2"),
@@ -37,6 +38,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.music if type_ten else via.styled_music,
         sensitivity=(0, 99),
     )
-    yield spec.design(unit.menu.palettes(combined=True, speed_min=0), upload)
+    yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
     yield spec.reports(read.mode, read.signed_kelvin, read.picker_music(unit) if type_ten else read.capped_styled_music)

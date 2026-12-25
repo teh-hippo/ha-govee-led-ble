@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
+from .effects import PALETTE
+from .music import music
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(part_poll=Clock.EVERY_POLL)
@@ -39,13 +41,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
-        unit.menu.bar_programmes(extended=not unit.listed or unit.firmware.at_least("1.08.00")),
+        music(extended=not unit.listed or unit.firmware.at_least("1.08.00"), early=early),
         via.legacy_bar_music if early else via.paired_music,
         sensitivity=(0, 99),
     )
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(
-        unit.menu.palettes(profile="programme", combined=True, combined_speed_min=1),
+        unit.menu.palettes(PALETTE, combined=True),
         via.early_upload_then_start if early else via.upload_then_start,
     )
 

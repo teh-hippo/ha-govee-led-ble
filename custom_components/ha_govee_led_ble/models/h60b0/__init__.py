@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
+from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(
@@ -35,7 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_compose)
-    yield spec.music(unit.menu.programmes(family="side"), via.counted_palette, sensitivity=(0, 99))
+    yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     if unit.protocol == "1/3":
         yield spec.design(unit.menu.section_fade, via.upload_then_start)

@@ -3,9 +3,10 @@
 from collections.abc import Iterator
 
 from ..identity import product_identity
-from ..music_routes import bar_music
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
+from .effects import PALETTE
+from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 connection = Connection(retained_palette=True)
@@ -27,12 +28,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        bar_music(
-            colour_targets=tuple(bars.members), rhythm_calm=True, beat_colours=(2, 8), rainbow_ring_colours=(6, 8)
-        ),
+        MUSIC,
         via.paired_music,
         sensitivity=(0, 99),
     )
-    yield spec.design(unit.menu.palettes(profile="paired_bar", combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.switch_mask, read.sections(4, white_by=bars, replay_levels_through=100), read.mode)

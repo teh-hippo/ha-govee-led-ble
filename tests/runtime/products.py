@@ -6,6 +6,9 @@ from functools import partial
 from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.status import Pacing
+from tests.lamps import choices
+
+_PAIR_MUSIC = {start: choices.music(start, "spray").programmes for start in ("legacy_bar_music", "paired_music")}
 
 
 def paced(product: Product, pacing: Pacing) -> Product:
@@ -14,7 +17,9 @@ def paced(product: Product, pacing: Pacing) -> Product:
 
 def _pair(unit, spec, via, read, *, legacy=False, size=2, grouped=False, page=3, music_only=False):
     yield spec.music(
-        unit.menu.bar_programmes, via.legacy_bar_music if legacy else via.paired_music, sensitivity=(0, 99)
+        _PAIR_MUSIC["legacy_bar_music" if legacy else "paired_music"],
+        via.legacy_bar_music if legacy else via.paired_music,
+        sensitivity=(0, 99),
     )
     if music_only:
         yield spec.light()

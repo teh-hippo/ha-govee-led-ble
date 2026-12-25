@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from .music import ORIGINAL, early_selector
+from .video import DEFAULTS, VIDEO, WHITE_BALANCE_GAINS
 
 identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
 connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL))
@@ -45,9 +47,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
-        unit.menu.original_programmes if original else unit.menu.strip_programmes,
+        ORIGINAL if original else unit.menu.strip_programmes,
         via.early_video_music if original else via.music,
         sensitivity=(0, 99),
+        selector=early_selector if original else None,
     )
     yield from _describe_video(unit, spec, via, read, original, expanded)
     yield spec.sync(via.controller, max_members=5, same_brightness=fw.at_least("1.09.00") and hw.at_least("3.02.01"))
@@ -95,6 +98,9 @@ def _describe_video(
     yield spec.video(
         ("movie", "game"),
         via.camera,
+        contract=VIDEO,
+        defaults=DEFAULTS,
+        white_balance_gains=WHITE_BALANCE_GAINS,
         sound=via.sound_effects if expanded else None,
         edges=via.edge_levels(preserve_pair=True) if edges else None,
         brightness=via.video_level if whole else None,

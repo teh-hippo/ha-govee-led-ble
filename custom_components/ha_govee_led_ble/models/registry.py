@@ -16,7 +16,11 @@ def _models() -> dict[str, Product]:
             package = import_module(f"{__package__}.{info.name}")
             sku = info.name.upper()
             products[sku] = Product(
-                sku, package.identity, package.describe, getattr(package, "connection", Connection())
+                sku,
+                package.identity,
+                package.describe,
+                getattr(package, "connection", Connection()),
+                getattr(package, "grouped_templates", None),
             )
     return products
 
