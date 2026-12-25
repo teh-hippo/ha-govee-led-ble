@@ -14,9 +14,10 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import DOMAIN
 from .effects.compiler import compile_content
-from .effects.content import EffectError, canonical_hash
+from .effects.content import canonical_hash
 from .effects.templates import layered_template, music_template, native_template, source_templates, video_template
 from .models.catalogue import Scene as CatalogueScene
+from .models.editing import EffectError
 from .models.product import Resolved
 from .protocol.writers import native_bodies
 from .runtime import intents

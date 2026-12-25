@@ -18,13 +18,13 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effect_names import every_category, supported_categories
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models import catalogue, registry
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h61f5 import presets as lamp_presets
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (

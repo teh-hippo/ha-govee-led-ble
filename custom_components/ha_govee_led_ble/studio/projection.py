@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from ..effects import drawing, matrix_motion, optics, spatial
 from ..effects.content import SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
@@ -47,8 +46,10 @@ _VIDEO_SETTINGS = (
 def catalogue(model: Resolved) -> dict[str, Any]:
     sized_palette = _sized_palette(model)
     groups = scene_groups(model)
-    canvas = model.effects.get(EffectKind.DRAWING)
-    motion = model.effects.get(EffectKind.SPATIAL)
+    authored: dict[str, Any] = {}
+    for route in model.effects.values():
+        if route.editor is not None:
+            authored.update(route.editor.studio())
     grouped = model.effects.get(EffectKind.GROUPED)
     custom_kinds = [
         kind.value
@@ -99,21 +100,9 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         "layered": _layered(model),
         **({"accumulation": accumulation} if accumulation else {}),
         **({"fades": fades} if fades else {}),
-        **(
-            {"drawing": drawing.defaults(canvas.encoding, canvas.canvas)}
-            if canvas and canvas.encoding and canvas.canvas
-            else {}
-        ),
         **({"bulb_colours": True} if model.commands.bulb_colours else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),
-        **(
-            {"spatial": matrix_motion.defaults(), "spatial_controls": matrix_motion.controls()}
-            if motion and motion.encoding == "matrix_motion"
-            else {"spatial": spatial.defaults(model)}
-            if motion
-            else {}
-        ),
-        **({"projection": optics.defaults()} if EffectKind.PROJECTION in model.effects else {}),
+        **authored,
         **({"dual_sections": dual_sections} if dual_sections else {}),
         **({"sized_palette": sized_palette} if sized_palette is not None else {}),
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),

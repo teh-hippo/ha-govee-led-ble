@@ -8,12 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..const import DOMAIN
-from ..effects.content import (
-    MAX_LIBRARY_ITEMS,
-    MAX_SAFE_INTEGER,
-    EffectError,
-    Item,
-)
+from ..effects.content import MAX_LIBRARY_ITEMS, MAX_SAFE_INTEGER, Item
+from ..models.editing import EffectError
 from ..storage import Doc, Document, Spec, StorageError
 
 _LOGGER = logging.getLogger(__name__)

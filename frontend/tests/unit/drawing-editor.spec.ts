@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, paintLine, reorder, retarget, type DrawingContent } from "../../src/drawing-model";
+import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, ordered, paintLine, reorder, retarget, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
+import { bulb, cells, picture, targeted } from "../drawing-catalogues";
 
 it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
   expect(Math.abs(durationPosition(1000, 30000) - 25)).toBeLessThan(2);
@@ -26,7 +27,7 @@ function drawing(width: number, height = 11): DrawingContent {
 
 it("keeps a stroke aligned with the five centred cells at the bottom of a bulb", () => {
   const layer = drawing(10, 6).layers[0];
-  const pixels = paintLine(layer, 10, 43, 50, [0, 0, 255], [255, 0, 0]);
+  const pixels = paintLine(layer, bulb(drawing(10, 6)), 43, 50, [0, 0, 255], [255, 0, 0]);
   expect(pixels.slice(40).filter(Boolean)).toEqual([[0, 0, 255], [255, 0, 0]]);
   expect(pixels[50]).toEqual([255, 0, 0]);
 });
@@ -34,63 +35,60 @@ it("keeps a stroke aligned with the five centred cells at the bottom of a bulb",
 it("edits the full curtain grid without offering mixed banks or a sixth layer", () => {
   const content = drawing(20, 26);
   content.layers[0].speed = 0;
-  const catalogue = decodeDrawingCatalogue({ format: "curtain", width: 20, height: 26, max_layers: 5, duration_max: 30000, content });
+  const catalogue = decodeDrawingCatalogue(picture(content));
   const layer = content.layers[0];
-  layer.pixels = paintLine(layer, 20, 500, 519, [1, 2, 3]);
+  layer.pixels = paintLine(layer, catalogue, 500, 519, [1, 2, 3]);
   const frames = composition(content, "animation", catalogue);
   expect(decodeDrawing(frames).layers[0].pixels.slice(500)).toEqual(Array(20).fill([1, 2, 3]));
-  expect(() => decodeDrawing({ ...frames, mode: "mixed" })).toThrow();
-  expect(() => decodeDrawing({ ...content, layers: Array(6).fill(layer) })).toThrow();
-  layer.action = 9;
-  expect(() => decodeDrawing(content)).toThrow();
+  expect(catalogue.modes).not.toContain("mixed");
+  expect(capacity("overlay", Array(5).fill(layer), catalogue)).toBe(0);
+  expect(actions("all", catalogue, true)).not.toContain(9);
 });
 
 it("fills skipped cells in a drag and interpolates both endpoints without mutating history", () => {
   const layer = drawing(12).layers[0];
-  const pixels = paintLine(layer, 12, 0, 26, [0, 0, 255], [255, 0, 0]);
+  const grid = cells(drawing(12));
+  const pixels = paintLine(layer, grid, 0, 26, [0, 0, 255], [255, 0, 0]);
   expect(pixels.filter(Boolean)).toEqual([[0, 0, 255], [128, 0, 128], [255, 0, 0]]);
   expect(layer.pixels.filter(Boolean)).toEqual([[255, 0, 0]]);
-  expect(paintLine({ ...layer, pixels }, 12, 26, 0, null).filter(Boolean)).toEqual([]);
+  expect(paintLine({ ...layer, pixels }, grid, 26, 0, null).filter(Boolean)).toEqual([]);
 });
 
-it("clips strokes to the base and rejects lamp pixels and vertical base actions", () => {
+it("clips strokes to the base and offers it no vertical actions", () => {
   const content = drawing(21);
   const layer = content.layers[0];
   layer.target = "base";
-  expect(() => decodeDrawing(content)).toThrow();
   layer.pixels.fill(null);
-  layer.pixels = paintLine(layer, 21, 0, 210, [1, 2, 3]);
+  layer.pixels = paintLine(layer, targeted(content), 0, 210, [1, 2, 3]);
   expect(layer.pixels.filter(Boolean)).toHaveLength(1);
   layer.speed = 0;
   expect(decodeDrawing(content)).toEqual(content);
-  layer.action = 1;
-  expect(() => decodeDrawing(content)).toThrow();
+  expect(actions("base", targeted(content))).toEqual([11, 0, 3, 4]);
 });
 
 it("blocks narrowing a target until all painted cells fit, including black cells", () => {
+  const catalogue = targeted(drawing(21));
   const layer = drawing(21).layers[0];
   layer.pixels[210] = [0, 0, 0];
   layer.action = 2;
-  expect(retarget(layer, "lamp")).toBeUndefined();
-  expect(retarget(layer, "base")).toBeUndefined();
+  expect(retarget(layer, "lamp", catalogue)).toBeUndefined();
+  expect(retarget(layer, "base", catalogue)).toBeUndefined();
   expect(layer.pixels.filter(Boolean)).toEqual([[255, 0, 0], [0, 0, 0]]);
   layer.pixels[0] = null;
-  expect(retarget(layer, "base")).toEqual({ ...layer, target: "base", action: 11 });
+  expect(retarget(layer, "base", catalogue)).toEqual({ ...layer, target: "base", action: 11 });
 });
 
-it("allows priority only for mixed coordinate overlays and enforces the coordinate speed floor", () => {
-  const content = drawing(12);
-  content.layers[0].priority = 3;
-  expect(() => decodeDrawing(content)).toThrow();
-  content.mode = "mixed";
-  expect(decodeDrawing(content)).toEqual(content);
-  content.layers[0].speed = 0;
-  expect(() => decodeDrawing(content)).toThrow();
+it("offers priority and rotation only where the light declares them", () => {
+  const catalogue = cells(drawing(12));
+  expect(ordered(catalogue, "mixed", "overlay")).toBe(true);
+  expect(ordered(catalogue, "overlay", "overlay")).toBe(false);
+  expect(actions("all", catalogue, true)).toContain(9);
+  expect(actions("all", catalogue)).not.toContain(9);
 });
 
 it("rejects mismatched default geometry and invalid drafts", () => {
   const content = drawing(12);
-  const catalogue = { format: "coordinates", width: 12, height: 11, max_layers: 3, duration_max: 30000, content };
+  const catalogue = cells(content);
   expect(decodeDrawingCatalogue(catalogue)).toEqual(catalogue);
   expect(() => decodeDrawingCatalogue({ ...catalogue, content: drawing(21) })).toThrow();
   expect(() => decodeDrawing({ ...content, brightness: 0 })).toThrow();
@@ -109,12 +107,12 @@ it("reorders within a mixed bank without moving other banks or exceeding their l
   expect(layers[0]).toBe(frame);
   const mixed = { ...content, mode: "mixed", layers: [...Array(10).fill(frame), ...Array(5).fill(background)] };
   expect(decodeDrawing(mixed)).toEqual(mixed);
-  expect(() => decodeDrawing({ ...mixed, layers: [...mixed.layers, background] })).toThrow();
+  expect(capacity("background", mixed.layers as DrawingLayer[], targeted(content))).toBe(0);
 });
 
 it("normalises priorities when mixed overlays become animation frames", () => {
   const content = drawing(12);
-  const catalogue = decodeDrawingCatalogue({ format: "coordinates", width: 12, height: 11, max_layers: 3, duration_max: 30000, content });
+  const catalogue = decodeDrawingCatalogue(cells(content));
   content.mode = "mixed";
   content.layers[0].priority = 3;
   const result = composition(content, "animation", catalogue);

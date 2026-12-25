@@ -107,7 +107,6 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield from SIZED_PALETTE.describe(unit, spec, via, read)
-    yield spec.design(unit.menu.spatial, via.upload_then_start(fixed=254))
     yield spec.design(unit.menu.rgbic_layers, via.upload_then_start("a4", fixed=254))
 
 
@@ -121,7 +120,7 @@ async def test_incompatible_editor_routes_are_rejected_before_upload(setup_entry
     mark = len(lamp.written)
     with pytest.raises(ValueError, match="only authored content"):
         await coordinator.submit(replace(intent, speeds=(1,)))
-    with pytest.raises(ValueError, match="does not support spatial authoring"):
+    with pytest.raises(ValueError, match="takes no spatial effects"):
         await coordinator.submit(replace(intent, spatial=True))
     with pytest.raises(ValueError, match="layered effects have no a4 writer"):
         await coordinator.submit(LayeredEffect((), 254))

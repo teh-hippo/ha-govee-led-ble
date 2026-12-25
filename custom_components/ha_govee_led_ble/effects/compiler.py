@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..models.catalogue import Scene
+from ..models.editing import EffectError, NativeDesign, integer, rgb
 from ..models.music import MusicMode, check_music_palette, check_music_parameters
 from ..models.music_routes import bind_music
 from ..models.product import Resolved
@@ -35,7 +36,7 @@ from ..protocol.writers import dual_section, effect_bodies
 from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, ChromaticSettings, QuantitySelection
 from ..protocol.writers.section_palette import Section
 from ..runtime import intents
-from . import drawing, grouped, matrix_motion, native, optics, scenes, spatial
+from . import grouped, native, scenes
 from .content import (
     LAYERED_KIND,
     MUSIC_KIND,
@@ -47,9 +48,6 @@ from .content import (
     SCENE_GROUPS_KIND,
     STATIC_RGB_KIND,
     VIDEO_KIND,
-    EffectError,
-    integer,
-    rgb,
 )
 
 _PAINT_COUNT_MAX = 0xFF
@@ -182,16 +180,12 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
         route = content_route(model, content)
         code = _diy_code(model, route, diy_code)
         assert route is not None
-        if route.encoding == "projection":
-            return intents.AuthoredUpload(EffectKind.PROJECTION, code, optics.encode(content))
-        if route.encoding == "matrix_motion":
-            return intents.AuthoredUpload(EffectKind.SPATIAL, code, matrix_motion.encode(content))
-        if route.canvas and route.encoding in ("coordinates", "raster", "curtain", "bulb"):
-            return intents.AuthoredUpload(
-                EffectKind.DRAWING, code, drawing.encode(route.encoding, route.canvas, content, model.schema)
-            )
-        family, payload = spatial.compile_body(model, content)
-        return intents.NativeEffect(payload, code, family, spatial=True)
+        if route.editor is None:
+            raise EffectError(f"{model.sku} has no {kind} editor")
+        design = route.editor.encode(content)
+        if isinstance(design, NativeDesign):
+            return intents.NativeEffect(design.body, code, design.family, spatial=True)
+        return intents.AuthoredUpload(EffectKind(kind), code, design)
     if kind in _SOURCE_KINDS:
         return _source(model, content, diy_code)
     uploaded = {

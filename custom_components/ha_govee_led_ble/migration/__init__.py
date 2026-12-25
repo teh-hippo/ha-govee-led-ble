@@ -9,14 +9,8 @@ from homeassistant.exceptions import HomeAssistantError
 from ..defaults import STORES as DEFAULTS
 from ..defaults import TEMPLATE_DEFAULTS
 from ..effects.compiler import compile_content
-from ..effects.content import (
-    LAYERED_KIND,
-    PAINTED_KIND,
-    PALETTE_COMBINED_KIND,
-    PALETTE_KIND,
-    EffectError,
-    canonical_hash,
-)
+from ..effects.content import LAYERED_KIND, PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND, canonical_hash
+from ..models.editing import EffectError
 from ..models.registry import MODELS
 from ..storage import Doc, Document, StorageError
 from ..studio.store import LIBRARY, STORES, Library

@@ -69,10 +69,10 @@ function face(child: Group["child"], catalogue: DeviceCatalogue) {
       ${moving ? svg`<animate attributeName="visibility" calcMode="discrete" repeatCount="indefinite" dur="${total}ms"
         values=${frames.map((_, i) => i === frame ? "visible" : "hidden").join(";")} keyTimes=${starts.join(";")}/>` : nothing}
       ${layers[0].pixels.map((_, index) => {
-        if (!editable(layers[0].target, index, width)) return nothing;
+        if (!editable(layers[0].target, index, catalogue.drawing!)) return nothing;
         const y = Math.floor(index / width);
         const colour = layers.find(layer => layer.pixels[index])?.pixels[index] ?? child.background;
-        return svg`<circle cx=${index % width + rowOffset(width, y) + 0.5} cy=${y + 0.5} r=".47" fill=${rgbToHex(colour)}/>`;
+        return svg`<circle cx=${index % width + rowOffset(catalogue.drawing!, y) + 0.5} cy=${y + 0.5} r=".47" fill=${rgbToHex(colour)}/>`;
       })}</g>`)}
   </svg>`;
 }
@@ -226,7 +226,7 @@ class BulbEditor extends PaintedStrip {
     child.layers.length = 1;
     child.background = [0, 0, 0];
     child.layers[0].speed = 0;
-    child.layers[0].pixels = child.layers[0].pixels.map((_, i) => editable(child.layers[0].target, i, surface.width)
+    child.layers[0].pixels = child.layers[0].pixels.map((_, i) => editable(child.layers[0].target, i, surface)
       ? blend(colours, Math.floor(i / surface.width) / (surface.height - 1)) : null);
     return child;
   }

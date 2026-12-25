@@ -13,16 +13,14 @@ from ..protocol.writers import early_commands, projector, standard_commands
 from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
 from .design_routes import Choices, Editors, bind_designs
+from .editing import Editor
 from .effects import (
-    BULB_CANVAS,
     EARLY_EDITOR_ROUTE,
     EDITOR_ROUTE,
     FIXED_WORKSHOP_ROUTE,
     WORKSHOP_ROUTE,
-    Canvas,
     EffectKind,
     EffectRoute,
-    Encoding,
     Start,
 )
 from .geometry import ConfiguredStrings, Geometry, Recipe, SceneGroupLayout, SectionLayout
@@ -88,12 +86,12 @@ class Operation:
 class Menu:
     name: str
     options: Mapping[str, object] = field(default_factory=dict)
-    canvas: Canvas | None = None
     paint_count: int | None = None
     choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
+    editor: Editor | None = None  # the lamp's own editor, where shared code has none
 
-    def __call__(self, choices: Choices | None = None, /, **options: object) -> Menu:
-        return replace(self, choices=choices, options=MappingProxyType(options))
+    def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None, **options: object) -> Menu:
+        return replace(self, choices=choices, editor=editor, options=MappingProxyType(options))
 
     def with_palettes(self) -> Menu:
         return self(palettes=True)
@@ -216,7 +214,6 @@ class Upload:
         *,
         fixed: int | None = None,
         default: int | None = None,
-        encoding: Encoding | None = None,
         require: Observation | None = None,
     ) -> Upload:
         if require is not None and require != Reports.prefix_status:
@@ -228,7 +225,6 @@ class Upload:
                 fixed_code=fixed,
                 default_code=default,
                 destination_range=self.route.destination_range if fixed is None else None,
-                encoding=encoding,
                 upload_reply="prefix_status" if require is not None else self.route.upload_reply,
             )
         )
@@ -256,10 +252,8 @@ class Design:
     @property
     def route(self) -> EffectRoute:
         route = self.apply.route
-        if self.editor.canvas is not None:
-            return replace(route, canvas=self.editor.canvas)
-        if self.editor.name == "projection":
-            return replace(route, encoding="projection")
+        if self.editor.editor is not None:
+            return replace(route, editor=self.editor.editor)
         if self.editor.name == "grouped":
             positions = self.editor.options["positions"]
             if not isinstance(positions, int):
@@ -596,14 +590,7 @@ class Menus:
     """Choices and editors offered by a product."""
 
     accumulation = Menu("accumulation")
-    bulb_drawing = Menu("drawing", canvas=BULB_CANVAS)
-
-    @staticmethod
-    def drawing(
-        width: int, height: int, *, layers: int, speed_min: int = 0, max_upload_frames: int | None = None
-    ) -> Menu:
-        return Menu("drawing", canvas=Canvas(width, height, layers, speed_min, max_upload_frames))
-
+    drawing = Menu("drawing")
     dual_section = Menu("dual_section")
     dynamic = Menu("dynamic")
     dynamic_and_soft = Menu("dynamic_and_soft")

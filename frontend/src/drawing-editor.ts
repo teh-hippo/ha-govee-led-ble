@@ -4,7 +4,7 @@ import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import { bulbStyles } from "./bulb-styles";
 import {
   actions, adjacentDuration, banks, blankDrawing, capacity, composition, durationAt, durationPosition, editable, paintLine, reorder, retarget,
-  rowOffset, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
+  ordered, rowOffset, rowWidth, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
 import "./single-colour-field";
@@ -56,7 +56,6 @@ class DrawingEditor extends LitElement {
   private emitted?: DrawingContent;
 
   private get layer() { return this.content.layers[this.selected]; }
-  private get raster() { return this.catalogue.format === "raster"; }
 
   protected override willUpdate(changed: PropertyValues) {
     if (changed.has("content") && this.content !== this.emitted) {
@@ -132,7 +131,7 @@ class DrawingEditor extends LitElement {
   }
 
   private draw(from: number, to: number, pixels = this.layer.pixels) {
-    return paintLine({ ...this.layer, pixels }, this.catalogue.width, from, to,
+    return paintLine({ ...this.layer, pixels }, this.catalogue, from, to,
       this.tool === "erase" ? null : this.ink, this.tool === "gradient" ? this.stop : undefined);
   }
 
@@ -140,16 +139,16 @@ class DrawingEditor extends LitElement {
     const bounds = (event.currentTarget as HTMLCanvasElement).getBoundingClientRect();
     const { width, height } = this.catalogue;
     const y = clamp(Math.floor((event.clientY - bounds.top) * height / bounds.height), 0, height - 1);
-    const offset = rowOffset(width, y);
+    const offset = rowOffset(this.catalogue, y);
     const x = Math.floor((event.clientX - bounds.left) * width / bounds.width - offset);
-    if (offset && (x < 0 || x >= 5)) return -1;
+    if (offset && (x < 0 || x >= rowWidth(this.catalogue, y))) return -1;
     return y * width + clamp(x, 0, width - 1);
   }
 
   private begin(event: PointerEvent) {
     if (this.disabled || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
     const start = this.point(event);
-    if (!editable(this.layer.target, start, this.catalogue.width)) return;
+    if (!editable(this.layer.target, start, this.catalogue)) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
     canvas.setPointerCapture(event.pointerId);
     this.stroke = { pointer: event.pointerId, start, last: start, pixels: this.draw(start, start) };
@@ -159,7 +158,7 @@ class DrawingEditor extends LitElement {
     const stroke = this.stroke;
     if (!stroke || stroke.pointer !== event.pointerId) return;
     const last = this.point(event);
-    if (last === stroke.last || !editable(this.layer.target, last, this.catalogue.width)) return;
+    if (last === stroke.last || !editable(this.layer.target, last, this.catalogue)) return;
     const pixels = this.tool === "gradient" ? this.draw(stroke.start, last) : this.draw(stroke.last, last, stroke.pixels);
     this.stroke = { ...stroke, last, pixels };
   }
@@ -186,13 +185,13 @@ class DrawingEditor extends LitElement {
     const others = mode === "overlay" ? layers.filter((_, i) => i !== this.selected).reverse() : [];
     context.clearRect(0, 0, canvas.width, canvas.height);
     pixels.forEach((pixel, index) => {
-      if (!editable(displayed.target, index, width)) return;
-      const x = (index % width + rowOffset(width, Math.floor(index / width))) * size;
+      if (!editable(displayed.target, index, this.catalogue)) return;
+      const x = (index % width + rowOffset(this.catalogue, Math.floor(index / width))) * size;
       const y = Math.floor(index / width) * size;
       const behind = pixel ? null : others.find(layer => layer.pixels[index])?.pixels[index];
       context.fillStyle = rgbToHex(pixel ?? behind ?? background);
       context.globalAlpha = behind ? 0.45 : 1;
-      if (this.catalogue.format === "bulb") {
+      if (this.catalogue.cells !== null) {
         context.beginPath();
         context.arc(x + size / 2, y + size / 2, size * 0.45, 0, Math.PI * 2);
         context.fill();
@@ -277,10 +276,10 @@ class DrawingEditor extends LitElement {
 
   private settings() {
     const { layers, mode } = this.content;
-    const locked = layers.length > this.catalogue.max_layers || [9, 10].includes(this.layer.action);
+    const locked = layers.length > this.catalogue.max_layers || this.catalogue.single_actions.includes(this.layer.action);
     return html`
       <section class="card stack">
-        ${this.choices("Mode", mode, ["curtain", "bulb"].includes(this.catalogue.format) ? ["overlay", "animation"] : ["overlay", "animation", "mixed"],
+        ${this.choices("Mode", mode, this.catalogue.modes,
           mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
         ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
@@ -288,9 +287,9 @@ class DrawingEditor extends LitElement {
   }
 
   private composition() {
-    const rotating = [9, 10].includes(this.layer.action);
+    const rotating = this.catalogue.single_actions.includes(this.layer.action);
     const { layers, mode } = this.content;
-    const roles = banks(mode, this.raster);
+    const roles = banks(mode, this.catalogue);
     const full = layers.length > this.catalogue.max_layers;
     return html`
       <section class="card stack">
@@ -300,7 +299,7 @@ class DrawingEditor extends LitElement {
   }
 
   private motion(layer: DrawingLayer) {
-    return this.catalogue.format === "curtain" && !layer.speed ? "Still" : actionNames[layer.action];
+    return this.catalogue.still && !layer.speed ? "Still" : actionNames[layer.action];
   }
 
   private get frameDefault() {
@@ -343,15 +342,15 @@ class DrawingEditor extends LitElement {
 
   private detail() {
     const { target, role, priority, speed, action } = this.layer;
-    const curtain = this.catalogue.format === "curtain";
-    const still = curtain && speed === 0;
+    const still = this.catalogue.still && speed === 0;
+    const shared = !Object.keys(this.catalogue.roles).length;
+    const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
     const { mode, layers } = this.content;
-    const coordinates = this.catalogue.format === "coordinates";
-    const roles = banks(mode, this.raster).filter(bank => bank === role || capacity(bank, layers, this.catalogue) > 0 || !this.raster);
+    const roles = banks(mode, this.catalogue).filter(bank => bank === role || capacity(bank, layers, this.catalogue) > 0 || shared);
     return html`<div class="stack">
       ${mode === "mixed" ? this.choices("Bank", role, roles, role => this.patch({ role, priority: 1 })) : nothing}
-      ${this.raster ? this.choices("Target", target, ["all", "lamp", "base"], target => {
-        const next = retarget(this.layer, target);
+      ${targets.length > 1 ? this.choices("Target", target, targets, target => {
+        const next = retarget(this.layer, target, this.catalogue);
         if (!next) {
           this.targetWarning = `Erase the painted cells on the ${target === "base" ? "lamp" : "base"} before changing the target to ${target}.`;
           return;
@@ -365,16 +364,15 @@ class DrawingEditor extends LitElement {
           const value = (event.target as HTMLSelectElement).value;
           this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? 50 : speed });
         }}>
-          ${curtain ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
-          ${actions(target, this.raster, coordinates && mode === "overlay" && layers.length === 1)
-            .filter(id => this.catalogue.format !== "bulb" || id <= 6)
+          ${this.catalogue.still ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
+          ${actions(target, this.catalogue, mode === "overlay" && layers.length === 1)
             .map(id => html`<option value=${id} .selected=${!still && action === id}>${actionNames[id]}</option>`)}
         </select>
       </label>
-      ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.raster ? 0 : 1)}
+      ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.catalogue.speed_min)}
       ${role === "frame" ? this.timing() : nothing}
-      ${!this.raster && mode === "mixed" && role === "overlay"
-        ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, 3) : nothing}
+      ${mode === "mixed" && ordered(this.catalogue, mode, role)
+        ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, this.catalogue.max_layers) : nothing}
     </div>`;
   }
 
@@ -400,7 +398,7 @@ class DrawingEditor extends LitElement {
 
   protected override render() {
     const { width, height } = this.catalogue;
-    const bulb = this.catalogue.format === "bulb";
+    const bulb = this.catalogue.cells !== null;
     return html`
       ${this.settings()}
       ${this.composition()}

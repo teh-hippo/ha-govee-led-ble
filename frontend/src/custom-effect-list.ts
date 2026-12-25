@@ -145,7 +145,7 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
 
 /** A light that draws inside each bulb sets its still colours there too, so its Canvas edits bulbs rather than the whole string. */
 function drawsBulbs(context: CustomEffectListContext): boolean {
-  return context.catalogue?.drawing?.format === "bulb";
+  return typeof context.catalogue?.drawing?.cells === "number";
 }
 
 export function newEffectKindForCategory(

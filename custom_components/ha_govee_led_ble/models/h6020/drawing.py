@@ -1,0 +1,63 @@
+"""Drawings on the lamp and its base."""
+
+from typing import Any
+
+from ...protocol.converters import Rgb
+from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
+from ...protocol.writers.drawing import RGB_SIZE, Layer, png
+from ..drawing import Canvas, Drawing
+
+_OUTER_CAPACITY = int(SharedValues.RasterCapacity.outer)
+_LAYERS = 10
+_STILL = 11
+_LAMP_ACTIONS = (_STILL, *range(9))
+_WORD = 2
+_HEADER = 1 + RGB_SIZE + 2 + 3  # kind, background, brightness, mode, three counts
+_RECORD = 1 + _WORD + 8  # target, image length, animation
+
+
+def _layer(wire: Any, parent: Any, layer: Layer, width: int) -> Any:
+    node = child(wire.Layer, parent)
+    record = node.record = child(wire.LayerRecord, node)
+    record.kind = wire.DrawingTarget[layer.target]
+    record.image = png(layer, width)
+    record.len_image = len(record.image)
+    record.action, record.speed, record.brightness = layer.action, layer.speed, 100
+    record.ordinal = len(parent.layers) + 1
+    record.duration = layer.duration
+    record.transitions = bytes(_WORD)
+    node.len_record = _RECORD + record.len_image
+    return node
+
+
+def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+    wire = schema_root("h6020")
+    drawing = wire.RasterDrawing()
+    effect = drawing.effect = child(wire.GraffitiEffectPayload, drawing)
+    root = effect.body = child(wire.Graffiti, effect)
+    root.background, root.brightness, root.group_mode = rgb_node(root, background), brightness, mode
+    outer = root.outer_capacity
+    root.top, root.middle, root.bottom = [child(wire.LayerGroup, root, n) for n in (outer, canvas.layers, outer)]
+    root.remainder = b""
+    for bank in (root.top, root.middle, root.bottom):
+        bank.layers = []
+        bank.num_layers = 0
+    size = _HEADER
+    for layer in layers:
+        bank = {"background": root.top, "foreground": root.bottom}.get(layer.role, root.middle)
+        node = _layer(wire, bank, layer, canvas.width)
+        bank.layers.append(node)
+        bank.num_layers += 1
+        size += _WORD + node.len_record
+    drawing.len_effect = size
+    return serialize(drawing, _WORD + size)
+
+
+DRAWING = Drawing(
+    Canvas(21, 11, _LAYERS),
+    _body,
+    duration=(3000, 25000),
+    slowest=0,
+    actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
+    mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
+).editor

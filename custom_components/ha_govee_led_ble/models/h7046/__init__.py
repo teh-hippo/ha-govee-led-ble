@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from .drawing import DRAWING
 from .effects import NATIVE, PALETTE
 from .music import MUSIC
 
@@ -28,5 +29,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
     yield spec.design(unit.menu.grouped(NATIVE, positions=10), via.upload_then_start("a4"))
     if unit.protocol in ("1/2", "1/3"):
-        yield spec.design(unit.menu.bulb_drawing, via.upload_then_start("a3", encoding="bulb"))
+        yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"))
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55))

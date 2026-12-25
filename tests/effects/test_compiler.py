@@ -7,7 +7,7 @@ from typing import cast
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, EffectError
+from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.authoring import (
     STANDARD_PALETTE,
@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     PaletteSubstyle,
     resolve_palette,
 )
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.music import (
     GRAFFITI_MUSIC_MODE,
     MUSIC_PALETTE,
