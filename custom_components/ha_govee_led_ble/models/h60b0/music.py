@@ -2,15 +2,17 @@
 
 from ...protocol.frame import schema_root
 from ..music import music_for_parts
-from ..vocab import MUSIC_PALETTE, CountedPaletteMusic, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ..vocab import MUSIC_PALETTE, Music, MusicMode, MusicParameterSpec, MusicPreset
 
-_CODE = schema_root("h60b0").SideMode
+_WIRE = schema_root("h60b0")
+
+_CODE = _WIRE.SideMode
 
 _PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
-_CALM = MusicPreset(MUSIC_PALETTE, {"style": CountedPaletteMusic.MusicStyle.soft})
+_CALM = MusicPreset(MUSIC_PALETTE, {"style": _WIRE.MusicStyle.soft})
 
-_STYLE = {"style": MusicParameterSpec.choice(CountedPaletteMusic.MusicStyle.soft)}
+_STYLE = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.soft)}
 
 _MODES = (
     MusicMode("stippling", _CODE.stippling, _PALETTE),

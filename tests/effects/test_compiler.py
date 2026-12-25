@@ -207,20 +207,20 @@ def test_direct_white_balance_uses_one_scale_without_gains_or_an_assumed_positio
     assert DIRECT_VIDEO.video.white_balance is WhiteBalanceScale.DIRECT_POSITION
 
 
-@pytest.mark.parametrize("code", [0x4B, 0x43])
+@pytest.mark.parametrize("code", [0x4A, 0x71])
 @pytest.mark.parametrize("per_mode", [False, True])
 def test_counted_palette_style_edit_uploads_before_selecting(code: int, per_mode: bool) -> None:
     mode = MusicMode(
         "styled",
-        CountedPaletteMusic.HeadsMode(code),
-        MusicPreset(((1, 2, 3),), {"style": CountedPaletteMusic.MusicStyle.dynamic}),
+        CountedPaletteMusic.OutdoorMode(code),
+        MusicPreset(((1, 2, 3),), {"direction": CountedPaletteMusic.Rotation.clockwise}),
         counted_palette=per_mode,
-        parameters={"style": MusicParameterSpec.choice(CountedPaletteMusic.MusicStyle.dynamic)},
+        parameters={"direction": MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)},
     )
     music = Music(body_format="standard" if per_mode else "counted_palette", modes=(mode,))
     model = _music_model(music, sku="MUSICCOUNTED")
     content = music_template(model, mode.slug)
-    content["parameters"]["style"] = "soft"
+    content["parameters"]["direction"] = "counterclockwise"
     intent = compile_content(model, content).intent
     assert isinstance(intent, MusicIntent)
     upload, _, selector = frames(model, replace(intent, sensitivity=50, power_on=False))
@@ -276,16 +276,16 @@ def test_counted_palette_selector_rejects_unwritable_settings(mode: MusicMode) -
 def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> None:
     mode = MusicMode(
         "background",
-        CountedPaletteMusic.HeadsMode.hopping,
-        MusicPreset(((1, 2, 3),), {"base_colour": (0, 0, 0), "relative_brightness": 15}),
+        CountedPaletteMusic.OutdoorMode.hopping,
+        MusicPreset(((1, 2, 3),), {"background": (0, 0, 0), "relative_brightness": 15}),
         parameters={
-            "base_colour": MusicParameterSpec("colour", (0, 0, 0)),
+            "background": MusicParameterSpec("colour", (0, 0, 0)),
             "relative_brightness": MusicParameterSpec("number", 15, maximum=50),
         },
     )
     model = _music_model(Music(body_format="counted_palette", modes=(mode,)), sku="MUSICCOUNTED")
     content = music_template(model, mode.slug)
-    content.update(parameters={"relative_brightness": 30, "base_colour": [4, 5, 6]}, palette=[[7, 8, 9]])
+    content.update(parameters={"relative_brightness": 30, "background": [4, 5, 6]}, palette=[[7, 8, 9]])
     intent = compile_content(model, content).intent
     assert isinstance(intent, MusicIntent)
     upload, _, selector = frames(model, replace(intent, power_on=False))

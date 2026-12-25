@@ -2,6 +2,7 @@ meta:
   id: h6042
   title: Govee TV Light Bar 2
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -11,13 +12,24 @@ meta:
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
-    - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/power_on
 doc: |
   The Govee TV Light Bar 2 is a single 31-inch bar with 14 lights in five
   controllable sections. Set brightness, colour and white temperature,
   play scenes and music effects or create custom palettes.
 enums:
+  bar_mode:
+    101: energetic
+    75: rhythm
+    102: jumping_ball
+    81: luminous
+    103: beat
+    80: torch
+    104: rainbow_ring
+    49: glitter
+  music_style:
+    0: dynamic
+    1: soft
   command_op:
     0x01: power
     0x04: brightness
@@ -186,11 +198,11 @@ types:
         type: u1
       - id: mode_id
         type: u1
-        enum: counted_palette_music::bar_mode
+        enum: bar_mode
       - id: style
         type: u1
-        enum: counted_palette_music::music_style
-        if: mode_id == counted_palette_music::bar_mode::rhythm
+        enum: music_style
+        if: mode_id == bar_mode::rhythm
       - id: unknown_tail
         size-eos: true
     instances:
@@ -241,16 +253,24 @@ types:
     seq:
       - id: code
         type: u2le
+  bar_selector:
+    seq:
+      - id: header
+        contents: [0x33, 0x05, 0x13]
+      - id: body
+        type: bar_body
+      - id: checksum
+        type: u1
   bar_body:
     seq:
       - id: sensitivity
         type: u1
       - id: mode_id
         type: u1
-        enum: counted_palette_music::bar_mode
+        enum: bar_mode
       - id: style
         type: u1
-        enum: counted_palette_music::music_style
+        enum: music_style
       - id: heavy_bass
         type: u1
         valid:
@@ -704,7 +724,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::bar_mode
+        enum: bar_mode
         valid:
           in-enum: true
       - id: num_palette
@@ -717,14 +737,14 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::bar_mode::energetic': bass
-            'counted_palette_music::bar_mode::rhythm': rhythm_bass
-            'counted_palette_music::bar_mode::jumping_ball': bass
-            'counted_palette_music::bar_mode::luminous': bass
-            'counted_palette_music::bar_mode::beat': bass
-            'counted_palette_music::bar_mode::torch': bass
-            'counted_palette_music::bar_mode::rainbow_ring': bass
-            'counted_palette_music::bar_mode::glitter': bass
+            'bar_mode::energetic': bass
+            'bar_mode::rhythm': rhythm_bass
+            'bar_mode::jumping_ball': bass
+            'bar_mode::luminous': bass
+            'bar_mode::beat': bass
+            'bar_mode::torch': bass
+            'bar_mode::rainbow_ring': bass
+            'bar_mode::glitter': bass
       - id: padding
         type: u1
         valid: 0
@@ -739,7 +759,7 @@ types:
     seq:
       - id: style
         type: u1
-        enum: counted_palette_music::music_style
+        enum: music_style
       - id: heavy_bass
         type: u1
         valid:

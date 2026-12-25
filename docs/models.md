@@ -141,7 +141,7 @@ naming it. Colours are named (`RED`, `MUSIC_PALETTE`). A music preset gives its 
 the music body's schema uses:
 
 ```python
-MusicMode("rhythm", CountedPaletteMusic.BacklightMode.rhythm, MusicPreset(MUSIC_PALETTE, {"style": 0}))
+MusicMode("rhythm", _WIRE.BacklightMode.rhythm, MusicPreset(MUSIC_PALETTE, {"style": 0}))
 ```
 
 The schema owns the layout and writes the bytes. A field the schema lacks is a schema change first. A scene

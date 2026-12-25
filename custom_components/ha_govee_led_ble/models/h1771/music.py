@@ -1,14 +1,17 @@
 """The backlight's music modes."""
 
-from ..vocab import MUSIC_PALETTE, CountedPaletteMusic, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ...protocol.frame import schema_root
+from ..vocab import MUSIC_PALETTE, Music, MusicMode, MusicParameterSpec, MusicPreset
+
+_WIRE = schema_root("h1771")
 
 _PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
 _STYLE = {
     "style": MusicParameterSpec.choice(
-        CountedPaletteMusic.BacklightStyle.soft,
-        CountedPaletteMusic.BacklightStyle.dynamic,
-        CountedPaletteMusic.BacklightStyle.soft,
+        _WIRE.BacklightStyle.soft,
+        _WIRE.BacklightStyle.dynamic,
+        _WIRE.BacklightStyle.soft,
     )
 }
 
@@ -17,14 +20,14 @@ MUSIC = Music(
     modes=(
         MusicMode(
             "rhythm",
-            CountedPaletteMusic.BacklightMode.rhythm,
-            MusicPreset(MUSIC_PALETTE, {"style": CountedPaletteMusic.BacklightStyle.soft}),
+            _WIRE.BacklightMode.rhythm,
+            MusicPreset(MUSIC_PALETTE, {"style": _WIRE.BacklightStyle.soft}),
             parameters=_STYLE,
         ),
-        MusicMode("expansion", CountedPaletteMusic.BacklightMode.expansion, _PALETTE),
-        MusicMode("piano", CountedPaletteMusic.BacklightMode.piano, _PALETTE, palette_range=(2, 8)),
-        MusicMode("pulse", CountedPaletteMusic.BacklightMode.pulse, _PALETTE),
-        MusicMode("flowing", CountedPaletteMusic.BacklightMode.flowing, _PALETTE, palette_range=(2, 8)),
-        MusicMode("rolling", CountedPaletteMusic.BacklightMode.rolling, _PALETTE),
+        MusicMode("expansion", _WIRE.BacklightMode.expansion, _PALETTE),
+        MusicMode("piano", _WIRE.BacklightMode.piano, _PALETTE, palette_range=(2, 8)),
+        MusicMode("pulse", _WIRE.BacklightMode.pulse, _PALETTE),
+        MusicMode("flowing", _WIRE.BacklightMode.flowing, _PALETTE, palette_range=(2, 8)),
+        MusicMode("rolling", _WIRE.BacklightMode.rolling, _PALETTE),
     ),
 )

@@ -6,7 +6,6 @@ meta:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/bulk_status
-    - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/power_on
@@ -465,7 +464,7 @@ types:
     seq:
       - id: style
         type: u1
-        enum: counted_palette_music::music_style
+        enum: music_style
         valid:
           in-enum: true
   side_rhythm:
@@ -1114,6 +1113,9 @@ types:
       - id: hardware
         type: version_triplet_reply
 enums:
+  music_style:
+    0: dynamic
+    1: soft
   side_mode:
     0x00: none
     0x30: bloom

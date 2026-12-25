@@ -18,19 +18,6 @@ _RGB_SIZE: int = SharedValues().rgb_size
 _BYTE_MAX = 0xFF
 
 
-def _mist_origin(settings: Mapping[str, int | str | Rgb]) -> dict[str, int]:
-    if settings.keys() != {"position"}:
-        raise ValueError("floating mist requires a position")
-    position = CountedPaletteMusic.MistPosition(settings["position"])
-    columns = CountedPaletteMusic.MistColumn
-    rows = CountedPaletteMusic.MistRow
-    if position is CountedPaletteMusic.MistPosition.random:
-        return {"column": columns.random, "row": rows.random}
-    row_choices = (rows.top, rows.middle, rows.bottom)
-    column, row = divmod(position, len(row_choices))
-    return {"column": (columns.left, columns.centre, columns.right)[column], "row": row_choices[row]}
-
-
 def dual_body(code: int, parts: Mapping[str, tuple[int, Sequence[Rgb], Mapping[str, int | Rgb]]]) -> list[bytes]:
     family: Any = type(code)
     if parts.keys() != set(family.targets):
@@ -54,8 +41,6 @@ def _tail(parent: Any, code: int, settings: Mapping[str, int | str | Rgb]) -> tu
     if schema is None or code not in schema.layouts:
         raise ValueError(f"no music layout for {code!r}")
     record, fields, size = schema.layouts[code]
-    if record is CountedPaletteMusic.MistOrigin:
-        settings = _mist_origin(settings)
     if settings.keys() != fields.keys():
         raise ValueError(f"{code!r} requires music parameters: {', '.join(sorted(fields)) or 'none'}")
     tail = child(record, parent)

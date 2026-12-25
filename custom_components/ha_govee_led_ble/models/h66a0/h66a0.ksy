@@ -2,6 +2,7 @@ meta:
   id: h66a0
   title: Govee H66A0 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
   - ../../protocol/blocks/framing
   - ../../protocol/blocks/camera_controls
@@ -17,9 +18,25 @@ meta:
   - ../../protocol/blocks/selectors
   - ../../protocol/blocks/upload
   - ../../protocol/blocks/effect_bodies
-  - ../../protocol/blocks/counted_palette_music
 doc: A TV backlight that uses a three-lens camera to match the colours on screen.
 enums:
+  camera_mode:
+    0x84: splash
+    0x85: spring
+    0x55: painting
+    0xa9: beat
+    0x78: windmill
+    0x53: flowing_light
+  colour_change:
+    0: single
+    1: multi
+  beat_direction:
+    0: clockwise
+    1: counterclockwise
+    2: centre
+  flow_direction:
+    0: left
+    1: right
   command_op:
     1: power
     4: brightness
@@ -58,18 +75,18 @@ types:
       mode:
         pos: 0
         type: u1
-        enum: counted_palette_music::camera_mode
+        enum: camera_mode
     seq:
     - id: body
       type:
         switch-on: mode
         cases:
-          'counted_palette_music::camera_mode::splash': camera
-          'counted_palette_music::camera_mode::spring': camera
-          'counted_palette_music::camera_mode::painting': camera
-          'counted_palette_music::camera_mode::beat': camera
-          'counted_palette_music::camera_mode::windmill': camera
-          'counted_palette_music::camera_mode::flowing_light': camera
+          'camera_mode::splash': camera
+          'camera_mode::spring': camera
+          'camera_mode::painting': camera
+          'camera_mode::beat': camera
+          'camera_mode::windmill': camera
+          'camera_mode::flowing_light': camera
           _: music_body
   write:
     seq:
@@ -807,13 +824,13 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::camera_mode
+        enum: camera_mode
         valid:
           in-enum: true
       - id: num_palette
         type: u1
         valid:
-          min: 'mode == counted_palette_music::camera_mode::windmill ? 2 : 1'
+          min: 'mode == camera_mode::windmill ? 2 : 1'
           max: 8
       - id: palette
         type: shared_values::rgb
@@ -823,12 +840,12 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::camera_mode::splash': empty
-            'counted_palette_music::camera_mode::spring': empty
-            'counted_palette_music::camera_mode::painting': camera_painting
-            'counted_palette_music::camera_mode::beat': camera_beat
-            'counted_palette_music::camera_mode::windmill': empty
-            'counted_palette_music::camera_mode::flowing_light': camera_direction
+            'camera_mode::splash': empty
+            'camera_mode::spring': empty
+            'camera_mode::painting': camera_painting
+            'camera_mode::beat': camera_beat
+            'camera_mode::windmill': empty
+            'camera_mode::flowing_light': camera_direction
       - id: padding
         type: u1
         valid: 0
@@ -839,7 +856,7 @@ types:
     seq:
       - id: colour_change
         type: u1
-        enum: counted_palette_music::colour_change
+        enum: colour_change
         valid:
           in-enum: true
   camera_beat:
@@ -848,14 +865,14 @@ types:
         contents: [1]
       - id: direction
         type: u1
-        enum: counted_palette_music::beat_direction
+        enum: beat_direction
         valid:
           in-enum: true
   camera_direction:
     seq:
       - id: direction
         type: u1
-        enum: counted_palette_music::flow_direction
+        enum: flow_direction
         valid:
           in-enum: true
   music_body:

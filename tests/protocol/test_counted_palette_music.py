@@ -11,7 +11,7 @@ Music = counted_palette_music.CountedPaletteMusic
 
 def test_music_body_needs_a_known_layout() -> None:
     with pytest.raises(ValueError, match="no music layout"):
-        counted_palette_music.music_body(int(Music.HeadsMode.hopping), PALETTE, {})
+        counted_palette_music.music_body(int(Music.OutdoorMode.hopping), PALETTE, {})
 
 
 def test_flow_parameters_follow_the_schema_not_the_callers_order() -> None:
@@ -22,8 +22,8 @@ def test_flow_parameters_follow_the_schema_not_the_callers_order() -> None:
 
 
 def test_counted_palette_body_preserves_colour_and_brightness() -> None:
-    mode = counted_palette_music.CountedPaletteMusic.HeadsMode.hopping
-    settings = {"relative_brightness": 25, "base_colour": (1, 2, 3)}
+    mode = counted_palette_music.CountedPaletteMusic.OutdoorMode.hopping
+    settings = {"relative_brightness": 25, "background": (1, 2, 3)}
 
     frames = counted_palette_music.music_body(mode, PALETTE, settings)
     [(end, envelope)] = uploads(frames)
@@ -31,7 +31,7 @@ def test_counted_palette_body_preserves_colour_and_brightness() -> None:
 
     assert end == len(frames) - 1
     assert envelope[2 : 3 + len(body)] == bytes((0x41,)) + body
-    decoded = parse(counted_palette_music.CountedPaletteMusic.Heads, body)
+    decoded = parse(counted_palette_music.CountedPaletteMusic.Outdoor, body)
     assert (decoded.mode, decoded.num_palette, decoded.tail.relative_brightness) == (mode, len(PALETTE), 25)
     assert guard("musiccounted", frames) == frames
 
@@ -52,13 +52,15 @@ def test_counted_palette_selector_preserves_raw_code_and_sensitivity() -> None:
 @pytest.mark.parametrize(
     "settings",
     [
-        {"base_colour": (1, 2), "relative_brightness": 10},
-        {"base_colour": (1, 2, 3), "relative_brightness": -1},
-        {"base_colour": (1, 2, 3), "relative_brightness": 0x100},
-        {"base_colour": (1, 2, 3)},
-        {"base_colour": (1, 2, 3), "relative_brightness": 10, "extra": 1},
+        {"background": (1, 2), "relative_brightness": 10},
+        {"background": (1, 2, 3), "relative_brightness": -1},
+        {"background": (1, 2, 3), "relative_brightness": 0x100},
+        {"background": (1, 2, 3)},
+        {"background": (1, 2, 3), "relative_brightness": 10, "extra": 1},
     ],
 )
 def test_counted_palette_parameters_must_fit_the_wire_shape(settings: dict[str, int | tuple[int, ...]]) -> None:
     with pytest.raises(ValueError, match="music parameter"):
-        counted_palette_music.music_body(counted_palette_music.CountedPaletteMusic.HeadsMode.hopping, PALETTE, settings)
+        counted_palette_music.music_body(
+            counted_palette_music.CountedPaletteMusic.OutdoorMode.hopping, PALETTE, settings
+        )
