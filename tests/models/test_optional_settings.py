@@ -8,9 +8,10 @@ from homeassistant.config_entries import ConfigEntryState
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import Control, Register
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
-from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
-from tests.fake_lamp import lamp_for
+from custom_components.ha_govee_led_ble.runtime.intents import Query, SetRegister, frames
+from tests.fake_lamp import Domain, lamp_for
 
 
 def _settings_queries(sku: str) -> set[bytes]:
@@ -56,3 +57,13 @@ async def test_only_a_held_link_asks_again_for_a_silent_setting(
     await setup_entry("H6099", options=options)
 
     assert lamp.written.count(query) == times
+
+
+@pytest.mark.parametrize("lamp", ["H605C", "H6097", "H6099", "H66A0"], indirect=True)
+async def test_backlights_set_and_confirm_every_installation_diagram(lamp, setup_entry) -> None:
+    device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
+    spec = lamp.speaks.model.control_spec(Control.STRIP_DIRECTION)
+    assert dict(spec.options) == {"diagram_1": 3, "diagram_2": 4, "diagram_3": 2, "diagram_4": 5}
+    for _, value in spec.options:
+        assert await device.submit(SetRegister(Register.STRIP_DIRECTION, value))
+        assert lamp.camera[Domain.strip_direction] == value
