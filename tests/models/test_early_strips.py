@@ -158,3 +158,20 @@ async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp
     assert state.state == "off"
     assert frame(0x33, 0x41, 2, 2) in lamp.written
     assert not any(written[:2] == bytes([0xAA, 0x41]) for written in lamp.written)
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol"),
+    [
+        ("H6138", None),
+        ("H6139", None),
+        *((sku, "65535/255") for sku in ("H613B", "H613C", "H613D", "H613E")),
+        ("H6159", None),
+        ("H6195", "1/1"),
+    ],
+)
+def test_a_first_board_strip_gets_time_to_store_each_music_packet(sku: str, protocol: str | None) -> None:
+    model = MODELS[sku].resolve(firmware="1.07.00", hardware="1.00.01", protocol=protocol)
+    sent = frames(model, MusicIntent("bloom", 50, power_on=False))
+    assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in sent) > 1
+    assert model.pacing.byte_index_upload_interval == 0.3
