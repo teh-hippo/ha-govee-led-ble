@@ -135,17 +135,9 @@ def bind_reports(model: Resolved) -> StandardStatus:
     elif "flagged_colour" in reports:
         colour_layout = WholeColourLayout.FLAGGED
     bars: tuple[tuple[int, ...], ...] = ()
-    source_bounds = None
     if pages:
         if pages.white_by:
             bars = tuple(pages.white_by.members.values())
-        if pages.white_per_source:
-            if dialect is not PartDialect.SOURCE:
-                raise ValueError("Source white requires source reports")
-            bottom = next(part for part in model.parts if part.key == "bottom")
-            if bottom.controls.white is None:
-                raise ValueError("Source white requires a white bottom light")
-            source_bounds = bottom.controls.white.kelvin.display_bounds
         if pages.white_per_head:
             heads = tuple(part.segments for part in model.parts if part.controls.white)
             if dialect is not PartDialect.INDEXED or heads != tuple((n,) for n in range(1, model.segments + 1)):
@@ -157,7 +149,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
         segment_group_size=pages.size if pages else None,
         minimum_page_lights=pages.minimum_lights if pages else None,
         replay_levels_through=pages.replay_levels_through if pages else None,
-        source_kelvin_bounds=source_bounds,
         exchange_ends="sources" in reports and bool(reports["sources"].options.get("exchange_ends")),
         companion_kelvin=_FLAGGED_COMPANIONS if "flagged_colour" in reports and light.white else None,
         connect=reads,

@@ -6,7 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
 from .music import MUSIC
-from .sources import SECTION_FADES, WHOLE_FADES
+from .sources import OWN_PROTOCOL, SECTION_FADES, WHOLE_FADES
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(
@@ -19,6 +19,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.light(power=via.power, brightness=via.percent)
         return
     yield spec.reports(read.plain_mode)
+    yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
 
     yield spec.light(
@@ -46,4 +47,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield WHOLE_FADES
         yield spec.design(unit.menu.ripple_compose, via.upload_then_scene(fixed=510))
         yield spec.design(unit.menu.source_fade, via.upload_then_start)
-    yield spec.reports(read.sources(exchange_ends=unit.protocol == "1/1"), read.sections(4, white_per_source=True))
+    yield spec.reports(read.sources(exchange_ends=unit.protocol == "1/1"), read.sections(4))

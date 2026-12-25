@@ -591,9 +591,11 @@ def parts(model: Resolved) -> list[str]:
         if len(set(values)) != len(values):
             errors.append(f"part {what} must be unique")
     lamp = set(range(1, model.segments + 1))
-    bounds = model.status.source_kelvin_bounds
-    if model.status.part_dialect is PartDialect.SOURCE and (bounds is None or bounds[0] > bounds[1]):
-        errors.append("source detail replies need ordered Kelvin bounds")
+    if model.status.part_dialect is PartDialect.SOURCE:
+        bounds = [p.controls.white.kelvin.display_bounds for p in model.parts if p.key == "bottom" and p.controls.white]
+        if len(bounds) != 1 or bounds[0][0] > bounds[0][1]:
+            errors.append("source detail replies need ordered Kelvin bounds")
+    errors += [f"{name} is not a request" for name in model.own.commands if not hasattr(intents, name)]
     errors += [f"part {p.key} must be made of the lamp's segments" for p in model.parts if not set(p.segments) <= lamp]
     if model.status.part_dialect is PartDialect.INDEXED and (
         not model.parts
