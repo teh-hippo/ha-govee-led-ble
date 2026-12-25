@@ -39,7 +39,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
   On H6072, H6076, H607C and H60B2, an externally started preset may be identifiable without its settings.
 - **H60B0:** Without the original colour selection, Home Assistant cannot always distinguish RGB white from a colour temperature.
 - **H60B2:** If Home Assistant starts during an effect and the original white temperature is missing, **Effect Off** restores the tint as RGB.
-- **H6046, H6053 and H6144:** **Effect Off** skips segment brightness values above 100%.
+- **H6046 and H6053:** **Effect Off** skips segment brightness values above 100%.
 - **H6181:** A white report without a temperature cannot restore the exact colour.
 - **H6076, H61E5 and H617A:** Some scenes lack speed controls because applying the default would change the effect.
 
