@@ -30,7 +30,7 @@ def separate_presets(
     colours: int = 0,
     scenes: int = 0,
     operations: Any = _WIRE.SeparateOperation,
-    one_byte_music: bool = False,
+    music_code_bytes: int = _CODE_BYTES,
     stored: Callable[[Upload], Upload] = lambda upload: upload,
 ) -> DevicePresets:
     """`stored` gives the form a preset keeps a scene in, where that differs from playing it.
@@ -72,10 +72,10 @@ def separate_presets(
             if len(kept_scenes) >= scenes:
                 raise ValueError("Lamp preset inventory is full")
             record = scene_preset(value)
-            edit = _WIRE.SeparateScene(one_byte_music)
-            edit.scene_code, edit.music_code, edit.one_byte_music_code = value.code, 0, 0
+            edit = _WIRE.SeparateScene(music_code_bytes)
+            edit.scene_code, edit.music_code = value.code, bytes(music_code_bytes)
             size = store(edit, StoredScene(value.code, value.upload and stored(value.upload)))
-            size += 1 + _CODE_BYTES + (1 if one_byte_music else _CODE_BYTES)
+            size += 1 + _CODE_BYTES + music_code_bytes
             return (*current, record), Upload(Subtype.lamp_presets, serialize(edit, size)).frames
         if len(kept_colours) >= colours:
             raise ValueError("Lamp preset inventory is full")

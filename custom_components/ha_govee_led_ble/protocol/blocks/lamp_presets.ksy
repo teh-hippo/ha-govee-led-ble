@@ -59,19 +59,15 @@ types:
         repeat-expr: num_colours
   separate_scene:
     params:
-      - id: is_music_one_byte
-        type: bool
+      - id: len_music_code
+        type: u1
     seq:
       - id: kind
         contents: [1]
       - id: scene_code
         type: u2
       - id: music_code
-        type: u2
-        if: not is_music_one_byte
-      - id: one_byte_music_code
-        type: u1
-        if: is_music_one_byte
+        size: len_music_code
       - id: stored
         type: stored_scene
   page_query:
