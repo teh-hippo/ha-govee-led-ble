@@ -235,6 +235,7 @@ class Register(StrEnum):
     CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
     CONFIGURED_STRINGS = "configured_strings"
+    PROJECTOR_PAIRING = "projector_pairing"
     PAIRING_PROMPT = "pairing_prompt"
     QUIET_START = "quiet_start"
     LOCAL_SOUND_ENABLED = "local_sound_enabled"
@@ -254,6 +255,7 @@ class Register(StrEnum):
 
 PROJECTOR_REGISTERS = frozenset(
     {
+        Register.PROJECTOR_PAIRING,
         Register.PAIRING_PROMPT,
         Register.QUIET_START,
         Register.LOCAL_SOUND_ENABLED,
@@ -304,6 +306,7 @@ class Control(StrEnum):
     CONFIGURED_STRINGS = "configured_strings"
     LOW_BLUE_LIGHT = "low_blue_light"
     LOGO = "logo"
+    PROJECTOR_PAIRING = "projector_pairing"
     PAIRING_PROMPT = "pairing_prompt"
     QUIET_START = "quiet_start"
     LOCAL_SOUND_ENABLED = "local_sound_enabled"
@@ -372,6 +375,7 @@ INSTALLATION_DIAGRAMS = SelectSpec(
 
 CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
     {
+        Control.PROJECTOR_PAIRING: SwitchSpec(Register.PROJECTOR_PAIRING, visible_default=False),
         Control.PAIRING_PROMPT: SwitchSpec(Register.PAIRING_PROMPT),
         Control.QUIET_START: SwitchSpec(Register.QUIET_START),
         Control.LOCAL_SOUND_ENABLED: SwitchSpec(Register.LOCAL_SOUND_ENABLED),

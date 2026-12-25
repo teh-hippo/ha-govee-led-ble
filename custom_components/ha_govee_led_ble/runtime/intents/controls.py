@@ -308,6 +308,7 @@ def first_sound(m: Resolved) -> int:
 
 
 _REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
+    Register.PROJECTOR_PAIRING: partial(projector.setting, 2),
     Register.PAIRING_PROMPT: partial(projector.setting, 3),
     Register.QUIET_START: partial(projector.setting, 4),
     Register.LOCAL_SOUND_ENABLED: partial(projector.setting, 6),

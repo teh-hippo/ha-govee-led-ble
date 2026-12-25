@@ -13,7 +13,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     live = known and unit.protocol == "1/1"
 
     yield spec.light(power=via.projector_power, brightness=via.percent, rgb=via.whole_colour)
-    yield spec.settings(via.pairing_prompt, via.quiet_start)
+    yield spec.settings(via.projector_pairing, via.pairing_prompt, via.quiet_start)
     if known and unit.protocol == "2/1":
         yield spec.settings(via.dreamview_laser)
     if known:

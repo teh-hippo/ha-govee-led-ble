@@ -194,6 +194,9 @@
       "local_sound_playback": {
         "default": "mdi:play-circle"
       },
+      "projector_pairing": {
+        "default": "mdi:bluetooth-connect"
+      },
       "pairing_prompt": {
         "default": "mdi:bluetooth-audio"
       },

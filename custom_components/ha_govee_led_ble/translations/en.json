@@ -648,6 +648,9 @@
       "local_sound_playback": {
         "name": "Local sound playback"
       },
+      "projector_pairing": {
+        "name": "Speaker pairing"
+      },
       "pairing_prompt": {
         "name": "Speaker pairing prompt"
       },

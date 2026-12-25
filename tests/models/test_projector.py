@@ -69,7 +69,16 @@ def test_unknown_identity_cannot_replace_appearance(protocol: str | None) -> Non
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "3/1", None])
 def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) -> None:
     model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
-    for mask, name in ((8, "pairing_prompt"), (32, "quiet_start"), (4, "local_sound_enabled"), (2, "dreamview_laser")):
+    for value in (0, 1):
+        assert frames(model, SetRegister(Register.PROJECTOR_PAIRING, value)) == [frame(0x33, 0x30, 2, value)]
+    settings = {
+        16: "projector_pairing",
+        8: "pairing_prompt",
+        32: "quiet_start",
+        4: "local_sound_enabled",
+        2: "dreamview_laser",
+    }
+    for mask, name in settings.items():
         status = decode(model, frame(0xAA, 0x34, mask, 10, 128, 18, 100))
         assert isinstance(status, Reply)
         assert status.fields["local_sound"] == 18 and status.fields["local_volume"] == 100
