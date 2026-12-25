@@ -21,6 +21,35 @@ enums:
     1: all
     2: lamp
     3: base
+  music_mode:
+    56: rhythm
+    57: energetic
+    64: fire
+    65: separation
+    66: hopping
+    67: bloom
+    68: gridding
+    69: ripple
+    70: kaleidoscope
+    71: meteor_shower
+    72: flexing
+    73: sky
+    74: color_painting
+    75: dandelion
+    76: drifting
+    77: windmill
+    78: beat_a
+    79: beat_b
+  music_spread:
+    1: up
+    3: spread
+    5: down
+  music_vertical:
+    0: up
+    1: down
+  music_rotation:
+    0: clockwise
+    1: counterclockwise
 types:
   write:
     seq:
@@ -146,6 +175,7 @@ types:
         valid:
           any-of:
             - standard_commands::multi_sub::scene
+            - standard_commands::multi_sub::music
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::static
       - id: sub_body
@@ -155,7 +185,23 @@ types:
           cases:
             'standard_commands::multi_sub::static': static_cmd
             'standard_commands::multi_sub::scene': scene_with_music
+            'standard_commands::multi_sub::music': music_selector
             'standard_commands::multi_sub::diy': diy_selector
+  music_selector:
+    seq:
+      - id: mode
+        type: u1
+        enum: music_mode
+        valid:
+          in-enum: true
+      - id: sensitivity
+        type: u1
+        valid:
+          max: 99
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   music_group_command:
     seq:
       - id: setting
@@ -362,16 +408,130 @@ types:
       - id: subtype
         type: u1
         enum: effect_bodies::upload_subtype
-        valid: effect_bodies::upload_subtype::native_layers
+        valid:
+          any-of:
+            - effect_bodies::upload_subtype::native_layers
+            - effect_bodies::upload_subtype::music_body
+      - id: body
+        type:
+          switch-on: subtype
+          cases:
+            'effect_bodies::upload_subtype::native_layers': native_effect
+            'effect_bodies::upload_subtype::music_body': music_body
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  native_effect:
+    seq:
       - id: len_effect
         type: u2
       - id: effect
         size: len_effect
         type: scene_effect_payload
-      - id: padding
+  music_body:
+    seq:
+      - id: mode
+        type: u1
+        enum: music_mode
+        valid:
+          in-enum: true
+      - id: num_palette
+        type: u1
+        valid:
+          min: 1
+          max: 8
+      - id: palette
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_palette
+      - id: tail
+        type:
+          switch-on: mode
+          cases:
+            'music_mode::rhythm': music_style
+            'music_mode::beat_a': music_style
+            'music_mode::beat_b': music_style
+            'music_mode::separation': music_separation
+            'music_mode::hopping': music_background
+            'music_mode::bloom': music_background
+            'music_mode::gridding': music_background
+            'music_mode::ripple': music_background
+            'music_mode::meteor_shower': music_background
+            'music_mode::drifting': music_background
+            'music_mode::sky': music_sky
+            'music_mode::color_painting': music_painting
+            'music_mode::dandelion': music_dandelion
+            'music_mode::windmill': music_windmill
+  music_style:
+    seq:
+      - id: style
+        type: u1
+        valid:
+          max: 1
+  music_separation:
+    seq:
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: music_spread
+        valid:
+          in-enum: true
+      - id: reserved
         type: u1
         valid: 0
-        repeat: eos
+      - id: speed
+        type: u1
+  music_background:
+    seq:
+      - id: base_colour
+        type: shared_values::rgb
+      - id: relative_brightness
+        type: u1
+  music_sky:
+    seq:
+      - id: base_colour
+        type: shared_values::rgb
+  music_painting:
+    seq:
+      - id: reserved
+        type: u1
+        valid: 0
+      - id: base_colour
+        type: shared_values::rgb
+      - id: relative_brightness
+        type: u1
+  music_dandelion:
+    doc: Firmware before 1.00.25 has no background, so its upload ends after the two switches.
+    seq:
+      - id: direction
+        type: u1
+        enum: music_vertical
+        valid:
+          in-enum: true
+      - id: colourful_effect
+        type: u1
+        valid:
+          max: 1
+      - id: base_colour
+        type: shared_values::rgb
+        if: has_background
+      - id: relative_brightness
+        type: u1
+        if: has_background
+    instances:
+      has_background:
+        value: _io.size - _io.pos >= 4
+  music_windmill:
+    seq:
+      - id: direction
+        type: u1
+        enum: music_rotation
+        valid:
+          in-enum: true
   word_indexed_upload_body:
     seq:
       - id: header

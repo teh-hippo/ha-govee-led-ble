@@ -13,7 +13,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
   If a drawing exceeds the 97-frame upload limit, reduce the number of colours or layers.
 - **H6020 and H6022:** Drawings are not interchangeable.  Studio previews frame order and timing, not motion effects.
   File import is unavailable.
-- **H6020 and H6008:** Home Assistant cannot apply custom music effects on H6020 or start music on H6008.
+- **H6008:** Home Assistant cannot start music.
 - **H1A42:** Illumination and White Light are unavailable because the lamp refuses them.
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
 - **H6093:** Initialisation replaces the current appearance.  Direct star and aurora edits require protocol 1/1.
