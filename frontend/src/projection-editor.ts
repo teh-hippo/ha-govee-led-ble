@@ -1,21 +1,13 @@
 import { html, nothing } from "lit";
 import type { RGB } from "./types";
 
-const patterns = ["fade", "breathe", "blink", "stream"] as const;
-const layers = ["unified", "coarse", "fine"] as const;
 const starEffects = ["flicker", "movement"] as const;
-const directions = ["up", "down"] as const;
-type Direction = typeof directions[number];
-type Pattern = typeof patterns[number];
-type Layer = { enabled: boolean; brightness: number; pattern: Pattern; speed: number; colours: RGB[] };
+type Layer = { enabled: boolean; brightness: number; pattern: string; speed: number; colours: RGB[] };
 type Stars = { enabled: boolean; brightness: number; flicker: boolean; flicker_speed: number; movement: boolean; movement_speed: number };
-type Aurora = { enabled: boolean; speed: number; direction: Direction; coarse: Layer; fine: Layer };
-type Simple = { kind: "projection"; mode: "simple"; speed: number; colours: RGB[] } & (
-  | { motion: Exclude<Pattern, "stream">; variant: typeof layers[number]; direction: Direction }
-  | { motion: "stream"; variant: typeof starEffects[number]; direction: Direction }
-  | { motion: "sky"; variant: typeof starEffects[number] }
-);
+type Aurora = { enabled: boolean; speed: number; direction: string; coarse: Layer; fine: Layer };
+type Simple = { kind: "projection"; mode: "simple"; motion: string; variant: string; direction?: string; speed: number; colours: RGB[] };
 export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
+export interface ProjectionControls { patterns: string[]; directions: string[] }
 
 function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Malformed Effect Studio server payload: projection is invalid.");
@@ -31,8 +23,17 @@ function integer(value: unknown, min = 0, max = 100) {
   check(typeof value === "number" && Number.isInteger(value) && value >= min && value <= max);
 }
 
-function member(value: unknown, options: readonly string[]) {
-  check(typeof value === "string" && options.includes(value));
+function text(value: unknown): asserts value is string {
+  check(typeof value === "string");
+}
+
+export function decodeProjectionControls(value: unknown): ProjectionControls {
+  const controls = fields(value, ["patterns", "directions"]);
+  for (const choices of [controls.patterns, controls.directions]) {
+    check(Array.isArray(choices) && choices.length > 0);
+    choices.forEach(text);
+  }
+  return structuredClone(controls) as unknown as ProjectionControls;
 }
 
 function palette(value: unknown) {
@@ -47,13 +48,11 @@ export function decodeProjection(value: unknown): ProjectionContent {
   check(typeof value === "object" && value !== null && "kind" in value && value.kind === "projection" && "mode" in value);
   if (value.mode === "simple") {
     const keys = ["kind", "mode", "motion", "variant", "speed", "colours"];
-    const sky = "motion" in value && value.motion === "sky";
-    const simple = fields(value, sky ? keys : [...keys, "direction"]);
-    if (!sky) {
-      member(simple.motion, patterns);
-      member(simple.direction, directions);
-    }
-    member(simple.variant, sky || simple.motion === "stream" ? starEffects : layers);
+    const directed = "direction" in value;
+    const simple = fields(value, directed ? [...keys, "direction"] : keys);
+    if (directed) text(simple.direction);
+    text(simple.motion);
+    text(simple.variant);
     integer(simple.speed);
     palette(simple.colours);
   } else {
@@ -69,12 +68,12 @@ export function decodeProjection(value: unknown): ProjectionContent {
     const aurora = fields(advanced.aurora, ["enabled", "speed", "direction", "coarse", "fine"]);
     check(typeof aurora.enabled === "boolean");
     integer(aurora.speed);
-    member(aurora.direction, directions);
+    text(aurora.direction);
     for (const key of ["coarse", "fine"]) {
       const layer = fields(aurora[key], ["enabled", "brightness", "pattern", "speed", "colours"]);
       check(typeof layer.enabled === "boolean");
       integer(layer.brightness, 1);
-      member(layer.pattern, patterns);
+      text(layer.pattern);
       integer(layer.speed);
       palette(layer.colours);
     }
@@ -95,7 +94,10 @@ export function projectionLabel(content: ProjectionContent): string {
   return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.variant)}`;
 }
 
-export function renderProjection(content: ProjectionContent, disabled: boolean, change: (content: ProjectionContent) => void) {
+export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
+  disabled: boolean, change: (content: ProjectionContent) => void) {
+  if (!controls) return nothing;
+  const { patterns, directions } = controls;
   function slider(label: string, value: number, update: (value: number) => void, minimum = 0) {
     return html`<govee-slider-control .label=${label} .value=${value} .minimum=${minimum} .disabled=${disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: number }>) => update(detail.value)}
@@ -116,11 +118,12 @@ export function renderProjection(content: ProjectionContent, disabled: boolean, 
     return options(label, ["off", "on"] as const, value ? "on" : "off", choice => update(choice === "on"), required && value);
   }
   if (content.mode === "simple") {
+    const variants = defaults.flatMap(item => item.mode === "simple" && item.motion === content.motion ? [item.variant] : []);
     return html`<section class="editor">
-      ${content.motion === "sky" || content.motion === "stream"
-        ? options("Stars", starEffects, content.variant, variant => change({ ...content, variant }))
-        : options("Aurora", layers, content.variant, variant => change({ ...content, variant }))}
-      ${content.motion === "sky" ? nothing : options("Direction", directions, content.direction, direction => change({ ...content, direction }))}
+      ${options(starEffects.some(effect => effect === content.variant) ? "Stars" : "Aurora", variants, content.variant,
+        variant => change({ ...content, variant }))}
+      ${content.direction === undefined ? nothing
+        : options("Direction", directions, content.direction, direction => change({ ...content, direction }))}
       ${slider("Speed", content.speed, speed => change({ ...content, speed }))}
       ${colours(content.colours, colours => change({ ...content, colours }))}
     </section>`;

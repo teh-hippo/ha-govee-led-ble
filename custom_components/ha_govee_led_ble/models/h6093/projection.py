@@ -204,4 +204,10 @@ def encode(content: Mapping[str, Any]) -> bytes:
     )
 
 
-PROJECTION = Editor(lambda: {"projection": defaults()}, encode)
+PROJECTION = Editor(
+    lambda: {
+        "projection": defaults(),
+        "projection_controls": {"patterns": list(PATTERNS), "directions": list(DIRECTIONS)},
+    },
+    encode,
+)

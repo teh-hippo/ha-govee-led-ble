@@ -1,4 +1,4 @@
-import type { ProjectionContent } from "./projection-editor";
+import type { ProjectionContent, ProjectionControls } from "./projection-editor";
 import type { DrawingContent, DrawingCatalogue } from "./drawing-model";
 
 export type RGB = [number, number, number];
@@ -56,6 +56,7 @@ export interface DeviceCatalogue {
   spatial?: SpatialContent[];
   spatial_controls?: Record<string, SpatialControls>;
   projection?: ProjectionContent[];
+  projection_controls?: ProjectionControls;
   drawing?: DrawingCatalogue;
   bulb_colours?: boolean;
   grouped_positions?: number;
