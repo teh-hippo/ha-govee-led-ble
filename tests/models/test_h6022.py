@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import music_body
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
@@ -22,6 +23,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 
 MODEL = MODELS["H6022"].resolve(protocol="1/1")
+_WIRE = schema_root(MODEL.schema)
 
 
 @pytest.mark.parametrize(("lamp", "authored"), [("H6022", False), ("H6022", True), ("H6020", True)], indirect=["lamp"])
@@ -178,3 +180,33 @@ def test_scene_without_a_prefix_is_refused() -> None:
 @pytest.mark.parametrize("enabled", [False, True])
 def test_power_message_ignores_its_prefix(prefix: int, enabled: bool) -> None:
     assert decode(MODEL, frame(0xEE, 0x30, prefix, enabled)) == Reply(("report", 0x30), {"power": enabled})
+
+
+@pytest.mark.parametrize(
+    ("mode", "settings", "tail"),
+    [
+        (0x39, {"style": 1}, b"\x01\x00"),
+        (0x38, {"style": 0}, b"\x00\x00"),
+        (0x54, {"gradient": 1}, b"\x01\x00"),
+        (0x55, {"gradient": 0}, b"\x00\x00"),
+        (0x63, {"gradient": 1, "direction": 0}, b"\x01\x00\x00"),
+        (0x64, {"gradient": 0, "direction": 1}, b"\x00\x01\x00"),
+        (0x33, {"gradient": 1, "companion": 25}, b"\x01\x19"),
+        (0x65, {"direction": 1}, b"\x01"),
+    ],
+)
+def test_music_uses_mode_specific_tails(mode: int, settings: dict[str, int], tail: bytes) -> None:
+    sent = music_body(_WIRE.ModeCode(mode), [(1, 2, 3)], settings)
+    [(_, envelope)] = uploads(sent)
+    assert envelope[2 : 8 + len(tail)] == bytes((0x41, mode, 1, 1, 2, 3)) + tail
+    decoded = parse(_WIRE.CompactMusicBody, envelope[3:])
+    assert decoded.mode == mode
+
+
+def test_music_refuses_unknown_modes_and_text_parameters() -> None:
+    with pytest.raises(ValueError, match="no music layout"):
+        music_body(0xFF, [], {})
+    with pytest.raises(ValueError, match="companion must be an integer"):
+        music_body(_WIRE.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1, "companion": "25"})
+    with pytest.raises(ValueError, match="requires"):
+        music_body(_WIRE.ModeCode.hopping, [(1, 2, 3)], {"gradient": 1})

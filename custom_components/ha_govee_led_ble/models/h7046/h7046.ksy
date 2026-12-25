@@ -2,6 +2,7 @@ meta:
   id: h7046
   title: Govee H7046 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -14,10 +15,39 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/bulk_status
-    - ../../protocol/blocks/chromatic_music
-    - ../../protocol/blocks/chromatic_palette
 doc: Outdoor Chromatic String Lights with two strings of ten bulbs, individually adjustable colours, tunable white and scenes.
 enums:
+  effect:
+    1: fade
+    2: rainbow
+    3: star_flash
+    4: fire
+    5: stretch
+    6: cover
+    7: separation
+    8: flowing
+    9: twinkle
+    10: dyeing
+    11: firefly
+    12: glow
+    13: mist
+    14: colour_wall
+  mode_code:
+    0x41: cover
+    0x89: flowing_light
+    0x55: color_painting
+    0x40: fire
+    0x63: light_waves
+    0x42: smudge
+    0x03: rhythm
+    0x8e: sway
+    0x48: hopping
+    0x59: flow
+    0x5d: separation
+    0x51: luminous
+  direction:
+    2: up
+    3: down
   command_op:
     0x01: power
     0x04: brightness
@@ -154,7 +184,7 @@ types:
     seq:
       - id: mode_id
         type: u1
-        enum: chromatic_music::mode_code
+        enum: mode_code
         valid:
           in-enum: true
       - id: sensitivity
@@ -614,7 +644,7 @@ types:
     seq:
       - id: family
         type: u1
-        enum: chromatic_palette::effect
+        enum: effect
         valid:
           in-enum: true
       - id: speed
@@ -634,7 +664,7 @@ types:
           max: 1
       - id: line_width
         type: u1
-        if: family == chromatic_palette::effect::dyeing
+        if: family == effect::dyeing
         valid:
           min: 1
           max: 3
@@ -643,7 +673,7 @@ types:
         if: has_background
       - id: density
         type: u1
-        if: family == chromatic_palette::effect::star_flash
+        if: family == effect::star_flash
         valid:
           min: 1
           max: 3
@@ -658,36 +688,36 @@ types:
         repeat-expr: num_colours
     instances:
       has_style:
-        value: not has_switch and family != chromatic_palette::effect::dyeing
+        value: not has_switch and family != effect::dyeing
       has_direction:
         value: >-
-          family == chromatic_palette::effect::rainbow or family == chromatic_palette::effect::fire or family == chromatic_palette::effect::colour_wall
-          or family == chromatic_palette::effect::separation or family == chromatic_palette::effect::flowing or family ==
-          chromatic_palette::effect::twinkle or family == chromatic_palette::effect::dyeing
+          family == effect::rainbow or family == effect::fire or family == effect::colour_wall
+          or family == effect::separation or family == effect::flowing or family ==
+          effect::twinkle or family == effect::dyeing
       has_switch:
-        value: family == chromatic_palette::effect::separation or family == chromatic_palette::effect::flowing or family ==
-          chromatic_palette::effect::twinkle or family == chromatic_palette::effect::mist
+        value: family == effect::separation or family == effect::flowing or family ==
+          effect::twinkle or family == effect::mist
       has_background:
-        value: family == chromatic_palette::effect::star_flash or family == chromatic_palette::effect::twinkle or family ==
-          chromatic_palette::effect::mist
+        value: family == effect::star_flash or family == effect::twinkle or family ==
+          effect::mist
   chromatic_music_body:
     seq:
       - id: mode
         type: u1
-        enum: chromatic_music::mode_code
+        enum: mode_code
         valid:
           in-enum: true
       - id: soft
         type: u1
         valid:
           max: 1
-        if: mode == chromatic_music::mode_code::rhythm
+        if: mode == mode_code::rhythm
       - id: num_palette
         type: u1
         valid:
-          min: 'mode == chromatic_music::mode_code::hopping or mode == chromatic_music::mode_code::luminous ? 4 : (mode ==
-            chromatic_music::mode_code::cover or mode == chromatic_music::mode_code::flowing_light or mode == chromatic_music::mode_code::smudge
-            or mode == chromatic_music::mode_code::separation ? 2 : 1)'
+          min: 'mode == mode_code::hopping or mode == mode_code::luminous ? 4 : (mode ==
+            mode_code::cover or mode == mode_code::flowing_light or mode == mode_code::smudge
+            or mode == mode_code::separation ? 2 : 1)'
           max: 8
       - id: palette
         type: shared_values::rgb
@@ -697,18 +727,18 @@ types:
         type:
           switch-on: mode
           cases:
-            'chromatic_music::mode_code::cover': colours
-            'chromatic_music::mode_code::flowing_light': vertical
-            'chromatic_music::mode_code::color_painting': painting
-            'chromatic_music::mode_code::fire': colours
-            'chromatic_music::mode_code::light_waves': waves
-            'chromatic_music::mode_code::smudge': vertical
-            'chromatic_music::mode_code::rhythm': empty
-            'chromatic_music::mode_code::sway': colours
-            'chromatic_music::mode_code::hopping': hopping
-            'chromatic_music::mode_code::flow': flow
-            'chromatic_music::mode_code::separation': separation
-            'chromatic_music::mode_code::luminous': colours
+            'mode_code::cover': colours
+            'mode_code::flowing_light': vertical
+            'mode_code::color_painting': painting
+            'mode_code::fire': colours
+            'mode_code::light_waves': waves
+            'mode_code::smudge': vertical
+            'mode_code::rhythm': empty
+            'mode_code::sway': colours
+            'mode_code::hopping': hopping
+            'mode_code::flow': flow
+            'mode_code::separation': separation
+            'mode_code::luminous': colours
       - id: padding
         type: u1
         valid: 0
@@ -721,7 +751,7 @@ types:
     seq:
       - id: direction
         type: u1
-        enum: chromatic_music::direction
+        enum: direction
         valid:
           in-enum: true
       - id: speed
@@ -1013,4 +1043,12 @@ types:
         repeat: expr
         repeat-expr: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
       - id: unknown_tail
+        size-eos: true
+  scene_speed:
+    seq:
+      - id: effect
+        type: u1
+      - id: speed
+        type: u1
+      - id: settings
         size-eos: true

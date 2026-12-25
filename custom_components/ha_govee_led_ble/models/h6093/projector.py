@@ -8,7 +8,7 @@ from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers import standard_commands, standard_queries
 from ..appearance import Appearance, SourceEdit
 
-Wire = schema_root("projector")
+Wire = schema_root("h6093")
 _MAX_COLOURS = 8
 
 

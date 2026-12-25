@@ -2,9 +2,9 @@ meta:
   id: h6022
   title: H6022 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
-    - ../../protocol/blocks/compact_music
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/matrix_layers
     - ../../protocol/blocks/standard_commands
@@ -14,6 +14,24 @@ meta:
     - ../../protocol/blocks/upload
 doc: A colour-changing table lamp for ambient lighting.
 enums:
+  style:
+    0: dynamic
+    1: soft
+  vertical_direction:
+    0: up
+    1: down
+  horizontal_direction:
+    0: left
+    1: right
+  mode_code:
+    0x39: energetic
+    0x38: rhythm
+    0x54: spectrum
+    0x55: separation
+    0x63: rolling
+    0x64: fountain
+    0x33: hopping
+    0x65: meteor
   command_op:
     0x01: power
     0x04: brightness
@@ -232,7 +250,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: compact_music::mode_code
+        enum: mode_code
         valid:
           in-enum: true
       - id: sensitivity
@@ -381,7 +399,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: compact_music::mode_code
+        enum: mode_code
         valid:
           in-enum: true
       - id: num_palette
@@ -394,14 +412,14 @@ types:
         type:
           switch-on: mode
           cases:
-            'compact_music::mode_code::energetic': style_tail
-            'compact_music::mode_code::rhythm': style_tail
-            'compact_music::mode_code::spectrum': gradient_tail
-            'compact_music::mode_code::separation': gradient_tail
-            'compact_music::mode_code::rolling': directional_tail
-            'compact_music::mode_code::fountain': directional_tail
-            'compact_music::mode_code::hopping': companion_tail
-            'compact_music::mode_code::meteor': direction_tail
+            'mode_code::energetic': style_tail
+            'mode_code::rhythm': style_tail
+            'mode_code::spectrum': gradient_tail
+            'mode_code::separation': gradient_tail
+            'mode_code::rolling': directional_tail
+            'mode_code::fountain': directional_tail
+            'mode_code::hopping': companion_tail
+            'mode_code::meteor': direction_tail
       - id: padding
         type: u1
         valid: 0
@@ -410,7 +428,7 @@ types:
     seq:
       - id: style
         type: u1
-        enum: compact_music::style
+        enum: style
         valid:
           in-enum: true
       - id: reserved
@@ -431,7 +449,7 @@ types:
           any-of: [0, 1]
       - id: direction
         type: u1
-        enum: compact_music::vertical_direction
+        enum: vertical_direction
         valid:
           in-enum: true
       - id: reserved
@@ -448,7 +466,7 @@ types:
     seq:
       - id: direction
         type: u1
-        enum: compact_music::horizontal_direction
+        enum: horizontal_direction
         valid:
           in-enum: true
   matrix_layers_body:
@@ -538,7 +556,7 @@ types:
     seq:
       - id: mode_id
         type: u1
-        enum: compact_music::mode_code
+        enum: mode_code
       - id: sensitivity
         type: u1
       - id: unknown_tail

@@ -5,18 +5,19 @@ from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
 from ..drawing import Canvas, Drawing
 
+_WIRE = schema_root("h7046")
 _WORD = 2
 _HEADER = 1 + RGB_SIZE + 3  # discriminator, background, brightness, mode, count
 _RECORD = 1 + _WORD + 5 + _WORD + 4  # kind, data length, controls, duration, reserved
 
 
 def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
-    root = schema_root("bulb_drawing")()
+    root = _WIRE.BulbDrawingBody()
     root.background = rgb_node(root, background)
     root.brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
     root.layers = []
     for ordinal, layer in enumerate(layers, 1):
-        record = child(root.Layer, root)
+        record = child(_WIRE.Layer, root)
         colour_groups(record, layer)
         record.speed, record.brightness, record.action = layer.speed, 100, layer.action
         record.priority = ordinal if mode == DrawingMode.overlay else layer.priority

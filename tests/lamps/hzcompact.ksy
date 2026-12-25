@@ -4,7 +4,6 @@ meta:
   endian: le
   imports:
     - hrgbic
-    - /protocol/blocks/compact_music
     - /protocol/blocks/effect_bodies
     - /protocol/blocks/framing
     - /protocol/blocks/standard_commands
@@ -86,9 +85,6 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: compact_music::mode_code
-        valid:
-          in-enum: true
       - id: sensitivity
         type: u1
       - id: padding
@@ -101,7 +97,7 @@ types:
         type: u1
         valid: 0x41
       - id: body
-        type: compact_music
+        size-eos: true
   lamp_reports_reply:
     doc: |
       What the lamp sends unasked after a change.

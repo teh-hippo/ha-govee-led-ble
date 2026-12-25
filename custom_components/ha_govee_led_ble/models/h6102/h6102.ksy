@@ -2,12 +2,12 @@ meta:
   id: h6102
   title: Govee H6102 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/masked_music
-    - ../../protocol/blocks/retained_music
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/selectors
@@ -181,7 +181,7 @@ types:
         type:
           switch-on: selector
           cases:
-            0x01: retained_music::music_reply
+            0x01: music_reply
             0x02: colour_reply
             0x03: standard_status::strip_music_reply
             0x04: scene_reply
@@ -1193,3 +1193,28 @@ types:
       template_success:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  music_write:
+    seq:
+      - id: header
+        contents: [0x33, 0x05, 0x01]
+      - id: body
+        size: 16
+        type: music_selector
+      - id: checksum
+        type: u1
+  music_reply:
+    doc: The lamp may report a mode that the writer does not offer.
+    seq:
+      - id: mode_id
+        type: u1
+        enum: plain_music::music_mode
+      - id: unknown_retained
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: has_rgb
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      has_rgb:
+        value: mode_id == plain_music::music_mode::spectrum or mode_id == plain_music::music_mode::rolling

@@ -9,7 +9,6 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/power_on
-    - ../../protocol/blocks/source_parts
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/upload
@@ -45,7 +44,7 @@ types:
             'bulk_status::domain::power_on_behaviour': power_on_reply
             # The connection reply includes all nine positions even before section controls are available.
             'bulk_status::domain::segments': segment_page_reply(9, 4)
-            'bulk_status::domain::source_parts': source_parts::detail
+            'bulk_status::domain::source_parts': detail
   upload_body:
     seq:
       - id: header
@@ -313,38 +312,38 @@ types:
     seq:
       - id: source
         type: u1
-        enum: source_parts::light
+        enum: light
         valid:
           in-enum: true
       - id: operation
         type: u1
-        enum: source_parts::setting
+        enum: source_setting
         valid:
-          expr: _ == source_parts::setting::colour or _ == source_parts::setting::brightness or (_ == source_parts::setting::ripple
-            and source == source_parts::light::top)
+          expr: _ == source_setting::colour or _ == source_setting::brightness or (_ == source_setting::ripple
+            and source == light::top)
       - id: rgb
         type: shared_values::rgb
-        if: source != source_parts::light::white and operation == source_parts::setting::colour
+        if: source != light::white and operation == source_setting::colour
       - id: kelvin
         type: u2be
-        if: operation == source_parts::setting::colour
+        if: operation == source_setting::colour
       - id: level
         type: u1
-        if: operation != source_parts::setting::colour
+        if: operation != source_setting::colour
         valid:
-          expr: 'operation == source_parts::setting::ripple ? _ <= 100 : source != source_parts::light::white or (_ >= 1 and _ <= 100)'
+          expr: 'operation == source_setting::ripple ? _ <= 100 : source != light::white or (_ >= 1 and _ <= 100)'
       - id: mask
         type: u2le
-        if: source == source_parts::light::side
+        if: source == light::side
         valid:
           min: 1
-          max: source_parts::positions::side.to_i
+          max: positions::side.to_i
       - id: padding
         size: len_padding
     instances:
       len_padding:
-        value: '14 - (operation == source_parts::setting::colour ? (source == source_parts::light::white ? 2 : 5) : 1) - (source
-          == source_parts::light::side ? 2 : 0)'
+        value: '14 - (operation == source_setting::colour ? (source == light::white ? 2 : 5) : 1) - (source
+          == light::side ? 2 : 0)'
   zero_body:
     seq:
       - id: zeros
@@ -873,7 +872,7 @@ types:
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
-            'standard_status::domain::source_parts': source_parts::detail
+            'standard_status::domain::source_parts': detail
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::dreamview_module': music_group_reply
   colour_mode:
@@ -899,7 +898,7 @@ types:
   source_mode_reply:
     seq:
       - id: appearance
-        type: source_parts::appearance
+        type: appearance
         if: _io.size >= 6
       - id: unknown_tail
         size-eos: true
@@ -924,7 +923,7 @@ types:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': source_parts::report
+            'lamp_reports::report::detail': source_report
             'lamp_reports::report::dreamview': music_group_report
   power_reply:
     doc: Only the first byte is power.
@@ -1112,7 +1111,61 @@ types:
         type: version_triplet_reply
       - id: hardware
         type: version_triplet_reply
+  source_write:
+    seq:
+      - id: header
+        contents: [0x33, 0x05, 0x2c]
+      - id: body
+        type: command
+        size: 16
+      - id: checksum
+        type: u1
+  flags:
+    seq:
+      - id: is_on
+        type: b1
+      - id: part_1
+        type: b1
+      - id: part_2
+        type: b1
+      - id: part_3
+        type: b1
+      - id: unknown
+        type: b4
+  source_report:
+    seq:
+      - id: prefix
+        type: u1
+      - id: switches
+        type: flags
+  detail:
+    seq:
+      - id: switches
+        type: flags
+      - id: appearance
+        type: appearance
+  appearance:
+    seq:
+      - id: top_kelvin
+        type: u2be
+      - id: ripple_speed
+        type: u1
+      - id: bottom_kelvin
+        type: u2be
+      - id: bottom_level
+        type: u1
 enums:
+  light:
+    1: top
+    2: side
+    3: white
+  source_setting:
+    1: colour
+    2: brightness
+    3: ripple
+  positions:
+    0xff: side
+    0x100: top
   music_style:
     0: dynamic
     1: soft

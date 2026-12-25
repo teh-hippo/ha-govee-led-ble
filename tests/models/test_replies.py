@@ -36,7 +36,7 @@ FOLDERS = sorted({model.folder for model in MODELS.values()})
 COMMON = {"framing", "upload", "upload16", "early_upload", "standard_status"}
 COMMON_TYPES = {"shared_values::rgb"}
 # Reply blocks that a single lamp reads.
-ONE_LAMP = {"projector", "scene_groups", "source_parts", "part_info", "retained_music"}
+ONE_LAMP = {"scene_groups", "part_info"}
 MESSAGES = ("write", "upload_body", "word_indexed_upload_body", "early_upload_body", "notify", "bulk_payload")
 REPLIES = ("notify", "bulk_payload")
 # What tells one message from another may refuse a frame; a value may not.

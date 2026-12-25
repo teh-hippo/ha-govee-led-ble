@@ -2,8 +2,8 @@
 
 from collections.abc import Mapping, Sequence
 
-from ...protocol import load_generated_class
 from ...protocol.converters import Rgb
+from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body
 from ..vocab import (
     BLUE,
@@ -18,17 +18,17 @@ from ..vocab import (
     MusicPreset,
 )
 
-ChromaticMusic = load_generated_class("chromatic_music", "ChromaticMusic")
+_WIRE = schema_root("h7046")
 _PRIMARY = (RED, GREEN, BLUE)
 
-_VERTICAL = MusicParameterSpec.choice(ChromaticMusic.Direction.down)
+_VERTICAL = MusicParameterSpec.choice(_WIRE.Direction.down)
 
 
 def _vertical(slug: str) -> MusicMode:
     return MusicMode(
         slug,
-        ChromaticMusic.ModeCode[slug],
-        MusicPreset(_PRIMARY, {"direction": ChromaticMusic.Direction.down}),
+        _WIRE.ModeCode[slug],
+        MusicPreset(_PRIMARY, {"direction": _WIRE.Direction.down}),
         palette_range=(2, 8),
         parameters={"direction": _VERTICAL},
     )
@@ -37,7 +37,7 @@ def _vertical(slug: str) -> MusicMode:
 def _switched(slug: str, setting: str) -> MusicMode:
     return MusicMode(
         slug,
-        ChromaticMusic.ModeCode[slug],
+        _WIRE.ModeCode[slug],
         MusicPreset(MUSIC_PALETTE, {setting: 0}),
         parameters={setting: MusicParameterSpec("switch", False)},
     )
@@ -45,7 +45,7 @@ def _switched(slug: str, setting: str) -> MusicMode:
 
 def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> list[bytes]:
     """Rhythm's switch travels before the palette."""
-    if code != ChromaticMusic.ModeCode.rhythm:
+    if code != _WIRE.ModeCode.rhythm:
         return music_body(code, palette, settings)
     return music_body(code, palette, {}, leading=settings)
 
@@ -54,24 +54,24 @@ MUSIC = Music(
     write_body=_write_body,
     body_format="counted_palette",
     modes=(
-        MusicMode("cover", ChromaticMusic.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),
+        MusicMode("cover", _WIRE.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),
         _vertical("flowing_light"),
         _switched("color_painting", "scatter"),
-        MusicMode("fire", ChromaticMusic.ModeCode.fire, MusicPreset(MUSIC_PALETTE, {})),
+        MusicMode("fire", _WIRE.ModeCode.fire, MusicPreset(MUSIC_PALETTE, {})),
         _switched("light_waves", "sync"),
         _vertical("smudge"),
         _switched("rhythm", "soft"),
-        MusicMode("sway", ChromaticMusic.ModeCode.sway, MusicPreset(MUSIC_PALETTE, {})),
+        MusicMode("sway", _WIRE.ModeCode.sway, MusicPreset(MUSIC_PALETTE, {})),
         MusicMode(
             "hopping",
-            ChromaticMusic.ModeCode.hopping,
+            _WIRE.ModeCode.hopping,
             MusicPreset(MUSIC_PALETTE, {"background": NO_COLOUR}),
             palette_range=(4, 8),
             parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
         ),
         MusicMode(
             "flow",
-            ChromaticMusic.ModeCode.flow,
+            _WIRE.ModeCode.flow,
             MusicPreset(MUSIC_PALETTE, {"direction": BulbMusic.FlowDirection.forward, "groups": 2}),
             parameters={
                 "direction": MusicParameterSpec.choice(BulbMusic.FlowDirection.forward),
@@ -80,11 +80,11 @@ MUSIC = Music(
         ),
         MusicMode(
             "separation",
-            ChromaticMusic.ModeCode.separation,
+            _WIRE.ModeCode.separation,
             MusicPreset(MUSIC_PALETTE, {"direction": BulbMusic.Direction.spread}),
             palette_range=(2, 8),
             parameters={"direction": MusicParameterSpec.choice(BulbMusic.Direction.spread)},
         ),
-        MusicMode("luminous", ChromaticMusic.ModeCode.luminous, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)),
+        MusicMode("luminous", _WIRE.ModeCode.luminous, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)),
     ),
 )
