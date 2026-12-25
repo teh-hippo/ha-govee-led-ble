@@ -6,7 +6,7 @@ from ..effects.content import SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, section_templates, source_templates
-from ..models.music import MUSIC_PALETTE_MAX, MusicParameterSpec
+from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
@@ -292,18 +292,17 @@ def _music_settings(model: Resolved) -> dict[str, Any]:
                 else {}
             ),
             "palette_size": len(mode.preset.palette) if mode.preset else 0,
-            **({"palette_targets": list(mode.parameters)} if mode.paired else {}),
             **(
                 {
-                    "palette": {
-                        "min": mode.palette_range[0],
-                        "max": mode.palette_range[1],
-                        "default": [list(c) for c in mode.preset.palette],
+                    "part_palettes": {
+                        part: {choice.slug: _music_palette(choice) for choice in choices if choice.code != NO_MUSIC}
+                        for part, choices in mode.parts.items()
                     }
                 }
-                if mode.preset
+                if mode.parts
                 else {}
             ),
+            **({"palette": _music_palette(mode)} if mode.preset else {}),
             "style": mode.supports_calm,
             "calm_default": mode.default_calm,
             "parameters": {key: _music_parameter(spec) for key, spec in mode.parameters.items()},
@@ -311,6 +310,12 @@ def _music_settings(model: Resolved) -> dict[str, Any]:
         }
         for mode in model.music.modes
     }
+
+
+def _music_palette(mode: MusicMode) -> dict[str, Any]:
+    assert mode.preset is not None
+    minimum, maximum = mode.palette_range
+    return {"min": minimum, "max": maximum, "default": [list(colour) for colour in mode.preset.palette]}
 
 
 def _music_parameter(spec: MusicParameterSpec) -> dict[str, Any]:

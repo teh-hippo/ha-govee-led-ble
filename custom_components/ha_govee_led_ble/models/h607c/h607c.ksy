@@ -2,6 +2,7 @@ meta:
   id: h607c
   title: Govee H607C BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/dreamview
@@ -15,11 +16,24 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/part_info
-    - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/dreamview_module
     - ../../protocol/blocks/section_palette
 doc: A floor lamp with separately controlled lighting in the pole and base.
 enums:
+  pole_mode:
+    0x00: none
+    0x08: strike
+    0x33: hopping
+    0x4f: fusion
+    0x50: torch
+    0x51: luminous
+    0x72: rhythm
+    0x73: touching
+    0x74: fantasy
+    0x82: paired
+    0x83: stippling
+    0x84: splash
+    0x85: spring
   command_op:
     0x01: power
     0x04: brightness
@@ -129,7 +143,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::pole_mode
+        enum: pole_mode
         valid:
           in-enum: true
       - id: sensitivity
@@ -230,13 +244,13 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::pole_mode::paired': pole_pair
+            'pole_mode::paired': pole_pair
             _: pole
     instances:
       mode:
         pos: 0
         type: u1
-        enum: counted_palette_music::pole_mode
+        enum: pole_mode
   power_cmd:
     seq:
       - id: is_on
@@ -714,8 +728,8 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::pole_mode
-        valid: counted_palette_music::pole_mode::paired
+        enum: pole_mode
+        valid: pole_mode::paired
       - id: pole
         type: pole_part
       - id: base
@@ -728,7 +742,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::pole_mode
+        enum: pole_mode
         valid:
           in-enum: true
       - id: len_body
@@ -740,14 +754,14 @@ types:
     params:
       - id: mode
         type: u1
-        enum: counted_palette_music::pole_mode
+        enum: pole_mode
       - id: paired
         type: bool
     seq:
       - id: num_palette
         type: u1
         valid:
-          expr: mode != counted_palette_music::pole_mode::paired and _ >= 1 and _ <= 8
+          expr: mode != pole_mode::paired and _ >= 1 and _ <= 8
       - id: palette
         type: shared_values::rgb
         repeat: expr
@@ -756,15 +770,18 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::pole_mode::touching': touching
-            'counted_palette_music::pole_mode::rhythm': pole_rhythm
-            'counted_palette_music::pole_mode::hopping': hopping_range
-            'counted_palette_music::pole_mode::fusion': empty
-            'counted_palette_music::pole_mode::luminous': pole_luminous
-            'counted_palette_music::pole_mode::fantasy': empty
-            'counted_palette_music::pole_mode::stippling': empty
-            'counted_palette_music::pole_mode::splash': empty
-            'counted_palette_music::pole_mode::spring': empty
+            'pole_mode::touching': touching
+            'pole_mode::rhythm': pole_rhythm
+            'pole_mode::hopping': hopping_range
+            'pole_mode::fusion': empty
+            'pole_mode::luminous': pole_luminous
+            'pole_mode::fantasy': empty
+            'pole_mode::stippling': empty
+            'pole_mode::splash': empty
+            'pole_mode::spring': empty
+            'pole_mode::torch': empty
+            'pole_mode::strike': empty
+            'pole_mode::none': empty
       - id: padding
         type: u1
         valid:
@@ -810,7 +827,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::pole_mode
+        enum: pole_mode
         valid:
           in-enum: true
       - id: body

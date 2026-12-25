@@ -28,7 +28,7 @@ def music_template(model: Resolved, slug: str) -> dict[str, Any]:
             for key, spec in mode.parameters.items()
         },
     }
-    if mode.preset is not None:
+    if mode.preset is not None and not mode.parts:
         content["palette"] = [list(colour) for colour in mode.preset.palette]
     return content
 

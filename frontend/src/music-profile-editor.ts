@@ -212,7 +212,9 @@ export class GoveeMusicProfileEditor extends LitElement {
             : nothing}
 
           ${this.renderModeParameters(this.content)}
-          ${this.settings?.palette_targets?.map(target => this.renderPalette(target)) ?? this.renderPalette()}
+          ${this.settings?.part_palettes
+            ? Object.keys(this.settings.part_palettes).map(target => this.renderPalette(target))
+            : this.renderPalette()}
         </div>
       </section>
       ${this.retainedEdit?.mode === this.content.mode ? html`
@@ -313,9 +315,11 @@ export class GoveeMusicProfileEditor extends LitElement {
   }
 
   private renderPalette(target?: string) {
-    if (!this.content || !this.settings?.palette) return nothing;
+    if (!this.content || !this.settings) return nothing;
     const selected = target ? this.content.parameters[target] ?? this.settings.parameters[target]?.default : undefined;
-    const bounds = typeof selected === "string" ? this.catalogue?.music?.settings[selected]?.palette : this.settings.palette;
+    const bounds = target
+      ? typeof selected === "string" ? this.settings.part_palettes?.[target]?.[selected] : undefined
+      : this.settings.palette;
     if (!bounds) return nothing;
     const label = target ? `${parameterLabel(target)} colours` : "Music colours";
     const current = (target && this.content.part_palettes?.[target]) || this.content.palette;
@@ -475,8 +479,8 @@ export class GoveeMusicProfileEditor extends LitElement {
       const parameters = structuredClone(content.parameters);
       parameters[key] = value;
       content.parameters = parameters;
-      if (typeof value === "string" && this.settings?.palette_targets?.includes(key)) {
-        const bounds = this.catalogue?.music?.settings[value]?.palette;
+      if (typeof value === "string" && this.settings?.part_palettes) {
+        const bounds = this.settings.part_palettes[key]?.[value];
         const colours = content.part_palettes?.[key] ?? content.palette;
         if (bounds && colours && (colours.length < bounds.min || colours.length > bounds.max)) {
           content.part_palettes = { ...content.part_palettes, [key]: fitPalette(colours, bounds, bounds.default) };

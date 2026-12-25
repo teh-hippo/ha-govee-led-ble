@@ -267,10 +267,10 @@ Its authored route selects `upload_reply="prefix_status"`, as H6093 does for aut
 
 ## Music declarations
 
-`MusicMode.paired` uses two named mode choices from the preset.  The schema orders the parts. A part may select a
-`paired_preset` where its parameters differ from the whole-light effect. Each part's length excludes its
-mode and length bytes. `part_palettes` overrides `palette` by part name; each selected mode validates its
-own colour count. Sensitivity-only updates send just the selector.
+`MusicMode.parts` gives each named part its own list of modes, colours and limits.  Build it with `music_for_parts`.
+The lamp's schema orders the parts and owns their layouts.  Each part's length excludes its mode and length bytes.
+`part_palettes` overrides `palette` by part name; without either, a part starts with its own mode's colours.
+At least one part must play an effect.  Sensitivity-only updates send just the selector.
 
 `Music.body_format` selects the body and selector dialect for the resolved identity.
 Set `MusicMode.counted_palette` when just that mode uses the counted-palette dialect.

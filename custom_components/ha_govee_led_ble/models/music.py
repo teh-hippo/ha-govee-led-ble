@@ -30,6 +30,7 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
     (0x8B, 0x00, 0xFF),
 )
 MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+NO_MUSIC = 0  # the code for a part that stays dark
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
 MUSIC_PALETTE_MAX = 8
 _DEFAULT_PERCENT = 100
@@ -90,8 +91,7 @@ class MusicMode:
     palette_range: tuple[int, int] = (1, MUSIC_PALETTE_MAX)
     colour_targets: Mapping[str, int] = field(default_factory=dict)
     counted_palette: bool = False
-    paired: bool = False
-    paired_preset: MusicPreset | None = None
+    parts: Mapping[str, tuple[MusicMode, ...]] = field(default_factory=dict)  # what each part can play in this mode
 
     def __post_init__(self) -> None:
         minimum, maximum = self.palette_range
@@ -112,6 +112,26 @@ class MusicMode:
                 raise ValueError("music preset palette is outside its mode's range")
             object.__setattr__(self, "colour_modes", ())
             object.__setattr__(self, "default_colour_mode", None)
+
+
+def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, ...]], **defaults: str) -> MusicMode:
+    """A mode that plays one effect on each named part."""
+    selected = {part: next(mode for mode in modes if mode.slug == defaults[part]) for part, modes in parts.items()}
+    return MusicMode(
+        slug,
+        code,
+        MusicPreset(MUSIC_PALETTE, {part: mode.code for part, mode in selected.items()}),
+        parameters={
+            part: MusicParameterSpec(
+                "select",
+                defaults[part],
+                options=tuple(mode.slug for mode in modes),
+                wire_values=tuple(mode.code for mode in modes),
+            )
+            for part, modes in parts.items()
+        },
+        parts=parts,
+    )
 
 
 SPRAWL_MUSIC_MODE = MusicMode(

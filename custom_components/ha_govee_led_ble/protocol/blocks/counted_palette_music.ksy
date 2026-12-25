@@ -81,26 +81,6 @@ enums:
     0x92: ripple
     0x85: spring
     0x8b: meteor
-  pole_mode:
-    0x82: paired
-    0x73: touching
-    0x72: rhythm
-    0x33: hopping
-    0x4f: fusion
-    0x51: luminous
-    0x74: fantasy
-    0x83: stippling
-    0x84: splash
-    0x85: spring
-  side_mode:
-    0x83: stippling
-    0x30: bloom
-    0x31: shiny
-    0x72: rhythm
-    0x53: flowing_light
-    0x51: luminous
-    0x33: hopping
-    0x82: combined
   bar_mode:
     101: energetic
     75: rhythm
@@ -199,58 +179,6 @@ types:
     seq:
       - id: base_colour
         type: shared_values::rgb
-  pole_pair:
-    seq:
-      - id: mode
-        type: u1
-        enum: pole_mode
-        valid: pole_mode::paired
-      - id: pole
-        type: pole_part
-      - id: base
-        type: pole_part
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
-  pole_part:
-    seq:
-      - id: mode
-        type: u1
-        enum: pole_mode
-        valid:
-          in-enum: true
-      - id: len_body
-        type: u1
-      - id: body
-        type: pole_palette(mode, true)
-        size: len_body
-  side_pair:
-    seq:
-      - id: mode
-        type: u1
-        enum: side_mode
-        valid: side_mode::combined
-      - id: side
-        type: side_part
-      - id: top
-        type: side_part
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
-  side_part:
-    seq:
-      - id: mode
-        type: u1
-        enum: side_mode
-        valid:
-          in-enum: true
-      - id: len_body
-        type: u1
-      - id: body
-        type: side_palette(mode, true)
-        size: len_body
   backlight:
     seq:
       - id: mode
@@ -329,90 +257,6 @@ types:
       - id: padding
         type: u1
         valid: 0
-        repeat: eos
-  pole:
-    seq:
-      - id: mode
-        type: u1
-        enum: pole_mode
-        valid:
-          in-enum: true
-      - id: body
-        type: pole_palette(mode, false)
-  pole_palette:
-    params:
-      - id: mode
-        type: u1
-        enum: pole_mode
-      - id: paired
-        type: bool
-    seq:
-      - id: num_palette
-        type: u1
-        valid:
-          expr: mode != pole_mode::paired and _ >= 1 and _ <= 8
-      - id: palette
-        type: shared_values::rgb
-        repeat: expr
-        repeat-expr: num_palette
-      - id: tail
-        type:
-          switch-on: mode
-          cases:
-            'pole_mode::touching': touching
-            'pole_mode::rhythm': pole_rhythm
-            'pole_mode::hopping': hopping_range
-            'pole_mode::fusion': empty
-            'pole_mode::luminous': pole_luminous
-            'pole_mode::fantasy': empty
-            'pole_mode::stippling': empty
-            'pole_mode::splash': empty
-            'pole_mode::spring': empty
-      - id: padding
-        type: u1
-        valid:
-          expr: not paired and _ == 0
-        repeat: eos
-  side:
-    seq:
-      - id: mode
-        type: u1
-        enum: side_mode
-        valid:
-          in-enum: true
-      - id: body
-        type: side_palette(mode, false)
-  side_palette:
-    params:
-      - id: mode
-        type: u1
-        enum: side_mode
-      - id: paired
-        type: bool
-    seq:
-      - id: num_palette
-        type: u1
-        valid:
-          expr: mode != side_mode::combined and _ >= 1 and _ <= 8
-      - id: palette
-        type: shared_values::rgb
-        repeat: expr
-        repeat-expr: num_palette
-      - id: tail
-        type:
-          switch-on: mode
-          cases:
-            'side_mode::stippling': empty
-            'side_mode::bloom': style
-            'side_mode::shiny': style
-            'side_mode::rhythm': side_rhythm
-            'side_mode::flowing_light': empty
-            'side_mode::luminous': empty
-            'side_mode::hopping': hopping_range
-      - id: padding
-        type: u1
-        valid:
-          expr: not paired and _ == 0
         repeat: eos
   bar:
     seq:
@@ -556,46 +400,8 @@ types:
         enum: music_style
         valid:
           in-enum: true
-  touching:
-    seq:
-      - id: style
-        type: u1
   empty:
     seq: []
-  pole_rhythm:
-    seq:
-      - id: style
-        type: u1
-      - id: gradient
-        type: u1
-      - id: colour
-        type: u1
-  hopping_range:
-    seq:
-      - id: base_colour
-        type: shared_values::rgb
-      - id: relative_brightness
-        type: u1
-      - id: speed
-        type: u1
-      - id: length_min
-        type: u1
-      - id: length_max
-        type: u1
-      - id: count_min
-        type: u1
-      - id: count_max
-        type: u1
-  pole_luminous:
-    seq:
-      - id: point
-        type: u1
-      - id: gradient
-        type: u1
-  side_rhythm:
-    seq:
-      - id: gradient
-        type: u1
   base_brightness:
     seq:
       - id: base_colour

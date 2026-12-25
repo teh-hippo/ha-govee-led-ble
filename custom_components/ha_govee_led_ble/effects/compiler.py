@@ -444,15 +444,15 @@ def _bulb_groups(model: Resolved, content: Mapping[str, Any], code: int) -> inte
 def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
     # Content is compiled before identity is known; any identity's mode names it, and frames use the lamp's own.
     menus = [menu for variant in model.product.variants if (menu := bind_music(variant, lights=model.lights))]
-    modes = [(mode, menu.modes) for menu in menus for mode in menu.modes if mode.slug == content.get("mode")]
+    modes = [mode for menu in menus for mode in menu.modes if mode.slug == content.get("mode")]
     if not modes:
         raise EffectError(f"unknown music mode {content.get('mode')!r}")
     sensitivity_max = max(menu.sensitivity_max for menu in menus)
     sensitivity = integer(content, "sensitivity", 0, sensitivity_max)
     errors = []
-    for mode, choices in modes:
+    for mode in modes:
         try:
-            return _music_for_mode(content, mode, sensitivity, choices)
+            return _music_for_mode(content, mode, sensitivity)
         except EffectError as error:
             errors.append(error)
     raise errors[0]
@@ -461,23 +461,24 @@ def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
 def _part_palettes(
     content: Mapping[str, Any],
     mode: MusicMode,
-    choices: tuple[MusicMode, ...],
     parameters: Mapping[str, Any],
     shared: tuple[Rgb, ...] | None,
 ) -> tuple[tuple[str, tuple[Rgb, ...]], ...]:
     raw = content.get("part_palettes", {})
-    if not mode.paired or mode.preset is None:
+    if not mode.parts:
         if "part_palettes" in content:
-            raise EffectError("part palettes require paired music")
+            raise EffectError("part palettes require music with separate parts")
         return ()
-    if not isinstance(raw, Mapping) or raw.keys() - mode.parameters.keys():
+    if not isinstance(raw, Mapping) or raw.keys() - mode.parts.keys():
         raise EffectError("invalid music palette targets")
-    selected = {choice.slug: choice for choice in choices if not choice.paired}
     result = []
-    for target, spec in mode.parameters.items():
-        child = selected.get(str(parameters.get(target, spec.default)))
-        values = raw.get(target, shared if shared is not None else mode.preset.palette)
-        if child is None or not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+    for target, choices in mode.parts.items():
+        selected = parameters.get(target, mode.parameters[target].default)
+        child = next(choice for choice in choices if choice.slug == selected)
+        values = raw.get(target, shared)
+        if values is None and target not in raw:
+            continue
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
             raise EffectError(f"invalid {target} music palette")
         try:
             check_music_palette(child, values)
@@ -488,9 +489,7 @@ def _part_palettes(
     return tuple(result)
 
 
-def _music_for_mode(
-    content: Mapping[str, Any], mode: MusicMode, sensitivity: int, choices: tuple[MusicMode, ...]
-) -> intents.MusicIntent:
+def _music_for_mode(content: Mapping[str, Any], mode: MusicMode, sensitivity: int) -> intents.MusicIntent:
     calm = content.get("calm")
     if calm is not None and not isinstance(calm, bool):
         raise EffectError("calm must be true, false or null")
@@ -532,7 +531,7 @@ def _music_for_mode(
         auto_colour="colour" in content and content["colour"] is None,
         colour_target=target,
         whole_colour=target is None,
-        part_palettes=_part_palettes(content, mode, choices, checked, palette),
+        part_palettes=_part_palettes(content, mode, checked, palette),
     )
 
 
