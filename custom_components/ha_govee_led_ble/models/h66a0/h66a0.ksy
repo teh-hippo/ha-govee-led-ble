@@ -24,6 +24,7 @@ enums:
     1: power
     4: brightness
     5: multi
+    48: strip_direction
     96: dreamview_module
     65: power_on_behaviour
     174: relative_brightness
@@ -136,6 +137,7 @@ types:
           command_op::relative_brightness: relative_brightness
           command_op::display_setting: display_setting
           command_op::gradual: flag_cmd
+          command_op::strip_direction: installation_diagram
   relative_brightness:
     seq:
     - id: selector
@@ -202,6 +204,7 @@ types:
         - standard_queries::domain::relative_brightness
         - standard_queries::domain::display_setting
         - standard_queries::domain::gradual
+        - standard_queries::domain::strip_direction
         - standard_queries::domain::segments
         - standard_queries::domain::wifi_hardware
     - id: body
@@ -242,6 +245,7 @@ types:
         - standard_status::domain::relative_brightness
         - standard_status::domain::display_setting
         - standard_status::domain::gradual
+        - standard_status::domain::strip_direction
         - standard_status::domain::segments
         - standard_status::domain::wifi_hardware
     - id: body
@@ -262,6 +266,7 @@ types:
           standard_status::domain::physical_ic_count: physical_ic_count_reply
           standard_status::domain::power_on_behaviour: power_on_reply
           standard_status::domain::gradual: standard_status_flag_reply
+          standard_status::domain::strip_direction: installation_diagram
           standard_status::domain::segments: segment_page_reply(segment_count, segment_group_size)
           standard_status::domain::wifi_hardware: version_reply
   camera_reply:
@@ -588,6 +593,13 @@ types:
         type: u1
         valid:
           max: 1
+  installation_diagram:
+    doc: How the strip runs around the TV, as one of four diagrams (3, 4, 2 and 5, in the order shown).
+    seq:
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:

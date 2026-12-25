@@ -121,6 +121,8 @@ Authored effects start at DIY code 254 only after upload acknowledgement.
 H6097 and H6099 now restore the last reported picture settings when returning to Video, including after a reconnect
 with the same identity.  Reloading the integration clears those settings.
 
+H66A0 now has the **Strip direction** select, with the same four installation diagrams as H6099.
+
 On H605C, H6097, H6099, H6199 and H66A0, recovery checks **Camera status** only in video mode.
 After a cold start in another mode the sensor can show `unknown` until the first report.
 Switching to video on a held connection does not itself trigger recovery.  Reconnecting in video mode does.
