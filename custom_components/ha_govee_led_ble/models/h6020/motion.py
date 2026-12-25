@@ -115,6 +115,12 @@ _MOTIONS = {
     ),
 }
 
+_LABELS = {
+    "bouncing_ball": {"count": "Balls"},
+    "snake": {"count": "Snakes"},
+    "candy_crush": {"cube": "Cube size"},
+}
+
 
 def controls() -> dict[str, dict[str, Any]]:
     """Choice controls supplement the RGB and boolean fields present in each default."""
@@ -123,6 +129,8 @@ def controls() -> dict[str, dict[str, Any]]:
             "speed_min": spec.speed_min,
             "palette_min": spec.palette_min,
             "options": spec.options(),
+            "ranges": {},
+            "labels": _LABELS.get(name, {}),
             "advanced": name
             in {
                 "flexing_shape",

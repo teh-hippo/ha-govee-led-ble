@@ -202,27 +202,18 @@ export interface SpatialControls {
   speed_min: number;
   palette_min: number;
   advanced: boolean;
-  options: Partial<Record<"direction" | "shape" | "count" | "width" | "cube", (string | number)[]>>;
+  options: Record<string, (string | number)[]>;
+  ranges: Record<string, { min: number | string; max: number | string; step: number }>;
+  labels: Record<string, string>;
 }
 
-export type SpatialContent = { kind: "spatial"; speed: number; palette: RGB[] } & (
-  | { motion: "breathe" | "gradient" | "fire" | "rainbow" | "alternate_shape" }
-  | { motion: "dream" | "smudge" | "flexing" | "alternate"; direction: string }
-  | { motion: "hopping" | "fireworks" | "ripple"; background: RGB }
-  | { motion: "flexing_shape"; shape: string }
-  | { motion: "kaleidoscope" | "stacking_shape"; direction: string; shape: string; width: number }
-  | { motion: "stacking" | "stripes"; direction: string; width: number }
-  | { motion: "bouncing_ball"; background: RGB; count: number; trail: boolean }
-  | { motion: "snake"; background: RGB; count: number }
-  | { motion: "candy_crush"; cube: number }
-  | { motion: "flow"; direction: "up" | "down" | "left" | "right" }
-  | { motion: "flow"; direction: "line_2" | "line_3" | "line_4"; count: number; colourful: boolean; rebound: boolean }
-  | { motion: "diffuse" | "gather"; count: number; rebound: boolean }
-  | { motion: "scanning"; direction: "clockwise" | "anticlockwise"; angle: number; rebound: boolean }
-  | { motion: "breathe"; count: number; synchronised: boolean }
-  | { motion: "gradient_block"; block_min: number; count: number }
-  | { motion: "fade" }
-);
+export interface SpatialContent {
+  kind: "spatial";
+  motion: string;
+  speed: number;
+  palette: RGB[];
+  [field: string]: string | number | boolean | RGB | RGB[];
+}
 
 export interface DualSectionContent {
   kind: "dual_section";
@@ -232,9 +223,7 @@ export interface DualSectionContent {
   second: ColourSection | null;
 }
 export interface DualSectionPreset { id: string; label: string; speed_min: number; content: DualSectionContent }
-export type FadeContent = { speed: number; palette: RGB[] } & (
-  { kind: "source_fade"; target: "whole" | "side" } | { kind: "section_fade"; target: "top" | "side" }
-);
+export type FadeContent = { speed: number; palette: RGB[]; target: string } & ({ kind: "source_fade" } | { kind: "section_fade" });
 
 export interface GroupedContent {
   kind: "grouped";

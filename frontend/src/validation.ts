@@ -642,100 +642,53 @@ export function decodeCatalogueTemplateDefaultDetail(value: unknown): CatalogueT
   };
 }
 
-const vertical = ["up", "down"];
-const radial = ["diffuse", "gather"];
-const shape = ["circle", "square", "diamond"];
-const width = [1, 2, 3, 4];
-const count = [1, 2, 3];
-const matrixOptions: Record<string, SpatialControls["options"]> = {
-  breathe: {}, gradient: {}, fire: {}, rainbow: {}, dream: { direction: vertical },
-  hopping: {}, fireworks: {}, smudge: { direction: vertical }, ripple: {}, flexing: { direction: vertical },
-  alternate: { direction: ["horizontal", "vertical"] }, alternate_shape: {}, flexing_shape: { shape },
-  kaleidoscope: { direction: radial, shape, width }, stacking: { direction: vertical, width },
-  stacking_shape: { direction: radial, shape, width }, bouncing_ball: { count }, snake: { count },
-  candy_crush: { cube: width }, stripes: { direction: [...vertical, "clockwise", "anticlockwise"], width: [...width, 5] },
-};
-
-function matrixLimits(motion: string) {
-  return {
-    speed_min: ["breathe", "gradient", "fire", "rainbow", "dream", "stripes"].includes(motion) ? 0 : 1,
-    palette_min: motion === "candy_crush" ? 3 :
-      ["gradient", "rainbow", "fireworks", "smudge", "flexing", "flexing_shape", "kaleidoscope"].includes(motion) ? 2 : 1,
-  };
-}
-
 function decodeSpatialCatalogue(catalogue: JsonRecord) {
   if (catalogue.spatial === undefined && catalogue.spatial_controls === undefined) return {};
   const spatial = array(catalogue.spatial, "spatial").map(value => decodeSpatial(record(value, "spatial motion")));
-  const matrix = spatial.filter(item => Object.hasOwn(matrixOptions, item.motion) && !("synchronised" in item));
-  if (!matrix.length && catalogue.spatial_controls === undefined) return { spatial };
   const controls = record(catalogue.spatial_controls, "spatial controls");
-  const spatial_controls: Record<string, SpatialControls> = {};
-  for (const preset of matrix) {
-    const motion = preset.motion;
+  const motions = new Set(spatial.map(item => item.motion));
+  if (Object.keys(controls).length !== motions.size) throw new Error("Spatial controls must match defaults");
+  const spatial_controls = Object.fromEntries([...motions].map(motion => {
     const spec = record(controls[motion], motion);
-    const options = record(spec.options, "options");
-    const limits = matrixLimits(motion);
-    if (spec.speed_min !== limits.speed_min || spec.palette_min !== limits.palette_min ||
-        Object.keys(spec).length !== 4 || Object.keys(options).length !== Object.keys(matrixOptions[motion]).length) {
-      throw new Error(`Invalid controls for ${motion}`);
-    }
-    for (const [field, allowed] of Object.entries(matrixOptions[motion])) {
-      const values = array(options[field], field);
-      if (new Set(values).size !== values.length || !values.includes(Reflect.get(preset, field)) ||
-          values.some(value => !allowed.some(option => option === value))) throw new Error(`Invalid ${field} choices`);
-    }
-    spatial_controls[motion] = { ...limits, advanced: boolean(spec.advanced, "advanced"), options };
-  }
-  if (Object.keys(controls).length !== matrix.length || Object.keys(spatial_controls).length !== matrix.length) {
-    throw new Error("Spatial controls must match defaults");
-  }
+    return [motion, {
+      speed_min: number(spec.speed_min, "minimum speed"), palette_min: number(spec.palette_min, "minimum colours"),
+      advanced: boolean(spec.advanced, "advanced"), options: decodeSpatialOptions(spec.options),
+      ranges: decodeSpatialRanges(spec.ranges), labels: decodeLabels(spec.labels),
+    }];
+  }));
   return { spatial, spatial_controls };
 }
 
+function decodeSpatialOptions(value: unknown): SpatialControls["options"] {
+  return Object.fromEntries(Object.entries(record(value, "options")).map(([field, choices]) => {
+    const values = array(choices, field) as (string | number)[];
+    if (!values.length || values.some(item => typeof item !== typeof values[0] || !["string", "number"].includes(typeof item))) {
+      throw new Error(`Invalid ${field} choices`);
+    }
+    return [field, values];
+  }));
+}
+
+function decodeSpatialRanges(value: unknown): SpatialControls["ranges"] {
+  const bound = (item: unknown) => typeof item === "string" ? item : number(item, "range");
+  return Object.fromEntries(Object.entries(record(value, "ranges")).map(([field, item]) => {
+    const range = record(item, field);
+    return [field, { min: bound(range.min), max: bound(range.max), step: range.step === undefined ? 1 : number(range.step, "step") }];
+  }));
+}
+
+function decodeLabels(value: unknown): Record<string, string> {
+  return Object.fromEntries(Object.entries(record(value, "labels")).map(([key, label]) => [key, string(label, "label")]));
+}
+
 function decodeSpatial(content: JsonRecord): SpatialContent {
-  const base = {
-    kind: choice(content.kind, ["spatial"], "spatial kind"),
-    speed: number(content.speed, "speed"),
-    palette: array(content.palette, "palette").map(value => rgb(value, "colour")),
+  const { kind, motion, speed, palette, ...fields } = content;
+  return {
+    ...Object.fromEntries(Object.entries(fields).map(([key, value]) =>
+      [key, Array.isArray(value) ? rgb(value, key) : typeof value === "string" || typeof value === "boolean" ? value : number(value, key)])),
+    kind: choice(kind, ["spatial"], "spatial kind"), motion: string(motion, "motion"),
+    speed: number(speed, "speed"), palette: array(palette, "palette").map(value => rgb(value, "colour")),
   };
-  const name = string(content.motion, "motion");
-  if (Object.hasOwn(matrixOptions, name) && !(name === "breathe" && ("count" in content || "synchronised" in content))) {
-    const limits = matrixLimits(name);
-    if (base.speed < limits.speed_min || base.speed > 100 || base.palette.length < limits.palette_min || base.palette.length > 8) {
-      throw new Error(`Invalid speed or palette for ${name}`);
-    }
-    const fields: JsonRecord = { ...base, motion: name };
-    for (const [key, values] of Object.entries(matrixOptions[name])) {
-      if (!values.some(value => value === content[key])) throw new Error(`Invalid ${key} for ${name}`);
-      fields[key] = content[key];
-    }
-    const colours = [...base.palette];
-    if (["hopping", "fireworks", "ripple", "bouncing_ball", "snake"].includes(name)) {
-      colours.push(fields.background = rgb(content.background, "background"));
-    }
-    if (name === "bouncing_ball") fields.trail = boolean(content.trail, "trail");
-    if (colours.flat().some(channel => channel < 0 || channel > 255) || Object.keys(content).length !== Object.keys(fields).length) {
-      throw new Error(`Invalid colours or controls for ${name}`);
-    }
-    return fields as SpatialContent;
-  }
-  const motion = choice(name, ["flow", "diffuse", "gather", "scanning", "breathe", "gradient_block", "fade"], "motion");
-  if (motion === "fade") return { ...base, motion };
-  if (motion === "scanning") return {
-    ...base, motion, direction: choice(content.direction, ["clockwise", "anticlockwise"], "direction"),
-    angle: number(content.angle, "angle"), rebound: boolean(content.rebound, "rebound"),
-  };
-  if (motion === "flow") {
-    const direction = choice(content.direction, ["up", "down", "left", "right", "line_2", "line_3", "line_4"], "direction");
-    if (direction === "up" || direction === "down" || direction === "left" || direction === "right") return { ...base, motion, direction };
-    return { ...base, motion, direction, count: number(content.count, "count"),
-      colourful: boolean(content.colourful, "colourful"), rebound: boolean(content.rebound, "rebound") };
-  }
-  const count = number(content.count, "count");
-  if (motion === "gradient_block") return { ...base, motion, count, block_min: number(content.block_min, "minimum blocks") };
-  if (motion === "breathe") return { ...base, motion, count, synchronised: boolean(content.synchronised, "synchronised") };
-  return { ...base, motion, count, rebound: boolean(content.rebound, "rebound") };
 }
 
 function decodeDualSection(content: JsonRecord): DualSectionContent {
@@ -777,9 +730,7 @@ export function decodeEffectContent(value: unknown): EffectContent {
   if (kind === "source_fade" || kind === "section_fade") {
     const speed = number(content.speed, "fade speed");
     const palette = array(content.palette, "fade palette").map(colour => rgb(colour, "fade colour"));
-    return kind === "source_fade"
-      ? { kind, speed, palette, target: choice(content.target, ["whole", "side"], "source") }
-      : { kind, speed, palette, target: choice(content.target, ["top", "side"], "section") };
+    return { kind, speed, palette, target: string(content.target, "fade target") };
   }
   if (kind === "music") {
     const music = content as unknown as import("./types").MusicProfileContent;
