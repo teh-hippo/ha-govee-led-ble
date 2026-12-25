@@ -74,6 +74,18 @@ test("paired editing preserves a shared palette and fits only the changed target
   expect(edited.palette).toEqual([[20, 30, 40]]);
 });
 
+test("each part offers its own effects and starting colours", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/music-profile-editor.html?paired=default");
+  const palettes = page.locator("govee-palette-editor");
+  const pole = page.getByLabel("Pole", {exact: true});
+  await expect(pole.locator("option")).toHaveText(["Fountain", "Ripple", "None"]);
+  await expect(page.getByLabel("Base", {exact: true}).locator("option")).toHaveText(["Fountain", "Piano keys"]);
+  await pole.selectOption("ripple");
+  expect(await palettes.first().evaluate(el => (el as unknown as { palette: number[][] }).palette)).toEqual([[90, 91, 92]]);
+  await pole.selectOption("none");
+  await expect(palettes).toHaveCount(1);
+});
+
 test("unqualified music palette is not editable", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/music-profile-editor.html");
   await expect(page.locator("govee-palette-editor")).toBeHidden();

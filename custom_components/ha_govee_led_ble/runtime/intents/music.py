@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from ...models.music import (
+    NO_MUSIC,
     RGBIC_LONG_STRIP_LIGHTS,
     check_music_palette,
     check_music_parameters,
@@ -16,6 +17,7 @@ from ...models.music import (
 from ...models.product import Resolved
 from ...models.vocab import (
     NO_COLOUR,
+    MusicMode,
     MusicPreset,
 )
 from ...protocol.converters import Rgb
@@ -26,20 +28,25 @@ from ...protocol.writers import (
 from .requests import MusicIntent
 
 
-def _dual_music(m: Resolved, code: int, preset: MusicPreset, palettes: Mapping[str, tuple[Rgb, ...]]) -> list[bytes]:
-    assert m.music is not None
-    if palettes.keys() - preset.settings.keys():
+def _part_music(
+    mode: MusicMode,
+    settings: Mapping[str, int | str | Rgb],
+    shared: tuple[Rgb, ...] | None,
+    palettes: Mapping[str, tuple[Rgb, ...]],
+) -> list[bytes]:
+    if palettes.keys() - mode.parts.keys():
         raise ValueError("unknown music palette target")
-    choices = {mode.code: mode for mode in m.music.modes if not mode.paired}
     selected = {}
-    for target, value in preset.settings.items():
-        mode = choices.get(value) if isinstance(value, int) else None
-        if mode is None or (part := mode.paired_preset or mode.preset) is None:
-            raise ValueError("unknown paired music mode")
-        palette = palettes.get(target, preset.palette)
-        check_music_palette(mode, palette)
-        selected[target] = (mode.code, palette, cast(Mapping[str, int | Rgb], part.settings))
-    return counted_palette_music.dual_body(code, selected)
+    for target, choices in mode.parts.items():
+        part = next((choice for choice in choices if choice.code == settings[target]), None)
+        if part is None or part.preset is None:
+            raise ValueError(f"unknown {target} music mode")
+        palette = palettes.get(target, shared or part.preset.palette)
+        check_music_palette(part, palette)
+        selected[target] = (part.code, palette, cast(Mapping[str, int | Rgb], part.preset.settings))
+    if all(code == NO_MUSIC for code, _, _ in selected.values()):
+        raise ValueError("at least one part must play a music effect")
+    return counted_palette_music.dual_body(mode.code, selected)
 
 
 def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
@@ -80,10 +87,11 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
             value = intent.retained
         selector = m.commands.writers.music_selector(mode, value, calm=calm, colour=colour, **options)
         writer = effect_bodies.music_body
-    if preset and any(option.code == mode and option.paired for option in m.music.modes):
-        upload = _dual_music(m, mode, preset, dict(intent.part_palettes))
+    programme = next(option for option in m.music.modes if option.slug == intent.mode)
+    if preset and programme.parts:
+        upload = _part_music(programme, preset.settings, intent.palette, dict(intent.part_palettes))
     elif intent.part_palettes:
-        raise ValueError("part palettes require paired music")
+        raise ValueError("part palettes require music with separate parts")
     else:
         upload = writer(mode, preset.palette, preset.settings) if preset else []
     return [*([m.commands.writers.power(True)] if intent.power_on else []), *upload, selector]

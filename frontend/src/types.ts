@@ -355,6 +355,11 @@ export type MusicParameterSpec =
   | { kind: "switch"; default: boolean; min: 0; max: 0; options: [] }
   | { kind: "select"; default: string; min: 0; max: 0; options: string[] }
   | { kind: "colour"; default: RGB | null; allow_none?: boolean };
+export interface MusicPalette {
+  min: number;
+  max: number;
+  default: RGB[];
+}
 export interface MusicSettings {
   available: boolean;
   style: boolean;
@@ -365,8 +370,8 @@ export interface MusicSettings {
   colour_targets?: EffectStudioModeOption[];
   evidence: string | null;
   palette_size: number;
-  palette_targets?: string[];
-  palette?: { min: number; max: number; default: RGB[] };
+  part_palettes?: Record<string, Record<string, MusicPalette>>;
+  palette?: MusicPalette;
   parameters: Record<string, MusicParameterSpec>;
 }
 export interface RetainedMusicEdit {

@@ -277,23 +277,29 @@ function decodeMusicCatalogue(value: unknown, name: string): NonNullable<DeviceC
   };
 }
 
+function decodeMusicPalette(value: unknown, name: string): void {
+  const palette = record(value, name);
+  number(palette.min, `${name}.min`);
+  number(palette.max, `${name}.max`);
+  array(palette.default, `${name}.default`).forEach((colour, index) => rgb(colour, `${name}.default[${index}]`));
+}
+
 function decodeMusicSettings(value: unknown, name: string): void {
   const settings = record(value, name);
   for (const key of ["available", "style", "calm_default", "colour"]) boolean(settings[key], `${name}.${key}`);
   nullableString(settings.evidence, `${name}.evidence`);
   number(settings.palette_size, `${name}.palette_size`);
-  if (settings.palette_targets !== undefined) {
-    array(settings.palette_targets, `${name}.palette_targets`).forEach(target => string(target, "palette target"));
+  if (settings.part_palettes !== undefined) {
+    for (const [part, choices] of Object.entries(record(settings.part_palettes, `${name}.part_palettes`))) {
+      for (const [mode, palette] of Object.entries(record(choices, `${name}.part_palettes.${part}`))) {
+        decodeMusicPalette(palette, `${name}.part_palettes.${part}.${mode}`);
+      }
+    }
   }
   if (settings.colour_default !== undefined) rgb(settings.colour_default, `${name}.colour_default`);
   if (settings.colour_fixed !== undefined) boolean(settings.colour_fixed, `${name}.colour_fixed`);
   if (settings.colour_targets !== undefined) decodeModeOptions(settings.colour_targets, `${name}.colour_targets`);
-  if (settings.palette !== undefined) {
-    const palette = record(settings.palette, `${name}.palette`);
-    number(palette.min, `${name}.palette.min`);
-    number(palette.max, `${name}.palette.max`);
-    array(palette.default, `${name}.palette.default`).forEach((colour, index) => rgb(colour, `${name}.palette.default[${index}]`));
-  }
+  if (settings.palette !== undefined) decodeMusicPalette(settings.palette, `${name}.palette`);
   const parameters = record(settings.parameters, `${name}.parameters`);
   for (const [key, item] of Object.entries(parameters)) {
     const parameter = record(item, `${name}.parameters.${key}`);

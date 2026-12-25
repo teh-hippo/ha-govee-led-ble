@@ -156,8 +156,10 @@ H6097 and H6099 now read and confirm Video edge brightness changes, preserving t
 whether the lamp reports four or six slots.  Without a fresh reading, the change stops before writing.
 H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
 the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
-are available.  Paired music allows independent pole and base colours.  Existing shared palettes apply to both
-parts unless overridden, and each selected mode determines its own colour limits.  Music DreamView groups use
+are available.  Paired music allows independent pole and base colours, and each part now offers its own effects:
+Torch on the pole, Whirlwind on the base, and Strike or None on either.  Each effect starts with its own colours.
+Existing shared palettes apply to both parts unless overridden, and each selected mode determines its own colour limits.
+H60B0 combined music can now choose the top and side effects separately, including None for either part.  Music DreamView groups use
 switch and brightness settings without a video group identifier.  Existing native documents still need upgrade verification.
 
 All 48 models in the master device table at `a00d1864` are registered.

@@ -1,6 +1,7 @@
 meta:
   id: h60b0
   title: Govee H60B0 BLE protocol
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -72,13 +73,13 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::side_mode::combined': side_pair
+            'side_mode::combined': side_pair
             _: side
     instances:
       mode:
         pos: 0
         type: u1
-        enum: counted_palette_music::side_mode
+        enum: side_mode
   write:
     seq:
       - id: header
@@ -155,7 +156,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::side_mode
+        enum: side_mode
         valid:
           in-enum: true
       - id: sensitivity
@@ -402,11 +403,11 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::side_mode
-        valid: counted_palette_music::side_mode::combined
-      - id: side
-        type: side_part
+        enum: side_mode
+        valid: side_mode::combined
       - id: top
+        type: side_part
+      - id: side
         type: side_part
       - id: padding
         type: u1
@@ -416,7 +417,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::side_mode
+        enum: side_mode
         valid:
           in-enum: true
       - id: len_body
@@ -428,14 +429,14 @@ types:
     params:
       - id: mode
         type: u1
-        enum: counted_palette_music::side_mode
+        enum: side_mode
       - id: paired
         type: bool
     seq:
       - id: num_palette
         type: u1
         valid:
-          expr: mode != counted_palette_music::side_mode::combined and _ >= 1 and _ <= 8
+          expr: mode != side_mode::combined and _ >= 1 and _ <= 8
       - id: palette
         type: shared_values::rgb
         repeat: expr
@@ -444,13 +445,15 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::side_mode::stippling': empty
-            'counted_palette_music::side_mode::bloom': style
-            'counted_palette_music::side_mode::shiny': style
-            'counted_palette_music::side_mode::rhythm': side_rhythm
-            'counted_palette_music::side_mode::flowing_light': empty
-            'counted_palette_music::side_mode::luminous': empty
-            'counted_palette_music::side_mode::hopping': hopping_range
+            'side_mode::stippling': empty
+            'side_mode::bloom': style
+            'side_mode::shiny': style
+            'side_mode::rhythm': side_rhythm
+            'side_mode::flowing_light': empty
+            'side_mode::whirlwind': empty
+            'side_mode::none': empty
+            'side_mode::luminous': empty
+            'side_mode::hopping': hopping_range
       - id: padding
         type: u1
         valid:
@@ -489,7 +492,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::side_mode
+        enum: side_mode
         valid:
           in-enum: true
       - id: body
@@ -1111,6 +1114,17 @@ types:
       - id: hardware
         type: version_triplet_reply
 enums:
+  side_mode:
+    0x00: none
+    0x30: bloom
+    0x31: shiny
+    0x33: hopping
+    0x50: whirlwind
+    0x51: luminous
+    0x53: flowing_light
+    0x72: rhythm
+    0x82: combined
+    0x83: stippling
   subcommand:
     0x04: scene
     0x0a: diy

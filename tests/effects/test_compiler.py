@@ -768,7 +768,7 @@ def test_static_rgb_groups_scaled_segments_from_one() -> None:
         ({"calm": 0}, "calm must"),
         ({"palette": "red"}, "sequence of colours"),
         ({"parameters": []}, "mapping"),
-        ({"part_palettes": {}}, "paired music"),
+        ({"part_palettes": {}}, "separate parts"),
         ({"colour": [255, 0, 0]}, "no fixed colour"),
     ],
 )

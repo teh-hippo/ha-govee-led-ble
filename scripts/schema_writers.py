@@ -40,9 +40,12 @@ def emit(source: Path, output: Path) -> None:
             output, root, f"{root}.MusicBody", "selectors.Selectors.MusicMode", tail["type"]["cases"], schema["types"]
         )
         return
+    bodies = {"": schema} if "seq" in schema else schema.get("types", {})
     if source.stem not in {"bulb_music", "chromatic_music", "compact_music", "counted_palette_music"}:
-        return
-    bodies = {"": schema} if "seq" in schema else schema["types"]
+        if source.parent.name != source.stem:
+            return
+        # A lamp's own music body is one whose effect list it also owns.
+        bodies = {name: body for name, body in bodies.items() if owns_music(body, schema.get("enums", {}))}
     for name, body in bodies.items():
         tail = next((field for field in body["seq"] if field["id"] == "tail"), None)
         if tail is None:
@@ -61,6 +64,17 @@ def emit(source: Path, output: Path) -> None:
         write_layouts(output, root, owner, enum, tail["type"]["cases"], schema["types"])
 
 
+def enum_type(root: str, name: str) -> str:
+    module, separator, owned = name.partition("::")
+    return f"{module}.{class_name(module)}.{class_name(owned)}" if separator else f"{root}.{class_name(name)}"
+
+
+def owns_music(body: dict[str, Any], enums: dict[str, Any]) -> bool:
+    fields = {field["id"] for field in body.get("seq", ())}
+    mode = body.get("params", body.get("seq") or [{}])[0].get("enum")
+    return {"num_palette", "palette", "tail"} <= fields and mode in enums
+
+
 def write_layouts(output: Path, root: str, owner: str, enum: str, cases: dict[str, str], types: dict[str, Any]) -> None:
     layouts = []
     for case, record in cases.items():
@@ -76,7 +90,7 @@ def write_layouts(output: Path, root: str, owner: str, enum: str, cases: dict[st
                 kind = "tuple"
             elif field["type"] == "u1":
                 fixed += 1
-                kind = f"{root}.{class_name(field['enum'])}" if "enum" in field else "int"
+                kind = enum_type(root, field["enum"]) if "enum" in field else "int"
             else:
                 raise ValueError(f"unsupported music parameter: {field}")
             fields[field["id"]] = kind

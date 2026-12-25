@@ -1,5 +1,4 @@
 import pytest
-from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.protocol.frame import guard, parse, xor_checksum
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
@@ -10,31 +9,9 @@ PALETTE_BYTES = bytes(range(1, 19))
 Music = counted_palette_music.CountedPaletteMusic
 
 
-@pytest.mark.parametrize(("pair", "mode"), [(Music.PolePair, 0x73), (Music.SidePair, 0x30)])
-def test_dual_music_refuses_unknown_modes_and_inexact_part_lengths(pair, mode) -> None:
-    palette = b"\x01\x01\x02\x03"
-    valid = bytes((mode, 5)) + palette + b"\x01"
-    parse(pair, b"\x82" + valid * 2)
-    for child in (
-        b"\xff\x05" + valid[2:],
-        bytes((mode, 4)) + palette,
-        bytes((mode, 6)) + palette + b"\x01\x00",
-    ):
-        with pytest.raises((KaitaiStructError, EOFError)):
-            parse(pair, b"\x82" + child + valid)
-
-
-def test_dual_music_part_order_is_independent_of_input_order() -> None:
-    mode = Music.PoleMode
-    parts = {"base": (mode.fusion, PALETTE, {}), "pole": (mode.touching, PALETTE, {"style": 1})}
-    [(_, envelope)] = uploads(counted_palette_music.dual_body(mode.paired, parts))
-    assert envelope[2:6] == b"\x41\x82\x73\x14"
-    with pytest.raises(ValueError, match="targets"):
-        counted_palette_music.dual_body(mode.paired, {"base": parts["base"]})
+def test_music_body_needs_a_known_layout() -> None:
     with pytest.raises(ValueError, match="no music layout"):
-        counted_palette_music.music_body(mode.paired, PALETTE, {})
-    with pytest.raises(ValueError, match="no music layout"):
-        counted_palette_music.music_body(int(mode.hopping), PALETTE, {})
+        counted_palette_music.music_body(int(Music.HeadsMode.hopping), PALETTE, {})
 
 
 def test_flow_parameters_follow_the_schema_not_the_callers_order() -> None:

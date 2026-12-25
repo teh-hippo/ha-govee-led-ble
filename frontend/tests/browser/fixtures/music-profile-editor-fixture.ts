@@ -1,6 +1,6 @@
 import "../../../src/music-profile-editor";
 import type { GoveeMusicProfileEditor } from "../../../src/music-profile-editor";
-import type { DeviceCatalogue } from "../../../src/types";
+import type { DeviceCatalogue, RGB } from "../../../src/types";
 import { studioTokenStyles } from "../../../src/studio-styles";
 
 const editor = document.querySelector<GoveeMusicProfileEditor>("govee-music-profile-editor")!;
@@ -88,15 +88,18 @@ if (query.has("selector-parameter")) {
 }
 if (query.has("paired")) {
   const settings = catalogue.music!.settings;
-  settings.separation.palette_targets = ["pole", "base"];
+  const fountain = { min: 1, max: 8, default: [[4, 5, 6]] as RGB[] };
+  const piano = { min: 4, max: 8, default: [[7, 8, 9], [10, 11, 12], [13, 14, 15], [16, 17, 18]] as RGB[] };
+  settings.separation.part_palettes = {
+    pole: { fountain, ripple: { min: 1, max: 8, default: [[90, 91, 92]] } },
+    base: { fountain, piano_keys: piano },
+  };
   settings.separation.parameters = {
-    pole: { kind: "select", default: "fountain", min: 0, max: 0, options: ["fountain", "piano_keys"] },
+    pole: { kind: "select", default: "fountain", min: 0, max: 0, options: ["fountain", "ripple", "none"] },
     base: { kind: "select", default: "fountain", min: 0, max: 0, options: ["fountain", "piano_keys"] },
   };
   settings.separation.palette = { min: 1, max: 8, default: [[1, 2, 3]] };
-  settings.fountain.palette = { min: 1, max: 8, default: [[4, 5, 6]] };
-  settings.piano_keys.palette = { min: 4, max: 8, default: [[7, 8, 9], [10, 11, 12], [13, 14, 15], [16, 17, 18]] };
-  editor.content = { ...editor.content, palette: [[20, 30, 40]] };
+  if (query.get("paired") !== "default") editor.content = { ...editor.content, palette: [[20, 30, 40]] };
 }
 if (query.has("bar-colours")) {
   catalogue.music!.settings.separation.parameters = {
