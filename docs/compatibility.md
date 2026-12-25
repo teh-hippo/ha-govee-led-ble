@@ -263,7 +263,7 @@ On supported music programmes, changing only sensitivity in Live no longer resen
 H6199, H619A, H61F5, H66A0, H7020, H7046, H705A, H705F, H70C2 and H8604 now recover sensitivity, style and colour
 where the active music programme reports them.  Music commands are unchanged.
 H60A1 reads panel brightness on connection, including when the protocol ID is unknown.
-H6072 and H6076 now update power even when the lamp sends a different detail prefix.
+H6022, H6072 and H6076 now update power even when the lamp sends a different detail prefix.
 H6022 now offers the Gradual switch and sends `#FFF9FD` as RGB rather than white.
 
 H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.

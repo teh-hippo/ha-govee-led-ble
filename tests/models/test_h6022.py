@@ -172,3 +172,9 @@ def test_matrix_scene_prefix_precedes_fragmentation(prefix: int, wire: bytes) ->
 def test_scene_without_a_prefix_is_refused() -> None:
     with pytest.raises(ValueError, match="no catalogue prefix"):
         upload(b"")
+
+
+@pytest.mark.parametrize("prefix", [1, 2, 0x10])
+@pytest.mark.parametrize("enabled", [False, True])
+def test_power_message_ignores_its_prefix(prefix: int, enabled: bool) -> None:
+    assert decode(MODEL, frame(0xEE, 0x30, prefix, enabled)) == Reply(("report", 0x30), {"power": enabled})
