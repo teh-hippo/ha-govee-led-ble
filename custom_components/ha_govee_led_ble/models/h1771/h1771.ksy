@@ -1,10 +1,10 @@
 meta:
   id: h1771
   title: Govee H1771 BLE protocol
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
-    - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/bulk_status
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
@@ -79,7 +79,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::backlight_mode
+        enum: backlight_mode
         valid:
           in-enum: true
       - id: sensitivity
@@ -791,7 +791,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::backlight_mode
+        enum: backlight_mode
         valid:
           in-enum: true
       - id: num_palette
@@ -804,12 +804,12 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::backlight_mode::rhythm': backlight_rhythm
-            'counted_palette_music::backlight_mode::expansion': empty
-            'counted_palette_music::backlight_mode::piano': empty
-            'counted_palette_music::backlight_mode::pulse': empty
-            'counted_palette_music::backlight_mode::flowing': empty
-            'counted_palette_music::backlight_mode::rolling': empty
+            'backlight_mode::rhythm': backlight_rhythm
+            'backlight_mode::expansion': empty
+            'backlight_mode::piano': empty
+            'backlight_mode::pulse': empty
+            'backlight_mode::flowing': empty
+            'backlight_mode::rolling': empty
       - id: padding
         type: u1
         valid: 0
@@ -818,7 +818,7 @@ types:
     seq:
       - id: style
         type: u1
-        enum: counted_palette_music::backlight_style
+        enum: backlight_style
         valid:
           in-enum: true
   empty:
@@ -1072,6 +1072,16 @@ types:
       - id: unknown_tail
         size-eos: true
 enums:
+  backlight_mode:
+    0x04: rhythm
+    0xae: expansion
+    0x34: piano
+    0x48: pulse
+    0x51: flowing
+    0x49: rolling
+  backlight_style:
+    0: soft
+    1: dynamic
   read_mode:
     0x04: scene
     0x0a: diy

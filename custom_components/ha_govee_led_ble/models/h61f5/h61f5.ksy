@@ -14,10 +14,15 @@ meta:
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
-    - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/dreamview_module
 doc: An RGBIC LED strip of 2–10 m at ten lights per metre that reports its installed light count and groups five lights per segment.
 enums:
+  strip_mode:
+    0x84: splash
+    0xa3: orbit
+    0x92: ripple
+    0x85: spring
+    0x8b: meteor
   command_op:
     0x01: power
     0x04: brightness
@@ -443,17 +448,17 @@ types:
       mode:
         pos: 0
         type: u1
-        enum: counted_palette_music::strip_mode
+        enum: strip_mode
     seq:
       - id: body
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::strip_mode::splash': strip
-            'counted_palette_music::strip_mode::orbit': strip
-            'counted_palette_music::strip_mode::ripple': strip
-            'counted_palette_music::strip_mode::spring': strip
-            'counted_palette_music::strip_mode::meteor': strip
+            'strip_mode::splash': strip
+            'strip_mode::orbit': strip
+            'strip_mode::ripple': strip
+            'strip_mode::spring': strip
+            'strip_mode::meteor': strip
             _: music_body
   power_cmd:
     seq:
@@ -971,7 +976,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::strip_mode
+        enum: strip_mode
         valid:
           in-enum: true
       - id: num_palette
@@ -984,11 +989,11 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::strip_mode::splash': empty
-            'counted_palette_music::strip_mode::orbit': empty
-            'counted_palette_music::strip_mode::ripple': empty
-            'counted_palette_music::strip_mode::spring': empty
-            'counted_palette_music::strip_mode::meteor': empty
+            'strip_mode::splash': empty
+            'strip_mode::orbit': empty
+            'strip_mode::ripple': empty
+            'strip_mode::spring': empty
+            'strip_mode::meteor': empty
       - id: padding
         type: u1
         valid: 0

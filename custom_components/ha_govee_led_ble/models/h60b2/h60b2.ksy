@@ -1,10 +1,10 @@
 meta:
   id: h60b2
   title: Govee H60B2 BLE protocol
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
-    - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/sized_palette_diy
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
@@ -77,7 +77,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::heads_mode
+        enum: heads_mode
         valid:
           in-enum: true
       - id: sensitivity
@@ -668,7 +668,7 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: counted_palette_music::heads_mode
+        enum: heads_mode
         valid:
           in-enum: true
       - id: num_palette
@@ -681,13 +681,13 @@ types:
         type:
           switch-on: mode
           cases:
-            'counted_palette_music::heads_mode::stippling': empty
-            'counted_palette_music::heads_mode::rhythm': style
-            'counted_palette_music::heads_mode::hopping': base_brightness
-            'counted_palette_music::heads_mode::colourful': empty
-            'counted_palette_music::heads_mode::luminous': empty
-            'counted_palette_music::heads_mode::rolling': empty
-            'counted_palette_music::heads_mode::bloom': style
+            'heads_mode::stippling': empty
+            'heads_mode::rhythm': style
+            'heads_mode::hopping': base_brightness
+            'heads_mode::colourful': empty
+            'heads_mode::luminous': empty
+            'heads_mode::rolling': empty
+            'heads_mode::bloom': style
       - id: padding
         type: u1
         valid: 0
@@ -698,7 +698,7 @@ types:
     seq:
       - id: style
         type: u1
-        enum: counted_palette_music::music_style
+        enum: music_style
         valid:
           in-enum: true
   base_brightness:
@@ -902,6 +902,17 @@ types:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
+  heads_mode:
+    0x83: stippling
+    0x4b: rhythm
+    0x48: hopping
+    0x63: colourful
+    0x51: luminous
+    0x49: rolling
+    0x43: bloom
+  music_style:
+    0: dynamic
+    1: soft
   read_mode:
     0x04: scene
     0x0a: diy

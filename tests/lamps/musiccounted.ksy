@@ -57,4 +57,4 @@ types:
         valid: 0x41
       - id: body
         size-eos: true
-        type: counted_palette_music::heads
+        type: counted_palette_music::outdoor

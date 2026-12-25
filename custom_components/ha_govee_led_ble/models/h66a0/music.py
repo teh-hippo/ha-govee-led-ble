@@ -1,9 +1,9 @@
 """The camera backlight's music modes."""
 
+from ...protocol.frame import schema_root
 from ..vocab import (
     MUSIC_PALETTE,
     STANDARD_MUSIC_MODES,
-    CountedPaletteMusic,
     Music,
     MusicMode,
     MusicModeOverride,
@@ -13,44 +13,42 @@ from ..vocab import (
     RgbicMusicOptions,
 )
 
-_CHANGE = CountedPaletteMusic.ColourChange
+_WIRE = schema_root("h66a0")
+
+_CHANGE = _WIRE.ColourChange
 
 MUSIC = Music(
     companion_sensitivity_only=True,
     modes=(
         *STANDARD_MUSIC_MODES,
-        MusicMode(
-            "splash", CountedPaletteMusic.CameraMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
-        ),
-        MusicMode(
-            "spring", CountedPaletteMusic.CameraMode.spring, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True
-        ),
+        MusicMode("splash", _WIRE.CameraMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
+        MusicMode("spring", _WIRE.CameraMode.spring, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
         MusicMode(
             "painting",
-            CountedPaletteMusic.CameraMode.painting,
+            _WIRE.CameraMode.painting,
             MusicPreset(MUSIC_PALETTE, {"colour_change": _CHANGE.multi}),
             parameters={"colour_change": MusicParameterSpec.choice(_CHANGE.multi, _CHANGE.single, _CHANGE.multi)},
             counted_palette=True,
         ),
         MusicMode(
             "beat",
-            CountedPaletteMusic.CameraMode.beat,
-            MusicPreset(MUSIC_PALETTE, {"direction": CountedPaletteMusic.BeatDirection.clockwise}),
-            parameters={"direction": MusicParameterSpec.choice(CountedPaletteMusic.BeatDirection.clockwise)},
+            _WIRE.CameraMode.beat,
+            MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.BeatDirection.clockwise}),
+            parameters={"direction": MusicParameterSpec.choice(_WIRE.BeatDirection.clockwise)},
             counted_palette=True,
         ),
         MusicMode(
             "windmill",
-            CountedPaletteMusic.CameraMode.windmill,
+            _WIRE.CameraMode.windmill,
             MusicPreset(MUSIC_PALETTE, {}),
             palette_range=(2, 8),
             counted_palette=True,
         ),
         MusicMode(
             "flowing_light",
-            CountedPaletteMusic.CameraMode.flowing_light,
-            MusicPreset(MUSIC_PALETTE, {"direction": CountedPaletteMusic.FlowDirection.right}),
-            parameters={"direction": MusicParameterSpec.choice(CountedPaletteMusic.FlowDirection.right)},
+            _WIRE.CameraMode.flowing_light,
+            MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.right}),
+            parameters={"direction": MusicParameterSpec.choice(_WIRE.FlowDirection.right)},
             counted_palette=True,
         ),
     ),

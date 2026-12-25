@@ -9,20 +9,21 @@ from ..vocab import (
     GREEN,
     MUSIC_PALETTE,
     RED,
-    CountedPaletteMusic,
     Music,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
 )
 
+_WIRE = schema_root("h6042")
+
 _BASS = {"heavy_bass": MusicParameterSpec("switch", False)}
 
 _PALETTE = MusicPreset(MUSIC_PALETTE, {"heavy_bass": 0})
 
-_DYNAMIC = CountedPaletteMusic.MusicStyle.dynamic
+_DYNAMIC = _WIRE.MusicStyle.dynamic
 
-_MODES = CountedPaletteMusic.BarMode
+_MODES = _WIRE.BarMode
 
 MUSIC = Music(
     body_format="counted_palette",
@@ -46,11 +47,10 @@ MUSIC = Music(
 
 def selector(code: int, sensitivity: int, settings: Mapping[str, int | str | Rgb]) -> bytes:
     """Starting a mode repeats its style and heavy bass."""
-    wire = schema_root("counted_palette_music_selector")
-    root = wire.Bar()
-    body = root.body = child(wire.BarBody, root)
+    root = _WIRE.BarSelector()
+    body = root.body = child(_WIRE.BarBody, root)
     body.sensitivity = sensitivity
     body.mode_id = code
-    body.style = CountedPaletteMusic.MusicStyle(settings.get("style", _DYNAMIC))
+    body.style = _WIRE.MusicStyle(settings.get("style", _DYNAMIC))
     body.heavy_bass = settings["heavy_bass"]
     return serialize_frame(root)
