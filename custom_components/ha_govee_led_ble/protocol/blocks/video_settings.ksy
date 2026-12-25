@@ -33,6 +33,7 @@ enums:
     0x03: hdmi_input
     0x05: colour_calibration
     0x0c: hdmi_blank_screen
+    0x0d: hdr_calibration
     0x0e: video_saturation
     0x00: white_balance
     0x02: whole_relative_brightness

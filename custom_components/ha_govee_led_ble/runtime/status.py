@@ -712,6 +712,11 @@ def _display_setting(model: Resolved, data: Any) -> dict[FieldKey, object]:
             return {Read.BLANK_SCREEN.value: (payload.is_on == 1, BlankScreenPolicy(1, payload.seconds, 0))}
         if name == Read.HDMI_INPUT:
             return {name: payload.port, "hdmi_connected": payload.connected}
+        if name == Read.HDR_CALIBRATION:
+            return {
+                Read.VIDEO_SATURATION.value: payload.saturation,
+                Read.COLOUR_CALIBRATION.value: tuple(payload.levels),
+            }
         if name == Read.COLOUR_CALIBRATION:
             count = 4 if model.video.hdmi_hdr else 3
             return {name: tuple(payload.levels[:count])} if len(payload.levels) in {count, 4} else {}

@@ -321,6 +321,7 @@ types:
         - video_settings::display_setting_id::colour_calibration
         - video_settings::display_setting_id::black_border
         - video_settings::display_setting_id::hdmi_blank_screen
+        - video_settings::display_setting_id::hdr_calibration
     - id: len
       type: u1
     - id: payload
@@ -334,6 +335,7 @@ types:
           video_settings::display_setting_id::colour_calibration: colour_calibration
           video_settings::display_setting_id::black_border: black_border
           video_settings::display_setting_id::hdmi_blank_screen: hdmi_blank_screen
+          video_settings::display_setting_id::hdr_calibration: hdr_calibration
     - id: zeros
       type: u1
       valid: 0
@@ -351,6 +353,7 @@ types:
         - video_settings::display_setting_id::colour_calibration
         - video_settings::display_setting_id::black_border
         - video_settings::display_setting_id::hdmi_blank_screen
+        - video_settings::display_setting_id::hdr_calibration
     - id: zeros
       type: u1
       valid: 0
@@ -568,6 +571,8 @@ types:
         type: u1
         valid:
           max: 1
+  hdr_calibration:
+    doc: Starts the lamp's own calibration; it takes no value.
   hdmi_blank_screen:
     seq:
       - id: is_on
@@ -1055,6 +1060,7 @@ types:
         - video_settings::display_setting_id::colour_calibration
         - video_settings::display_setting_id::black_border
         - video_settings::display_setting_id::hdmi_blank_screen
+        - video_settings::display_setting_id::hdr_calibration
     - id: len
       type: u1
     - id: payload
@@ -1068,6 +1074,7 @@ types:
           video_settings::display_setting_id::colour_calibration: colour_calibration_reply
           video_settings::display_setting_id::black_border: black_border_reply
           video_settings::display_setting_id::hdmi_blank_screen: hdmi_blank_screen_reply
+          video_settings::display_setting_id::hdr_calibration: hdr_calibration_reply
     - id: unknown_tail
       size-eos: true
   power_reply:
@@ -1223,6 +1230,15 @@ types:
     seq:
       - id: is_on
         type: u1
+  hdr_calibration_reply:
+    doc: The saturation and colour levels the calibration chose.
+    seq:
+      - id: saturation
+        type: u1
+      - id: levels
+        type: u1
+        repeat: expr
+        repeat-expr: 4
   hdmi_blank_screen_reply:
     seq:
       - id: is_on
