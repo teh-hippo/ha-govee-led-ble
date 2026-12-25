@@ -9,7 +9,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
     SegmentColour,
-    SegmentColourTemp,
     frames,
     restore,
 )
@@ -88,9 +87,6 @@ def test_strip_swatches_keep_the_alias_and_selected_sections(sku, protocol, last
     cool = (214, 225, 255)
     white = (255, 255, 255)
     ends = (1, last)
-    assert frames(model, SegmentColourTemp(ends, 9000)) == [
-        frame(bytes.fromhex("33051501ffffff2328d9e1ff" + ends_mask))
-    ]
     assert frames(model, Colour(cool)) == [frame(bytes.fromhex("33051501ffffff2328d6e1ff" + whole_mask))]
     sections = SegmentColour(((ends, cool), ((3,), white)))
     assert frames(model, sections) == [

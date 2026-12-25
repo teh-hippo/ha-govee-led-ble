@@ -133,7 +133,7 @@ H605C no longer exposes or queries power-on behaviour because the reference does
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 
 When H6125 omits its protocol ID, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.
-From firmware 1.06.00 and hardware 1.00.03, this route also supports section white and relative brightness.
+From firmware 1.06.00 and hardware 1.00.03, this route also supports relative brightness.
 Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
 The lamp must report the requested percentage before it is confirmed.
@@ -191,6 +191,10 @@ and start through scene 510 rather than a DIY slot.
 H7029 no longer offers music.  The light has no music modes of its own; the reference uses the phone's microphone.
 Remove H7029 music effects from automations.
 New H7020, H7029 and H705A Spin effects use the editor's seven colours and movement speed 248.
+
+`set_segment_color_temp` works only on lamps whose controls set white on individual sections: H1771, H1A42, H1A43, H6042,
+H6046, H6053, H6097, H6099, H60A6, H60B0, H60B2, H61F5, H66A0, H7025, H7046 and H705A.  Other lamps set white as a whole.
+
 H7020 and H7029 reverse direction between presets.  H705A starts both presets with the same directions.
 
 Some music modes now need more colours, as in the reference: Spring (2) and Meteor (4) on H61F5, H1A42 and H1A43;

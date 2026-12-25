@@ -441,6 +441,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self.async_paint_segments([{"segments": segments, "rgb_color": color}])
 
     async def async_set_segment_color_temp(self, segments: list[int], color_temp_kelvin: int) -> None:
+        if Capability.SEGMENT_COLOUR_TEMP not in self.coordinator.resolved.capabilities:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_control_request")
         low, high = self._write_kelvin.display_bounds
         if not low <= color_temp_kelvin <= high:
             raise ServiceValidationError(

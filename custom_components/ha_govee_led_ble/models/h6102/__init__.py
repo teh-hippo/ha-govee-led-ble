@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     if segmented:
-        yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
+        yield spec.sections(15, rgb=colour, brightness=via.relative_level if levels else None)
         yield spec.settings(via.early_gradual if early else via.gradual)
     if fw.at_least("1.01.20") and hw.at_least("1.00.02"):
         yield spec.settings(via.current_limit)

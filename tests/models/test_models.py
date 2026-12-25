@@ -806,7 +806,7 @@ def test_h6076_preset_sensitivity_skips_upload(protocol: str) -> None:
 def test_h6072_legacy_whole_white_and_rgb_masks(protocol: str) -> None:
     model = registry.MODELS["H6072"].resolve(protocol=protocol, firmware="1.00.10", hardware="1.00.01")
     assert frames(model, Colour((1, 2, 3)))[0][11:13] == b"\x00\xff"
-    assert frames(model, SegmentColourTemp((1,), 4000))[0][11:13] == b"\x00\x01"
+    assert frames(model, SegmentColour((((1,), (1, 2, 3)),)))[0][11:13] == b"\x00\x01"
     assert frames(model, ColourTemp(4000))[0][11:13] == b"\xff\x00"
 
 

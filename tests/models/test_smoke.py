@@ -8,6 +8,7 @@ from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import State
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
@@ -338,22 +339,6 @@ async def test_translated_kelvin_survives_a_restart(hass, setup_entry, lamp) -> 
 
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
-async def test_uniform_segment_kelvin_survives_a_restart(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry("H6072")
-    entity = "light.govee_h6072"
-    await call(hass, entity, color_temp_kelvin=4400)
-    state = await call(
-        hass, entity, "set_segment_color_temp", domain=DOMAIN, segments=list(range(1, 9)), color_temp_kelvin=4350
-    )
-    assert lamp.kelvin == 5500
-    assert state.attributes["color_temp_kelvin"] == 4400
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
-    attrs = hass.states.get(entity).attributes
-    assert (attrs["color_mode"], attrs["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 4400)
-
-
-@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
 async def test_restore_legacy_command_kelvin(hass, setup_entry, lamp) -> None:
     entity = "light.govee_h6072"
     lamp.power = True
@@ -362,3 +347,13 @@ async def test_restore_legacy_command_kelvin(hass, setup_entry, lamp) -> None:
     mock_restore_cache_with_extra_data(hass, [(State(entity, STATE_ON, attributes), attributes)])
     await setup_entry("H6072")
     assert hass.states.get(entity).attributes["color_temp_kelvin"] == 4400
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_section_white_is_refused_where_the_lamp_lacks_it(hass, setup_entry, lamp) -> None:
+    await setup_entry("H6072")
+    with pytest.raises(ServiceValidationError) as raised:
+        await call(
+            hass, "light.govee_h6072", "set_segment_color_temp", domain=DOMAIN, segments=[1], color_temp_kelvin=4350
+        )
+    assert raised.value.translation_key == "invalid_control_request"

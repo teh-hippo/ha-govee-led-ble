@@ -2,6 +2,7 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.capabilities import Capability
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, SegmentColourTemp, frames
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
@@ -20,11 +21,12 @@ from tests.frames import frame
         ("H705A", "1/2", None, "ff01"),
     ],
 )
-def test_outdoor_kelvin_keeps_white_for_whole_and_partial_selection(sku, protocol, strings, mask) -> None:
+def test_outdoor_kelvin_keeps_white(sku, protocol, strings, mask) -> None:
     model = MODELS[sku].resolve(firmware="1.00.10", hardware="3.05.00", protocol=protocol, configured_strings=strings)
     prefix = bytes.fromhex("33 05 15 01 ff ff ff 15 7c ff ee de")
     assert frames(model, ColourTemp(5500)) == [frame(*prefix, *bytes.fromhex(mask))]
-    assert frames(model, SegmentColourTemp((1, 3), 5500)) == [frame(*prefix, 5)]
+    if Capability.SEGMENT_COLOUR_TEMP in model.capabilities:
+        assert frames(model, SegmentColourTemp((1, 3), 5500)) == [frame(*prefix, 5)]
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
@@ -57,3 +59,31 @@ def test_static_reply_reports_blending_independently_of_signed_temperature(sku, 
         state.observe(reply.fields, source=reply.key[0])
         assert state.value("mode") == ("static", temperature)
         assert state.value("gradual") == (gradual if blending else None)
+
+
+def test_only_lamps_with_a_section_white_control_offer_it() -> None:
+    offered = {
+        sku
+        for sku, product in MODELS.items()
+        for first, second in product.identity.protocol_ids
+        if Capability.SEGMENT_COLOUR_TEMP
+        in product.resolve(protocol=f"{first}/{second}", firmware="9.00.00", hardware="1.00.03").capabilities
+    }
+    assert offered == {
+        "H1771",
+        "H1A42",
+        "H1A43",
+        "H6042",
+        "H6046",
+        "H6053",
+        "H6097",
+        "H6099",
+        "H60A6",
+        "H60B0",
+        "H60B2",
+        "H61F5",
+        "H66A0",
+        "H7025",
+        "H7046",
+        "H705A",
+    }

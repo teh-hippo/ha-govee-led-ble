@@ -26,7 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power, brightness=via.scaled(20, 254) if unit.first_board else via.percent, rgb=colour, white=white
     )
-    yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
+    yield spec.sections(15, rgb=colour, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)
     if fw.at_least("1.04.00") or pair == "1/2":
         yield spec.scenes(unit.menu.scenes, via.select_or_upload if levels else via.layered_scenes(versioned=False))

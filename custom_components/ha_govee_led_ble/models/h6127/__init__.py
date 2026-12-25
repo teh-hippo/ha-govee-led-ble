@@ -35,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     if segmented:
-        yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
+        yield spec.sections(15, rgb=colour, brightness=via.relative_level if levels else None)
     if pair == "10/3" or (segmented and unit.listed):
         yield spec.settings(via.early_gradual if early else via.gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):

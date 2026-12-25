@@ -646,7 +646,7 @@ H6127_REFERENCE_DIFFERENCES = (
     ),
     (
         H6127_MASKED,
-        ("color_temp.", "segment.color_temp."),
+        ("color_temp.",),
         "extra",
         "masked colour carries temperature before section brightness becomes available",
     ),
@@ -680,7 +680,6 @@ H6127_REFERENCE_DIFFERENCES = (
             "segment.color.first",
             "segment.color.two_groups",
             "color_temp.",
-            "segment.color_temp.",
         ),
         "extra",
         "the remapped controller reads fifteen sections and supports masked or extended temperature and RGB",
@@ -984,14 +983,14 @@ H6117_REFERENCE_DIFFERENCES = (
             "pact1.1-fw1.06.00-hw1.00.01",
             "pact1.1-fw1.07.00-hw1.00.00",
         ),
-        ("color_temp.", "segment.color_temp."),
+        ("color_temp.",),
         "extra",
         H6117_KELVIN,
     ),
     (("pact2.1-fw1.03.17-hw1.00.01",), ("color_temp.",), "differs", H6117_KELVIN),
     (
         ("pact2.1-fw1.03.18-hw1.00.01", "pact2.1-fw1.04.00-hw1.00.02"),
-        ("color_temp.", "segment.color_temp."),
+        ("color_temp.",),
         "differs",
         H6117_KELVIN,
     ),
@@ -1089,7 +1088,37 @@ H6181_NO_ID = (
 )
 HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.11 with firmware >=2.02.11 adds HDR."
 REPORTED_ZERO = "the reference sends a reported brightness of zero back; Home Assistant still asks for at least one"
+SECTION_WHITE = "The reference offers white on whole lamps only for this product type; master also sent it to sections."
+_SECTION_WHITE_REFUSED = {
+    "H1AB2": ("", ("", "geometry.ic1.", "geometry.ic9.", "geometry.ic21.")),
+    "H605C": ("", ("", "geometry.ic29.", "geometry.ic30.", "geometry.ic60.")),
+    "H8604": ("pact", ("", "geometry.ic1.", "geometry.ic30.", "geometry.ic60.")),
+    **dict.fromkeys(("H617A", "H617C", "H617E", "H617F", "H618A", "H619A"), ("", ("",))),
+}
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
+    *(
+        (sku, label, f"{prefix}segment.color_temp.", "refused", SECTION_WHITE)
+        for sku, (label, prefixes) in _SECTION_WHITE_REFUSED.items()
+        for prefix in prefixes
+    ),
+    *(
+        ("H6117", label, "segment.color_temp.", "refused", SECTION_WHITE)
+        for label in (
+            "pact1.1-fw1.06.00-hw1.00.02",
+            "pact1.1-fw1.06.99",
+            "pact1.1-fw1.07.00-hw1.00.02",
+            "pact2.1-fw1.03.18",
+            "pact2.1-fw1.04.00",
+            "pact2.1-fw1.06.00",
+            "pact2.1-fw1.07.00",
+            "pact2.1-fw2.",
+            "pact2.1-fw3.",
+        )
+    ),
+    *(
+        ("H6127", label, "segment.color_temp.", "refused", SECTION_WHITE)
+        for label in (*H6127_EXTENDED, *H6127_NORMAL_LATER, "pact10.2-", "pact10.3-")
+    ),
     *((sku, "", "=brightness.0", "extra", REPORTED_ZERO) for sku in ("H600A", "H6093")),
     *(
         (sku, f"=pact1.1-fw{firmware}-hw2.01.00", "=brightness.0", "extra", REPORTED_ZERO)
@@ -1167,7 +1196,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
             "segment.color.first",
             "segment.color.half",
             "segment.color.two_groups",
-            "segment.color_temp.",
         )
     ),
     *(
@@ -2276,7 +2304,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H612A", "unidentified", "geometry.ic1.segment.color.first", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.segment.color.half", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
-    ("H612A", "unidentified", "geometry.ic1.segment.color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "music.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "power_on_behaviour.query", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "query.colour_mode", "extra", UNLISTED_PROTOCOL),
@@ -2288,7 +2315,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H612A", "unidentified", "segment.color.first", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "segment.color.half", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
-    ("H612A", "unidentified", "segment.color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H61F5", "", "effect.advanced.template:native-diy:501", "refused", NORMAL_TEMPLATES),
     ("H61F5", "", "geometry.ic21.effect.advanced.template:native-diy:501", "refused", NORMAL_TEMPLATES),
     ("H61F5", "", "geometry.ic80.effect.advanced.template:native-diy:501", "refused", NORMAL_TEMPLATES),

@@ -21,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     colour = via.rgb if levels else via.big_endian_rgb
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(8, rgb=colour, white=white, brightness=via.relative_level if levels else None)
+    yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)
     if unit.firmware.at_least("2.04.07"):
         yield spec.actions(via.set_low_blue_light)

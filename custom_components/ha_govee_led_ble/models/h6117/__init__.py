@@ -30,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.power, brightness=via.scaled(6, 254) if unit.first_board else via.percent, rgb=colour, white=white
     )
     if segmented:
-        yield spec.sections(15, rgb=colour, white=white, brightness=via.relative_level if levels else None)
+        yield spec.sections(15, rgb=colour, brightness=via.relative_level if levels else None)
         yield spec.settings(via.gradual(recover=shared_reader))
     if shared_reader and pair == "3/1":
         yield spec.settings(via.write_only_power_return(confirm=read.ack))
