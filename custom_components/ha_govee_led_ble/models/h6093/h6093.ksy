@@ -136,6 +136,7 @@ types:
             'projector::command_op::volume': volume
             'projector::command_op::brightness': brightness_cmd
             'projector::command_op::multi': multi
+            'projector::command_op::disconnect_speaker': zero_body
   brightness_cmd:
     seq:
       - id: percent

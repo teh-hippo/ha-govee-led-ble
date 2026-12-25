@@ -19,6 +19,7 @@ enums:
     0x30: projection
     0x31: playback
     0x32: volume
+    0x33: disconnect_speaker
     0x04: brightness
     0x05: multi
   upload_kind:
@@ -319,8 +320,16 @@ types:
             'command_op::playback': playback
             'command_op::volume': volume
             'command_op::multi': activation
+            'command_op::disconnect_speaker': empty
       - id: checksum
         type: u1
+  empty:
+    seq:
+      - id: padding
+        type: u1
+        repeat: expr
+        repeat-expr: 17
+        valid: 0
   activation:
     seq:
       - id: subtype

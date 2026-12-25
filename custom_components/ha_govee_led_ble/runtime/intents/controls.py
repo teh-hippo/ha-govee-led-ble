@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 
-from ...models.product import Part, Resolved
+from ...models.product import Operations, Part, Resolved
 from ...models.vocab import (
     DEVICE_SWITCHES,
     DISPLAY_SETTING_READS,
@@ -153,7 +153,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case DisconnectSpeaker():
             if not m.disconnect_speaker:
                 raise ValueError(f"{m.sku} with this identity cannot disconnect a speaker")
-            return [standard_commands.disconnect_speaker()]
+            projecting = Operations.disconnect_projector_speaker in m.actions
+            return [(projector if projecting else standard_commands).disconnect_speaker()]
         case SwapParts():
             return [_swap_parts(m)]
         case Query(Read.COLOUR_MODE, standalone=True) if m.product.connection.power_refresh != "full":
