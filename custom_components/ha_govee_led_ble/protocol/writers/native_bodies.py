@@ -13,7 +13,6 @@ from .effect_bodies import MatrixMarker, Subtype
 
 Layers = load_generated_class("native_layers", "NativeLayers")
 Points = load_generated_class("point_layers", "PointLayers")
-Accumulation = load_generated_class("accumulation", "Accumulation")
 SUBTYPE = Subtype.native_layers
 _LENGTH_SIZE = 2
 _KIND_SIZE = 1
@@ -21,7 +20,6 @@ _DIY_HEAD = 2
 _PAINT_HEAD = 7
 _PALETTE_HEAD = 1
 _CHANNELS = 3
-_ACCUMULATION_HEAD = 5
 _PAINT_SETTINGS = 10  # action, speed, level, priority, duration and four unknown bytes
 
 
@@ -194,26 +192,11 @@ class PaintBody:
     unknown_tail: bytes = b""
 
 
-@dataclass(frozen=True)
-class AccumulationBody:
-    speed: int
-    direction: int
-    return_flag: bool
-    palette: tuple[Rgb, ...]
+type Body = DiyBody | PaintBody | OwnBody
 
 
-type Body = DiyBody | PaintBody | AccumulationBody | OwnBody
-
-
-def decode(data: bytes, *, body_type: type[DiyBody] | type[PaintBody] | type[AccumulationBody]) -> Body:
+def decode(data: bytes, *, body_type: type[DiyBody] | type[PaintBody]) -> Body:
     """Parse one complete native body of the explicitly selected format."""
-    if body_type is AccumulationBody:
-        root = parse(Accumulation, data)
-        if root._io.pos() != len(data) or root.return_flag not in (0, 1):
-            raise ValueError("invalid accumulation body")
-        return AccumulationBody(
-            root.speed, root.direction, bool(root.return_flag), tuple(_rgb(c) for c in root.colours)
-        )
     if body_type is PaintBody:
         root = parse(Points, data)
         if root._io.pos() != len(data):
@@ -335,14 +318,6 @@ def encode(content: Body) -> bytes:
     try:
         if isinstance(content, OwnBody):
             return content.encode()
-        if isinstance(content, AccumulationBody):
-            root = Accumulation()
-            root.speed = content.speed
-            root.direction = content.direction
-            root.return_flag = int(content.return_flag)
-            root.num_colours = len(content.palette)
-            root.colours = [rgb_node(root, colour) for colour in content.palette]
-            return serialize(root, _ACCUMULATION_HEAD + _CHANNELS * len(content.palette))
         return _diy(content) if isinstance(content, DiyBody) else _paint(content)
     except (ConsistencyError, KaitaiStructError, EOFError, ValueError) as error:
         raise ValueError(f"invalid native body: {error}") from error

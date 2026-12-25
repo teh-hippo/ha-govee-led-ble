@@ -1,6 +1,7 @@
 meta:
   id: h1ab2
   title: Govee H1AB2 BLE protocol
+  -builds-messages: true
   endian: le
   imports:
     - ../../protocol/blocks/framing

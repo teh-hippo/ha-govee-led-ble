@@ -5,7 +5,6 @@ from ..vocab import (
     CYAN,
     GREEN,
     MUSIC_PALETTE,
-    NATIVE_BODIES,
     NATIVE_BODY_SUBTYPE,
     ORANGE,
     PALETTE_BLINKING,
@@ -33,6 +32,7 @@ from ..vocab import (
     preset_layer,
     replace,
 )
+from .accumulation import AccumulationBody, read
 
 _STILL = LayeredMovementSpec(0, 0, False, False, 128)
 
@@ -134,11 +134,11 @@ LAYERS = (
     ),
 )
 
-_FAMILIES = {948: NativeFamily(EffectKind.ACCUMULATION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE)}
+_FAMILIES = {948: NativeFamily(EffectKind.ACCUMULATION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, read=read)}
 
 _PRESETS = (
-    NativePreset(0, "Accumulation", 948, NATIVE_BODIES.AccumulationBody(50, 1, False, MUSIC_PALETTE)),
-    NativePreset(1, "Accumulation Return", 948, NATIVE_BODIES.AccumulationBody(50, 1, True, MUSIC_PALETTE)),
+    NativePreset(0, "Accumulation", 948, AccumulationBody(50, 1, False, MUSIC_PALETTE)),
+    NativePreset(1, "Accumulation Return", 948, AccumulationBody(50, 1, True, MUSIC_PALETTE)),
 )
 
 NATIVE = NativeEffects(_FAMILIES, _PRESETS)

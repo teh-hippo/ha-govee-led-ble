@@ -225,13 +225,13 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
   catalogue.palette = null;
   catalogue.layered = null;
   catalogue.custom_kinds = ["accumulation"];
-  catalogue.accumulation = [
-    { id: "template:native:accumulation:0", label: "Accumulation 1" },
-    { id: "template:native:accumulation:1", label: "Accumulation 2" },
+  catalogue.accumulations = [
+    { id: "template:native:0", label: "Accumulation 1" },
+    { id: "template:native:1", label: "Accumulation 2" },
   ];
   const decoded = decodeModelEffectCatalogue(catalogue);
   expect(buildCustomEffectEntries({ catalogue: decoded, libraryItems: [] }, "single-layer").map(item => item.key))
-    .toEqual(["template:native:accumulation:0", "template:native:accumulation:1"]);
+    .toEqual(["template:native:0", "template:native:1"]);
   for (const returning of [false, true]) {
     const raw = { kind: "accumulation", family: 3, speed: 50, direction: 1, return_flag: returning, palette: [[1, 2, 3]] };
     const content = decodeEffectContent(raw);
@@ -247,7 +247,7 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
     model.devices = [target];
     model.selectedDeviceId = target.config_entry_id;
     const controller = editor(model);
-    controller.openEditableDraft("Accumulation", copy, "template:native:accumulation:0", { section: "custom", category: "single-layer" }, false);
+    controller.openEditableDraft("Accumulation", copy, "template:native:0", { section: "custom", category: "single-layer" }, false);
     controller.customContentChanged({ ...copy, speed: 100, direction: 2, palette: [[4, 5, 6]] }, "committed");
     expect(model.content).toMatchObject({ speed: 100, direction: 2, return_flag: returning, palette: [[4, 5, 6]] });
   }

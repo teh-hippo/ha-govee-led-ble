@@ -8,7 +8,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effect_names import supported_categories
@@ -73,15 +72,13 @@ def test_accumulation_template_round_trips_and_uses_its_upload_route(variant, li
             replace(item, count=lights) if item is ACCUMULATION.layout else item for item in ACCUMULATION.declarations
         ),
     )
-    template = catalogue_template(model, f"template:native:accumulation:{variant}")
-    assert projection.catalogue(model)["accumulation"][variant]["id"] == f"template:native:accumulation:{variant}"
-    assert projection.templates(model)[f"template:native:accumulation:{variant}"] == template
+    template = catalogue_template(model, f"template:native:{variant}")
+    assert projection.catalogue(model)["accumulations"][variant]["id"] == f"template:native:{variant}"
+    assert projection.templates(model)[f"template:native:{variant}"] == template
     compiled = compiler.compile_content(model, template)
     assert isinstance(compiled.intent, NativeEffect)
     body = compiled.intent.body
-    encoded = native_bodies.encode(body)
-    assert native_bodies.decode(encoded, body_type=native_bodies.AccumulationBody) == body
-    assert native.content(body, 948, preset_id=variant) == template
+    assert native.content(body, 948) == template
     sent = frames(model, compiled.intent)
     assert sent[-1].hex() == "33050afe000000000000000000000000000000c2"
     if variant == 0:
@@ -95,6 +92,7 @@ def test_accumulation_template_round_trips_and_uses_its_upload_route(variant, li
 @pytest.mark.parametrize(
     ("field", "value"),
     [
+        ("kind", "native_diy"),
         ("speed", 0),
         ("speed", 101),
         ("direction", 0),
@@ -105,30 +103,30 @@ def test_accumulation_template_round_trips_and_uses_its_upload_route(variant, li
     ],
 )
 def test_accumulation_rejects_values_outside_the_editor_contract(field, value) -> None:
-    content = catalogue_template(ACCUMULATION, "template:native:accumulation:0")
+    content = catalogue_template(ACCUMULATION, "template:native:0")
     content[field] = value
     with pytest.raises(EffectError):
         compiler.compile_content(ACCUMULATION, content)
 
 
 def test_accumulation_cannot_use_another_native_family() -> None:
-    content = catalogue_template(ACCUMULATION, "template:native:accumulation:0")
+    content = catalogue_template(ACCUMULATION, "template:native:0")
     with pytest.raises(EffectError):
         compiler.compile_content(NATIVE, content)
 
 
 @pytest.mark.parametrize(("speed", "direction", "count"), [(1, 1, 1), (100, 2, 8)])
 def test_accumulation_editor_boundaries_round_trip(speed, direction, count) -> None:
-    content = catalogue_template(ACCUMULATION, "template:native:accumulation:0")
+    content = catalogue_template(ACCUMULATION, "template:native:0")
     content.update(speed=speed, direction=direction, palette=[RED] * count)
     intent = compiler.compile_content(ACCUMULATION, content).intent
     assert isinstance(intent, NativeEffect)
-    body = intent.body
-    assert native_bodies.decode(native_bodies.encode(body), body_type=native_bodies.AccumulationBody) == body
+    assert native.content(intent.body, content["family"]) == content
+    assert native_bodies.encode(intent.body) == bytes([0x22, speed, direction, 0, count, *RED * count])
 
 
 def test_saved_preset_cannot_use_scene_or_spatial_routes_after_a_model_change() -> None:
-    content = catalogue_template(ACCUMULATION, "template:native:accumulation:0")
+    content = catalogue_template(ACCUMULATION, "template:native:0")
     intent = compiler.compile_content(ACCUMULATION, content).intent
     assert isinstance(intent, NativeEffect)
     with pytest.raises(ValueError, match="no native family"):
@@ -141,7 +139,9 @@ def test_saved_preset_cannot_use_scene_or_spatial_routes_after_a_model_change() 
 
 
 def test_native_effect_rejects_an_unsupported_upload_format() -> None:
-    intent = NativeEffect(native_bodies.AccumulationBody(50, 1, False, ((1, 2, 3),)), 254, 948)
+    content = catalogue_template(ACCUMULATION, "template:native:0")
+    intent = compiler.compile_content(ACCUMULATION, content).intent
+    assert isinstance(intent, NativeEffect)
     family = ACCUMULATION.native_families[intent.family]
     changed = replace(family, transfer=Transfer.EARLY)
     with (
@@ -151,29 +151,13 @@ def test_native_effect_rejects_an_unsupported_upload_format() -> None:
         frames(ACCUMULATION, intent)
 
 
-@pytest.mark.parametrize(
-    "encoded",
-    [
-        bytes.fromhex("2332010001ff0000"),
-        bytes.fromhex("2232010201ff0000"),
-        bytes.fromhex("2232010001ff00"),
-        bytes.fromhex("2232010001ff000000"),
-    ],
-)
-def test_accumulation_generic_decoder_rejects_malformed_bodies(encoded) -> None:
-    with pytest.raises((EOFError, KaitaiStructError, ValueError)):
-        native_bodies.decode(encoded, body_type=native_bodies.AccumulationBody)
-
-
 @pytest.mark.parametrize("preset_id", [1, 2])
 def test_existing_native_template_ids_resolve_through_generic_defaults(preset_id) -> None:
     template_id = f"template:native:{preset_id}"
     assert catalogue_template(NATIVE, template_id) == projection.templates(NATIVE)[template_id]
 
 
-@pytest.mark.parametrize(
-    "template_id", ["template:native:0", "template:native:accumulation:01", "template:native:accumulation:2"]
-)
+@pytest.mark.parametrize("template_id", ["template:native:-1", "template:native:01", "template:native:2"])
 def test_native_template_lookup_refuses_unlisted_ids(template_id) -> None:
     with pytest.raises(KeyError):
         catalogue_template(ACCUMULATION, template_id)
@@ -182,7 +166,7 @@ def test_native_template_lookup_refuses_unlisted_ids(template_id) -> None:
 def test_native_template_lookup_refuses_unavailable_family() -> None:
     model = replace(ACCUMULATION, declarations=())
     with pytest.raises(KeyError):
-        catalogue_template(model, "template:native:accumulation:0")
+        catalogue_template(model, "template:native:0")
 
 
 @pytest.mark.parametrize(("content", "transfer"), [(DIY, 0xA3), (PAINT, 0xA4)])

@@ -50,7 +50,7 @@ export interface DeviceCatalogue {
   painted: PaintedCatalogue | null;
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
-  accumulation?: { id: string; label: string }[];
+  accumulations?: { id: string; label: string }[];
   fades?: { id: string; label: string }[];
   dual_sections?: DualSectionPreset[];
   spatial?: SpatialContent[];

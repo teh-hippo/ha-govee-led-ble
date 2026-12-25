@@ -80,11 +80,9 @@ def layered_template(model: Resolved, preset_id: int) -> dict[str, Any]:
 
 
 def native_template_id(model: Resolved, preset: NativePreset) -> str:
-    family = model.native_families.get(preset.family)
     if preset.template is not None:
         return f"template:{model.sku.lower()}:{preset.template}"
-    kind = "accumulation:" if family is not None and family.body is EffectKind.ACCUMULATION else ""
-    return f"template:native:{kind}{preset.preset_id}"
+    return f"template:native:{preset.preset_id}"
 
 
 def source_templates(model: Resolved) -> dict[str, dict[str, Any]]:

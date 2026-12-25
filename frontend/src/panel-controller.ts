@@ -445,7 +445,7 @@ export class PanelController {
   ): Promise<void> {
     const catalogue = this.model.modelCatalogue;
     if (category === "single-layer" && !catalogue?.painted?.effects.length && !catalogue?.palette?.effects.length) {
-      const preset = catalogue?.accumulation?.[0] ?? catalogue?.dual_sections?.[0] ?? catalogue?.fades?.[0];
+      const preset = catalogue?.accumulations?.[0] ?? catalogue?.dual_sections?.[0] ?? catalogue?.fades?.[0];
       if (preset) {
         await this.requestTransition(async () => {
           await this.openCatalogueTemplate(
