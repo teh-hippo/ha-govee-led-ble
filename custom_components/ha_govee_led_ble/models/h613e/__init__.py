@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Read
+from ..status import Connection, Pacing, Read
 from ..vocab import WHOLE_BASIC_PALETTE
 
 identity = product_identity(
@@ -12,6 +12,7 @@ identity = product_identity(
     required_names=("ihoment_", "Govee_", "Minger_", "GBK_", "GV"),
     listed_only=True,
 )
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

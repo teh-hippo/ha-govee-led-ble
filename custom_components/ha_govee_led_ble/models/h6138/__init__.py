@@ -4,10 +4,11 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Read
+from ..status import Connection, Pacing, Read
 from ..vocab import WHOLE_BASIC_PALETTE
 
 identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), original_below="10/1")
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

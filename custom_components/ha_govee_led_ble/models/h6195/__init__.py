@@ -10,7 +10,7 @@ from ..vocab import WHOLE_BASIC_PALETTE
 identity = product_identity(
     query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, prefer_advertised=True
 )
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.25))
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
