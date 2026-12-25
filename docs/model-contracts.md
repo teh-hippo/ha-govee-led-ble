@@ -87,7 +87,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 ## Video layouts and settings
 
-- **Blank-screen timers:** select `Video.blank_screen_timer_choices` only where the reachable editor offers those
+- **Blank-screen timers:** override `Video.blank_screen_timer_choices` only where the reachable editor offers other
   delays. This limits explicit profile authoring, not observed values or restoration.
 - **Blank-screen detection:** the integration maps 1 to low brightness and other values to same tone, encoded as 2.
 - **White balance calibration:** `Resolved.calibrate_white_balance` exposes a one-shot configuration button.

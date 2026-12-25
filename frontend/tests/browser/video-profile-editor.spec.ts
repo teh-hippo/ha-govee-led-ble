@@ -87,10 +87,8 @@ test("blank-screen policy editing is explicit", async ({ page }) => {
   await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveCount(0);
   await page.getByLabel("Edit blank-screen policy", {exact: true}).check();
   await page.getByLabel("Blank-screen detection", {exact: true}).selectOption("1");
-  await page.getByLabel("Low-brightness seconds", {exact: true}).fill("300");
-  await page.getByLabel("Low-brightness seconds", {exact: true}).blur();
-  await page.getByLabel("Same-tone seconds", {exact: true}).fill("600");
-  await page.getByLabel("Same-tone seconds", {exact: true}).blur();
+  await page.getByLabel("Low-brightness seconds", {exact: true}).selectOption("300");
+  await page.getByLabel("Same-tone seconds", {exact: true}).selectOption("600");
   await page.getByLabel("Blank screen", {exact: true}).check();
   await page.getByLabel("Blank screen", {exact: true}).uncheck();
   await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveValue("1");

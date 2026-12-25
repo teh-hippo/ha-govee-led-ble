@@ -33,7 +33,7 @@ const blank: VideoSettingDescriptor = {
   fields: [{ key: "blank_screen", label: "Blank screen", section: "general", control: { kind: "switch", default: false } }],
   blank_screen_policy: {
     default_detection: 2, default_low_brightness_seconds: 10, default_same_tone_seconds: 120,
-    duration_min: 0, duration_max: 65_535,
+    timer_choices: { low_brightness: [10, 59, 60, 300], same_tone: [120, 600, 1800] },
   },
 };
 const whiteBalance: VideoSettingDescriptor = {

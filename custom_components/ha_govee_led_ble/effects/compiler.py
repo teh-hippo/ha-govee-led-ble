@@ -10,6 +10,7 @@ from ..models.music_routes import bind_music
 from ..models.product import Resolved
 from ..models.vocab import (
     BLUE,
+    HDMI_BLANK_DELAYS,
     HDMI_INPUTS,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
@@ -566,7 +567,7 @@ def _capture_mode(model: Resolved, capture: object) -> VideoSubmode | PictureSty
     return options[capture]
 
 
-def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices | None) -> BlankScreenPolicy | None:
+def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices) -> BlankScreenPolicy | None:
     if not any(content.get(key) is not None for key in _BLANK_POLICY):
         return None
     if content.get("blank_screen") is None:
@@ -577,11 +578,10 @@ def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices |
         integer(content, low, 0, _SECONDS_MAX),
         integer(content, same, 0, _SECONDS_MAX),
     )
-    if choices is not None:
-        if policy.low_brightness_seconds not in choices.low_brightness:
-            raise EffectError(f"{low} is not an offered duration")
-        if policy.same_tone_seconds not in choices.same_tone:
-            raise EffectError(f"{same} is not an offered duration")
+    if policy.low_brightness_seconds not in choices.low_brightness:
+        raise EffectError(f"{low} is not an offered duration")
+    if policy.same_tone_seconds not in choices.same_tone:
+        raise EffectError(f"{same} is not an offered duration")
     return policy
 
 
@@ -615,16 +615,16 @@ def _hdmi_settings(content: Mapping[str, Any], video: Video) -> list[intents.Vid
 
 
 def _video_blank_policy(content: Mapping[str, Any], video: Video) -> BlankScreenPolicy | None:
-    policy = _blank_policy(content, video.blank_screen_timer_choices)
     if not video.hdmi:
-        return policy
-    if policy is not None:
+        return _blank_policy(content, video.blank_screen_timer_choices)
+    if any(content.get(key) is not None for key in _BLANK_POLICY):
         raise EffectError("HDMI blank screen takes a single delay")
     if content.get("blank_screen_duration_seconds") is None:
         return None
     if content.get("blank_screen") is None:
         raise EffectError("a blank-screen delay needs blank_screen")
-    return BlankScreenPolicy(1, integer(content, "blank_screen_duration_seconds", 1, _SECONDS_MAX), 0)
+    seconds = integer(content, "blank_screen_duration_seconds", HDMI_BLANK_DELAYS.start, HDMI_BLANK_DELAYS[-1])
+    return BlankScreenPolicy(1, seconds, 0)
 
 
 def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:

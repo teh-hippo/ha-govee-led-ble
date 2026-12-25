@@ -98,7 +98,7 @@ def bind_video(model: Resolved) -> vocab.Video | None:
     contract = None
     defaults = VideoSettings()
     balance: tuple[WhiteBalanceGains, ...] | vocab.WhiteBalanceScale = ()
-    timers = None
+    timers = BlankScreenTimerChoices()
     match route:
         case "camera":
             from .h6199.video import VIDEO  # noqa: PLC0415 - the package imports product during initialisation
@@ -110,7 +110,6 @@ def bind_video(model: Resolved) -> vocab.Video | None:
             balance = _CAPTURE_GAINS
         case "clamped_capture" | "normalised_capture":
             balance = vocab.WhiteBalanceScale.DIRECT_POSITION
-            timers = BlankScreenTimerChoices()
         case "four_style":
             timers = BlankScreenTimerChoices(low_brightness=(*range(10, 60), *range(60, 301, 60)))
         case "hdmi":

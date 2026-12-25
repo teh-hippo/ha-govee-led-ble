@@ -139,8 +139,7 @@ test("unchecking blank screen removes its policy overrides", () => {
       default_detection: 2,
       default_low_brightness_seconds: 10,
       default_same_tone_seconds: 120,
-      duration_min: 0,
-      duration_max: 65_535,
+      timer_choices: { low_brightness: [10, 60], same_tone: [120, 600] },
     },
   };
   const content: VideoProfileContent = {

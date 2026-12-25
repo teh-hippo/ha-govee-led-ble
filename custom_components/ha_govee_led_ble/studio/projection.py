@@ -11,6 +11,7 @@ from ..models.music import MUSIC_PALETTE_MAX, MusicParameterSpec
 from ..models.product import Resolved
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
+    HDMI_BLANK_DELAYS,
     HDMI_INPUTS,
     HDR_POSITIONS,
     NATIVE_BODIES,
@@ -26,7 +27,6 @@ from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
 _DEFAULT_PERCENT = 100
-_BLANK_DURATION_MAX = 0xFFFF
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
     VideoSetting.SOUND_EFFECTS,
@@ -491,8 +491,8 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
                     "when_true": "blank_screen",
                     "control": {
                         "kind": "number",
-                        "min": 1,
-                        "max": _BLANK_DURATION_MAX,
+                        "min": HDMI_BLANK_DELAYS.start,
+                        "max": HDMI_BLANK_DELAYS[-1],
                         "default": policy.low_brightness_seconds,
                     },
                 },
@@ -504,13 +504,7 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
                 "default_detection": policy.detection,
                 "default_low_brightness_seconds": policy.low_brightness_seconds,
                 "default_same_tone_seconds": policy.same_tone_seconds,
-                "duration_min": 0,
-                "duration_max": _BLANK_DURATION_MAX,
-                **(
-                    {"timer_choices": video.blank_screen_timer_choices._asdict()}
-                    if video.blank_screen_timer_choices is not None
-                    else {}
-                ),
+                "timer_choices": video.blank_screen_timer_choices._asdict(),
             },
         )
     if setting is VideoSetting.SATURATION:
