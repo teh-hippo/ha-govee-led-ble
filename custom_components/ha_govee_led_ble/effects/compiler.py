@@ -24,6 +24,7 @@ from ..models.vocab import (
     PictureStyle,
     Read,
     Recipe,
+    SectionPalette,
     Start,
     Video,
     VideoSetting,
@@ -33,7 +34,6 @@ from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
 from ..protocol.writers import effect_bodies, native_bodies
 from ..protocol.writers.effect_bodies import QuantitySelection
-from ..protocol.writers.section_palette import Section
 from ..runtime import intents
 from . import grouped, native, scenes
 from .content import (
@@ -294,7 +294,9 @@ def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -
     )
 
 
-def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]) -> Section:
+def _section(
+    data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]
+) -> SectionPalette:
     code = integer(data, "family", 0, 255)
     family = next((item for item in families if item.code == code), None)
     variant = integer(data, "variant", 0, 255)
@@ -310,7 +312,7 @@ def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defau
     low, high = family.secondary_bounds or (0, 0)
     if not isinstance(secondary, list) or not low <= len(secondary) <= high:
         raise EffectError("invalid secondary palette size")
-    return Section(
+    return SectionPalette(
         family.code,
         variant,
         speed,
@@ -339,13 +341,14 @@ def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int)
     maximum = 4 if combined else 1
     if not isinstance(raw, Sequence) or not 1 <= len(raw) <= maximum:
         raise EffectError(f"Multi must contain 1 to {maximum} effects")
-    if palette.section_families:
+    if palette.section_body is not None:
         if len(raw) > _SECTION_LIMIT or not all(isinstance(pair, Mapping) for pair in raw):
             raise EffectError("a section palette takes at most two effects")
         options = palette.section_families if combined else palette.families
         sections = tuple(_section(pair, options, content) for pair in raw)
         keys = tuple((section.family, section.variant) for section in sections)
-        return intents.PaletteDiy(keys, speed, sections[0].palette, combined, code, sections=sections)
+        body = palette.section_body(sections, combined)
+        return intents.PaletteDiy(keys, speed, sections[0].palette, combined, code, own_body=body)
     families = {family.code: family for family in palette.families}
     pairs = []
     for pair in raw:

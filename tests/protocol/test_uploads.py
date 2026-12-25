@@ -15,7 +15,6 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from custom_components.ha_govee_led_ble.protocol.writers import section_palette
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     early_palette_diy,
     graffiti_scene,
@@ -38,14 +37,6 @@ HVIDEO = EARLY_RECEIVER.resolve()
 SCHEMA = HRGBIC.schema
 PIANO_KEYS = 0x34
 UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
-
-
-def test_section_upload_refuses_missing_secondary_and_excess_sections() -> None:
-    section = section_palette.Section(110, 1, 50, ((255, 0, 0),))
-    with pytest.raises(ValueError, match="secondary palette"):
-        section_palette.upload((section,), paired=True)
-    with pytest.raises(ValueError, match="number of section"):
-        section_palette.upload((section, section), paired=False)
 
 
 @pytest.mark.parametrize(

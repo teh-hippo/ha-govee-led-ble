@@ -1,10 +1,11 @@
 """Shared model data for paint and palette authoring."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar, Literal
 
+from ..protocol.writers import effect_bodies
 from .music import MUSIC_PALETTE, Rgb
 
 _FAMILY_CODE_MAX = 0xFF
@@ -142,6 +143,17 @@ STRIP_NON_MUSIC_FAMILIES = (
 
 
 @dataclass(frozen=True)
+class SectionPalette:
+    """One section's own palette effect."""
+
+    family: int
+    variant: int
+    speed: int
+    palette: tuple[Rgb, ...]
+    secondary: tuple[Rgb, ...] = ()
+
+
+@dataclass(frozen=True)
 class PaletteSpec:
     families: tuple[PaletteFamily, ...]
     basic_speed_min: int = 1
@@ -149,6 +161,9 @@ class PaletteSpec:
     default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
     multi_families: frozenset[int] | None = None
     section_families: tuple[PaletteFamily, ...] = ()
+    # The lamp's own upload for one whole-lamp effect, or for an effect on each section.
+    section_body: Callable[[tuple[SectionPalette, ...], bool], bytes] | None = None
+    own_subtype: int = effect_bodies.Subtype.native_layers
 
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:

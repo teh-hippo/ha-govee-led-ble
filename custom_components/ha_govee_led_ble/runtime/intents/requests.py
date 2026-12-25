@@ -23,7 +23,6 @@ from ...protocol.frame import guard
 from ...protocol.writers import (
     effect_bodies,
     native_bodies,
-    section_palette,
     video_settings,
 )
 from ..status import FieldKey
@@ -364,8 +363,7 @@ class PaletteDiy:
     code: int
     layout: Literal["standard", "strike"] = "standard"
     tail: tuple[int, ...] = ()
-    sections: tuple[section_palette.Section, ...] = ()
-    own_body: bytes | None = None  # built by the lamp's own palette family
+    own_body: bytes | None = None  # built by the lamp's own palette
 
 
 @dataclass(frozen=True)
