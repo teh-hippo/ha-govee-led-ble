@@ -121,6 +121,9 @@ Authored effects start at DIY code 254 only after upload acknowledgement.
 H6097 and H6099 now restore the last reported picture settings when returning to Video, including after a reconnect
 with the same identity.  Reloading the integration clears those settings.
 
+On H6097 and H6099, choosing **Game** or **Movie** for DreamView now selects that option rather than the other one.
+Swap the choice in any automation that worked around it.
+
 H66A0 now has the **Strip direction** select, with the same four installation diagrams as H6099.
 
 On H605C, H6097, H6099, H6199 and H66A0, recovery checks **Camera status** only in video mode.

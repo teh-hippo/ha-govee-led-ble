@@ -378,7 +378,8 @@ def _dreamview(m: Resolved, intent: Intent) -> bytes:
             _percent(percent, "saturation")
             return (dreamview_module.saturation if module else dreamview.saturation)(percent)
         case DreamviewSample(area, content):
-            return (dreamview_module.sample if module else dreamview.sample)(area, content)
+            values = dreamview.sample_values(area, content, movie_first=m.dreamview.movie_first)
+            return (dreamview_module.sample if module else dreamview.sample)(values)
         case DreamviewSound(enabled, softness):
             _percent(softness, "softness")
             return (dreamview_module.sound if module else dreamview.sound)(enabled, softness)

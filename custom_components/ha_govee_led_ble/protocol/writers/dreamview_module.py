@@ -58,10 +58,8 @@ def saturation(percent: int) -> bytes:
     return _command("saturation", Dreamview.Flag, value=percent)
 
 
-def sample(area: str, content: str) -> bytes:
-    return _command(
-        "sample", Dreamview.Sample, area=Dreamview.SampleArea[area], content=Dreamview.SampleContent[content]
-    )
+def sample(values: dict[str, Any]) -> bytes:
+    return _command("sample", Dreamview.Sample, **values)
 
 
 def sound(enabled: bool, softness: int) -> bytes:

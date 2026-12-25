@@ -505,7 +505,7 @@ types:
         enum: dreamview::sample_area
       - id: content
         type: u1
-        enum: dreamview::sample_content
+        enum: dreamview::sample_content_movie_first
       - id: unknown_tail
         size-eos: true
   sound:
@@ -1330,7 +1330,7 @@ types:
         enum: dreamview::sample_area
       - id: content
         type: u1
-        enum: dreamview::sample_content
+        enum: dreamview::sample_content_movie_first
       - id: unknown_tail
         size-eos: true
   sound_reply:

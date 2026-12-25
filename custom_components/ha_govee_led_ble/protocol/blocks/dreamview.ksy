@@ -47,6 +47,9 @@ enums:
   sample_content:
     0: game
     1: movie
+  sample_content_movie_first:
+    0: movie
+    1: game
 types:
   flag:
     doc: DreamView off (0) or on (1); also saturation as a percentage.

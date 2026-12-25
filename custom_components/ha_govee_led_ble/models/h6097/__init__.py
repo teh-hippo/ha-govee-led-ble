@@ -38,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         blank_screen=via.blank_screen(10, 120),
         border=via.black_border,
     )
-    yield spec.sync(via.module, max_members=7, same_brightness=True)
+    yield spec.sync(via.module, max_members=7, same_brightness=True, movie_first=True)
     yield spec.design(
         unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start
     )
