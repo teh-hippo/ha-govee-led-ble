@@ -1286,7 +1286,7 @@ class Resolved:
             and self.dreamview.enabled
             and (
                 not self.dreamview.music_group
-                or read in {Read.DREAMVIEW, Read.DREAMVIEW_BRIGHTNESS, Read.DREAMVIEW_SAME_BRIGHTNESS}
+                or read not in {Read.DREAMVIEW_SATURATION, Read.DREAMVIEW_SAMPLE, Read.DREAMVIEW_SOUND}
             )
             and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview.same_brightness)
         )

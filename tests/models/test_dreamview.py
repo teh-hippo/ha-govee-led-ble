@@ -5,7 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import DreamView, Read
 from custom_components.ha_govee_led_ble.runtime import intents
-from tests.fake_lamp import lamp_for
+from tests.fake_lamp import Domain, lamp_for
 
 VIDEO_LAMPS = [
     sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and not group.music_group
@@ -48,6 +48,10 @@ async def test_the_last_member_can_be_dimmed_and_disconnected(lamp, setup_entry)
     device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
     assert await device.submit(intents.DreamviewMemberBrightness(10, 40))
     assert await device.submit(intents.DreamviewMemberConnection(9, False))
+    lamp.dreamview[Domain.dreamview_members] = bytes([1, 0] * 5)
+    assert await device.submit(intents.Query(Read.DREAMVIEW_MEMBERS))
+    assert device.state.reported(Read.DREAMVIEW_MEMBERS.value) == (1, 0) * 5
+    assert Read.DREAMVIEW_MEMBERS in lamp.speaks.model.setting_reads
     for refused in (intents.DreamviewMemberBrightness(11, 40), intents.DreamviewMemberConnection(10, True)):
         with pytest.raises(ValueError, match="member"):
             await device.submit(refused)
