@@ -365,9 +365,8 @@ class PaletteDiy:
     layout: Literal["standard", "strike", "bulb"] = "standard"
     tail: tuple[int, ...] = ()
     sections: tuple[section_palette.Section, ...] = ()
-    bulb: effect_bodies.BulbSettings | effect_bodies.ChromaticSettings = field(
-        default_factory=effect_bodies.BulbSettings
-    )
+    bulb: effect_bodies.BulbSettings = field(default_factory=effect_bodies.BulbSettings)
+    own_body: bytes | None = None  # built by the lamp's own palette family
 
 
 @dataclass(frozen=True)

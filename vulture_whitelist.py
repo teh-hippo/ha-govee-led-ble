@@ -126,3 +126,4 @@ _.zero  # h8604.ksy sends it between the music style and the fixed-colour flag
 overwrite_confirmed  # existing automations still pass it to apply_custom_effect
 
 _.__call__  # model folders call the shared menus and operations with their options
+_.line_width

@@ -1,7 +1,9 @@
 """Shared model data for paint and palette authoring."""
 
+from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from typing import Any, ClassVar, Literal
 
 from .music import MUSIC_PALETTE, Rgb
 
@@ -70,18 +72,19 @@ class PaletteFamily:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ChromaticFamily(PaletteFamily):
-    """The editor distinguishes presets which share a wire effect but have different controls."""
+class OwnPaletteFamily(PaletteFamily, ABC):
+    """A palette effect whose settings and body are the lamp's own."""
 
-    effect: int
-    style: int = 0
-    speed_min: int = 0
-    speed_default: int = 50
-    grouped: bool = False
-    switch: str | None = None
-    enabled: bool = False
-    width: int = 2
-    adjustable_width: bool = False
+    grouped: bool = False  # can be used in bulb groups
+    controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
+
+    @abstractmethod
+    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+        """The upload body for saved content, refusing settings the effect does not have."""
+
+    @abstractmethod
+    def studio(self) -> dict[str, Any]:
+        """The controls and defaults Studio shows."""
 
 
 class _GatedPaletteFamily(PaletteFamily):

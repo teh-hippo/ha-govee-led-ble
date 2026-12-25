@@ -67,7 +67,7 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
         selector = (m.commands.writers.music_selector if own else counted_palette_music.selector)(mode, value, settings)
         if intent.sensitivity_only:
             return [selector]
-        writer = counted_palette_music.music_body
+        writer = m.music.write_body
     else:
         if intent.sensitivity_only:
             if m.music.can_update_sensitivity(intent.mode):

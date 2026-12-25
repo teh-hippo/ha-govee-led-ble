@@ -1,5 +1,10 @@
 """The bulb string's music modes."""
 
+from collections.abc import Mapping, Sequence
+
+from ...protocol import load_generated_class
+from ...protocol.converters import Rgb
+from ...protocol.writers.counted_palette_music import music_body
 from ..vocab import (
     BLUE,
     GREEN,
@@ -7,13 +12,13 @@ from ..vocab import (
     NO_COLOUR,
     RED,
     BulbMusic,
-    ChromaticMusic,
     Music,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
 )
 
+ChromaticMusic = load_generated_class("chromatic_music", "ChromaticMusic")
 _PRIMARY = (RED, GREEN, BLUE)
 
 _VERTICAL = MusicParameterSpec.choice(ChromaticMusic.Direction.down)
@@ -38,7 +43,15 @@ def _switched(slug: str, setting: str) -> MusicMode:
     )
 
 
+def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> list[bytes]:
+    """Rhythm's switch travels before the palette."""
+    if code != ChromaticMusic.ModeCode.rhythm:
+        return music_body(code, palette, settings)
+    return music_body(code, palette, {}, leading=settings)
+
+
 MUSIC = Music(
+    write_body=_write_body,
     body_format="counted_palette",
     modes=(
         MusicMode("cover", ChromaticMusic.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),

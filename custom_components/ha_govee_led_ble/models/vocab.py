@@ -25,9 +25,8 @@ from ..protocol.writers import (
     video_settings,
 )
 from ..protocol.writers import light_count as _light_count
-from ..protocol.writers.counted_palette_music import BulbMusic, ChromaticMusic, CountedPaletteMusic
+from ..protocol.writers.counted_palette_music import BulbMusic, CountedPaletteMusic
 from ..protocol.writers.effect_bodies import (
-    ChromaticPalette,
     QuantitySelection,
     RandomSelection,
     Subtype,
@@ -48,7 +47,7 @@ from .authoring import (
     STRIP_NON_MUSIC_FAMILIES,
     WHOLE_BASIC_PALETTE,
     WHOLE_LIGHT_PALETTE,
-    ChromaticFamily,
+    OwnPaletteFamily,
     PaintSpec,
     PaintStyle,
     PaletteFamily,
@@ -741,9 +740,6 @@ __all__ = [
     "BlankScreenTimerChoices",
     "BulbMusic",
     "Capability",
-    "ChromaticFamily",
-    "ChromaticMusic",
-    "ChromaticPalette",
     "Clock",
     "ConnectRead",
     "Control",
@@ -772,6 +768,7 @@ __all__ = [
     "NativeFamily",
     "NativePreset",
     "NumberSpec",
+    "OwnPaletteFamily",
     "Pacing",
     "PaintSpec",
     "PaintStyle",

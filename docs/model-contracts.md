@@ -253,7 +253,8 @@ Its `fixed_code` overrides the shared palette destination.  These families canno
 H7025 checks the fourth byte of A3/58 and A3/41 acknowledgements for success, skipping the prefix before it.
 `PaletteSubstyle.palette_min` can increase the family minimum for a specific variation.
 `PaletteFamily.secondary_default` supplies a single initial background colour for new palettes.
-`ChromaticFamily` separates a saved editor ID from the wire effect and style.
+An `OwnPaletteFamily` in the lamp's folder checks its own settings, builds its body and tells Studio its controls.
+Its saved editor ID can differ from the wire effect and style.
 The same effect can have different palette limits, fixed settings and group eligibility in different presets.
 Use the resolved family's settings for both standalone and grouped uploads, not another string's matching numeric effect.
 

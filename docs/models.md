@@ -128,6 +128,8 @@ Keep it in the lamp's folder and declare it.  Shared code runs it without knowin
 | Way of reporting or confirming its part switches | `PartStatus(...)` |
 | Scene upload | A `SceneRoute` with `native_upload` |
 | Effect editor | `unit.menu.<editor>(editor=Editor(...))` |
+| Palette effect with its own settings or body | An `OwnPaletteFamily` |
+| Music upload | `Music(write_body=...)` |
 | Effect format, also used by its scenes | An `OwnBody` and its family's `read` |
 
 An editor also sends Studio its choices, ranges and labels.  Studio draws what it receives.
