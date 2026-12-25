@@ -597,6 +597,9 @@
       "energy_saving": {
         "name": "Energy saving"
       },
+      "indicator_light": {
+        "name": "Indicator light"
+      },
       "touch_wake": {
         "name": "Wake on touch"
       },
