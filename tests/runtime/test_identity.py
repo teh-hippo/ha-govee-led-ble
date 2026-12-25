@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.identity import AdvertisedProtocols, IdentityPolicy, product_identity
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
@@ -32,6 +32,11 @@ def _describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         yield spec.layout(lights=12 if unit.advertised else 8)
     else:
         yield spec.layout(lights=4)
+
+
+class _AdvertisedFirst(IdentityPolicy):
+    def needs_protocol_query(self, observed: AdvertisedProtocols | None) -> bool:
+        return not (observed and observed.ids)
 
 
 def _identity(**options) -> Identity:
@@ -85,7 +90,7 @@ def test_listed_controllers_survive_an_incomplete_scan(sku: str) -> None:
         name = f"{(prefixes or ('ihoment_',))[0]}{sku}_ABCD"
         identity = Identity(model)
         identity.advertisement(_advertising(pair), name)
-        if policy.queries_protocol and not policy.prefer_advertised_protocol_id:
+        if identity.needs_protocol_query:
             assert identity.protocol_id is None and identity.missing
             identity.update({"protocol_id": str(pair)})
         assert identity.protocol_id == pair
@@ -95,7 +100,7 @@ def test_listed_controllers_survive_an_incomplete_scan(sku: str) -> None:
 
 
 def test_same_id_from_advertisement_supersedes_query_and_invalidates_resolution() -> None:
-    identity = _identity(query="protocol_id", listed_only=True, prefer_advertised=True)
+    identity = _identity(query="protocol_id", listed_only=True, policy=_AdvertisedFirst)
     identity.advertisement(OLDER_LAMP)
     assert identity.missing == ["protocol ID"]
     identity.update({"protocol_id": "10/1"})
@@ -111,7 +116,7 @@ def test_same_id_from_advertisement_supersedes_query_and_invalidates_resolution(
 
 @pytest.mark.parametrize("ids", [(UNLISTED,), (LISTED, UNLISTED)])
 def test_invalid_advertisement_cannot_be_masked_by_a_fallback_reply(ids) -> None:
-    identity = _identity(query="protocol_id", listed_only=True, prefer_advertised=True)
+    identity = _identity(query="protocol_id", listed_only=True, policy=_AdvertisedFirst)
     identity.update({"protocol_id": "10/1"})
     identity.advertisement(_advertising(*ids))
     with pytest.raises(ProtocolConflictError):

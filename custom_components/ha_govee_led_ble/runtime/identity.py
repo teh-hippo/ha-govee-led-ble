@@ -3,7 +3,13 @@
 from collections.abc import Mapping
 
 from ..models.geometry import Geometry, SceneGroupLayout
-from ..models.identity import AdvertisedProtocols, IdentityValue, ProtocolConflictError, ProtocolSelection
+from ..models.identity import (
+    AdvertisedProtocols,
+    ConfiguredIdentity,
+    IdentityValue,
+    ProtocolConflictError,
+    ProtocolSelection,
+)
 from ..models.product import Product, Resolved
 from ..models.status import Read
 from ..models.versions import parse
@@ -18,9 +24,7 @@ class Identity:
     def __init__(self, model: Product) -> None:
         self.model = model
         self._firmware: str | None = None
-        self._configured_firmware: str | None = None
-        self._configured_hardware: str | None = None
-        self._configured_protocol: ProtocolId | None = None
+        self._configured = ConfiguredIdentity()
         self._hardware: str | None = None
         self.wifi_firmware: str | None = None
         self.wifi_hardware: str | None = None
@@ -33,20 +37,11 @@ class Identity:
         self._resolved: tuple[tuple[object, ...], Resolved] | None = None
 
     def configure(self, data: Mapping[str, object]) -> None:
-        if not (keys := self.model.identity.configured_identity_keys):
-            return
-        firmware, hardware, protocol = (data.get(key) for key in keys)
-        if isinstance(firmware, str) and parse(firmware):
-            self._configured_firmware = firmware
-        if isinstance(hardware, str) and parse(hardware):
-            self._configured_hardware = hardware
-        for pair in self.model.identity.protocol_ids:
-            if protocol == str(pair):
-                self._configured_protocol = pair
+        self._configured = self.model.identity.configured(data)
 
     @property
     def firmware(self) -> str | None:
-        return self._firmware if self._firmware is not None else self._configured_firmware
+        return self._firmware if self._firmware is not None else self._configured.firmware
 
     @firmware.setter
     def firmware(self, value: str | None) -> None:
@@ -54,7 +49,7 @@ class Identity:
 
     @property
     def hardware(self) -> str | None:
-        hardware = self._hardware if self._hardware is not None else self._configured_hardware
+        hardware = self._hardware if self._hardware is not None else self._configured.hardware
         return self.model.identity.hardware(self.firmware, hardware)
 
     @hardware.setter
@@ -93,7 +88,7 @@ class Identity:
     def observe_advertisement(self, found: frozenset[ProtocolId] | frozenset[tuple[int, int]], name: str = "") -> None:
         ids = frozenset(ProtocolId(*pid) for pid in found)
         observation = self.model.identity.observe(
-            self.model.sku, name, ids, known=self.advertised or self._configured_protocol is not None
+            self.model.sku, name, ids, known=self.advertised or self._configured.protocol_id is not None
         )
         if observation is not None:
             self._observation = observation
@@ -118,7 +113,7 @@ class Identity:
     def protocol_known(self) -> bool:
         if self.needs_protocol_query:
             return self.queried_protocol_id is not None
-        return self.advertised or self._configured_protocol is not None
+        return self.advertised or self._configured.protocol_id is not None
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes], name: str = "") -> None:
         """Incomplete advertisements
@@ -127,7 +122,7 @@ class Identity:
 
     @property
     def selection(self) -> ProtocolSelection:
-        return self.model.identity.protocol(self._observation, self.queried_protocol_id, self._configured_protocol)
+        return self.model.identity.protocol(self._observation, self.queried_protocol_id, self._configured.protocol_id)
 
     @property
     def protocol_id(self) -> ProtocolId | None:

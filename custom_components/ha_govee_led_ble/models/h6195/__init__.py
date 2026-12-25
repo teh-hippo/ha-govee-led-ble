@@ -6,10 +6,9 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import WHOLE_BASIC_PALETTE
+from .identity import Policy
 
-identity = product_identity(
-    query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, prefer_advertised=True
-)
+identity = product_identity(query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, policy=Policy)
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 

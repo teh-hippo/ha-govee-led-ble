@@ -6,13 +6,13 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import EARLY_STRIP_FOUR_COLOURS, EARLY_STRIP_PALETTE
+from .identity import Policy
 from .music import retained_selector
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2"),
-    configured_fallback=("h6102_app_firmware", "h6102_app_hardware", "h6102_pact"),
-    synthetic_hardware_before="1.01.20",
     protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_"),
+    policy=Policy,
 )
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
 

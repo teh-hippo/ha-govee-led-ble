@@ -736,13 +736,11 @@ class Commands:
                     continue
                 queries = self._queries(self.identity.current, step.read)
                 if step.reply_interval is None:
-                    fallback = (
-                        self.model.identity.configured_identity_keys
-                        and step.read in (Read.FIRMWARE, Read.HARDWARE)
-                        and getattr(self.identity, step.read.value) is not None
+                    known = step.read in (Read.FIRMWARE, Read.HARDWARE) and self.model.identity.accepts_known_version(
+                        getattr(self.identity, step.read.value)
                     )
                     optional = step.read is Read.FIRMWARE and self.identity.firmware_optional
-                    await self.read(queries, once=optional or bool(fallback))
+                    await self.read(queries, once=optional or known)
                     if interval := self.identity.model.pacing.identity_interval:
                         await asyncio.sleep(interval)
                 else:
@@ -751,7 +749,7 @@ class Commands:
                         await self._exchange.wait_for_identity_reply(query.read, frame, step.reply_interval)
             # Some controllers miss the first request but respond once the hardware read has completed.
             if (
-                self.model.identity.retry_unknown_optional_firmware
+                self.model.identity.retries_unknown_firmware
                 and self.identity.firmware_optional
                 and self.identity.firmware is None
             ):

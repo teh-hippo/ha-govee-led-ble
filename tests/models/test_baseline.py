@@ -381,12 +381,12 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
             inputs["protocol_id"] = _named_protocol_id(sku, inputs["protocol_id"])
         controller = None  # master qualified "versions" from the pact, versions and marker the rules already take
     configured = context.get("configured")
-    if (keys := MODELS[sku].identity.configured_identity_keys) is not None:
+    if sku == "H6102":
         identity = Identity(MODELS[sku])
         identity.configure(
             {
                 key: context[name]
-                for key, name in zip(keys[:2], ("firmware", "hardware"), strict=True)
+                for key, name in (("h6102_app_firmware", "firmware"), ("h6102_app_hardware", "hardware"))
                 if name in (configured or ())
             }
         )

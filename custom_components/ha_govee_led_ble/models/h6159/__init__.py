@@ -6,13 +6,13 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import WHOLE_BASIC_PALETTE
+from .identity import Policy
 
 identity = product_identity(
     protocols=("2/1",),
     named=("GBK_",),
     original_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
-    unlisted_is_original=True,
-    retry_unknown_firmware=True,
+    policy=Policy,
 )
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
