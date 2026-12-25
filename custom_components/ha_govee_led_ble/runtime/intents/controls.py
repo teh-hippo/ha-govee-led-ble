@@ -186,8 +186,8 @@ def combined_query(m: Resolved, read: Read) -> bool:
 def _query(m: Resolved, read: Read, group: int) -> bytes:
     if read not in m.reads:
         raise ValueError(f"{m.sku} cannot read {read}")
-    if read is Read.LAMP_PRESETS and m.device_presets:
-        return m.device_presets.inventory()
+    if read is Read.LAMP_PRESETS and m.device_presets and (query := m.device_presets.request(())):
+        return query
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
     if Read.TOUCH_KEY in m.status.bulk_connect and read in {Read.TOUCH_KEY, Read.BULK_STATUS}:

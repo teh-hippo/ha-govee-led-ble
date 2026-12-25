@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
 from .catalogue import Scene
@@ -26,8 +27,8 @@ class LampPreset:
 @dataclass(frozen=True, slots=True)
 class DevicePresets:
     limit: int
-    inventory: Callable[[], bytes]
-    decode: Callable[[str, bytes], tuple[LampPreset, ...]]  # from the lamp's own schema
+    request: Callable[[tuple[Any, ...]], bytes | None]  # the next query after these replies; None once complete
+    decode: Callable[[str, tuple[Any, ...]], tuple[LampPreset, ...]]  # from the lamp's own schema
     add: Callable[[PresetValue], tuple[LampPreset, list[bytes]]]
     reorder: Callable[[tuple[LampPreset, ...]], list[bytes]]
     delete: Callable[[LampPreset, int], list[bytes]]

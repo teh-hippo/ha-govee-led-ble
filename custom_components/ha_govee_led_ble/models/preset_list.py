@@ -1,10 +1,11 @@
 """One ordered list of colours, scenes and section colours, kept by the lamp for its own button."""
 
+from collections.abc import Iterable
 from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.frame import child, parse, rgb_node, schema_root, serialize, serialize_frame
-from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, fragment_byte_indexed
+from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, QUERY_PREFIX, fragment_byte_indexed
 from ..protocol.writers.effect_bodies import Subtype, layered_payload
 from .catalogue import Scene, SceneType
 from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours
@@ -13,9 +14,11 @@ _WIRE = schema_root("lamp_presets")
 _COLOUR_BYTES = 4
 _SCENE_BYTES = 2
 _SEGMENTS = 2
+_PAGE_SIZE = 3
+_COUNT, _PAGE = 0, 1
 
 
-def inventory() -> bytes:
+def _inventory() -> bytes:
     root = _WIRE()
     root.header = BULK_PREFIX
     root.body = child(_WIRE.PresetQuery, root)
@@ -45,9 +48,37 @@ def describe(kind: int, value: Any) -> dict[str, object]:
             raise ValueError("Unsupported lamp preset")
 
 
-def decode(schema: str, data: bytes) -> tuple[LampPreset, ...]:
-    records = parse(schema_root(schema).PresetInventory, data).records
+def _presets(records: Iterable[Any]) -> tuple[LampPreset, ...]:
     return tuple(LampPreset(describe(record.kind, record.value), record.kind, record._raw_value) for record in records)
+
+
+def _whole_list(replies: tuple[Any, ...]) -> bytes | None:
+    return None if replies else _inventory()
+
+
+def _decode(schema: str, replies: tuple[Any, ...]) -> tuple[LampPreset, ...]:
+    (data,) = replies
+    return _presets(parse(schema_root(schema).PresetInventory, data).records)
+
+
+def _page_query(group: int, page: int = 0) -> bytes:
+    root = _WIRE()
+    root.header = QUERY_PREFIX
+    root.body = child(_WIRE.PageQuery, root)
+    root.body.group, root.body.page, root.body.padding = group, page, bytes(BODY_SIZE - 2)
+    return serialize_frame(root)
+
+
+def _next_page(replies: tuple[Any, ...]) -> bytes | None:
+    if not replies:
+        return _page_query(_COUNT)
+    received = (len(replies) - 1) * _PAGE_SIZE
+    return _page_query(_PAGE, len(replies)) if received < replies[0].count else None
+
+
+def _decode_pages(_schema: str, replies: tuple[Any, ...]) -> tuple[LampPreset, ...]:
+    count, *pages = replies
+    return _presets([record for page in pages for record in page.records][: count.count])
 
 
 def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: Scene | None = None) -> list[bytes]:
@@ -143,5 +174,17 @@ def delete(record: LampPreset, position: int) -> list[bytes]:
     return [serialize_frame(root)]
 
 
+def _add_whole(value: PresetValue) -> tuple[LampPreset, list[bytes]]:
+    if isinstance(value, SegmentColours):
+        raise ValueError("The lamp keeps no section colours")
+    return add(value)
+
+
 def preset_list(*, limit: int) -> DevicePresets:
-    return DevicePresets(limit, inventory, decode, add, reorder, delete)
+    """Read in one combined reply; it can also hold section colours."""
+    return DevicePresets(limit, _whole_list, _decode, add, reorder, delete)
+
+
+def paged_presets(*, limit: int) -> DevicePresets:
+    """Read as a count and then pages of colours and scenes."""
+    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, reorder, delete)

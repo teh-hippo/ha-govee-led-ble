@@ -1741,7 +1741,7 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
 
 def _query(read: Read) -> bytes:
     if read is Read.LAMP_PRESETS:
-        return preset_list.inventory()
+        return preset_list.preset_list(limit=1).request(()) or b""
     if read is Read.PROJECTOR_APPEARANCE:
         return appearance_query()
     if read is Read.HDMI_BOX_LIGHT:
