@@ -102,6 +102,8 @@ predicate returns first.  A firmware threshold in a fallback does not govern a r
 
 Vary protocol ID, firmware and hardware independently.  A writer and reader that share a mistake still agree
 with each other, so compare each with the reference.  A different name is not a missing operation: follow the value.
+Lamps can share a command but name its values differently: check each lamp's names, not only the packet layout.
+A capture from one lamp proves only that lamp.
 For editors, check each authoring mode separately, including the first value beyond its limits.
 
 ### Prove the outcome
