@@ -1,7 +1,7 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import KW_ONLY, dataclass, replace
+from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import IntEnum, StrEnum
 from types import MappingProxyType
 from typing import Any, Literal, NamedTuple, Protocol
@@ -188,6 +188,7 @@ BRANDED_AND_GBK_NAMES = ("ihoment_", "Govee_", "Minger_", "GBK_")  # GVH and GV 
 
 
 HDMI_INPUTS = range(1, 5)
+HDMI_BLANK_DELAYS = range(15, 301)  # seconds
 HDR_POSITIONS = range(
     int(video_settings.Video.HdrPositionLimit.minimum), int(video_settings.Video.HdrPositionLimit.maximum) + 1
 )
@@ -660,7 +661,7 @@ class Video:
     hdmi_hdr: bool = False
     three_submodes: bool = False  # the resolved inline layout offers value 2 as well as 0 and 1
     layout: VideoLayout = VideoLayout.STANDARD
-    blank_screen_timer_choices: BlankScreenTimerChoices | None = None
+    blank_screen_timer_choices: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
 
     @property
     def saturation_bounds(self) -> tuple[int, int]:

@@ -448,11 +448,11 @@ def test_a_video_profile_keeps_its_own_blank_screen_policy() -> None:
     policy = {
         "blank_screen_detection": 1,
         "blank_screen_low_brightness_duration_seconds": 5,
-        "blank_screen_same_tone_duration_seconds": 60,
+        "blank_screen_same_tone_duration_seconds": 180,
     }
     intent = compile_content(VIDEO_MODEL, {**MOVIE, "blank_screen": True, **policy}).intent
     assert isinstance(intent, VideoIntent)
-    assert BlankScreen(True, BlankScreenPolicy(1, 5, 60)) in intent.settings
+    assert BlankScreen(True, BlankScreenPolicy(1, 5, 180)) in intent.settings
 
 
 @pytest.mark.parametrize(

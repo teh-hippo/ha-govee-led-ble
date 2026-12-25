@@ -280,11 +280,12 @@ export class GoveeVideoProfileEditor extends LitElement {
         </label>
         ${(["blank_screen_low_brightness_duration_seconds", "blank_screen_same_tone_duration_seconds"] as const)
           .map((field, index) => {
-            const choices = index === 0 ? policy.timer_choices?.low_brightness : policy.timer_choices?.same_tone;
+            const choices = index === 0 ? policy.timer_choices.low_brightness : policy.timer_choices.same_tone;
             const current = this.content?.[field];
+            const label = index === 0 ? "Low-brightness seconds" : "Same-tone seconds";
             return html`
-            <label class="field"><span>${index === 0 ? "Low-brightness seconds" : "Same-tone seconds"}</span>
-              ${choices ? html`<select ?disabled=${this.disabled}
+            <label class="field"><span>${label}</span>
+              <select aria-label=${label} ?disabled=${this.disabled}
                 @change=${(event: Event) => this.updateContent(content => {
                   content[field] = Number((event.target as HTMLSelectElement).value);
                 })}>
@@ -292,17 +293,7 @@ export class GoveeVideoProfileEditor extends LitElement {
                   ? html`<option selected disabled>${current} s</option>` : nothing}
                 ${choices.map(seconds => html`<option value=${seconds} .selected=${seconds === current}>
                   ${seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} s`}</option>`)}
-              </select>` : html`<input type="number"
-                min=${policy.duration_min}
-                max=${policy.duration_max}
-                step="1" ?disabled=${this.disabled}
-                .value=${String(this.content?.[field] ?? 0)}
-                @change=${(event: Event) => {
-                  const input = event.target as HTMLInputElement;
-                  if (input.value !== "" && input.reportValidity()) this.updateContent(content => {
-                    content[field] = input.valueAsNumber;
-                  });
-                }} />`}
+              </select>
             </label>`;
           })}
       `}

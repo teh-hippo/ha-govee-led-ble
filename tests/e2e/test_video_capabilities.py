@@ -538,8 +538,10 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
                 "default_detection": 2,
                 "default_low_brightness_seconds": 10,
                 "default_same_tone_seconds": 120,
-                "duration_min": 0,
-                "duration_max": 65535,
+                "timer_choices": {
+                    "low_brightness": [*range(5, 60), 60, 120, 180, 240, 300],
+                    "same_tone": list(range(120, 1801, 60)),
+                },
             },
         },
         {

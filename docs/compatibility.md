@@ -236,6 +236,8 @@ When switching H60B0 lights individually, leave at least one source on.  On prot
 turn one source off before enabling a third.  Protocol 1/1 allows switching directly between top and bottom.
 H6046 now requests the current mode with selector `01` instead of `00`.
 H6046 selects White Light directly without uploading an effect first.
+H605C and H6199 Video profiles accept blank-screen delays of 5–59 seconds or 1–5 minutes for low brightness, and
+2–30 whole minutes for same tone.  H8604 accepts 15–300 seconds.  Change other saved delays before applying.
 H605C, H6097 and H6099 accept Mixed palette speeds from 1 to 100.  Change saved speeds of zero to 1 before applying.
 H8604 requires speeds from 1 to 100 for both Basic and Multi.
 Basic Music hides the sensitivity slider on H605C, H6097, H6099 and H8604.  New designs use 50 and saved designs keep their stored value.
