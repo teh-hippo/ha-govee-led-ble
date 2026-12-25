@@ -466,6 +466,8 @@ class Operations(SceneRoutes):
     counted_palette = Operation("counted_palette")
     current_limit = Operation("current_limit")
     curtain_direction = Operation("curtain_direction")
+    device_switch = Operation("device_switch")
+    disconnect_speaker = Operation("disconnect_speaker")
     dreamview_laser = Operation("dreamview_laser")
     early_colour = Operation("early_colour")
     early_swatch = Operation("early_swatch")
@@ -552,7 +554,6 @@ class Operations(SceneRoutes):
     swap_bars = Operation("swap_bars")
     section_swatch = Operation("section_swatch")
     swatch_or_rgb = Operation("swatch_or_rgb")
-    touch_key = Operation("touch_key")
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
@@ -1125,6 +1126,8 @@ class Resolved:
                     controls.add(Control.GRADUAL)
                 case "installation_diagram":
                     controls.add(Control.STRIP_DIRECTION)
+                case "device_switch":
+                    controls.add(Control(str(route.arguments[0])))
                 case "hdmi_input":
                     continue
                 case name:
@@ -1156,6 +1159,16 @@ class Resolved:
     @property
     def calibrate_hdr(self) -> bool:
         return Operations.calibrate_hdr in self.actions
+
+    @property
+    def disconnect_speaker(self) -> bool:
+        return Operations.disconnect_speaker in self.actions
+
+    def switch_numbers(self, register: Register, on: bool) -> tuple[int, ...]:
+        """The lamp's switch number, then any other it turns on with it."""
+        route = next(item for item in self.setting_operations if item.arguments[:1] == (register.value,))
+        numbers = (route.arguments[1], route.options.get("then_on") if on else None)
+        return tuple(number for number in numbers if isinstance(number, int))
 
     @property
     def refresh_installation(self) -> bool:

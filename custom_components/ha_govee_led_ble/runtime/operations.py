@@ -183,6 +183,7 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
             | intents.SwapParts()
             | intents.CalibrateWhiteBalance()
             | intents.CalibrateHdr()
+            | intents.DisconnectSpeaker()
             | intents.RefreshInstallation()
             | intents.InitialiseProjector()
         ):

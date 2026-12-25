@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
@@ -11,12 +12,20 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, 
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, bulk_frames
 
 MODEL = MODELS["H6020"]
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
+_SPEAKER_AND_ENERGY = {
+    Control.BLUETOOTH_SPEAKER,
+    Control.SPEAKER_PAIRING,
+    Control.PAIRING_SOUND,
+    Control.PAIRING_EFFECT,
+    Control.ENERGY_SAVING,
+}
+_SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
 
 
 def _frame(text: str) -> bytes:
@@ -106,17 +115,19 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
         ("part", 1): power,
         "brightness": 37,
         "mode": ("scene", 259),
+        **_SPEAKER_OFF,
     }
 
 
 @pytest.mark.parametrize("identity", [None, "1/1", "1/2"])
 def test_no_touch_key_without_protocol_three(identity: str | None) -> None:
     model = MODEL.resolve(protocol=identity)
-    assert model.controls == {Control.GRADUAL}
-    assert Read.TOUCH_KEY not in model.setting_reads
+    speaker = _SPEAKER_AND_ENERGY if identity else set()
+    assert model.controls == {Control.GRADUAL} | speaker
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
     assert isinstance(reply, Reply)
-    assert reply.fields == ({"power": True, ("part", 0): True, ("part", 1): False} if identity else {"power": True})
+    assert "touch_key" not in reply.fields
+    assert reply.fields["power"] is True
     with pytest.raises(ValueError, match="no touch key"):
         intents.frames(model, intents.SetRegister(Register.TOUCH_KEY, 1))
 
@@ -132,7 +143,8 @@ def test_touch_key_confirmation(value: int, flags: str) -> None:
     assert intents.frames(model, intents.Query(Read.TOUCH_KEY)) == [_frame(_GROUP)]
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
-    assert reply.fields == {"power": True, ("part", 0): True, ("part", 1): True, "touch_key": value}
+    speaker = dict.fromkeys(_SPEAKER_OFF, 1)
+    assert reply.fields == {"power": True, ("part", 0): True, ("part", 1): True, "touch_key": value, **speaker}
     assert decode(model, _frame("ac 00 0100 04 0300 4202 ffff")) is None
 
 
@@ -206,6 +218,7 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
         ("part", 1): False,
         "touch_key": 1,
         "mode": ("scene", 259),
+        **_SPEAKER_OFF,
     }
 
 
@@ -231,3 +244,63 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
     state.observe({"mode": ("static", 3000)}, source=Read.COLOUR_MODE)
     state.observe({("colour", 1): (7, 8, 9)}, source=Read.SEGMENTS)
     assert state.value(("colour", 1)) == 3000
+
+
+@pytest.mark.parametrize(
+    ("register", "number", "flags"),
+    [
+        (Register.SPEAKER_PAIRING, 2, "00400000"),
+        (Register.PAIRING_SOUND, 3, "00100000"),
+        (Register.PAIRING_EFFECT, 4, "00200000"),
+        (Register.BLUETOOTH_SPEAKER, 6, "00800000"),
+        (Register.ENERGY_SAVING, 7, "00040000"),
+        (Register.TOUCH_WAKE, 11, "00000040"),
+    ],
+)
+def test_speaker_and_energy_switches(register: Register, number: int, flags: str) -> None:
+    model = MODEL.resolve(firmware="1.00.39", protocol="1/1")
+    assert intents.frames(model, intents.SetRegister(register, 0)) == [_frame(f"33 30 {number:02x} 00")]
+    assert intents.evidence(model, intents.SetRegister(register, 0)) is Read.TOUCH_KEY
+    reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 {flags}"))
+    assert isinstance(reply, Reply)
+    switches = {name: value for name, value in reply.fields.items() if name in set(Register)}
+    assert switches == {str(item): int(item is register) for item in model.registers if item is not Register.GRADUAL}
+
+
+def test_switching_the_speaker_on_also_starts_pairing() -> None:
+    model = MODEL.resolve(protocol="1/1")
+    assert intents.frames(model, intents.SetRegister(Register.BLUETOOTH_SPEAKER, 1)) == [
+        _frame("33 30 06 01"),
+        _frame("33 30 02 01"),
+    ]
+
+
+@pytest.mark.parametrize(("firmware", "offered"), [(None, False), ("1.00.38", False), ("1.00.39", True)])
+def test_touch_wake_needs_its_firmware(firmware: str | None, offered: bool) -> None:
+    assert (Control.TOUCH_WAKE in MODEL.resolve(firmware=firmware, protocol="1/1").controls) is offered
+
+
+def test_speaker_report_updates_both_switches() -> None:
+    model = MODEL.resolve(protocol="1/1")
+    reply = decode(model, _frame("ee 30 02 01 01 00"))
+    assert isinstance(reply, Reply)
+    assert reply.fields == {"bluetooth_speaker": 1, "speaker_pairing": 0}
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_only_speaker_and_energy_saving_are_shown(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+    registry = er.async_get(hass)
+    names = ("bluetooth_speaker", "energy_saving", "speaker_pairing", "pairing_sound", "pairing_light_effect")
+    entries = {name: registry.async_get(f"switch.govee_h6020_{name}") for name in names}
+    hidden = {name: entry.hidden for name, entry in entries.items() if entry}
+    assert hidden == {name: name not in ("bluetooth_speaker", "energy_saving") for name in names}
+    assert (await call(hass, "switch.govee_h6020_energy_saving", domain="switch")).state == STATE_ON
+    assert (await call(hass, "switch.govee_h6020_bluetooth_speaker", domain="switch")).state == STATE_ON
+    assert hass.states.get("switch.govee_h6020_speaker_pairing").state == STATE_ON
+    button = "button.govee_h6020_disconnect_speaker"
+    entry = registry.async_get(button)
+    assert entry and entry.hidden
+    lamp.written.clear()
+    await call(hass, button, "press", domain="button")
+    assert _frame("33 37") in lamp.written

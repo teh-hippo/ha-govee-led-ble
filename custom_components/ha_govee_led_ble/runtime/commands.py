@@ -1032,7 +1032,10 @@ class Commands:
         if combined:
             self.state.require(generations, expected)
         acknowledged = bool(acks) and len(acks) == sum(key is not None for key in op.keys)
-        if isinstance(intent, intents.SwapParts | intents.CalibrateHdr) and not acknowledged:
+        if (
+            isinstance(intent, intents.SwapParts | intents.CalibrateHdr | intents.DisconnectSpeaker)
+            and not acknowledged
+        ):
             raise UnansweredError("the change may have happened but was not acknowledged")
         if acknowledged and not indexed:
             self._delivered(intent, values, expected)

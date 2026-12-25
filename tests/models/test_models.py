@@ -98,6 +98,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     CalibrateHdr,
     Colour,
     ColourTemp,
+    DisconnectSpeaker,
     MusicIntent,
     PaintDiy,
     PaletteDiy,
@@ -1698,6 +1699,8 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             ops.add(frames(m, SetLogo())[0][1])
         if m.calibrate_hdr:
             ops.add(frames(m, CalibrateHdr())[0][1])
+        if m.disconnect_speaker:
+            ops.add(frames(m, DisconnectSpeaker())[0][1])
         if m.refresh_installation:
             ops.add(frames(m, RefreshInstallation())[0][1])
         if m.scene_groups_enabled:

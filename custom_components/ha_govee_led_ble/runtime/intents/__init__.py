@@ -28,6 +28,7 @@ from .requests import CalibrateHdr as CalibrateHdr
 from .requests import CalibrateWhiteBalance as CalibrateWhiteBalance
 from .requests import Colour as Colour
 from .requests import ColourTemp as ColourTemp
+from .requests import DisconnectSpeaker as DisconnectSpeaker
 from .requests import DreamviewIntent as DreamviewIntent
 from .requests import DreamviewMemberBrightness as DreamviewMemberBrightness
 from .requests import DreamviewMemberConnection as DreamviewMemberConnection

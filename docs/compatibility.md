@@ -268,6 +268,9 @@ H6022 now offers the Gradual switch and sends `#FFF9FD` as RGB rather than white
 
 H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.
 H6020 still checks section changes with standalone page reads.  Only protocol 1/3 offers the touch-key switch.
+H6020 now offers **Bluetooth speaker** and **Energy saving** switches.  Pairing, pairing sound, pairing light effect,
+wake on touch (firmware 1.00.39 or later) and **Disconnect speaker** are available but hidden.
+Switching the speaker on also starts pairing.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.

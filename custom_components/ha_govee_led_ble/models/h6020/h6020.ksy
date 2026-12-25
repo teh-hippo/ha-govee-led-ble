@@ -124,6 +124,7 @@ types:
             - standard_commands::command_op::multi
             - standard_commands::command_op::gradual
             - standard_commands::command_op::strip_direction
+            - standard_commands::command_op::disconnect_speaker
             - standard_commands::command_op::dreamview_module
       - id: body
         size: 17
@@ -135,6 +136,7 @@ types:
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::gradual': flag_cmd
             'standard_commands::command_op::strip_direction': switch_cmd
+            'standard_commands::command_op::disconnect_speaker': zero_body
             'standard_commands::command_op::dreamview_module': music_group_command
   multi:
     seq:
@@ -549,10 +551,10 @@ types:
   switch_cmd:
     seq:
       - id: selector
-        doc: 0 selects the light, 1 the base and 10 the touch key.
+        doc: The switch number. 0 selects the light, 1 the base; the model names the others.
         type: u1
         valid:
-          any-of: [0, 1, 0x0a]
+          any-of: [0, 1, 2, 3, 4, 6, 7, 0x0a, 0x0b]
       - id: value
         type: u1
         valid:
@@ -756,6 +758,22 @@ types:
           switch-on: kind
           cases:
             'lamp_reports::detail_kind::light_status': light_status_reply
+            'lamp_reports::detail_kind::speaker_status': speaker_status_reply
+  speaker_status_reply:
+    seq:
+      - id: speaker
+        type: u1
+      - id: connected
+        type: u1
+      - id: pairing
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      bluetooth_speaker:
+        value: speaker == 1
+      speaker_pairing:
+        value: pairing == 1
   light_status_reply:
     doc: The light and the base switch separately; the lamp is on while either is.
     seq:
@@ -828,8 +846,10 @@ types:
     seq:
       - id: switches
         type: u1
-      - id: other_flags
-        size: 2
+      - id: speaker_flags
+        type: u1
+      - id: unknown
+        type: u1
       - id: flags
         type: u1
         if: _io.size >= 4
@@ -843,6 +863,19 @@ types:
       is_on:
         doc: Either the lamp or the base is lit.
         value: part_0 or part_1
-      enabled:
+      bluetooth_speaker:
+        value: (speaker_flags & 0x80) != 0
+      speaker_pairing:
+        value: (speaker_flags & 0x40) != 0
+      pairing_effect:
+        value: (speaker_flags & 0x20) != 0
+      pairing_sound:
+        value: (speaker_flags & 0x10) != 0
+      energy_saving:
+        value: (speaker_flags & 0x04) != 0
+      touch_key:
         value: (flags & 0x80) != 0
+        if: _io.size >= 4
+      touch_wake:
+        value: (flags & 0x40) != 0
         if: _io.size >= 4

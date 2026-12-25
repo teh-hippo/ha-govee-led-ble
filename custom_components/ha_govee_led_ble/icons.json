@@ -91,6 +91,9 @@
       "initialise_projector": {
         "default": "mdi:projector"
       },
+      "disconnect_speaker": {
+        "default": "mdi:bluetooth-off"
+      },
       "refresh_installation": {
         "default": "mdi:refresh"
       },
@@ -124,6 +127,24 @@
       },
       "gradual": {
         "default": "mdi:gradient-horizontal"
+      },
+      "bluetooth_speaker": {
+        "default": "mdi:speaker-bluetooth"
+      },
+      "speaker_pairing": {
+        "default": "mdi:bluetooth-connect"
+      },
+      "pairing_sound": {
+        "default": "mdi:volume-high"
+      },
+      "pairing_effect": {
+        "default": "mdi:lightbulb-on"
+      },
+      "energy_saving": {
+        "default": "mdi:leaf"
+      },
+      "touch_wake": {
+        "default": "mdi:gesture-tap"
       },
       "touch_key": {
         "default": "mdi:gesture-tap-button"

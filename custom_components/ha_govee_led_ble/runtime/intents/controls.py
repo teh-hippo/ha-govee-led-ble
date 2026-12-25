@@ -5,6 +5,7 @@ from functools import partial
 
 from ...models.product import Part, Resolved
 from ...models.vocab import (
+    DEVICE_SWITCHES,
     DISPLAY_SETTING_READS,
     DREAMVIEW_READS,
     Control,
@@ -44,6 +45,7 @@ from .requests import (
     CalibrateWhiteBalance,
     Colour,
     ColourTemp,
+    DisconnectSpeaker,
     DreamviewMemberBrightness,
     DreamviewMemberConnection,
     DreamviewSameBrightness,
@@ -148,6 +150,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             if not m.calibrate_hdr:
                 raise ValueError(f"{m.sku} with this identity does not support HDR calibration")
             return [video_settings.calibrate("hdr_calibration")]
+        case DisconnectSpeaker():
+            if not m.disconnect_speaker:
+                raise ValueError(f"{m.sku} with this identity cannot disconnect a speaker")
+            return [standard_commands.disconnect_speaker()]
         case SwapParts():
             return [_swap_parts(m)]
         case Query(Read.COLOUR_MODE, standalone=True) if m.product.connection.power_refresh != "full":
@@ -286,6 +292,8 @@ def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
         return [intent.playback()]
     if register is Register.POWER_ON_BEHAVIOUR and m.commands.boolean_power_on:
         return [power_setting.boolean_setting(value)]
+    if register in DEVICE_SWITCHES:
+        return [standard_commands.device_switch(number, value) for number in m.switch_numbers(register, bool(value))]
     result = [_REGISTER_WRITERS[register](value)]
     if register is Register.LOCAL_SOUND_ENABLED and value:
         result.append(projector.playback(first_sound(m)))
@@ -308,7 +316,6 @@ _REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
     Register.CONFIGURED_STRINGS: standard_commands.configured_strings,
     Register.CURRENT_LIMIT: standard_commands.current_limit,
     Register.CURTAIN_DIRECTION: standard_commands.curtain_direction,
-    Register.TOUCH_KEY: standard_commands.touch_key,
     Register.POWER_ON_BEHAVIOUR: power_setting.setting,
     Register.BRIGHTNESS_MODE: standard_commands.brightness_mode,
     Register.STRIP_DIRECTION: lambda value: camera_controls.control(Register.STRIP_DIRECTION.value, value),
