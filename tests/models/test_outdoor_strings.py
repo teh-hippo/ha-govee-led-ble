@@ -569,6 +569,16 @@ def test_saved_bulb_parameters_survive_playback(item, prefix) -> None:
     assert packets[-1][:5] == bytes.fromhex("33050a1700")
 
 
+@pytest.mark.parametrize(
+    ("family", "secondary", "reason"),
+    [(16, [], "one secondary"), (16, [[1, 2, 3]] * 2, "one secondary"), (12, [[1, 2, 3]], "no secondary")],
+)
+def test_bulb_background_belongs_to_star_flash(family, secondary, reason) -> None:
+    variant = {12: 5, 16: 3}[family]
+    with pytest.raises(EffectError, match=reason):
+        compile_content(lamp_for("H7025").model, _saved_bulb(family, variant, secondary=secondary).content, diy_code=23)
+
+
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
 async def test_saved_star_flash_applies_without_rewriting_library(
     hass, hass_storage, hass_ws_client, lamp, setup_entry

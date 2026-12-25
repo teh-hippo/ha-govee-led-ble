@@ -1,6 +1,14 @@
-"""Palette effects for the bulb string."""
+"""Palette effects for the bulb string: its own settings and the bodies it uploads."""
 
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, ClassVar
+
+from ...protocol.converters import Rgb
+from ...protocol.frame import rgb_node, schema_root, serialize
+from ..editing import EffectError, integer, rgb
 from ..vocab import (
+    BLUE,
     PALETTE_BLINKING,
     PALETTE_FADE,
     PALETTE_FLOW,
@@ -8,25 +16,85 @@ from ..vocab import (
     PALETTE_MARQUEE,
     PALETTE_STREAM,
     STANDARD_PALETTE,
-    PaletteFamily,
+    OwnPaletteFamily,
     PaletteSubstyle,
     replace,
 )
 
+_WIRE = schema_root("h7025")
+_RGB_SIZE = 3
+_HEAD_SIZE = 4  # effect, speed, variant and colour count
 
-def _family(code: int, key: str, label: str, *variants: int, second_min: int = 1) -> PaletteFamily:
-    return PaletteFamily(
+
+@dataclass(frozen=True)
+class _Setting:
+    default: int
+    low: int
+    high: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class _BulbFamily(OwnPaletteFamily):
+    controls: ClassVar[frozenset[str]] = frozenset({"quantity", "density", "direction", "spray_width", "spray_gap"})
+    settings: Mapping[str, _Setting] = field(default_factory=dict)
+    variant_setting: str | None = None  # sent in place of the variant
+
+    def studio(self) -> dict[str, Any]:
+        return {}
+
+    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+        settings = {
+            name: integer(content, name, spec.low, spec.high) if name in content else spec.default
+            for name, spec in self.settings.items()
+        }
+        root = _WIRE.BulbPaletteBody()
+        root.family, root.speed = _WIRE.Effect(self.code), speed
+        root.variant = settings.pop(self.variant_setting) if self.variant_setting else variant
+        for name, value in settings.items():
+            setattr(root, name, value)
+        root.num_colours = len(palette)
+        root.colours = [rgb_node(root, colour) for colour in palette]
+        size = _HEAD_SIZE + len(settings) + _RGB_SIZE * len(palette)
+        if (background := self._background(content)) is not None:
+            root.background = rgb_node(root, background)
+            size += _RGB_SIZE
+        return serialize(root, size)
+
+    def _background(self, content: Mapping[str, Any]) -> Rgb | None:
+        if self.secondary_default is None:
+            if "secondary" in content:
+                raise EffectError("this bulb effect has no secondary palette")
+            return None
+        colours = content.get("secondary", [self.secondary_default])
+        if not isinstance(colours, list) or len(colours) != 1:
+            raise EffectError(f"{self.label} requires one secondary colour")
+        return rgb(colours[0], "secondary")
+
+
+def _family(
+    code: int,
+    label: str,
+    *variants: int,
+    second_min: int = 1,
+    variant_setting: str | None = None,
+    settings: Mapping[str, _Setting] | None = None,
+) -> _BulbFamily:
+    return _BulbFamily(
         code,
-        key,
+        label.lower().replace(" ", "_"),
         label,
         tuple(
             PaletteSubstyle(value, str(index), str(index), 1 if index == 1 else second_min)
             for index, value in enumerate(variants, 1)
         ),
         supports_multi=False,
-        layout="bulb",
+        settings=settings or {},
+        variant_setting=variant_setting,
     )
 
+
+_DIRECTION = {"direction": _Setting(1, 1, 2)}
+_SPRAY = {"spray_width": _Setting(3, 1, 5), "spray_gap": _Setting(3, 2, 5)}
 
 PALETTE = replace(
     STANDARD_PALETTE,
@@ -37,11 +105,11 @@ PALETTE = replace(
         PALETTE_MARQUEE,
         PALETTE_FLOW,
         PALETTE_STREAM,
-        _family(12, "retrace", "Retrace", 5),
-        _family(13, "spray", "Spray", 1, 2),
-        _family(14, "streamer", "Streamer", 0, 1, second_min=2),
-        _family(15, "glimmer", "Glimmer", 1),
-        replace(_family(16, "star_flash", "Star Flash", 3), secondary_bounds=(1, 1), secondary_default=(0, 0, 255)),
-        _family(17, "pile_up", "Pile Up", 0, 1, second_min=2),
+        _family(12, "Retrace", 5, variant_setting="quantity", settings={"quantity": _Setting(5, 1, 10)}),
+        _family(13, "Spray", 1, 2, settings=_SPRAY),
+        _family(14, "Streamer", 0, 1, second_min=2, settings=_DIRECTION),
+        _family(15, "Glimmer", 1, variant_setting="density", settings={"density": _Setting(1, 0, 2)}),
+        replace(_family(16, "Star Flash", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
+        _family(17, "Pile Up", 0, 1, second_min=2, settings=_DIRECTION),
     ),
 )

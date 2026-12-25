@@ -74,15 +74,14 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             minimum, maximum = m.palette.colour_bounds(pairs)
             if not minimum <= len(palette) <= maximum:
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
-            bulbs = {item.code: item for item in m.palette.families if item.layout == "bulb"}
-            if layout == "bulb" or any(code in bulbs for code, _ in pairs):
-                family = bulbs.get(pairs[0][0])
-                if combined or len(pairs) != 1 or family is None or layout != family.layout:
-                    raise ValueError("bulb palette requires its own single-effect selector")
-                if isinstance(family, OwnPaletteFamily) != (intent.own_body is not None):
-                    raise ValueError("bulb palette settings do not match this controller")
-                bulb = intent.own_body or effect_bodies.bulb_body(*pairs[0], speed, palette, intent.bulb)
-                return [*fragment_byte_indexed(effect_bodies.Subtype.native_layers, bulb), _start(route, intent)]
+            own = {item.code for item in m.palette.families if isinstance(item, OwnPaletteFamily)}
+            if intent.own_body is not None or any(code in own for code, _ in pairs):
+                if intent.own_body is None or combined or len(pairs) != 1 or pairs[0][0] not in own:
+                    raise ValueError("palette settings do not match this controller")
+                return [
+                    *fragment_byte_indexed(effect_bodies.Subtype.native_layers, intent.own_body),
+                    _start(route, intent),
+                ]
             if route.upload_destination:
                 body = effect_bodies.early_palette_diy(
                     pairs,

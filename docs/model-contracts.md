@@ -179,8 +179,7 @@ against its schema, including reports the lamp sends without a request.
   the resolved light count. Light-dependent music modes and
   layered presets declare a closed `Recipe` (`Music(recipe=Recipe.RGBIC)`, `layered_recipe=Recipe.RGBIC`) rather than
   pre-building factory values; `resolve()` builds them for the resolved light count alongside any fixed `music.modes`.
-  `Recipe.BULB` keeps a bulb string's declared modes and rescales only their count-dependent piano keys and day and
-  night settings.
+  A lamp whose own modes follow the count sets `Music.scaled`, which returns each mode for the installed lights.
   Normal templates use the current count without free-form fitting.  Grouped seeds keep their saved geometry.
 - **Music variations:** `Music.rgbic.scaled_piano` selects the count-dependent piano key and speed behaviour, and
   `scaled_day_and_night` selects its count, speed and speed limit. Add `count_sets_speed` when the lamp

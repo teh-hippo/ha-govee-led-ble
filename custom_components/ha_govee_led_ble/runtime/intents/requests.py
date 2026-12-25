@@ -362,10 +362,9 @@ class PaletteDiy:
     palette: tuple[Rgb, ...]
     combined: bool
     code: int
-    layout: Literal["standard", "strike", "bulb"] = "standard"
+    layout: Literal["standard", "strike"] = "standard"
     tail: tuple[int, ...] = ()
     sections: tuple[section_palette.Section, ...] = ()
-    bulb: effect_bodies.BulbSettings = field(default_factory=effect_bodies.BulbSettings)
     own_body: bytes | None = None  # built by the lamp's own palette family
 
 

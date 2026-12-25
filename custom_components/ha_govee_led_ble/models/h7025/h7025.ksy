@@ -2,10 +2,9 @@ meta:
   id: h7025
   title: H7025 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
-    - ../../protocol/blocks/bulb_music
-    - ../../protocol/blocks/bulb_palette
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/power_on
@@ -16,6 +15,32 @@ meta:
     - ../../protocol/blocks/upload
 doc: A string of colour-changing outdoor bulbs for patios and gardens.
 enums:
+  mode_code:
+    3: rhythm
+    0x8e: sway
+    0x59: flow
+    0x98: star
+    0x8f: twinkle
+    0x48: hopping
+    0x5a: rolling
+    0x37: day_and_night
+    0x34: piano_keys
+    0x5d: separation
+  direction:
+    6: left
+    7: right
+    8: spread
+    9: inward
+  flow_direction:
+    0: forward
+    1: reverse
+  effect:
+    12: retrace
+    13: spray
+    14: streamer
+    15: glimmer
+    16: star_flash
+    17: pile_up
   command_op:
     0x01: power
     0x04: brightness
@@ -191,20 +216,20 @@ types:
     seq:
       - id: mode_id
         type: u1
-        enum: bulb_music::mode_code
+        enum: mode_code
         valid:
           in-enum: true
       - id: sensitivity
         type: u1
       - id: style
         type: u1
-        if: mode_id == bulb_music::mode_code::rhythm
+        if: mode_id == mode_code::rhythm
       - id: has_fixed_colour
         type: u1
-        if: mode_id == bulb_music::mode_code::rhythm
+        if: mode_id == mode_code::rhythm
       - id: rgb
         type: shared_values::rgb
-        if: mode_id == bulb_music::mode_code::rhythm and has_fixed_colour != 0
+        if: mode_id == mode_code::rhythm and has_fixed_colour != 0
   upload_body:
     seq:
       - id: header
@@ -604,14 +629,14 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: bulb_music::mode_code
+        enum: mode_code
         valid:
           in-enum: true
       - id: num_palette
         type: u1
         valid:
-          min: 'mode == bulb_music::mode_code::separation ? 2 : 1'
-          max: 'mode == bulb_music::mode_code::rhythm ? 0 : (mode == bulb_music::mode_code::piano_keys ? 5 : 8)'
+          min: 'mode == mode_code::separation ? 2 : 1'
+          max: 'mode == mode_code::rhythm ? 0 : (mode == mode_code::piano_keys ? 5 : 8)'
       - id: palette
         type: shared_values::rgb
         repeat: expr
@@ -620,15 +645,15 @@ types:
         type:
           switch-on: mode
           cases:
-            'bulb_music::mode_code::flow': flow
-            'bulb_music::mode_code::star': star
-            'bulb_music::mode_code::hopping': hopping
-            'bulb_music::mode_code::rolling': bulb_music_movement
-            'bulb_music::mode_code::day_and_night': day_and_night
-            'bulb_music::mode_code::piano_keys': piano_keys
-            'bulb_music::mode_code::separation': bulb_music_movement
-            'bulb_music::mode_code::sway': empty
-            'bulb_music::mode_code::twinkle': empty
+            'mode_code::flow': flow
+            'mode_code::star': star
+            'mode_code::hopping': hopping
+            'mode_code::rolling': bulb_music_movement
+            'mode_code::day_and_night': day_and_night
+            'mode_code::piano_keys': piano_keys
+            'mode_code::separation': bulb_music_movement
+            'mode_code::sway': empty
+            'mode_code::twinkle': empty
       - id: padding
         type: u1
         valid: 0
@@ -637,7 +662,7 @@ types:
     seq:
       - id: direction
         type: u1
-        enum: bulb_music::flow_direction
+        enum: flow_direction
         valid:
           in-enum: true
       - id: groups
@@ -662,7 +687,7 @@ types:
     seq:
       - id: direction
         type: u1
-        enum: bulb_music::direction
+        enum: direction
         valid:
           in-enum: true
   day_and_night:
@@ -689,7 +714,7 @@ types:
     seq:
       - id: family
         type: u1
-        enum: bulb_palette::effect
+        enum: effect
         valid:
           in-enum: true
       - id: speed
@@ -698,18 +723,18 @@ types:
           max: 100
       - id: direction
         type: u1
-        if: family == bulb_palette::effect::streamer or family == bulb_palette::effect::pile_up
+        if: family == effect::streamer or family == effect::pile_up
       - id: variant
         type: u1
       - id: spray_width
         type: u1
-        if: family == bulb_palette::effect::spray
+        if: family == effect::spray
       - id: spray_gap
         type: u1
-        if: family == bulb_palette::effect::spray
+        if: family == effect::spray
       - id: background
         type: shared_values::rgb
-        if: family == bulb_palette::effect::star_flash
+        if: family == effect::star_flash
       - id: num_colours
         type: u1
         valid:

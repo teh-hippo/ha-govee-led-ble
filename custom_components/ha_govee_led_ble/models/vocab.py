@@ -25,7 +25,7 @@ from ..protocol.writers import (
     video_settings,
 )
 from ..protocol.writers import light_count as _light_count
-from ..protocol.writers.counted_palette_music import BulbMusic, CountedPaletteMusic
+from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.effect_bodies import (
     QuantitySelection,
     RandomSelection,
@@ -735,7 +735,6 @@ __all__ = [
     "YELLOW",
     "BarMask",
     "BlankScreenTimerChoices",
-    "BulbMusic",
     "Capability",
     "Clock",
     "ConnectRead",
