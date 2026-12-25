@@ -34,7 +34,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     with pytest.raises(HomeAssistantError) as error:
         await action.async_press()
     assert error.value.translation_key == "calibration_uncertain"
-    coordinator.submit.assert_awaited_once_with(CalibrateWhiteBalance(), submission=None)
+    coordinator.submit.assert_awaited_once_with(CalibrateWhiteBalance(), submission=None, more=False)
     for observed, value in [(None, None), (False, "not_calibrated"), (True, "calibrated")]:
         coordinator.device.state.field.return_value.observed = observed
         assert diagnostic.native_value == value

@@ -214,10 +214,12 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         still_current: Callable[[], bool] | None = None,
         selector_when: Callable[[], bool] | None = None,
         submission: CompiledSubmission | None = None,
+        more: bool = False,
     ) -> bool:
-        """Whether the lamp confirmed every value the request asked for."""
+        """Whether the lamp confirmed every value the request asked for. `more` holds a reload for the next command."""
+        hold = False
         try:
-            return await self.device.submit(
+            confirmed = await self.device.submit(
                 intent,
                 owner,
                 when=when,
@@ -225,6 +227,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 selector_when=selector_when,
                 submission=submission,
             )
+            hold = more
+            return confirmed
         except DeviceCommandError:
             raise
         except (BleakError, TimeoutError) as err:
@@ -232,7 +236,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         except ProtocolConflictError as err:
             raise DeviceCommandError("The light reported an incompatible or conflicting protocol identity") from err
         finally:
-            self._sync_resolved(reload_changed=True)
+            self._sync_resolved(reload_changed=not hold)
             self.async_update_listeners()
 
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
