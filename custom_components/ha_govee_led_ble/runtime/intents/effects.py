@@ -1,12 +1,12 @@
 """Build effect uploads and playback commands."""
 
-from ...models.catalogue import CHROMATIC_SPEED_FAMILIES, SceneType
+from ...models.catalogue import SceneType
 from ...models.product import Resolved
 from ...models.vocab import (
-    ChromaticFamily,
     EffectKind,
     EffectRoute,
     NativeFamily,
+    OwnPaletteFamily,
     Start,
     native_body_kind,
 )
@@ -79,9 +79,10 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
                 family = bulbs.get(pairs[0][0])
                 if combined or len(pairs) != 1 or family is None or layout != family.layout:
                     raise ValueError("bulb palette requires its own single-effect selector")
-                if isinstance(family, ChromaticFamily) != isinstance(intent.bulb, effect_bodies.ChromaticSettings):
+                if isinstance(family, OwnPaletteFamily) != (intent.own_body is not None):
                     raise ValueError("bulb palette settings do not match this controller")
-                return [*effect_bodies.bulb_palette(*pairs[0], speed, palette, intent.bulb), _start(route, intent)]
+                bulb = intent.own_body or effect_bodies.bulb_body(*pairs[0], speed, palette, intent.bulb)
+                return [*fragment_byte_indexed(effect_bodies.Subtype.native_layers, bulb), _start(route, intent)]
             if route.upload_destination:
                 body = effect_bodies.early_palette_diy(
                     pairs,
@@ -163,12 +164,8 @@ def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes |
         if scene.speed_range is not None and speed_option is not None:
             param = native_bodies.matrix_speed(param, speed_option)
         elif scene.native_speeds and speed is not None:
-            speeds = scene.native_speeds[speed]
-            if scene.native_family in CHROMATIC_SPEED_FAMILIES:
-                (value,) = speeds
-                param = native_bodies.chromatic_speed(param, value)
-            else:
-                param = native_bodies.layer_speeds(param, speeds)
+            set_speeds = family.set_speeds if family else native_bodies.layer_speeds
+            param = set_speeds(param, scene.native_speeds[speed])
         elif scene.projector_speeds and speed is not None and m.scenes.native_speeds:
             param = m.scenes.native_speeds(param, scene.projector_speeds[speed])
         if m.scenes.native_upload is not None:

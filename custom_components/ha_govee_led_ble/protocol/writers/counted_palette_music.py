@@ -1,6 +1,7 @@
 """Write counted-palette music bodies and selectors."""
 
 from collections.abc import Mapping, Sequence
+from types import MappingProxyType
 from typing import Any
 
 from .. import load_generated_class
@@ -12,7 +13,6 @@ from .effect_bodies import Subtype
 CountedPaletteMusic = load_generated_class("counted_palette_music", "CountedPaletteMusic")
 CountedPaletteMusicSelector = load_generated_class("counted_palette_music_selector", "CountedPaletteMusicSelector")
 BulbMusic = load_generated_class("bulb_music", "BulbMusic")
-ChromaticMusic = load_generated_class("chromatic_music", "ChromaticMusic")
 
 _RGB_SIZE: int = SharedValues().rgb_size
 _BYTE_MAX = 0xFF
@@ -85,7 +85,13 @@ def _fill(body: Any, code: int, palette: Sequence[Rgb], settings: Mapping[str, i
     return 1 + _RGB_SIZE * len(palette) + length
 
 
-def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> list[bytes]:
+def music_body(
+    code: int,
+    palette: Sequence[Rgb],
+    settings: Mapping[str, int | str | Rgb],
+    leading: Mapping[str, int | str | Rgb] = MappingProxyType({}),
+) -> list[bytes]:
+    """`leading` holds one-byte settings that travel before the palette."""
     schema = getattr(type(code), "body", None)
     if schema is None:
         raise ValueError(f"no music layout for {code!r}")
@@ -94,12 +100,9 @@ def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | s
     root.mode = code
     if single:
         root.body = child(schema, root, code, False)
-    size = 1
-    if code is ChromaticMusic.ModeCode.rhythm:
-        options = dict(settings)
-        root.soft = options.pop("soft")
-        settings = options
-        size += 1
+    for name, value in leading.items():
+        setattr(root, name, value)
+    size = 1 + len(leading)
     size += _fill(root.body if single else root, code, palette, settings)
     return fragment_byte_indexed(Subtype.music_body, serialize(root, size))
 

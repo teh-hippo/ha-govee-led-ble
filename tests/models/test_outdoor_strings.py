@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h7046.drawing import DRAWING
+from custom_components.ha_govee_led_ble.models.h7046.palette import set_speed
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, word_indexed_uploads
@@ -452,6 +453,31 @@ def test_chromatic_palette_fields(family: int, variant: int, options: dict[str, 
     packets = frames(model, compile_content(model, content, diy_code=23).intent)
     _, body = next(uploads(packets))
     assert body[2:].startswith(bytes.fromhex(f"58{prefix}02010203040506"))
+
+
+def test_a_chromatic_scene_takes_one_speed() -> None:
+    assert set_speed(bytes.fromhex("0b4e0007"), (55,)) == bytes.fromhex("0b370007")
+    with pytest.raises(ValueError, match="unpack"):
+        set_speed(bytes.fromhex("0b4e0007"), (55, 60))
+
+
+@pytest.mark.parametrize(
+    ("family", "options", "reason"),
+    [
+        (109, {"enabled": True}, "no switch"),
+        (111, {"line_width": 2}, "no line width"),
+        (109, {"secondary": [[7, 8, 9]]}, "no secondary"),
+        (54, {"enabled": 1}, "true or false"),
+        (54, {"secondary": []}, "one background colour"),
+    ],
+)
+def test_chromatic_palettes_refuse_settings_they_do_not_have(family, options, reason) -> None:
+    model = lamp_for("H7046").model
+    assert model.palette is not None
+    variant = next(item for item in model.palette.families if item.code == family).substyles[0].code
+    content = {"kind": "palette", "family": family, "variant": variant, "speed": 50, "palette": [[1, 2, 3]] * 2}
+    with pytest.raises(EffectError, match=reason):
+        compile_content(model, content | options, diy_code=23)
 
 
 def test_chromatic_group_admission_and_child_bounds() -> None:

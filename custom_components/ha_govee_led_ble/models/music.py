@@ -1,10 +1,11 @@
 """Music mode data and shared music behaviour."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
 from typing import Any, Literal, cast
 
+from ..protocol.writers import counted_palette_music
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.early_commands import Early
 from ..protocol.writers.masked_music import Music as MaskedMusic
@@ -188,6 +189,7 @@ class Music:
     rgbic: RgbicMusicOptions = field(default_factory=RgbicMusicOptions)
     mode_overrides: Mapping[str, MusicModeOverride] = field(default_factory=dict)
     body_format: Literal["standard", "counted_palette"] = "standard"
+    write_body: Callable[..., list[bytes]] = counted_palette_music.music_body  # for counted palettes
     companion_sensitivity_only: bool = False
     sensitivity_only_modes: tuple[str, ...] = ()
 

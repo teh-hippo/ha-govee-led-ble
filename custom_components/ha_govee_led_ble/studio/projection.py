@@ -14,8 +14,8 @@ from ..models.vocab import (
     HDMI_INPUTS,
     HDR_POSITIONS,
     Capability,
-    ChromaticFamily,
     EffectKind,
+    OwnPaletteFamily,
     VideoLayout,
     VideoSetting,
     WhiteBalanceScale,
@@ -228,18 +228,8 @@ def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]
             "category": "single_layer",
             "rate": "sensitivity" if family.key == "music" else "speed",
             "rate_min": family.fixed_speed or model.palette.minimum_speed(family),
-            **(
-                {"grouped": family.grouped, "rate_default": family.speed_default}
-                if isinstance(family, ChromaticFamily)
-                else {}
-            ),
-            **(
-                {"switch_label": family.switch, "switch_default": family.enabled}
-                if isinstance(family, ChromaticFamily) and family.switch
-                else {}
-            ),
+            **({"grouped": family.grouped, **family.studio()} if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or speed_max,
-            **({"line_width": True} if isinstance(family, ChromaticFamily) and family.adjustable_width else {}),
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **({"secondary_default": list(family.secondary_default)} if family.secondary_default else {}),
             "multi_rate_min": model.palette.combined_speed_min,

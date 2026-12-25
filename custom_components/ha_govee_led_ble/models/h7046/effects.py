@@ -4,8 +4,6 @@ from ..vocab import (
     BLUE,
     GROUPED_BODY_SUBTYPE,
     NATIVE_BODY_SUBTYPE,
-    ChromaticFamily,
-    ChromaticPalette,
     EffectKind,
     NativeEffects,
     NativeFamily,
@@ -13,8 +11,7 @@ from ..vocab import (
     PaletteSubstyle,
     Transfer,
 )
-
-_EFFECT = ChromaticPalette.Effect
+from .palette import ChromaticFamily, Effect, set_speed
 
 _UP = PaletteSubstyle(3, "up", "Up")
 
@@ -59,7 +56,7 @@ def _palette(
         switch=switch,
         enabled=enabled,
         width=width or 2,
-        adjustable_width=effect == _EFFECT.dyeing and width is None,
+        adjustable_width=effect == Effect.dyeing and width is None,
         palette_min=bounds[0],
         palette_max=bounds[1],
         secondary_bounds=(1, 1) if background else None,
@@ -69,40 +66,40 @@ def _palette(
 
 
 _FAMILIES = {
-    891: NativeFamily(EffectKind.DRAWING, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+    891: NativeFamily(EffectKind.DRAWING, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, set_speeds=set_speed, marked=True),
     892: NativeFamily(EffectKind.GROUPED, Transfer.WORD_INDEX, GROUPED_BODY_SUBTYPE, marked=True),
-    894: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
-    895: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+    894: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, set_speeds=set_speed, marked=True),
+    895: NativeFamily(EffectKind.PALETTE, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, set_speeds=set_speed, marked=True),
 }
 
 PALETTE = PaletteSpec(
     families=(
-        _palette(10, "Dyeing", _EFFECT.dyeing, variants=(_UP, _DOWN, _CYCLE), speed_min=1),
+        _palette(10, "Dyeing", Effect.dyeing, variants=(_UP, _DOWN, _CYCLE), speed_min=1),
         # Keep saved editor IDs separate from other bulb strings' overlapping wire codes.
-        _palette(101, "Fade 1", _EFFECT.fade, 1, grouped=True),
-        _palette(102, "Fade 2", _EFFECT.fade, 2),
+        _palette(101, "Fade 1", Effect.fade, 1, grouped=True),
+        _palette(102, "Fade 2", Effect.fade, 2),
         _palette(
             103,
             "Rainbow 1",
-            _EFFECT.rainbow,
+            Effect.rainbow,
             1,
             variants=(
                 PaletteSubstyle(1, "clockwise", "Clockwise"),
                 PaletteSubstyle(2, "counterclockwise", "Counterclockwise"),
             ),
         ),
-        _palette(104, "Rainbow 2", _EFFECT.rainbow, 2, bounds=(2, 3), grouped=True, speed_default=70),
-        _palette(118, "Rainbow 3", _EFFECT.rainbow, 3, bounds=(2, 5), grouped=True, speed_default=70),
-        _palette(105, "Flowing 1", _EFFECT.flowing, variants=(_DOWN, _UP), enabled=True, grouped=True),
-        _palette(106, "Flowing 2", _EFFECT.flowing, variants=(_CYCLE,), grouped=True),
-        _palette(112, "Twinkle 1", _EFFECT.twinkle, variants=(_DOWN,), bounds=(1, 8), enabled=True, grouped=True),
-        _palette(113, "Twinkle 2", _EFFECT.twinkle, variants=(_UP,), bounds=(1, 8)),
-        _palette(110, "Dyeing 1", _EFFECT.dyeing, variants=(_DOWN, _UP), speed_min=1, width=2, grouped=True),
-        _palette(111, "Dyeing 2", _EFFECT.dyeing, variants=(_CYCLE,), speed_min=1, width=3),
+        _palette(104, "Rainbow 2", Effect.rainbow, 2, bounds=(2, 3), grouped=True, speed_default=70),
+        _palette(118, "Rainbow 3", Effect.rainbow, 3, bounds=(2, 5), grouped=True, speed_default=70),
+        _palette(105, "Flowing 1", Effect.flowing, variants=(_DOWN, _UP), enabled=True, grouped=True),
+        _palette(106, "Flowing 2", Effect.flowing, variants=(_CYCLE,), grouped=True),
+        _palette(112, "Twinkle 1", Effect.twinkle, variants=(_DOWN,), bounds=(1, 8), enabled=True, grouped=True),
+        _palette(113, "Twinkle 2", Effect.twinkle, variants=(_UP,), bounds=(1, 8)),
+        _palette(110, "Dyeing 1", Effect.dyeing, variants=(_DOWN, _UP), speed_min=1, width=2, grouped=True),
+        _palette(111, "Dyeing 2", Effect.dyeing, variants=(_CYCLE,), speed_min=1, width=3),
         _palette(
             107,
             "Star Flash 1",
-            _EFFECT.star_flash,
+            Effect.star_flash,
             1,
             variants=(_MEDIUM, PaletteSubstyle(1, "low", "Low"), PaletteSubstyle(3, "high", "High")),
             bounds=(1, 8),
@@ -112,24 +109,24 @@ PALETTE = PaletteSpec(
         _palette(
             108,
             "Star Flash 2",
-            _EFFECT.star_flash,
+            Effect.star_flash,
             2,
             variants=(_MEDIUM,),
             bounds=(1, 8),
             speed_min=1,
             background=True,
         ),
-        _palette(109, "Firefly", _EFFECT.firefly, speed_default=70),
-        _palette(116, "Fire", _EFFECT.fire, variants=(_UP, _DOWN), bounds=(1, 8), grouped=True),
-        _palette(114, "Glow 1", _EFFECT.glow, 1, bounds=(2, 4), grouped=True),
-        _palette(115, "Glow 2", _EFFECT.glow, 2),
-        _palette(117, "Floating Mist", _EFFECT.mist, bounds=(1, 8), background=True),
-        _palette(119, "Stretch", _EFFECT.stretch, speed_min=1),
-        _palette(120, "Cover", _EFFECT.cover, speed_min=1, grouped=True),
+        _palette(109, "Firefly", Effect.firefly, speed_default=70),
+        _palette(116, "Fire", Effect.fire, variants=(_UP, _DOWN), bounds=(1, 8), grouped=True),
+        _palette(114, "Glow 1", Effect.glow, 1, bounds=(2, 4), grouped=True),
+        _palette(115, "Glow 2", Effect.glow, 2),
+        _palette(117, "Floating Mist", Effect.mist, bounds=(1, 8), background=True),
+        _palette(119, "Stretch", Effect.stretch, speed_min=1),
+        _palette(120, "Cover", Effect.cover, speed_min=1, grouped=True),
         _palette(
             121,
             "Colour Wall",
-            _EFFECT.colour_wall,
+            Effect.colour_wall,
             variants=(
                 PaletteSubstyle(5, "both", "Both directions"),
                 _UP,
@@ -141,26 +138,24 @@ PALETTE = PaletteSpec(
             speed_default=100,
             grouped=True,
         ),
-        _palette(
-            122, "Separation 1", _EFFECT.separation, variants=(_SPREAD,), bounds=(1, 8), speed_min=1, enabled=True
-        ),
-        _palette(123, "Separation 2", _EFFECT.separation, variants=(_GATHER,), bounds=(1, 8), speed_min=1),
+        _palette(122, "Separation 1", Effect.separation, variants=(_SPREAD,), bounds=(1, 8), speed_min=1, enabled=True),
+        _palette(123, "Separation 2", Effect.separation, variants=(_GATHER,), bounds=(1, 8), speed_min=1),
         _palette(
             50,
             "Separation",
-            _EFFECT.separation,
+            Effect.separation,
             variants=(_SPREAD, _GATHER, PaletteSubstyle(10, "left", "Left"), PaletteSubstyle(11, "right", "Right")),
             bounds=(1, 8),
             speed_min=1,
             switch="Brightness change",
             enabled=True,
         ),
-        _palette(51, "Flowing", _EFFECT.flowing, variants=(_DOWN, _UP, _CYCLE), switch="Colourful", enabled=True),
-        _palette(53, "Mist", _EFFECT.mist, bounds=(1, 8), switch="Colourful", background=True),
+        _palette(51, "Flowing", Effect.flowing, variants=(_DOWN, _UP, _CYCLE), switch="Colourful", enabled=True),
+        _palette(53, "Mist", Effect.mist, bounds=(1, 8), switch="Colourful", background=True),
         _palette(
             54,
             "Twinkle",
-            _EFFECT.twinkle,
+            Effect.twinkle,
             variants=(_UP, _DOWN),
             bounds=(1, 8),
             switch="Synchronise",

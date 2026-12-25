@@ -511,12 +511,6 @@ def _paint(content: PaintBody) -> bytes:
     return serialize(root, size)
 
 
-def chromatic_speed(data: bytes, speed: int) -> bytes:
-    root = parse(load_generated_class("chromatic_scene", "ChromaticScene"), data)
-    root.speed = speed
-    return serialize(root, len(data))
-
-
 def layer_speeds(data: bytes, speeds: tuple[int, ...]) -> bytes:
     root = parse(Layers, data)
     if root._io.pos() != len(data) or len(root.payload.layers) != len(speeds):
