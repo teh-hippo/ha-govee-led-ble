@@ -24,13 +24,9 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content, content_route
-from custom_components.ha_govee_led_ble.effects.content import (
-    PAINTED_KIND,
-    PALETTE_COMBINED_KIND,
-    PALETTE_KIND,
-    EffectError,
-)
+from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.identity import IdentityValue
 from custom_components.ha_govee_led_ble.models.product import Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS

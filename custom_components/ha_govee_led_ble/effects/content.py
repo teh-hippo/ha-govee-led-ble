@@ -5,18 +5,18 @@ other kinds are carried unchanged.
 """
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Any
 from uuid import UUID, uuid4
 
+from ..models.editing import EffectError
+
 EFFECT_SCHEMA_VERSION = 2
 MAX_EFFECT_NAME_LENGTH = 128
 _KIND_MAX_LENGTH = 128
-_CHANNELS = 3
-_CHANNEL_MAX = 0xFF
 MAX_TIMESTAMP_LENGTH = 64
 MAX_SAFE_INTEGER = 9_007_199_254_740_991  # the largest integer the frontend's JSON numbers hold exactly
 MAX_EFFECT_DOCUMENT_BYTES = 65_536
@@ -39,10 +39,6 @@ SCENE_BUILTIN_KIND = "scene_builtin"
 SCENE_GROUPS_KIND = "scene_groups"
 SCENE_PALETTE_KIND = "scene_palette"
 SCENE_LAYERED_KIND = "scene_layered"
-
-
-class EffectError(ValueError):
-    """Effect data is malformed or cannot run on the target."""
 
 
 def canonical_hash(document: Mapping[str, Any]) -> str:
@@ -166,25 +162,3 @@ class Item:
     @property
     def kind(self) -> str:
         return str(self.content["kind"])
-
-
-def _int(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def rgb(value: object, name: str) -> tuple[int, int, int]:
-    if (
-        not isinstance(value, Sequence)
-        or isinstance(value, str)
-        or len(value) != _CHANNELS
-        or not all(_int(channel) and 0 <= channel <= _CHANNEL_MAX for channel in value)
-    ):
-        raise EffectError(f"{name} must contain three integer channels from 0 to {_CHANNEL_MAX}")
-    return (value[0], value[1], value[2])
-
-
-def integer(raw: Mapping[str, Any], key: str, low: int, high: int) -> int:
-    value = raw.get(key)
-    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
-        raise EffectError(f"{key} must be an integer from {low} to {high}")
-    return value

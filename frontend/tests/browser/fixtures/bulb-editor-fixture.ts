@@ -1,3 +1,4 @@
+import { bulb } from "../../drawing-catalogues";
 import type { GoveeLedEffectStudio } from "../../../src/panel";
 import type { DeviceCatalogue, EffectContent, GroupedContent, HomeAssistant, LibraryItem } from "../../../src/types";
 import manifest from "../../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
@@ -17,7 +18,7 @@ const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> =
 const catalogue: DeviceCatalogue = {
   grouped_positions: 10, bulb_colours: true,
   custom_kinds: ["grouped", "palette", "static_rgb", ...location.search.includes("no-drawing") ? [] : ["drawing" as const]], painted: null, music: null, video: null, layered: null,
-  drawing: location.search.includes("no-drawing") ? undefined : { format: "bulb", width: 10, height: 6, max_layers: 3, duration_max: 30000, content: drawing(0) },
+  drawing: location.search.includes("no-drawing") ? undefined : bulb(drawing(0)),
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({
       id: label.toLowerCase(), label, family: i + 1, variations: i ? [{ id: "cycle", label: "Cycle", variant: 0 }]

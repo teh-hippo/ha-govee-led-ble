@@ -10,10 +10,10 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN, address_id
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
-from custom_components.ha_govee_led_ble.effects.drawing import defaults
+from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
-from custom_components.ha_govee_led_ble.models.effects import BULB_CANVAS
+from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h7046.drawing import DRAWING
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, word_indexed_uploads
@@ -393,7 +393,7 @@ async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     effect = await studio.saved.create("Patio", content, None)
     before = studio.saved.compile(model, effect.content, 23).intent
-    drawing = defaults("bulb", BULB_CANVAS)["content"]
+    drawing = DRAWING.studio()["drawing"]["content"]
     await studio.saved.update(design.id, "Ocean", drawing, design.version, design.updated_at, None)
     assert studio.saved.compile(model, effect.content, 23).intent == before
     kept = await studio.saved.delete(

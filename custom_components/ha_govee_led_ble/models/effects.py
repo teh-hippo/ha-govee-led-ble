@@ -3,11 +3,11 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
-from typing import Literal
 
 from ..protocol.transport import Transfer
 from ..protocol.writers import native_bodies
 from ..protocol.writers.single_palette_diy import SIZED_PALETTE_MAX, SIZED_VARIANT_MAX, SizedVariant
+from .editing import Editor
 from .layered_presets import LayeredReply
 
 _CATALOGUE_MARKER = b"\x50"
@@ -49,22 +49,6 @@ class Start(StrEnum):
     SCENE = "scene"
 
 
-type Encoding = Literal["matrix_motion", "raster", "coordinates", "curtain", "projection", "bulb"]
-
-
-@dataclass(frozen=True, slots=True)
-class Canvas:
-    width: int
-    height: int
-    layers: int
-    speed_min: int = 0
-    max_upload_frames: int | None = None
-    cells: int | None = None
-
-
-BULB_CANVAS = Canvas(10, 6, 3, cells=55)
-
-
 @dataclass(frozen=True)
 class EffectRoute:
     """How a lamp takes one kind of uploaded effect: the transfer its body travels in, and what starts it."""
@@ -79,8 +63,7 @@ class EffectRoute:
     positions: int | None = field(default=None, kw_only=True)  # the bulbs a group's mask covers
     upload_reply: LayeredReply = field(default="status", kw_only=True)
     before_write_interval: float | None = field(default=None, kw_only=True)
-    encoding: Encoding | None = field(default=None, kw_only=True)
-    canvas: Canvas | None = field(default=None, kw_only=True)
+    editor: Editor | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:
         assert self.destination_range is not None
@@ -113,7 +96,6 @@ class NativeFamily:
     transfer: Transfer
     subtype: int  # the upload subtype the body travels under
     variants: tuple[SizedPaletteVariant, ...] = ()
-    spatial_variants: tuple[int, ...] = ()
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
 
     def from_catalogue(self, body: bytes) -> bytes:

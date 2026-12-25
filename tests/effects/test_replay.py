@@ -2,14 +2,14 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.effects import drawing, grouped
+from custom_components.ha_govee_led_ble.effects import grouped
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content, content_route
-from custom_components.ha_govee_led_ble.effects.content import MAX_EFFECT_DOCUMENT_BYTES, EffectError, Item
+from custom_components.ha_govee_led_ble.effects.content import MAX_EFFECT_DOCUMENT_BYTES, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template, video_template
-from custom_components.ha_govee_led_ble.models.effects import Canvas
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from tests.effects.fixtures import METEORS
 from tests.lamps import HRGBIC as STRIP
-from tests.lamps import HTRANSFER, HVIDEO
+from tests.lamps import HTRANSFER, HVIDEO, choices
 
 HRGBIC = STRIP.resolve()
 
@@ -69,7 +69,7 @@ def test_grouped_editor_requires_every_colour_group() -> None:
 
 
 def test_drawing_refuses_an_unknown_mode_before_encoding() -> None:
-    canvas = Canvas(16, 16, 3)
-    draft = drawing.defaults("raster", canvas)["content"]
+    editor = choices.own_editor("drawing")
+    draft = editor.studio()["drawing"]["content"]
     with pytest.raises(EffectError, match="drawing kind or mode"):
-        drawing.encode("raster", canvas, {**draft, "mode": "unknown"}, HRGBIC.schema)
+        editor.encode({**draft, "mode": "unknown"})

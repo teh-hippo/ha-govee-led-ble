@@ -6,6 +6,7 @@ from typing import Any
 from kaitaistruct import KaitaiStructError, ValidationFailedError
 
 from ..models.catalogue import Scene, SceneType
+from ..models.editing import EffectError, integer, rgb
 from ..models.product import Resolved
 from ..models.vocab import EffectKind
 from ..protocol.frame import SharedValues, child, pack, parse, rgb_node, serialize
@@ -19,16 +20,7 @@ from ..protocol.writers.effect_bodies import (
     read_selection,
 )
 from . import native
-from .content import (
-    NATIVE_DIY_KIND,
-    NATIVE_PAINT_KIND,
-    SCENE_BUILTIN_KIND,
-    SCENE_LAYERED_KIND,
-    SCENE_PALETTE_KIND,
-    EffectError,
-    integer,
-    rgb,
-)
+from .content import NATIVE_DIY_KIND, NATIVE_PAINT_KIND, SCENE_BUILTIN_KIND, SCENE_LAYERED_KIND, SCENE_PALETTE_KIND
 from .layers import scene_layer_content
 
 _BYTE_MAX = 0xFF

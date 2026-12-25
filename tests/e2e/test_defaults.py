@@ -7,8 +7,9 @@ import pytest
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.defaults import Defaults, catalogue_template, get_defaults
-from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, EffectError
+from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Scene

@@ -1,0 +1,45 @@
+"""Drawings on the table lamp's matrix."""
+
+from typing import Any
+
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, rgb_node, schema_root, serialize
+from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
+from ..drawing import Canvas, Drawing
+
+_Matrix = schema_root("matrix_layers")
+_WORD = 2
+_HEADER = 1 + RGB_SIZE + 3  # discriminator, background, brightness, mode, count
+_RECORD = 1 + _WORD + 5 + _WORD + 4  # kind, data length, controls, duration, reserved
+_ROTATION = (9, 10)
+
+
+def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
+    record = child(_Matrix.Layer, parent)
+    body = record.body = child(_Matrix.CoordinateLayer, record)
+    colour_groups(body, layer)
+    body.speed, body.brightness, body.action = layer.speed, 100, layer.action
+    body.show_type = int(parent.show_type == DrawingMode.mixed and layer.role == "frame")
+    body.priority = ordinal if parent.show_type == DrawingMode.overlay else layer.priority
+    body.duration = layer.duration
+    record.length = _RECORD + body.len_data
+    return record
+
+
+def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+    root = _Matrix()
+    root.background = rgb_node(root, background)
+    root.background_brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
+    root.layers = [_coordinate_layer(root, layer, index) for index, layer in enumerate(layers, 1)]
+    size = _HEADER - 1 + sum(_WORD + record.length for record in root.layers)
+    return bytes((_Matrix.Marker.upload,)) + serialize(root, size)
+
+
+DRAWING = Drawing(
+    Canvas(12, 11, 3, speed_min=1, max_upload_frames=24),
+    _body,
+    duration=(10000, 30000),
+    actions={"all": (*range(9), *_ROTATION)},
+    single_actions=frozenset(_ROTATION),
+    ordered=(("mixed", "overlay"),),
+).editor

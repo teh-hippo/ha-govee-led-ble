@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .projection import PROJECTION
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"))
 
@@ -24,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.actions(via.disconnect_projector_speaker)
     yield spec.scenes(unit.menu.scenes, via.projector_scene)
     yield spec.sounds(volume=(0, 100))
-    yield spec.design(unit.menu.projection, via.upload_then_start("a3", require=read.prefix_status))
+    yield spec.design(unit.menu.projection(editor=PROJECTION), via.upload_then_start("a3", require=read.prefix_status))
 
     yield spec.reports(read.mode, read.colour_if_present)
     if live:

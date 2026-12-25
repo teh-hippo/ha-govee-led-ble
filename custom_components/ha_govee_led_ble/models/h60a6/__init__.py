@@ -6,6 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from .effects import NATIVE, PAINT
+from .spatial import SPATIAL
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3", "1/4"))
 connection = Connection(bulk_partial=True, power_refresh="mode_on")
@@ -51,7 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.native_diy(NATIVE), via.upload_then_start("a3", fixed=254))
     yield spec.design(unit.menu.native_paint, via.upload_then_start("a4", fixed=254))
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start("a4", fixed=800))
-    yield spec.design(unit.menu.spatial, via.upload_then_start)
+    yield spec.design(unit.menu.spatial(editor=SPATIAL), via.upload_then_start)
 
     yield spec.reports(read.bulk_parts, read.mode)
     if split:

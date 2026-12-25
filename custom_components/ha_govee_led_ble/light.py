@@ -25,8 +25,8 @@ from .const import DOMAIN, EFFECT_CUSTOM, EFFECT_OFF
 from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
-from .effects.content import EffectError
 from .entity import GoveeEntity, command_error
+from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
 from .models.vocab import Capability, EffectKind, PartDialect, Read, Start

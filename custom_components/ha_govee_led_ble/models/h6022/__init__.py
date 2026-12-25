@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
 
@@ -19,8 +20,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.matrix_scene)
     yield spec.music(MUSIC, via.compact_music, sensitivity=(0, 99))
     yield spec.design(
-        unit.menu.drawing(12, 11, layers=3, speed_min=1, max_upload_frames=24),
-        via.upload_then_start("a3", encoding="coordinates", require=read.prefix_status),
+        unit.menu.drawing(editor=DRAWING),
+        via.upload_then_start("a3", require=read.prefix_status),
     )
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 

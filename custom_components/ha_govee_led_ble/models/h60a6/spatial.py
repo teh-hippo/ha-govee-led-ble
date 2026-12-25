@@ -1,14 +1,14 @@
-"""Compile spatial motions into the native layers supported by a light."""
+"""Spatial motions, expanded into the ceiling light's native layers."""
 
 from collections.abc import Mapping
 from random import Random
 from typing import Any
 
-from ..models.product import Resolved
-from ..models.vocab import MUSIC_PALETTE
-from ..protocol.writers import native_bodies as native
-from .content import EffectError, integer, rgb
+from ...protocol.writers import native_bodies as native
+from ..editing import Editor, EffectError, NativeDesign, integer, rgb
+from ..vocab import MUSIC_PALETTE
 
+FAMILY = 797
 _OFFSETS = {1: (0, -50), 2: (0, 50), 3: (50, 0), 4: (-50, 0)}
 _MAX_COLOURS = 8
 _POINT_LIMIT = 120
@@ -33,19 +33,17 @@ _CONTROLS: dict[int, dict[str, Any]] = {
 }
 
 
-def defaults(model: Resolved) -> list[dict[str, Any]]:
+def defaults() -> list[dict[str, Any]]:
     """Offer each direction once; scanning rebound is a separate control."""
     choices: list[dict[str, Any]] = []
-    for family in model.native_families.values():
-        for variant in family.spatial_variants:
-            controls = _CONTROLS[variant]
-            if variant == 1:
-                choices.extend(dict(controls, direction=value) for value in ("right", "up", "down", "left"))
-            elif controls["motion"] == "scanning":
-                if not any(choice["motion"] == "scanning" for choice in choices):
-                    choices.extend(dict(controls, direction=value) for value in _SCAN)
-            else:
-                choices.append(controls)
+    for variant, controls in _CONTROLS.items():
+        if variant == 1:
+            choices.extend(dict(controls, direction=value) for value in ("right", "up", "down", "left"))
+        elif controls["motion"] == "scanning":
+            if not any(choice["motion"] == "scanning" for choice in choices):
+                choices.extend(dict(controls, direction=value) for value in _SCAN)
+        else:
+            choices.append(controls)
     return [
         {
             "kind": "spatial",
@@ -57,33 +55,28 @@ def defaults(model: Resolved) -> list[dict[str, Any]]:
     ]
 
 
-def compile_body(model: Resolved, content: Mapping[str, Any]) -> tuple[int, native.DiyBody]:
+def encode(content: Mapping[str, Any]) -> NativeDesign:
     direction = content.get("direction")
-    for family_id, family in model.native_families.items():
-        for variant in family.spatial_variants:
-            controls = _CONTROLS[variant]
-            if (
-                content.keys() != controls.keys() | {"kind", "palette", "speed"}
-                or content["motion"] != controls["motion"]
-            ):
+    for variant, controls in _CONTROLS.items():
+        if content.keys() != controls.keys() | {"kind", "palette", "speed"} or content["motion"] != controls["motion"]:
+            continue
+        values = dict(content, variant=variant)
+        if variant == 1:
+            if direction not in _FLOW:
                 continue
-            values = dict(content, variant=variant)
-            if variant == 1:
-                if direction not in _FLOW:
-                    continue
-                values["direction"] = _FLOW.index(direction) + 1
-            elif variant in (2, 3, 4) and direction != controls["direction"]:
+            values["direction"] = _FLOW.index(direction) + 1
+        elif variant in (2, 3, 4) and direction != controls["direction"]:
+            continue
+        elif variant in (7, 8):
+            if content["rebound"] is not controls["rebound"] or direction not in _SCAN:
                 continue
-            elif variant in (7, 8):
-                if content["rebound"] is not controls["rebound"] or direction not in _SCAN:
-                    continue
-                angle = integer(content, "angle", 30, 360)
-                if angle % 30:
-                    raise EffectError("scan angle must be a multiple of 30 degrees")
-                values.update(direction=_SCAN.index(direction) + 8, count=angle // 30)
-            elif variant in (9, 10) and content["synchronised"] is not controls["synchronised"]:
-                continue
-            return family_id, body(values)
+            angle = integer(content, "angle", 30, 360)
+            if angle % 30:
+                raise EffectError("scan angle must be a multiple of 30 degrees")
+            values.update(direction=_SCAN.index(direction) + 8, count=angle // 30)
+        elif variant in (9, 10) and content["synchronised"] is not controls["synchronised"]:
+            continue
+        return NativeDesign(FAMILY, body(values))
     raise EffectError("This light does not support these spatial settings")
 
 
@@ -166,3 +159,6 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
         case _:
             raise EffectError("Unsupported ceiling variant")
     return native.DiyBody(layers, (background,), 5 if variant == _SYNC_BREATHING else 15)
+
+
+SPATIAL = Editor(lambda: {"spatial": defaults()}, encode)

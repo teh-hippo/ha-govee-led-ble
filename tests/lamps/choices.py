@@ -1,8 +1,10 @@
 """Real authoring data for made-up lamps, found by what it is for rather than by model."""
 
 from collections.abc import Iterator
+from typing import Any
 
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
+from custom_components.ha_govee_led_ble.models.editing import Editor
 from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.product import Video as VideoSpec
@@ -38,3 +40,15 @@ def music(start: str, mode: str) -> MusicSpec:
 
 def video(start: str) -> VideoSpec:
     return next(spec for model in _shipped() if (spec := model.video_spec) and spec.start.name == start)
+
+
+def own_editor(name: str, *, cells: bool = False) -> Editor:
+    """A shipped lamp's own editor; `cells` asks for a canvas with fewer cells than its grid."""
+    editors = (design.editor.editor for model in _shipped() for design in model.designs if design.editor.name == name)
+    return next(item for item in editors if item and (not cells or item.studio()[name]["cells"]))
+
+
+def drawing() -> dict[str, Any]:
+    """A drawing a bulb group can hold."""
+    content: dict[str, Any] = own_editor("drawing", cells=True).studio()["drawing"]["content"]
+    return content

@@ -3,11 +3,11 @@
 from collections.abc import Mapping
 from typing import Any
 
+from ..models.editing import EffectError, integer, rgb
 from ..models.grouped_layers import GroupedTemplates
 from ..models.product import Resolved
 from ..models.registry import MODELS
 from ..models.vocab import Recipe
-from .content import EffectError, integer, rgb
 from .layers import preset_layer_content
 
 

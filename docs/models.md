@@ -60,6 +60,7 @@ A model's own files are declarative, apart from an [extension file](architecture
 | `models/<sku>/__init__.py` | `identity`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
 | `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
 | `models/<sku>/music.py`, `effects.py`, `video.py` | The choices it offers where they are not the standard set, passed directly to its declaration. |
+| `models/<sku>/drawing.py` and similar | An editor only it has: an `Editor` with its Studio defaults and the body it writes. |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |

@@ -1,18 +1,16 @@
 import { css, html, LitElement } from "lit";
 import { decodeDrawingCatalogue, renderDrawing } from "../../../src/drawing-editor";
 import { blankDrawing } from "../../../src/drawing-model";
+import { picture } from "../../drawing-catalogues";
 import { studioBaseStyles, studioCardStyles, studioTokenStyles } from "../../../src/studio-styles";
 
-const catalogue = decodeDrawingCatalogue({
-  format: "curtain", width: 20, height: 26, max_layers: 5, duration_max: 30000,
-  content: {
-    kind: "drawing", mode: "overlay", background: [255, 255, 255], brightness: 100,
-    layers: [{
-      role: "overlay", target: "all", action: 0, speed: 0, duration: 500, priority: 1,
-      pixels: [[255, 0, 0], ...Array(519).fill(null)],
-    }],
-  },
-});
+const catalogue = decodeDrawingCatalogue(picture({
+  kind: "drawing", mode: "overlay", background: [255, 255, 255], brightness: 100,
+  layers: [{
+    role: "overlay", target: "all", action: 0, speed: 0, duration: 500, priority: 1,
+    pixels: [[255, 0, 0], ...Array(519).fill(null)],
+  }],
+}));
 
 class DrawingFixture extends LitElement {
   static override styles = [studioTokenStyles, studioBaseStyles, studioCardStyles, css`

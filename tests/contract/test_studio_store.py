@@ -7,9 +7,8 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import EffectError, Item
-from custom_components.ha_govee_led_ble.effects.drawing import defaults
-from custom_components.ha_govee_led_ble.models.effects import BULB_CANVAS
+from custom_components.ha_govee_led_ble.effects.content import Item
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
@@ -18,6 +17,7 @@ from custom_components.ha_govee_led_ble.storage import Document
 from custom_components.ha_govee_led_ble.studio import SavedNameError, Studio
 from custom_components.ha_govee_led_ble.studio.store import LIBRARY, STORES, ConflictError, Library, NotFoundError
 from tests.effects.fixtures import METEORS
+from tests.lamps import choices
 
 
 async def test_removing_a_device_forgets_only_its_music(hass) -> None:
@@ -31,7 +31,7 @@ async def test_removing_a_device_forgets_only_its_music(hass) -> None:
 async def test_linked_drawing_cannot_link_to_itself_and_deletes_atomically(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    design = await studio.saved.create("Stars", defaults("bulb", BULB_CANVAS)["content"], None)
+    design = await studio.saved.create("Stars", choices.drawing(), None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     with pytest.raises(EffectError, match="itself"):
         await studio.saved.update(design.id, design.name, content, design.version, design.updated_at, None)
@@ -70,7 +70,7 @@ async def test_linked_palettes_delete_to_plain_colours_even_without_a_palette(ha
 async def test_editing_a_linked_design_ends_the_confirmed_match(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    design = await studio.saved.create("Stars", defaults("bulb", BULB_CANVAS)["content"], None)
+    design = await studio.saved.create("Stars", choices.drawing(), None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     effect = await studio.saved.create("Patio", content, None)
     active = {
@@ -104,7 +104,7 @@ async def test_unusable_bulb_groups_are_refused(hass, groups, reason) -> None:
 async def test_a_linked_design_cannot_become_another_kind(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    design = await studio.saved.create("Stars", defaults("bulb", BULB_CANVAS)["content"], None)
+    design = await studio.saved.create("Stars", choices.drawing(), None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     await studio.saved.create("Patio", content, None)
     music = {"kind": "music", "mode": "fire"}

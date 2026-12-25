@@ -1,13 +1,66 @@
-"""Author projection effects using motion presets or independent light sources."""
+"""Projection effects, authored as motion presets or independent light sources."""
 
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Any
 
-from ..protocol.converters import Rgb
-from ..protocol.writers import optics
-from ..protocol.writers.optics import Aurora, Stars
-from .content import EffectError, integer, rgb
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, rgb_node, serialize
+from ...protocol.writers.projector import Wire
+from ..editing import Editor, EffectError, integer, rgb
+
+PATTERNS = tuple(pattern.name for pattern in Wire.LightPattern)
+DIRECTIONS = tuple(direction.name for direction in Wire.MovementDirection)
+
+
+@dataclass(frozen=True)
+class Aurora:
+    enabled: bool
+    brightness: int
+    pattern: str
+    speed: int
+    colours: tuple[Rgb, ...]
+
+
+@dataclass(frozen=True)
+class Stars:
+    enabled: bool
+    brightness: int
+    flicker: bool
+    flicker_speed: int
+    movement: bool
+    movement_speed: int
+
+
+def _source(layer: Any, source: Aurora) -> Any:
+    node = child(Wire.Source, layer)
+    node.enabled, node.brightness = int(source.enabled), source.brightness
+    node.pattern = Wire.LightPattern[source.pattern]
+    node.speed = source.speed
+    palette = node.colours = child(Wire.Palette, node, False)
+    palette.num_colours = len(source.colours)
+    palette.colours = [rgb_node(palette, colour) for colour in source.colours]
+    return node
+
+
+def _body(speed: int, direction: str, stars: Stars, coarse: Aurora, fine: Aurora | None) -> bytes:
+    scene = child(Wire.Scene, Wire())
+    scene.num_layers = 1
+    record = child(Wire.Record, scene)
+    scene.layers = [record]
+    layer = record.body = child(Wire.Layer, record)
+    layer.movement, layer.direction = speed, Wire.MovementDirection[direction]
+    layer.control = Wire.SourceSelection.unified if fine is None else Wire.SourceSelection.split
+    layer.coarse = _source(layer, coarse)
+    if fine is not None:
+        layer.fine = _source(layer, fine)
+    layer.stars, layer.brightness = int(stars.enabled), stars.brightness
+    layer.flicker, layer.flicker_speed = int(stars.flicker), stars.flicker_speed
+    layer.moving, layer.movement_speed = int(stars.movement), stars.movement_speed
+    layer.duration, layer.tail = 0, b""
+    record.len_body = layer.encoded_size
+    return serialize(scene, scene.header_size + record.header_size + record.len_body)[1:]
+
 
 _CHANNELS = ("unified", "coarse", "fine")
 _STARS = ("flicker", "movement")
@@ -17,7 +70,7 @@ _RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255),
 
 def defaults() -> list[dict[str, Any]]:
     documents: list[dict[str, Any]] = []
-    for motion in (*optics.PATTERNS, "sky"):
+    for motion in (*PATTERNS, "sky"):
         for variant in _STARS if motion in ("stream", "sky") else _CHANNELS:
             document: dict[str, Any] = {
                 "kind": "projection",
@@ -82,29 +135,29 @@ def _colours(value: object) -> tuple[Rgb, ...]:
 
 
 def _simple(content: Mapping[str, Any]) -> bytes:
-    motion = _choice(content, "motion", (*optics.PATTERNS, "sky"))
+    motion = _choice(content, "motion", (*PATTERNS, "sky"))
     fields = ("kind", "mode", "motion", "variant", "speed", "colours")
     _fields(content, *(fields if motion == "sky" else (*fields, "direction")))
-    direction = "up" if motion == "sky" else _choice(content, "direction", optics.DIRECTIONS)
+    direction = "up" if motion == "sky" else _choice(content, "direction", DIRECTIONS)
     speed = integer(content, "speed", 0, 100)
     colours = _colours(content["colours"])
     if motion in ("stream", "sky"):
         flicker = _choice(content, "variant", _STARS) == "flicker"
         stars = Stars(True, 100, flicker, speed if flicker else 10, not flicker, 1 if flicker else speed)
         if motion == "stream":
-            return optics.encode(speed, direction, stars, Aurora(True, 100, motion, 99 if speed else 0, colours), None)
+            return _body(speed, direction, stars, Aurora(True, 100, motion, 99 if speed else 0, colours), None)
         patterns = ("fade", "breathe") if flicker else ("breathe", "fade")
         coarse, fine = (Aurora(True, 100, pattern, speed, colours) for pattern in patterns)
-        return optics.encode(speed, direction, stars, coarse, fine)
+        return _body(speed, direction, stars, coarse, fine)
 
     variant = _choice(content, "variant", _CHANNELS)
     active = Aurora(True, 100, motion, speed, colours)
     stars = Stars(False, 1, True, 1, True, 1)
     if variant == "fine":
         coarse = Aurora(False, 100, "fade", 10, ((0, 199, 203), (254, 241, 255)))
-        return optics.encode(speed, direction, stars, coarse, active)
+        return _body(speed, direction, stars, coarse, active)
     inactive = Aurora(False, 1, "fade", 1, ()) if variant == "coarse" else None
-    return optics.encode(speed, direction, stars, active, inactive)
+    return _body(speed, direction, stars, active, inactive)
 
 
 def _channel(value: object) -> Aurora:
@@ -112,7 +165,7 @@ def _channel(value: object) -> Aurora:
     return Aurora(
         _switch(channel, "enabled"),
         integer(channel, "brightness", 1, 100),
-        _choice(channel, "pattern", optics.PATTERNS),
+        _choice(channel, "pattern", PATTERNS),
         integer(channel, "speed", 0, 100),
         _colours(channel["colours"]),
     )
@@ -142,10 +195,13 @@ def encode(content: Mapping[str, Any]) -> bytes:
         raise EffectError("select an aurora channel")
     if not enabled and not stars.enabled:
         raise EffectError("select a projection source")
-    return optics.encode(
+    return _body(
         integer(aurora, "speed", 0, 100),
-        _choice(aurora, "direction", optics.DIRECTIONS),
+        _choice(aurora, "direction", DIRECTIONS),
         stars,
         coarse if enabled else replace(coarse, enabled=False),
         fine if enabled else None,
     )
+
+
+PROJECTION = Editor(lambda: {"projection": defaults()}, encode)

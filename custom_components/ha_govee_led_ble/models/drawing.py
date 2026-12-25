@@ -1,0 +1,159 @@
+"""Check an editable matrix drawing against the rules of the lamp it is for."""
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from ..protocol.converters import Rgb
+from ..protocol.transport import BODY_SIZE
+from ..protocol.writers import native_bodies
+from ..protocol.writers.drawing import DrawingMode, Layer
+from .editing import Editor, EffectError, integer, rgb
+
+_UPLOAD_HEADER = 3  # marker, frame count and subtype
+_DURATION_STEP = 10
+_ACTION_MAX = 11
+_MODES = {mode.name: mode for mode in DrawingMode}
+
+
+@dataclass(frozen=True, slots=True)
+class Canvas:
+    width: int
+    height: int
+    layers: int
+    speed_min: int = 0
+    max_upload_frames: int | None = None
+    cells: int | None = None
+
+
+def _fields(value: object, *keys: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping) or set(value) != set(keys):
+        raise EffectError(f"expected drawing fields: {', '.join(keys)}")
+    return value
+
+
+def _colour(value: object) -> Rgb:
+    if not isinstance(value, list):
+        raise EffectError("drawing colours must be RGB arrays")
+    return rgb(value, "drawing colour")
+
+
+def _pixels(value: object, canvas: Canvas, target: str) -> tuple[Rgb | None, ...]:
+    if not isinstance(value, list) or len(value) != canvas.width * canvas.height:
+        raise EffectError("drawing pixel count does not match the canvas")
+    pixels = tuple(None if item is None else _colour(item) for item in value)
+    if not any(pixels):
+        raise EffectError("each drawing layer needs a painted cell")
+    if (target == "lamp" and any(pixels[-canvas.width :])) or (target == "base" and any(pixels[: -canvas.width])):
+        raise EffectError("painted cell outside drawing target")
+    return pixels
+
+
+@dataclass(frozen=True, slots=True)
+class Drawing:
+    canvas: Canvas
+    write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
+    duration: tuple[int, int]  # default and longest
+    actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
+    speed: int = 50
+    slowest: int = 1  # the least speed the editor offers
+    still: bool = False  # a layer at speed zero holds still
+    modes: tuple[str, ...] = tuple(_MODES)
+    mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
+    ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
+    single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
+    subtype: int = native_bodies.SUBTYPE
+
+    @property
+    def editor(self) -> Editor:
+        return Editor(self.studio, self.encode, self.subtype)
+
+    def studio(self) -> dict[str, Any]:
+        canvas = self.canvas
+        duration, duration_max = self.duration
+        layer = {
+            "role": "overlay",
+            "target": "all",
+            "action": 0,
+            "speed": self.speed,
+            "duration": duration,
+            "priority": 1,
+            "pixels": [[255, 0, 0], *([None] * (canvas.width * canvas.height - 1))],
+        }
+        return {
+            "drawing": {
+                "width": canvas.width,
+                "height": canvas.height,
+                "max_layers": canvas.layers,
+                "duration_max": duration_max,
+                "speed_min": self.slowest,
+                "still": self.still,
+                "cells": canvas.cells,
+                "modes": list(self.modes),
+                "roles": dict(self.mixed),
+                "actions": {target: list(actions) for target, actions in self.actions.items()},
+                "single_actions": sorted(self.single_actions),
+                "ordered": [list(pair) for pair in self.ordered],
+                "content": {
+                    "kind": "drawing",
+                    "mode": "overlay",
+                    "background": [255, 255, 255],
+                    "brightness": 100,
+                    "layers": [layer],
+                },
+            }
+        }
+
+    def _layer(self, value: object, mode: str) -> Layer:
+        raw = _fields(value, "role", "target", "action", "speed", "duration", "priority", "pixels")
+        role, target = raw["role"], raw["target"]
+        roles = {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
+        if role not in roles:
+            raise EffectError("invalid drawing layer role")
+        if not isinstance(target, str) or target not in self.actions:
+            raise EffectError("invalid drawing target")
+        action = integer(raw, "action", 0, _ACTION_MAX)
+        if action not in self.actions[target]:
+            raise EffectError("invalid drawing action")
+        duration = integer(raw, "duration", 100, self.duration[1])
+        if duration % _DURATION_STEP:
+            raise EffectError("drawing duration must use 10 ms steps")
+        return Layer(
+            role,
+            target,
+            action,
+            integer(raw, "speed", self.canvas.speed_min, 100),
+            duration,
+            integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
+            _pixels(raw["pixels"], self.canvas, target),
+        )
+
+    def encode(self, content: Mapping[str, Any]) -> bytes:
+        canvas = self.canvas
+        raw = _fields(content, "kind", "mode", "background", "brightness", "layers")
+        mode = raw["mode"]
+        if raw["kind"] != "drawing" or not isinstance(mode, str) or mode not in _MODES:
+            raise EffectError("invalid drawing kind or mode")
+        if mode not in self.modes:
+            raise EffectError(f"this drawing requires {' or '.join(self.modes)}")
+        items = raw["layers"]
+        capacity = self.mixed if mode == "mixed" else {}
+        limit = sum(capacity.values()) or canvas.layers
+        if not isinstance(items, list) or not 1 <= len(items) <= limit:
+            raise EffectError("invalid drawing layer count")
+        layers = tuple(self._layer(item, mode) for item in items)
+        background = _colour(raw["background"])
+        brightness = integer(raw, "brightness", 1, 100)
+        if canvas.cells and any(any(layer.pixels[canvas.cells :]) for layer in layers):
+            raise EffectError(f"this drawing has only {canvas.cells} cells")
+        if (mode != "overlay" or len(layers) != 1) and any(layer.action in self.single_actions for layer in layers):
+            raise EffectError("rotation requires one overlay")
+        for role, maximum in capacity.items():
+            if sum(layer.role == role for layer in layers) > maximum:
+                raise EffectError(f"too many drawing layers for {role}")
+        payload = self.write(canvas, background, brightness, _MODES[mode], layers)
+        if canvas.max_upload_frames and len(payload) + _UPLOAD_HEADER > canvas.max_upload_frames * BODY_SIZE:
+            raise EffectError(
+                f"drawing exceeds {canvas.max_upload_frames} upload frames; use fewer colours, cells or layers"
+            )
+        return payload

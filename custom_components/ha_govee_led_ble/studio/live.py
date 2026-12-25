@@ -14,7 +14,7 @@ from homeassistant.helpers.event import async_call_later
 from ..command_errors import command_error_key
 from ..const import DOMAIN
 from ..effects.compiler import Compiled
-from ..effects.content import EffectError
+from ..models.editing import EffectError
 from ..models.product import Resolved
 from ..models.vocab import Capability
 from ..runtime import intents

@@ -13,10 +13,10 @@ from custom_components.ha_govee_led_ble.effects.content import (
     PAINTED_KIND,
     PALETTE_COMBINED_KIND,
     PALETTE_KIND,
-    EffectError,
 )
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Product, Resolved
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -560,7 +560,7 @@ def _authoring(model: Resolved) -> list[str]:
     if model.geometry.fit_layered and EffectKind.LAYERED not in model.effects:
         errors.append("fit_layered has no layered effect route")
     for kind, route in model.effects.items():
-        if route.encoding is not None and (
+        if route.editor is not None and (
             route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX)
             or route.destination_range is None
             or route.fixed_code is not None

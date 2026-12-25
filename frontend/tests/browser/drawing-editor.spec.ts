@@ -1,5 +1,8 @@
 import { expect, test } from "./test";
 import type { DrawingCatalogue, DrawingContent } from "../../src/drawing-model";
+import { targeted } from "../drawing-catalogues";
+
+const blank: DrawingContent = { kind: "drawing", mode: "overlay", background: [0, 0, 0], brightness: 1, layers: [] };
 
 test("stacked settings and frame controls sit above the tools and drawing grid", async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 900 });
@@ -29,7 +32,7 @@ test("stacked settings and frame controls sit above the tools and drawing grid",
 test("frame preview follows each frame's drawing target", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/drawing-editor.html");
   const editor = page.locator("govee-drawing-editor");
-  await editor.evaluate((element: HTMLElement & { content: DrawingContent; catalogue: DrawingCatalogue }) => {
+  await editor.evaluate((element: HTMLElement & { content: DrawingContent; catalogue: DrawingCatalogue }, rules) => {
     const content = structuredClone(element.content);
     content.mode = "animation";
     content.layers = (["lamp", "base"] as const).map(target => {
@@ -37,9 +40,9 @@ test("frame preview follows each frame's drawing target", async ({ page }) => {
       pixels[target === "lamp" ? 0 : 210] = [255, 0, 0];
       return { ...content.layers[0], target, pixels, role: "frame" };
     });
-    element.catalogue = { format: "raster", width: 21, height: 11, max_layers: 10, duration_max: 25000, content };
+    element.catalogue = { ...rules, content };
     element.content = content;
-  });
+  }, targeted(blank));
   await page.getByRole("button", { name: "Play", exact: true }).tap();
   await expect.poll(() => editor.locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
     Array.from(canvas.getContext("2d")!.getImageData(18, 378, 1, 1).data)), { intervals: [100] }).toEqual([255, 0, 0, 255]);

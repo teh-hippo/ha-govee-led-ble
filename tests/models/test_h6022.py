@@ -1,9 +1,8 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.drawing import defaults
-from custom_components.ha_govee_led_ble.effects.matrix_motion import defaults as motion_defaults
-from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.h6020.motion import defaults as motion_defaults
+from custom_components.ha_govee_led_ble.models.h6022.drawing import DRAWING
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
@@ -32,9 +31,7 @@ async def test_matrix_upload_uses_operation_status(lamp, setup_entry, monkeypatc
     intent = (
         compile_content(
             runtime.resolved,
-            motion_defaults()[0]
-            if runtime.resolved.sku == "H6020"
-            else defaults("coordinates", runtime.resolved.effects[EffectKind.DRAWING].canvas)["content"],
+            motion_defaults()[0] if runtime.resolved.sku == "H6020" else DRAWING.studio()["drawing"]["content"],
             diy_code=37,
         ).intent
         if authored

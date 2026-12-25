@@ -19,20 +19,29 @@ export interface DrawingContent {
   layers: DrawingLayer[];
 }
 
-const formats = {
-  bulb: { width: 10, height: 6, max_layers: 3, duration_max: 30000 },
-  curtain: { width: 20, height: 26, max_layers: 5, duration_max: 30000 },
-  raster: { width: 21, height: 11, max_layers: 10, duration_max: 25000 },
-  coordinates: { width: 12, height: 11, max_layers: 3, duration_max: 30000 },
-};
+type Mode = DrawingContent["mode"];
+type Target = DrawingLayer["target"];
 
 export interface DrawingCatalogue {
-  format: keyof typeof formats;
   width: number;
   height: number;
   max_layers: number;
   duration_max: number;
+  speed_min: number;
+  still: boolean;
+  cells: number | null;
+  modes: Mode[];
+  roles: Partial<Record<Role, number>>;
+  actions: Partial<Record<Target, number[]>>;
+  single_actions: number[];
+  ordered: [Mode, Role][];
   content: DrawingContent;
+}
+
+export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells">;
+
+export function ordered(catalogue: DrawingCatalogue, mode: Mode, role: Role) {
+  return catalogue.ordered.some(pair => pair[0] === mode && pair[1] === role);
 }
 
 export function blankDrawing(catalogue: DrawingCatalogue): DrawingContent {
@@ -64,23 +73,25 @@ export function durationPosition(duration: number, maximum: number) {
   return 100 * ((duration - 100) / (maximum - 100)) ** (1 / durationCurve);
 }
 
-export function banks(mode: DrawingContent["mode"], raster: boolean): Role[] {
+export function banks(mode: Mode, catalogue: Pick<DrawingCatalogue, "roles">): Role[] {
   if (mode === "overlay") return ["overlay"];
   if (mode === "animation") return ["frame"];
-  return raster ? ["background", "frame", "foreground"] : ["overlay", "frame"];
+  const roles = Object.keys(catalogue.roles) as Role[];
+  return roles.length ? roles : ["overlay", "frame"];
 }
 
-export function capacity(role: Role, layers: DrawingLayer[], catalogue: Pick<DrawingCatalogue, "format" | "max_layers">) {
-  if (catalogue.format === "coordinates") return catalogue.max_layers - layers.length;
-  const max = role === "background" || role === "foreground" ? 5 : catalogue.max_layers;
-  return max - layers.filter(layer => layer.role === role).length;
+export function capacity(role: Role, layers: DrawingLayer[], catalogue: Pick<DrawingCatalogue, "roles" | "max_layers">) {
+  const limit = catalogue.roles[role];
+  return limit === undefined
+    ? catalogue.max_layers - layers.length
+    : limit - layers.filter(layer => layer.role === role).length;
 }
 
 export function composition(content: DrawingContent, mode: DrawingContent["mode"], catalogue: DrawingCatalogue): DrawingContent {
   if (mode === content.mode || (mode !== "mixed" && content.layers.length > catalogue.max_layers)) return content;
-  const role = mode === "overlay" || (mode === "mixed" && catalogue.format === "coordinates" && content.mode === "overlay")
+  const role = mode === "overlay" || (mode === "mixed" && !Object.keys(catalogue.roles).length && content.mode === "overlay")
     ? "overlay" : "frame";
-  const keepOrder = catalogue.format === "bulb" && content.mode === "overlay" && mode === "animation";
+  const keepOrder = content.mode === "overlay" && mode === "animation" && ordered(catalogue, mode, role);
   return { ...content, mode, layers: content.layers.map((layer, index) => ({ ...layer, role, priority: keepOrder ? index + 1 : 1 })) };
 }
 
@@ -91,40 +102,46 @@ export function reorder(layers: DrawingLayer[], from: number, to: number) {
   return layers.map(layer => layer.role === layers[from].role ? bank[index++] : layer);
 }
 
-export function actions(target: DrawingLayer["target"], raster: boolean, singleOverlay = false) {
-  if (target === "base") return [11, 0, 3, 4];
-  const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-  return raster ? [11, ...directions] : singleOverlay ? [...directions, 9, 10] : directions;
+export function actions(target: Target, catalogue: DrawingCatalogue, singleOverlay = false) {
+  const choices = catalogue.actions[target] ?? [];
+  return singleOverlay ? choices : choices.filter(action => !catalogue.single_actions.includes(action));
 }
 
-export function rowOffset(width: number, row: number) {
-  return width === formats.bulb.width && row === formats.bulb.height - 1 ? 2.5 : 0;
+/** The cells on this row; a canvas with fewer cells than its grid shortens its last row. */
+export function rowWidth({ width, height, cells }: Grid, row: number) {
+  return cells !== null && row === height - 1 ? cells - width * row : width;
 }
 
-export function editable(target: DrawingLayer["target"], index: number, width: number) {
-  if (width === formats.bulb.width) return index >= 0 && index < 55;
-  return target === "all" || (target === "base") === (index >= width * (formats.raster.height - 1));
+export function rowOffset(grid: Grid, row: number) {
+  return (grid.width - rowWidth(grid, row)) / 2;
 }
 
-export function retarget(layer: DrawingLayer, target: DrawingLayer["target"]) {
-  if (layer.pixels.some((pixel, i) => pixel !== null && !editable(target, i, formats.raster.width))) return undefined;
-  return { ...layer, target, action: actions(target, true).includes(layer.action) ? layer.action : 11 };
+export function editable(target: Target, index: number, { width, height, cells }: Grid) {
+  if (index < 0 || index >= (cells ?? width * height)) return false;
+  return target === "all" || (target === "base") === (index >= width * (height - 1));
 }
 
-export function paintLine(layer: DrawingLayer, width: number, start: number, end: number, colour: RGB | null, stop?: RGB) {
+export function retarget(layer: DrawingLayer, target: Target, catalogue: DrawingCatalogue) {
+  if (layer.pixels.some((pixel, i) => pixel !== null && !editable(target, i, catalogue))) return undefined;
+  const choices = actions(target, catalogue);
+  return { ...layer, target, action: choices.includes(layer.action) ? layer.action : choices[0] };
+}
+
+export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: number, colour: RGB | null, stop?: RGB) {
+  const { width } = grid;
   const pixels = layer.pixels.slice();
   const y = Math.floor(start / width);
-  const x = start % width + rowOffset(width, y);
-  const dx = end % width + rowOffset(width, Math.floor(end / width)) - x;
+  const x = start % width + rowOffset(grid, y);
+  const dx = end % width + rowOffset(grid, Math.floor(end / width)) - x;
   const dy = Math.floor(end / width) - y;
   const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)));
   for (let i = 0; i <= steps; i++) {
     const t = steps ? i / steps : 0;
     const row = Math.round(y + dy * t);
-    const column = Math.round(x + dx * t - rowOffset(width, row));
+    const column = Math.round(x + dx * t - rowOffset(grid, row));
     if (column < 0 || column >= width) continue;
     const index = row * width + column;
-    if (!editable(layer.target, index, width)) continue;
+    if (!editable(layer.target, index, grid)) continue;
     pixels[index] = colour && stop
       ? colour.map((channel, k) => Math.round(channel + t * (stop[k] - channel))) as RGB
       : colour;
@@ -150,51 +167,58 @@ function rgb(value: unknown) {
   for (const channel of value) integer(channel, 0, 255);
 }
 
+const modes: readonly unknown[] = ["overlay", "animation", "mixed"];
+const roles: readonly unknown[] = ["overlay", "frame", "background", "foreground"];
+const targets: readonly unknown[] = ["all", "lamp", "base"];
+const actionMax = 11;
+const durationMax = 0xffff * 10;
+
+/** Check the shape of a drawing.  What a particular light accepts is for the integration to decide. */
 export function decodeDrawing(value: unknown): DrawingContent {
   fields(value, ["kind", "mode", "background", "brightness", "layers"]);
-  check(value.kind === "drawing" && (value.mode === "overlay" || value.mode === "animation" || value.mode === "mixed"));
+  check(value.kind === "drawing" && modes.includes(value.mode));
   rgb(value.background);
   integer(value.brightness, 1, 100);
   check(Array.isArray(value.layers) && value.layers.length > 0);
-  const layers: unknown[] = value.layers;
-  const first = layers[0];
-  check(typeof first === "object" && first !== null && "pixels" in first && Array.isArray(first.pixels));
-  const count = first.pixels.length;
-  const format = (Object.keys(formats) as DrawingCatalogue["format"][]).find(key => formats[key].width * formats[key].height === count);
-  check(format !== undefined);
-  check((format !== "curtain" && format !== "bulb") || value.mode !== "mixed");
-  const raster = format === "raster";
-  const limits = formats[format];
-  const roles = banks(value.mode, raster);
-  for (const layer of layers) {
+  let count: number | undefined;
+  for (const layer of value.layers as unknown[]) {
     fields(layer, ["role", "target", "action", "speed", "duration", "priority", "pixels"]);
-    check(roles.some(role => role === layer.role));
-    check(layer.target === "all" || (raster && (layer.target === "lamp" || layer.target === "base")));
-    check(actions(layer.target, raster, format === "coordinates" && value.mode === "overlay" && value.layers.length === 1).some(action => action === layer.action));
-    if (format === "bulb") integer(layer.action, 0, 6);
-    integer(layer.speed, format === "coordinates" ? 1 : 0, 100);
-    integer(layer.duration, 100, limits.duration_max);
+    check(roles.includes(layer.role) && targets.includes(layer.target));
+    integer(layer.action, 0, actionMax);
+    integer(layer.speed, 0, 100);
+    integer(layer.duration, 100, durationMax);
     check(Number(layer.duration) % 10 === 0);
-    const ordered = (format === "bulb" && value.mode === "animation") || (!raster && value.mode === "mixed" && layer.role === "overlay");
-    integer(layer.priority, 1, ordered ? limits.max_layers : 1);
-    check(Array.isArray(layer.pixels) && layer.pixels.length === limits.width * limits.height && layer.pixels.some(Boolean));
-    for (const [index, pixel] of layer.pixels.entries()) {
-      if (pixel === null) continue;
-      check(editable(layer.target, index, limits.width));
-      rgb(pixel);
-    }
+    integer(layer.priority, 1, 255);
+    check(Array.isArray(layer.pixels) && layer.pixels.some(Boolean));
+    check(layer.pixels.length === (count ??= layer.pixels.length));
+    for (const pixel of layer.pixels) if (pixel !== null) rgb(pixel);
   }
-  const content = value as unknown as DrawingContent;
-  for (const role of roles) check(capacity(role, content.layers, { format, ...limits }) >= 0);
-  return structuredClone(content);
+  return structuredClone(value as unknown as DrawingContent);
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["format", "width", "height", "max_layers", "duration_max", "content"]);
-  check(value.format === "raster" || value.format === "coordinates" || value.format === "curtain" || value.format === "bulb");
-  const limits = formats[value.format];
-  for (const [key, expected] of Object.entries(limits)) check(value[key] === expected);
+  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "modes", "roles",
+    "actions", "single_actions", "ordered", "content"]);
+  for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
+  integer(value.duration_max, 100, durationMax);
+  integer(value.speed_min, 0, 100);
+  check(typeof value.still === "boolean");
+  const size = Number(value.width) * Number(value.height);
+  if (value.cells !== null) integer(value.cells, 1, size);
+  check(Array.isArray(value.modes) && value.modes.length > 0 && value.modes.every(mode => modes.includes(mode)));
+  check(typeof value.roles === "object" && value.roles !== null && typeof value.actions === "object" && value.actions !== null);
+  for (const [role, limit] of Object.entries(value.roles)) {
+    check(roles.includes(role));
+    integer(limit, 1, 255);
+  }
+  check(Object.hasOwn(value.actions, "all"));
+  for (const [target, choices] of [...Object.entries(value.actions), ["all", value.single_actions]] as [string, unknown][]) {
+    check(targets.includes(target) && Array.isArray(choices));
+    for (const action of choices) integer(action, 0, actionMax);
+  }
+  check(Array.isArray(value.ordered) && value.ordered.every(pair =>
+    Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
   const content = decodeDrawing(value.content);
-  check(content.layers[0].pixels.length === limits.width * limits.height);
-  return { format: value.format, ...limits, content };
+  check(content.layers[0].pixels.length === size);
+  return { ...structuredClone(value), content } as unknown as DrawingCatalogue;
 }

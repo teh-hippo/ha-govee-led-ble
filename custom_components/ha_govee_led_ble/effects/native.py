@@ -4,20 +4,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from typing import Any
 
+from ..models.editing import EffectError, integer, rgb
 from ..models.product import Resolved
 from ..models.vocab import EffectKind, NativeFamily
 from ..protocol.writers import native_bodies as bodies
 from ..protocol.writers import single_palette_diy as single
-from .content import (
-    ACCUMULATION_KIND,
-    DUAL_SECTION_KIND,
-    NATIVE_DIY_KIND,
-    NATIVE_PAINT_KIND,
-    SIZED_PALETTE_KIND,
-    EffectError,
-    integer,
-    rgb,
-)
+from .content import ACCUMULATION_KIND, DUAL_SECTION_KIND, NATIVE_DIY_KIND, NATIVE_PAINT_KIND, SIZED_PALETTE_KIND
 
 _BYTE = 0xFF
 _WORD = 0xFFFF

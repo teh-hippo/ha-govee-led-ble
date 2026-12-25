@@ -20,15 +20,9 @@ from ..const import DOMAIN, address_id
 from ..defaults import Defaults, catalogue_template, get_defaults
 from ..effects import scenes as scene_content
 from ..effects.compiler import compile_content
-from ..effects.content import (
-    MAX_EFFECT_NAME_LENGTH,
-    MAX_SAFE_INTEGER,
-    EffectError,
-    Item,
-    check_document,
-    check_timestamp,
-)
+from ..effects.content import MAX_EFFECT_NAME_LENGTH, MAX_SAFE_INTEGER, Item, check_document, check_timestamp
 from ..models.catalogue import Scene, SceneType, raw_catalogue
+from ..models.editing import EffectError
 from ..models.vocab import Capability, Scenes
 from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime import intents

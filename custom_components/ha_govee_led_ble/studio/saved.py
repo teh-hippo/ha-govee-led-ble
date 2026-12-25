@@ -11,10 +11,10 @@ from homeassistant.core import HomeAssistant
 
 from ..const import DOMAIN, EFFECT_CATEGORIES, EFFECT_CUSTOM, EFFECT_OFF
 from ..effect_names import entries, normalise, reserved_template_names
-from ..effects import drawing, grouped
+from ..effects import grouped
 from ..effects.compiler import Compiled, compile_content, content_route
-from ..effects.content import EffectError, Item
-from ..models.effects import BULB_CANVAS
+from ..effects.content import Item
+from ..models.editing import EffectError
 from ..models.product import Resolved
 from ..models.vocab import EffectKind
 from .store import Destination, Library, NotFoundError
@@ -38,9 +38,10 @@ def _design_ids(content: Mapping[str, Any]) -> list[str]:
 def _plain_design(group: dict[str, Any]) -> dict[str, Any]:
     child = group["child"]
     if child["kind"] == EffectKind.DRAWING:
-        child = drawing.defaults("bulb", BULB_CANVAS)["content"]
-        child["background"] = WARM_WHITE
-        child["layers"][0]["pixels"][0] = WARM_WHITE
+        layer = child["layers"][0]
+        pixels = [WARM_WHITE, *([None] * (len(layer["pixels"]) - 1))]
+        still = {**layer, "role": "overlay", "action": 0, "priority": 1, "pixels": pixels}
+        child = {**child, "mode": "overlay", "background": WARM_WHITE, "brightness": 100, "layers": [still]}
     else:
         colours = {
             key: [WARM_WHITE for _ in child[key]]

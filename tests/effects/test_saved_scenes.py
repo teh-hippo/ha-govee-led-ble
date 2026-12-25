@@ -7,11 +7,11 @@ import pytest
 
 from custom_components.ha_govee_led_ble.defaults import Defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import EffectError
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content, scene_layer_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content, encode, layer_from_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Operations, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER, MATRIX_SCENE

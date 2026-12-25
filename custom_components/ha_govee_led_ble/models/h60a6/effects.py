@@ -161,7 +161,6 @@ _FAMILIES = {
         EffectKind.NATIVE_DIY,
         Transfer.BYTE_INDEX,
         NATIVE_BODY_SUBTYPE,
-        spatial_variants=(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14),
         marked=True,
     ),
     798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, NATIVE_BODY_SUBTYPE, marked=True),

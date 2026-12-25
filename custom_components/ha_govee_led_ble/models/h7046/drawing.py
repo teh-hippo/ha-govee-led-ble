@@ -1,0 +1,36 @@
+"""Drawings on one bulb."""
+
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, rgb_node, schema_root, serialize
+from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
+from ..drawing import Canvas, Drawing
+
+_WORD = 2
+_HEADER = 1 + RGB_SIZE + 3  # discriminator, background, brightness, mode, count
+_RECORD = 1 + _WORD + 5 + _WORD + 4  # kind, data length, controls, duration, reserved
+
+
+def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+    root = schema_root("bulb_drawing")()
+    root.background = rgb_node(root, background)
+    root.brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
+    root.layers = []
+    for ordinal, layer in enumerate(layers, 1):
+        record = child(root.Layer, root)
+        colour_groups(record, layer)
+        record.speed, record.brightness, record.action = layer.speed, 100, layer.action
+        record.priority = ordinal if mode == DrawingMode.overlay else layer.priority
+        record.duration = layer.duration
+        record.length = _RECORD - 1 + record.len_data  # no per-layer show type
+        root.layers.append(record)
+    return serialize(root, _HEADER + sum(_WORD + record.length for record in root.layers))
+
+
+DRAWING = Drawing(
+    Canvas(10, 6, 3, cells=55),
+    _body,
+    duration=(2000, 30000),
+    actions={"all": tuple(range(7))},
+    modes=("overlay", "animation"),
+    ordered=(("animation", "frame"),),
+).editor
