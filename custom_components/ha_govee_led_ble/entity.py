@@ -61,16 +61,17 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
         *intents: Intent | None,
         invalid: str = "invalid_control_request",
         submission: CompiledSubmission | None = None,
+        more: bool = False,
     ) -> None:
         """Send intents in order, once every one of them is built, so a refused one sends nothing; refused input and
-        device failures become HA errors."""
+        device failures become HA errors. `more` says the caller has further commands for the same action."""
         sent = [intent for intent in intents if intent is not None]
         try:
             if len(sent) > 1:
                 for intent in sent:
                     self.coordinator.device.check(intent)
             for intent in sent:
-                await self.coordinator.submit(intent, submission=submission)
+                await self.coordinator.submit(intent, submission=submission, more=more or intent is not sent[-1])
         except ValueError as err:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
         except DeviceCommandError as err:

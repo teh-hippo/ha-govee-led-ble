@@ -554,7 +554,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             if prelude:
                 if code is None:
                     code = await studio.saved.destination(entry, content, item.id, item.version)
-                await self._submit(*prelude)
+                await self._submit(*prelude, more=True)
                 if content_route(entry.runtime_data.resolved, content) != route:
                     raise invalid
             record = await studio.apply(entry, content, metadata, diy_code=code)
