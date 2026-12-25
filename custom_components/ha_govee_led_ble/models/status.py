@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal
 
-from ..protocol.converters import KelvinRange, brightness_percent
+from ..protocol.converters import KelvinRange, Rgb, brightness_percent
 from ..protocol.writers import standard_queries
 
 
@@ -178,6 +178,7 @@ class InlineMusic(StrEnum):
     STANDARD_PALETTE = "standard_palette"
 
 
+type PairKelvin = Callable[[Rgb], int | None]
 type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
 
 
@@ -234,7 +235,7 @@ class StandardStatus:
     inline_music: InlineMusic | None = None
     inline_all_music_colours: bool = False
     reuse_music_colour: bool = False
-    mode_pair_colour: bool = False  # the mode reply carries one static colour for each of two lights
+    pair_kelvin: PairKelvin | None = None  # the mode reply has a colour for each of two lights; the white it stores
     section_colour: SectionColour = SectionColour.PAGE
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     require_numeric_kelvin: bool = False

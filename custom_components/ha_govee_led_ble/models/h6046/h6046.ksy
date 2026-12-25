@@ -8,7 +8,6 @@ meta:
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/paired_music
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/upload
@@ -89,7 +88,7 @@ types:
           cases:
             'standard_commands::multi_sub::scene': scene_with_music
             'standard_commands::multi_sub::diy': diy_selector
-            'standard_commands::multi_sub::music': music_write(sub.to_i)
+            'standard_commands::multi_sub::music': music_write
             'standard_commands::multi_sub::static': static_cmd
   query:
     seq:
@@ -225,9 +224,6 @@ types:
       - id: code
         type: u2le
   music_write:
-    params:
-      - id: selector
-        type: u1
     seq:
       - id: mode
         type: u1
@@ -258,16 +254,11 @@ types:
       len_padding:
         value: '14 - (is_rhythm ? 1 : 0) - (is_base ? 1 : 0) - (is_base and fixed == 1 ? 4 : 0)'
       is_rhythm:
-        value: >-
-          (selector == standard_commands::multi_sub::early_music.to_i and mode == paired_music::early_mode::rhythm.to_i) or
-          (selector == standard_commands::multi_sub::music.to_i and mode == selectors::music_mode::rhythm.to_i)
+        value: mode == selectors::music_mode::rhythm.to_i
       is_base:
         value: >-
-          is_rhythm or (selector == standard_commands::multi_sub::early_music.to_i and
-            (mode == paired_music::early_mode::energetic.to_i or mode == paired_music::early_mode::impact.to_i or mode ==
-          paired_music::early_mode::spray.to_i)) or
-          (selector == standard_commands::multi_sub::music.to_i and
-            (mode == selectors::music_mode::energetic.to_i or mode == selectors::music_mode::impact.to_i or mode == selectors::music_mode::spray.to_i))
+          is_rhythm or mode == selectors::music_mode::energetic.to_i or mode == selectors::music_mode::impact.to_i or
+          mode == selectors::music_mode::spray.to_i
   static_cmd:
     seq:
       - id: static_sub

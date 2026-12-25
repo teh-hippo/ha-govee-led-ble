@@ -9,14 +9,12 @@ from ..protocol.writers import counted_palette_music
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.early_commands import Early
 from ..protocol.writers.masked_music import Music as MaskedMusic
-from ..protocol.writers.paired_colour import Music as PairedMusic
 from ..protocol.writers.plain_music import Music as PlainMusic
 from ..protocol.writers.standard_commands import Selectors
 from .geometry import Recipe
 
 MusicCode = Selectors.MusicMode
 EarlyMusicCode = Early.MusicMode
-EarlyBarCode = PairedMusic.EarlyMode
 
 type Rgb = tuple[int, int, int]
 

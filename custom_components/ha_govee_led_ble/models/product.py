@@ -490,7 +490,6 @@ class Operations(SceneRoutes):
     module = Operation("module")
     music = Operation("music")
     paired_music = Operation("paired_music")
-    paired_rgb = Operation("paired_rgb")
     part_level = Operation("part_level")
     part_switch = Operation("part_switch")
     percent = Brightness()
@@ -1230,7 +1229,7 @@ class Resolved:
             return self.light.confirm_rgb
         if capability is Capability.COLOUR_TEMP and self.light.confirm_white:
             return self.light.confirm_white
-        if capability in (Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP) and self.status.mode_pair_colour:
+        if capability in (Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP) and self.status.pair_kelvin:
             return Read.COLOUR_MODE
         if capability is Capability.MUSIC and Reports.device_style in self.reports:
             return ACK

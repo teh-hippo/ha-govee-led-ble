@@ -1,6 +1,7 @@
 meta:
   id: h6053
   title: Govee H6053 BLE protocol
+  -builds-messages: true
   endian: le
   imports:
     - ../../protocol/blocks/framing
@@ -8,7 +9,6 @@ meta:
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
-    - ../../protocol/blocks/paired_music
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/early_upload
@@ -392,15 +392,31 @@ types:
         value: '14 - (is_rhythm ? 1 : 0) - (is_base ? 1 : 0) - (is_base and fixed == 1 ? 4 : 0)'
       is_rhythm:
         value: >-
-          (selector == standard_commands::multi_sub::early_music.to_i and mode == paired_music::early_mode::rhythm.to_i) or
+          (selector == standard_commands::multi_sub::early_music.to_i and mode == early_mode::rhythm.to_i) or
           (selector == standard_commands::multi_sub::music.to_i and mode == selectors::music_mode::rhythm.to_i)
       is_base:
         value: >-
           is_rhythm or (selector == standard_commands::multi_sub::early_music.to_i and
-            (mode == paired_music::early_mode::energetic.to_i or mode == paired_music::early_mode::impact.to_i or mode ==
-          paired_music::early_mode::spray.to_i)) or
+            (mode == early_mode::energetic.to_i or mode == early_mode::impact.to_i or mode ==
+          early_mode::spray.to_i)) or
           (selector == standard_commands::multi_sub::music.to_i and
             (mode == selectors::music_mode::energetic.to_i or mode == selectors::music_mode::impact.to_i or mode == selectors::music_mode::spray.to_i))
+  early_colour_frame:
+    seq:
+      - id: header
+        contents: [0x33, 0x05, 0x0d]
+      - id: body
+        type: colour_write
+      - id: checksum
+        type: u1
+  early_music_frame:
+    seq:
+      - id: header
+        contents: [0x33, 0x05, 0x0c]
+      - id: body
+        type: music_write(standard_commands::multi_sub::early_music.to_i)
+      - id: checksum
+        type: u1
   colour_write:
     meta:
       endian: be
@@ -1078,6 +1094,11 @@ types:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
+  early_mode:
+    0: energetic
+    5: rhythm
+    6: impact
+    7: spray
   report_kind:
     0x20: brightness
     0x40: diagnostic

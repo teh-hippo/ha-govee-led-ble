@@ -1,6 +1,6 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import IntEnum, StrEnum
 from types import MappingProxyType
@@ -13,7 +13,6 @@ from ..protocol.converters import (
     BarMask,
     KelvinRange,
     brightness_percent,
-    segment_mask_lsb,
 )
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
@@ -89,7 +88,6 @@ from .music import (
     STANDARD_MUSIC_MODES,
     VIOLET,
     YELLOW,
-    EarlyBarCode,
     EarlyMusicCode,
     Music,
     MusicCode,
@@ -485,7 +483,6 @@ class StandardCommands:
 
     kelvin: KelvinRange
     brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
-    mask: Callable[[Iterable[int], int], int] = segment_mask_lsb
     writers: Writers = Writers()
     boolean_power_on: bool = False
     kelvin_direct_rgb: Rgb = RGB_WHITE
@@ -740,7 +737,6 @@ __all__ = [
     "ControlSpec",
     "CountedPaletteMusic",
     "DreamView",
-    "EarlyBarCode",
     "EarlyMusicCode",
     "EffectKind",
     "EffectRoute",

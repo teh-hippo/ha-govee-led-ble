@@ -10,7 +10,7 @@ from ..protocol.writers import (
     counted_palette_music,
     early_commands,
     masked_music,
-    paired_colour,
+    paired_music,
     plain_music,
     standard_commands,
     whole_music,
@@ -39,7 +39,7 @@ _SELECTORS: dict[str, Callable[..., bytes]] = {
     "styled_music": whole_music.music_selector,
     "single_music": whole_music.single_music_selector,
     "rhythm_flag": standard_commands.rhythm_flag_music_selector,
-    "paired_music": paired_colour.music,
+    "paired_music": paired_music.music,
 }
 
 

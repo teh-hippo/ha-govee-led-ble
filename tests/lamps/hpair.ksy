@@ -3,7 +3,6 @@ meta:
   title: Test-only paired light protocol
   endian: be
   imports:
-    - /protocol/blocks/paired_colour
     - /protocol/blocks/effect_bodies
     - /protocol/blocks/framing
     - /protocol/blocks/shared_values
@@ -52,15 +51,24 @@ types:
       - id: sub
         type: u1
         valid:
-          any-of: [0x0c, 0x0d, 0x13]
+          any-of: [0x0d, 0x13]
       - id: sub_body
         size: 16
         type:
           switch-on: sub
           cases:
-            0x0d: paired_colour::colour_write
-            0x0c: paired_music::music_write(sub)
-            0x13: paired_music::music_write(sub)
+            0x0d: colour_write
+            0x13: paired_music::music_write
+  colour_write:
+    seq:
+      - id: mask
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+      - id: kelvin
+        type: u2
+      - id: padding
+        size: 10
   query:
     seq:
       - id: domain

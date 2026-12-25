@@ -1,7 +1,7 @@
 """Connection reads and reply layouts selected by a product's observations."""
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.writers import standard_queries
@@ -11,6 +11,7 @@ from .status import (
     STANDARD_POLLED,
     ConnectRead,
     InlineMusic,
+    PairKelvin,
     PartStatus,
     PolledRead,
     Queries,
@@ -156,7 +157,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         inline_music=inline,
         inline_all_music_colours="external_music" in reports
         and bool(reports["external_music"].options.get("inline_all")),
-        mode_pair_colour="paired_colour" in reports,
+        pair_kelvin=cast(PairKelvin, pair.arguments[0]) if (pair := reports.get("paired_colour")) else None,
         section_colour=pages.colour if pages else SectionColour.PAGE,
         kelvin_bars=bars,
         require_numeric_kelvin=bool(light.rgb and light.rgb.options.get("confirm_white")),

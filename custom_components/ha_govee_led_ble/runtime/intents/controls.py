@@ -15,7 +15,7 @@ from ...models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ...protocol.converters import PERCENT_MAX, Rgb
+from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     bulk_status,
@@ -84,13 +84,13 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Brightness(percent):
             return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
-            return [write.static_colour(rgb, 0, (0, 0, 0), cmd.mask(every, m.segments))]
+            return [write.static_colour(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
             return [_segment_colour(m, segments, colour) for segments, colour in groups]
         case SegmentBrightness(segments, percent):
-            return [write.static_brightness(percent, cmd.mask(brightness_segments(m, segments), m.segments))]
+            return [write.static_brightness(percent, segment_mask_lsb(brightness_segments(m, segments), m.segments))]
         case SegmentColourTemp(segments, kelvin, companion):
             return [_kelvin(m, segments, kelvin, companion)]
         case PartPower(key, on, mask):
@@ -156,7 +156,7 @@ def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
 
 
 def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
-    mask = m.commands.mask(segments, m.segments)
+    mask = segment_mask_lsb(segments, m.segments)
     match colour:
         case ((_, _, _), _, _) if m.commands.bulb_colours:
             return standard_commands.static_gradient(colour, mask)
@@ -297,7 +297,7 @@ def brightness_segments(m: Resolved, segments: tuple[int, ...]) -> tuple[int, ..
 def _grouped_segments(m: Resolved, segments: tuple[int, ...], groups: tuple[tuple[int, ...], ...]) -> tuple[int, ...]:
     if not groups:
         return segments
-    m.commands.mask(segments, m.segments)
+    segment_mask_lsb(segments, m.segments)
     selected = set(segments)
     return tuple(segment for group in groups if selected.intersection(group) for segment in group)
 
@@ -325,7 +325,7 @@ def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int, companion: Rgb 
         if not m.commands.kelvin.palette_aliases or m.commands.kelvin.kelvin_of(companion) != value:
             raise ValueError("invalid Kelvin companion")
         preview = companion
-    mask = m.commands.mask(kelvin_segments(m, segments), m.segments)
+    mask = segment_mask_lsb(kelvin_segments(m, segments), m.segments)
     return m.commands.writers.static_colour(m.commands.kelvin_direct_rgb, value, preview, mask)
 
 

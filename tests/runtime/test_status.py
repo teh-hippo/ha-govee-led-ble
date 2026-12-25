@@ -16,7 +16,6 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     EARLY_UPLOAD_PREFIX,
     QUERY_PREFIX,
 )
-from custom_components.ha_govee_led_ble.protocol.writers import paired_colour
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 from custom_components.ha_govee_led_ble.runtime import status
@@ -182,7 +181,7 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
     model = pair().resolve()
     assert frames(model, SegmentColour((((1,), RED),)))[0][:9] == bytes.fromhex("33050d01ff00000000")
     assert reply_keys(model, frames(model, SegmentColour((((1,), RED),)))) == [("ack", 0x33, 5)]
-    assert frames(model, SegmentColourTemp((2,), 4000))[0][:9] == bytes.fromhex("33050d10ffd5a10fa0")
+    assert frames(model, SegmentColourTemp((2,), 4000))[0][:9] == bytes.fromhex("33050d02ffd5a10fa0")
     reply = decode(
         model,
         frame(QUERY_PREFIX, Query.Domain.colour_mode, Cmd.MultiSub.whole_static, bytes.fromhex("ff000000000000000fa0")),
@@ -207,29 +206,11 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
     assert invalid.fields[("colour", 2)] == (17, 34, 51)
 
 
-@pytest.mark.parametrize(
-    ("writer", "prefix"),
-    [(paired_colour.legacy_music, "33050c051e010111ff0000"), (paired_colour.music, "330513031e010111ff0000")],
-)
-def test_paired_music_uses_the_identity_writer(writer, prefix: str) -> None:
-    model = pair(legacy=writer is paired_colour.legacy_music).resolve()
-    sent = frames(model, MusicIntent("rhythm", sensitivity=30, calm=True, colour=RED, power_on=False))
-    assert sent[0].hex().startswith(prefix)
-    assert reply_keys(model, sent) == [("ack", 0x33, 5)]
-
-
-@pytest.mark.parametrize(
-    ("writer", "code", "selector"),
-    [(paired_colour.legacy_music, 5, 0x0C), (paired_colour.music, 3, 0x13)],
-)
 @pytest.mark.parametrize(("target", "mask"), [("left_bar", 0x01), ("right_bar", 0x10), (None, 0x11)])
-def test_paired_music_target_uses_the_identity_writer(
-    writer, code: int, selector: int, target: str | None, mask: int
-) -> None:
-    model = pair(legacy=writer is paired_colour.legacy_music).resolve()
+def test_paired_music_colours_the_chosen_light(target: str | None, mask: int) -> None:
+    model = pair().resolve()
     sent = frames(model, MusicIntent("rhythm", 30, colour=(1, 2, 3), power_on=False, colour_target=target))
-    packet = sent[0]
-    assert packet[:11] == bytes([0x33, 5, selector, code, 30, 0, 1, mask, 1, 2, 3])
+    assert sent[0][:11] == bytes([0x33, 5, 0x13, 3, 30, 0, 1, mask, 1, 2, 3])
     assert reply_keys(model, sent) == [("ack", 0x33, 5)]
 
 
