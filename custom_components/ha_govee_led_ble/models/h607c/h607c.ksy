@@ -1063,7 +1063,8 @@ types:
       part_0:
         value: switches.part_0
       is_on:
-        value: switches.is_on
+        doc: The lamp is on while either part is, whatever its own flag says.
+        value: switches.part_0 or switches.part_1
   switches_reply:
     seq:
       - id: unknown_flags

@@ -596,7 +596,11 @@ def parts(model: Resolved) -> list[str]:
         not model.parts
         or any(type(p.enable) is not int or not 0 <= p.enable < 3 for p in model.parts)
         or model.commands.writers.part_enable
-        is not (part_writers.enable if Read.TOUCH_KEY in model.status.bulk_connect else part_writers.indexed_enable)
+        is not (
+            part_writers.enable
+            if Read.TOUCH_KEY in model.status.bulk_connect or model.status.part_status.query is part_writers.device_info
+            else part_writers.indexed_enable
+        )
         or model.commands.writers.part_mask is not None
         or Read.PARTS in model.status.bulk
     ):

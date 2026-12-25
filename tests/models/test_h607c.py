@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.conftest import call
 from tests.fake_lamp import ADDRESS, FakeClient, frame
 from tests.studio_client import live, ws
 
@@ -146,31 +147,27 @@ def test_part_info_selector_distinguishes_switches_from_hardware() -> None:
 
 
 @pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
-@pytest.mark.parametrize("response", ["match", "mismatch", "hardware", "silence", "missing_ack"])
-async def test_part_switch_requires_ack_and_fresh_flags(hass, lamp, monkeypatch, response, quick_reads) -> None:
+@pytest.mark.parametrize("acknowledged", [True, False])
+async def test_part_switch_is_settled_by_its_acknowledgement(
+    hass, lamp, monkeypatch, acknowledged, quick_reads
+) -> None:
     device = Device(hass, ADDRESS, MODELS[MODEL.sku])
     await device.refresh()
     assert PARTS in lamp.written
     lamp.written.clear()
-    lamp.ignore_writes = response == "mismatch"
     original = FakeClient.write_gatt_char
 
     async def write(client, characteristic, data, *args, **kwargs):
-        if response == "missing_ack" and data[:2] == b"\x33\x30":
+        if not acknowledged and data[:2] == b"\x33\x30":
             lamp.written.append(bytes(data))
-            return
-        if data == PARTS and response in {"hardware", "silence"}:
-            lamp.written.append(bytes(data))
-            if response == "hardware":
-                client.notify(frame(0xAA, 7, 3, b"1.00.00"))
             return
         await original(client, characteristic, data, *args, **kwargs)
 
     monkeypatch.setattr(FakeClient, "write_gatt_char", write)
-    assert await device.submit(PartPower("base", False)) is (response == "match")
-    assert device.state.field(("part", 1)).confirmed is (response == "match")
+    assert await device.submit(PartPower("base", False)) is acknowledged
+    assert device.state.field(("part", 1)).confirmed is acknowledged
     assert lamp.written[0] == frame(0x33, 0x30, 1, 0)
-    assert (PARTS in lamp.written) is (response != "missing_ack")
+    assert PARTS not in lamp.written
     await device.release()
 
 
@@ -180,3 +177,33 @@ def test_soft_colours_start_stippling_and_splash(mode, code) -> None:
     colours = bytes.fromhex("ff6464 ff7d0a ffff0a 1eff1e 0affff 050aff c814ff")
     expected = bytes((0x41, code, 7)) + colours
     assert envelope[2 : 2 + len(expected)] == expected
+
+
+@pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
+async def test_lamp_is_on_while_either_part_is_on(hass, setup_entry, lamp) -> None:
+    lamp.power, lamp.parts = False, [False, False]
+    await setup_entry("H607C")
+    main, pole, base = "light.govee_h607c", "light.govee_h607c_pole", "light.govee_h607c_base"
+
+    def shown() -> list[str]:
+        return [hass.states.get(entity).state for entity in (main, pole, base)]
+
+    lamp.written.clear()
+    await call(hass, pole)
+    assert shown() == ["on", "on", "off"]
+    await call(hass, pole, "turn_off")
+    assert shown() == ["off", "off", "off"]
+    await call(hass, main)
+    assert shown() == ["on", "on", "on"]
+    assert [packet for packet in lamp.written if packet[0] == 0x33] == [
+        frame(0x33, 0x30, 0, 1),
+        frame(0x33, 0x30, 0, 0),
+        frame(0x33, 1, 1),
+    ]
+
+
+@pytest.mark.parametrize(("flags", "on"), [(0b001, False), (0b010, True), (0b100, True), (0b110, True)])
+def test_reported_parts_decide_whether_the_lamp_is_on(flags: int, on: bool) -> None:
+    for packet in (frame(0xAA, 7, 8, 0, flags), frame(0xEE, 0x30, 1, flags)):
+        reply = decode(MODEL, packet)
+        assert isinstance(reply, Reply) and reply.fields["power"] is on

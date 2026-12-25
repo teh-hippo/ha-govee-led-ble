@@ -447,7 +447,11 @@ class Lamp:
         ):
             client.notify(frame(QUERY_PREFIX, domain, 8, 0, 0, self.box_light))
             return
-        if domain == Domain.hardware and self.speaks.model.status.part_status.accept_unanswered and body.selector == 8:
+        if (
+            domain == Domain.hardware
+            and Read.HARDWARE.value in self.speaks.model.status.part_status.replies
+            and body.selector == 8
+        ):
             flags = int(self.power) | sum(int(on) << (n + 1) for n, on in enumerate(self.parts))
             client.notify(frame(QUERY_PREFIX, domain, 8, self.brightness, flags))
             return

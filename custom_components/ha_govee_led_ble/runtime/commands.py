@@ -1027,9 +1027,7 @@ class Commands:
             raise UnansweredError("the change may have happened but was not acknowledged")
         if acknowledged and not indexed:
             self._delivered(intent, values, expected)
-        if (evidence := intents.evidence(m, intent)) == ACK or (
-            not acknowledged and evidence is Read.PARTS and m.status.part_status.accept_unanswered
-        ):
+        if (evidence := intents.evidence(m, intent)) == ACK:
             if acknowledged:
                 self.state.confirm(generations)
             return acknowledged

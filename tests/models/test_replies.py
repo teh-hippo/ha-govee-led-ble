@@ -307,7 +307,9 @@ def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
 @pytest.mark.parametrize("lamp", ["h607c", "h60b2"])
 def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, expected: tuple[bool, ...]) -> None:
     status = parse(schema_root(lamp).Notify, bytes.fromhex(packet), 1, 1).body.body
-    assert (status.is_on, status.part_0, status.part_1, status.part_2) == expected
+    own_flag, *parts = expected
+    assert (status.part_0, status.part_1, status.part_2) == tuple(parts)
+    assert status.is_on is (any(parts[:2]) if lamp == "h607c" else own_flag)
 
 
 @pytest.mark.parametrize(

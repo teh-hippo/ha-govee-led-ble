@@ -194,7 +194,6 @@ class PartStatus:
     combined_name: str = "parts"  # the combined record that carries the switches
     combined_only: bool = False  # settings, sections and switches come only in a combined reply without the mode
     individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
-    accept_unanswered: bool = False  # an unanswered switch counts as sent without a confirming read
     keep_one_on: bool = False
     exchange_ends: bool = False  # turning on the last part that is off is allowed
     remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
