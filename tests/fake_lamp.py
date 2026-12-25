@@ -216,7 +216,7 @@ def lamp_for(sku: str) -> Speaks:
         part_count=len(resolved.parts) or None,
         native=bool(
             resolved.native_families
-            or (resolved.palette and any(family.layout == "bulb" for family in resolved.palette.families))
+            or (resolved.palette and any(family.layout == "own" for family in resolved.palette.families))
         ),
         whole_colour=resolved.status.mode_colour,
         wifi=wifi,

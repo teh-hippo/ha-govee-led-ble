@@ -47,7 +47,6 @@ def _palette(
         label.lower().replace(" ", "_"),
         label,
         variants,
-        layout="bulb",
         effect=effect,
         style=style,
         speed_min=speed_min,

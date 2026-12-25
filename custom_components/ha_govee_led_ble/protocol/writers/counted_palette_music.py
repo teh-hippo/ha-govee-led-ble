@@ -12,7 +12,6 @@ from .effect_bodies import Subtype
 
 CountedPaletteMusic = load_generated_class("counted_palette_music", "CountedPaletteMusic")
 CountedPaletteMusicSelector = load_generated_class("counted_palette_music_selector", "CountedPaletteMusicSelector")
-BulbMusic = load_generated_class("bulb_music", "BulbMusic")
 
 _RGB_SIZE: int = SharedValues().rgb_size
 _BYTE_MAX = 0xFF

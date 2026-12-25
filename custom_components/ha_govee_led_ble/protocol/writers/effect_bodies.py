@@ -10,7 +10,6 @@ from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_no
 from ..transport import fragment_byte_indexed, fragment_early
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
-BulbPalette = load_generated_class("bulb_palette", "BulbPalette")
 GroupedEffect = load_generated_class("grouped_effect", "GroupedEffect")
 Selectors = load_generated_class("selectors", "Selectors")
 Subtype = EffectBodies.UploadSubtype
@@ -283,16 +282,6 @@ def paint_diy(
     return fragment_byte_indexed(Subtype.paint_diy, serialize(root, size))
 
 
-@dataclass(frozen=True)
-class BulbSettings:
-    direction: int = 1
-    quantity: int = 5
-    spray_width: int = 3
-    spray_gap: int = 3
-    density: int = 1
-    background: Rgb = (0, 0, 255)
-
-
 def grouped_body(count: int, assignments: Sequence[tuple[Sequence[int], bytes]]) -> bytes:
     """Later edits replace earlier selections; equal effects share one mask."""
     bulbs: dict[int, bytes] = {}
@@ -325,31 +314,6 @@ def grouped_scene(count: int, body: bytes) -> bytes:
         mask = int.from_bytes(group.mask, "little")
         assignments.append(([bulb + 1 for bulb in range(mask.bit_length()) if mask >> bulb & 1], group.effect))
     return grouped_body(count, assignments)
-
-
-def bulb_body(family: int, variant: int, speed: int, palette: Sequence[Rgb], settings: BulbSettings) -> bytes:
-    root = BulbPalette()
-    root.family = BulbPalette.Effect(family)
-    root.speed = speed
-    root.variant = variant
-    root.num_colours = len(palette)
-    root.colours = [rgb_node(root, colour) for colour in palette]
-    size = 4 + _RGB * len(palette)
-    if root.family == BulbPalette.Effect.retrace:
-        root.variant = settings.quantity
-    elif root.family == BulbPalette.Effect.glimmer:
-        root.variant = settings.density
-    elif root.family in (BulbPalette.Effect.streamer, BulbPalette.Effect.pile_up):
-        root.direction = settings.direction
-        size += 1
-    elif root.family == BulbPalette.Effect.spray:
-        root.spray_width = settings.spray_width
-        root.spray_gap = settings.spray_gap
-        size += 2
-    elif root.family == BulbPalette.Effect.star_flash:
-        root.background = rgb_node(root, settings.background)
-        size += _RGB
-    return serialize(root, size)
 
 
 def palette_diy(

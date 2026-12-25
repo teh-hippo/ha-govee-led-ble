@@ -621,7 +621,7 @@ async def test_a_request_no_longer_current_is_never_confirmed(device) -> None:
         MusicIntent("rhythm", part_palettes=(("left", ((255, 0, 0),)),)),
         SetLightCount(1),
         PaletteDiy(((0, 0),), 50, (), False, 1),
-        PaletteDiy(((0, 0),), 50, ((1, 2, 3),), False, 1, layout="bulb"),
+        PaletteDiy(((0, 0),), 50, ((1, 2, 3),), False, 1, own_body=b"\x00"),
     ],
 )
 async def test_incompatible_edits_send_neither_power_nor_partial_effect(device, lamp, intent) -> None:

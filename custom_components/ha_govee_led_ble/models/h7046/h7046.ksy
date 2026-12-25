@@ -17,6 +17,14 @@ meta:
     - ../../protocol/blocks/bulk_status
 doc: Outdoor Chromatic String Lights with two strings of ten bulbs, individually adjustable colours, tunable white and scenes.
 enums:
+  flow_direction:
+    0: forward
+    1: reverse
+  separation_direction:
+    6: left
+    7: right
+    8: spread
+    9: inward
   effect:
     1: fade
     2: rainbow
@@ -780,8 +788,9 @@ types:
     seq:
       - id: direction
         type: u1
+        enum: flow_direction
         valid:
-          max: 1
+          in-enum: true
       - id: groups
         type: u1
         valid:
@@ -793,9 +802,9 @@ types:
     seq:
       - id: direction
         type: u1
+        enum: separation_direction
         valid:
-          min: 6
-          max: 9
+          in-enum: true
       - id: reserved
         contents: [0, 0]
   grouped_effect_body:

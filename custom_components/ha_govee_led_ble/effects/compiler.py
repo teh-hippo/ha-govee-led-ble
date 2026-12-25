@@ -32,7 +32,7 @@ from ..models.vocab import (
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
 from ..protocol.writers import effect_bodies, native_bodies
-from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, QuantitySelection
+from ..protocol.writers.effect_bodies import QuantitySelection
 from ..protocol.writers.section_palette import Section
 from ..runtime import intents
 from . import grouped, native, scenes
@@ -319,29 +319,6 @@ def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defau
     )
 
 
-def _bulb_settings(content: Mapping[str, Any], family: PaletteFamily) -> BulbSettings:
-    effect = BulbPalette.Effect(family.code)
-    settings = BulbSettings()
-    if effect == BulbPalette.Effect.star_flash:
-        secondary = content.get("secondary", [family.secondary_default])
-        if not isinstance(secondary, list) or len(secondary) != 1:
-            raise EffectError("Star Flash requires one secondary colour")
-        return replace(settings, background=rgb(secondary[0], "secondary"))
-    if "secondary" in content:
-        raise EffectError("this bulb effect has no secondary palette")
-    if effect == BulbPalette.Effect.retrace:
-        return replace(settings, quantity=integer(content, "quantity", 1, 10)) if "quantity" in content else settings
-    if effect == BulbPalette.Effect.spray:
-        return replace(
-            settings,
-            spray_width=integer(content, "spray_width", 1, 5) if "spray_width" in content else settings.spray_width,
-            spray_gap=integer(content, "spray_gap", 2, 5) if "spray_gap" in content else settings.spray_gap,
-        )
-    if effect == BulbPalette.Effect.glimmer:
-        return replace(settings, density=integer(content, "density", 0, 2)) if "density" in content else settings
-    return replace(settings, direction=integer(content, "direction", 1, 2)) if "direction" in content else settings
-
-
 def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -> intents.PaletteDiy:
     palette = model.palette
     if palette is None:
@@ -397,11 +374,8 @@ def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int)
         raise EffectError("this palette family cannot be combined")
     if own:
         body = own.body(pairs[0][1], speed, colours, content)
-        return intents.PaletteDiy(tuple(pairs), speed, colours, False, code, own.layout, own_body=body)
-    if selected_family.layout == "bulb":
-        return intents.PaletteDiy(
-            tuple(pairs), speed, colours, False, code, "bulb", bulb=_bulb_settings(content, selected_family)
-        )
+        return intents.PaletteDiy(tuple(pairs), speed, colours, False, code, own_body=body)
+    assert selected_family.layout != "own"
     return intents.PaletteDiy(
         tuple(pairs), speed, colours, combined, code, selected_family.layout, selected_family.tail
     )
@@ -421,14 +395,12 @@ def _bulb_groups(model: Resolved, content: Mapping[str, Any], code: int) -> inte
         if not isinstance(child, Mapping) or child.get("kind") not in (PALETTE_KIND, EffectKind.DRAWING):
             raise EffectError("expected a palette or drawing for the selected bulbs")
         intent = _compile(model, child, code, draft=False)
-        if isinstance(intent, intents.PaletteDiy) and intent.layout == "bulb":
+        if isinstance(intent, intents.PaletteDiy) and intent.own_body is not None:
             assert model.palette is not None
             family = next(item for item in model.palette.families if item.code == intent.pairs[0][0])
             if isinstance(family, OwnPaletteFamily) and not family.grouped:
                 raise EffectError(f"{family.label} cannot be used in bulb groups")
-            body = intent.own_body or effect_bodies.bulb_body(
-                *intent.pairs[0], intent.speed, intent.palette, intent.bulb
-            )
+            body = intent.own_body
         elif isinstance(intent, intents.AuthoredUpload) and intent.kind is EffectKind.DRAWING:
             body = intent.payload
         else:

@@ -116,8 +116,8 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> music.Music | N
     if lights is None:
         lights = model.lights
     modes = selected.modes
-    if lights and selected.recipe is Recipe.BULB:
-        modes = music.bulb_music(modes, lights)
+    if lights and selected.scaled is not None:
+        modes = tuple(selected.scaled(mode, lights) for mode in modes)
     elif lights and selected.recipe is Recipe.RGBIC:
         codes = {mode.slug: mode.code for mode in modes}
         generated = music.rgbic_music(lights, selected.rgbic).modes

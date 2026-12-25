@@ -14,13 +14,6 @@ def test_music_body_needs_a_known_layout() -> None:
         counted_palette_music.music_body(int(Music.OutdoorMode.hopping), PALETTE, {})
 
 
-def test_flow_parameters_follow_the_schema_not_the_callers_order() -> None:
-    settings = {"lights_per_group": 5, "direction": 1, "groups": 2}
-    frames = counted_palette_music.music_body(counted_palette_music.BulbMusic.ModeCode.flow, PALETTE, settings)
-    [(_, envelope)] = uploads(frames)
-    assert envelope[2:26] == b"\x41\x59\x06" + PALETTE_BYTES + b"\x01\x02\x05"
-
-
 def test_counted_palette_body_preserves_colour_and_brightness() -> None:
     mode = counted_palette_music.CountedPaletteMusic.OutdoorMode.hopping
     settings = {"relative_brightness": 25, "background": (1, 2, 3)}

@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 from ..protocol.writers import counted_palette_music
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
@@ -204,6 +204,7 @@ class RgbicMusicOptions:
 class Music:
     modes: tuple[MusicMode, ...] = ()
     recipe: Recipe | None = None
+    scaled: Callable[[MusicMode, int], MusicMode] | None = None  # a mode for the installed light count
     sensitivity_max: int = 99
     sensitivity_default: int | None = None  # what a mode starts with when none is asked for; None: the maximum
     rgbic: RgbicMusicOptions = field(default_factory=RgbicMusicOptions)
@@ -397,27 +398,6 @@ def _day_and_night_count_max(lights: int) -> int:
 
 def day_and_night_speed(lights: int, *, scaled: bool) -> int:
     return 10 if scaled and lights < RGBIC_LONG_STRIP_LIGHTS else 20
-
-
-def bulb_music(modes: tuple[MusicMode, ...], lights: int) -> tuple[MusicMode, ...]:
-    """Bulb-string piano keys and day and night presets, scaled to the installed bulbs."""
-
-    def scaled(slug: str, settings: Mapping[str, int | str | Rgb]) -> dict[str, int]:
-        if slug == "piano_keys":
-            minimum = piano_off_minimum(lights)
-            return {
-                "speed": piano_speed(lights, scaled=True),
-                "minimum_off": minimum,
-                "maximum_off": piano_off_maximum(minimum, cast(int, settings["pieces"])),
-            }
-        return {"speed": day_and_night_speed(lights, scaled=True)} if slug == "day_and_night" else {}
-
-    return tuple(
-        replace(mode, preset=replace(mode.preset, settings={**mode.preset.settings, **changes}))
-        if mode.preset is not None and (changes := scaled(mode.slug, mode.preset.settings))
-        else mode
-        for mode in modes
-    )
 
 
 def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -> Music:

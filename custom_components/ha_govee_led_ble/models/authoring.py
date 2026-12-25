@@ -8,7 +8,7 @@ from typing import Any, ClassVar, Literal
 from .music import MUSIC_PALETTE, Rgb
 
 _FAMILY_CODE_MAX = 0xFF
-_PALETTE_WIRE_MAX = {"standard": 255 // 3, "strike": 24 // 3, "bulb": 8}
+_PALETTE_WIRE_MAX = {"standard": 255 // 3, "strike": 24 // 3, "own": 8}
 
 
 @dataclass(frozen=True)
@@ -58,7 +58,7 @@ class PaletteFamily:
     substyles: tuple[PaletteSubstyle, ...] = ()
     palette_max: int = 8
     supports_multi: bool | None = True
-    layout: Literal["standard", "strike", "bulb"] = "standard"
+    layout: Literal["standard", "strike", "own"] = "standard"
     tail: tuple[int, ...] = ()
     palette_min: int = 1
     secondary_bounds: tuple[int, int] | None = None
@@ -75,6 +75,7 @@ class PaletteFamily:
 class OwnPaletteFamily(PaletteFamily, ABC):
     """A palette effect whose settings and body are the lamp's own."""
 
+    layout: Literal["standard", "strike", "own"] = "own"
     grouped: bool = False  # can be used in bulb groups
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
 
@@ -152,7 +153,7 @@ class PaletteSpec:
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:
             return family.speed_min
-        return 0 if family.layout == "bulb" else self.basic_speed_min
+        return 0 if family.layout == "own" else self.basic_speed_min
 
     def colour_bounds(self, pairs: tuple[tuple[int, int], ...]) -> tuple[int, int]:
         by_code = {family.code: family for family in self.families}

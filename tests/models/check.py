@@ -114,7 +114,7 @@ def _recipes(model: Resolved) -> list[str]:
             errors.append("section layout needs a positive nominal light count")
     if model.geometry.fit_layered and lights is not None and not has_lights:
         errors.append("fit_layered needs a positive light count")
-    if model.music is not None and model.music.recipe is not None:
+    if model.music is not None and (model.music.recipe is not None or model.music.scaled is not None):
         if not has_lights:
             errors.append("music recipe needs a positive light count")
         if model.music.recipe is Recipe.RGBIC and isinstance(lights, int) and has_lights:
@@ -673,7 +673,7 @@ def _identity(model: Product) -> list[str]:
         isinstance(raw.geometry.sections, SectionLayout)
         or raw.geometry.fit_layered
         or raw.layered_recipe is not None
-        or (raw.music is not None and raw.music.recipe is not None)
+        or (raw.music is not None and (raw.music.recipe is not None or raw.music.scaled is not None))
         or (raw.paint is not None and raw.paint.addressing == "lights")
         for raw in variants
     ):
