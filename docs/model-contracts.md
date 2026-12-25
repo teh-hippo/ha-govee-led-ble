@@ -183,9 +183,8 @@ against its schema, including reports the lamp sends without a request.
   night settings.
   Normal templates use the current count without free-form fitting.  Grouped seeds keep their saved geometry.
 - **Music variations:** `Music.rgbic.scaled_piano` selects the count-dependent piano key and speed behaviour, and
-  `scaled_day_and_night` selects its count, speed and speed limit. Add `positional_day_and_night` when the segment
-  picker sets wire speed (clamped to the speed range), the speed picker enables fade only at one, and the gradient
-  picker has no wire effect. The piece count stays at its installed-count default. `Music.mode_overrides` changes a selected mode's
+  `scaled_day_and_night` selects its count, speed and speed limit. Add `count_sets_speed` when the lamp
+  offers one speed control ranged by its piece count.  The piece count stays at its installed-count default. `Music.mode_overrides` changes a selected mode's
   code, without adding modes or requiring a recipe or physical light count. Membership and ordering remain in
   `Music.modes`, so an independent rule can own the roster. Overrides must target the resolved fixed/generated roster,
   whose slugs and composed codes must be unique. Classic colour overrides remain limited to generated inline-colour

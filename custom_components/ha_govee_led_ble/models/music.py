@@ -32,6 +32,7 @@ MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
 MUSIC_PALETTE_MAX = 8
 _DEFAULT_PERCENT = 100
+_SCALED_SPEED_MAX = 50
 _CHANNEL_MAX = 0xFF
 _RGB_CHANNELS = 3
 RGBIC_LONG_STRIP_LIGHTS = 30
@@ -171,7 +172,7 @@ class MusicModeOverride:
 class RgbicMusicOptions:
     scaled_piano: bool = False
     scaled_day_and_night: bool = False
-    positional_day_and_night: bool = False
+    count_sets_speed: bool = False
     zero_fountain_pieces: bool = False
     include_shiny: bool = True
     soft_start: bool = False
@@ -368,6 +369,10 @@ def piano_speed(lights: int, *, scaled: bool) -> int:
     return 35 if fast else 10
 
 
+def _day_and_night_count_max(lights: int) -> int:
+    return max(1, lights // 2 if lights < RGBIC_LONG_STRIP_LIGHTS else (lights + 4) // 5)
+
+
 def day_and_night_speed(lights: int, *, scaled: bool) -> int:
     return 10 if scaled and lights < RGBIC_LONG_STRIP_LIGHTS else 20
 
@@ -405,6 +410,11 @@ def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -
     day_and_night_count = max(1, lights // 2)
     if long:
         day_and_night_count = (lights * 7 + 49) // 50 if options.scaled_day_and_night else 7
+    day_and_night_max = _day_and_night_count_max(lights)
+    day_and_night = day_and_night_speed(lights, scaled=options.scaled_day_and_night)
+    if options.count_sets_speed:
+        day_and_night_max = min(day_and_night_max, _SCALED_SPEED_MAX)
+        day_and_night = min(day_and_night_count, day_and_night_max)
     fountain_length, fountain_count = fountain_pieces(lights, two_way=True, allow_zero=options.zero_fountain_pieces)
     energetic, *inline = STANDARD_MUSIC_MODES
     if options.energetic_companion:
@@ -472,7 +482,7 @@ def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -
                 MUSIC_PALETTE,
                 {
                     "piece_count": day_and_night_count,
-                    "speed": day_and_night_speed(lights, scaled=options.scaled_day_and_night),
+                    "speed": day_and_night,
                     "gradient": 0,
                 },
             ),
@@ -484,9 +494,7 @@ def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -
             replace(
                 mode,
                 default_calm=options.soft_start and mode.supports_calm,
-                parameters=_rgbic_parameter_specs(
-                    mode.slug, lights, mode.preset.settings, 50 if options.scaled_day_and_night else _DEFAULT_PERCENT
-                )
+                parameters=_rgbic_parameter_specs(mode.slug, lights, mode.preset.settings, options)
                 if mode.preset is not None
                 else {},
             )
@@ -498,7 +506,7 @@ def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -
 
 
 def _rgbic_parameter_specs(
-    slug: str, lights: int, preset: Mapping[str, Any], day_and_night_speed_max: int
+    slug: str, lights: int, preset: Mapping[str, Any], options: RgbicMusicOptions
 ) -> dict[str, MusicParameterSpec]:
     if slug in {"bloom", "shiny"}:
         return {}
@@ -532,11 +540,14 @@ def _rgbic_parameter_specs(
         selected = ("clockwise", "two_way", "counterclockwise")[int(preset["start_point"])]
         return {"direction": MusicParameterSpec("select", selected, options=directions)}
     if slug == "day_and_night":
-        seg_max = max(1, lights // 2) if lights < RGBIC_LONG_STRIP_LIGHTS else max(1, (lights + 4) // 5)
-        default = min(max(1, int(preset["piece_count"])), seg_max)
+        count_max = _day_and_night_count_max(lights)
+        speed_max = _SCALED_SPEED_MAX if options.scaled_day_and_night else _DEFAULT_PERCENT
+        if options.count_sets_speed:
+            speed_max = min(count_max, speed_max)
+        count = MusicParameterSpec("number", min(max(1, int(preset["piece_count"])), count_max), 1, count_max)
         return {
-            "segment_count": MusicParameterSpec("number", default, 1, seg_max),
-            "speed": MusicParameterSpec("number", int(preset["speed"]), 1, day_and_night_speed_max),
+            **({} if options.count_sets_speed else {"segment_count": count}),
+            "speed": MusicParameterSpec("number", int(preset["speed"]), 1, speed_max),
             "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
         }
     return {}

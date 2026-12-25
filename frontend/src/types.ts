@@ -366,7 +366,6 @@ export type MusicParameterSpec =
   | { kind: "select"; default: string; min: 0; max: 0; options: string[] }
   | { kind: "colour"; default: RGB | null; allow_none?: boolean };
 export interface MusicSettings {
-  positional_day_and_night?: boolean;
   available: boolean;
   style: boolean;
   calm_default: boolean;

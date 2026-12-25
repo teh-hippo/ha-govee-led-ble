@@ -26,7 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        unit.menu.rgbic(positional=True, energetic_companion=True, companion_sensitivity_only=True),
+        unit.menu.rgbic(count_sets_speed=True, energetic_companion=True, companion_sensitivity_only=True),
         via.scaled_music(fountain_pieces=0),
         sensitivity=(0, 99),
     )

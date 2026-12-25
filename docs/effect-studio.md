@@ -109,7 +109,7 @@ On 1.x hardware they also require hardware 1.00.01 or later and firmware 1.06.00
 
 ### TV backlights: H605C, H6097 and H6099
 
-In **Day and Night** music mode, adjust **Speed** from 1 to 12 on H6097 or 1 to 10 on H6099 and toggle **Fade**.
+In **Day and Night** music mode, adjust **Speed** from 1 to 12 on H6097 or 1 to 10 on H6099 and toggle **Gradient**.
 Previously saved profiles still play the same way.
 
 On H605C, choosing **Movie** or **Game** in the light's **Effect** list after using static colour resumes the last video settings Home Assistant read from the backlight.

@@ -1000,26 +1000,20 @@ def test_recipe_music_can_select_count_dependent_defaults_without_changing_other
         compile_content(model, {**day_content, "parameters": {**day_content["parameters"], "speed": 51}})
 
 
-@pytest.mark.parametrize(("lights", "pieces", "ui_speed"), [(29, 14, 10), (30, 5, 20), (60, 9, 20), (300, 42, 20)])
-def test_positional_day_and_night_maps_editor_choices_to_the_uploaded_tail(lights, pieces, ui_speed) -> None:
+@pytest.mark.parametrize(("lights", "pieces", "speed"), [(29, 14, 14), (30, 5, 5), (60, 9, 9), (300, 42, 42)])
+def test_day_and_night_speed_can_follow_the_piece_count(lights, pieces, speed) -> None:
     strip = _music_product(
-        Music(recipe=Recipe.RGBIC, rgbic=RgbicMusicOptions(scaled_day_and_night=True, positional_day_and_night=True)),
+        Music(recipe=Recipe.RGBIC, rgbic=RgbicMusicOptions(scaled_day_and_night=True, count_sets_speed=True)),
         sections=SectionLayout(2, 150),
         lights=lights,
     )
     model = strip.resolve(lights=lights)
     template = music_template(model, "day_and_night")
-    assert template["parameters"] == {"segment_count": pieces, "speed": ui_speed, "gradient": False}
-    assert frames(model, MusicIntent("day_and_night"))[-2][11:14] == bytes((pieces, pieces, 0))
-    for changes, speed, fade in (
-        ({}, pieces, 0),
-        ({"gradient": True}, pieces, 0),
-        ({"speed": 1}, pieces, 1),
-        ({"segment_count": 1, "speed": 2, "gradient": True}, 1, 0),
-        ({"segment_count": 60 if lights == 300 else 2}, 50 if lights == 300 else 2, 0),
-    ):
+    assert template["parameters"] == {"speed": speed, "gradient": False}
+    assert frames(model, MusicIntent("day_and_night"))[-2][11:14] == bytes((pieces, speed, 0))
+    for changes, sent, gradient in (({}, speed, 0), ({"gradient": True}, speed, 1), ({"speed": 1}, 1, 0)):
         intent = compile_content(model, {**template, "parameters": template["parameters"] | changes}).intent
-        assert frames(model, intent)[-2][11:14] == bytes((pieces, speed, fade))
+        assert frames(model, intent)[-2][11:14] == bytes((pieces, sent, gradient))
 
 
 def test_recipe_can_give_a_standard_mode_fixed_colour_without_changing_other_models() -> None:
