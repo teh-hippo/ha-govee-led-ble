@@ -595,31 +595,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   ack_reply:
     params:
       - id: protocol
