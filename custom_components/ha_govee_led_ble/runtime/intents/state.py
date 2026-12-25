@@ -31,6 +31,7 @@ from .requests import (
     CalibrateHdr,
     Colour,
     ColourTemp,
+    DisconnectSpeaker,
     DreamviewMemberBrightness,
     DreamviewMemberConnection,
     DreamviewSameBrightness,
@@ -267,7 +268,7 @@ def also_changed(m: Resolved, intent: Intent, mode: object) -> list[Read]:
 
 def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
-    if isinstance(intent, InitialiseProjector | CalibrateHdr):
+    if isinstance(intent, InitialiseProjector | CalibrateHdr | DisconnectSpeaker):
         return ACK
     if isinstance(intent, SceneGroups):
         return Read.COLOUR_MODE

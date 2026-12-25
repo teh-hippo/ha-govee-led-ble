@@ -188,6 +188,11 @@ class CalibrateHdr:
 
 
 @dataclass(frozen=True)
+class DisconnectSpeaker:
+    """Drop the phone or player connected to the lamp's Bluetooth speaker, keeping its pairing."""
+
+
+@dataclass(frozen=True)
 class WhiteBalance:
     position: int  # from 1
 
@@ -443,6 +448,7 @@ type Intent = (
     | VideoIntent
     | CalibrateWhiteBalance
     | CalibrateHdr
+    | DisconnectSpeaker
     | RefreshInstallation
     | InitialiseProjector
     | projector.SourceEdit

@@ -30,11 +30,12 @@ seq:
         'command_op::gradual': flag_cmd
         'command_op::logo': logo_cmd
         'command_op::curtain_direction': flag_cmd
-        'command_op::strip_direction': touch_key_cmd
+        'command_op::strip_direction': device_switch_cmd
         'command_op::gradual_early': flag_cmd
         'command_op::current_limit': flag_cmd
         'command_op::configured_strings': configured_strings_cmd(9)
-        'command_op::refresh_installation': refresh_installation_cmd
+        'command_op::refresh_installation': empty_cmd
+        'command_op::disconnect_speaker': empty_cmd
         'command_op::low_blue_light': low_blue_light::set_body
         'command_op::brightness_mode': brightness_mode_cmd
         'command_op::scene_group_editor': scene_groups::editor
@@ -52,6 +53,7 @@ enums:
     0x30: strip_direction  # camera_controls uses this opcode without a selector
     0x31: camera_position
     0x39: curtain_direction
+    0x37: disconnect_speaker
     0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw
     0x45: brightness_mode
@@ -104,7 +106,7 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  refresh_installation_cmd:
+  empty_cmd:
     seq:
       - id: padding
         contents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -140,10 +142,10 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  touch_key_cmd:
+  device_switch_cmd:
     seq:
       - id: selector
-        contents: [0x0a]
+        type: u1
       - id: value
         type: u1
         valid:

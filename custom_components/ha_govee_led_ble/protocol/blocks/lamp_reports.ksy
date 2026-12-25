@@ -31,6 +31,7 @@ enums:
   detail_kind:
     0x12: white_balance_complete
     0x01: light_status
+    0x02: speaker_status
     0x03: hdmi_input
   dreamview_kind:
     0x01: switch

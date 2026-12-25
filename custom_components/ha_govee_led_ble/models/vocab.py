@@ -223,6 +223,12 @@ class Register(StrEnum):
     BRIGHTNESS_MODE = "brightness_mode"
     GRADUAL = "gradual"  # colours blend between sections
     TOUCH_KEY = "touch_key"
+    BLUETOOTH_SPEAKER = "bluetooth_speaker"
+    SPEAKER_PAIRING = "speaker_pairing"
+    PAIRING_SOUND = "pairing_sound"
+    PAIRING_EFFECT = "pairing_effect"
+    ENERGY_SAVING = "energy_saving"
+    TOUCH_WAKE = "touch_wake"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
     CURTAIN_DIRECTION = "curtain_direction"
@@ -240,6 +246,8 @@ class Register(StrEnum):
     def read(self) -> Read:
         if self in PROJECTOR_REGISTERS:
             return Read.POWER
+        if self in DEVICE_SWITCHES:
+            return Read.TOUCH_KEY
         return Read(self.value)
 
 
@@ -256,6 +264,19 @@ PROJECTOR_REGISTERS = frozenset(
 )
 
 
+DEVICE_SWITCHES = frozenset(
+    {
+        Register.TOUCH_KEY,
+        Register.BLUETOOTH_SPEAKER,
+        Register.SPEAKER_PAIRING,
+        Register.PAIRING_SOUND,
+        Register.PAIRING_EFFECT,
+        Register.ENERGY_SAVING,
+        Register.TOUCH_WAKE,
+    }
+)
+
+
 class Control(StrEnum):
     """An approved configuration or diagnostic control; values are entity translation keys and unique-ID suffixes."""
 
@@ -263,6 +284,12 @@ class Control(StrEnum):
     BRIGHTNESS_MODE = "brightness_mode"
     GRADUAL = "gradual"
     TOUCH_KEY = "touch_key"
+    BLUETOOTH_SPEAKER = "bluetooth_speaker"
+    SPEAKER_PAIRING = "speaker_pairing"
+    PAIRING_SOUND = "pairing_sound"
+    PAIRING_EFFECT = "pairing_effect"
+    ENERGY_SAVING = "energy_saving"
+    TOUCH_WAKE = "touch_wake"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
     CURTAIN_DIRECTION = "curtain_direction"
@@ -286,6 +313,7 @@ class Control(StrEnum):
 @dataclass(frozen=True)
 class SwitchSpec:
     register: Register
+    visible_default: bool = True
 
     @property
     def read(self) -> Read:
@@ -386,6 +414,12 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         Control.BRIGHTNESS_MODE: SelectSpec(Register.BRIGHTNESS_MODE, (("fixed", 1), ("smart", 2))),
         Control.GRADUAL: SwitchSpec(Register.GRADUAL),
         Control.TOUCH_KEY: SwitchSpec(Register.TOUCH_KEY),
+        Control.BLUETOOTH_SPEAKER: SwitchSpec(Register.BLUETOOTH_SPEAKER),
+        Control.SPEAKER_PAIRING: SwitchSpec(Register.SPEAKER_PAIRING, visible_default=False),
+        Control.PAIRING_SOUND: SwitchSpec(Register.PAIRING_SOUND, visible_default=False),
+        Control.PAIRING_EFFECT: SwitchSpec(Register.PAIRING_EFFECT, visible_default=False),
+        Control.ENERGY_SAVING: SwitchSpec(Register.ENERGY_SAVING),
+        Control.TOUCH_WAKE: SwitchSpec(Register.TOUCH_WAKE, visible_default=False),
         Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
         Control.CURTAIN_DIRECTION: SelectSpec(
             Register.CURTAIN_DIRECTION,

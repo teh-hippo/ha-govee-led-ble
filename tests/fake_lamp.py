@@ -98,6 +98,16 @@ WHITE_BALANCE, WHITE_BALANCE_POSITION, BLANK_SCREEN, BLACK_BORDER = 0x00, 0x06, 
 HDR_CONTRAST = 0x11
 WHOLE_RELATIVE_BRIGHTNESS = 0x02
 AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
+# Each switch number's byte and bit in the packed device flags.
+_DEVICE_FLAGS = {
+    2: (1, 0x40),
+    3: (1, 0x10),
+    4: (1, 0x20),
+    6: (1, 0x80),
+    7: (1, 0x04),
+    0x0A: (3, 0x80),
+    0x0B: (3, 0x40),
+}
 _VALUE_REGISTERS = (
     Domain.strip_direction,
     Domain.camera_position,
@@ -570,9 +580,10 @@ class Lamp:
                 self.parts = [False, False]
             self.parts[data[2]] = bool(data[3])
             self.power = any(self.parts)
-        elif data[:3] == b"\x33\x30\x0a":
+        elif Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
             flags = bytearray(self.bulk_settings[0x42])
-            flags[3] = (flags[3] & 0x7F) | (data[3] << 7)
+            index, mask = _DEVICE_FLAGS[data[2]]
+            flags[index] = flags[index] & ~mask | (mask if data[3] else 0)
             self.bulk_settings[0x42] = bytes(flags)
         else:
             self.camera[int(command.opcode)] = command.body.value

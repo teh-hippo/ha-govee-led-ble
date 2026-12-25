@@ -10,6 +10,7 @@ from ..models.product import Resolved
 from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
+    DEVICE_SWITCHES,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
@@ -381,6 +382,11 @@ def _source_appearance(model: Resolved, data: Any) -> dict[FieldKey, object]:
     }
 
 
+def _device_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
+    values = {register: getattr(status, register.value, None) for register in model.registers & DEVICE_SWITCHES}
+    return {register.value: int(value) for register, value in values.items() if value is not None}
+
+
 def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
     if report == "detail" and hasattr(body.body, "projection_on"):
@@ -418,6 +424,8 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
         fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
         return fields
+    if report == "detail" and getattr(body.body.kind, "name", None) == "speaker_status":
+        return _device_switches(model, body.body.body)
     if report == "members" and model.dreamview is not None and model.dreamview.enabled:
         return {"dreamview_members": tuple(body.body.connected)}
     if (
@@ -867,8 +875,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
             continue
         if name == Read.TOUCH_KEY:
             switches = _packed_switches(model, body)
-            if name in model.reads and body.enabled is not None:
-                fields[name] = int(body.enabled)
+            fields.update(_device_switches(model, body))
         elif name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             if installed := _installed_lights(geometry, body.count, (name, 0)):

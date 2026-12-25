@@ -40,6 +40,7 @@ class GoveeSwitch(GoveeEntity, SwitchEntity):
         self._control = control
         self._register = spec.register
         self._attr_translation_key = control.value
+        self._attr_entity_registry_visible_default = spec.visible_default
         suffix = "power_off_memory" if control is Control.POWER_ON_BEHAVIOUR else control.value
         self._attr_unique_id = f"{self.addr}_{suffix}"
 

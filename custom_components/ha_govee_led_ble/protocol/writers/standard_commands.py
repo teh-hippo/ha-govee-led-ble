@@ -66,9 +66,9 @@ def brightness_mode(value: int) -> bytes:
     return serialize_frame(root)
 
 
-def touch_key(value: int) -> bytes:
-    root, body = _frame(Cmd.CommandOp.strip_direction, Cmd.TouchKeyCmd)
-    body.value, body.padding = value, [0] * (_FLAG_PADDING - 1)
+def device_switch(selector: int, value: int) -> bytes:
+    root, body = _frame(Cmd.CommandOp.strip_direction, Cmd.DeviceSwitchCmd)
+    body.selector, body.value, body.padding = selector, value, [0] * (_FLAG_PADDING - 1)
     return serialize_frame(root)
 
 
@@ -91,7 +91,12 @@ def current_limit(value: int) -> bytes:
 
 
 def refresh_installation() -> bytes:
-    root, _ = _frame(Cmd.CommandOp.refresh_installation, Cmd.RefreshInstallationCmd)
+    root, _ = _frame(Cmd.CommandOp.refresh_installation, Cmd.EmptyCmd)
+    return serialize_frame(root)
+
+
+def disconnect_speaker() -> bytes:
+    root, _ = _frame(Cmd.CommandOp.disconnect_speaker, Cmd.EmptyCmd)
     return serialize_frame(root)
 
 
