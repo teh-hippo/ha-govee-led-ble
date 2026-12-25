@@ -124,8 +124,20 @@ GRAFFITI_MUSIC_MODE = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSI
 PLAIN_MUSIC_MODES = (
     MusicMode("energetic", PlainMusic.MusicMode.energetic, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", PlainMusic.MusicMode.rhythm, colour_modes=(), default_colour_mode=None),
-    MusicMode("spectrum", PlainMusic.MusicMode.spectrum, colour_modes=("specified",), default_colour_mode="specified"),
-    MusicMode("rolling", PlainMusic.MusicMode.rolling, colour_modes=("specified",), default_colour_mode="specified"),
+    MusicMode(
+        "spectrum",
+        PlainMusic.MusicMode.spectrum,
+        colour_modes=("specified",),
+        default_colour_mode="specified",
+        default_colour=RED,
+    ),
+    MusicMode(
+        "rolling",
+        PlainMusic.MusicMode.rolling,
+        colour_modes=("specified",),
+        default_colour_mode="specified",
+        default_colour=RED,
+    ),
 )
 MASKED_MUSIC_MODES = (
     MusicMode("energetic", MaskedMusic.MusicMode.energetic, colour_modes=(), default_colour_mode=None),

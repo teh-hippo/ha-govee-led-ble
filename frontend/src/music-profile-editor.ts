@@ -95,7 +95,8 @@ export class GoveeMusicProfileEditor extends LitElement {
       sensitivityMinimum,
       sensitivityMaximum,
     );
-    const colourMode = this.content.colour === null ? "automatic" : "fixed";
+    const alwaysFixed = this.settings?.colour_fixed === true;
+    const colourMode = this.content.colour === null && !alwaysFixed ? "automatic" : "fixed";
     const fixedColour = this.content.colour ?? this.lastFixedColour ?? this.settings?.colour_default ?? recentColour(0);
     const wholeColour = this.settings?.colour;
 
@@ -116,7 +117,7 @@ export class GoveeMusicProfileEditor extends LitElement {
               }),
           ) : nothing}
 
-          ${wholeColour ? html`<label class="field">
+          ${wholeColour && !alwaysFixed ? html`<label class="field">
             <span>Colour mode</span>
             <select
               aria-label="Colour mode"

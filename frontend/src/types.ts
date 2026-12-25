@@ -372,6 +372,7 @@ export interface MusicSettings {
   calm_default: boolean;
   colour: boolean;
   colour_default?: RGB;
+  colour_fixed?: boolean;
   colour_targets?: EffectStudioModeOption[];
   evidence: string | null;
   palette_size: number;
