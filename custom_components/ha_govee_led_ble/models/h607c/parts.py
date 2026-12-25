@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.writers import parts
 from ..part_status import packed_switches
-from ..status import ConnectRead, PartStatus, Read
+from ..status import PartStatus, Read
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -18,6 +18,5 @@ def _switches(m: Resolved, data: Any) -> Mapping[Any, object] | None:
 PARTS = PartStatus(
     query=parts.device_info,
     replies={Read.HARDWARE.value: _switches},
-    connect=(ConnectRead(Read.PARTS),),
-    accept_unanswered=True,
+    individual=True,
 )

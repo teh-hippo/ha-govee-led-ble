@@ -154,8 +154,8 @@ Setup and reconnect do not require a reply to the supplementary independent zone
 the independent reading is unknown and Movie/Game still uses the zones reported with the video mode.
 H6097 and H6099 now read and confirm Video edge brightness changes, preserving the two additional values
 whether the lamp reports four or six slots.  Without a fresh reading, the change stops before writing.
-H607C catalogue playback includes compose scenes and their speed options.  Pole and base switches require
-the matching device-information read after acknowledgement.  Nine standalone music modes and a paired mode
+H607C catalogue playback includes compose scenes and their speed options.  The lamp is on while
+either the pole or the base is on, and switching one never lights the other.  Nine standalone music modes and a paired mode
 are available.  Paired music allows independent pole and base colours, and each part now offers its own effects:
 Torch on the pole, Whirlwind on the base, and Strike or None on either.  Each effect starts with its own colours.
 Existing shared palettes apply to both parts unless overridden, and each selected mode determines its own colour limits.
