@@ -6,6 +6,7 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
+from ..models.part_status import packed_switches
 from ..models.product import Resolved
 from ..models.status import InlineMusic
 from ..models.vocab import (
@@ -18,7 +19,6 @@ from ..models.vocab import (
     Geometry,
     InlineVideoState,
     MusicCode,
-    PartDialect,
     PictureStyle,
     Read,
     Register,
@@ -241,8 +241,8 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return _colour_mode_reply(model, data)
         case Read.PROTOCOL_ID:
             return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
-        case Read.HARDWARE if model.status.part_dialect is PartDialect.DEVICE_INFO and hasattr(data, "status"):
-            return Reply((Read.PARTS.value, 0), _packed_switches(model, data.status))
+        case _ if (switches := model.status.part_status.replies.get(domain, _no_switches)(model, data)) is not None:
+            return Reply((Read.PARTS.value, 0), dict(switches))
         case Read.HARDWARE if model.video and model.video.enclosure and hasattr(data, "box_light"):
             return Reply(
                 (Read.HDMI_BOX_LIGHT.value, 0),
@@ -271,13 +271,6 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, data.group), _segment_fields(model, data))
         case Read.PARTS if model.status.part_mask_reply:
             return _parts_reply(model, data.mask, display_only=data.mask != data.wire_mask)
-        case "source_parts" if model.status.part_dialect is PartDialect.SOURCE:
-            return Reply((Read.PARTS.value, 0), _packed_switches(model, data.switches))
-        case "indexed_parts" if model.status.part_dialect in {PartDialect.INDEXED, PartDialect.INDEXED_PALETTE}:
-            return Reply(
-                (Read.PARTS.value, 0),
-                {("part", part.enable): bool(data.parts[part.enable].enabled) for part in model.parts},
-            )
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(data.group_size, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
@@ -365,11 +358,8 @@ def _parts_reply(model: Resolved, mask: int, *, display_only: bool) -> Reply:
     return Reply(("parts", 0), fields)
 
 
-def _packed_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
-    return {
-        "power": bool(status.is_on),
-        **{("part", part.enable): bool(getattr(status, f"part_{part.enable}")) for part in model.parts},
-    }
+def _no_switches(_model: Resolved, _data: Any) -> None:
+    return None
 
 
 def _own_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, object]:
@@ -398,11 +388,11 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         }
     if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
         switches = body.body.switches
-        if model.status.part_dialect is None:  # an identity without its part switches still reports power
+        if not model.status.part_status.replies:  # an identity without its part switches still reports power
             return {"power": bool(switches.is_on)}
-        return _packed_switches(model, switches)
-    if report == "detail" and model.status.part_dialect is not None and hasattr(body.body, "is_on"):
-        return _packed_switches(model, body.body)
+        return dict(packed_switches(model, switches))
+    if report == "detail" and model.status.part_status.replies and hasattr(body.body, "is_on"):
+        return dict(packed_switches(model, body.body))
     if report == Read.BRIGHTNESS:
         return {"brightness": model.status.brightness_reply(body.body.value)}
     if (
@@ -415,7 +405,7 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
         status = body.body.body
         if hasattr(status, "part_0"):
-            return _packed_switches(model, status)
+            return dict(packed_switches(model, status))
         parts = getattr(status, "parts", ())
         fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
         fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
@@ -792,15 +782,11 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
         elif write.header == QUERY_PREFIX:
             query = write.body
             domain = query.domain.name
-            if domain == "source_parts" and model.status.part_dialect is PartDialect.SOURCE:
+            light_status = domain == Read.HARDWARE and getattr(query.body, "light_status", False)
+            if domain in model.status.part_status.replies and (domain != Read.HARDWARE or light_status):
                 domain = Read.PARTS.value
-            if domain == "indexed_parts" and model.status.part_dialect is PartDialect.INDEXED:
-                domain = Read.PARTS.value
-            if domain == Read.HARDWARE and getattr(query.body, "light_status", False):
-                if model.status.part_dialect is PartDialect.DEVICE_INFO:
-                    domain = Read.PARTS.value
-                elif model.video and model.video.hdmi:
-                    domain = Read.HDMI_BOX_LIGHT.value
+            elif light_status and model.video and model.video.hdmi:
+                domain = Read.HDMI_BOX_LIGHT.value
             key = (domain, int(getattr(query.body, "group", getattr(query.body, "setting", 0))))
         else:
             opcode = write.body.opcode
@@ -812,14 +798,14 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
 
 def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, object] | None:
     """None leaves an opaque record out of duplicate detection."""
+    if name and (switches := model.status.part_status.combined.get(name)):
+        return dict(switches(model, body) or {})
     match name:
         case Read.POWER:
             return {"power": bool(body.is_on)}
         case "indexed_parts":
-            return _packed_switches(model, body) if model.status.part_dialect is PartDialect.INDEXED_PALETTE else {}
+            return {}
         case "source_parts" if model.status.bulk_connect:
-            if model.status.part_dialect is PartDialect.SOURCE:
-                return _packed_switches(model, body.switches)
             return {"power": bool(body.switches.is_on)}
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
@@ -828,8 +814,6 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
         case Read.SEGMENTS:
             return _segment_fields(model, body) if Read.SEGMENTS in model.reads else {}
         case Read.PARTS:
-            if model.status.part_dialect is PartDialect.INDEXED_PALETTE:
-                return {}
             return {
                 ("part", p.enable): bool(body.parts[p.enable].enabled)
                 for p in model.parts
@@ -865,7 +849,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
             chunks.extend(body.payload)
             continue
         if name == Read.TOUCH_KEY:
-            switches = _packed_switches(model, body)
+            switches = dict(packed_switches(model, body))
             fields.update(_device_switches(model, body))
         elif name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry

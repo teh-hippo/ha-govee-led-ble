@@ -5,12 +5,13 @@ from typing import TYPE_CHECKING
 
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.writers import standard_queries
+from .part_status import INDIVIDUAL_SWITCHES
 from .status import (
     SEGMENT_READS,
     STANDARD_POLLED,
     ConnectRead,
     InlineMusic,
-    PartDialect,
+    PartStatus,
     PolledRead,
     Queries,
     Read,
@@ -25,12 +26,6 @@ if TYPE_CHECKING:
 
 _FLAGGED_COMPANIONS = KelvinRange(1000, 10000, palette_aliases=True)
 
-_PARTS = {
-    "sources": PartDialect.SOURCE,
-    "indexed_palette": PartDialect.INDEXED_PALETTE,
-    "indexed_switches": PartDialect.INDEXED,
-    "part_switches": PartDialect.DEVICE_INFO,
-}
 _MUSIC = {
     "single_music": InlineMusic.SINGLE,
     "styled_music": InlineMusic.STYLED,
@@ -56,10 +51,8 @@ def _queries(model: Resolved, *, colour_only: bool) -> Queries:
     )
 
 
-def _bulk(model: Resolved, names: set[str], *, combined_sections: bool) -> frozenset[Read]:
-    domains = set[Read]()
-    if "indexed_palette" in names:
-        domains.update((Read.POWER_ON_BEHAVIOUR, Read.PARTS, Read.GRADUAL, Read.SEGMENTS))
+def _bulk(model: Resolved, names: set[str], parts: PartStatus, *, combined_sections: bool) -> frozenset[Read]:
+    domains = set(parts.bulk)
     if "bulk_parts" in names:
         domains.update((Read.POWER_ON_BEHAVIOUR, Read.PARTS))
     if combined_sections:
@@ -70,7 +63,7 @@ def _bulk(model: Resolved, names: set[str], *, combined_sections: bool) -> froze
 
 
 def _schedule(
-    model: Resolved, reports: set[str], dialect: PartDialect | None, bulk: frozenset[Read]
+    model: Resolved, reports: set[str], parts: PartStatus, bulk: frozenset[Read]
 ) -> tuple[tuple[ConnectRead, ...], tuple[PolledRead, ...], bool]:
     standalone = "sections" in reports and Read.SEGMENTS not in bulk
     reads: tuple[ConnectRead, ...] = connection_reads
@@ -81,16 +74,13 @@ def _schedule(
             ConnectRead(Read.POWER),
             ConnectRead(Read.COLOUR_MODE),
         )
-    if dialect is PartDialect.INDEXED or "switch_mask" in reports:
+    if parts.individual or "switch_mask" in reports:
         reads = (*reads, ConnectRead(Read.PARTS))
     if standalone:
         reads = (*reads, *SEGMENT_READS)
-    if dialect is PartDialect.INDEXED_PALETTE:
-        reads = (*reads, ConnectRead(Read.BULK_STATUS))
     if model.product.connection.bulk_connect:
         reads = ()
-    if dialect is PartDialect.DEVICE_INFO:
-        reads = (*reads, ConnectRead(Read.PARTS))
+    reads = (*reads, *parts.connect)
     if model.appearance:
         reads = (*reads, ConnectRead(Read.PROJECTOR_APPEARANCE, optional=True))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
@@ -124,11 +114,11 @@ def bind_reports(model: Resolved) -> StandardStatus:
     pages = reports.get("sections")
     if pages is not None and not isinstance(pages, SectionReport):
         raise TypeError("Expected a section report")
-    dialect = next((_PARTS[name] for name in reports if name in _PARTS), None)
+    parts = INDIVIDUAL_SWITCHES if "indexed_switches" in reports else model.declared_part_status
     inline = next((_MUSIC[name] for name in reports if name in _MUSIC), None)
     names = set(reports)
-    bulk = _bulk(model, names, combined_sections=bool(pages and pages.combined))
-    reads, polled, combined_mode = _schedule(model, names, dialect, bulk)
+    bulk = _bulk(model, names, parts, combined_sections=bool(pages and pages.combined))
+    reads, polled, combined_mode = _schedule(model, names, parts, bulk)
     colour_layout = None
     if "signed_kelvin" in reports:
         colour_layout = WholeColourLayout.SIGNED_KELVIN
@@ -140,7 +130,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
             bars = tuple(pages.white_by.members.values())
         if pages.white_per_head:
             heads = tuple(part.segments for part in model.parts if part.controls.white)
-            if dialect is not PartDialect.INDEXED or heads != tuple((n,) for n in range(1, model.segments + 1)):
+            if not parts.individual or heads != tuple((n,) for n in range(1, model.segments + 1)):
                 raise ValueError("Head white needs one indexed white control per section")
     light = model.light
     strip = reports.get("strip_mode")
@@ -149,7 +139,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
         segment_group_size=pages.size if pages else None,
         minimum_page_lights=pages.minimum_lights if pages else None,
         replay_levels_through=pages.replay_levels_through if pages else None,
-        exchange_ends="sources" in reports and bool(reports["sources"].options.get("exchange_ends")),
         companion_kelvin=_FLAGGED_COMPANIONS if "flagged_colour" in reports and light.white else None,
         connect=reads,
         requires_blending=Read.GRADUAL not in connection.optional_reads,
@@ -172,7 +161,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         section_colour=pages.colour if pages else SectionColour.PAGE,
         kelvin_bars=bars,
         require_numeric_kelvin=bool(light.rgb and light.rgb.options.get("confirm_white")),
-        part_dialect=dialect,
+        part_status=parts,
         part_mask_reply="switch_mask" in reports,
         queries=_queries(model, colour_only=bool(pages and pages.colour_only)),
     )

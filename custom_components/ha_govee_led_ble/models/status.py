@@ -1,9 +1,9 @@
 """Connection reads, polling and reply layouts."""
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.writers import standard_queries
@@ -178,11 +178,27 @@ class InlineMusic(StrEnum):
     STANDARD_PALETTE = "standard_palette"
 
 
-class PartDialect(StrEnum):
-    SOURCE = "source"
-    INDEXED_PALETTE = "indexed_palette"
-    INDEXED = "indexed"
-    DEVICE_INFO = "device_info"
+type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
+
+
+@dataclass(frozen=True, slots=True)
+class PartStatus:
+    """How a lamp reports and settles its part switches."""
+
+    query: Callable[[], bytes] | None = None  # None: the shared standalone or combined read
+    replies: Mapping[str, _PartFields] = field(default_factory=dict)  # by the domain that carries the switches
+    combined: Mapping[str, _PartFields] = field(default_factory=dict)  # the same within the combined reply
+    connect: tuple[ConnectRead, ...] = ()  # after the section pages
+    bulk: frozenset[Read] = frozenset()
+    combined_name: str = "parts"  # the combined record that carries the switches
+    combined_only: bool = False  # settings, sections and switches come only in a combined reply without the mode
+    individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
+    accept_unanswered: bool = False  # an unanswered switch counts as sent without a confirming read
+    keep_one_on: bool = False
+    exchange_ends: bool = False  # turning on the last part that is off is allowed
+    remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
+    put_back: tuple[tuple[str, int], ...] = ()  # further values a put-back needs
+    lowest_section_level: int = 0
 
 
 _TEMPERATURE_TABLE = KelvinRange(1000, 10000)
@@ -222,8 +238,7 @@ class StandardStatus:
     section_colour: SectionColour = SectionColour.PAGE
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     require_numeric_kelvin: bool = False
-    exchange_ends: bool = False
-    part_dialect: PartDialect | None = None
+    part_status: PartStatus = PartStatus()
     part_mask_reply: bool = False
     queries: Queries = Queries()
 

@@ -68,6 +68,12 @@ def test_separate_and_combined_source_evidence() -> None:
     assert decode(MODEL, _frame("ac 00 0100 06 0300 010100 360105")) is None
 
 
+def test_shared_part_record_does_not_change_the_switches() -> None:
+    reply = decode(MODEL, _frame("ac 00 0100 05 0300 30030101"))
+    assert isinstance(reply, Reply)
+    assert not any(isinstance(key, tuple) for key in reply.fields)
+
+
 def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
     state = DeviceState(lambda: MODEL, False)
     for text in ("aa 05 15 01 0000", "aa 36 01 01", "aa a5 01 01 ff932c 1e ff932c 28 ccdbff 01 010203"):

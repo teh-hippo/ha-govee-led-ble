@@ -1,6 +1,7 @@
 """Separate writes for the side mask, top position and independent white source."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -8,9 +9,12 @@ from ...protocol import load_generated_class
 from ...protocol.converters import PERCENT_MAX, Rgb
 from ...protocol.frame import child, rgb_node, serialize, serialize_frame
 from ...protocol.transport import fragment_byte_indexed
+from ...protocol.writers import standard_queries
 from ...protocol.writers.effect_bodies import Subtype
 from ..own_protocol import OwnProtocol
+from ..part_status import packed_switches
 from ..sources import SourceCommands
+from ..status import PartStatus
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -155,6 +159,27 @@ OWN_PROTOCOL = OwnProtocol(
         "colour_mode": _mode_appearance,
     },
 )
+
+
+def _switches_query() -> bytes:
+    return standard_queries.query(_SWITCHES)
+
+
+def _switches(m: Resolved, data: Any) -> Mapping[Any, object]:
+    return packed_switches(m, data.switches)
+
+
+_SWITCHES = "source_parts"
+PARTS = PartStatus(
+    query=_switches_query,
+    replies={_SWITCHES: _switches},
+    combined={_SWITCHES: _switches},
+    keep_one_on=True,
+    remembers_appearance=True,
+    put_back=(("white_kelvin", 3), ("white_level", 3), ("ripple_speed", 1)),
+    lowest_section_level=1,
+)
+PARTS_WITH_EXCHANGE = replace(PARTS, exchange_ends=True)
 
 _RESTORE_ORDER = (3, 1, 2)  # the bottom before the top and side
 WHOLE_FADES = SourceCommands(partial(fade, sections=False), {"1:single:1": "whole", "1:1:1": "side"}, _RESTORE_ORDER)

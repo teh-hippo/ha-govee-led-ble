@@ -21,7 +21,7 @@ from pytest_homeassistant.components.bluetooth import MockBleakClient
 from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import PartDialect, Read, WholeColourLayout
+from custom_components.ha_govee_led_ble.models.status import Read, WholeColourLayout
 from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
@@ -428,7 +428,7 @@ class Lamp:
                 asyncio.get_running_loop().call_later(delay, client.notify, ack)
             elif delay is not None:
                 client.notify(ack)
-            if _named(write.body.opcode) == "part_enable" and self.speaks.model.status.part_dialect is None:
+            if _named(write.body.opcode) == "part_enable" and self.speaks.model.status.part_status.replies == {}:
                 client.notify(frame(REPORT_PREFIX, *LIGHT_STATUS, self.power, *self.parts))
             return
         self._handle_query(client, write.body)
@@ -447,11 +447,7 @@ class Lamp:
         ):
             client.notify(frame(QUERY_PREFIX, domain, 8, 0, 0, self.box_light))
             return
-        if (
-            domain == Domain.hardware
-            and self.speaks.model.status.part_dialect is PartDialect.DEVICE_INFO
-            and body.selector == 8
-        ):
+        if domain == Domain.hardware and self.speaks.model.status.part_status.accept_unanswered and body.selector == 8:
             flags = int(self.power) | sum(int(on) << (n + 1) for n, on in enumerate(self.parts))
             client.notify(frame(QUERY_PREFIX, domain, 8, self.brightness, flags))
             return
@@ -468,7 +464,7 @@ class Lamp:
         extras = {int(Domain.gradual): bytes([self.camera[Domain.gradual]])} | self.bulk_settings
         if self.report_parts_in_bulk:
             extras[0x30] = bytes(self.parts)
-        if self.speaks.model.status.part_dialect is PartDialect.INDEXED_PALETTE:
+        if self.speaks.model.status.part_status.combined_only:
             flags = int(self.power) | sum(int(on) << (n + 1) for n, on in enumerate(self.parts))
             extras[0x36] = bytes([flags])
         if self.speaks.model.status.bulk_connect:
@@ -604,7 +600,7 @@ class Lamp:
             self._apply_projector(command)
             return
         if _named(command.opcode) in {"part_enable", "indexed_enable"}:
-            offset = int(self.speaks.model.status.part_dialect is PartDialect.SOURCE)
+            offset = int(self.speaks.model.status.part_status.keep_one_on)
             self.parts[command.body.part - offset] = bool(command.body.enabled)
         elif _named(command.opcode) == "combined_enable":
             self.parts = [bool(command.body.mask & (1 << part.enable)) for part in self.speaks.model.parts]
@@ -722,7 +718,7 @@ class Lamp:
             self.dreamview[domain] = payload[: _DREAMVIEW_BODY[domain]]
 
     def _static_reply(self) -> bytes:
-        if self.speaks.model.status.part_dialect is PartDialect.SOURCE:
+        if self.speaks.model.status.part_status.keep_one_on:
             return b"\x2c"
         if self.speaks.whole_colour:
             colour = bytes(self.segments[0][1])
@@ -745,9 +741,9 @@ class Lamp:
             flags = self.projector_flags | int(self.power) << 6
             speaker = self.playing << 7 | int(self.bluetooth_speaker) << 6
             return frame(QUERY_PREFIX, domain, flags, self.brightness, speaker, self.track, self.volume)
-        if domain == Domain.source_parts and self.speaks.model.status.part_dialect is PartDialect.SOURCE:
+        if domain == Domain.source_parts and self.speaks.model.status.part_status.keep_one_on:
             return frame(QUERY_PREFIX, domain, self._source_details())
-        if domain == Domain.indexed_parts and self.speaks.model.status.part_dialect is PartDialect.INDEXED:
+        if domain == Domain.indexed_parts and self.speaks.model.status.part_status.individual:
             return frame(QUERY_PREFIX, domain, bytes(self.parts))
         if domain == Domain.parts:
             mask = self.part_mask_override

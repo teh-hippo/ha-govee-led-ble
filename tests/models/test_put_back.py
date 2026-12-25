@@ -9,7 +9,7 @@ from custom_components.ha_govee_led_ble.models.capabilities import Capability
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import PartDialect, Read
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
@@ -52,7 +52,7 @@ def _fields(model: Resolved, *reply: int | bytes) -> Mapping[FieldKey, object]:
 
 def _levels(model: Resolved, value: int) -> list[intents.Intent]:
     baseline: dict[FieldKey, object] = {("colour", 1): RED, ("level", 1): value}
-    if model.status.part_dialect is PartDialect.SOURCE:
+    if model.status.part_status.put_back:
         baseline |= SOURCE
     return [write for write in intents.restore(model, baseline) if isinstance(write, intents.SegmentBrightness)]
 

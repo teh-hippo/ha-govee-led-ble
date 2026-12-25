@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from itertools import count
 
 from ..models.product import Resolved
-from ..models.vocab import Capability, PartDialect, Read, SectionColour, WhiteBalanceScale
+from ..models.vocab import Capability, Read, SectionColour, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
 from .status import (
     COLOUR_FALLBACK,
@@ -94,12 +94,7 @@ class DeviceState:
             return self.accepted_music.mode
         if key == "brightness" and item.stale and self.acknowledged_brightness is not None:
             return self.acknowledged_brightness
-        if (
-            item.stale
-            and isinstance(key, tuple)
-            and key[0] == "part"
-            and self._model().status.part_dialect is PartDialect.INDEXED
-        ):
+        if item.stale and isinstance(key, tuple) and key[0] == "part" and self._model().status.part_status.individual:
             # After a refusal, the last accepted switch may be newer than the last report.
             return self._baseline.get(key)
         return item.appearance
@@ -116,7 +111,7 @@ class DeviceState:
 
     def confirmed_colours(self) -> list[object] | None:
         """Only persist explicit intent that fresh source observations still support."""
-        if self._model().status.part_dialect not in {PartDialect.SOURCE, PartDialect.INDEXED_PALETTE}:
+        if not self._model().status.part_status.remembers_appearance:
             return None
         colours = []
         for n in range(1, self.segments + 1):
@@ -129,7 +124,7 @@ class DeviceState:
         return colours if any(value is not None for value in colours) else None
 
     def restore_colours(self, saved: object) -> None:
-        if self._model().status.part_dialect not in {PartDialect.SOURCE, PartDialect.INDEXED_PALETTE}:
+        if not self._model().status.part_status.remembers_appearance:
             return
         mode = self.value("mode")
         if not isinstance(saved, list) or len(saved) != self.segments or not is_static_mode(mode):
@@ -147,7 +142,7 @@ class DeviceState:
 
     def requires_fresh_position(self, key: object) -> bool:
         if key == Read.GRADUAL:
-            return self._model().status.part_dialect is PartDialect.INDEXED_PALETTE
+            return self._model().status.part_status.combined_only
         if key == Read.RELATIVE_BRIGHTNESS:
             return self._model().edge_evidence == key
         return key in (Read.HDR_CONTRAST, Read.WHOLE_RELATIVE_BRIGHTNESS) or (
@@ -424,7 +419,7 @@ class DeviceState:
                 segments
                 and isinstance(key, tuple)
                 and key[0] == "colour"
-                and self._model().status.part_dialect in {PartDialect.SOURCE, PartDialect.INDEXED_PALETTE}
+                and self._model().status.part_status.remembers_appearance
             ):
                 item = self.field(key)
                 if item.confirmed and not self.matches(key, item.requested, value):
@@ -517,9 +512,8 @@ class DeviceState:
             keys.append(("colour", 1))  # a whole-lamp colour reports as one section
         if Capability.SEGMENT_BRIGHTNESS in capabilities:
             keys += [("level", n) for n in range(1, self.segments + 1)]
-        if self._model().status.part_dialect is PartDialect.SOURCE:
-            keys.extend((("white_kelvin", 3), ("white_level", 3), ("ripple_speed", 1)))
-        if self._model().status.part_dialect in {PartDialect.SOURCE, PartDialect.INDEXED_PALETTE}:
+        keys.extend(self._model().status.part_status.put_back)
+        if self._model().status.part_status.remembers_appearance:
             keys.extend(("part", part.enable) for part in self._model().parts)
         if any(self._baseline.get(key) is None for key in keys):
             return None

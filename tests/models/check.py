@@ -31,7 +31,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     EffectKind,
     LowBlueLightSpec,
     NumberSpec,
-    PartDialect,
     Read,
     Recipe,
     Register,
@@ -591,13 +590,13 @@ def parts(model: Resolved) -> list[str]:
         if len(set(values)) != len(values):
             errors.append(f"part {what} must be unique")
     lamp = set(range(1, model.segments + 1))
-    if model.status.part_dialect is PartDialect.SOURCE:
+    if model.status.part_status.keep_one_on:
         bounds = [p.controls.white.kelvin.display_bounds for p in model.parts if p.key == "bottom" and p.controls.white]
         if len(bounds) != 1 or bounds[0][0] > bounds[0][1]:
             errors.append("source detail replies need ordered Kelvin bounds")
     errors += [f"{name} is not a request" for name in model.own.commands if not hasattr(intents, name)]
     errors += [f"part {p.key} must be made of the lamp's segments" for p in model.parts if not set(p.segments) <= lamp]
-    if model.status.part_dialect is PartDialect.INDEXED and (
+    if model.status.part_status.individual and (
         not model.parts
         or any(type(p.enable) is not int or not 0 <= p.enable < 3 for p in model.parts)
         or model.commands.writers.part_enable

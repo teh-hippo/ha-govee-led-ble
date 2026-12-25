@@ -1,7 +1,6 @@
 """Validate requests and guard outgoing frames against the model schema."""
 
 from ...models.product import Resolved
-from ...models.vocab import PartDialect
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from .controls import _device_frames, _dreamview
@@ -118,7 +117,7 @@ def frames(m: Resolved, intent: Intent, *, defer_edges: bool = False) -> list[by
 
 def _check_section_level(m: Resolved, intent: SegmentBrightness) -> None:
     """Limit what was asked for. A level repeated from the lamp was not."""
-    low = 1 if m.status.part_dialect is PartDialect.SOURCE else 0
+    low = m.status.part_status.lowest_section_level
     if not intent.reported and not low <= intent.percent <= PERCENT_MAX:
         raise ValueError(f"section brightness must be between {low} and {PERCENT_MAX}")
 

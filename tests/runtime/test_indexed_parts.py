@@ -7,7 +7,7 @@ import pytest
 from bleak.exc import BleakError
 
 from custom_components.ha_govee_led_ble.models.product import Observations
-from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, PartDialect, Read
+from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
@@ -62,7 +62,7 @@ def test_indexed_status_needs_explicit_dialect() -> None:
     assert isinstance(event, Reply) and not event.fields
     ack = decode(RESOLVED, frame(0x33, Domain.indexed_parts, 0, 2, 255))
     assert isinstance(ack, Ack) and ack.key == ("ack", 0x33, Domain.indexed_parts) and ack.ok
-    assert RESOLVED.status.part_dialect is PartDialect.INDEXED
+    assert RESOLVED.status.part_status.individual
 
 
 @INDEXED_LAMP
