@@ -74,9 +74,13 @@ class Operation:
     name: str
     arguments: tuple[object, ...] = ()
     options: Mapping[str, object] = field(default_factory=dict)
+    writer: Callable[..., bytes] | None = None  # the lamp's own command, where no shared writer fits
 
     def __call__(self, *args: object, **options: object) -> Operation:
         return replace(self, arguments=args, options=MappingProxyType(options))
+
+    def using(self, writer: Callable[..., bytes]) -> Operation:
+        return replace(self, writer=writer)
 
     def together(self, *groups: object) -> Operation:
         return replace(self, options=MappingProxyType({**self.options, "groups": groups}))
@@ -267,7 +271,6 @@ class Music:
     programmes: Menu | MusicOptions
     start: Operation
     sensitivity: tuple[int, int] | None = None
-    selector: Callable[..., bytes] | None = None  # a model's own writer for the start command
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,7 +453,6 @@ class Operations(SceneRoutes):
 
     bar_level = Operation("bar_level")
     bar_switch = Operation("bar_switch")
-    big_endian_rgb = Operation("big_endian_rgb")
     black_border = Operation("black_border")
 
     @staticmethod
@@ -458,7 +460,6 @@ class Operations(SceneRoutes):
         return BlankScreenPolicy(detection, low_brightness, same_tone)
 
     brightness_mode = Operation("brightness_mode")
-    bulb_colour = Operation("bulb_colour")
     bulb_music = Operation("bulb_music")
     calibrate_and_wait = Operation("calibrate_and_wait")
     calibrate_hdr = Operation("calibrate_hdr")
@@ -467,7 +468,6 @@ class Operations(SceneRoutes):
     capture = Operation("capture")
     clamped_capture = Operation("clamped_capture")
     colour_calibration = Operation("colour_calibration")
-    compact_music = Operation("compact_music")
     controller = Operation("controller")
     counted_palette = Operation("counted_palette")
     current_limit = Operation("current_limit")
@@ -480,9 +480,7 @@ class Operations(SceneRoutes):
     early_swatch = Operation("early_swatch")
     early_gradual = Operation("early_gradual")
     early_music = Operation("early_music")
-    early_rgb = Operation("early_rgb")
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
-    early_video_music = Operation("early_video_music")
     edge_levels = Operation("edge_levels")
     edit_fresh_video = Operation("edit_fresh_video")
     edit_projection = Operation("edit_projection")
@@ -494,7 +492,6 @@ class Operations(SceneRoutes):
     gradual = Operation("gradual")
     hdmi = Operation("hdmi")
     hdmi_input = Operation("hdmi_input")
-    hdmi_music = Operation("hdmi_music")
     hdr_calibration = Operation("hdr_calibration")
     hdr_contrast = Operation("hdr_contrast")
     independent_saturation = Operation("independent_saturation")
@@ -502,7 +499,6 @@ class Operations(SceneRoutes):
     initialise_projection = Operation("initialise_projection")
     inline_level = Operation("inline_level")
     installation_diagram = Operation("installation_diagram")
-    keep_music_setting = Operation("keep_music_setting")
 
     @staticmethod
     def kelvin(
@@ -552,7 +548,6 @@ class Operations(SceneRoutes):
     set_logo = Operation("set_logo")
     set_low_blue_light = Operation("set_low_blue_light")
     set_section_levels = Operation("set_section_levels")
-    short_energetic = Operation("short_energetic")
     single_music = Operation("single_music")
     sound_effects = Operation("sound_effects")
     source_level = Operation("source_level")

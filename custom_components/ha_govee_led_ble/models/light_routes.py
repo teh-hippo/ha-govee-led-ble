@@ -13,7 +13,6 @@ from ..protocol.converters import (
     segment_mask_pair,
 )
 from ..protocol.writers import (
-    big_endian_colour,
     early_commands,
     early_whole_colour,
     masked_colour,
@@ -30,14 +29,11 @@ if TYPE_CHECKING:
 
 _COLOURS: dict[str, Callable[[Rgb, int, Rgb, int], bytes]] = {
     "rgb": standard_commands.static_colour,
-    "bulb_colour": standard_commands.static_colour,
-    "early_rgb": early_commands.static_colour,
     "early_colour": early_whole_colour.static_colour,
     "masked_rgb": masked_colour.static_colour,
     "repeat_tint": whole_colour.companion_static_colour,
     "whole_colour": whole_colour.static_colour,
     "paired_rgb": paired_colour.static_colour,
-    "big_endian_rgb": big_endian_colour.direct_colour,
 }
 
 
@@ -46,7 +42,9 @@ def bind_commands(model: Resolved) -> StandardCommands:
     rgb = light.rgb.name if light.rgb else "rgb"
     swatches = replace(model.kelvin, palette_aliases=True) if rgb not in _COLOURS else None
     static_colour: Callable[[Rgb, int, Rgb, int], bytes]
-    if swatches is None:
+    if light.rgb and light.rgb.writer:
+        static_colour = light.rgb.writer
+    elif swatches is None:
         static_colour = _COLOURS[rgb]
     elif rgb == "swatch_or_rgb":
         repeat = bool(light.rgb and light.rgb.options.get("repeat_tint"))
@@ -80,7 +78,7 @@ def bind_commands(model: Resolved) -> StandardCommands:
         boolean_power_on=any(setting.name == "restore_power" for setting in model.setting_operations),
         kelvin_direct_rgb=white.direct_rgb if white and white.direct_rgb else RGB_WHITE,
         swatch_kelvin=swatches.kelvin_of if swatches else None,
-        bulb_colours=rgb == "bulb_colour",
+        bulb_colours=bool(light.rgb and light.rgb.options.get("per_bulb")),
         brightness_groups=groups if isinstance(groups, tuple) else (),
         kelvin_groups=tuple(bars.members.values()) if bars else (),
     )

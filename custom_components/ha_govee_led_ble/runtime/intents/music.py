@@ -20,7 +20,6 @@ from ...models.vocab import (
 )
 from ...protocol.converters import Rgb
 from ...protocol.writers import (
-    compact_music,
     counted_palette_music,
     effect_bodies,
 )
@@ -60,18 +59,15 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     target_mask = _music_colour_target(m, intent.mode, intent.colour_target, colour)
     body_format = m.music.format_for(intent.mode)
     sensitivity_selector = body_format != "standard"
-    if target_mask is not None and (intent.sensitivity_only or sensitivity_selector):
+    if target_mask is not None and intent.sensitivity_only:
         raise ValueError("this music selector cannot target a fixed colour")
     if sensitivity_selector:
-        codec = compact_music if body_format == "compact" else counted_palette_music
-        if isinstance(mode, counted_palette_music.CountedPaletteMusic.BarMode):
-            assert preset is not None
-            selector = counted_palette_music.bar_selector(mode, value, preset.settings)
-        else:
-            selector = codec.selector(mode, value)
+        settings = preset.settings if preset else {}
+        own = m.music.body_format == body_format
+        selector = (m.commands.writers.music_selector if own else counted_palette_music.selector)(mode, value, settings)
         if intent.sensitivity_only:
             return [selector]
-        writer = codec.music_body
+        writer = counted_palette_music.music_body
     else:
         if intent.sensitivity_only:
             if m.music.can_update_sensitivity(intent.mode):

@@ -41,6 +41,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     WhiteBalanceScale,
     rgbic_music,
 )
+from custom_components.ha_govee_led_ble.protocol.frame import schema_root
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     BlankScreen,
@@ -74,7 +75,8 @@ def _music_product(
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=via.rgb)
         yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
-        start = via.paired_music if sku == "HPAIR" else via.music
+        counted = selected.body_format == "counted_palette"
+        start = via.counted_palette if counted else via.paired_music if sku == "HPAIR" else via.music
         yield spec.music(selected, start)
         yield spec.reports(read.mode)
 
@@ -95,6 +97,7 @@ def _video_model(base: Resolved, **settings) -> Resolved:
     )
 
 
+COMPACT = schema_root("compact_music").ModeCode
 MODEL = HRGBIC.resolve(firmware="1.06.00", hardware="1.00.03", protocol="10/1")
 VIDEO_MODEL = lamps.HVIDEO.resolve(
     protocol="2/1", firmware="1.10.04", hardware="3.02.01", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
@@ -290,12 +293,12 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
 def test_compact_music_uses_identity_format_and_mode_specific_palette_limits() -> None:
     mode = MusicMode(
         "hopping",
-        0x33,
+        COMPACT.hopping,
         MusicPreset(((1, 2, 3), (4, 5, 6)), {"gradient": 0, "companion": 25}),
         parameters={"gradient": MusicParameterSpec("switch", False)},
         palette_range=(2, 3),
     )
-    model = _music_model(Music(modes=(mode,), body_format="compact"), sku="HZCOMPACT")
+    model = _music_model(Music(modes=(mode,), body_format="counted_palette"), sku="HZCOMPACT")
     limits = projection.catalogue(model)["music"]["settings"]["hopping"]["palette"]
     assert (limits["min"], limits["max"]) == (2, 3)
     content = {"kind": "music", "mode": "hopping", "sensitivity": 50, "palette": [[1, 2, 3]], "parameters": {}}
@@ -315,11 +318,11 @@ def test_compact_music_uses_identity_format_and_mode_specific_palette_limits() -
 def test_compact_music_select_parameter_uses_its_declared_wire_value() -> None:
     mode = MusicMode(
         "directional",
-        0x63,
+        COMPACT.rolling,
         MusicPreset(((1, 2, 3),), {"gradient": 0, "direction": 0}),
         parameters={"direction": MusicParameterSpec("select", "up", options=("up", "down"), wire_values=(0, 1))},
     )
-    model = _music_model(Music(modes=(mode,), body_format="compact"), sku="HZCOMPACT")
+    model = _music_model(Music(modes=(mode,), body_format="counted_palette"), sku="HZCOMPACT")
     sent = frames(model, MusicIntent("directional", parameters=(("direction", "down"),), power_on=False))
     assert sent[0][4:13] == bytes.fromhex("416301010203000100")
     with pytest.raises(ValueError, match="wire values"):
@@ -328,8 +331,8 @@ def test_compact_music_select_parameter_uses_its_declared_wire_value() -> None:
 
 def test_music_body_format_follows_resolved_identity() -> None:
     compact = Music(
-        body_format="compact",
-        modes=(MusicMode("hopping", 0x33, MusicPreset(((1, 2, 3),), {"gradient": 0, "companion": 25})),),
+        body_format="counted_palette",
+        modes=(MusicMode("hopping", COMPACT.hopping, MusicPreset(((1, 2, 3),), {"gradient": 0, "companion": 25})),),
     )
     model = _music_product(Music(recipe=Recipe.RGBIC), newer=compact)
     standard = model.resolve(firmware="1.00.00")
@@ -858,15 +861,8 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
 
 def test_targeted_music_cannot_use_a_selector_that_discards_the_target() -> None:
     intent = MusicIntent("rhythm", colour=(1, 2, 3), colour_target="left", power_on=False)
-    assert PAIRED_MUSIC.music is not None
-    compact = _music_model(replace(PAIRED_MUSIC.music, body_format="compact"), sku="HPAIR")
-    for model, request in (
-        (compact, intent),
-        (compact, replace(intent, sensitivity_only=True)),
-        (PAIRED_MUSIC, replace(intent, sensitivity_only=True)),
-    ):
-        with pytest.raises(ValueError, match="cannot target"):
-            frames(model, request)
+    with pytest.raises(ValueError, match="cannot target"):
+        frames(PAIRED_MUSIC, replace(intent, sensitivity_only=True))
 
 
 def test_music_target_projection_only_lists_declared_modes() -> None:

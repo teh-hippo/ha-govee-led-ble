@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from custom_components.ha_govee_led_ble.models.vocab import EARLY_COMMANDS
 from tests.lamps import choices
 
 
@@ -28,7 +29,7 @@ def _scene_menu() -> SceneMenu:
 
 
 _SCENES = _scene_menu()
-_ORIGINAL_MUSIC = choices.music("early_video_music", "spectrum")
+_ORIGINAL_MUSIC = choices.music("early_music", "spectrum", own_command=True)
 _CAMERA = choices.video("camera")
 _IDENTITY = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
 
@@ -52,16 +53,20 @@ def describe(
         )
     )
     white = via.kelvin(2000, 9000)
+    colour = via.rgb.using(EARLY_COMMANDS.static_colour) if original else via.rgb
 
     yield spec.layout(lights=15)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if original else via.percent,
-        rgb=via.early_rgb if original else via.rgb,
+        rgb=colour,
         white=white,
     )
     yield spec.sections(
-        15, white=white, rgb=via.early_rgb if original else via.rgb, brightness=None if original else via.relative_level
+        15,
+        white=white,
+        rgb=colour,
+        brightness=None if original else via.relative_level,
     )
     yield spec.settings(
         via.camera_position("top", "bottom"),
@@ -74,9 +79,8 @@ def describe(
         yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
         _ORIGINAL_MUSIC.programmes if original else unit.menu.strip_programmes,
-        via.early_video_music if original else via.music,
+        _ORIGINAL_MUSIC.start if original else via.music,
         sensitivity=(0, 99 if original else 100),
-        selector=_ORIGINAL_MUSIC.selector if original else None,
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
     edges = (

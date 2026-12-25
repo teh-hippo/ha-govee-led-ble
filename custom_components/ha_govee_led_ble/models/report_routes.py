@@ -174,7 +174,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         reported_kelvin=model.kelvin,
         remapped_mode=bool(strip and strip.arguments[0]),
         legacy_scene_id="legacy_scene" in reports,
-        reuse_music_colour=bool(model.music_spec and model.music_spec.start.name == "keep_music_setting"),
+        reuse_music_colour=bool(model.music_spec and model.music_spec.start.options.get("keeps_setting")),
         inline_music=inline,
         inline_all_music_colours="external_music" in reports
         and bool(reports["external_music"].options.get("inline_all")),

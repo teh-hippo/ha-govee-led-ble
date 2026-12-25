@@ -1,5 +1,9 @@
 """Music modes with their heavy bass switch."""
 
+from collections.abc import Mapping
+
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, schema_root, serialize_frame
 from ..vocab import (
     BLUE,
     GREEN,
@@ -38,3 +42,15 @@ MUSIC = Music(
         MusicMode("glitter", _MODES.glitter, _PALETTE, parameters=_BASS),
     ),
 )
+
+
+def selector(code: int, sensitivity: int, settings: Mapping[str, int | str | Rgb]) -> bytes:
+    """Starting a mode repeats its style and heavy bass."""
+    wire = schema_root("counted_palette_music_selector")
+    root = wire.Bar()
+    body = root.body = child(wire.BarBody, root)
+    body.sensitivity = sensitivity
+    body.mode_id = code
+    body.style = CountedPaletteMusic.MusicStyle(settings.get("style", _DYNAMIC))
+    body.heavy_bass = settings["heavy_bass"]
+    return serialize_frame(root)

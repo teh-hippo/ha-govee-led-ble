@@ -27,12 +27,13 @@ def editor(name: str) -> Choices:
     )
 
 
-def music(start: str, mode: str) -> MusicSpec:
+def music(start: str, mode: str, *, own_command: bool = False) -> MusicSpec:
     return next(
         spec
         for model in _shipped()
         if (spec := model.music_spec)
         and spec.start.name == start
+        and (spec.start.writer is not None or not own_command)
         and isinstance(spec.programmes, Music)
         and any(item.slug == mode for item in spec.programmes.modes)
     )
