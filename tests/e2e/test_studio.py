@@ -33,7 +33,7 @@ from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, NativeEffect
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
-from tests.lamps.editors import COMPACT, COUNTED, SIZED_PALETTE, STANDARD
+from tests.lamps.editors import COMPACT, COUNTED, PRESET, STANDARD
 from tests.lamps.editors import STUDIO as MODEL
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
@@ -49,13 +49,13 @@ PAINT = {
     "segments": [[255, 0, 0]] * 3 + [None] * 12,
 }
 FADE = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
-SIZED_DRAFT = {
-    "kind": "sized_palette",
-    "family": 0,
-    "variant": 4,
+PRESET_DRAFT = {
+    "kind": "accumulation",
+    "family": 948,
     "speed": 75,
+    "direction": 2,
+    "return_flag": False,
     "palette": [[1, 2, 3], [4, 5, 6]],
-    "direction": "down",
 }
 
 
@@ -106,7 +106,7 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield from SIZED_PALETTE.describe(unit, spec, via, read)
+    yield from PRESET.describe(unit, spec, via, read)
     yield spec.design(unit.menu.rgbic_layers, via.upload_then_start("a4", fixed=254))
 
 
@@ -115,11 +115,9 @@ async def test_incompatible_editor_routes_are_rejected_before_upload(setup_entry
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
     coordinator = entry.runtime_data
-    intent = compile_content(coordinator.resolved, SIZED_DRAFT).intent
+    intent = compile_content(coordinator.resolved, PRESET_DRAFT).intent
     assert isinstance(intent, NativeEffect)
     mark = len(lamp.written)
-    with pytest.raises(ValueError, match="only authored content"):
-        await coordinator.submit(replace(intent, speeds=(1,)))
     with pytest.raises(ValueError, match="takes no spatial effects"):
         await coordinator.submit(replace(intent, spatial=True))
     with pytest.raises(ValueError, match="layered effects have no a4 writer"):
@@ -127,26 +125,20 @@ async def test_incompatible_editor_routes_are_rejected_before_upload(setup_entry
     assert not [data for data in lamp.written[mark:] if data[0] != QUERY_PREFIX]
 
 
-@pytest.mark.parametrize("lamp", [editor_lamp(SIZED_PALETTE)], indirect=True)
-async def test_sized_palette_studio_saves_previews_and_applies(hass, setup_entry, lamp, hass_ws_client) -> None:
+@pytest.mark.parametrize("lamp", [editor_lamp(PRESET)], indirect=True)
+async def test_preset_studio_saves_previews_and_applies(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-    assert catalogue["sized_palette"]["variants"][4] == {
-        "family": 0,
-        "variant": 4,
-        "label": "Marquee",
-        "palette_min": 2,
-        "directions": ["up", "down"],
-    }
-    item = await saved(client, "Sweep draft", SIZED_DRAFT)
-    assert item["content"] == SIZED_DRAFT
+    assert [preset["label"] for preset in catalogue["accumulation"]] == ["Accumulation", "Accumulation Return"]
+    item = await saved(client, "Sweep draft", PRESET_DRAFT)
+    assert item["content"] == PRESET_DRAFT
     mark = len(lamp.written)
-    assert (await live(client, entry, 1, SIZED_DRAFT))["success"]
+    assert (await live(client, entry, 1, PRESET_DRAFT))["success"]
     assert (await compact_live_status(hass))["phase"] == "confirmed"
     expected = [
-        frame(bytes.fromhex("a3000102580a00040e4b02010203040506")),
+        frame(bytes.fromhex("a300010258224b020002010203040506")),
         frame(0xA3, 0xFF),
         frame(0x33, 5, 0x0A, 0xFE, 0),
     ]
@@ -157,14 +149,12 @@ async def test_sized_palette_studio_saves_previews_and_applies(hass, setup_entry
     assert [packet for packet in lamp.written[mark:] if packet[0] != QUERY_PREFIX] == expected
 
 
-async def test_sized_palette_not_offered_or_sent_by_an_unsupported_lamp(
-    hass, setup_entry, lamp, hass_ws_client
-) -> None:
+async def test_preset_not_offered_or_sent_by_an_unsupported_lamp(hass, setup_entry, lamp, hass_ws_client) -> None:
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-    assert "sized_palette" not in catalogue["custom_kinds"] and "sized_palette" not in catalogue
-    item = await saved(client, "Sweep draft", SIZED_DRAFT)
+    assert "accumulation" not in catalogue["custom_kinds"] and "accumulation" not in catalogue
+    item = await saved(client, "Sweep draft", PRESET_DRAFT)
     mark = len(lamp.written)
     result = await ws(
         client,

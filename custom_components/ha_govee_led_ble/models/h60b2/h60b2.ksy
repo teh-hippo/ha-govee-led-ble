@@ -5,7 +5,6 @@ meta:
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
-    - ../../protocol/blocks/sized_palette_diy
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/power_on
@@ -378,11 +377,11 @@ types:
           cases:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::music_body': heads
-            'effect_bodies::upload_subtype::native_layers': sized_body
-  sized_body:
+            'effect_bodies::upload_subtype::native_layers': palette_upload
+  palette_upload:
     seq:
       - id: body
-        type: sized_palette_diy_body
+        type: palette_body
       - id: padding
         type: zero_body
   power_cmd:
@@ -707,7 +706,7 @@ types:
         type: shared_values::rgb
       - id: relative_brightness
         type: u1
-  sized_palette_diy_body:
+  palette_body:
     meta:
       endian: le
     seq:
@@ -716,12 +715,12 @@ types:
         doc: Counts only the bytes after the length field.
       - id: variant
         type: u1
-        enum: sized_palette_diy::effect
+        enum: palette_effect
         valid:
           in-enum: true
       - id: direction
         type: u1
-        enum: sized_palette_diy::movement
+        enum: palette_direction
         if: has_direction
         valid:
           in-enum: true
@@ -741,8 +740,8 @@ types:
       encoded_size:
         value: sizeof<u2> + len_body
       has_direction:
-        value: variant == sized_palette_diy::effect::marquee or variant == sized_palette_diy::effect::bloom or variant ==
-          sized_palette_diy::effect::rainbow
+        value: variant == palette_effect::marquee or variant == palette_effect::bloom or variant ==
+          palette_effect::rainbow
   flags_reply:
     params:
       - id: num_parts
@@ -902,6 +901,20 @@ types:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
+  palette_effect:
+    0: gradient
+    1: breathe
+    2: jumping
+    3: twinkle
+    4: marquee
+    5: gleam
+    6: bloom
+    7: rainbow
+    8: graffiti
+    9: dripping
+  palette_direction:
+    0x0d: up
+    0x0e: down
   heads_mode:
     0x83: stippling
     0x4b: rhythm

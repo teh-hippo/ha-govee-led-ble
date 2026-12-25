@@ -6,7 +6,7 @@ import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
-import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, paletteBounds, selectSizedPaletteVariant } from "../../src/effect-editor-model";
+import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, paletteBounds } from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
 import type { LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
@@ -368,48 +368,11 @@ test("spatial drafts apply without asking for a number", async () => {
   expect(applySnapshot).toHaveBeenCalledWith(target.config_entry_id, "Scanning", { ...spatial[1], angle: 360 }, undefined);
 });
 
-test("sized palette authoring follows advertised variants and removes direction when inapplicable", async () => {
+test("a lamp without editors offers no single-layer effects", async () => {
   const target = device("palette", "TEST");
-  target.catalogue = decodeModelEffectCatalogue({
-    ...testCatalogue(),
-    custom_kinds: ["sized_palette"], painted: null, palette: null, layered: null,
-    sized_palette: {
-      variants: [
-        { family: 7, variant: 0, label: "Blend", palette_min: 1, directions: [] },
-        { family: 7, variant: 4, label: "Sweep", palette_min: 2, directions: ["up", "down"] },
-      ],
-      palette_max: 8, speed_min: 1, speed_max: 100, default_speed: 50,
-    },
-  });
   const model = new PanelModel(() => undefined);
   model.devices = [target];
   model.selectedDeviceId = target.config_entry_id;
-  const controller = editor(model);
-  controller.newCustomEffect("single-layer");
-  const content = model.content;
-  if (content.kind !== "sized_palette") throw new Error("not sized palette");
-  const variants = target.catalogue.sized_palette!.variants;
-  expect(content).toMatchObject({ family: 7, variant: 0, speed: 50 });
-  const directional = selectSizedPaletteVariant({ ...content, palette: [[1, 2, 3]] }, variants[1], 8);
-  controller.customContentChanged({ ...directional, direction: "down", speed: 75 }, "committed");
-  expect(directional.palette).toHaveLength(2);
-  expect(directional.direction).toBe("up");
-  expect(() => decodeEffectContent({ ...directional, direction: 14 })).toThrow(/direction/);
-  expect(decodeEffectContent(model.content)).toMatchObject({ variant: 4, speed: 75, direction: "down" });
-  expect(selectSizedPaletteVariant(directional, variants[0], 8)).not.toHaveProperty("direction");
-
-  target.catalogue.custom_kinds.push("palette");
-  target.catalogue.palette = structuredClone(testCatalogue().palette);
-  const { controller: panel } = panelControllerHarness(model);
-  await panel.newCustomEffect("single-layer");
-  expect(model.content.kind).toBe("palette");
-  const entries = buildCustomEffectEntries(model.customEffectListContext, "single-layer");
-  expect(entries.some(entry => entry.kind === "single")).toBe(true);
-  const sweep = entries.find(entry => entry.kind === "sized_palette" && entry.variant === 4);
-  if (!sweep) throw new Error("mixed catalogue does not offer sized variants");
-  await panel.selectCustomEffectEntry(sweep);
-  expect(model.content).toMatchObject({ kind: "sized_palette", family: 7, variant: 4, direction: "up" });
-
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: [], painted: null, palette: null, layered: null, music: null,
   });

@@ -9,7 +9,6 @@ from kaitaistruct import ConsistencyError, KaitaiStructError
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, parse, rgb_node, serialize
-from . import single_palette_diy as single
 from .effect_bodies import MatrixMarker, Subtype
 
 Layers = load_generated_class("native_layers", "NativeLayers")
@@ -203,21 +202,7 @@ class AccumulationBody:
     palette: tuple[Rgb, ...]
 
 
-@dataclass(frozen=True)
-class SizedPaletteBody:
-    variant: single.SizedVariant
-    speed: int
-    palette: tuple[Rgb, ...]
-    direction: single.SizedDirection | None = None
-
-    def __post_init__(self) -> None:
-        if not single.SIZED_SPEED_MIN <= self.speed <= single.SIZED_SPEED_MAX:
-            raise ValueError("sized palette speed is outside the authoring range")
-        if not 1 <= len(self.palette) <= single.SIZED_PALETTE_MAX:
-            raise ValueError("sized palette colour count is outside the authoring range")
-
-
-type Body = DiyBody | PaintBody | AccumulationBody | SizedPaletteBody | OwnBody
+type Body = DiyBody | PaintBody | AccumulationBody | OwnBody
 
 
 def decode(data: bytes, *, body_type: type[DiyBody] | type[PaintBody] | type[AccumulationBody]) -> Body:
@@ -350,8 +335,6 @@ def encode(content: Body) -> bytes:
     try:
         if isinstance(content, OwnBody):
             return content.encode()
-        if isinstance(content, SizedPaletteBody):
-            return single.sized_body(content.variant, content.speed, content.palette, direction=content.direction)
         if isinstance(content, AccumulationBody):
             root = Accumulation()
             root.speed = content.speed

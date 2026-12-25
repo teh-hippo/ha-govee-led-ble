@@ -31,7 +31,6 @@ from ..protocol.writers.effect_bodies import (
     RandomSelection,
     Subtype,
 )
-from ..protocol.writers.single_palette_diy import Sized
 from .authoring import (
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
@@ -62,7 +61,6 @@ from .effects import (
     NativeEffects,
     NativeFamily,
     NativePreset,
-    SizedPaletteVariant,
     Start,
     native_body_kind,
 )
@@ -121,7 +119,6 @@ from .status import (
 NATIVE_BODIES = native_bodies
 NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
 GROUPED_BODY_SUBTYPE = Subtype.grouped_effect
-SizedEffect = Sized.Effect
 EARLY_COMMANDS = early_commands
 COLOUR_SEGMENTS = standard_queries.colour_segments
 
@@ -788,8 +785,6 @@ __all__ = [
     "SectionPalette",
     "SelectSpec",
     "SensorSpec",
-    "SizedEffect",
-    "SizedPaletteVariant",
     "StandardCommands",
     "Start",
     "SwitchSpec",

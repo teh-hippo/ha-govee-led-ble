@@ -1,33 +1,57 @@
 """Palette effects for the lamp heads."""
 
-from ..vocab import (
-    NATIVE_BODY_SUBTYPE,
-    EffectKind,
-    NativeEffects,
-    NativeFamily,
-    SizedEffect,
-    SizedPaletteVariant,
-    Transfer,
-)
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
 
-_FAMILIES = {
-    0: NativeFamily(
-        EffectKind.SIZED_PALETTE,
-        Transfer.BYTE_INDEX,
-        NATIVE_BODY_SUBTYPE,
-        (
-            SizedPaletteVariant(SizedEffect.gradient, "Gradient", 2),
-            SizedPaletteVariant(SizedEffect.breathe, "Breathe", 1),
-            SizedPaletteVariant(SizedEffect.jumping, "Jumping", 2),
-            SizedPaletteVariant(SizedEffect.twinkle, "Twinkle", 1),
-            SizedPaletteVariant(SizedEffect.marquee, "Marquee", 2),
-            SizedPaletteVariant(SizedEffect.gleam, "Gleam", 2),
-            SizedPaletteVariant(SizedEffect.bloom, "Bloom", 2),
-            SizedPaletteVariant(SizedEffect.rainbow, "Rainbow", 2),
-            SizedPaletteVariant(SizedEffect.graffiti, "Graffiti", 2),
-            SizedPaletteVariant(SizedEffect.dripping, "Dripping", 1),
-        ),
+from ...protocol.converters import Rgb
+from ...protocol.frame import rgb_node, schema_root, serialize
+from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
+
+_WIRE = schema_root("h60b2")
+_STILL = (PaletteSubstyle(0, "default", "Default"),)
+_MOVING = tuple(PaletteSubstyle(int(way), way.name, way.name.title()) for way in _WIRE.PaletteDirection)
+
+
+@dataclass(frozen=True, kw_only=True)
+class _HeadFamily(OwnPaletteFamily):
+    def studio(self) -> dict[str, Any]:
+        return {}
+
+    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+        root = _WIRE.PaletteBody()
+        root.variant, root.speed = _WIRE.PaletteEffect(self.code), speed
+        if root.has_direction:
+            root.direction = _WIRE.PaletteDirection(variant)
+        root.num_colours = len(palette)
+        root.colours = [rgb_node(root, colour) for colour in palette]
+        root.len_body = root.body_size
+        return serialize(root, root.encoded_size)
+
+
+def _family(name: str, palette_min: int = 2, *, moving: bool = False) -> _HeadFamily:
+    return _HeadFamily(
+        int(_WIRE.PaletteEffect[name]),
+        name,
+        name.title(),
+        _MOVING if moving else _STILL,
+        supports_multi=False,
+        palette_min=palette_min,
+        speed_min=1,
     )
-}
 
-NATIVE = NativeEffects(_FAMILIES)
+
+PALETTE = PaletteSpec(
+    families=(
+        _family("gradient"),
+        _family("breathe", 1),
+        _family("jumping"),
+        _family("twinkle", 1),
+        _family("marquee", moving=True),
+        _family("gleam"),
+        _family("bloom", moving=True),
+        _family("rainbow", moving=True),
+        _family("graffiti"),
+        _family("dripping", 1),
+    )
+)

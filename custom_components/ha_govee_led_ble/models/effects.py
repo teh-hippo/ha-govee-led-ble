@@ -7,7 +7,6 @@ from typing import Any
 
 from ..protocol.transport import Transfer
 from ..protocol.writers import native_bodies
-from ..protocol.writers.single_palette_diy import SIZED_PALETTE_MAX, SIZED_VARIANT_MAX, SizedVariant
 from .editing import Editor
 from .layered_presets import LayeredReply
 
@@ -29,7 +28,6 @@ class EffectKind(StrEnum):
     NATIVE_DIY = "native_diy"
     NATIVE_PAINT = "native_paint"
     ACCUMULATION = "accumulation"
-    SIZED_PALETTE = "sized_palette"
     DUAL_SECTION = "dual_section"
     SOURCE_FADE = "source_fade"
     SPATIAL = "spatial"
@@ -76,28 +74,12 @@ class EffectRoute:
 
 
 @dataclass(frozen=True)
-class SizedPaletteVariant:
-    variant: SizedVariant
-    label: str
-    palette_min: int
-
-    def __post_init__(self) -> None:
-        if (
-            not 0 <= self.variant <= SIZED_VARIANT_MAX
-            or not self.label.strip()
-            or not 1 <= self.palette_min <= SIZED_PALETTE_MAX
-        ):
-            raise ValueError("a sized palette variant needs a label and a valid palette minimum")
-
-
-@dataclass(frozen=True)
 class NativeFamily:
     """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
 
     body: EffectKind  # the body's format
     transfer: Transfer
     subtype: int  # the upload subtype the body travels under
-    variants: tuple[SizedPaletteVariant, ...] = ()
     read: Callable[[Any, Mapping[str, Any]], native_bodies.OwnBody] | None = None  # saved content to its own body
     set_speeds: Callable[[bytes, tuple[int, ...]], bytes] = native_bodies.layer_speeds  # in its catalogue scenes
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
@@ -112,22 +94,11 @@ class NativeFamily:
     def to_catalogue(self, body: bytes) -> bytes:
         return _CATALOGUE_MARKER + body if self.marked else body
 
-    def __post_init__(self) -> None:
-        if self.body is EffectKind.SIZED_PALETTE:
-            if self.transfer is not Transfer.BYTE_INDEX or self.subtype != native_bodies.SUBTYPE:
-                raise ValueError("sized palette families use A3/58")
-            if not self.variants or len({variant.variant for variant in self.variants}) != len(self.variants):
-                raise ValueError("sized palette families need distinct variants")
-        elif self.variants:
-            raise ValueError("only sized palette families take variant metadata")
-
 
 def native_body_kind(body: native_bodies.Body) -> EffectKind:
     match body:
         case native_bodies.OwnBody():
             return EffectKind(body.kind)
-        case native_bodies.SizedPaletteBody():
-            return EffectKind.SIZED_PALETTE
         case native_bodies.AccumulationBody():
             return EffectKind.ACCUMULATION
         case native_bodies.PaintBody():

@@ -22,8 +22,6 @@ import type {
   PaletteCatalogue,
   EffectPair,
   RGB,
-  SizedPaletteContent,
-  SizedPaletteVariant,
   StaticRgbContent,
   VideoProfileContent,
 } from "./types";
@@ -97,16 +95,6 @@ export function blankCustomEffect(
     if (!preset) throw new Error("Choose a two-section template.");
     return structuredClone(preset.content);
   }
-  if (kind === "sized_palette") {
-    const sized = catalogue.sized_palette;
-    const selected = familyOrSegmentCount === undefined && variant === undefined ? sized?.variants[0] :
-      sized?.variants.find(option => option.family === familyOrSegmentCount && option.variant === variant);
-    if (!sized || !selected) throw new Error("The device catalogue has no sized palette variants.");
-    return selectSizedPaletteVariant({
-      kind, family: selected.family, variant: selected.variant, speed: sized.default_speed,
-      palette: defaultPalette(catalogue),
-    }, selected, sized.palette_max);
-  }
   if (kind === "painted") {
     const segmentCount = familyOrSegmentCount ?? PAINTED_SEGMENT_COUNT;
     const painted = catalogue.painted;
@@ -178,18 +166,6 @@ export function fitPalette(colours: RGB[], bounds: { min: number; max: number },
   return palette;
 }
 
-export function selectSizedPaletteVariant(
-  content: SizedPaletteContent, variant: SizedPaletteVariant, paletteMax: number,
-): SizedPaletteContent {
-  const palette = fitPalette(content.palette, { min: variant.palette_min, max: paletteMax }, defaultPalette());
-  const { direction, ...body } = content;
-  const nextDirection = direction !== undefined && variant.directions.includes(direction) ? direction : variant.directions[0];
-  return {
-    ...body, family: variant.family, variant: variant.variant, palette,
-    ...(nextDirection === undefined ? {} : { direction: nextDirection }),
-  };
-}
-
 export function defaultPalette(catalogue?: ModelEffectCatalogue): RGB[] {
   if (catalogue?.palette) {
     const palette = catalogue.palette;
@@ -232,7 +208,7 @@ export function cloneCustomEffect(content: CustomEffectContent): CustomEffectCon
   }
   if (content.kind === "scene_groups" || content.kind === "grouped" || content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
       content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing") return structuredClone(content);
-  if (content.kind === "accumulation" || content.kind === "sized_palette" || content.kind === "source_fade" || content.kind === "section_fade") {
+  if (content.kind === "accumulation" || content.kind === "source_fade" || content.kind === "section_fade") {
     return { ...content, palette: clonePalette(content.palette) };
   }
   return cloneAdvancedContent(content);
@@ -261,7 +237,7 @@ export function updateAdvancedEditorContent(
     : { ...cloneLayeredSceneContent(current), layers: cloneAdvancedContent(edited).layers, speed_index: null };
 }
 
-const singleLayerKinds = ["painted", "palette", "accumulation", "sized_palette", "dual_section", "source_fade", "section_fade", "spatial"];
+const singleLayerKinds = ["painted", "palette", "accumulation", "dual_section", "source_fade", "section_fade", "spatial"];
 const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "scene_groups", "layered", "projection", "drawing"];
 
 export function isCustomEffectContent(content: unknown): content is CustomEffectContent {
@@ -297,7 +273,6 @@ export function customKindLabel(kind: unknown): string {
     scene_groups: "Scene groups",
     layered: "Advanced",
     accumulation: "Accumulation",
-    sized_palette: "Palette",
     dual_section: "Two sections",
     spatial: "Spatial",
     projection: "Projection",
