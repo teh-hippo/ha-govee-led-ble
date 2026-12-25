@@ -43,6 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.legacy_bar_music if early else via.paired_music,
         sensitivity=(0, 99),
     )
+    yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(
         unit.menu.palettes(profile="programme", combined=True, combined_speed_min=1),
         via.early_upload_then_start if early else via.upload_then_start,

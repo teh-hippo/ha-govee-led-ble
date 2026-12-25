@@ -5,11 +5,28 @@ import pytest
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import DreamView, Read
 from custom_components.ha_govee_led_ble.runtime import intents
-from tests.fake_lamp import Domain, lamp_for
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from tests.fake_lamp import Domain, frame, lamp_for
 
 VIDEO_LAMPS = [
     sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and not group.music_group
 ]
+
+MUSIC_GROUPS = {
+    "H1771": 10,
+    "H1AB2": 5,
+    "H6020": 10,
+    "H6053": 5,
+    "H6072": 5,
+    "H6076": 5,
+    "H607C": 10,
+    "H60B0": 5,
+    "H60B2": 10,
+    "H61E5": 5,
+    "H61F5": 10,
+    "H705F": 10,
+    "H70C2": 10,
+}
 
 
 def _group(sku: str) -> DreamView:
@@ -43,15 +60,39 @@ async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> No
         assert device.state.reported(Read.DREAMVIEW_SAMPLE.value) == ("part", content)
 
 
-@pytest.mark.parametrize("lamp", ["H607C", "H66A0", "H8604"], indirect=True)
+def test_music_group_limits() -> None:
+    groups = {
+        sku: group.max_members
+        for sku in MODELS
+        for model in MODELS[sku].variants
+        if (group := model.dreamview) is not None and group.music_group and group.same_brightness
+    }
+    assert groups == MUSIC_GROUPS
+    assert all(MODELS["H6076"].resolve(protocol=protocol).dreamview for protocol in ("1/1", "2/1"))
+
+
+@pytest.mark.parametrize("lamp", MUSIC_GROUPS, indirect=True)
+async def test_a_music_group_is_switched_and_read(lamp, setup_entry) -> None:
+    device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
+    assert await device.submit(intents.DreamviewSwitch(True))
+    assert lamp.dreamview[Domain.dreamview] == b"\x01"
+    assert device.state.reported(Read.DREAMVIEW.value) is True
+    reply = decode(lamp.speaks.model, frame(0xEE, 0x60, 1, 0))
+    assert isinstance(reply, Reply)
+    assert reply.fields == {Read.DREAMVIEW.value: False}
+    assert await device.submit(intents.DreamviewSameBrightness(True))
+
+
+@pytest.mark.parametrize("lamp", ["H66A0", "H8604", *MUSIC_GROUPS], indirect=True)
 async def test_the_last_member_can_be_dimmed_and_disconnected(lamp, setup_entry) -> None:
     device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
-    assert await device.submit(intents.DreamviewMemberBrightness(10, 40))
-    assert await device.submit(intents.DreamviewMemberConnection(9, False))
+    limit = lamp.speaks.model.dreamview.max_members
+    assert await device.submit(intents.DreamviewMemberBrightness(limit, 40))
+    assert await device.submit(intents.DreamviewMemberConnection(limit - 1, False))
     lamp.dreamview[Domain.dreamview_members] = bytes([1, 0] * 5)
     assert await device.submit(intents.Query(Read.DREAMVIEW_MEMBERS))
     assert device.state.reported(Read.DREAMVIEW_MEMBERS.value) == (1, 0) * 5
     assert Read.DREAMVIEW_MEMBERS in lamp.speaks.model.setting_reads
-    for refused in (intents.DreamviewMemberBrightness(11, 40), intents.DreamviewMemberConnection(10, True)):
+    for refused in (intents.DreamviewMemberBrightness(limit + 1, 40), intents.DreamviewMemberConnection(limit, True)):
         with pytest.raises(ValueError, match="member"):
             await device.submit(refused)

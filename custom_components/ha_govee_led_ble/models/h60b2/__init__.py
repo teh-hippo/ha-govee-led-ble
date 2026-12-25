@@ -22,6 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(unit.menu.programmes(family="heads"), via.counted_palette, sensitivity=(0, 99))
+    yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.sized_palette, via.upload_then_start)
 
     yield spec.reports(

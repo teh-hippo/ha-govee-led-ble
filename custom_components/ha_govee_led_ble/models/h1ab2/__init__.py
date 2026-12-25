@@ -25,6 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.scaled_music(piano=7, fountain_pieces=0),
         sensitivity=(0, 99),
     )
+    yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers, via.fixed_workshop_then_start)

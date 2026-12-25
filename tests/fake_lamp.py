@@ -107,6 +107,7 @@ _VALUE_REGISTERS = (
 )
 HEALTHY = 1  # camera_controls.ksy camera_status
 SAME_BRIGHTNESS = 0x04  # dreamview.ksy module_setting
+MUSIC_GROUP_READS = tuple(frame(QUERY_PREFIX, 0x60, setting) for setting in (SAME_BRIGHTNESS, 1, 5, 3))
 _MODULE_QUERY_DOMAINS = {
     1: Domain.dreamview,
     3: Domain.dreamview_brightness,
