@@ -303,10 +303,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             module = model.dreamview is not None and model.dreamview.module_addressed
             if setting == "same_brightness" or module:
                 field = "dreamview" if setting == "switch" else f"dreamview_{setting}"
-                fields = _dreamview_fields(field, data.body, module=module)
-                if setting == "brightness" and model.dreamview is not None and model.dreamview.max_members is None:
-                    fields[field, 0] = data.body.level[0]
-                return Reply(key, fields)
+                return Reply(key, _dreamview_fields(field, data.body, module=module))
             return Reply(key)
         case _ if domain.startswith(Read.DREAMVIEW):
             return Reply((domain, 0), _dreamview_fields(domain, data))

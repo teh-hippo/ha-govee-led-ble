@@ -47,7 +47,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 - **DreamView:** Home Assistant can manage existing groups but cannot create, clear or delete them.
   Hold mode can prevent DreamView from connecting to a member.  Release the member's Bluetooth connection first.
-  H66A0 supports group brightness but not individual member brightness or connection changes.
 - **H6195:** Only one Bluetooth connection is available.  Close the other connection if Home Assistant cannot connect.
 - **H7025:** Setup can complete without a hardware version when the lamp does not report one.
 - **H6159 and H6182:** Features that require a firmware version stay unavailable until the lamp reports it.

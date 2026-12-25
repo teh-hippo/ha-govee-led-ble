@@ -344,13 +344,24 @@ types:
             - dreamview_module::selector::switch
             - dreamview_module::selector::brightness
             - dreamview_module::selector::same_brightness
+            - dreamview_module::selector::members
       - id: body
         size-eos: true
         type:
           switch-on: setting
           cases:
             'dreamview_module::selector::brightness': member_level
+            'dreamview_module::selector::members': member_connection
             _: flag
+  member_connection:
+    doc: Connects or disconnects one member, numbered from 0 in group order.
+    seq:
+      - id: member
+        type: u1
+      - id: connected
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   member_level:
     doc: Sets one position's brightness; position 0 is the lamp itself, or the whole group with one brightness.
     seq:
@@ -410,6 +421,7 @@ types:
             - dreamview_module::selector::switch
             - dreamview_module::selector::brightness
             - dreamview_module::selector::same_brightness
+            - dreamview_module::selector::members
       - id: zeros
         type: u1
         valid: 0

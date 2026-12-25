@@ -389,15 +389,10 @@ def _dreamview(m: Resolved, intent: Intent) -> bytes:
             return dreamview.same_brightness(enabled)
         case DreamviewMemberBrightness(position, level):
             _percent(level, "brightness")
-            if m.dreamview.max_members is None:
-                if position != 0:
-                    raise ValueError("no evidenced DreamView member at this position")
-            elif not 0 <= position <= m.dreamview.max_members:
+            if not 0 <= position <= m.dreamview.max_members:
                 raise ValueError(f"position must be 0 for the lamp or 1 to {m.dreamview.max_members} for a member")
             return (dreamview_module.member_brightness if module else dreamview.member_brightness)(position, level)
         case DreamviewMemberConnection(member, connected):
-            if m.dreamview.max_members is None:
-                raise ValueError("no evidenced DreamView member at this index")
             if not 0 <= member < m.dreamview.max_members:
                 raise ValueError(f"member must be from 0 to {m.dreamview.max_members - 1}")
             return (dreamview_module.member_connection if module else dreamview.member_connection)(member, connected)

@@ -64,8 +64,6 @@ def test_module_setting(read, intent, selector, write, query, result, value):
         (None, intents.DreamviewSwitch(True)),
         (Sync(Operations.controller, False, 4), intents.DreamviewMemberConnection(4, True)),
         (Sync(Operations.controller, False, 4), intents.DreamviewMemberBrightness(5, 50)),
-        (Sync(Operations.controller, False), intents.DreamviewMemberBrightness(1, 50)),
-        (Sync(Operations.controller, False), intents.DreamviewMemberConnection(0, True)),
         (Sync(Operations.controller, False, 4), intents.DreamviewSameBrightness(True)),
         (MODULE, intents.DreamviewSound(True, 101)),
     ],
