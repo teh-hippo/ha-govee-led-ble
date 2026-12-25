@@ -55,6 +55,33 @@ def defaults() -> list[dict[str, Any]]:
     ]
 
 
+def controls() -> dict[str, dict[str, Any]]:
+    """What Studio may change on each motion; a range may end at another field."""
+    laps = {"ranges": {"count": {"min": 1, "max": 5}}, "labels": {"count": "Laps"}}
+    motions: dict[str, dict[str, Any]] = {
+        "flow": {
+            "options": {"direction": ("right", "up", "down", "left", "line_2", "line_3", "line_4")},
+            "ranges": {"count": {"min": 1, "max": 5}},
+            "labels": {"count": "Points", "line_2": "Flow 2", "line_3": "Flow 3", "line_4": "Flow 4"},
+        },
+        "diffuse": laps,
+        "gather": laps,
+        "scanning": {
+            "options": {"direction": _SCAN},
+            "ranges": {"angle": {"min": 30, "max": 360, "step": 30}},
+            "labels": {"angle": "Angle (°)"},
+        },
+        "breathe": {"ranges": {"count": {"min": 1, "max": 30}}, "labels": {"count": "Lights"}},
+        "gradient_block": {
+            "ranges": {"block_min": {"min": 1, "max": "count"}, "count": {"min": "block_min", "max": 12}},
+            "labels": {"block_min": "Minimum blocks", "count": "Maximum blocks"},
+        },
+        "fade": {},
+    }
+    base = {"speed_min": 0, "palette_min": 1, "advanced": False, "options": {}, "ranges": {}, "labels": {}}
+    return {name: base | own for name, own in motions.items()}
+
+
 def encode(content: Mapping[str, Any]) -> NativeDesign:
     direction = content.get("direction")
     for variant, controls in _CONTROLS.items():
@@ -161,4 +188,4 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
     return native.DiyBody(layers, (background,), 5 if variant == _SYNC_BREATHING else 15)
 
 
-SPATIAL = Editor(lambda: {"spatial": defaults()}, encode)
+SPATIAL = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode)

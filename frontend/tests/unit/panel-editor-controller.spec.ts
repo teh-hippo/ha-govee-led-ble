@@ -1,3 +1,4 @@
+import { chooseSpatial } from "../../src/spatial-editor";
 import { expect, test, vi } from "vitest";
 import type { EffectStudioApi } from "../../src/api";
 import { PanelEditorController } from "../../src/panel-editor-controller";
@@ -298,7 +299,7 @@ test("two-section templates keep independent palettes and save a disabled sectio
 test("matrix drafts separate advanced controls and reopen without losing false or numeric values", () => {
   const breathe = { kind: "spatial", motion: "breathe", speed: 0, palette: [[1, 2, 3]] };
   const ball = { ...breathe, motion: "bouncing_ball", speed: 1, background: [0, 0, 0], count: 3, trail: true };
-  const basic = { speed_min: 0, palette_min: 1, advanced: false, options: {} };
+  const basic = { speed_min: 0, palette_min: 1, advanced: false, options: {}, ranges: {}, labels: {} };
   const advanced = { ...basic, speed_min: 1, advanced: true, options: { count: [1, 2, 3] } };
   const source = { ...testCatalogue(), custom_kinds: ["spatial"], spatial: [breathe, ball],
     spatial_controls: { breathe: basic, bouncing_ball: advanced } };
@@ -310,11 +311,19 @@ test("matrix drafts separate advanced controls and reopen without losing false o
   const reopened = decodeEffectContent(saved);
   if (reopened.kind !== "spatial") throw new Error("Expected spatial draft");
   expect(cloneEditableEffect(reopened)).toEqual(saved);
-  for (const invalid of [{ count: "1" }, { trail: 0 }, { speed: 0 }, { background: [256, 0, 0] }, { shape: "circle" }]) {
+  for (const invalid of [{ count: null }, { speed: "1" }, { background: [0, 0] }, { palette: [[1, 2]] }]) {
     expect(() => decodeEffectContent({ ...saved, ...invalid })).toThrow();
   }
   expect(() => decodeModelEffectCatalogue({ ...source, spatial_controls: { breathe: basic,
     bouncing_ball: { ...advanced, options: { count: [1, 2, "3"] } } } })).toThrow();
+});
+
+test("choosing a direction brings the fields only that direction has", () => {
+  const flow = { kind: "spatial" as const, motion: "flow", speed: 20, palette: [[1, 2, 3]] as [number, number, number][] };
+  const defaults = [{ ...flow, speed: 50, direction: "up" }, { ...flow, speed: 50, direction: "line_2", count: 2, rebound: false }];
+  const line = chooseSpatial({ ...flow, direction: "up" }, defaults, "direction", "line_2");
+  expect(line).toEqual({ ...flow, direction: "line_2", count: 2, rebound: false });
+  expect(chooseSpatial({ ...line, count: 4 }, defaults, "direction", "up")).toEqual({ ...flow, direction: "up" });
 });
 
 test("spatial drafts apply without asking for a number", async () => {
@@ -331,7 +340,8 @@ test("spatial drafts apply without asking for a number", async () => {
   ];
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null,
-    spatial,
+    spatial, spatial_controls: Object.fromEntries(spatial.map(item => [item.motion,
+      { speed_min: 0, palette_min: 1, advanced: false, options: {}, ranges: {}, labels: {} }])),
   });
   expect(target.catalogue.spatial).toEqual(spatial);
   const model = new PanelModel(() => undefined);

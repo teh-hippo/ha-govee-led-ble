@@ -316,6 +316,10 @@ test("Studio can create either palette format when a device advertises both", as
           ...["left", "up", "down", "right"].map(direction => ({ ...flow, direction })),
           { ...flow, direction: "line_4", count: 4, colourful: true, rebound: false },
         ],
+        spatial_controls: { flow: {
+          speed_min: 0, palette_min: 1, advanced: false, options: { direction: ["left", "up", "down", "right", "line_4"] },
+          ranges: { count: { min: 1, max: 5 } }, labels: { count: "Points", line_4: "Flow 4" },
+        } },
       },
     };
     const devices = [mixed, regular, sections, spatial];

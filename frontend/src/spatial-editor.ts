@@ -5,48 +5,27 @@ import type { RGB, SpatialContent, SpatialControls } from "./types";
 
 type Change = (content: SpatialContent, interaction?: LivePreviewInteraction) => void;
 
-type Directional = Extract<SpatialContent, { direction: string }>;
-
-function directionOptions(content: SpatialContent, defaults: SpatialContent[]): Directional[] {
-  const options = new Map<string, Directional>();
-  for (const preset of defaults) {
-    if (preset.motion === content.motion && "direction" in preset && !options.has(preset.direction)) {
-      options.set(preset.direction, preset);
-    }
-  }
-  return [...options.values()];
-}
-
-function selectSpatialDirection(content: SpatialContent, preset: Directional): SpatialContent {
-  const next = { ...preset, speed: content.speed, palette: content.palette };
-  if ("rebound" in next && "rebound" in content) next.rebound = content.rebound;
-  if (next.motion === "scanning" && content.motion === "scanning") next.angle = content.angle;
-  if ("colourful" in next && "colourful" in content) {
-    next.colourful = content.colourful;
-    next.count = content.count;
-  }
-  return next;
+/** A choice whose preset has other fields brings them, keeping every value both share. */
+export function chooseSpatial(content: SpatialContent, defaults: SpatialContent[], field: string, value: string | number): SpatialContent {
+  const preset = defaults.find(item => item.motion === content.motion && item[field] === value);
+  if (!preset) return { ...content, [field]: value };
+  const kept = Object.entries(content).filter(([key]) => key in preset);
+  return { ...preset, ...Object.fromEntries(kept), [field]: value } as SpatialContent;
 }
 
 export function renderSpatial(content: SpatialContent, defaults: SpatialContent[], disabled: boolean, change: Change, controls?: SpatialControls) {
-  const directions = "direction" in content ? directionOptions(content, defaults) : [];
-  const countLabel = content.motion === "flow" ? "Points" : content.motion === "breathe" ? "Lights" : "Laps";
-  const canSynchronise = "synchronised" in content &&
-    defaults.some(option => "synchronised" in option && option.synchronised !== content.synchronised);
-  const labels = { direction: "Direction", shape: "Shape", width: "Width", cube: "Cube size",
-    count: content.motion === "snake" ? "Snakes" : "Balls" };
-  const slider = (label: string, value: number, minimum: number, maximum: number, update: (value: number) => SpatialContent, step = 1) =>
-    html`<govee-slider-control .label=${label} .value=${value} .valueText=${String(value)}
+  if (!controls) return nothing;
+  const label = (key: string) => controls.labels[key] ?? key[0].toUpperCase() + key.slice(1).replaceAll("_", " ");
+  const limit = (value: number | string) => typeof value === "string" ? Number(content[value]) : value;
+  const slider = (name: string, field: string, minimum: number, maximum: number, step = 1) =>
+    html`<govee-slider-control .label=${name} .value=${content[field]} .valueText=${String(content[field])}
       .minimum=${minimum} .maximum=${maximum} .step=${step} .disabled=${disabled}
-      @value-changed=${({ detail }: CustomEvent<SliderControlChange>) => change(update(detail.value), detail.interaction)}
+      @value-changed=${({ detail }: CustomEvent<SliderControlChange>) => change({ ...content, [field]: detail.value }, detail.interaction)}
     ></govee-slider-control>`;
-  const toggle = (label: string, checked: boolean, update: (value: boolean) => SpatialContent) =>
-    html`<label><input type="checkbox" .checked=${checked} ?disabled=${disabled}
-      @change=${(event: Event) => change(update((event.target as HTMLInputElement).checked))}>${label}</label>`;
   return html`<div class="parameter-stack">
     <div class="parameter-group">
       <span class="parameter-label">Colours</span>
-      <govee-palette-editor .palette=${content.palette} .minColours=${controls?.palette_min ?? 1} .maxColours=${8} .disabled=${disabled}
+      <govee-palette-editor .palette=${content.palette} .minColours=${controls.palette_min} .maxColours=${8} .disabled=${disabled}
         @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
           change({ ...content, palette: detail.palette }, detail.interaction)}
       ></govee-palette-editor>
@@ -55,34 +34,19 @@ export function renderSpatial(content: SpatialContent, defaults: SpatialContent[
       .disabled=${disabled} @colour-changed=${({ detail }: CustomEvent<{ colour: RGB; interaction?: LivePreviewInteraction }>) =>
         change({ ...content, background: detail.colour }, detail.interaction)}
     ></govee-single-colour-field>` : nothing}
-    ${slider("Speed", content.speed, controls?.speed_min ?? 0, 100, speed => ({ ...content, speed }))}
-    ${controls ? Object.entries(controls.options).map(([key, values]) => html`
-      <label class="field"><span>${labels[key as keyof typeof labels]}</span>
-        <select ?disabled=${disabled} @change=${(event: Event) => {
-          const value = values[(event.target as HTMLSelectElement).selectedIndex];
-          if (value !== undefined) change({ ...content, [key]: value });
-        }}>
-          ${values.map(value => html`<option .selected=${value === Reflect.get(content, key)} value=${value}>
-            ${typeof value === "string" ? value[0].toUpperCase() + value.slice(1) : value}</option>`)}
-        </select>
-      </label>`) : nothing}
-    ${"trail" in content ? toggle("Trail", content.trail, trail => ({ ...content, trail })) : nothing}
-    ${!controls && "direction" in content ? html`<label class="field"><span>Direction</span>
+    ${slider("Speed", "speed", controls.speed_min, 100)}
+    ${Object.entries(controls.options).map(([field, values]) => html`<label class="field"><span>${label(field)}</span>
       <select ?disabled=${disabled} @change=${(event: Event) => {
-        const option = directions[(event.target as HTMLSelectElement).selectedIndex];
-        if (option) change(selectSpatialDirection(content, option));
+        const value = values[(event.target as HTMLSelectElement).selectedIndex];
+        if (value !== undefined) change(chooseSpatial(content, defaults, field, value));
       }}>
-        ${directions.map(option => html`<option .selected=${option.direction === content.direction}
-          value=${option.direction}>${option.direction.startsWith("line_") ? `Flow ${option.direction.slice(5)}` :
-            option.direction[0].toUpperCase() + option.direction.slice(1)}</option>`)}
-      </select></label>` : nothing}
-    ${content.motion === "scanning" ? slider("Angle (°)", content.angle, 30, 360, angle => ({ ...content, angle }), 30) : nothing}
-    ${content.motion === "gradient_block" ? html`
-      ${slider("Minimum blocks", content.block_min, 1, content.count, block_min => ({ ...content, block_min }))}
-      ${slider("Maximum blocks", content.count, content.block_min, 12, count => ({ ...content, count }))}
-    ` : !controls && "count" in content ? slider(countLabel, content.count, 1, content.motion === "breathe" ? 30 : 5, count => ({ ...content, count })) : nothing}
-    ${"rebound" in content ? toggle("Rebound", content.rebound, rebound => ({ ...content, rebound })) : nothing}
-    ${"colourful" in content ? toggle("Colourful", content.colourful, colourful => ({ ...content, colourful })) : nothing}
-    ${canSynchronise ? toggle("Synchronised", content.synchronised, synchronised => ({ ...content, synchronised })) : nothing}
+        ${values.map(value => html`<option .selected=${value === content[field]} value=${value}>
+          ${typeof value === "string" ? label(value) : value}</option>`)}
+      </select></label>`)}
+    ${Object.entries(controls.ranges).map(([field, range]) => field in content
+      ? slider(label(field), field, limit(range.min), limit(range.max), range.step) : nothing)}
+    ${Object.entries(content).map(([field, value]) => typeof value === "boolean" ? html`<label>
+      <input type="checkbox" .checked=${value} ?disabled=${disabled}
+        @change=${(event: Event) => change({ ...content, [field]: (event.target as HTMLInputElement).checked })}>${label(field)}</label>` : nothing)}
   </div>`;
 }
