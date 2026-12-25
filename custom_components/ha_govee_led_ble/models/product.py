@@ -64,6 +64,7 @@ from .vocab import (
     StandardCommands,
     SwitchSpec,
     VideoContract,
+    VideoLayout,
     VideoSetting,
     VideoSettings,
     WhiteBalanceGains,
@@ -99,9 +100,6 @@ class Menu:
 
     def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None, **options: object) -> Menu:
         return replace(self, choices=choices, editor=editor, options=MappingProxyType(options))
-
-    def with_palettes(self) -> Menu:
-        return self(palettes=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,9 +186,10 @@ class Part:
         if self.controls.white:
             found.add(Capability.COLOUR_TEMP)
         if level := self.controls.brightness:
-            if level.name in {"panel_level", "bar_level"}:
+            whole = level.name == "part_level"
+            if whole:
                 found.add(Capability.BRIGHTNESS)
-            if level.name != "panel_level" and (level.name != "bar_level" or len(self.segments) > 1):
+            if not whole or len(self.segments) > 1:
                 found.add(Capability.SEGMENT_BRIGHTNESS)
         return frozenset(found)
 
@@ -205,7 +204,7 @@ class Parts:
         controls = PartControls(power, brightness, rgb, white)
         parts = []
         for index, (name, sections) in enumerate(self.members.items()):
-            enable = power.options[name] if power.name in {"bar_switch", "source_switch"} else index
+            enable = power.options.get(name, index)
             if not isinstance(enable, int):
                 raise TypeError(f"Invalid switch index for {name}")
             parts.append(Part(name, enable, sections, controls))
@@ -218,21 +217,23 @@ class Upload:
 
     def __call__(
         self,
-        transfer: str = "a3",
+        transfer: str | None = None,
         *,
         fixed: int | None = None,
         default: int | None = None,
         require: Observation | None = None,
+        numbered: bool = False,  # the upload repeats the slot it is saved in
     ) -> Upload:
         if require is not None and require != Reports.prefix_status:
             raise ValueError(f"Unsupported upload confirmation: {require.name}")
         return Upload(
             replace(
                 self.route,
-                transfer=Transfer(transfer),
+                transfer=Transfer(transfer) if transfer else self.route.transfer,
                 fixed_code=fixed,
                 default_code=default,
                 destination_range=self.route.destination_range if fixed is None else None,
+                upload_destination=numbered,
                 upload_reply="prefix_status" if require is not None else self.route.upload_reply,
             )
         )
@@ -280,25 +281,26 @@ class Music:
 @dataclass(frozen=True, slots=True)
 class Video:
     modes: tuple[str, ...]
-    start: Operation
+    layout: VideoLayout = VideoLayout.STANDARD
     edit: Operation | None = None
+    hdmi: bool = False
     regions: int | None = None
     blank_screen: BlankScreenPolicy | None = None
-    border: Operation | None = None
-    brightness: Operation | None = None
+    border: bool = False
+    brightness: bool = False
     blank_screen_timers: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
-    calibration: Operation | None = None
+    calibration: bool = False
     contract: VideoContract | None = None  # a model's own reading and writing of the video mode
-    contrast: Operation | None = None
+    contrast: bool = False
     defaults: VideoSettings = field(default_factory=VideoSettings)
     edges: Operation | None = None
     enclosure: EnclosureLight | None = None
-    inline_brightness: Operation | None = None
-    saturation: Operation | None = None
-    sensitivity: Operation | None = None
-    sound: Operation | None = None
-    white_balance: Operation | Observation | None = None
-    white_balance_gains: tuple[WhiteBalanceGains, ...] = ()
+    inline_brightness: bool = False
+    saturation: bool = False
+    sensitivity: bool = False
+    sound: bool = False
+    white_balance: bool = False
+    white_balance_gains: tuple[WhiteBalanceGains, ...] = ()  # none: the lamp takes the position itself
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,20 +365,14 @@ class Reports:
     calibrated = Observation("calibrated")
     camera_status = Observation("camera_status")
     colour_if_present = Observation("colour_if_present")
-    completion = Observation("completion")
-    enclosure_light = Observation("enclosure_light")
     external_music = Observation("external_music")
     flagged_colour = Observation("flagged_colour")
     gradual = Observation("gradual")
-    hdmi_input = Observation("hdmi_input")
     indexed_switches = Observation("indexed_switches")
-    inline_edge_levels = Observation("inline_edge_levels")
     logo_mode = Observation("logo_mode")
     mode = Observation("mode")
     numeric_kelvin = Observation("numeric_kelvin")
     paired_colour = Observation("paired_colour")
-    bulk_parts = Observation("bulk_parts")
-    plain_mode = Observation("plain_mode")
     palette_music = Observation("picker_music")
     device_style = Observation("device_style")
 
@@ -423,10 +419,8 @@ class Reports:
     strip_mode = Observation("strip_mode")
     style_and_sensitivity = Observation("style_and_sensitivity")
     styled_music = Observation("styled_music")
-    capped_styled_music = Observation("capped_styled_music")
     switch_mask = Observation("switch_mask")
     video = Observation("video")
-    white_balance = Observation("white_balance")
 
     def installed_lights(
         self, *, nominal: int, maximum: int | None = None, physical_limit: int | None = None
@@ -443,38 +437,27 @@ class Reports:
         lights = self.installed_lights(nominal=length, maximum=max(counts) * bulbs, physical_limit=physical_limit)
         return replace(lights, strings=ConfiguredStrings(bulbs, max(counts)))
 
-    def bulbs(self, counts: Sequence[int], *, nominal: int) -> Lights:
-        return self.strings(counts, bulbs=1, nominal=nominal)
-
 
 @dataclass(frozen=True, slots=True)
 class Operations(SceneRoutes):
     reports: Reports
 
-    bar_level = Operation("bar_level")
     bar_switch = Operation("bar_switch")
-    black_border = Operation("black_border")
 
     @staticmethod
     def blank_screen(low_brightness: int, same_tone: int, *, detection: int = 2) -> BlankScreenPolicy:
         return BlankScreenPolicy(detection, low_brightness, same_tone)
 
     brightness_mode = Operation("brightness_mode")
-    bulb_music = Operation("bulb_music")
-    calibrate_and_wait = Operation("calibrate_and_wait")
+    calibrate_white_balance = Operation("calibrate_white_balance")
     calibrate_hdr = Operation("calibrate_hdr")
-    camera = Operation("camera")
     camera_position = Operation("camera_position")
-    capture = Operation("capture")
-    clamped_capture = Operation("clamped_capture")
-    colour_calibration = Operation("colour_calibration")
     controller = Operation("controller")
     counted_palette = Operation("counted_palette")
     current_limit = Operation("current_limit")
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
     disconnect_speaker = Operation("disconnect_speaker")
-    dreamview_laser = Operation("dreamview_laser")
     early_colour = Operation("early_colour")
     early_swatch = Operation("early_swatch")
     early_gradual = Operation("early_gradual")
@@ -485,17 +468,10 @@ class Operations(SceneRoutes):
     enclosure_light = EnclosureLight
     fill_sections = Operation("fill_sections")
     fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
-    four_style = Operation("four_style")
     gradient = Operation("gradient")
     gradual = Operation("gradual")
-    hdmi = Operation("hdmi")
-    hdmi_input = Operation("hdmi_input")
-    hdr_calibration = Operation("hdr_calibration")
-    hdr_contrast = Operation("hdr_contrast")
-    independent_saturation = Operation("independent_saturation")
     indexed_switch = Operation("indexed_switch")
     initialise_projection = Operation("initialise_projection")
-    inline_level = Operation("inline_level")
     installation_diagram = Operation("installation_diagram")
 
     @staticmethod
@@ -509,30 +485,22 @@ class Operations(SceneRoutes):
     ) -> White:
         return White(KelvinRange(low, high, display=display, palette_aliases=palette_aliases), direct_rgb)
 
-    legacy_bar_music = Operation("legacy_bar_music")
     masked_music = Operation("masked_music")
     masked_rgb = Operation("masked_rgb")
     module = Operation("module")
     music = Operation("music")
-    normalised_capture = Operation("normalised_capture")
-    numbered_upload_then_start = Upload(replace(EARLY_EDITOR_ROUTE, upload_destination=True))
     paired_music = Operation("paired_music")
     paired_rgb = Operation("paired_rgb")
-    pairing_prompt = Operation("pairing_prompt")
-    panel_level = Operation("panel_level")
+    part_level = Operation("part_level")
     part_switch = Operation("part_switch")
     percent = Brightness()
     plain_music = Operation("plain_music")
-    position = Operation("position")
     power = staticmethod(standard_commands.power)
     power_return = Operation("power_return")
     power_return_state = Operation("power_return_state")
-    projector_pairing = Operation("projector_pairing")
-    quiet_start = Operation("quiet_start")
     refresh_installation = Operation("refresh_installation")
     relative_level = Operation("relative_level")
     repeat_tint = Operation("repeat_tint")
-    restore_power = Operation("restore_power")
     rgb = Operation("rgb")
     rhythm_flag = Operation("rhythm_flag")
 
@@ -546,9 +514,6 @@ class Operations(SceneRoutes):
     set_low_blue_light = Operation("set_low_blue_light")
     set_section_levels = Operation("set_section_levels")
     single_music = Operation("single_music")
-    sound_effects = Operation("sound_effects")
-    source_level = Operation("source_level")
-    source_switch = Operation("source_switch")
     strip_direction = Operation("strip_direction")
     styled_music = Operation("styled_music")
     swap_bars = Operation("swap_bars")
@@ -557,13 +522,9 @@ class Operations(SceneRoutes):
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
-    video_level = Operation("video_level")
-    video_sensitivity = Operation("video_sensitivity")
 
-    white_balance = Operation("white_balance")
     whole_colour = Operation("whole_colour")
     workshop_then_start = Upload(WORKSHOP_ROUTE)
-    write_only_power_return = Operation("write_only_power_return")
 
     def strings(
         self, counts: Sequence[int], *, bulbs: int, nominal: int, physical_limit: int | None = None
@@ -597,7 +558,7 @@ class Menus:
     @staticmethod
     def original_music(firmware: ReportedVersion, *, single: str = "dynamic") -> Menu:
         if firmware.at_least("1.07.00"):
-            return Menus.dynamic_and_soft.with_palettes()
+            return Menus.dynamic_and_soft(palettes=True)
         return Menus.dynamic_and_soft if firmware.at_least("1.03.00") else Menus.dynamic(single=single)
 
     @staticmethod
@@ -737,7 +698,7 @@ class Unit:
 
     @property
     def picker_music(self) -> Menu:
-        return self.menu.dynamic_and_soft.with_palettes() if self.picker_palettes else self.menu.dynamic_and_soft
+        return self.menu.dynamic_and_soft(palettes=True) if self.picker_palettes else self.menu.dynamic_and_soft
 
 
 @dataclass(frozen=True)
@@ -1112,7 +1073,7 @@ class Resolved:
                 controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
                 continue
             match route.name:
-                case "restore_power" | "power_return" | "power_return_state" | "write_only_power_return":
+                case "power_return" | "power_return_state":
                     controls.add(Control.POWER_ON_BEHAVIOUR)
                 case "early_gradual":
                     controls.add(Control.GRADUAL)
@@ -1120,8 +1081,6 @@ class Resolved:
                     controls.add(Control.STRIP_DIRECTION)
                 case "device_switch":
                     controls.add(Control(str(route.arguments[0])))
-                case "hdmi_input":
-                    continue
                 case name:
                     controls.add(Control(name))
         if self.sounds:
@@ -1139,14 +1098,19 @@ class Resolved:
         return frozenset(controls)
 
     @property
+    def power_return(self) -> Mapping[str, object]:
+        """How the setting for power after an outage differs from the usual three readable choices."""
+        return next((route.options for route in self.setting_operations if route.name == "power_return"), {})
+
+    @property
     def write_only_registers(self) -> frozenset[Register]:
-        if Operations.write_only_power_return(confirm=Reports.ack) in self.settings:
+        if self.power_return.get("readable") is False:
             return frozenset({Register.POWER_ON_BEHAVIOUR})
         return frozenset()
 
     @property
     def calibrate_white_balance(self) -> bool:
-        return Operations.calibrate_and_wait(Reports.completion) in self.actions
+        return Operations.calibrate_white_balance in self.actions
 
     @property
     def calibrate_hdr(self) -> bool:
@@ -1190,7 +1154,10 @@ class Resolved:
                 return lambda track: sounds.play(track, 1)
             if register in own:
                 return own[register]
-        return next((route.writer for route in self.setting_operations if route.name == register.value), None)
+        return next(
+            (route.writer for route in self.setting_operations if register.value in (route.name, *route.arguments[:1])),
+            None,
+        )
 
     @property
     def registers(self) -> frozenset[Register]:
@@ -1209,7 +1176,7 @@ class Resolved:
             for report in self.reports:
                 if report.name == "logo_mode":
                     return SensorSpec(Read.LOGO, tuple(str(name) for name in report.arguments))
-        if control is Control.POWER_ON_BEHAVIOUR and Operations.restore_power in self.settings:
+        if control is Control.POWER_ON_BEHAVIOUR and self.power_return.get("switch"):
             return SwitchSpec(Register.POWER_ON_BEHAVIOUR)
         if control is Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
@@ -1289,16 +1256,7 @@ class Resolved:
             and not any(register.read is read for register in self.write_only_registers)
         )
         video = (
-            tuple(
-                read
-                for setting, read in VIDEO_SETTING_READS.items()
-                if setting in self.video.registers
-                and not (
-                    self.video.inline_zones
-                    and not self.video.independent_zone_register
-                    and setting is VideoSetting.RELATIVE_BRIGHTNESS
-                )
-            )
+            tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video.registers)
             if self.video is not None
             else ()
         )
@@ -1324,7 +1282,6 @@ class Resolved:
         return (
             self.video is not None
             and self.video.inline_zones
-            and self.video.independent_zone_register
             and VideoSetting.RELATIVE_BRIGHTNESS in self.video.registers
         )
 

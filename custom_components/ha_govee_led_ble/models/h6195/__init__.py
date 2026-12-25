@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
     yield spec.music(
-        unit.menu.dynamic_and_soft.with_palettes() if palettes else unit.menu.dynamic_and_soft,
+        unit.menu.dynamic_and_soft(palettes=True) if palettes else unit.menu.dynamic_and_soft,
         via.music if advertised_v2 else via.styled_music,
         sensitivity=(0, 99),
     )

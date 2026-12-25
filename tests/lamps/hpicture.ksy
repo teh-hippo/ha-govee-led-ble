@@ -126,6 +126,9 @@ types:
         type: s1
       - id: unknown_tail
         size-eos: true
+    instances:
+      whole_screen:
+        value: capture_region >= 9
   static_reply:
     seq:
       - id: sub

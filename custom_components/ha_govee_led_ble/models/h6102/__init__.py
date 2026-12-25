@@ -31,7 +31,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if standard
         else via.early_upload_then_start
         if segmented
-        else via.numbered_upload_then_start
+        else via.early_upload_then_start(numbered=True)
     )
     white = via.kelvin(2000, 9000)
     colour = via.rgb if levels else via.masked_rgb if segmented else via.early_colour

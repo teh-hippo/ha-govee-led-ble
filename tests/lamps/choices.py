@@ -33,14 +33,14 @@ def music(start: str, mode: str, *, own_command: bool = False) -> MusicSpec:
         for model in _shipped()
         if (spec := model.music_spec)
         and spec.start.name == start
-        and (spec.start.writer is not None or not own_command)
+        and (spec.start.writer is not None) is own_command
         and isinstance(spec.programmes, Music)
         and any(item.slug == mode for item in spec.programmes.modes)
     )
 
 
-def video(start: str) -> VideoSpec:
-    return next(spec for model in _shipped() if (spec := model.video_spec) and spec.start.name == start)
+def camera() -> VideoSpec:
+    return next(spec for model in _shipped() if (spec := model.video_spec) and spec.contract)
 
 
 def own_editor(name: str, *, cells: bool = False) -> Editor:

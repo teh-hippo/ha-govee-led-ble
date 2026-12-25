@@ -1,5 +1,6 @@
 """Music for the pair of bars."""
 
+from ...protocol.writers import paired_colour
 from ..vocab import (
     BLUE,
     GREEN,
@@ -13,6 +14,8 @@ from ..vocab import (
     MusicModeOverride,
     MusicPreset,
 )
+
+early_selector = paired_colour.legacy_music
 
 _TARGETS = {target.name: target for target in BarMask}
 

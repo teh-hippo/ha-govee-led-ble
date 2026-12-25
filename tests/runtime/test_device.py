@@ -93,7 +93,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
             index,
             sections=bars.members[name],
             power=via.bar_switch if mask else via.part_switch,
-            brightness=via.panel_level if name == "panel" else via.set_section_levels,
+            brightness=via.part_level if name == "panel" else via.set_section_levels,
             rgb=via.fill_sections,
             white=white,
         )

@@ -20,22 +20,22 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
     yield spec.sections(14, rgb=via.rgb, brightness=via.relative_level)
-    yield spec.settings(via.gradual, via.power_return_state, via.hdmi_input)
+    yield spec.settings(via.gradual, via.power_return_state)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(unit.menu.strip_programmes, via.music.using(selector), sensitivity=(0, 99))
     yield spec.video(
         ("movie",),
-        via.hdmi,
+        hdmi=True,
         defaults=VideoSettings(whole_screen=True, saturation=100),
         enclosure=via.enclosure_light(brightness=range(1, 101), selections=range(1, 11), fallback=9),
-        sound=via.sound_effects,
+        sound=True,
         edges=via.edge_levels(preserve_pair=True),
         blank_screen=via.blank_screen(30, 0, detection=1),
-        border=via.black_border,
-        sensitivity=via.video_sensitivity,
-        calibration=via.hdr_calibration if hdr else via.colour_calibration,
-        saturation=via.independent_saturation if hdr else None,
+        border=True,
+        sensitivity=True,
+        calibration=True,
+        saturation=hdr,
     )
     if hdr:
         yield spec.actions(via.calibrate_hdr)
@@ -46,4 +46,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4), read.video, read.hdmi_input, read.enclosure_light)
+    yield spec.reports(read.mode, read.sections(4), read.video)

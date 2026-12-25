@@ -27,12 +27,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(unit.menu.strip_programmes, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
-        via.capture,
         edit=via.edit_fresh_video,
-        sound=via.sound_effects,
+        sound=True,
         edges=via.edge_levels if edges else None,
-        brightness=via.video_level if whole else None,
-        white_balance=via.white_balance,
+        brightness=whole,
+        white_balance=True,
         white_balance_gains=WHITE_BALANCE_GAINS,
         blank_screen=via.blank_screen(10, 120) if wifi.at_least("1.00.08") else None,
         regions=3 if fw.at_least("1.00.15") and wifi.at_least("1.00.09") else 2,
@@ -44,6 +43,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
 
-    yield spec.reports(
-        read.mode, read.camera_status, read.sections(4, colour=read.refill), read.video, read.inline_edge_levels
-    )
+    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.refill), read.video)

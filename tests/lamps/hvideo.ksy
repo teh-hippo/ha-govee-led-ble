@@ -332,6 +332,8 @@ types:
     instances:
       capture_region:
         value: source.to_i
+      whole_screen:
+        value: capture_region == 9
   music_reply:
     doc: Keep reported sensitivity and flags raw; an unrecognised mode's suffix stays opaque.
     seq:

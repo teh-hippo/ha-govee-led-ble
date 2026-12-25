@@ -16,7 +16,7 @@ from tests.lamps import HRGBIC
 
 
 async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(hass) -> None:
-    action_spec = Specification.actions(Operations.calibrate_and_wait(Reports.completion))
+    action_spec = Specification.actions(Operations.calibrate_white_balance)
     diagnostic_spec = Specification.reports(Reports.calibrated)
     product = replace(
         HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))

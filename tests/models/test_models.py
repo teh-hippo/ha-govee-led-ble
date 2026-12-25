@@ -1871,7 +1871,7 @@ def test_h6117_power_memory_is_write_only_on_the_shared_3_1_page() -> None:
 
 
 def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_off() -> None:
-    memory = _with_setting(Operations.restore_power)
+    memory = _with_setting(Operations.power_return(switch=True))
     register = Register.POWER_ON_BEHAVIOUR
     assert power_on.boolean_setting(1).hex() == "3341010000000000000000000000000000000073"
     assert power_on.boolean_setting(0).hex() == "3341000000000000000000000000000000000072"

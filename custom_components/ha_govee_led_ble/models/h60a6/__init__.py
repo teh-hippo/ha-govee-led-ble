@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, PartStatus, Read
 from .effects import NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -35,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         0,
         sections=(13,) if split else (),
         power=via.part_switch,
-        brightness=via.panel_level if colour else None,
+        brightness=via.part_level if colour else None,
         rgb=part_rgb,
         white=part_white,
     )
@@ -54,7 +54,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start("a4", fixed=800))
     yield spec.design(unit.menu.spatial(editor=SPATIAL), via.upload_then_start)
 
-    yield spec.reports(read.bulk_parts, read.mode)
+    yield PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))
+    yield spec.reports(read.mode)
     if split:
         yield spec.reports(read.sections(4, combined=levels))
     else:

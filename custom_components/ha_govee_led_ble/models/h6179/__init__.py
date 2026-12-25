@@ -40,4 +40,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
-    yield spec.reports(read.mode, read.signed_kelvin, read.picker_music(unit) if type_ten else read.capped_styled_music)
+    yield spec.reports(
+        read.mode, read.signed_kelvin, read.picker_music(unit) if type_ten else read.styled_music(capped=True)
+    )

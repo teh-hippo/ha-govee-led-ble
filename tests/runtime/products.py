@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.status import Pacing
 from tests.lamps import choices
 
-_PAIR_MUSIC = {start: choices.music(start, "spray").programmes for start in ("legacy_bar_music", "paired_music")}
+_PAIR_MUSIC = {legacy: choices.music("paired_music", "spray", own_command=legacy) for legacy in (False, True)}
 
 
 def paced(product: Product, pacing: Pacing) -> Product:
@@ -17,8 +17,8 @@ def paced(product: Product, pacing: Pacing) -> Product:
 
 def _pair(unit, spec, via, read, *, legacy=False, size=2, grouped=False, page=3, music_only=False):
     yield spec.music(
-        _PAIR_MUSIC["legacy_bar_music" if legacy else "paired_music"],
-        via.legacy_bar_music if legacy else via.paired_music,
+        _PAIR_MUSIC[legacy].programmes,
+        _PAIR_MUSIC[legacy].start,
         sensitivity=(0, 99),
     )
     if music_only:

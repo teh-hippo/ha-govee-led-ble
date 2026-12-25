@@ -21,7 +21,7 @@ PICTURE = MODELS["H6099"]
 def _calibration(unit, spec, via, read):
     yield spec.light(power=via.power)
     if unit.wifi_hardware.one_of("6.01.00") and unit.wifi_firmware.below("1.00.22"):
-        yield spec.actions(via.calibrate_and_wait(read.completion))
+        yield spec.actions(via.calibrate_white_balance)
         yield spec.reports(read.calibrated)
 
 

@@ -10,7 +10,7 @@ identity = product_identity(query="configured_strings", protocols=("1/1",))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    bulbs = read.bulbs(range(1, 25), nominal=8)
+    bulbs = read.strings(range(1, 25), bulbs=1, nominal=8)
     yield spec.layout(lights=bulbs)
     if not unit.listed:
         yield spec.light(power=via.power, brightness=via.percent)

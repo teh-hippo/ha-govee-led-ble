@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import VideoLayout
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
 
@@ -32,13 +33,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.video(
         ("movie", "game"),
-        via.clamped_capture,
+        VideoLayout.PICTURE_CAPTURE,
         edit=via.edit_fresh_video(retain_picture=True),
-        sound=via.sound_effects,
+        sound=True,
         edges=via.edge_levels(preserve_pair=True),
-        white_balance=via.position,
+        white_balance=True,
         blank_screen=via.blank_screen(10, 120),
-        border=via.black_border,
+        border=True,
     )
     yield spec.sync(via.module, max_members=7, same_brightness=True, movie_first=True)
     yield spec.design(

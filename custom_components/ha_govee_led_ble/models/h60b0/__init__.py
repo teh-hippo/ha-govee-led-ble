@@ -18,7 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if not unit.listed:
         yield spec.light(power=via.power, brightness=via.percent)
         return
-    yield spec.reports(read.plain_mode)
+    yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
 
@@ -31,9 +31,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_white=Read.SEGMENTS,
     )
     yield spec.parts(top=(9,), side=tuple(range(1, 9))).controls(
-        power=via.source_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.source_level
+        power=via.part_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.set_section_levels
     )
-    yield spec.part("bottom", 3, power=via.part_switch, brightness=via.source_level, white=white)
+    yield spec.part("bottom", 3, power=via.part_switch, brightness=via.set_section_levels, white=white)
     yield spec.sections(9, rgb=via.rgb, white=white, brightness=via.relative_level)
     yield spec.settings(via.power_return)
 

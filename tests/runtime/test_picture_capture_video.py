@@ -11,7 +11,6 @@ from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video_routes import bind_video
 from custom_components.ha_govee_led_ble.models.vocab import (
     Pacing,
     PictureStyle,
@@ -31,16 +30,12 @@ from tests.studio_client import SESSION, live, ws
 
 
 def _picture(unit, spec, via, read, *, layout, settings=False):
-    start = {
-        VideoLayout.FOUR_STYLE: via.four_style,
-        VideoLayout.PICTURE_CAPTURE_NORMALISED: via.normalised_capture,
-    }.get(layout, via.clamped_capture)
     yield spec.light(power=via.power, rgb=via.rgb, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
-        start,
+        layout,
         edit=via.edit_fresh_video,
-        sound=via.sound_effects,
+        sound=True,
         edges=via.edge_levels if settings else None,
         blank_screen=via.blank_screen(10, 120) if settings else None,
     )
@@ -54,7 +49,7 @@ def _product(layout, *, settings=False):
     )
 
 
-MODEL = _product(VideoLayout.PICTURE_CAPTURE_CLAMPED).resolve()
+MODEL = _product(VideoLayout.PICTURE_CAPTURE).resolve()
 SPEAKS = Speaks(MODEL, "HPICTURE_EEFF", b"1.00.01", b"3.05.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 0, 8, 35, 1, 2, 25])
@@ -90,21 +85,9 @@ def test_four_style_profiles_keep_source_and_style_independent(lamp) -> None:
         check_video(MODEL, VideoIntent("movie", inline_zones=(10, 20, 30, 40)))
 
 
-@pytest.fixture(
-    params=[VideoLayout.PICTURE_CAPTURE, VideoLayout.PICTURE_CAPTURE_CLAMPED, VideoLayout.PICTURE_CAPTURE_NORMALISED]
-)
-def model(request, monkeypatch):
-    if request.param is VideoLayout.PICTURE_CAPTURE:
-        # The unmodified capture layout has no production route.
-        def raw_capture(model):
-            video = bind_video(model)
-            if model.sku != "HPICTURE":
-                return video
-            assert video is not None
-            return replace(video, layout=request.param)
-
-        monkeypatch.setattr("custom_components.ha_govee_led_ble.models.product.bind_video", raw_capture)
-    return _product(request.param).resolve()
+@pytest.fixture
+def model():
+    return MODEL
 
 
 @pytest.fixture
@@ -155,17 +138,10 @@ async def test_unknown_picture_or_softness_refuses_partial_but_allows_complete(d
     assert lamp.mode == bytes([0, 1, 9, 40, 0, 2, 60])
 
 
-async def test_malformed_capture_keeps_each_declared_policy(device, lamp, model) -> None:
+async def test_other_capture_values_follow_the_lamps_own_rule(device, lamp) -> None:
     lamp.mode = bytes([0, 0, 10, 35, 1, 2, 25])
-    assert model.video is not None
-    if model.video.layout is VideoLayout.PICTURE_CAPTURE:
-        with pytest.raises(ValueError, match="fresh usable current"):
-            await device.submit(VideoIntent("movie", saturation=70))
-        assert not any(item[0] == COMMAND_PREFIX for item in lamp.written)
-    else:
-        assert await device.submit(VideoIntent("movie", saturation=70))
-        capture = 9 if model.video.layout is VideoLayout.PICTURE_CAPTURE_CLAMPED else 8
-        assert lamp.mode == bytes([0, 0, capture, 70, 1, 2, 25])
+    assert await device.submit(VideoIntent("movie", saturation=70))
+    assert lamp.mode == bytes([0, 0, 9, 70, 1, 2, 25])
 
 
 def test_raw_reply_diagnostics_and_fixed_byte_are_preserved(model, lamp) -> None:

@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
+from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
 from tests.lamps import choices
 
 
@@ -28,6 +29,7 @@ def _scene_menu() -> SceneMenu:
 
 _SCENES = _scene_menu()
 _NATIVE = choices.editor("native_diy")
+_BULK = PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))
 _ACCUMULATION = choices.editor("accumulation")
 
 
@@ -54,7 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         0,
         sections=(13,) if split else (),
         power=via.part_switch,
-        brightness=via.panel_level if whole or split else None,
+        brightness=via.part_level if whole or split else None,
         rgb=part_rgb,
         white=part_white,
     )
@@ -65,7 +67,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(_SCENES, via.select_or_upload)
     yield spec.design(unit.menu.native_diy(_NATIVE), via.upload_then_start("a3", fixed=254))
     yield spec.design(unit.menu.native_paint, via.upload_then_start("a4", fixed=254))
-    yield spec.reports(read.bulk_parts, read.mode)
+    yield _BULK
+    yield spec.reports(read.mode)
     if split:
         yield spec.reports(read.sections(4, combined=levels))
 
@@ -77,7 +80,8 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.settings(via.power_return)
     yield spec.scenes(_SCENES, via.select_or_upload)
     yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254))
-    yield spec.reports(read.bulk_parts, read.mode)
+    yield _BULK
+    yield spec.reports(read.mode)
 
 
 NATIVE = Product("HNATIVE", product_identity(protocols=("1/1", "1/2", "1/3")), describe)
