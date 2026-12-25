@@ -54,6 +54,7 @@ types:
         enum: effect_bodies::upload_subtype
         valid:
           any-of:
+            - effect_bodies::upload_subtype::lamp_presets
             - effect_bodies::upload_subtype::music_body
             - effect_bodies::upload_subtype::ripple_scene
             - effect_bodies::upload_subtype::native_layers
@@ -62,9 +63,112 @@ types:
         type:
           switch-on: subtype
           cases:
+            'effect_bodies::upload_subtype::lamp_presets': preset_edit
             'effect_bodies::upload_subtype::music_body': music_body
             'effect_bodies::upload_subtype::ripple_scene': ripple_upload
             'effect_bodies::upload_subtype::native_layers': source_fade_body
+  preset_page_query:
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+      - id: padding
+        size-eos: true
+  preset_count_reply:
+    seq:
+      - id: num_colours
+        type: u1
+      - id: num_scenes
+        type: u1
+      - id: padding
+        size-eos: true
+  preset_colours_reply:
+    seq:
+      - id: group
+        type: u1
+      - id: colours
+        size: 4
+        type: preset_colour
+        repeat: expr
+        repeat-expr: 4
+  preset_colour:
+    seq:
+      - id: white
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: white == 0
+      - id: kelvin
+        type: u2be
+        if: white != 0
+      - id: reserved
+        type: u1
+        if: white != 0
+  preset_scenes_reply:
+    seq:
+      - id: group
+        type: u1
+      - id: scenes
+        size: 4
+        type: preset_scene
+        repeat: expr
+        repeat-expr: 4
+      - id: padding
+        size-eos: true
+  preset_scene:
+    seq:
+      - id: scene_code
+        type: u2le
+      - id: music_code
+        type: u2le
+  delete_preset:
+    seq:
+      - id: scene_code
+        type: u2le
+      - id: padding
+        size-eos: true
+  reorder_presets:
+    seq:
+      - id: num_scene_codes
+        type: u1
+      - id: scene_codes
+        type: u2le
+        repeat: expr
+        repeat-expr: num_scene_codes
+      - id: padding
+        size-eos: true
+  preset_edit:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          any-of: [1, 2]
+      - id: scene
+        type: preset_scene_add
+        if: kind == 1
+      - id: num_colours
+        type: u1
+        if: kind == 2
+      - id: colours
+        type: preset_colour
+        repeat: expr
+        repeat-expr: num_colours
+        if: kind == 2
+  preset_scene_add:
+    seq:
+      - id: scene
+        type: preset_scene
+      - id: subtype
+        type: u1
+        valid:
+          any-of: [0x0a, 0x5a, 0xff]
+      - id: len_data
+        type: u2le
+        if: subtype != 0xff
+      - id: data
+        size: len_data
+        if: subtype != 0xff
   music_body:
     seq:
       - id: effect
@@ -122,6 +226,8 @@ types:
             'command_op::part_enable': enable
             'command_op::power_on_behaviour': setting
             'command_op::dreamview_module': music_group_command
+            'command_op::delete_preset': delete_preset
+            'command_op::reorder_presets': reorder_presets
         valid:
           expr: 'opcode != command_op::part_enable or (_.as<enable>.part >= 1 and _.as<enable>.part <= 3)'
   multi:
@@ -278,6 +384,9 @@ types:
             - standard_queries::domain::source_parts
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::dreamview_module
+            - standard_queries::domain::preset_count
+            - standard_queries::domain::preset_colours
+            - standard_queries::domain::preset_scenes
       - id: body
         size: 17
         type:
@@ -285,6 +394,8 @@ types:
           cases:
             'standard_queries::domain::segments': segment_query_body(3)
             'standard_queries::domain::dreamview_module': music_group_query
+            'standard_queries::domain::preset_colours': preset_page_query
+            'standard_queries::domain::preset_scenes': preset_page_query
             _: zero_body
   power_cmd:
     seq:
@@ -835,7 +946,7 @@ types:
       - id: opcode
         type: u1
         valid:
-          any-of: [0x41, 0x58, 0x5a]
+          any-of: [0x0b, 0x41, 0x58, 0x5a]
       - id: prefix
         type: u1
         if: opcode == 0x41
@@ -863,6 +974,9 @@ types:
             - standard_status::domain::source_parts
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::dreamview_module
+            - standard_status::domain::preset_count
+            - standard_status::domain::preset_colours
+            - standard_status::domain::preset_scenes
       - id: body
         size: 17
         type:
@@ -875,6 +989,9 @@ types:
             'standard_status::domain::source_parts': detail
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::dreamview_module': music_group_reply
+            'standard_status::domain::preset_count': preset_count_reply
+            'standard_status::domain::preset_colours': preset_colours_reply
+            'standard_status::domain::preset_scenes': preset_scenes_reply
   colour_mode:
     seq:
       - id: selector
@@ -1193,6 +1310,8 @@ enums:
     0x30: part_enable
     0x41: power_on_behaviour
     0x60: dreamview_module
+    0x77: delete_preset
+    0x78: reorder_presets
   read_mode:
     0x04: scene
     0x0a: diy

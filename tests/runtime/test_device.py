@@ -9,6 +9,7 @@ from functools import partial
 from itertools import batched, pairwise
 from time import monotonic
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -38,6 +39,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     EARLY_UPLOAD_PREFIX,
     QUERY_PREFIX,
     fragment_byte_indexed,
+    uploads,
 )
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -511,8 +513,14 @@ async def device(hass, lamp):
     await device.release()
 
 
+def _presets_kept_apart(sku: str) -> bool | None:
+    """Whether the lamp lists colours and scenes separately; None without presets."""
+    presets = lamp_for(sku).model.device_presets
+    return (presets.request(()) or b"")[1] not in (Domain.lamp_presets, 4) if presets else None
+
+
 PRESET_LAMP = pytest.mark.parametrize(
-    "lamp", [sku for sku in MODELS if lamp_for(sku).model.device_presets], indirect=True
+    "lamp", [sku for sku in MODELS if _presets_kept_apart(sku) is False], indirect=True
 )
 RED_PRESET = bytes.fromhex("00 04 00 ff 00 00")
 BLUE_PRESET = bytes.fromhex("00 04 00 00 00 ff")
@@ -533,8 +541,7 @@ async def preset_device(hass, lamp):
             if all(len(record) == len(RED_PRESET) for record in records):
                 page = b"".join(record[:1] + record[2:] for record in records)
                 client.notify(frame(QUERY_PREFIX, Domain.lamp_presets, 1, data[3], page))
-        elif data[0] == BULK_PREFIX:
-            assert data == frame(BULK_PREFIX, 4)
+        elif data == frame(BULK_PREFIX, 4):
             inventory = inventories.pop(0)
             client.notify(frame(BULK_PREFIX, 0, 1, 0, len(inventory), 4, 0, inventory))
         elif data[0] == COMMAND_PREFIX:
@@ -584,6 +591,77 @@ async def test_lamp_presets_require_fresh_inventory_and_confirmation(lamp, prese
     inventories.append(RED_PRESET[:-1])
     with pytest.raises(UnansweredError, match="No complete lamp preset inventory"):
         await presets()
+
+
+class StoredPresets:
+    """Colours and scenes as a lamp stores them, changed only by what it is sent."""
+
+    def __init__(self, lamp: Lamp) -> None:
+        self.lamp, self.handle = lamp, lamp.handle
+        presets = lamp.speaks.model.device_presets
+        assert presets is not None
+        self.count = (presets.request(()) or b"")[1]
+        projector = self.count == 0x24
+        self.delete, self.per_page, self.scene_size = (0x28, 5, 3) if projector else (0x77, 4, 4)
+        self.keeps_colours, self.keeps_scenes = not projector, presets.limit > 6
+        self.colours: list[bytes] = []
+        self.scenes: list[bytes] = []
+
+    def respond(self, client: FakeClient, data: bytes) -> None:
+        match data[0], data[1]:
+            case 0xAA, self.count:
+                counts = [len(self.colours)] * self.keeps_colours + [len(self.scenes)] * self.keeps_scenes
+                client.notify(frame(QUERY_PREFIX, data[1], *counts))
+            case 0xAA, opcode if opcode in (self.count + 1, self.count + 2):
+                kept = self.colours if opcode == self.count + 1 else self.scenes
+                page = kept[(data[2] - 1) * self.per_page : data[2] * self.per_page]
+                client.notify(frame(QUERY_PREFIX, data[1:3], b"".join(page)))
+            case 0x33, self.delete:
+                self.scenes = [scene for scene in self.scenes if scene[:2] != data[2:4]]
+                client.notify(frame(COMMAND_PREFIX, data[1], 0))
+            case 0x33, opcode if opcode == self.delete + 1:
+                codes = [data[index : index + 2] for index in range(3, 3 + 2 * data[2], 2)]
+                self.scenes.sort(key=lambda scene: codes.index(scene[:2]))
+                client.notify(frame(COMMAND_PREFIX, data[1], 0))
+            case _:
+                self.handle(client, data)
+                if data[:2] == b"\xa3\xff":
+                    self._store(list(uploads(self.lamp.written))[-1][1])
+
+    def _store(self, envelope: bytes) -> None:
+        assert envelope[2] == 11
+        if envelope[3] == 2:
+            self.colours = [envelope[5 + 4 * index : 9 + 4 * index] for index in range(envelope[4])]
+        else:
+            self.scenes.append(envelope[4 : 4 + self.scene_size])
+
+
+@pytest.mark.parametrize("lamp", [sku for sku in MODELS if _presets_kept_apart(sku)], indirect=True)
+async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None:
+    model, stored = lamp.speaks.model, StoredPresets(lamp)
+    device = Device(hass, ADDRESS, paced(model.product, FAST.pacing))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    presets = device.commands.lamp_presets
+    names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)][:6]
+    expected: list[dict[str, Any]] = []
+    with patch.object(lamp, "handle", stored.respond):
+        assert await presets() == []
+        if stored.keeps_scenes:
+            for name in names:
+                expected.append({"type": "scene", "scene_code": model.scenes.by_name[name].code, "music_code": 0})
+                assert await presets(PresetEdit(scene=name)) == expected
+            expected[:2] = expected[1::-1]
+            assert await presets(PresetEdit(order=(2, 1, *range(3, 7)))) == expected
+        if stored.keeps_colours:
+            red, white = {"type": "colour", "rgb_color": [255, 0, 0]}, {"type": "white", "color_temp_kelvin": 3000}
+            assert await presets(PresetEdit(colour=(255, 0, 0))) == [red, *expected]
+            assert await presets(PresetEdit(colour=3000)) == [red, white, *expected]
+            swapped = (2, 1, *range(3, 3 + len(expected)))
+            assert await presets(PresetEdit(order=swapped)) == [white, red, *expected]
+            assert await presets(PresetEdit(remove=1)) == [red, *expected]
+            expected = [red, *expected]
+        assert await presets(PresetEdit(remove=len(expected))) == expected[:-1]
+    await device.release()
 
 
 async def test_unsupported_lamp_presets_do_not_connect(device, lamp) -> None:

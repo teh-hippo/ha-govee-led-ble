@@ -572,7 +572,9 @@ class Commands:
             records = await self._preset_inventory()
             if edit is not None:
                 model = self.identity.current
-                expected, frames = edit.prepare(presets, records, model.commands.kelvin, model.segments, model.scenes)
+                expected, frames = edit.prepare(
+                    presets, records, model.commands.kelvin, model.segments, partial(intents.preset_scene, model)
+                )
                 if frames:
                     events = await self._exchange.send(guard(model.schema, frames), model.pacing.reply, ack_each=True)
                     if not isinstance(events[-1], Ack) or not events[-1].ok:

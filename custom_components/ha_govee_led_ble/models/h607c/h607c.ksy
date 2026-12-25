@@ -162,6 +162,8 @@ types:
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
+            - standard_queries::domain::preset_count
+            - standard_queries::domain::preset_colours
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::dreamview_module
             - standard_queries::domain::gradual
@@ -176,6 +178,8 @@ types:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': query
+            'standard_queries::domain::preset_count': zero_body
+            'standard_queries::domain::preset_colours': preset_page_query
             'standard_queries::domain::power_on_behaviour': zero_body
             'standard_queries::domain::dreamview_module': music_group_query
             'standard_queries::domain::gradual': zero_body
@@ -197,6 +201,8 @@ types:
             - standard_status::domain::colour_mode
             - standard_status::domain::firmware
             - standard_status::domain::hardware
+            - standard_status::domain::preset_count
+            - standard_status::domain::preset_colours
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::dreamview_module
             - standard_status::domain::gradual
@@ -211,10 +217,62 @@ types:
             'standard_status::domain::colour_mode': colour_mode_reply
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': part_info_reply
+            'standard_status::domain::preset_count': preset_count_reply
+            'standard_status::domain::preset_colours': preset_colours_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::dreamview_module': dreamview_module_reply
             'standard_status::domain::gradual': standard_status_flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
+  preset_page_query:
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+      - id: padding
+        size-eos: true
+  preset_count_reply:
+    seq:
+      - id: num_colours
+        type: u1
+      - id: padding
+        size-eos: true
+  preset_colours_reply:
+    seq:
+      - id: group
+        type: u1
+      - id: colours
+        size: 4
+        type: preset_colour
+        repeat: expr
+        repeat-expr: 4
+  preset_colour:
+    seq:
+      - id: white
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: white == 0
+      - id: kelvin
+        type: u2be
+        if: white != 0
+      - id: reserved
+        type: u1
+        if: white != 0
+  preset_edit:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          any-of: [2]
+      - id: num_colours
+        type: u1
+        if: kind == 2
+      - id: colours
+        type: preset_colour
+        repeat: expr
+        repeat-expr: num_colours
+        if: kind == 2
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:
@@ -226,6 +284,7 @@ types:
         valid:
           any-of:
             - effect_bodies::upload_subtype::compose_scene
+            - effect_bodies::upload_subtype::lamp_presets
             - effect_bodies::upload_subtype::section_palette
             - effect_bodies::upload_subtype::paint_diy
             - effect_bodies::upload_subtype::music_body
@@ -235,6 +294,7 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::compose_scene': layered_effect
+            'effect_bodies::upload_subtype::lamp_presets': preset_edit
             'effect_bodies::upload_subtype::section_palette': section_palette_body
             'effect_bodies::upload_subtype::paint_diy': paint_diy
             'effect_bodies::upload_subtype::music_body': music_body

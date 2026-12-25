@@ -16,7 +16,7 @@ from custom_components.ha_govee_led_ble.models.product import Operations, Resolv
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
 from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
-from custom_components.ha_govee_led_ble.protocol.transport import fragment_byte_indexed, uploads
+from custom_components.ha_govee_led_ble.protocol.transport import Upload, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
@@ -53,8 +53,8 @@ def _saved(scene_id: int, effect_id: int, speed: int | None = None) -> dict[str,
     }
 
 
-def _upload(param: bytes) -> list[bytes]:
-    return fragment_byte_indexed(0x58, b"\x5a" + param[1:])
+def _upload(param: bytes) -> Upload:
+    return Upload(0x58, b"\x5a" + param[1:])
 
 
 async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch) -> None:

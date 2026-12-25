@@ -40,6 +40,9 @@ enums:
     0x53: dreamview_sound
     0x54: dreamview
     0x60: dreamview_module
+    0x72: preset_count
+    0x73: preset_colours
+    0x74: preset_scenes
     0x7b: lamp_presets
     0xa2: colour_segments
     0xa3: gradual

@@ -47,4 +47,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4"))
     yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))
 
+    yield spec.paged_presets(limit=9)
     yield spec.reports(read.mode, read.sections(3, colour=read.retain), read.external_music)

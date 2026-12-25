@@ -1,6 +1,7 @@
 """Build effect uploads and playback commands."""
 
-from ...models.catalogue import SceneType
+from ...models.catalogue import Scene, SceneType
+from ...models.lamp_presets import StoredScene
 from ...models.product import Resolved
 from ...models.vocab import (
     EffectKind,
@@ -10,7 +11,7 @@ from ...models.vocab import (
     Start,
     native_body_kind,
 )
-from ...protocol.transport import Transfer, fragment_byte_indexed, fragment_word_indexed
+from ...protocol.transport import Transfer, Upload, fragment_byte_indexed, fragment_word_indexed
 from ...protocol.writers import (
     effect_bodies,
     native_bodies,
@@ -30,7 +31,7 @@ def _source_effect(m: Resolved, intent: SourceEffect) -> list[bytes]:
         if intent.speed is not None and not scene.accepts_speed(intent.speed):
             raise ValueError("unsupported ripple speed index")
         upload = effect_bodies.layered_scene(scene.param, scene.speed_pages, intent.speed, compose=True)
-        return [*upload, _start(route, intent)]
+        return [*upload.frames, _start(route, intent)]
     if m.sources is None or intent.target not in m.sources.fades.values() or intent.speed is None:
         raise ValueError("invalid source fade")
     return [*m.sources.fade(intent.target, intent.speed, intent.palette), _start(route, intent)]
@@ -141,13 +142,21 @@ def _start_code(route: EffectRoute, intent: Uploaded) -> int:
 
 
 def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
+    scene, upload = scene_upload(m, key, speed_option, body)
+    return [*(upload.frames if upload else ()), standard_commands.scene_selector(scene.code)]
+
+
+def scene_upload(
+    m: Resolved, key: str, speed_option: int | None = None, body: bytes | None = None
+) -> tuple[Scene, Upload | None]:
+    """The lamp's scene and what it uploads before its selector."""
     assert m.scenes is not None
     scene = m.scenes.by_name.get(key)
     if scene is None:
         raise ValueError(f"{m.sku} has no scene {key!r}")
     if not m.scenes.accepts(scene):
         raise ValueError(f"{m.sku} scene {key!r} needs a scene format this lamp lacks")
-    upload: list[bytes] = []
+    upload: Upload | None = None
     param = b"" if m.scenes.by_selector(scene) else (body or scene.param)
     if speed_option is not None and not scene.accepts_speed(speed_option):
         raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed_option}")
@@ -184,7 +193,13 @@ def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes |
         upload = effect_bodies.graffiti_scene(param)
     elif param:
         raise ValueError(f"scene type {scene.scene_type} has no writer")
-    return [*upload, standard_commands.scene_selector(scene.code)]
+    return scene, upload
+
+
+def preset_scene(m: Resolved, key: str) -> StoredScene:
+    """A catalogue scene as the lamp's own button keeps it: at its default speed, without music."""
+    scene, upload = scene_upload(m, key)
+    return StoredScene(scene.code, upload)
 
 
 def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
@@ -202,12 +217,10 @@ def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
     encoded = native_bodies.encode(intent.body)
     if intent.speeds:
         encoded = native_bodies.layer_speeds(encoded, intent.speeds)
-    return [*_native_upload(family, encoded), _start(route, intent)]
+    return [*_native_upload(family, encoded).frames, _start(route, intent)]
 
 
-def _native_upload(family: NativeFamily, body: bytes) -> list[bytes]:
-    if family.transfer is Transfer.BYTE_INDEX:
-        return fragment_byte_indexed(family.subtype, body)
-    if family.transfer is Transfer.WORD_INDEX:
-        return fragment_word_indexed(family.subtype, body)
-    raise ValueError("native body has no writer for this transfer")
+def _native_upload(family: NativeFamily, body: bytes) -> Upload:
+    if family.transfer is Transfer.EARLY:
+        raise ValueError("native body has no writer for this transfer")
+    return Upload(family.subtype, body, family.transfer)

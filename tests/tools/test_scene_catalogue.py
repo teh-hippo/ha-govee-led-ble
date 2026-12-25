@@ -36,11 +36,10 @@ def test_compose_scene_preserves_upload_body() -> None:
 
 def test_compose_speed_changes_only_the_selected_movement() -> None:
     param = b"\x0a" + base64.b64decode(_layered_param())
-    frames = layered_scene(param, [SpeedPage(0, move_in=(4, 97))], 1, compose=True)
-    payload = b"".join(frame[2:19] for frame in frames)[2:]
+    upload = layered_scene(param, [SpeedPage(0, move_in=(4, 97))], 1, compose=True)
     expected = param.replace(b"\x00\x00\x04\x00\x00\x06", b"\x00\x00\x61\x00\x00\x06")
     assert expected != param
-    assert payload[: len(param)] == expected
+    assert bytes([upload.subtype]) + upload.body == expected
 
 
 @pytest.mark.parametrize(

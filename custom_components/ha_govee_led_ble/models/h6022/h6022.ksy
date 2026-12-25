@@ -36,6 +36,8 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0x77: delete_preset
+    0x78: reorder_presets
     0xa3: gradual
   domain:
     0x01: power
@@ -43,6 +45,9 @@ enums:
     0x05: colour_mode
     0x06: firmware
     0x07: hardware
+    0x72: preset_count
+    0x73: preset_colours
+    0x74: preset_scenes
     0xa3: gradual
 types:
   upload_body:
@@ -52,12 +57,13 @@ types:
       - id: subtype
         type: u1
         valid:
-          any-of: [0x04, 0x41, 0x58]
+          any-of: [0x04, 0x0b, 0x41, 0x58]
       - id: body
         type:
           switch-on: subtype
           cases:
             0x04: palette_diy
+            0x0b: preset_edit
             0x41: compact_music_body
             0x58: matrix_scene
   matrix_scene:
@@ -104,6 +110,8 @@ types:
             0x01: power_cmd
             0x04: brightness_cmd
             0x05: mode
+            0x77: delete_preset
+            0x78: reorder_presets
             0xa3: flag_cmd
   flag_cmd:
     seq:
@@ -127,6 +135,8 @@ types:
           cases:
             0x05: mode_query
             0x07: hardware_query_body
+            0x73: preset_page_query
+            0x74: preset_page_query
             _: zero_body
   mode_query:
     seq:
@@ -157,6 +167,108 @@ types:
             _: ack_reply(header.to_i)
       - id: checksum
         type: u1
+  preset_page_query:
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+      - id: padding
+        size-eos: true
+  preset_count_reply:
+    seq:
+      - id: num_colours
+        type: u1
+      - id: num_scenes
+        type: u1
+      - id: padding
+        size-eos: true
+  preset_colours_reply:
+    seq:
+      - id: group
+        type: u1
+      - id: colours
+        size: 4
+        type: preset_colour
+        repeat: expr
+        repeat-expr: 4
+  preset_colour:
+    seq:
+      - id: white
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+        if: white == 0
+      - id: kelvin
+        type: u2be
+        if: white != 0
+      - id: reserved
+        type: u1
+        if: white != 0
+  preset_scenes_reply:
+    seq:
+      - id: group
+        type: u1
+      - id: scenes
+        size: 4
+        type: preset_scene
+        repeat: expr
+        repeat-expr: 4
+      - id: padding
+        size-eos: true
+  preset_scene:
+    seq:
+      - id: scene_code
+        type: u2le
+      - id: music_code
+        type: u2le
+  delete_preset:
+    seq:
+      - id: scene_code
+        type: u2le
+      - id: padding
+        size-eos: true
+  reorder_presets:
+    seq:
+      - id: num_scene_codes
+        type: u1
+      - id: scene_codes
+        type: u2le
+        repeat: expr
+        repeat-expr: num_scene_codes
+      - id: padding
+        size-eos: true
+  preset_edit:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          any-of: [1, 2]
+      - id: scene
+        type: preset_scene_add
+        if: kind == 1
+      - id: num_colours
+        type: u1
+        if: kind == 2
+      - id: colours
+        type: preset_colour
+        repeat: expr
+        repeat-expr: num_colours
+        if: kind == 2
+  preset_scene_add:
+    seq:
+      - id: scene
+        type: preset_scene
+      - id: subtype
+        type: u1
+        valid:
+          any-of: [4, 5, 0xff]
+      - id: len_data
+        type: u2le
+        if: subtype != 0xff
+      - id: data
+        size: len_data
+        if: subtype != 0xff
   upload_ack:
     doc: Catalogue matrix scenes use byte 2; authored drawings use byte 3.
     seq:
@@ -192,6 +304,9 @@ types:
             'domain::colour_mode': mode_reply
             'domain::firmware': version_reply
             'domain::hardware': hardware_version_reply
+            'domain::preset_count': preset_count_reply
+            'domain::preset_colours': preset_colours_reply
+            'domain::preset_scenes': preset_scenes_reply
             'domain::gradual': flag_reply
   mode_reply:
     seq:

@@ -156,7 +156,7 @@ def _decode_bulk(
         )
         if data is None:
             return None
-        if model.device_presets:
+        if model.device_presets and model.device_presets.combined:
             return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: data})
         if model.appearance:
             return Reply((Read.BULK_STATUS.value, 0), dict(model.appearance.observe(data).items()))
@@ -271,6 +271,10 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, 0), {domain: data.value})
         case Read.LAMP_PRESETS:
             return Reply((domain, int(data.group)), {domain: data})
+        case "preset_count":
+            return Reply((domain, 0), {Read.LAMP_PRESETS.value: data})
+        case "preset_colours" | "preset_scenes":
+            return Reply((domain, int(data.group)), {Read.LAMP_PRESETS.value: data})
         case Read.SCENE_GROUPS:
             return _scene_group_layout(model, data)
         case Read.CAMERA_STATUS:
@@ -747,7 +751,8 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
         elif write.header == EARLY_UPLOAD_PREFIX:
             key = (ACK, EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND) if position in early_upload_ends else None
         elif write.header == BULK_PREFIX:
-            key = (Read.LAMP_PRESETS.value if model.device_presets else Read.BULK_STATUS.value, 0)
+            presets = model.device_presets is not None and model.device_presets.combined
+            key = (Read.LAMP_PRESETS.value if presets else Read.BULK_STATUS.value, 0)
         elif write.header == QUERY_PREFIX:
             query = write.body
             domain = query.domain.name

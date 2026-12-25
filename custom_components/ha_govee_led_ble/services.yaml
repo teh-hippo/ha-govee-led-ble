@@ -14,7 +14,7 @@ edit_lamp_presets:
     segment_colors: {selector: {object:}}
     scene: {selector: {text:}}
     order: {selector: {object:}}
-    remove: {selector: {number: {min: 1, max: 6, step: 1}}}
+    remove: {selector: {number: {min: 1, max: 14, step: 1}}}
 swap_light_bars:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
 paint_segments:

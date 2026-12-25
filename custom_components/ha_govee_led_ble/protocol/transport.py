@@ -153,6 +153,20 @@ def fragment_word_indexed(type_byte: int, body: bytes) -> list[bytes]:
     return [packet + bytes([xor_checksum(packet)]) for packet in packets]
 
 
+@dataclass(frozen=True, slots=True)
+class Upload:
+    """One upload before it is split into frames, so it can also be stored inside another message."""
+
+    subtype: int
+    body: bytes
+    transfer: Transfer = Transfer.BYTE_INDEX
+
+    @property
+    def frames(self) -> list[bytes]:
+        fragment = fragment_word_indexed if self.transfer is Transfer.WORD_INDEX else fragment_byte_indexed
+        return fragment(self.subtype, self.body)
+
+
 def word_indexed_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
     """Complete A4 envelopes, without transport padding; reject missing, reordered or miscounted frames."""
     pending: list[bytes] = []

@@ -1,15 +1,19 @@
-"""The mixed preset list: inventory, edits and invalid replies."""
+"""The presets behind a lamp's own button: inventory, edits and invalid replies."""
+
+from functools import partial
 
 import pytest
 from kaitaistruct import ValidationFailedError
 
-from custom_components.ha_govee_led_ble.models.catalogue import Scene, SceneType
+from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset, PresetEdit, SegmentColours
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.frame import guard
-from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, fragment_byte_indexed
-from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, fragment_byte_indexed, uploads
+from custom_components.ha_govee_led_ble.runtime.intents import Query, frames, preset_scene
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode, reply_keys
 from tests.fake_lamp import frame
 
 MODEL = MODELS["H61F5"].resolve()
@@ -26,7 +30,7 @@ def _read(data: bytes) -> tuple[LampPreset, ...]:
 
 
 def _edit(edit: PresetEdit, current: tuple[LampPreset, ...] = ()) -> tuple[tuple[LampPreset, ...], list[bytes]]:
-    return edit.prepare(PRESETS, current, WHITE, 3, MODEL.scenes)
+    return edit.prepare(PRESETS, current, WHITE, 3, partial(preset_scene, MODEL))
 
 
 @pytest.mark.parametrize(
@@ -60,8 +64,6 @@ def test_layered_scene_upload_includes_data_only_when_added() -> None:
     updated, frames = _edit(PresetEdit(scene="Aurora"))
     assert frames == fragment_byte_indexed(11, bytes.fromhex("03 01 48 2f 00 00 02 22 00") + scene.param)
     assert updated == _read(bytes.fromhex("01 04 48 2f 00 00"))
-    with pytest.raises(ValueError, match="Unsupported lamp preset scene format"):
-        PRESETS.add(Scene("Palette", 1, SceneType.PALETTE, b""))
 
 
 def test_reorder_preserves_segment_tail_but_uses_only_scene_selector() -> None:
@@ -90,7 +92,7 @@ def test_reorder_preserves_segment_tail_but_uses_only_scene_selector() -> None:
         (PresetEdit(remove=1, colour=RGB), "Choose one"),
         (PresetEdit(remove=0), "Unknown lamp preset position"),
         (PresetEdit(order=(1, 2)), "every preset position"),
-        (PresetEdit(scene="Missing scene"), "Unknown lamp scene"),
+        (PresetEdit(scene="Missing scene"), "has no scene"),
         (PresetEdit(colour=6501), "White temperature"),
         (PresetEdit(colour=SegmentColours((RGB,))), "one colour per installed segment"),
         (PresetEdit(colour=RGB), "already exists"),
@@ -127,23 +129,26 @@ def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
     presets = model.device_presets
     assert presets is not None and presets.limit == 6 and model.scenes is not None
     scene = next(scene for scene in model.scenes.by_name.values() if scene.scene_type is SceneType.PLAIN)
-    records, sent = [], [presets.request(())]
-    for value in (RGB, 2700, STRIP, scene):
-        record, frames = presets.add(value)
-        records.append(record)
-        sent += [*frames, *presets.delete(record, 0)]
-    sent += presets.reorder(tuple(records))
+    records: tuple[LampPreset, ...] = ()
+    sent = [presets.request(())]
+    for value in (RGB, 2700, STRIP, preset_scene(model, scene.label.casefold())):
+        records, frames = presets.add(records, value)
+        sent += [*frames, *presets.delete(records, len(records) - 1)]
+    sent += presets.reorder(records, records[::-1])
     assert guard(model.schema, sent) == sent
     reply = frame(0xAC, 0, 1, 0, len(COLOUR), 4, 0, COLOUR)
     event = decode(model, reply, BulkAssembly())
     assert isinstance(event, Reply) and event.fields == {"lamp_presets": COLOUR}
 
 
-@pytest.mark.parametrize("sku", ["H1A42", "H1A43"])
-def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str) -> None:
+@pytest.mark.parametrize(
+    ("sku", "limit", "kind"),
+    [("H1A42", 6, SceneType.LAYERED), ("H1A43", 6, SceneType.LAYERED), ("H6020", 9, SceneType.NATIVE)],
+)
+def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str, limit: int, kind: SceneType) -> None:
     model = MODELS[sku].resolve()
     presets = model.device_presets
-    assert presets is not None and presets.limit == 6 and model.scenes is not None
+    assert presets is not None and presets.limit == limit and model.scenes is not None
     pages = ("00 04", "01 01 00 00010203 00 010a8c00 01 16000000", "01 02 00 00040506")
     queries: list[bytes] = []
     replies: tuple[object, ...] = ()
@@ -163,14 +168,14 @@ def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str) -> None:
         {"type": "scene", "scene_code": 0x16, "music_code": 0},
         {"type": "colour", "rgb_color": [4, 5, 6]},
     ]
-    sent = [*queries, *presets.reorder(records[::-1])]
-    layered = next(scene for scene in model.scenes.by_name.values() if scene.scene_type is SceneType.LAYERED)
-    for value in (RGB, 2700, layered):
-        record, frames = presets.add(value)
-        sent += [*frames, *presets.delete(record, 0)]
+    sent = [*queries, *presets.reorder(records, records[::-1])]
+    uploaded = next(name for name, scene in model.scenes.by_name.items() if scene.scene_type is kind)
+    for value in (RGB, 2700, preset_scene(model, uploaded)):
+        added, frames = presets.add((), value)
+        sent += [*frames, *presets.delete(added, 0)]
     assert guard(model.schema, sent) == sent
     with pytest.raises(ValueError, match="no section colours"):
-        presets.add(STRIP)
+        presets.add((), STRIP)
     empty = decode(model, frame(0xAA, 0x7B, 0, 0))
     assert isinstance(empty, Reply) and presets.request((empty.fields["lamp_presets"],)) is None
 
@@ -178,3 +183,131 @@ def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str) -> None:
 @pytest.mark.parametrize("sku", [sku for sku, model in MODELS.items() if model.resolve().device_presets])
 def test_resolving_a_lamp_twice_gives_the_same_presets(sku: str) -> None:
     assert MODELS[sku].resolve().device_presets == MODELS[sku].resolve().device_presets
+
+
+SEPARATE = {
+    "H6022": (6, 8, "72 02 05", "73 01", "74 01 16000700 17000000 18000000 19000000", "74 02 1a000000"),
+    "H60B0": (6, 8, "72 02 05", "73 01", "74 01 16000700 17000000 18000000 19000000", "74 02 1a000000"),
+    "H607C": (6, 0, "72 02 00", "73 01"),
+    "H6093": (0, 8, "24 06", None, "26 01 160007 170000 180000 190000 1a0000", "26 02 1b0000"),
+}
+
+
+@pytest.mark.parametrize("sku", SEPARATE)
+def test_separate_lists_are_read_page_by_page(sku: str) -> None:
+    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    presets = model.device_presets
+    colours, scenes, count, colour_page, *scene_pages = SEPARATE[sku]
+    assert isinstance(colours, int) and isinstance(scenes, int)
+    assert presets is not None and presets.limit == colours + scenes
+    pages = [count, *([f"{colour_page} 00010203 010a8c00"] if colour_page else []), *scene_pages]
+    replies: tuple[object, ...] = ()
+    for page in map(bytes.fromhex, pages):
+        query = presets.request(replies)
+        assert query == frame(0xAA, page[:1] if not replies else page[:2])
+        assert guard(model.schema, [query]) == [query]
+        event = decode(model, frame(0xAA, page))
+        assert isinstance(event, Reply) and [event.key] == reply_keys(model, [query])
+        replies = (*replies, event.fields["lamp_presets"])
+    assert presets.request(replies) is None
+    two_colours = [{"type": "colour", "rgb_color": [1, 2, 3]}, {"type": "white", "color_temp_kelvin": 2700}]
+    codes = range(0x16, 0x16 + (6 if sku == "H6093" else 5 if scenes else 0))
+    assert [record.description for record in presets.decode(model.schema, replies)] == [
+        *(two_colours if colours else []),
+        *({"type": "scene", "scene_code": code, "music_code": 7 if code == 0x16 else 0} for code in codes),
+    ]
+
+
+@pytest.mark.parametrize("sku", ["H6022", "H60B0", "H607C"])
+def test_separate_colours_are_always_sent_as_a_whole_list(sku: str) -> None:
+    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    presets = model.device_presets
+    assert presets is not None
+    one, _ = presets.add((), RGB)
+    two, added = presets.add(one, 2700)
+    assert added == fragment_byte_indexed(11, bytes.fromhex("02 02 00010203 010a8c00"))
+    assert presets.delete(two, 0) == fragment_byte_indexed(11, bytes.fromhex("02 01 010a8c00"))
+    assert presets.delete(one, 0) == fragment_byte_indexed(11, bytes.fromhex("02 00"))
+    assert presets.reorder(two, two[::-1]) == fragment_byte_indexed(11, bytes.fromhex("02 02 010a8c00 00010203"))
+    assert guard(model.schema, [*added, *presets.delete(one, 0)])
+    full = one
+    for blue in range(4, 9):
+        full, _ = presets.add(full, (1, 2, blue))
+    with pytest.raises(ValueError, match="inventory is full"):
+        presets.add(full, (9, 9, 9))
+    with pytest.raises(ValueError, match="no presets of this kind"):
+        presets.add((), STRIP)
+
+
+@pytest.mark.parametrize(
+    ("sku", "delete", "order"), [("H6022", 0x77, 0x78), ("H60B0", 0x77, 0x78), ("H6093", 0x28, 0x29)]
+)
+def test_separate_scenes_are_added_moved_and_deleted_one_command_at_a_time(sku: str, delete: int, order: int) -> None:
+    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    presets = model.device_presets
+    assert presets is not None and model.scenes is not None
+    sent: list[bytes] = []
+    records: tuple[LampPreset, ...] = ()
+    names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)]
+    for name in names[:8]:
+        records, frames = presets.add(records, preset_scene(model, name))
+        sent += frames
+    first, second, *rest = (record.payload[:2] for record in records)
+    swapped = (records[1], records[0], *records[2:])
+    assert presets.delete(records, 0) == [frame(0x33, delete, first)]
+    assert presets.reorder(records, swapped) == [frame(0x33, order, 8, second, first, *rest)]
+    sent += [*presets.delete(records, 0), *presets.reorder(records, swapped)]
+    assert guard(model.schema, sent) == sent
+    with pytest.raises(ValueError, match="inventory is full"):
+        presets.add(records, preset_scene(model, names[8]))
+
+
+@pytest.mark.parametrize(
+    ("sku", "stored"),
+    [
+        ("H6020", lambda scene: b"\x58" + len(scene).to_bytes(2, "little") + scene),
+        ("H6022", lambda scene: b"\x05" + (len(scene) - 1).to_bytes(2, "little") + scene[1:]),
+        ("H60B0", None),
+        ("H6093", lambda scene: b"\x05" + (len(scene) - 1).to_bytes(2, "little") + scene[1:]),
+    ],
+)
+def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
+    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    presets = model.device_presets
+    assert presets is not None and model.scenes is not None
+    head = b"\x03\x01" if sku == "H6020" else b"\x01"
+    music = bytes(1 if sku == "H6093" else 2)
+    for name, scene in model.scenes.by_name.items():
+        if not model.scenes.accepts(scene):
+            continue
+        _, frames = presets.add((), preset_scene(model, name))
+        assert guard(model.schema, frames) == frames
+        [(_, envelope)] = uploads(frames)
+        start = b"\x0b" + head + scene.code.to_bytes(2, "little") + music
+        assert envelope[2:].startswith(start)
+        kept = envelope[2 + len(start) :]
+        if model.scenes.by_selector(scene):
+            assert kept.rstrip(b"\0") == b"\xff"
+        elif stored is None or scene.speed_default is not None or scene.param[:1] == b"\x00":
+            assert kept[0] != 0xFF
+        else:
+            assert kept.startswith(stored(scene.param))
+
+
+def test_separate_lists_cannot_put_a_scene_before_a_colour() -> None:
+    model = MODELS["H6022"].resolve()
+    presets = model.device_presets
+    assert presets is not None and model.scenes is not None
+    records, _ = presets.add((), preset_scene(model, next(iter(model.scenes.by_name))))
+    records, _ = presets.add(records, RGB)
+    assert [record.description["type"] for record in records] == ["colour", "scene"]
+    with pytest.raises(ValueError, match="colours before scenes"):
+        presets.reorder(records, records[::-1])
+    assert presets.reorder(records, records) == []
+
+
+@pytest.mark.parametrize("sku", ["H6020", "H60B0"])
+def test_combined_status_is_not_mistaken_for_presets(sku: str) -> None:
+    model = MODELS[sku].resolve(protocol="1/3", advertised=True)
+    [query] = frames(model, Query(Read.BULK_STATUS))
+    assert reply_keys(model, [query]) == [("bulk_status", 0)]

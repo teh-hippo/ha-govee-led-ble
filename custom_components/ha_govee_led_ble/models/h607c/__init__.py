@@ -8,6 +8,7 @@ from ..status import Connection
 from .effects import PALETTE
 from .music import MUSIC
 from .parts import PARTS
+from .presets import PRESETS
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 connection = Connection(retained_palette=True)
@@ -31,4 +32,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start("a3", fixed=800))
 
     yield PARTS
+    yield PRESETS
     yield spec.reports(read.mode, read.sections(4, colour=read.tint))
