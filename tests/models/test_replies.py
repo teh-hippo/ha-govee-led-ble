@@ -28,6 +28,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS, FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
+from tests.models import check
 
 MODELS_DIR = Path(registry.__file__).parent
 FOLDERS = sorted({model.folder for model in MODELS.values()})
@@ -151,7 +152,6 @@ def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str
     [
         ((Observation("power"),) * 2, ValueError, "Duplicate report"),
         ((Observation("sections"),), TypeError, "Expected a section report"),
-        ((SectionReport(size=4, white_per_source=True),), ValueError, "Source white requires source reports"),
         ((SectionReport(size=4, white_per_head=True),), ValueError, "Head white needs one indexed white control"),
     ],
 )
@@ -172,8 +172,9 @@ def test_source_white_requires_bottom_white_control() -> None:
         else item
         for item in model.declarations
     )
-    with pytest.raises(ValueError, match="Source white requires a white bottom light"):
-        _ = replace(model, declarations=declarations).status
+    assert check.parts(replace(model, declarations=declarations)) == [
+        "source detail replies need ordered Kelvin bounds"
+    ]
 
 
 def test_bytes_after_the_last_segment_are_ignored() -> None:

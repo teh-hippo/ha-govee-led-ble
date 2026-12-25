@@ -31,7 +31,6 @@ from ...protocol.writers import (
 from ...protocol.writers import (
     power_on as power_setting,
 )
-from .effects import _source_effect
 from .requests import (
     DISPLAY_SETTING,
     DREAMVIEW_MODULE,
@@ -56,7 +55,6 @@ from .requests import (
     Power,
     Query,
     RefreshInstallation,
-    RippleSpeed,
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
@@ -64,9 +62,7 @@ from .requests import (
     SetLogo,
     SetLowBlueLight,
     SetRegister,
-    SourceEffect,
     SwapParts,
-    WhiteSource,
 )
 
 
@@ -77,37 +73,6 @@ def cancel_light_count(m: Resolved) -> bytes:
 
 def low_blue_light_frame(m: Resolved, enabled: bool, level: int) -> bytes:
     return guard(m.schema, [standard_commands.set_low_blue_light(enabled, level)], m.transfers)[0]
-
-
-def _source_frames(m: Resolved, intent: Intent) -> list[bytes] | None:
-    cmd = m.commands
-    write = cmd.writers
-    if sources := m.sources:
-        match intent:
-            case SourceEffect():
-                return _source_effect(m, intent)
-            case Colour(rgb):
-                return [write.static_colour(rgb, 0, (0, 0, 0), 1)]
-            case ColourTemp(kelvin):
-                value, preview = cmd.kelvin(kelvin)
-                return [write.static_colour(cmd.kelvin_direct_rgb, value, preview, 1)]
-            case RippleSpeed(ripple):
-                return [sources.ripple(ripple)]
-            case WhiteSource(kelvin, level):
-                value = level if level is not None else cmd.kelvin(kelvin or 0)[0]
-                return [sources.white(value, brightness=level is not None)]
-            case SegmentColour(groups):
-                return [
-                    frame
-                    for positions, rgb in groups
-                    for frame in sources.palette(cmd.mask(positions, m.segments), 0, _one_colour(m, rgb))
-                ]
-            case SegmentColourTemp(positions, kelvin):
-                value, preview = cmd.kelvin(kelvin)
-                return sources.palette(cmd.mask(positions, m.segments), value, preview)
-            case SegmentBrightness(positions, percent):
-                return sources.palette(cmd.mask(positions, m.segments), percent)
-    return None
 
 
 def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:

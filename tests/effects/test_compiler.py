@@ -369,7 +369,7 @@ def test_source_effects_refuse_missing_or_incompatible_targets() -> None:
             Specification.design(editor, Operations.upload_then_start)
             for editor in (Menus.section_fade, Menus.ripple_compose)
         )
-        + (SourceCommands(Mock(), Mock(), Mock(), Mock(), {"first": "top", "second": "side"}, ()),),
+        + (SourceCommands(Mock(), {"first": "top", "second": "side"}, ()),),
     )
     fade = {"kind": "section_fade", "speed": 50}
     with pytest.raises(EffectError, match="require a target"):

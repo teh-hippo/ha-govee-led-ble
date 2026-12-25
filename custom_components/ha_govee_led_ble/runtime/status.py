@@ -132,14 +132,17 @@ def decode(
             and getattr(body.body.kind, "name", None) == "white_balance_complete"
         ):
             return Reply(CALIBRATION_COMPLETE)
-        return Reply(key, _report(model, body))
+        return Reply(key, _report(model, body) | _own_fields(model, report, body.body))
     if notify.header != QUERY_PREFIX:
         return Ack(
             _ack_key(model, notify.header, body.opcode, getattr(body, "module_setting", None)),
             bool(body.is_success),
             getattr(body, "template_success", None),
         )
-    return _decode_query(model, body, factory_geometry)
+    reply = _decode_query(model, body, factory_geometry)
+    if reply and (own := _own_fields(model, body.domain.name, body.body)):
+        return replace(reply, fields={**reply.fields, **own})
+    return reply
 
 
 def _decode_bulk(
@@ -269,7 +272,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.PARTS if model.status.part_mask_reply:
             return _parts_reply(model, data.mask, display_only=data.mask != data.wire_mask)
         case "source_parts" if model.status.part_dialect is PartDialect.SOURCE:
-            return Reply((Read.PARTS.value, 0), _source_details(model, data))
+            return Reply((Read.PARTS.value, 0), _packed_switches(model, data.switches))
         case "indexed_parts" if model.status.part_dialect in {PartDialect.INDEXED, PartDialect.INDEXED_PALETTE}:
             return Reply(
                 (Read.PARTS.value, 0),
@@ -369,17 +372,10 @@ def _packed_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
     }
 
 
-def _source_details(model: Resolved, data: Any) -> dict[FieldKey, object]:
-    return {**_packed_switches(model, data.switches), **_source_appearance(model, data.appearance)}
-
-
-def _source_appearance(model: Resolved, data: Any) -> dict[FieldKey, object]:
-    bounds = model.status.source_kelvin_bounds
-    return {
-        ("ripple_speed", 1): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
-        ("white_kelvin", 3): data.bottom_kelvin if bounds and bounds[0] <= data.bottom_kelvin <= bounds[1] else None,
-        ("white_level", 3): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
-    }
+def _own_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, object]:
+    """What the lamp itself reads from a reply."""
+    own = model.own.replies.get(name) if name else None
+    return dict(own(model, body)) if own else {}
 
 
 def _device_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
@@ -823,16 +819,11 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
             return _packed_switches(model, body) if model.status.part_dialect is PartDialect.INDEXED_PALETTE else {}
         case "source_parts" if model.status.bulk_connect:
             if model.status.part_dialect is PartDialect.SOURCE:
-                return _source_details(model, body)
+                return _packed_switches(model, body.switches)
             return {"power": bool(body.switches.is_on)}
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
-            if (
-                model.status.part_dialect is PartDialect.SOURCE
-                and (appearance := getattr(body.mode_body, "appearance", None)) is not None
-            ):
-                return {"mode": _mode(model, body.mode, body.mode_body), **_source_appearance(model, appearance)}
             return {"mode": _mode(model, body.mode, body.mode_body), **_whole_colour(model, body.mode, body.mode_body)}
         case Read.SEGMENTS:
             return _segment_fields(model, body) if Read.SEGMENTS in model.reads else {}
@@ -894,7 +885,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
                 music = _music_observation(body.mode_body)
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")
-            fields.update(detail)
+            fields.update(detail | _own_fields(model, name, body))
         else:
             continue
         position = body.group if name == Read.SEGMENTS else body.selector if name == "device_info" else 0

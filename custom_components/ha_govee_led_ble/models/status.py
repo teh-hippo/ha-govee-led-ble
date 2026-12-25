@@ -223,7 +223,6 @@ class StandardStatus:
     section_colour: SectionColour = SectionColour.PAGE
     kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
     require_numeric_kelvin: bool = False
-    source_kelvin_bounds: tuple[int, int] | None = None
     exchange_ends: bool = False
     part_dialect: PartDialect | None = None
     part_mask_reply: bool = False

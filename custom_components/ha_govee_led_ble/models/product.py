@@ -30,6 +30,7 @@ from .identity import IdentityPolicy
 from .lamp_presets import DevicePresets
 from .light_routes import bind_commands
 from .music_routes import bind_music
+from .own_protocol import OwnProtocol
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .sources import SourceCommands
@@ -344,7 +345,6 @@ class SectionReport(Observation):
     combined: bool = False
     colour: SectionColour = SectionColour.PAGE
     white_by: Parts | None = None
-    white_per_source: bool = False
     white_per_head: bool = False
     replay_levels_through: int | None = None
 
@@ -405,7 +405,6 @@ class Reports:
         combined: bool = False,
         colour: SectionColour = SectionColour.PAGE,
         white_by: Parts | None = None,
-        white_per_source: bool = False,
         white_per_head: bool = False,
         replay_levels_through: int | None = None,
     ) -> SectionReport:
@@ -416,7 +415,6 @@ class Reports:
             combined=combined,
             colour=colour,
             white_by=white_by,
-            white_per_source=white_per_source,
             white_per_head=white_per_head,
             replay_levels_through=replay_levels_through,
         )
@@ -655,6 +653,7 @@ type Declaration = (
     | DevicePresets
     | Appearance
     | SourceCommands
+    | OwnProtocol
 )
 
 
@@ -1177,6 +1176,10 @@ class Resolved:
     @property
     def sources(self) -> SourceCommands | None:
         return self._one(SourceCommands)
+
+    @cached_property
+    def own(self) -> OwnProtocol:
+        return self._one(OwnProtocol) or OwnProtocol()
 
     def register_writer(self, register: Register) -> Callable[..., bytes] | None:
         """The lamp's own command for a setting."""

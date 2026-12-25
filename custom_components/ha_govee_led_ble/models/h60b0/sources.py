@@ -1,14 +1,19 @@
 """Separate writes for the side mask, top position and independent white source."""
 
+from collections.abc import Mapping
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ...protocol import load_generated_class
-from ...protocol.converters import Rgb
+from ...protocol.converters import PERCENT_MAX, Rgb
 from ...protocol.frame import child, rgb_node, serialize, serialize_frame
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers.effect_bodies import Subtype
+from ..own_protocol import OwnProtocol
 from ..sources import SourceCommands
+
+if TYPE_CHECKING:
+    from ..product import Resolved
 
 Sources = load_generated_class("source_parts", "SourceParts")
 Fade = load_generated_class("source_fade", "SourceFade")
@@ -96,10 +101,61 @@ def fade(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -
     return fragment_byte_indexed(Subtype.native_layers, serialize(root, size))
 
 
+def _whole_white(m: Resolved, request: Any) -> list[bytes]:
+    value, preview = m.commands.kelvin(request.kelvin)
+    return [m.commands.writers.static_colour(m.commands.kelvin_direct_rgb, value, preview, 1)]
+
+
+def _white_source(m: Resolved, request: Any) -> list[bytes]:
+    if request.level is not None:
+        return [white(request.level, brightness=True)]
+    return [white(m.commands.kelvin(request.kelvin or 0)[0], brightness=False)]
+
+
+def _section_colours(m: Resolved, request: Any) -> list[bytes]:
+    return [
+        frame for positions, rgb in request.groups for frame in palette(m.commands.mask(positions, m.segments), 0, rgb)
+    ]
+
+
+def _section_white(m: Resolved, request: Any) -> list[bytes]:
+    value, preview = m.commands.kelvin(request.kelvin)
+    return palette(m.commands.mask(request.segments, m.segments), value, preview)
+
+
+def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
+    white = next(part for part in m.parts if part.key == "bottom").controls.white
+    if white is None:
+        raise ValueError("the bottom light has no white range")
+    low, high = white.kelvin.display_bounds
+    return {
+        ("ripple_speed", 1): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
+        ("white_kelvin", 3): data.bottom_kelvin if low <= data.bottom_kelvin <= high else None,
+        ("white_level", 3): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
+    }
+
+
+def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
+    appearance = getattr(reply.mode_body, "appearance", None)
+    return {} if appearance is None else _appearance(m, appearance)
+
+
+OWN_PROTOCOL = OwnProtocol(
+    commands={
+        "Colour": lambda m, request: [m.commands.writers.static_colour(request.rgb, 0, (0, 0, 0), 1)],
+        "ColourTemp": _whole_white,
+        "RippleSpeed": lambda _, request: [ripple(request.speed)],
+        "WhiteSource": _white_source,
+        "SegmentColour": _section_colours,
+        "SegmentColourTemp": _section_white,
+        "SegmentBrightness": lambda m, request: palette(m.commands.mask(request.segments, m.segments), request.percent),
+    },
+    replies={
+        "source_parts": lambda m, reply: _appearance(m, reply.appearance),
+        "colour_mode": _mode_appearance,
+    },
+)
+
 _RESTORE_ORDER = (3, 1, 2)  # the bottom before the top and side
-WHOLE_FADES = SourceCommands(
-    palette, white, ripple, partial(fade, sections=False), {"1:single:1": "whole", "1:1:1": "side"}, _RESTORE_ORDER
-)
-SECTION_FADES = SourceCommands(
-    palette, white, ripple, partial(fade, sections=True), {"3:0:2": "top", "3:1:2": "side"}, _RESTORE_ORDER
-)
+WHOLE_FADES = SourceCommands(partial(fade, sections=False), {"1:single:1": "whole", "1:1:1": "side"}, _RESTORE_ORDER)
+SECTION_FADES = SourceCommands(partial(fade, sections=True), {"3:0:2": "top", "3:1:2": "side"}, _RESTORE_ORDER)

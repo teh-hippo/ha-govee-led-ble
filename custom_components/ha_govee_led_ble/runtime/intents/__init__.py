@@ -4,7 +4,7 @@ from ...models.product import Resolved
 from ...models.vocab import PartDialect
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
-from .controls import _device_frames, _dreamview, _source_frames
+from .controls import _device_frames, _dreamview
 from .controls import brightness_segments as brightness_segments
 from .controls import cancel_light_count as cancel_light_count
 from .controls import combined_query as combined_query
@@ -12,7 +12,7 @@ from .controls import first_sound as first_sound
 from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
 from .controls import low_blue_light_frame as low_blue_light_frame
-from .effects import _authored, _native, _scene, _uploaded
+from .effects import _authored, _native, _scene, _source_effect, _uploaded
 from .music import _music_frames
 from .requests import DISPLAY_SETTING as DISPLAY_SETTING
 from .requests import DREAMVIEW_INTENTS as DREAMVIEW_INTENTS
@@ -124,9 +124,11 @@ def _check_section_level(m: Resolved, intent: SegmentBrightness) -> None:
 
 
 def _build(m: Resolved, intent: Intent) -> list[bytes]:
-    if (source := _source_frames(m, intent)) is not None:
-        return source
+    if own := m.own.commands.get(type(intent).__name__):
+        return own(m, intent)
     match intent:
+        case SourceEffect():
+            return _source_effect(m, intent)
         case Scene(key, speed, body):
             return _scene(m, key, speed, body)
         case SceneGroups():
