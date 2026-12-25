@@ -3,7 +3,6 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
-from ..protocol.writers import projector
 from ..protocol.writers.effect_bodies import curtain_scene, matrix_scene
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
@@ -20,7 +19,8 @@ class SceneRoute:
     uploads: bool = True  # it takes scene uploads, which every other scene needs
     operations: frozenset[SceneOperation] | None = None
     native_upload: Callable[[bytes], list[bytes]] | None = None
-    projector_activation: bool = False
+    native_speeds: Callable[[bytes, tuple[tuple[int, ...], ...]], bytes] | None = None
+    confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
 
 
 @dataclass(frozen=True)
@@ -75,11 +75,20 @@ class SceneRoutes:
     matrix_scene = SceneRoute(
         operations=operations_with_all_layered_formats | {SceneOperation.NATIVE}, native_upload=matrix_scene
     )
-    projector_scene = SceneRoute(
-        operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
-        native_upload=projector.scene,
-        projector_activation=True,
-    )
+
+    @staticmethod
+    def own_scene(
+        upload: Callable[[bytes], list[bytes]],
+        *,
+        speeds: Callable[[bytes, tuple[tuple[int, ...], ...]], bytes],
+        confirm_start: bool = False,
+    ) -> SceneRoute:
+        return SceneRoute(
+            operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
+            native_upload=upload,
+            native_speeds=speeds,
+            confirm_start=confirm_start,
+        )
 
     @staticmethod
     def layered_scenes(*, versioned: bool) -> SceneRoute:
@@ -96,5 +105,6 @@ def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = 
         uploads=route.uploads,
         operations=route.operations,
         native_upload=route.native_upload,
-        projector_activation=route.projector_activation,
+        native_speeds=route.native_speeds,
+        confirm_start=route.confirm_start,
     )

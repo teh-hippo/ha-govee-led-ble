@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
+from ..models.appearance import SourceEdit
 from ..models.product import Resolved
 from ..models.vocab import (
     ACK,
@@ -13,7 +14,6 @@ from ..models.vocab import (
     Read,
     Register,
 )
-from ..protocol.writers import projector
 from . import intents, status
 from .intents import Intent, Query
 from .status import FieldKey, ReplyKey
@@ -25,7 +25,7 @@ class Operation:
     frames: tuple[bytes, ...] = ()
     keys: tuple[ReplyKey | None, ...] = ()
     upload_reply: LayeredReply = "status"
-    projector_activation: bool = False
+    confirm_start: bool = False
 
     @classmethod
     def from_frames(cls, m: Resolved, intent: Intent, frames: list[bytes]) -> Operation:
@@ -37,8 +37,8 @@ class Operation:
             reply = intent.reply
         activate = (
             projection
-            or isinstance(intent, intents.InitialiseProjector | projector.SourceEdit)
-            or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.projector_activation)
+            or isinstance(intent, intents.InitialiseProjector | SourceEdit)
+            or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.confirm_start)
         )
         return cls(intent, tuple(frames), tuple(status.reply_keys(m, frames)), reply, activate)
 
@@ -179,7 +179,7 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
         case (
-            projector.SourceEdit()
+            SourceEdit()
             | intents.SwapParts()
             | intents.CalibrateWhiteBalance()
             | intents.CalibrateHdr()

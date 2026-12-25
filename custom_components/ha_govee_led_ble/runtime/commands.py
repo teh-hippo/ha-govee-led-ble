@@ -9,6 +9,7 @@ from functools import partial
 
 from bleak.exc import BleakError
 
+from ..models.appearance import SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
 from ..models.status import InlineMusic
@@ -32,7 +33,6 @@ from ..protocol.frame import guard
 from ..protocol.transport import (
     BulkAssembly,
 )
-from ..protocol.writers import projector
 from ..protocol.writers.standard_commands import CaptureRegion
 from . import intents, operations, policy, status
 from .exchange import (
@@ -530,8 +530,8 @@ class Commands:
                 retained := self.state.reported("music_retained"), int
             ):
                 step = replace(step, retained=retained)
-            if isinstance(step, projector.SourceEdit):
-                if not m.edits_projection:
+            if isinstance(step, SourceEdit):
+                if m.appearance is None:
                     raise ValueError("independent edits require projector readback")
                 built.append(operations.Operation(step))
             elif isinstance(step, intents.SetRegister) and step.register is Register.LOCAL_SOUND_PLAYBACK:
@@ -898,7 +898,7 @@ class Commands:
         try:
             for op in steps:
                 step = op.intent
-                if isinstance(step, projector.SourceEdit):
+                if isinstance(step, SourceEdit):
                     await self._edit_projector(m, step)
                     continue
                 if isinstance(step, intents.InitialiseProjector):
@@ -941,15 +941,16 @@ class Commands:
             await self._read_scene_layout()
         return confirmed
 
-    async def _edit_projector(self, m: Resolved, intent: projector.SourceEdit) -> None:
+    async def _edit_projector(self, m: Resolved, intent: SourceEdit) -> None:
         queries = [Query(Read.POWER), Query(Read.COLOUR_MODE), Query(Read.PROJECTOR_APPEARANCE)]
         fresh = await self.read(queries, once=True)
         current = fresh.get(Read.PROJECTOR_APPEARANCE.value)
         required = {"power": True, "mode": ("appearance", None)}
         if not isinstance(current, bytes) or not required.items() <= fresh.items() or self.identity.current is not m:
             raise UnansweredError("a live projector appearance is required for editing")
-        changed = projector.edit(current, intent)
-        frames = guard(m.schema, projector.activate(changed), m.transfers)
+        assert m.appearance is not None
+        changed = m.appearance.edit(current, intent)
+        frames = guard(m.schema, m.appearance.activate(changed), m.transfers)
         await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
         observed = await self.read(queries, once=True)
         if not required.items() <= observed.items() or observed.get(Read.PROJECTOR_APPEARANCE.value) != changed:
@@ -1197,7 +1198,7 @@ class Commands:
         before_write: Callable[[], None] | None = None,
     ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
-        if op.projector_activation:
+        if op.confirm_start:
             self.state.fields.pop(Read.PROJECTOR_APPEARANCE.value, None)
             generation = self.link.generation
             events = await self._exchange.send(

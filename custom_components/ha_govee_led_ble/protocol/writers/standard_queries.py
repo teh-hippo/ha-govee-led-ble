@@ -48,10 +48,6 @@ def power() -> bytes:
     return query("power")
 
 
-def projection() -> bytes:
-    return query("projection")
-
-
 def colour_mode() -> bytes:
     return query("colour_mode")
 

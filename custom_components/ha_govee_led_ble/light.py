@@ -26,12 +26,12 @@ from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
 from .entity import GoveeEntity, command_error
+from .models.appearance import SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
 from .models.vocab import Capability, EffectKind, PartDialect, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
-from .protocol.writers.projector import SourceEdit
 from .runtime import intents
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
@@ -75,7 +75,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     main = GoveeLight(coordinator)
     async_add_entities([main, *(GoveePartLight(coordinator, part, main) for part in coordinator.parts)])
-    if coordinator.resolved.edits_projection:
+    if coordinator.resolved.appearance:
         async_add_entities([GoveeProjectorLight(coordinator, main, stars=stars) for stars in (True, False)])
 
 
@@ -95,7 +95,7 @@ class GoveeProjectorLight(GoveeEntity, LightEntity):
     def available(self) -> bool:
         return (
             super().available
-            and self.coordinator.resolved.edits_projection
+            and self.coordinator.resolved.appearance is not None
             and self._value("power") is True
             and self._value("mode") == ("appearance", None)
             and isinstance(self._value(Read.PROJECTOR_APPEARANCE.value), bytes)

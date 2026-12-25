@@ -6,8 +6,8 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, serialize
-from ...protocol.writers.projector import Wire
 from ..editing import Editor, EffectError, integer, rgb
+from .projector import Wire
 
 PATTERNS = tuple(pattern.name for pattern in Wire.LightPattern)
 DIRECTIONS = tuple(direction.name for direction in Wire.MovementDirection)

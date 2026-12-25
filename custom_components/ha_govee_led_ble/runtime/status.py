@@ -47,7 +47,7 @@ from ..protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from ..protocol.writers import projector, scene_groups, video_settings
+from ..protocol.writers import scene_groups, video_settings
 from ..protocol.writers.standard_commands import CaptureRegion
 from .unexpected import MODE_REPLY, explain, without_mode_record
 
@@ -160,8 +160,8 @@ def _decode_bulk(
             if len(records) > presets.limit:
                 return None
             return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: records})
-        if Read.PROJECTOR_APPEARANCE in model.reads:
-            return Reply((Read.BULK_STATUS.value, 0), dict(projector.observed(data).items()))
+        if model.appearance:
+            return Reply((Read.BULK_STATUS.value, 0), dict(model.appearance.observe(data).items()))
         if not (model.status.bulk or model.status.bulk_connect):
             return None
         payload_type = schema_root(model.schema).BulkPayload
@@ -213,7 +213,7 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
     return Reply(key, counts, identity={domain: str(count)})
 
 
-def _projector_status(model: Resolved, data: Any) -> dict[FieldKey, object]:
+def _sound_status(model: Resolved, data: Any) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {"power": bool(data.is_on), "bluetooth_speaker": data.bluetooth_speaker}
     for register in model.registers:
         if register is Register.LOCAL_SOUND:
@@ -228,8 +228,8 @@ def _projector_status(model: Resolved, data: Any) -> dict[FieldKey, object]:
 def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
     domain, data = body.domain.name, body.body
     match domain:
-        case Read.POWER if isinstance(data, projector.Wire.Status):
-            return Reply((domain, 0), _projector_status(model, data))
+        case Read.POWER if model.sounds and hasattr(data, "track"):
+            return Reply((domain, 0), _sound_status(model, data))
         case Read.POWER | "indexed_parts" if hasattr(data, "is_on"):
             return Reply((domain, 0), {"power": data.is_on == 1})
         case Read.BRIGHTNESS:

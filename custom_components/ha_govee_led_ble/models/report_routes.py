@@ -4,7 +4,7 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from ..protocol.converters import KelvinRange, brightness_percent
-from ..protocol.writers import projector, standard_queries
+from ..protocol.writers import standard_queries
 from .status import (
     SEGMENT_READS,
     STANDARD_POLLED,
@@ -45,9 +45,8 @@ def _queries(model: Resolved, *, colour_only: bool) -> Queries:
     light = model.light
     settings = {route.name for route in model.setting_operations}
     plain = any(report.name == "plain_mode" for report in model.reports)
-    projection = light.power is projector.power
     return Queries(
-        power=standard_queries.projection if projection else standard_queries.power,
+        power=light.power_query or standard_queries.power,
         colour_mode=standard_queries.colour_mode if plain else standard_queries.flagged_colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
         gradual=standard_queries.gradual_early if "early_gradual" in settings else standard_queries.gradual,
@@ -92,7 +91,7 @@ def _schedule(
         reads = ()
     if dialect is PartDialect.DEVICE_INFO:
         reads = (*reads, ConnectRead(Read.PARTS))
-    if "projection" in reports:
+    if model.appearance:
         reads = (*reads, ConnectRead(Read.PROJECTOR_APPEARANCE, optional=True))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     brightness = model.light.brightness

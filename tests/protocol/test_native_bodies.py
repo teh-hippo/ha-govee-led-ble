@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.writers import dual_section, effect_bodies, projector, source_parts
+from custom_components.ha_govee_led_ble.protocol.writers import dual_section, effect_bodies, source_parts
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies as native
 
 PALETTE = ((1, 2, 3), (4, 5, 6))
@@ -84,38 +84,3 @@ def test_source_selection_depends_on_fade_layout() -> None:
         source_parts.fade("whole", 50, PALETTE, sections=True)
     with pytest.raises(ValueError, match="legacy fades"):
         source_parts.fade("top", 50, PALETTE, sections=False)
-
-
-def test_projector_stars_require_brightness_not_colour() -> None:
-    appearance = bytes.fromhex("0000 0032 0032 0100640400 010000ff")
-    with pytest.raises(ValueError, match="no colour palette"):
-        projector.edit(appearance, projector.SourceEdit(True, True, colour=PALETTE[0]))
-    with pytest.raises(ValueError, match="explicit projector source brightness"):
-        projector.edit(appearance, projector.SourceEdit(True, True))
-    bright = b"\x01\x65" + appearance[2:]
-    assert projector.observed(bright)["stars"] is True
-    with pytest.raises(ValueError, match="invalid projector appearance"):
-        projector.edit(bright, projector.SourceEdit(False, False))
-    changed = projector.edit(appearance, projector.SourceEdit(True, True, brightness=50))
-    assert changed == b"\x01\x32" + appearance[2:]
-
-
-@pytest.mark.parametrize(
-    ("palette", "rgb"),
-    [
-        (b"\x00", None),
-        (b"\x09" + bytes.fromhex("010203") * 9, None),
-        (bytes.fromhex("03 000000 040506 07"), (4, 5, 6)),
-        (bytes.fromhex("ff 010203"), None),
-    ],
-)
-def test_projector_observes_source_flags_independently_of_levels_and_palette(palette, rgb) -> None:
-    appearance = bytes.fromhex("0200 0032 0032 01ff00feff") + palette
-    observed = projector.observed(appearance)
-    assert observed["stars"] and observed["aurora"]
-    assert observed["star_brightness"] == observed["aurora_brightness"] == 0
-    assert observed["aurora_rgb"] == rgb
-    assert observed["projector_appearance"] == appearance
-    assert not projector.observed(b"\xff" + appearance[1:])["stars"]
-    with pytest.raises(ValueError, match="invalid projector appearance"):
-        projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, projector.SourceEdit(True, False))

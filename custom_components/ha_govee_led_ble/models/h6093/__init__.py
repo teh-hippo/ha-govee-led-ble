@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from . import projector
 from .projection import PROJECTION
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"))
@@ -13,20 +14,31 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     known = unit.listed
     live = known and unit.protocol == "1/1"
 
-    yield spec.light(power=via.projector_power, brightness=via.percent, rgb=via.whole_colour)
-    yield spec.settings(via.projector_pairing, via.pairing_prompt, via.quiet_start)
+    yield spec.light(
+        power=projector.power, power_query=projector.power_query, brightness=via.percent, rgb=via.whole_colour
+    )
+    yield spec.settings(
+        via.projector_pairing.using(projector.set_pairing),
+        via.pairing_prompt.using(projector.set_pairing_prompt),
+        via.quiet_start.using(projector.set_quiet_start),
+    )
     if known and unit.protocol == "2/1":
-        yield spec.settings(via.dreamview_laser)
+        yield spec.settings(via.dreamview_laser.using(projector.set_dreamview_laser))
     if known:
-        yield spec.actions(via.initialise_projection(split=not live))
+        yield spec.actions(
+            via.initialise_projection.using(projector.initialise if live else projector.initialise_split)
+        )
     if live:
-        yield spec.actions(via.edit_projection)
+        yield projector.APPEARANCE
     elif known:
-        yield spec.actions(via.disconnect_projector_speaker)
-    yield spec.scenes(unit.menu.scenes, via.projector_scene)
-    yield spec.sounds(volume=(0, 100))
+        yield spec.actions(via.disconnect_speaker.using(projector.disconnect_speaker))
+    yield spec.scenes(unit.menu.scenes, via.own_scene(projector.scene, speeds=projector.speeds, confirm_start=True))
+    yield spec.sounds(
+        volume=(0, 100),
+        play=projector.playback,
+        set_volume=projector.volume,
+        enable=projector.enable_sound,
+    )
     yield spec.design(unit.menu.projection(editor=PROJECTION), via.upload_then_start("a3", require=read.prefix_status))
 
     yield spec.reports(read.mode, read.colour_if_present)
-    if live:
-        yield spec.reports(read.projection)

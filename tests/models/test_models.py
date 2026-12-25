@@ -26,6 +26,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import Scene as Catalog
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h61f5 import presets as lamp_presets
+from custom_components.ha_govee_led_ble.models.h6093.projector import appearance_query
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -84,7 +85,6 @@ from custom_components.ha_govee_led_ble.protocol.writers import (
     effect_bodies,
     parts,
     power_on,
-    projector,
     standard_commands,
     standard_queries,
     video_settings,
@@ -1721,7 +1721,7 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
 def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
     subtypes: set[int] = set()
     for m in resolved_all:
-        if m.projector_split is not None:
+        if m.action("initialise_projection"):
             subtypes.update({0x0C, 0x58})
         if m.scenes is not None and Capability.SCENE in m.capabilities and m.scenes.uploads:
             # A catalogue need not contain every scene type the model can upload.
@@ -1750,7 +1750,7 @@ def _query(read: Read) -> bytes:
     if read is Read.LAMP_PRESETS:
         return lamp_presets.inventory()
     if read is Read.PROJECTOR_APPEARANCE:
-        return projector.appearance_query()
+        return appearance_query()
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
     if read is Read.TOUCH_KEY:
