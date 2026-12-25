@@ -20,6 +20,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.actions(via.initialise_projection(split=not live))
     if live:
         yield spec.actions(via.edit_projection)
+    elif known:
+        yield spec.actions(via.disconnect_projector_speaker)
     yield spec.scenes(unit.menu.scenes, via.projector_scene)
     yield spec.sounds(volume=(0, 100))
     yield spec.design(unit.menu.projection, via.upload_then_start("a3", require=read.prefix_status))

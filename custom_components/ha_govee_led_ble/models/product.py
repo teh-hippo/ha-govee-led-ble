@@ -467,6 +467,7 @@ class Operations(SceneRoutes):
     current_limit = Operation("current_limit")
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
+    disconnect_projector_speaker = Operation("disconnect_projector_speaker")
     disconnect_speaker = Operation("disconnect_speaker")
     dreamview_laser = Operation("dreamview_laser")
     early_colour = Operation("early_colour")
@@ -1162,7 +1163,10 @@ class Resolved:
 
     @property
     def disconnect_speaker(self) -> bool:
-        return Operations.disconnect_speaker in self.actions
+        return any(
+            action in self.actions
+            for action in (Operations.disconnect_speaker, Operations.disconnect_projector_speaker)
+        )
 
     def switch_numbers(self, register: Register, on: bool) -> tuple[int, ...]:
         """The lamp's switch number, then any other it turns on with it."""

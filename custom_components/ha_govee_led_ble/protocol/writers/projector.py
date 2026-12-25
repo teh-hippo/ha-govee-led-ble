@@ -96,6 +96,14 @@ def volume(level: int) -> bytes:
     return serialize_frame(command)
 
 
+def disconnect_speaker() -> bytes:
+    command = Wire.Command()
+    command.opcode = Wire.CommandOp.disconnect_speaker
+    command.body = child(Wire.Empty, command)
+    command.body.padding = [0] * 17
+    return serialize_frame(command)
+
+
 def appearance_query() -> bytes:
     query = Wire.AppearanceQuery()
     query.body = child(Wire.AppearanceRequest, query)

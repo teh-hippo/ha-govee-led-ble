@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, 
 from custom_components.ha_govee_led_ble.protocol.writers.projector import SourceEdit
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
+    DisconnectSpeaker,
     InitialiseProjector,
     Power,
     Query,
@@ -20,6 +21,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
+from tests.conftest import call
 from tests.fake_lamp import frame, lamp_for
 
 LAMP_SKU = "H6093"
@@ -280,8 +282,7 @@ async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp
     lamp.uploads = result
     lamp.written.clear()
     if result == "accepted":
-        (button,) = hass.states.async_entity_ids("button")
-        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        await call(hass, "button.govee_h6093_initialise_projector_replace_appearance", "press", domain="button")
         assert frame(0x33, 5, 12) in lamp.written
     else:
         with pytest.raises(RejectedError if result == "refused" else UnansweredError):
@@ -370,3 +371,18 @@ async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, mon
     with pytest.raises(UnansweredError):
         await entry.runtime_data.submit(InitialiseProjector())
     assert frame(0x33, 5, 12) not in lamp.written
+
+
+@pytest.mark.parametrize(("protocol", "offered"), [("1/1", False), ("1/2", True), ("2/1", True)])
+def test_later_controllers_disconnect_the_speaker(protocol: str, offered: bool) -> None:
+    model = PRODUCT.resolve(protocol=protocol)
+    assert model.disconnect_speaker is offered
+    if offered:
+        assert frames(model, DisconnectSpeaker()) == [frame(0x33, 0x33)]
+
+
+async def test_disconnect_speaker_button(hass, setup_entry, lamp) -> None:
+    await setup_entry(LAMP_SKU)
+    lamp.written.clear()
+    await call(hass, "button.govee_h6093_disconnect_speaker", "press", domain="button")
+    assert frame(0x33, 0x33) in lamp.written
