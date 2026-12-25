@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .video import WHITE_BALANCE_GAINS
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1",), optional=("wifi_firmware", "wifi_hardware"), listed_only=True
@@ -32,6 +33,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         edges=via.edge_levels if edges else None,
         brightness=via.video_level if whole else None,
         white_balance=via.white_balance,
+        white_balance_gains=WHITE_BALANCE_GAINS,
         blank_screen=via.blank_screen(10, 120) if wifi.at_least("1.00.08") else None,
         regions=3 if fw.at_least("1.00.15") and wifi.at_least("1.00.09") else 2,
     )

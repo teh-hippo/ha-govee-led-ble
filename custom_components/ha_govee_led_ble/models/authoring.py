@@ -171,24 +171,6 @@ class PaletteSpec:
         return minimum, min(by_code[code].palette_max for code, _ in pairs)
 
 
-_BAR_DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
-_BAR_FADE = PaletteFamily(0, "fade", "Fade", _BAR_DEFAULT)
-_BAR_JUMPING = PaletteFamily(1, "jumping", "Jumping", _BAR_DEFAULT)
-_BAR_BREATHE = PaletteFamily(5, "breathe", "Breathe", _BAR_DEFAULT)
-_BAR_REST = (
-    PaletteFamily(2, "blinking", "Blinking", _BAR_DEFAULT),
-    PaletteFamily(13, "aurora", "Aurora", _BAR_DEFAULT),
-    PaletteFamily(11, "snow", "Snow", _BAR_DEFAULT),
-    PaletteFamily(8, "stream", "Stream", _BAR_DEFAULT),
-    PaletteFamily(10, "chase", "Chase", _BAR_DEFAULT),
-    PaletteFamily(9, "flow", "Flow", _BAR_DEFAULT),
-)
-BAR_PALETTE = PaletteSpec(
-    families=(_BAR_FADE, _BAR_BREATHE, _BAR_JUMPING, *_BAR_REST),
-    combined_speed_min=1,
-)
-PAIRED_BAR_PALETTE = replace(BAR_PALETTE, families=(_BAR_FADE, _BAR_JUMPING, _BAR_BREATHE, *_BAR_REST))
-
 STANDARD_PALETTE = PaletteSpec(
     families=(
         PALETTE_FADE,
@@ -213,6 +195,61 @@ WHOLE_LIGHT_PALETTE = PaletteSpec(
     ),
     basic_speed_min=0,
 )
+
+FLOOR_LAMP_PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(1, "1", "Fade 1"), PaletteSubstyle(0, "2", "Fade 2"))),
+        PaletteFamily(
+            5,
+            "breathe",
+            "Breathe",
+            (
+                PaletteSubstyle(1, "1", "Breathe 1"),
+                PaletteSubstyle(0, "2", "Breathe 2"),
+                PaletteSubstyle(2, "3", "Breathe 3"),
+            ),
+        ),
+        PaletteFamily(
+            1,
+            "jumping",
+            "Jumping",
+            (PaletteSubstyle(2, "1", "Jumping 1"), PaletteSubstyle(0, "2", "Jumping 2")),
+        ),
+        PaletteFamily(24, "accumulation", "Accumulation", (PaletteSubstyle(0, "default", "Default"),)),
+        PaletteFamily(10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),)),
+        PaletteFamily(
+            9,
+            "stream",
+            "Stream",
+            (PaletteSubstyle(13, "1", "Stream 1"), PaletteSubstyle(14, "2", "Stream 2")),
+        ),
+        PaletteFamily(25, "jet", "Jet", (PaletteSubstyle(0, "default", "Default"),)),
+        PaletteFamily(
+            4,
+            "music",
+            "Music",
+            (
+                PaletteSubstyle(8, "1", "Music 1"),
+                PaletteSubstyle(17, "2", "Music 2"),
+                PaletteSubstyle(18, "3", "Music 3"),
+                PaletteSubstyle(11, "4", "Music 4"),
+                PaletteSubstyle(16, "5", "Music 5"),
+            ),
+            supports_multi=False,
+        ),
+    ),
+    basic_speed_min=0,
+    combined_speed_min=0,
+)
+EARLY_STRIP_PALETTE = PaletteSpec(
+    families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC)
+)
+EARLY_STRIP_FOUR_COLOURS = PaletteSpec(
+    families=tuple(replace(family, palette_max=4) for family in EARLY_STRIP_PALETTE.families),
+    default_colours=MUSIC_PALETTE[:4],
+)
+
+WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
 
 
 def resolve_palette(palette: PaletteSpec) -> PaletteSpec:

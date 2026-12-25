@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from .. import outdoor_lights
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 
@@ -26,10 +27,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.protocol == "1/1":
         yield spec.actions(via.refresh_installation)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.programmes(family="outdoor"), via.counted_palette, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.music(outdoor_lights.MUSIC, via.counted_palette, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(outdoor_lights.PALETTE, combined=True), via.upload_then_start)
     if lights.count is not None:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers(recipe="outdoor"), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.stock_layers(outdoor_lights.LAYERED_PRESETS), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, minimum_lights=4))

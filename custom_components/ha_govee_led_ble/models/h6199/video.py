@@ -5,7 +5,7 @@ from typing import Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
-from ..vocab import VideoContract, VideoSettings
+from ..vocab import VideoContract, VideoSettings, WhiteBalanceGains
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -45,4 +45,30 @@ VIDEO = VideoContract(
     saturation=(1, PERCENT_MAX),
     softness=(1, PERCENT_MAX),
     brightness=(1, PERCENT_MAX),
+)
+DEFAULTS = VideoSettings(whole_screen=True)
+WHITE_BALANCE_GAINS = tuple(
+    WhiteBalanceGains(red, blue)
+    for red, blue in (
+        (7, 10),
+        (8, 8),
+        (9, 5),
+        (10, 8),
+        (10, 6),
+        (11, 6),
+        (12, 7),
+        (12, 6),
+        (13, 5),
+        (13, 3),
+        (14, 5),
+        (14, 3),
+        (15, 4),
+        (15, 3),
+        (16, 5),
+        (16, 4),
+        (16, 3),
+        (18, 6),
+        (18, 4),
+        (21, 5),
+    )
 )

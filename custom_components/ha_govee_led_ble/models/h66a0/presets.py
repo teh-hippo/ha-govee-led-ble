@@ -1,32 +1,19 @@
 """Grouped template menu and editor choices for this model."""
 
 from dataclasses import replace
-from typing import NamedTuple
 
+from ..grouped_layers import GroupedFamily, GroupedTemplates
 from ..layer_patterns import bloom_layers, meteor_layers, shower_layers, stack_layers
 from ..layered_presets import LayeredPreset
-from ..music import BLUE, GREEN, MUSIC_PALETTE, RED, Rgb
+from ..music import BLUE, GREEN, MUSIC_PALETTE, MUSIC_PALETTE_MAX, RED
 
 _MOVING = (RED, GREEN, BLUE)
-MAX_COLOURS = 8
 _MAX_SELECTION_WIDTH = 0xFFFF
 
 
-class Family(NamedTuple):
-    groups: tuple[tuple[str, int], ...]
-    palettes: tuple[tuple[Rgb, ...], ...]
-    targets: tuple[tuple[int, ...], ...]
-    control: str
-    minimum: int
-    default: int
-    saved_scene: int
-    directions: int = 2
-    set_low: bool = False
-
-
-_METEOR = Family((("Meteor colours", 1),), (MUSIC_PALETTE,), ((0,),), "Speed", 200, 253, 503)
-_SHOWER = Family((("Shower colours", 3),), (MUSIC_PALETTE,), ((0, 1, 2),), "Speed", 200, 253, 504)
-_BLOOM = Family(
+_METEOR = GroupedFamily((("Meteor colours", 1),), (MUSIC_PALETTE,), ((0,),), "Speed", 200, 253, 503)
+_SHOWER = GroupedFamily((("Shower colours", 3),), (MUSIC_PALETTE,), ((0, 1, 2),), "Speed", 200, 253, 504)
+_BLOOM = GroupedFamily(
     (("Bloom colours", 2), ("Moving colours", 2)),
     (MUSIC_PALETTE, _MOVING),
     ((0, 1), (2,)),
@@ -36,7 +23,7 @@ _BLOOM = Family(
     506,
     directions=3,
 )
-_STACK = Family(
+_STACK = GroupedFamily(
     (("Stack colours", 1), ("Moving colours", 1)),
     (MUSIC_PALETTE, _MOVING),
     ((0,), (1,)),
@@ -49,7 +36,7 @@ _STACK = Family(
 _BLOOM_TWO_WAY = _BLOOM._replace(targets=((0, 1), (2, 3)))
 
 # ID, displayed name, family and direction within that family.
-MENU = {
+_MENU = {
     17: ("Meteor 1", _METEOR, 0),
     18: ("Meteor 2", _METEOR, 1),
     19: ("Meteor Shower 1", _SHOWER, 0),
@@ -62,7 +49,7 @@ MENU = {
 }
 
 
-def template_seeds(lights: int) -> tuple[LayeredPreset, ...]:
+def _seeds(lights: int) -> tuple[LayeredPreset, ...]:
     if type(lights) is not int or not 1 <= lights <= _MAX_SELECTION_WIDTH:
         raise ValueError("template geometry needs a positive two-byte IC count")
     bloom = bloom_layers(lights)
@@ -74,7 +61,7 @@ def template_seeds(lights: int) -> tuple[LayeredPreset, ...]:
         _STACK: stack_layers(),
     }
     presets = []
-    for identifier, (name, family, direction) in MENU.items():
+    for identifier, (name, family, direction) in _MENU.items():
         layers = list(patterns[family][direction])
         for palette, targets in zip(family.palettes, family.targets, strict=True):
             for offset, index in enumerate(targets):
@@ -83,3 +70,6 @@ def template_seeds(lights: int) -> tuple[LayeredPreset, ...]:
             LayeredPreset(identifier, name, "advanced", tuple(layers), family.saved_scene, editor_scene_code=2002)
         )
     return tuple(presets)
+
+
+TEMPLATES = GroupedTemplates(_MENU, _seeds, MUSIC_PALETTE_MAX)

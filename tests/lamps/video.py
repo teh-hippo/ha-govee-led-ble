@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from tests.lamps import choices
 
 
 def _scene_menu() -> SceneMenu:
@@ -27,6 +28,8 @@ def _scene_menu() -> SceneMenu:
 
 
 _SCENES = _scene_menu()
+_ORIGINAL_MUSIC = choices.music("early_video_music", "spectrum")
+_CAMERA = choices.video("camera")
 _IDENTITY = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
 
 
@@ -70,9 +73,10 @@ def describe(
     else:
         yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
-        unit.menu.original_programmes if original else unit.menu.strip_programmes,
+        _ORIGINAL_MUSIC.programmes if original else unit.menu.strip_programmes,
         via.early_video_music if original else via.music,
         sensitivity=(0, 99 if original else 100),
+        selector=_ORIGINAL_MUSIC.selector if original else None,
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
     edges = (
@@ -87,6 +91,9 @@ def describe(
     yield spec.video(
         ("movie", "game"),
         via.camera,
+        contract=_CAMERA.contract,
+        defaults=_CAMERA.defaults,
+        white_balance_gains=_CAMERA.white_balance_gains,
         sound=via.sound_effects if expanded else None,
         edges=via.edge_levels if edges else None,
         white_balance=via.white_balance if balance else None,

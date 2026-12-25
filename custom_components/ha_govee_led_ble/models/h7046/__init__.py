@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from .effects import NATIVE, PALETTE
+from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=(), listed_only=True)
 connection = Connection(bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.PHYSICAL_IC_COUNT, Read.SEGMENTS))
@@ -22,9 +24,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.programmes(family="chromatic"), via.counted_palette, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(combined=False), via.upload_then_start)
-    yield spec.design(unit.menu.grouped(positions=10), via.upload_then_start("a4"))
+    yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
+    yield spec.design(unit.menu.grouped(NATIVE, positions=10), via.upload_then_start("a4"))
     if unit.protocol in ("1/2", "1/3"):
         yield spec.design(unit.menu.bulb_drawing, via.upload_then_start("a3", encoding="bulb"))
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55))

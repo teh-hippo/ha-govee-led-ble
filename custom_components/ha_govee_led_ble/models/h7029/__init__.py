@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .effects import LAYERS, PALETTE
 
 identity = product_identity(query="configured_strings", protocols=("1/1",))
 
@@ -20,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(bulbs, rgb=via.rgb, brightness=via.relative_level)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers(recipe="spin_four", resize=False), via.workshop_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers(LAYERS, resize=False), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(3))

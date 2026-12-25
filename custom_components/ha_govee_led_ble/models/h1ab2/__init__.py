@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
+from .effects import LAYERS, NATIVE, PAINT, PALETTE
+from .music import MUSIC
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2"))
 connection = Connection(retained_palette=True)
@@ -21,14 +23,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        unit.menu.rgbic_with_splash(single_colour_palettes=True),
-        via.scaled_music(piano=7, fountain_pieces=0),
+        MUSIC,
+        via.scaled_music,
         sensitivity=(0, 99),
     )
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers, via.fixed_workshop_then_start)
-    yield spec.design(unit.menu.accumulation, via.upload_then_start("a3", fixed=254))
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
+    yield spec.design(unit.menu.stock_layers(LAYERS), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.accumulation(NATIVE), via.upload_then_start("a3", fixed=254))
 
     yield spec.reports(read.mode, read.sections(4, colour=read.refill))

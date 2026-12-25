@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from .music import original
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2", "10/3"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
@@ -57,8 +58,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
+    modern = standard or pair == "10/3" or (early and segmented)
     yield spec.music(
-        unit.menu.strip_programmes(uploaded=uploaded_music),
+        unit.menu.strip_programmes(uploaded=uploaded_music) if modern else original(uploaded=uploaded_music),
         via.music if standard or pair == "10/3" else via.masked_music if early and segmented else via.early_music,
         sensitivity=(0, 99),
     )

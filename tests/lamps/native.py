@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
+from tests.lamps import choices
 
 
 def _scene_menu() -> SceneMenu:
@@ -26,6 +27,8 @@ def _scene_menu() -> SceneMenu:
 
 
 _SCENES = _scene_menu()
+_NATIVE = choices.editor("native_diy")
+_ACCUMULATION = choices.editor("accumulation")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -60,7 +63,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.power_return)
     yield spec.scenes(_SCENES, via.select_or_upload)
-    yield spec.design(unit.menu.native_diy, via.upload_then_start("a3", fixed=254))
+    yield spec.design(unit.menu.native_diy(_NATIVE), via.upload_then_start("a3", fixed=254))
     yield spec.design(unit.menu.native_paint, via.upload_then_start("a4", fixed=254))
     yield spec.reports(read.bulk_parts, read.mode)
     if split:
@@ -73,7 +76,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.sections(13)
     yield spec.settings(via.power_return)
     yield spec.scenes(_SCENES, via.select_or_upload)
-    yield spec.design(unit.menu.accumulation, via.upload_then_start("a3", fixed=254))
+    yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254))
     yield spec.reports(read.bulk_parts, read.mode)
 
 

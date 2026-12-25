@@ -10,8 +10,9 @@ from typing import Literal
 from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
 from ..protocol.writers import early_commands, projector, standard_commands
+from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
-from .design_routes import Editors, bind_designs
+from .design_routes import Choices, Editors, bind_designs
 from .effects import (
     BULB_CANVAS,
     EARLY_EDITOR_ROUTE,
@@ -25,6 +26,7 @@ from .effects import (
     Start,
 )
 from .geometry import ConfiguredStrings, Geometry, Recipe, SceneGroupLayout, SectionLayout
+from .grouped_layers import GroupedTemplates
 from .identity import IdentityPolicy
 from .lamp_presets import DevicePresets
 from .light_routes import bind_commands
@@ -43,6 +45,7 @@ from .vocab import (
     VIDEO_MODE_SETTINGS,
     VIDEO_SETTING_READS,
     BlankScreenPolicy,
+    BlankScreenTimerChoices,
     Control,
     ControlSpec,
     DreamView,
@@ -59,7 +62,10 @@ from .vocab import (
     SensorSpec,
     StandardCommands,
     SwitchSpec,
+    VideoContract,
     VideoSetting,
+    VideoSettings,
+    WhiteBalanceGains,
 )
 from .vocab import Music as MusicOptions
 from .vocab import Video as VideoOptions
@@ -84,9 +90,10 @@ class Menu:
     options: Mapping[str, object] = field(default_factory=dict)
     canvas: Canvas | None = None
     paint_count: int | None = None
+    choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
 
-    def __call__(self, **options: object) -> Menu:
-        return replace(self, options=MappingProxyType(options))
+    def __call__(self, choices: Choices | None = None, /, **options: object) -> Menu:
+        return replace(self, choices=choices, options=MappingProxyType(options))
 
     def with_palettes(self) -> Menu:
         return self(palettes=True)
@@ -266,6 +273,7 @@ class Music:
     programmes: Menu | MusicOptions
     start: Operation
     sensitivity: tuple[int, int] | None = None
+    selector: Callable[..., bytes] | None = None  # a model's own writer for the start command
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,8 +285,11 @@ class Video:
     blank_screen: BlankScreenPolicy | None = None
     border: Operation | None = None
     brightness: Operation | None = None
+    blank_screen_timers: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
     calibration: Operation | None = None
+    contract: VideoContract | None = None  # a model's own reading and writing of the video mode
     contrast: Operation | None = None
+    defaults: VideoSettings = field(default_factory=VideoSettings)
     edges: Operation | None = None
     enclosure: EnclosureLight | None = None
     inline_brightness: Operation | None = None
@@ -286,6 +297,7 @@ class Video:
     sensitivity: Operation | None = None
     sound: Operation | None = None
     white_balance: Operation | Observation | None = None
+    white_balance_gains: tuple[WhiteBalanceGains, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -584,10 +596,7 @@ class Menus:
     """Choices and editors offered by a product."""
 
     accumulation = Menu("accumulation")
-    bar_programmes = Menu("bar_programmes")
-    bulb_programmes = Menu("bulb_programmes")
     bulb_drawing = Menu("drawing", canvas=BULB_CANVAS)
-    curtain_programmes = Menu("curtain_programmes")
 
     @staticmethod
     def drawing(
@@ -612,25 +621,20 @@ class Menus:
             return Menus.dynamic_and_soft.with_palettes()
         return Menus.dynamic_and_soft if firmware.at_least("1.03.00") else Menus.dynamic(single=single)
 
-    original_programmes = Menu("original_programmes")
-
     @staticmethod
-    def paint(lights: Lights | int) -> Menu:
+    def paint(lights: Lights | int, choices: PaintSpec = PHYSICAL_IC_PAINT) -> Menu:
         count = lights.count if isinstance(lights, Lights) else lights
         if count is None or count < 1:
             raise ValueError("Paint requires a known light count")
-        return Menu("paint", paint_count=count)
+        return Menu("paint", paint_count=count, choices=choices)
 
     palettes = Menu("palettes")
-    programmes = Menu("programmes")
     projection = Menu("projection")
     rgbic = Menu("rgbic")
     rgbic_layers = Menu("rgbic_layers")
-    rgbic_with_splash = Menu("rgbic_with_splash")
     ripple_compose = Menu("ripple_compose")
     scenes: SceneMenu
     section_fade = Menu("section_fade")
-    section_palettes = Menu("section_palettes")
     sensitivity_only = Menu("sensitivity_only")
     sized_palette = Menu("sized_palette")
     source_fade = Menu("source_fade")
@@ -760,6 +764,7 @@ class Product:
     identity: IdentityPolicy
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
     connection: Connection = field(default_factory=Connection)
+    grouped_templates: GroupedTemplates | None = None
 
     @cached_property
     def controls(self) -> frozenset[Control]:

@@ -3,12 +3,16 @@
 from collections.abc import Iterator
 
 from ..identity import product_identity
-from ..music_routes import camera_music
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .effects import PALETTE
+from .music import MUSIC
+from .presets import TEMPLATES
+from .video import BLANK_SCREEN_TIMERS
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "2/1"), optional=("wifi_firmware", "wifi_hardware")
 )
+grouped_templates = TEMPLATES
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -25,12 +29,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.actions(via.calibrate_and_wait(read.completion))
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        camera_music(
-            energetic=("auto", "specified"),
-            painting=("single", "multi"),
-            companion_sensitivity_only=True,
-        ),
-        via.scaled_music(fountain_pieces=0),
+        MUSIC,
+        via.scaled_music,
         sensitivity=(0, 99),
     )
     yield spec.video(
@@ -40,11 +40,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sound=via.sound_effects,
         edges=via.edge_levels(preserve_pair=True),
         blank_screen=via.blank_screen(10, 300),
+        blank_screen_timers=BLANK_SCREEN_TIMERS,
         border=via.black_border,
         contrast=via.hdr_contrast,
     )
     yield spec.sync(via.module, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.grouped_meteors_layers, via.fixed_workshop_then_start)
 

@@ -1,5 +1,6 @@
 """Upload routes and native effect families."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Literal
@@ -154,3 +155,11 @@ EDITOR_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
 EARLY_EDITOR_ROUTE = replace(EDITOR_ROUTE, transfer=Transfer.EARLY)
 WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, default_code=402, upload_reply="prefix_status")
 FIXED_WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, fixed_code=402, upload_reply="prefix_status")
+
+
+@dataclass(frozen=True)
+class NativeEffects:
+    """The native effect families a lamp's editors use, and the designs they start from."""
+
+    families: Mapping[int, NativeFamily]
+    presets: tuple[NativePreset, ...] = ()

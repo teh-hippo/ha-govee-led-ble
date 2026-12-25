@@ -3,13 +3,7 @@
 from typing import TYPE_CHECKING
 
 from . import vocab
-from .vocab import (
-    BlankScreenTimerChoices,
-    VideoLayout,
-    VideoSetting,
-    VideoSettings,
-    WhiteBalanceGains,
-)
+from .vocab import VideoLayout, VideoSetting
 
 if TYPE_CHECKING:
     from .product import Resolved
@@ -24,39 +18,6 @@ _LAYOUTS = {
     "four_style": VideoLayout.FOUR_STYLE,
     "hdmi": VideoLayout.STANDARD,
 }
-_CAMERA_GAINS = tuple(
-    WhiteBalanceGains(red, blue)
-    for red, blue in (
-        (7, 10),
-        (8, 8),
-        (9, 5),
-        (10, 8),
-        (10, 6),
-        (11, 6),
-        (12, 7),
-        (12, 6),
-        (13, 5),
-        (13, 3),
-        (14, 5),
-        (14, 3),
-        (15, 4),
-        (15, 3),
-        (16, 5),
-        (16, 4),
-        (16, 3),
-        (18, 6),
-        (18, 4),
-        (21, 5),
-    )
-)
-_CAPTURE_GAINS = (
-    WhiteBalanceGains(5, 21),
-    WhiteBalanceGains(5, 18),
-    WhiteBalanceGains(6, 18),
-    WhiteBalanceGains(6, 15),
-    WhiteBalanceGains(7, 13),
-    *_CAMERA_GAINS,
-)
 
 
 def bind_video(model: Resolved) -> vocab.Video | None:
@@ -95,31 +56,13 @@ def bind_video(model: Resolved) -> vocab.Video | None:
             raise ValueError("Enclosure light requires HDMI readback and a valid fallback colour")
         registers.add(VideoSetting.HDMI_BOX_LIGHT)
 
-    contract = None
-    defaults = VideoSettings()
-    balance: tuple[WhiteBalanceGains, ...] | vocab.WhiteBalanceScale = ()
-    timers = BlankScreenTimerChoices()
-    match route:
-        case "camera":
-            from .h6199.video import VIDEO  # noqa: PLC0415 - the package imports product during initialisation
-
-            contract = VIDEO
-            defaults = VideoSettings(whole_screen=True)
-            balance = _CAMERA_GAINS
-        case "capture":
-            balance = _CAPTURE_GAINS
-        case "clamped_capture" | "normalised_capture":
-            balance = vocab.WhiteBalanceScale.DIRECT_POSITION
-        case "four_style":
-            timers = BlankScreenTimerChoices(low_brightness=(*range(10, 60), *range(60, 301, 60)))
-        case "hdmi":
-            defaults = VideoSettings(whole_screen=True, saturation=100)
+    direct = spec.white_balance is not None and spec.white_balance.name == "position"
 
     return vocab.Video(
         modes=tuple(_MODES[slug] for slug in spec.modes),
-        contract=contract,
-        authoring_defaults=defaults,
-        white_balance=balance,
+        contract=spec.contract,
+        authoring_defaults=spec.defaults,
+        white_balance=vocab.WhiteBalanceScale.DIRECT_POSITION if direct else spec.white_balance_gains,
         white_balance_read_only="white_balance" in reports and spec.white_balance is None,
         brightness_zones=vocab.INLINE_VIDEO_ZONES,
         blank_screen=spec.blank_screen,
@@ -136,5 +79,5 @@ def bind_video(model: Resolved) -> vocab.Video | None:
         hdmi_hdr=hdmi and spec.saturation is not None,
         three_submodes=spec.regions == _THREE_REGIONS,
         layout=_LAYOUTS[route],
-        blank_screen_timer_choices=timers,
+        blank_screen_timer_choices=spec.blank_screen_timers,
     )

@@ -4,6 +4,8 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import VideoSettings
+from .music import selector
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "2/1", "3/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -21,10 +23,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual, via.power_return_state, via.hdmi_input)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.strip_programmes, via.hdmi_music, sensitivity=(0, 99))
+    yield spec.music(unit.menu.strip_programmes, via.hdmi_music, sensitivity=(0, 99), selector=selector)
     yield spec.video(
         ("movie",),
         via.hdmi,
+        defaults=VideoSettings(whole_screen=True, saturation=100),
         enclosure=via.enclosure_light(brightness=range(1, 101), selections=range(1, 11), fallback=9),
         sound=via.sound_effects,
         edges=via.edge_levels(preserve_pair=True),

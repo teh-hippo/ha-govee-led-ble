@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
+from ..vocab import FLOOR_LAMP_PALETTE
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(retained_palette=True, power_refresh="mode_and_pages")
@@ -33,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=(0, 99),
     )
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
-    yield spec.design(unit.menu.palettes(profile="floor", combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(FLOOR_LAMP_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
 
     yield spec.reports(

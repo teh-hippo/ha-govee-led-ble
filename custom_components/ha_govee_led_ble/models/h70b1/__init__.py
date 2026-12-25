@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .music import EXTENDED_MUSIC, MUSIC
 
 identity = product_identity(protocols=("1/1", "2/1"))
 
@@ -17,7 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.curtain_scene)
     yield spec.music(
-        unit.menu.curtain_programmes(extended=unit.firmware.at_least("1.00.23")),
+        EXTENDED_MUSIC if unit.firmware.at_least("1.00.23") else MUSIC,
         via.counted_palette,
         sensitivity=(0, 99),
     )

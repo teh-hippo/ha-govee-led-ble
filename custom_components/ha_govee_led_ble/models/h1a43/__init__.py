@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
+from ..vocab import PANEL_MUSIC
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2", "1/3"))
 connection = Connection(retained_palette=True)
@@ -20,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual, via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.rgbic_with_splash, via.scaled_music(piano=7, fountain_pieces=0), sensitivity=(0, 99))
+    yield spec.music(PANEL_MUSIC, via.scaled_music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.normal_layers, via.fixed_workshop_then_start)

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from .effects import PALETTE
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 
@@ -22,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if colour:
         yield spec.sections(14, rgb=via.rgb)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.design(unit.menu.palettes(profile="whole", combined=True, speed_min=0), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.mode)
     if colour:
