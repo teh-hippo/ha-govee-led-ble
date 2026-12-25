@@ -48,5 +48,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
     yield spec.reports(
         read.mode,
-        read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels, replay_levels_through=100),
+        read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels),
     )
