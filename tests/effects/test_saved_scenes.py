@@ -22,6 +22,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_commands impor
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
 from tests.lamps import HEARLY as EARLY_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
+from tests.lamps import choices
 from tests.lamps.editors import STUDIO
 
 LISTED_CEILING_MODEL = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/3")
@@ -85,7 +86,11 @@ async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
             Specification.light(power=Operations.power),
             Specification.scenes(
                 SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue),
-                SceneRoute(operations=frozenset({SceneOperation.NATIVE}), native_upload=_upload),
+                SceneRoute(
+                    operations=frozenset({SceneOperation.NATIVE}),
+                    native_upload=_upload,
+                    native_speeds=choices.scene_speeds(),
+                ),
             ),
         ),
     )

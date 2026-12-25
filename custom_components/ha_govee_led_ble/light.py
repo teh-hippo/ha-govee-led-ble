@@ -26,7 +26,7 @@ from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
 from .entity import GoveeEntity, command_error
-from .models.appearance import SourceEdit
+from .models.appearance import LightSource, SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
@@ -75,20 +75,20 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     main = GoveeLight(coordinator)
     async_add_entities([main, *(GoveePartLight(coordinator, part, main) for part in coordinator.parts)])
-    if coordinator.resolved.appearance:
-        async_add_entities([GoveeProjectorLight(coordinator, main, stars=stars) for stars in (True, False)])
+    if appearance := coordinator.resolved.appearance:
+        async_add_entities([GoveeSourceLight(coordinator, main, source) for source in appearance.sources])
 
 
-class GoveeProjectorLight(GoveeEntity, LightEntity):
+class GoveeSourceLight(GoveeEntity, LightEntity):
     """An independently editable source of a currently active native appearance."""
 
-    def __init__(self, coordinator: GoveeCoordinator, main: GoveeLight, *, stars: bool) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, main: GoveeLight, source: LightSource) -> None:
         super().__init__(coordinator)
         self.device_light = main
-        self._stars = stars
-        self._attr_translation_key = "stars" if stars else "aurora"
+        self._source = source
+        self._attr_translation_key = source.key
         self._attr_unique_id = f"{self.addr}_{self._attr_translation_key}"
-        self._attr_color_mode = ColorMode.BRIGHTNESS if stars else ColorMode.RGB
+        self._attr_color_mode = ColorMode.RGB if source.colour else ColorMode.BRIGHTNESS
         self._attr_supported_color_modes = {self._attr_color_mode}
 
     @property
@@ -103,25 +103,25 @@ class GoveeProjectorLight(GoveeEntity, LightEntity):
 
     @property
     def is_on(self) -> bool:
-        return bool(self._value("stars" if self._stars else "aurora"))
+        return bool(self._value(self._source.key))
 
     @property
     def brightness(self) -> int | None:
-        level = self._value("star_brightness" if self._stars else "aurora_brightness")
+        level = self._value(self._source.brightness)
         return round(level * _HA_BRIGHTNESS_MAX / PERCENT_MAX) if isinstance(level, int) else None
 
     @property
     def rgb_color(self) -> Rgb | None:
-        colour = self._value("aurora_rgb")
-        return colour if not self._stars and isinstance(colour, tuple) else None
+        colour = self._value(self._source.colour) if self._source.colour else None
+        return colour if isinstance(colour, tuple) else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         brightness = kwargs.get(ATTR_BRIGHTNESS)
         level = round(brightness_to_value((1, PERCENT_MAX), brightness)) if brightness is not None else None
-        await self._submit(SourceEdit(self._stars, True, level, kwargs.get(ATTR_RGB_COLOR)))
+        await self._submit(SourceEdit(self._source.key, True, level, kwargs.get(ATTR_RGB_COLOR)))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._submit(SourceEdit(self._stars, False))
+        await self._submit(SourceEdit(self._source.key, False))
 
 
 _VIDEO = "video"  # the lamp's last reported video settings, which it reports only while a video mode runs

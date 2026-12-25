@@ -82,6 +82,7 @@ class NativeFamily:
     subtype: int  # the upload subtype the body travels under
     read: Callable[[Any, Mapping[str, Any]], native_bodies.OwnBody] | None = None  # saved content to its own body
     set_speeds: Callable[[bytes, tuple[int, ...]], bytes] = native_bodies.layer_speeds  # in its catalogue scenes
+    rewrite_scene: Callable[[bytes], bytes] | None = None  # its catalogue body as the lamp's editor writes it
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
 
     def from_catalogue(self, body: bytes) -> bytes:

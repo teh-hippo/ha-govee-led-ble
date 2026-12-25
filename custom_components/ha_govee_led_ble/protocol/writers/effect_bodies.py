@@ -13,7 +13,6 @@ EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 GroupedEffect = load_generated_class("grouped_effect", "GroupedEffect")
 Selectors = load_generated_class("selectors", "Selectors")
 Subtype = EffectBodies.UploadSubtype
-MatrixMarker = load_generated_class("matrix_layers", "MatrixLayers").Marker
 
 
 FULL_WIDTH_TENTHS = 10  # an applied area this wide covers the whole strip
@@ -298,15 +297,6 @@ def grouped_body(count: int, assignments: Sequence[tuple[Sequence[int], bytes]])
         root.groups.append(group)
         size += root.mask_size + 5 + len(effect)  # mode and effect length
     return serialize(root, size)
-
-
-def grouped_scene(count: int, body: bytes) -> bytes:
-    """A catalogue scene's groups as the editor writes them: identical effects share one mask."""
-    assignments = []
-    for group in parse_exact(GroupedEffect, body).groups:
-        mask = int.from_bytes(group.mask, "little")
-        assignments.append(([bulb + 1 for bulb in range(mask.bit_length()) if mask >> bulb & 1], group.effect))
-    return grouped_body(count, assignments)
 
 
 def palette_diy(

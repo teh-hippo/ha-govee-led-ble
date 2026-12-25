@@ -171,7 +171,8 @@ def scene_upload(
         if family is not None:
             param = family.from_catalogue(param)
         if scene.speed_range is not None and speed_option is not None:
-            param = native_bodies.matrix_speed(param, speed_option)
+            assert m.scenes.native_speeds is not None
+            param = m.scenes.native_speeds(param, speed_option)
         elif scene.native_speeds and speed is not None:
             set_speeds = family.set_speeds if family else native_bodies.layer_speeds
             param = set_speeds(param, scene.native_speeds[speed])
@@ -182,11 +183,7 @@ def scene_upload(
         else:
             if family is None:
                 raise ValueError("native scene has no family route on this identity")
-            if family.body is EffectKind.GROUPED:
-                positions = m.effects[EffectKind.GROUPED].positions
-                assert positions is not None
-                param = effect_bodies.grouped_scene(positions, param)
-            upload = _native_upload(family, param)
+            upload = _native_upload(family, family.rewrite_scene(param) if family.rewrite_scene else param)
     elif param and scene.scene_type is SceneType.PALETTE:
         upload = effect_bodies.palette_scene(param)
     elif param and scene.scene_type is SceneType.GRAFFITI:

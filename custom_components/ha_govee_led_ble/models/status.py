@@ -229,7 +229,7 @@ class StandardStatus:
     mode_colour_layout: WholeColourLayout | None = None  # standalone replies whose tag does not determine the layout
     companion_kelvin: KelvinRange | None = None
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
-    legacy_scene_id: bool = False
+    scene_field: str = "scene_id"  # where the lamp's schema puts the scene that its mode reply names
     remapped_mode: bool = False  # the shared strip controller replaces the original mode reader
     inline_music: InlineMusic | None = None
     inline_all_music_colours: bool = False

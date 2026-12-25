@@ -150,7 +150,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         mode_colour_layout=colour_layout,
         reported_kelvin=model.kelvin,
         remapped_mode=bool(strip and strip.arguments[0]),
-        legacy_scene_id="legacy_scene" in reports,
+        scene_field=str(reports["mode"].options.get("scene_field", "scene_id")) if "mode" in reports else "scene_id",
         reuse_music_colour=bool(model.music_spec and model.music_spec.start.options.get("keeps_setting")),
         inline_music=inline,
         inline_all_music_colours="external_music" in reports

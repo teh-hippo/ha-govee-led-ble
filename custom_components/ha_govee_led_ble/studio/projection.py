@@ -333,13 +333,13 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
         return scalar("HDMI input", number(setting.value, "Input", 1, HDMI_INPUTS.start, HDMI_INPUTS[-1]))
     if setting is VideoSetting.VIDEO_SENSITIVITY:
         return scalar("Sensitivity", number(setting.value, "Sensitivity", 50, 1, _DEFAULT_PERCENT))
-    if setting is VideoSetting.HDMI_BOX_LIGHT:
+    if setting is VideoSetting.HDMI_BOX_LIGHT and (box := video.enclosure):
         return scalar(
             "Box light",
             switch("box_enabled", "Box light", "image"),
-            number("box_brightness", "Box brightness", 50, 1, _DEFAULT_PERCENT),
+            number("box_brightness", "Box brightness", 50, box.brightness.start, box.brightness[-1]),
             switch("box_automatic", "Automatic", "image", default=True),
-            number("box_selection", "Selection", 9, 1, 10),
+            number("box_selection", "Selection", box.fallback, box.selections.start, box.selections[-1]),
         )
     if setting is VideoSetting.COLOUR_CALIBRATION:
         channels = ("yellow", "blue", "purple", "red") if video.hdmi_hdr else ("yellow", "blue", "purple")
