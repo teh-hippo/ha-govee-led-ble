@@ -125,6 +125,7 @@ Keep it in the lamp's folder and declare it.  Shared code runs it without knowin
 |---|---|
 | Colour, music, setting or speaker command | `via.<operation>.using(writer)` |
 | Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |
+| Way of reporting or confirming its part switches | `PartStatus(...)` |
 | Scene upload | A `SceneRoute` with `native_upload` |
 | Effect editor | `unit.menu.<editor>(editor=Editor(...))` |
 | Effect format, also used by its scenes | An `OwnBody` and its family's `read` |

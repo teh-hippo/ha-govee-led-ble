@@ -30,7 +30,7 @@ from .models.appearance import SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
-from .models.vocab import Capability, EffectKind, PartDialect, Read, Start
+from .models.vocab import Capability, EffectKind, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.commands import CompiledSubmission, DeviceCommandError
@@ -387,7 +387,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         level = None
         if ATTR_BRIGHTNESS in kwargs:
             level = intents.Brightness(max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS]))))
-        enable_all = not kwargs and self.coordinator.resolved.status.part_dialect is PartDialect.INDEXED
+        enable_all = not kwargs and self.coordinator.resolved.status.part_status.individual
         needs_power = enable_all or not self.is_on or not self.coordinator.device.state.field("power").confirmed
         power = intents.Power(True) if needs_power else None
         if colour is not None:
@@ -661,7 +661,7 @@ class GoveePartLight(GoveeEntity, LightEntity):
         part, segments = self._part, self._part.segments
         if any(name in kwargs and not part.capabilities & allowed for name, allowed in _PART_TAKES.items()):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_segments")
-        indexed = self.coordinator.resolved.status.part_dialect is PartDialect.INDEXED
+        indexed = self.coordinator.resolved.status.part_status.individual
         off = self._value("power") is not True
         power = intents.Power(True) if off and not indexed else None
         enable = (

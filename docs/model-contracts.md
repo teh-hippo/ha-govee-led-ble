@@ -18,7 +18,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 ## Status and confirmation
 
 - **Identity reads:** `IdentityPolicy.reads` defaults to `VERSION_READS` (firmware, then hardware).
-  Append only the extra identity reads this lamp needs, such as `WIFI_VERSION_READS` or `Read.PHYSICAL_IC_COUNT`.
+  Append only the extra identity reads this lamp needs, such as a Wi-Fi version or `Read.PHYSICAL_IC_COUNT`.
   Declare `Read.PROTOCOL_ID` when a query supplies the ID.  With `prefer_advertised_protocol_id`, a known advertised
   pair takes precedence and skips the query.  Use `unit.advertised` where a query-only match does not qualify.
   Reads used only for network setup or update checks do not belong in the BLE control path.
@@ -75,7 +75,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   the entity's existing translation key; its segments are the lamp's numbers.
   A combined part writer uses `Part.enable` as a bit position and requires a standalone `Read.PARTS`: each write reads
   all part flags under the device lock, refuses unknown masks and confirms every flag afterwards.
-  `StandardStatus.part_dialect=PartDialect.INDEXED` uses `Part.enable` as an individual head index with
+  `read.indexed_switches` uses `Part.enable` as an individual head index with
   `parts.indexed_enable`, not a bit position.  Its optional standalone `Read.PARTS` reads three independent flags
   through `aa 36`; silence leaves them unknown.  A successful `33 36` opcode acknowledgement confirms only the
   addressed request's current generation, without a fresh read or an observed-state update.

@@ -9,7 +9,6 @@ from ...models.vocab import (
     DREAMVIEW_READS,
     Control,
     LowBlueLightSpec,
-    PartDialect,
     Read,
     Register,
     SelectSpec,
@@ -177,7 +176,7 @@ def _low_blue_light(m: Resolved, enabled: bool, level: int | None) -> bytes:
 
 
 def combined_query(m: Resolved, read: Read) -> bool:
-    if m.status.bulk_connect or m.status.part_dialect is PartDialect.INDEXED_PALETTE:
+    if m.status.bulk_connect or m.status.part_status.combined_only:
         return read is Read.BULK_STATUS or (read in m.status.bulk and read in m.status.bulk_connect)
     return bool(m.status.bulk) and (
         read in {Read.COLOUR_MODE, Read.BULK_STATUS} or (Read.GRADUAL in m.status.bulk and read in m.status.bulk)
@@ -196,12 +195,14 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
     if combined_query(m, read):
         if m.status.bulk_connect:
             return bulk_status.query(m.status.bulk_connect)
-        if m.status.part_dialect is PartDialect.INDEXED_PALETTE:
-            return bulk_status.query("indexed_parts" if r is Read.PARTS else r.value for r in m.bulk_domains)
+        if m.status.part_status.combined_only:
+            return bulk_status.query(
+                m.status.part_status.combined_name if r is Read.PARTS else r.value for r in m.bulk_domains
+            )
         return bulk_status.query(r.value for r in m.bulk_domains)
-    if m.status.part_dialect is PartDialect.INDEXED_PALETTE:
+    if m.status.part_status.combined_only:
         if read is Read.PARTS:
-            return bulk_status.query(("indexed_parts",))
+            return bulk_status.query((m.status.part_status.combined_name,))
         if read is Read.SEGMENTS:
             return m.status.queries.segments(1)
     if read in m.status.bulk:
@@ -211,12 +212,8 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
         return queries.power()
     if read is Read.PROJECTOR_APPEARANCE and m.appearance:
         return m.appearance.query()
-    if read is Read.PARTS and m.status.part_dialect is PartDialect.SOURCE:
-        return standard_queries.query("source_parts")
-    if read is Read.PARTS and m.status.part_dialect is PartDialect.INDEXED:
-        return standard_queries.query("indexed_parts")
-    if read is Read.PARTS and m.status.part_dialect is PartDialect.DEVICE_INFO:
-        return parts.device_info()
+    if read is Read.PARTS and (part_query := m.status.part_status.query):
+        return part_query()
     if read is Read.COLOUR_MODE:
         return queries.colour_mode()
     if read is Read.SEGMENTS:

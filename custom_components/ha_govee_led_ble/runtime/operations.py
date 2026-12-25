@@ -10,7 +10,6 @@ from ..models.vocab import (
     EffectKind,
     Evidence,
     LayeredReply,
-    PartDialect,
     Read,
     Register,
 )
@@ -53,7 +52,7 @@ def expected_state(m: Resolved, intent: Intent, steps: list[Operation]) -> dict[
 
 def indexed_power(m: Resolved, intent: Intent, value: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
     """Additional switch state implied by a successful indexed command, using confirmed siblings only."""
-    if m.status.part_dialect is not PartDialect.INDEXED:
+    if not m.status.part_status.individual:
         return {}
     if isinstance(intent, intents.Power):
         return {("part", part.enable): intent.on for part in m.parts}
@@ -149,7 +148,7 @@ def confirmation_queries(m: Resolved, evidence: Evidence | None, values: Mapping
     """The reads that confirm a write, when a read does."""
     if evidence is None or evidence == ACK:
         return []
-    if (evidence == Read.PARTS and "source_parts" in m.status.bulk_connect) or (
+    if (evidence == Read.PARTS and not m.status.part_status.combined.keys().isdisjoint(m.status.bulk_connect)) or (
         evidence in {Read.SEGMENTS, Read.POWER_ON_BEHAVIOUR} and evidence in m.status.bulk_connect
     ):
         return [Query(Read.BULK_STATUS)]
@@ -209,12 +208,12 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
 
 def required_fields(m: Resolved, read: Read) -> frozenset[FieldKey]:
     """What a combined read must carry to count as answered."""
-    if m.status.part_dialect is PartDialect.INDEXED_PALETTE and read is Read.PARTS:
+    if m.status.part_status.combined_only and read is Read.PARTS:
         return frozenset(("part", part.enable) for part in m.parts)
     if m.status.bulk_connect or m.status.bulk_partial or not intents.combined_query(m, read):
         return frozenset()
     segments = {("colour", n) for n in range(1, m.segments + 1)} if Read.SEGMENTS in m.status.bulk else set()
     gradual = {Read.GRADUAL.value} if Read.GRADUAL in m.bulk_domains else set()
-    if m.status.part_dialect is PartDialect.INDEXED_PALETTE:
+    if m.status.part_status.combined_only:
         return frozenset({*segments, *(("part", part.enable) for part in m.parts)})
     return frozenset({"mode", *segments, *gradual})

@@ -11,7 +11,6 @@ from ...models.vocab import (
     Capability,
     EffectKind,
     Evidence,
-    PartDialect,
     Read,
     Register,
     Start,
@@ -304,7 +303,7 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return Read.PHYSICAL_IC_COUNT
     if isinstance(intent, WhiteSource | RippleSpeed):
         return Read.PARTS
-    if isinstance(intent, PartPower) and m.status.part_dialect is PartDialect.INDEXED:
+    if isinstance(intent, PartPower) and m.status.part_status.individual:
         return ACK
     if isinstance(intent, PartPower) and Read.PARTS in m.reads:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement

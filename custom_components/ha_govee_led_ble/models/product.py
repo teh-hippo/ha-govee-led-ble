@@ -34,7 +34,7 @@ from .own_protocol import OwnProtocol
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .sources import SourceCommands
-from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartDialect, Read, SectionColour, StandardStatus
+from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, SectionColour, StandardStatus
 from .versions import ReportedVersion, Version, parse
 from .video_routes import bind_video
 from .vocab import (
@@ -369,14 +369,12 @@ class Reports:
     flagged_colour = Observation("flagged_colour")
     gradual = Observation("gradual")
     hdmi_input = Observation("hdmi_input")
-    indexed_palette = Observation("indexed_palette")
     indexed_switches = Observation("indexed_switches")
     inline_edge_levels = Observation("inline_edge_levels")
     logo_mode = Observation("logo_mode")
     mode = Observation("mode")
     numeric_kelvin = Observation("numeric_kelvin")
     paired_colour = Observation("paired_colour")
-    part_switches = Observation("part_switches")
     bulk_parts = Observation("bulk_parts")
     plain_mode = Observation("plain_mode")
     palette_music = Observation("picker_music")
@@ -421,7 +419,6 @@ class Reports:
 
     signed_kelvin = Observation("signed_kelvin")
     single_music = Observation("single_music")
-    sources = Observation("sources")
     static_mode = Observation("static_mode")
     strip_mode = Observation("strip_mode")
     style_and_sensitivity = Observation("style_and_sensitivity")
@@ -653,6 +650,7 @@ type Declaration = (
     | Appearance
     | SourceCommands
     | OwnProtocol
+    | PartStatus
 )
 
 
@@ -1180,6 +1178,10 @@ class Resolved:
     def own(self) -> OwnProtocol:
         return self._one(OwnProtocol) or OwnProtocol()
 
+    @property
+    def declared_part_status(self) -> PartStatus:
+        return self._one(PartStatus) or PartStatus()
+
     def register_writer(self, register: Register) -> Callable[..., bytes] | None:
         """The lamp's own command for a setting."""
         if sounds := self.sounds:
@@ -1364,7 +1366,7 @@ class Resolved:
         settings = tuple(read for read in self.setting_reads if read in self.status.bulk and read is not Read.GRADUAL)
         segments = (Read.SEGMENTS,) if Read.SEGMENTS in self.status.bulk else ()
         gradual = (Read.GRADUAL,) if Read.GRADUAL in self.setting_reads and Read.GRADUAL in self.status.bulk else ()
-        if self.status.part_dialect is PartDialect.INDEXED_PALETTE:
+        if self.status.part_status.combined_only:
             return (*settings, *gradual, *segments)
         return (*settings, *segments, *gradual)
 

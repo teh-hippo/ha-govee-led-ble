@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from .effects import NATIVE
 from .music import MUSIC
+from .parts import PARTS
 from .sections import KELVIN
 
 identity = product_identity(protocols=("1/1", "1/2"))
@@ -35,4 +36,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start)
 
-    yield spec.reports(read.mode, read.indexed_palette, read.sections(4))
+    yield PARTS
+    yield spec.reports(read.mode, read.sections(4))

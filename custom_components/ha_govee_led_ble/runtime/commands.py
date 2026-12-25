@@ -21,7 +21,6 @@ from ..models.vocab import (
     Evidence,
     InlineVideoState,
     LowBlueLightSpec,
-    PartDialect,
     Read,
     Register,
     Reread,
@@ -296,7 +295,7 @@ class Commands:
         if replacing:
             self.state.withdraw(replacing)
         guarded: set[FieldKey] = {key for key in values if key in {"low_blue_light_enabled", "low_blue_light_level"}}
-        if m.commands.writers.part_mask or m.status.part_dialect is not None:
+        if m.commands.writers.part_mask or m.status.part_status.replies:
             guarded.update(key for key in values if isinstance(key, tuple) and key[0] == "part")
         return self.state.request(values, guarded=guarded or None, generation=token)
 
@@ -498,9 +497,7 @@ class Commands:
         ):
             intent = replace(intent, sensitivity_only=False)
             deferred = True
-        if deferred or (
-            new and isinstance(intent, intents.PutBack) and m.status.part_dialect is PartDialect.INDEXED_PALETTE
-        ):
+        if deferred or (new and isinstance(intent, intents.PutBack) and m.status.part_status.combined_only):
             steps = self._built(m, intent)
         elif new:
             steps = self._build_steps(m, [op.intent for op in steps])
@@ -511,7 +508,7 @@ class Commands:
         return self._build_steps(m, intents.steps(m, intent))
 
     def _check_source(self, m: Resolved, intent: Intent) -> None:
-        if not isinstance(intent, intents.PartPower) or m.status.part_dialect is not PartDialect.SOURCE:
+        if not isinstance(intent, intents.PartPower) or not m.status.part_status.keep_one_on:
             return
         # Pending requests overlay the target, so count the lamp's flags instead.
         flags = [self.state.field(("part", part.enable)).observed for part in m.parts]
@@ -519,7 +516,7 @@ class Commands:
             return
         if not intent.on and flags.count(True) == 1:
             raise ValueError("Cannot turn off the last light source")
-        if intent.on and flags.count(False) == 1 and not m.status.exchange_ends:
+        if intent.on and flags.count(False) == 1 and not m.status.part_status.exchange_ends:
             raise ValueError("Cannot turn on a third light source")
 
     def _build_steps(self, m: Resolved, every: Iterable[Intent]) -> list[operations.Operation]:
@@ -654,7 +651,7 @@ class Commands:
             return
         if self.identity.current.scene_groups_enabled:
             await self._read_scene_layout(poll=poll)
-        if self.identity.current.status.part_dialect is PartDialect.INDEXED_PALETTE:
+        if self.identity.current.status.part_status.combined_only:
             self.state.field(Read.GRADUAL.value).stale = True
         fresh: dict[FieldKey, object] = {}
         if self.identity.current.status.bulk_connect and not bulk_read:
@@ -684,7 +681,7 @@ class Commands:
                 (m.status.bulk_connect and read.value in m.status.bulk_connect)
                 or (
                     combined
-                    and (m.status.bulk_partial or m.status.part_dialect is PartDialect.INDEXED_PALETTE)
+                    and (m.status.bulk_partial or m.status.part_status.combined_only)
                     and read in m.bulk_domains
                 )
                 or (read is Read.GRADUAL and read in m.status.bulk and read.value in fresh)
@@ -991,9 +988,7 @@ class Commands:
         try:
             frames, expected = await self._prepare_step(m, intent, frames, values)
             op = op if tuple(frames) == op.frames else operations.Operation.from_frames(m, intent, frames)
-            indexed = m.status.part_dialect is PartDialect.INDEXED and isinstance(
-                intent, intents.PartPower | intents.Power
-            )
+            indexed = m.status.part_status.individual and isinstance(intent, intents.PartPower | intents.Power)
             events = await self._send_step(
                 m,
                 op,
@@ -1037,7 +1032,7 @@ class Commands:
         if acknowledged and not indexed:
             self._delivered(intent, values, expected)
         if (evidence := intents.evidence(m, intent)) == ACK or (
-            not acknowledged and evidence is Read.PARTS and m.status.part_dialect is PartDialect.DEVICE_INFO
+            not acknowledged and evidence is Read.PARTS and m.status.part_status.accept_unanswered
         ):
             if acknowledged:
                 self.state.confirm(generations)
