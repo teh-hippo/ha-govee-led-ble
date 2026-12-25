@@ -61,6 +61,7 @@ A model's own files are declarative, apart from an [extension file](architecture
 | `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
 | `models/<sku>/music.py`, `effects.py`, `video.py` | The choices it offers where they are not the standard set, passed directly to its declaration. |
 | `models/<sku>/drawing.py` and similar | An editor only it has: an `Editor` with its Studio defaults and the body it writes. |
+| `models/<sku>/<what it holds>.py` | [Commands, replies, scene uploads and effect formats](#what-only-one-lamp-does) only it has. |
 | `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |
@@ -115,6 +116,20 @@ Keep discovery conditions and [identity reads](model-contracts.md#status-and-con
 `spec` for what the product offers, `via` for how to perform it and `read` for observations.
 See [H6008](../custom_components/ha_govee_led_ble/models/h6008/__init__.py) for a complete example.
 Pair each editor with its apply operation.  Declaration order is not command order.
+
+## What only one lamp does
+
+Keep it in the lamp's folder and declare it.  Shared code runs it without knowing which lamp it came from.
+
+| The lamp has its own | Declare |
+|---|---|
+| Colour, music, setting or speaker command | `via.<operation>.using(writer)` |
+| Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |
+| Scene upload | A `SceneRoute` with `native_upload` |
+| Effect editor | `unit.menu.<editor>(editor=Editor(...))` |
+| Effect format, also used by its scenes | An `OwnBody` and its family's `read` |
+
+An editor also sends Studio its choices, ranges and labels.  Studio draws what it receives.
 
 ## Named fields, not byte strings
 

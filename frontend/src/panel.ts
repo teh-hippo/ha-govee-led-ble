@@ -972,7 +972,8 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     if (this.content.kind === "projection") {
       return html`${this.renderEditorHeading()}<section class="card">
-        ${renderProjection(this.content, this.editorDisabled, content => this.editor.customContentChanged(content))}
+        ${renderProjection(this.content, this.model.modelCatalogue?.projection ?? [], this.model.modelCatalogue?.projection_controls,
+          this.editorDisabled, content => this.editor.customContentChanged(content))}
       </section>`;
     }
     if (this.content.kind === "spatial") {

@@ -37,7 +37,6 @@ class PaintSpec:
     default_brightness: int = 100
 
 
-STANDARD_PAINT = PaintSpec()
 PHYSICAL_IC_PAINT = PaintSpec(addressing="lights", background=(255, 255, 255))
 
 

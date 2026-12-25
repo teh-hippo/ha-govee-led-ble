@@ -107,7 +107,6 @@ class ConnectRead:
 
 
 VERSION_READS = (ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE))  # first on every connection
-WIFI_VERSION_READS = (ConnectRead(Read.WIFI_FIRMWARE, optional=True), ConnectRead(Read.WIFI_HARDWARE, optional=True))
 connection_reads = (ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.COLOUR_MODE))
 SEGMENT_READS = (ConnectRead(Read.SEGMENTS),)
 STANDARD_READS = (*connection_reads, *SEGMENT_READS)

@@ -2,6 +2,7 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.h70b1.scenes import upload
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, Scene, frames
@@ -27,3 +28,8 @@ def test_curtain_scene_replaces_catalogue_marker_before_activation(protocol, key
     [(_, envelope)] = uploads(sent)
     assert envelope[2:].startswith(bytes.fromhex(prefix))
     assert sent[-1].startswith(bytes.fromhex(selector))
+
+
+def test_empty_curtain_scene_is_refused() -> None:
+    with pytest.raises(ValueError, match="empty curtain scene"):
+        upload(b"\x01")

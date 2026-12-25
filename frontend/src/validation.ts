@@ -1,5 +1,5 @@
 import integrationManifest from "../../custom_components/ha_govee_led_ble/manifest.json";
-import { decodeProjection } from "./projection-editor";
+import { decodeProjection, decodeProjectionControls } from "./projection-editor";
 import { decodeDrawing, decodeDrawingCatalogue } from "./drawing-model";
 import type {
   CatalogueTemplateDefaultDetail,
@@ -84,6 +84,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     }),
     ...(catalogue.projection === undefined ? {} : {
       projection: array(catalogue.projection, "projection").map(decodeProjection),
+      projection_controls: decodeProjectionControls(catalogue.projection_controls),
     }),
     ...decodeSpatialCatalogue(catalogue),
     ...(catalogue.dual_sections === undefined ? {} : {

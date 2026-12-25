@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..protocol.writers import (
     counted_palette_music,
@@ -56,17 +56,12 @@ def music_selector(model: Resolved) -> Callable[..., bytes]:
 def _rgbic(spec: Specification, options: Mapping[str, object]) -> Music:
     scaled = spec.start.name == "scaled_music"
     extras = {"sprawl": music.SPRAWL_MUSIC_MODE, "graffiti": music.GRAFFITI_MUSIC_MODE}
-    extra = options.get("extra", ())
-    if not isinstance(extra, tuple):
-        raise ValueError("Expected a tuple of extra music programmes")
-    sensitivity_only = options.get("sensitivity_only", ())
-    if not isinstance(sensitivity_only, tuple):
-        raise ValueError("Expected a tuple of sensitivity-only music programmes")
+    extra = cast(tuple[str, ...], options.get("extra", ()))
     return Music(
         modes=tuple(extras[name] for name in extra),
         recipe=Recipe.RGBIC,
         companion_sensitivity_only=bool(options.get("companion_sensitivity_only")),
-        sensitivity_only_modes=sensitivity_only,
+        sensitivity_only_modes=cast(tuple[str, ...], options.get("sensitivity_only", ())),
         rgbic=RgbicMusicOptions(
             scaled_piano=scaled,
             scaled_day_and_night=scaled,
@@ -97,9 +92,7 @@ def _programmes(spec: Specification) -> Music:
         case "floor_programmes":
             if not options.get("extended"):
                 return music.FLOOR_LAMP_MUSIC
-            speed = options.get("separation_speed", 99)
-            if not isinstance(speed, int):
-                raise ValueError("Expected an integer separation speed")
+            speed = cast(int, options.get("separation_speed", 99))
             return replace(
                 music.floor_lamp_music_with_presets(separation_speed=speed),
                 companion_sensitivity_only=bool(options.get("sensitivity_only")),

@@ -167,3 +167,8 @@ def test_matrix_scene_prefix_precedes_fragmentation(prefix: int, wire: bytes) ->
     tail = bytes(range(32))
     [(_, envelope)] = uploads(upload(bytes([prefix]) + tail))
     assert envelope[2:] == (wire + tail).ljust(len(envelope) - 2, b"\0")
+
+
+def test_scene_without_a_prefix_is_refused() -> None:
+    with pytest.raises(ValueError, match="no catalogue prefix"):
+        upload(b"")

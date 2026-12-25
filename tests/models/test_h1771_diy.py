@@ -91,3 +91,19 @@ def test_dual_section_requires_an_unambiguous_selection_and_background() -> None
         dual_section.DualBody(section, section, basic=True)
     with pytest.raises(ValueError, match="needs a background"):
         dual_section.DualBody(None, section).encode()
+
+
+@pytest.mark.parametrize(
+    ("template", "change", "message"),
+    [
+        ("1:0", {"extra": 1}, "invalid section fields"),
+        ("1:0", {"palette": [[1, 2, 3]]}, "cannot take a palette"),
+        ("1:1", {"background": [1, 2, 3]}, "invalid section background"),
+        ("1:1", {"palette": []}, "palette needs 1 to 8 colours"),
+    ],
+)
+def test_section_fields_must_fit_the_selected_effect(template, change, message) -> None:
+    content = catalogue_template(MODEL, f"template:h1771:{template}")
+    content["second"].update(change)
+    with pytest.raises(EffectError, match=message):
+        compile_content(MODEL, content, diy_code=5)
