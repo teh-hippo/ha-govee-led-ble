@@ -143,7 +143,7 @@ types:
       - id: selector
         type: u1
         valid:
-          any-of: [1, 3, 4, 6, 7]
+          any-of: [1, 2, 3, 4, 6, 7]
       - id: enabled
         type: u1
         valid:
@@ -293,6 +293,8 @@ types:
     instances:
       is_on:
         value: (flags & 0x40) != 0
+      projector_pairing:
+        value: (flags & 0x10) != 0
       pairing_prompt:
         value: (flags & 8) != 0
       quiet_start:

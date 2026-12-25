@@ -527,6 +527,7 @@ class Operations(SceneRoutes):
     power = staticmethod(standard_commands.power)
     power_return = Operation("power_return")
     power_return_state = Operation("power_return_state")
+    projector_pairing = Operation("projector_pairing")
     projector_power = staticmethod(projector.power)
     quiet_start = Operation("quiet_start")
     refresh_installation = Operation("refresh_installation")

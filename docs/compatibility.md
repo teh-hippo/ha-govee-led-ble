@@ -272,7 +272,7 @@ H6020 now offers **Bluetooth speaker** and **Energy saving** switches.  Pairing,
 indicator light (firmware 1.00.25 or later), wake on touch (firmware 1.00.39 or later) and **Disconnect speaker**
 are available but hidden.
 Switching the speaker on also starts pairing.
-H6093 protocols 1/2 and 2/1 now offer a hidden **Disconnect speaker** button.
+H6093 now offers a hidden **Speaker pairing** switch.  Protocols 1/2 and 2/1 also offer a hidden **Disconnect speaker** button.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
