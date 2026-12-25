@@ -1,24 +1,15 @@
 """Projection power and explicit first-use appearance."""
 
-from dataclasses import dataclass
+from functools import partial
 
-from kaitaistruct import KaitaiStructError
-
-from ..converters import PERCENT_MAX, Rgb, brightness_percent
-from ..frame import child, parse, parse_exact, rgb_node, schema_root, serialize, serialize_frame
-from ..transport import fragment_byte_indexed
-from . import standard_commands
+from ...protocol.converters import PERCENT_MAX, brightness_percent
+from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
+from ...protocol.transport import fragment_byte_indexed
+from ...protocol.writers import standard_commands, standard_queries
+from ..appearance import Appearance, SourceEdit
 
 Wire = schema_root("projector")
 _MAX_COLOURS = 8
-
-
-@dataclass(frozen=True)
-class SourceEdit:
-    stars: bool
-    enabled: bool
-    brightness: int | None = None
-    colour: Rgb | None = None
 
 
 def observed(data: bytes) -> dict[str, object]:
@@ -36,9 +27,8 @@ def observed(data: bytes) -> dict[str, object]:
 
 def edit(data: bytes, request: SourceEdit) -> bytes:
     """Only the original protocol supplies a complete, freshly editable body."""
-    try:
-        body = parse(Wire.Appearance, data, False, root=Wire())
-    except (KaitaiStructError, EOFError) as error:
+    body, error = parse_partly(Wire.Appearance, data, False, root=Wire())
+    if error:
         raise ValueError("invalid projector appearance for editing") from error
     if not 1 <= body.coarse.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
         raise ValueError("invalid projector appearance for editing")
@@ -63,6 +53,10 @@ def edit(data: bytes, request: SourceEdit) -> bytes:
             body.coarse.num_colours = 1
             body.coarse.colours = [rgb_node(body.coarse, request.colour)]
     return serialize(body, length)
+
+
+def power_query() -> bytes:
+    return standard_queries.query("projection")
 
 
 def power(on: bool) -> bytes:
@@ -114,7 +108,7 @@ def appearance_query() -> bytes:
 _COLOUR_FLOW_PATTERN = 4  # colour flow, not steady: the single blue colour makes it look still
 
 
-def initialise(*, expanded: bool) -> list[bytes]:
+def initialise(*, expanded: bool = False) -> list[bytes]:
     root = Wire()
     appearance = child(Wire.Appearance, root, expanded)
     appearance.stars, appearance.star_brightness = 1, 50
@@ -166,3 +160,9 @@ def scene(param: bytes) -> list[bytes]:
         raise ValueError("missing projector scene body")
     parse_exact(Wire.Scene, param, root=Wire())
     return fragment_byte_indexed(Wire.UploadKind.scene, param[1:])
+
+
+initialise_split = partial(initialise, expanded=True)
+set_pairing, set_pairing_prompt, set_quiet_start = (partial(setting, selector) for selector in (2, 3, 4))
+enable_sound, set_dreamview_laser = (partial(setting, selector) for selector in (6, 7))
+APPEARANCE = Appearance(appearance_query, observed, edit, activate)

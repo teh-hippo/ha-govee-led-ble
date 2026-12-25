@@ -5,11 +5,12 @@ from dataclasses import replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.appearance import SourceEdit
+from custom_components.ha_govee_led_ble.models.h6093 import projector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
-from custom_components.ha_govee_led_ble.protocol.writers.projector import SourceEdit
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DisconnectSpeaker,
@@ -395,3 +396,38 @@ async def test_disconnect_speaker_button(hass, setup_entry, lamp) -> None:
     lamp.written.clear()
     await call(hass, "button.govee_h6093_disconnect_speaker", "press", domain="button")
     assert frame(0x33, 0x33) in lamp.written
+
+
+def test_projector_stars_require_brightness_not_colour() -> None:
+    appearance = bytes.fromhex("0000 0032 0032 0100640400 010000ff")
+    with pytest.raises(ValueError, match="no colour palette"):
+        projector.edit(appearance, SourceEdit(True, True, colour=(1, 2, 3)))
+    with pytest.raises(ValueError, match="explicit projector source brightness"):
+        projector.edit(appearance, SourceEdit(True, True))
+    bright = b"\x01\x65" + appearance[2:]
+    assert projector.observed(bright)["stars"] is True
+    with pytest.raises(ValueError, match="invalid projector appearance"):
+        projector.edit(bright, SourceEdit(False, False))
+    changed = projector.edit(appearance, SourceEdit(True, True, brightness=50))
+    assert changed == b"\x01\x32" + appearance[2:]
+
+
+@pytest.mark.parametrize(
+    ("palette", "rgb"),
+    [
+        (b"\x00", None),
+        (b"\x09" + bytes.fromhex("010203") * 9, None),
+        (bytes.fromhex("03 000000 040506 07"), (4, 5, 6)),
+        (bytes.fromhex("ff 010203"), None),
+    ],
+)
+def test_projector_observes_source_flags_independently_of_levels_and_palette(palette, rgb) -> None:
+    appearance = bytes.fromhex("0200 0032 0032 01ff00feff") + palette
+    observed = projector.observed(appearance)
+    assert observed["stars"] and observed["aurora"]
+    assert observed["star_brightness"] == observed["aurora_brightness"] == 0
+    assert observed["aurora_rgb"] == rgb
+    assert observed["projector_appearance"] == appearance
+    assert not projector.observed(b"\xff" + appearance[1:])["stars"]
+    with pytest.raises(ValueError, match="invalid projector appearance"):
+        projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit(True, False))

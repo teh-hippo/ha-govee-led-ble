@@ -32,7 +32,7 @@ async def async_setup_entry(
         async_add_entities([GoveeDisconnectSpeaker(coordinator)])
     if any(model.refresh_installation for model in variants):
         async_add_entities([GoveeRefreshInstallation(coordinator)])
-    if any(model.projector_split is not None for model in variants):
+    if any(model.action("initialise_projection") for model in variants):
         async_add_entities([GoveeInitialiseProjector(coordinator)])
 
 
@@ -46,7 +46,7 @@ class GoveeInitialiseProjector(GoveeEntity, ButtonEntity):
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.resolved.projector_split is not None
+        return super().available and self.coordinator.resolved.action("initialise_projection") is not None
 
     async def async_press(self) -> None:
         await self._submit(InitialiseProjector())

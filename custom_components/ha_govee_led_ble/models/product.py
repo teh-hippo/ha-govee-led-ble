@@ -5,11 +5,12 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from itertools import product
 from types import MappingProxyType
-from typing import Literal
+from typing import Any, Literal
 
 from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
-from ..protocol.writers import early_commands, projector, standard_commands
+from ..protocol.writers import early_commands, standard_commands
+from .appearance import Appearance
 from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
 from .design_routes import Choices, Editors, bind_designs
@@ -74,12 +75,12 @@ class Operation:
     name: str
     arguments: tuple[object, ...] = ()
     options: Mapping[str, object] = field(default_factory=dict)
-    writer: Callable[..., bytes] | None = None  # the lamp's own command, where no shared writer fits
+    writer: Callable[..., Any] | None = None  # the lamp's own command, where no shared writer fits
 
     def __call__(self, *args: object, **options: object) -> Operation:
         return replace(self, arguments=args, options=MappingProxyType(options))
 
-    def using(self, writer: Callable[..., bytes]) -> Operation:
+    def using(self, writer: Callable[..., Any]) -> Operation:
         return replace(self, writer=writer)
 
     def together(self, *groups: object) -> Operation:
@@ -151,6 +152,7 @@ class Controls:
     white: White | None = None
     confirm_rgb: ColourRead | None = None
     confirm_white: ColourRead | None = None
+    power_query: Callable[[], bytes] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -300,6 +302,9 @@ class Video:
 @dataclass(frozen=True, slots=True)
 class Sounds:
     volume: tuple[int, int]
+    play: Callable[[int, int], bytes]
+    set_volume: Callable[[int], bytes]
+    enable: Callable[[int], bytes]
 
 
 @dataclass(frozen=True, slots=True)
@@ -388,7 +393,6 @@ class Reports:
 
     power = Observation("power")
     prefix_status = Observation("prefix_status")
-    projection = Observation("projection")
     scene = Observation("scene")
 
     @staticmethod
@@ -473,7 +477,6 @@ class Operations(SceneRoutes):
     current_limit = Operation("current_limit")
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
-    disconnect_projector_speaker = Operation("disconnect_projector_speaker")
     disconnect_speaker = Operation("disconnect_speaker")
     dreamview_laser = Operation("dreamview_laser")
     early_colour = Operation("early_colour")
@@ -483,7 +486,6 @@ class Operations(SceneRoutes):
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     edit_fresh_video = Operation("edit_fresh_video")
-    edit_projection = Operation("edit_projection")
     enclosure_light = EnclosureLight
     fill_sections = Operation("fill_sections")
     fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
@@ -530,7 +532,6 @@ class Operations(SceneRoutes):
     power_return = Operation("power_return")
     power_return_state = Operation("power_return_state")
     projector_pairing = Operation("projector_pairing")
-    projector_power = staticmethod(projector.power)
     quiet_start = Operation("quiet_start")
     refresh_installation = Operation("refresh_installation")
     relative_level = Operation("relative_level")
@@ -651,6 +652,7 @@ type Declaration = (
     | Sounds
     | Sync
     | DevicePresets
+    | Appearance
 )
 
 
@@ -1101,6 +1103,9 @@ class Resolved:
     def actions(self) -> tuple[Operation, ...]:
         return tuple(item for item in self.declarations if isinstance(item, Operation))
 
+    def action(self, name: str) -> Operation | None:
+        return next((item for item in self.actions if item.name == name), None)
+
     @property
     def controls(self) -> frozenset[Control]:
         controls = set[Control]()
@@ -1151,10 +1156,7 @@ class Resolved:
 
     @property
     def disconnect_speaker(self) -> bool:
-        return any(
-            action in self.actions
-            for action in (Operations.disconnect_speaker, Operations.disconnect_projector_speaker)
-        )
+        return self.action("disconnect_speaker") is not None
 
     def switch_numbers(self, register: Register, on: bool) -> tuple[int, ...]:
         """The lamp's switch number, then any other it turns on with it."""
@@ -1167,15 +1169,18 @@ class Resolved:
         return Operations.refresh_installation in self.actions
 
     @property
-    def projector_split(self) -> bool | None:
-        for action in self.actions:
-            if action.name == "initialise_projection":
-                return bool(action.options["split"])
-        return None
+    def appearance(self) -> Appearance | None:
+        return self._one(Appearance)
 
-    @property
-    def edits_projection(self) -> bool:
-        return Operations.edit_projection in self.actions and Reports.projection in self.reports
+    def register_writer(self, register: Register) -> Callable[..., bytes] | None:
+        """The lamp's own command for a setting."""
+        if sounds := self.sounds:
+            own = {Register.LOCAL_VOLUME: sounds.set_volume, Register.LOCAL_SOUND_ENABLED: sounds.enable}
+            if register is Register.LOCAL_SOUND:
+                return lambda track: sounds.play(track, 1)
+            if register in own:
+                return own[register]
+        return next((route.writer for route in self.setting_operations if route.name == register.value), None)
 
     @property
     def registers(self) -> frozenset[Register]:

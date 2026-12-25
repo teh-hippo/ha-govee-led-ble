@@ -1,9 +1,8 @@
 """Build light controls, device settings and status queries."""
 
 from collections.abc import Callable, Iterable, Mapping
-from functools import partial
 
-from ...models.product import Operations, Part, Resolved
+from ...models.product import Part, Resolved
 from ...models.vocab import (
     DEVICE_SWITCHES,
     DISPLAY_SETTING_READS,
@@ -25,7 +24,6 @@ from ...protocol.writers import (
     dreamview,
     dreamview_module,
     parts,
-    projector,
     source_parts,
     standard_commands,
     standard_queries,
@@ -135,9 +133,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case PartPower(key, on, mask):
             return [_part_power(m, key, on, mask)]
         case InitialiseProjector():
-            if m.projector_split is None:
+            if (action := m.action("initialise_projection")) is None or action.writer is None:
                 raise ValueError("projector appearance requires a known protocol")
-            return projector.initialise(expanded=m.projector_split)
+            frames: list[bytes] = action.writer()
+            return frames
         case RefreshInstallation():
             if not m.refresh_installation:
                 raise ValueError(f"{m.sku} with this identity does not support installation refresh")
@@ -151,10 +150,9 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
                 raise ValueError(f"{m.sku} with this identity does not support HDR calibration")
             return [video_settings.calibrate("hdr_calibration")]
         case DisconnectSpeaker():
-            if not m.disconnect_speaker:
+            if (action := m.action("disconnect_speaker")) is None:
                 raise ValueError(f"{m.sku} with this identity cannot disconnect a speaker")
-            projecting = Operations.disconnect_projector_speaker in m.actions
-            return [(projector if projecting else standard_commands).disconnect_speaker()]
+            return [(action.writer or standard_commands.disconnect_speaker)()]
         case SwapParts():
             return [_swap_parts(m)]
         case Query(Read.COLOUR_MODE, standalone=True) if m.product.connection.power_refresh != "full":
@@ -247,8 +245,8 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
     queries = m.status.queries
     if read is Read.POWER:
         return queries.power()
-    if read is Read.PROJECTOR_APPEARANCE:
-        return projector.appearance_query()
+    if read is Read.PROJECTOR_APPEARANCE and m.appearance:
+        return m.appearance.query()
     if read is Read.PARTS and m.status.part_dialect is PartDialect.SOURCE:
         return standard_queries.query("source_parts")
     if read is Read.PARTS and m.status.part_dialect is PartDialect.INDEXED:
@@ -290,14 +288,16 @@ def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
     if register is Register.GRADUAL:
         return [m.commands.writers.gradual(value)]
     if register is Register.LOCAL_SOUND_PLAYBACK:
-        return [intent.playback()]
+        if intent.track is None or m.sounds is None:
+            raise ValueError("playback requires the current track")
+        return [m.sounds.play(intent.track, value)]
     if register is Register.POWER_ON_BEHAVIOUR and m.commands.boolean_power_on:
         return [power_setting.boolean_setting(value)]
     if register in DEVICE_SWITCHES:
         return [standard_commands.device_switch(number, value) for number in m.switch_numbers(register, bool(value))]
-    result = [_REGISTER_WRITERS[register](value)]
-    if register is Register.LOCAL_SOUND_ENABLED and value:
-        result.append(projector.playback(first_sound(m)))
+    result = [(m.register_writer(register) or _REGISTER_WRITERS[register])(value)]
+    if register is Register.LOCAL_SOUND_ENABLED and value and m.sounds:
+        result.append(m.sounds.play(first_sound(m), 1))
     return result
 
 
@@ -308,13 +308,6 @@ def first_sound(m: Resolved) -> int:
 
 
 _REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
-    Register.PROJECTOR_PAIRING: partial(projector.setting, 2),
-    Register.PAIRING_PROMPT: partial(projector.setting, 3),
-    Register.QUIET_START: partial(projector.setting, 4),
-    Register.LOCAL_SOUND_ENABLED: partial(projector.setting, 6),
-    Register.DREAMVIEW_LASER: partial(projector.setting, 7),
-    Register.LOCAL_VOLUME: projector.volume,
-    Register.LOCAL_SOUND: projector.playback,
     Register.CONFIGURED_STRINGS: standard_commands.configured_strings,
     Register.CURRENT_LIMIT: standard_commands.current_limit,
     Register.CURTAIN_DIRECTION: standard_commands.curtain_direction,

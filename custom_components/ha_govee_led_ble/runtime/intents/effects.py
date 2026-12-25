@@ -14,7 +14,6 @@ from ...protocol.transport import Transfer, fragment_byte_indexed, fragment_word
 from ...protocol.writers import (
     effect_bodies,
     native_bodies,
-    projector,
     section_palette,
     source_parts,
     standard_commands,
@@ -174,8 +173,8 @@ def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes |
                 param = native_bodies.chromatic_speed(param, value)
             else:
                 param = native_bodies.layer_speeds(param, speeds)
-        elif scene.projector_speeds and speed is not None:
-            param = projector.speeds(param, scene.projector_speeds[speed])
+        elif scene.projector_speeds and speed is not None and m.scenes.native_speeds:
+            param = m.scenes.native_speeds(param, scene.projector_speeds[speed])
         if m.scenes.native_upload is not None:
             upload = m.scenes.native_upload(param)
         else:

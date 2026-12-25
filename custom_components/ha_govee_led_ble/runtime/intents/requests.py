@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields
 from typing import Any, Literal
 
+from ...models.appearance import SourceEdit
 from ...models.geometry import SceneGroupLayout
 from ...models.product import Resolved
 from ...models.vocab import (
@@ -22,7 +23,6 @@ from ...protocol.frame import guard
 from ...protocol.writers import (
     effect_bodies,
     native_bodies,
-    projector,
     section_palette,
     video_settings,
 )
@@ -323,11 +323,6 @@ class SetRegister:
     value: int
     track: int | None = None
 
-    def playback(self) -> bytes:
-        if self.track is None:
-            raise ValueError("playback requires the current track")
-        return projector.playback(self.track, self.value)
-
 
 @dataclass(frozen=True)
 class SetLightCount:
@@ -451,7 +446,7 @@ type Intent = (
     | DisconnectSpeaker
     | RefreshInstallation
     | InitialiseProjector
-    | projector.SourceEdit
+    | SourceEdit
     | WhiteBalance
     | EdgeBrightness
     | BlankScreen
