@@ -286,6 +286,11 @@ def lamp_part(m: Resolved, key: str) -> Part:
     return found
 
 
+def lit(m: Resolved) -> dict[str | tuple[str, int], object]:
+    """What the lamp reports while the whole of it shows light."""
+    return {"power": True, **{("part", part.enable): True for part in m.parts}}
+
+
 def kelvin_segments(m: Resolved, segments: tuple[int, ...]) -> tuple[int, ...]:
     return _grouped_segments(m, segments, m.commands.kelvin_groups)
 

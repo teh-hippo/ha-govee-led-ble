@@ -136,6 +136,10 @@ _DAY_AND_NIGHT_28_20 = [
 REFERENCE_FRAMES = {
     # The detail controller requests the current mode with selector 1.
     ("H6199", "query.colour_mode"): ["aa050100000000000000000000000000000000ae"],
+    # The main button is the lamp's own power; the projection has its own switch.
+    ("H6093", "power.on"): ["3301010000000000000000000000000000000033"],
+    ("H6093", "power.off"): ["3301000000000000000000000000000000000032"],
+    ("H6093", "query.power"): ["aa010000000000000000000000000000000000ab"],
     # Enabling sound starts the first offered track; disabling only changes the setting.
     ("H6093", "boolean.local_sound_enabled.on"): [
         "3330060100000000000000000000000000000004",

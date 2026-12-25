@@ -4,19 +4,20 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from . import projector
+from ..status import Clock, Connection
+from . import projector, status
 from .projection import PROJECTION
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"))
+connection = Connection(part_poll=Clock.EVERY_POLL)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     known = unit.listed
     live = known and unit.protocol == "1/1"
 
-    yield spec.light(
-        power=projector.power, power_query=projector.power_query, brightness=via.percent, rgb=via.whole_colour
-    )
+    yield spec.light(power=via.power, brightness=via.percent, rgb=via.whole_colour)
+    yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(
         via.device_switch("projector_pairing").using(projector.set_pairing),
         via.device_switch("pairing_prompt").using(projector.set_pairing_prompt),
@@ -41,4 +42,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.projection(editor=PROJECTION), via.upload_then_start("a3", require=read.prefix_status))
 
+    yield status.PARTS
+    yield status.REPORTS
     yield spec.reports(read.mode, read.colour_if_present)

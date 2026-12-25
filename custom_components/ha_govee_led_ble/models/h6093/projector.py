@@ -1,12 +1,13 @@
-"""Projection power and explicit first-use appearance."""
+"""Projection settings and explicit first-use appearance."""
 
 from functools import partial
 
 from ...protocol.converters import PERCENT_MAX, brightness_percent
 from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
 from ...protocol.transport import fragment_byte_indexed
-from ...protocol.writers import standard_commands, standard_queries
+from ...protocol.writers import parts, standard_commands
 from ..appearance import Appearance, SourceEdit
+from .status import PROJECTION
 
 Wire = schema_root("h6093")
 _MAX_COLOURS = 8
@@ -53,14 +54,6 @@ def edit(data: bytes, request: SourceEdit) -> bytes:
             body.coarse.num_colours = 1
             body.coarse.colours = [rgb_node(body.coarse, request.colour)]
     return serialize(body, length)
-
-
-def power_query() -> bytes:
-    return standard_queries.query("projection")
-
-
-def power(on: bool) -> bytes:
-    return setting(1, int(on))
 
 
 def setting(selector: int, enabled: int) -> bytes:
@@ -126,7 +119,12 @@ def initialise(*, expanded: bool = False) -> list[bytes]:
         palette.num_colours = 1
         palette.colours = [rgb_node(palette, (0, 0, 255))]
         setattr(appearance, name, palette)
-    return [power(True), standard_commands.brightness(100), *activate(serialize(appearance, 22 if expanded else 15))]
+    return [
+        standard_commands.power(True),
+        parts.enable(PROJECTION, True),
+        standard_commands.brightness(100),
+        *activate(serialize(appearance, 22 if expanded else 15)),
+    ]
 
 
 def activate(body: bytes) -> list[bytes]:

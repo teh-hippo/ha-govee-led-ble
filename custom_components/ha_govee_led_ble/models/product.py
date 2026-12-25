@@ -152,7 +152,6 @@ class Controls:
     white: White | None = None
     confirm_rgb: ColourRead | None = None
     confirm_white: ColourRead | None = None
-    power_query: Callable[[], bytes] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -1169,7 +1168,7 @@ class Resolved:
 
     def control_spec(self, control: Control) -> ControlSpec:
         if control is Control.LOCAL_VOLUME and (sounds := self.sounds):
-            return NumberSpec(Read.POWER, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=sounds.volume)
+            return NumberSpec(Read.PARTS, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=sounds.volume)
         if control is Control.LOGO:
             for report in self.reports:
                 if report.name == "logo_mode":
@@ -1250,7 +1249,7 @@ class Resolved:
             read
             for control in Control
             if control in self.controls
-            and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.POWER)
+            and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.PARTS)
             and not any(register.read is read for register in self.write_only_registers)
         )
         video = (

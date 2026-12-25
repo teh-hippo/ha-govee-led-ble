@@ -171,7 +171,7 @@ Section reads and writes use the installed count up to 5, 15 and 10 sections res
 On H1A42 (1/1 and 1/2), use editor variants 20–32 instead of selector 501 as a template ID.
 Fire and Forest apply catalogue speed defaults.  Leave codes 42 and 43 out on catalogue refresh (issue #769).
 
-H6093 replays projection power, packed settings, brightness, RGB and catalogue selectors.
+H6093 replays main power, the projection switch, packed settings, brightness, RGB and catalogue selectors.
 Only protocol 2/1 grants DreamView laser participation.  Track selection starts local playback;
 pause and resume read the current selection independently of speaker volume and sound enable.
 The historical Kelvin commands and layered authoring templates remain recorded but are not exposed.
@@ -276,6 +276,8 @@ are available but hidden.
 Switching the speaker on also starts pairing.
 H6020 now offers its built-in music effects, with colours and settings in Studio.  Firmware 1.00.25 replaces Rhythm
 with Beat A and Beat B, and adds a background to Dandelion.
+The main H6093 light now switches the whole lamp, speaker included.  A new **Projection** light switches only the projection,
+and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
 H6093 now offers a hidden **Speaker pairing** switch.  Protocols 1/2 and 2/1 also offer a hidden **Disconnect speaker** button.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.

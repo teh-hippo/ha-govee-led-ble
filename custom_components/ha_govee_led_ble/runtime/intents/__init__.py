@@ -10,6 +10,7 @@ from .controls import combined_query as combined_query
 from .controls import first_sound as first_sound
 from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
+from .controls import lit as lit
 from .controls import low_blue_light_frame as low_blue_light_frame
 from .effects import _authored, _native, _scene, _source_effect, _uploaded
 from .music import _music_frames
