@@ -255,7 +255,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             reply = _installed_lights(geometry, data.count, (domain, 0))
-            if reply and model.product.connection.output_section_defaults:
+            if reply and model.product.connection.unreported_sections:
                 return replace(
                     reply, output_counts=(data.first_count, data.second_count), read_sections=data.read_sections
                 )

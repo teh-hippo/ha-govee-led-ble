@@ -82,14 +82,14 @@ async def test_output_sections_size_only_the_current_read(hass, lamp, quick_read
         lamp.written.clear()
         lamp.versions[Domain.physical_ic_count] = bytes((0, 14))
         await device.refresh()
-        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1]
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1, 2, 3]
         assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
     finally:
         await device.release()
 
 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
-async def test_calibration_uses_retained_outputs_not_connection_sections(hass, lamp, quick_reads) -> None:
+async def test_every_section_stays_controllable_after_calibration(hass, lamp, quick_reads) -> None:
     device = Device(hass, ADDRESS, MODELS["H612A"])
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
 
@@ -103,8 +103,9 @@ async def test_calibration_uses_retained_outputs_not_connection_sections(hass, l
         assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1, 2]
         lamp.written.clear()
         assert await device.submit(SetLightCount(14))
-        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1]
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1, 2, 3]
         assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
+        assert await device.submit(SegmentColour((((7,), (1, 2, 3)),)))
     finally:
         await device.release()
 
