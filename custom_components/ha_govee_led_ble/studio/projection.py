@@ -13,7 +13,6 @@ from ..models.vocab import (
     HDMI_BLANK_DELAYS,
     HDMI_INPUTS,
     HDR_POSITIONS,
-    NATIVE_BODIES,
     Capability,
     ChromaticFamily,
     EffectKind,
@@ -22,6 +21,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
 )
 from ..protocol.writers import single_palette_diy as single
+from ..protocol.writers.native_bodies import OwnBody
 from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
@@ -79,20 +79,16 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         and family.body is EffectKind.ACCUMULATION
         and family.body in model.effects
     ]
-    dual_sections = []
     for preset in model.native_presets:
-        if not isinstance(preset.body, NATIVE_BODIES.DualBody) or EffectKind.DUAL_SECTION not in model.effects:
-            continue
-        section = preset.body.first or preset.body.second
-        assert section is not None
-        dual_sections.append(
-            {
-                "id": native_template_id(model, preset),
-                "label": preset.name,
-                "speed_min": section.speed_min(first=preset.body.first is not None),
-                "content": native_content(preset.body, preset.family),
-            }
-        )
+        if isinstance(preset.body, OwnBody) and EffectKind(preset.body.kind) in model.effects:
+            authored.setdefault(f"{preset.body.kind}s", []).append(
+                {
+                    "id": native_template_id(model, preset),
+                    "label": preset.name,
+                    **preset.body.studio(),
+                    "content": native_content(preset.body, preset.family),
+                }
+            )
     return {
         "custom_kinds": custom_kinds,
         "painted": _painted(model),
@@ -103,7 +99,6 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         **({"bulb_colours": True} if model.commands.bulb_colours else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),
         **authored,
-        **({"dual_sections": dual_sections} if dual_sections else {}),
         **({"sized_palette": sized_palette} if sized_palette is not None else {}),
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
         "music": _music(model),

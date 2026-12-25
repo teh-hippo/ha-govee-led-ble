@@ -5,6 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h1771 import sections as dual_section
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
@@ -80,3 +81,13 @@ async def test_studio_apply_obeys_upload_status_before_diy_selector(hass, setup_
     with pytest.raises(RejectedError):
         await entry.runtime_data.device.submit(compile_content(MODEL, content, diy_code=5).intent)
     assert not any(packet.startswith(bytes.fromhex("33050a")) for packet in lamp.written)
+
+
+def test_dual_section_requires_an_unambiguous_selection_and_background() -> None:
+    section = dual_section.Section(8, palette=((1, 2, 3), (4, 5, 6)))
+    with pytest.raises(ValueError, match="at least one"):
+        dual_section.DualBody(None, None)
+    with pytest.raises(ValueError, match="derives its first"):
+        dual_section.DualBody(section, section, basic=True)
+    with pytest.raises(ValueError, match="needs a background"):
+        dual_section.DualBody(None, section).encode()

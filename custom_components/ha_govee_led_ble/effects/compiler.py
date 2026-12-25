@@ -32,7 +32,7 @@ from ..models.vocab import (
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
-from ..protocol.writers import dual_section, effect_bodies
+from ..protocol.writers import effect_bodies, native_bodies
 from ..protocol.writers.effect_bodies import BulbPalette, BulbSettings, ChromaticSettings, QuantitySelection
 from ..protocol.writers.section_palette import Section
 from ..runtime import intents
@@ -822,9 +822,9 @@ def _native(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -
             index = integer(content, "speed_index", 0, found.speed_options - 1)
             speeds = found.native_speeds[index]
         if (
-            isinstance(body, dual_section.DualBody)
+            isinstance(body, native_bodies.OwnBody)
             and model.scenes.by_selector(found)
-            and found.param == dual_section.catalogue_body(body)
+            and found.param == model.native_families[family].to_catalogue(body.encode())
         ):
             return intents.Scene(key)
     return intents.NativeEffect(body, code, family, scene, speeds)

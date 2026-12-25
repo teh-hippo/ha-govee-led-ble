@@ -222,7 +222,7 @@ export interface DualSectionContent {
   first: ColourSection | null;
   second: ColourSection | null;
 }
-export interface DualSectionPreset { id: string; label: string; speed_min: number; content: DualSectionContent }
+export interface DualSectionPreset { id: string; label: string; speed_min: number; kelvin: [number, number]; content: DualSectionContent }
 export type FadeContent = { speed: number; palette: RGB[]; target: string } & ({ kind: "source_fade" } | { kind: "section_fade" });
 
 export interface GroupedContent {

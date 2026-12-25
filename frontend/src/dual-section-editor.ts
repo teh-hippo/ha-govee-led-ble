@@ -41,7 +41,7 @@ export function renderDualSections(content: DualSectionContent, presets: DualSec
       ${layer ? html`
         ${slider("speed", "Speed", selected?.speed_min ?? 1, 100)}
         ${layer.kelvin ? html`
-          ${slider("kelvin", "Colour temperature (K)", 1000, 10000)}
+          ${slider("kelvin", "Colour temperature (K)", ...(selected?.kelvin ?? presets[0].kelvin))}
           ${slider("parameter", "Brightness", 1, 100)}
         ` : html`
           <govee-palette-editor .palette=${layer.palette} .minColours=${1} .maxColours=${8} .disabled=${disabled}

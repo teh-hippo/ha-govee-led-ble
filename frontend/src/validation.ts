@@ -90,7 +90,9 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
       dual_sections: array(catalogue.dual_sections, "dual sections").map(value => {
         const item = record(value, "section preset");
         return { id: string(item.id, "template ID"), label: string(item.label, "template label"),
-          speed_min: number(item.speed_min, "minimum speed"), content: decodeDualSection(record(item.content, "section template")) };
+          speed_min: number(item.speed_min, "minimum speed"),
+          kelvin: [number(array(item.kelvin, "kelvin")[0], "minimum kelvin"), number(array(item.kelvin, "kelvin")[1], "maximum kelvin")] as [number, number],
+          content: decodeDualSection(record(item.content, "section template")) };
       }),
     }),
     ...(catalogue.sized_palette === undefined ? {} : {

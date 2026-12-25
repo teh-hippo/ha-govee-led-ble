@@ -7,13 +7,14 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from .effects import NATIVE
 from .music import MUSIC
+from .sections import KELVIN
 
 identity = product_identity(protocols=("1/1", "1/2"))
 connection = Connection(bulk_partial=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    white = via.kelvin(1000, 10000, palette_aliases=True)
+    white = via.kelvin(*KELVIN, palette_aliases=True)
 
     yield spec.light(
         power=via.power,

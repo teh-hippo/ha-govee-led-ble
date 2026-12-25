@@ -3,14 +3,13 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
-from ..protocol.writers.effect_bodies import curtain_scene, matrix_scene
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 RGB_LOCAL_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 15})
 RGBIC_LOCAL_SCENES = RGB_LOCAL_SCENES | {10, 16, 21, 22}
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
-operations_with_layered_format_zero = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_ORIGINAL}
-operations_with_all_layered_formats = operations_with_layered_format_zero | {SceneOperation.LAYERED_VERSIONED}
+ORIGINAL_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_ORIGINAL}
+ALL_LAYERED_OPERATIONS = ORIGINAL_LAYERED_OPERATIONS | {SceneOperation.LAYERED_VERSIONED}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -71,10 +70,6 @@ class SceneRoutes:
     select_or_upload = SceneRoute(scene_formats=frozenset({0, 1}))
     select_or_upload_palette = SceneRoute(operations=RGB_SCENE_OPERATIONS)
     select_or_compose = SceneRoute(operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}))
-    curtain_scene = SceneRoute(operations=RGB_SCENE_OPERATIONS | {SceneOperation.NATIVE}, native_upload=curtain_scene)
-    matrix_scene = SceneRoute(
-        operations=operations_with_all_layered_formats | {SceneOperation.NATIVE}, native_upload=matrix_scene
-    )
 
     @staticmethod
     def own_scene(
@@ -92,9 +87,7 @@ class SceneRoutes:
 
     @staticmethod
     def layered_scenes(*, versioned: bool) -> SceneRoute:
-        return SceneRoute(
-            operations=operations_with_all_layered_formats if versioned else operations_with_layered_format_zero
-        )
+        return SceneRoute(operations=ALL_LAYERED_OPERATIONS if versioned else ORIGINAL_LAYERED_OPERATIONS)
 
 
 def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = ()) -> Scenes:

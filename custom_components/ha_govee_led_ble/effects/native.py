@@ -9,7 +9,7 @@ from ..models.product import Resolved
 from ..models.vocab import EffectKind, NativeFamily
 from ..protocol.writers import native_bodies as bodies
 from ..protocol.writers import single_palette_diy as single
-from .content import ACCUMULATION_KIND, DUAL_SECTION_KIND, NATIVE_DIY_KIND, NATIVE_PAINT_KIND, SIZED_PALETTE_KIND
+from .content import ACCUMULATION_KIND, NATIVE_DIY_KIND, NATIVE_PAINT_KIND, SIZED_PALETTE_KIND
 
 _BYTE = 0xFF
 _WORD = 0xFFFF
@@ -28,21 +28,8 @@ def decode(model: Resolved, content: Mapping[str, Any], *, scene: bool = False) 
     if family is None or not (scene or family.body in model.effects):
         raise EffectError("native effect family is not supported by this identity")
     kind = family.body
-    if kind is EffectKind.DUAL_SECTION:
-        basic = content.get("basic")
-        if (
-            content.get("kind") != DUAL_SECTION_KIND
-            or set(content) - ({"template"} if scene else set()) != {"kind", "family", "basic", "first", "second"}
-            or not isinstance(basic, bool)
-            or (basic and content["first"] is not None)
-            or (content["first"] is None and content["second"] is None)
-        ):
-            raise EffectError("invalid native section selection")
-        return bodies.DualBody(
-            _section(model, content["first"], first=True),
-            _section(model, content["second"], first=False),
-            basic,
-        )
+    if family.read is not None:
+        return family.read(model, {key: value for key, value in content.items() if not scene or key != "template"})
     if kind is EffectKind.SIZED_PALETTE:
         if scene:
             raise EffectError("sized palette authoring does not replace a catalogue scene")
@@ -87,48 +74,6 @@ def decode(model: Resolved, content: Mapping[str, Any], *, scene: bool = False) 
     )
 
 
-def _section(model: Resolved, value: object, *, first: bool) -> bodies.Section | None:
-    if value is None:
-        return None
-    layer = _mapping(value)
-    if set(layer) != {"effect", "speed", "palette", "parameter", "flag", "kelvin", "background"}:
-        raise EffectError("invalid section fields")
-    effect = integer(layer, "effect", 1, _BYTE)
-    parameter = integer(layer, "parameter", 0, _BYTE)
-    flag = integer(layer, "flag", 0, _BYTE)
-    for preset in model.native_presets:
-        if not isinstance(preset.body, bodies.DualBody):
-            continue
-        option = preset.body.first if first else preset.body.second
-        if option is None or option.effect != effect or flag != option.flag:
-            continue
-        if option.kelvin:
-            if layer["palette"] != [] or layer["background"] is not None:
-                raise EffectError("a temperature section cannot take a palette")
-            return bodies.Section(
-                effect,
-                integer(layer, "speed", 0, _PERCENT),
-                parameter=integer(layer, "parameter", 1, _PERCENT),
-                kelvin=integer(layer, "kelvin", model.commands.kelvin.low, model.commands.kelvin.high),
-            )
-        if parameter != option.parameter:
-            continue
-        integer(layer, "kelvin", 0, 0)
-        if (option.background is None) != (layer["background"] is None):
-            raise EffectError("invalid section background")
-        background = None if option.background is None else rgb(layer["background"], "background")
-        colours = _sequence(layer["palette"], "palette", _PALETTE_MIN, _PALETTE_MAX)
-        return bodies.Section(
-            effect,
-            integer(layer, "speed", option.speed_min(first=first), _PERCENT),
-            tuple(rgb(c, "palette") for c in colours),
-            parameter,
-            flag,
-            background=background,
-        )
-    raise EffectError("unsupported effect or variation for this section")
-
-
 def _sized_palette(family: NativeFamily, content: Mapping[str, Any]) -> bodies.SizedPaletteBody:
     required = {"kind", "family", "variant", "speed", "palette"}
     if content.get("kind") != SIZED_PALETTE_KIND or not required <= content.keys() <= required | {"direction"}:
@@ -163,14 +108,8 @@ def content(
     *,
     preset_id: int | None = None,
 ) -> dict[str, Any]:
-    if isinstance(body, bodies.DualBody):
-        return {
-            "kind": DUAL_SECTION_KIND,
-            "family": family,
-            "basic": body.basic,
-            "first": _section_content(body.first),
-            "second": _section_content(body.second),
-        }
+    if isinstance(body, bodies.OwnBody):
+        return {"kind": body.kind, "family": family, **body.content()}
     if isinstance(body, bodies.SizedPaletteBody):
         return {
             "kind": SIZED_PALETTE_KIND,
@@ -213,16 +152,6 @@ def content(
         "preset_id": preset_id,
         "template": dict(template) if template is not None else None,
         "speed_index": speed,
-    }
-
-
-def _section_content(section: bodies.Section | None) -> dict[str, Any] | None:
-    if section is None:
-        return None
-    return {
-        **asdict(section),
-        "palette": [list(c) for c in section.palette],
-        "background": list(section.background) if section.background is not None else None,
     }
 
 

@@ -1,8 +1,9 @@
 """Upload routes and native effect families."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from typing import Any
 
 from ..protocol.transport import Transfer
 from ..protocol.writers import native_bodies
@@ -19,6 +20,7 @@ class NativePreset:
     name: str
     family: int
     body: native_bodies.Body
+    template: str | None = None  # Studio's name for it, where the preset's number is not enough
 
 
 class EffectKind(StrEnum):
@@ -96,6 +98,7 @@ class NativeFamily:
     transfer: Transfer
     subtype: int  # the upload subtype the body travels under
     variants: tuple[SizedPaletteVariant, ...] = ()
+    read: Callable[[Any, Mapping[str, Any]], native_bodies.OwnBody] | None = None  # saved content to its own body
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
 
     def from_catalogue(self, body: bytes) -> bytes:
@@ -120,8 +123,8 @@ class NativeFamily:
 
 def native_body_kind(body: native_bodies.Body) -> EffectKind:
     match body:
-        case native_bodies.DualBody():
-            return EffectKind.DUAL_SECTION
+        case native_bodies.OwnBody():
+            return EffectKind(body.kind)
         case native_bodies.SizedPaletteBody():
             return EffectKind.SIZED_PALETTE
         case native_bodies.AccumulationBody():

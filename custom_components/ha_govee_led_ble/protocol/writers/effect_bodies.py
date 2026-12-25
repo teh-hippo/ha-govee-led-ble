@@ -86,24 +86,6 @@ def read_selection(data: bytes) -> LayerSelection:
     raise ValueError("unknown layer selection")
 
 
-def curtain_scene(param: bytes) -> list[bytes]:
-    """Replace the catalogue marker with the single-panel upload subtype."""
-    if not param[1:]:
-        raise ValueError("empty curtain scene")
-    marker = EffectBodies.CurtainMarker(param[0])
-    subtype = Subtype.curtain_picture if marker is EffectBodies.CurtainMarker.picture else Subtype.curtain_animation
-    return fragment_byte_indexed(subtype, param[1:])
-
-
-def matrix_scene(param: bytes) -> list[bytes]:
-    """Translate the catalogue discriminator before splitting the upload into frames."""
-    if not param:
-        raise ValueError("matrix scene has no catalogue prefix")
-    if param[0] in (MatrixMarker.catalogue_motion, MatrixMarker.catalogue_layers):
-        return fragment_byte_indexed(Subtype.native_layers, bytes((MatrixMarker.upload,)) + param[1:])
-    return fragment_byte_indexed(Subtype.palette_diy, param[1:])
-
-
 @dataclass(frozen=True)
 class SpeedPage:
     """Catalogue speed options for one layer; each tuple holds one value per speed index."""

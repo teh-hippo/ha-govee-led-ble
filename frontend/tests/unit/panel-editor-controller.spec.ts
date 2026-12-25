@@ -280,7 +280,7 @@ test("two-section templates keep independent palettes and save a disabled sectio
   const content = { kind: "dual_section", family: 957, basic: false, first: layer, second: null };
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null,
-    dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed_min: 1, content }],
+    dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed_min: 1, kelvin: [1000, 10000], content }],
   });
   const model = new PanelModel(() => undefined);
   model.devices = [target];

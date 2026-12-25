@@ -178,7 +178,7 @@ def test_sized_palette_authoring_rejects_unadvertised_content(invalid) -> None:
 
 def test_saved_palette_cannot_use_scene_or_spatial_routes_after_a_model_change() -> None:
     intent = compiler.compile_content(SIZED_PALETTE, SIZED).intent
-    assert isinstance(intent, NativeEffect)
+    assert isinstance(intent, NativeEffect) and isinstance(intent.body, native_bodies.SizedPaletteBody)
     for change, error in (
         ({"family": 255}, "no native family"),
         ({"scene": True}, "does not support scene"),
