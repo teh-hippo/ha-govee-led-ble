@@ -24,6 +24,7 @@ from .requests import BlackBorder as BlackBorder
 from .requests import BlankScreen as BlankScreen
 from .requests import Brightness as Brightness
 from .requests import BulbColours as BulbColours
+from .requests import CalibrateHdr as CalibrateHdr
 from .requests import CalibrateWhiteBalance as CalibrateWhiteBalance
 from .requests import Colour as Colour
 from .requests import ColourTemp as ColourTemp

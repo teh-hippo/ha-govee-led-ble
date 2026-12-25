@@ -183,6 +183,11 @@ class CalibrateWhiteBalance:
 
 
 @dataclass(frozen=True)
+class CalibrateHdr:
+    """Have the lamp choose its own HDR saturation and colour calibration."""
+
+
+@dataclass(frozen=True)
 class WhiteBalance:
     position: int  # from 1
 
@@ -437,6 +442,7 @@ type Intent = (
     | MusicIntent
     | VideoIntent
     | CalibrateWhiteBalance
+    | CalibrateHdr
     | RefreshInstallation
     | InitialiseProjector
     | projector.SourceEdit

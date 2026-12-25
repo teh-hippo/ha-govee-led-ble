@@ -40,6 +40,7 @@ from .requests import (
     DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
     BulbColours,
+    CalibrateHdr,
     CalibrateWhiteBalance,
     Colour,
     ColourTemp,
@@ -142,7 +143,11 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case CalibrateWhiteBalance():
             if not m.calibrate_white_balance:
                 raise ValueError(f"{m.sku} with this identity does not support white balance calibration")
-            return [video_settings.calibrate_white_balance()]
+            return [video_settings.calibrate("calibrate_white_balance")]
+        case CalibrateHdr():
+            if not m.calibrate_hdr:
+                raise ValueError(f"{m.sku} with this identity does not support HDR calibration")
+            return [video_settings.calibrate("hdr_calibration")]
         case SwapParts():
             return [_swap_parts(m)]
         case Query(Read.COLOUR_MODE, standalone=True) if m.product.connection.power_refresh != "full":

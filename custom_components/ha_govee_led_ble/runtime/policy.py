@@ -14,7 +14,13 @@ def build_under_lock(model: Resolved, intent: Intent) -> bool:
         return True
     if model.video and model.video.hdmi and isinstance(intent, intents.HdmiSetting | intents.VideoIntent):
         return True
-    if isinstance(intent, intents.CalibrateWhiteBalance | intents.RefreshInstallation | intents.InitialiseProjector):
+    if isinstance(
+        intent,
+        intents.CalibrateWhiteBalance
+        | intents.CalibrateHdr
+        | intents.RefreshInstallation
+        | intents.InitialiseProjector,
+    ):
         return True
     if not isinstance(model.geometry.sections, SectionLayout):
         return False

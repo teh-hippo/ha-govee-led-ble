@@ -36,9 +36,10 @@ def _display_setting(setting: Any, payload_type: Any, size: int) -> tuple[Any, A
     return root, body.payload
 
 
-def calibrate_white_balance() -> bytes:
+def calibrate(setting: str) -> bytes:
+    """Start the calibration that a setting names; it carries no value."""
     root, body = _frame(Video.CommandOp.display_setting, Video.DisplaySetting)
-    body.setting = Video.DisplaySettingId.calibrate_white_balance
+    body.setting = Video.DisplaySettingId[setting]
     body.len, body.payload = 0, b""
     body.unknown_tail = bytes(_BODY_SIZE - _DISPLAY_SETTING_HEAD)
     return serialize_frame(root)

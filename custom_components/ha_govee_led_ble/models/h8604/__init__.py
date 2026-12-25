@@ -34,6 +34,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         calibration=via.hdr_calibration if hdr else via.colour_calibration,
         saturation=via.independent_saturation if hdr else None,
     )
+    if hdr:
+        yield spec.actions(via.calibrate_hdr)
     yield spec.sync(via.module, max_members=10, same_brightness=True)
     yield spec.design(
         unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start

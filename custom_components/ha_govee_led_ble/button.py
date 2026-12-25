@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .runtime.intents import CalibrateWhiteBalance, InitialiseProjector, RefreshInstallation
+from .runtime.intents import CalibrateHdr, CalibrateWhiteBalance, InitialiseProjector, RefreshInstallation
 
 PARALLEL_UPDATES = 0
 
@@ -20,6 +20,8 @@ async def async_setup_entry(
     variants = coordinator.model.variants
     if any(model.calibrate_white_balance for model in variants):
         async_add_entities([GoveeWhiteBalanceCalibration(coordinator)])
+    if any(model.calibrate_hdr for model in variants):
+        async_add_entities([GoveeHdrCalibration(coordinator)])
     if any(model.refresh_installation for model in variants):
         async_add_entities([GoveeRefreshInstallation(coordinator)])
     if any(model.projector_split is not None for model in variants):
@@ -72,3 +74,19 @@ class GoveeWhiteBalanceCalibration(GoveeEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self._submit(CalibrateWhiteBalance())
+
+
+class GoveeHdrCalibration(GoveeEntity, ButtonEntity):
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_translation_key = "calibrate_hdr"
+
+    def __init__(self, coordinator: GoveeCoordinator) -> None:
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{self.addr}_calibrate_hdr"
+
+    @property
+    def available(self) -> bool:
+        return super().available and self.coordinator.resolved.calibrate_hdr
+
+    async def async_press(self) -> None:
+        await self._submit(CalibrateHdr())

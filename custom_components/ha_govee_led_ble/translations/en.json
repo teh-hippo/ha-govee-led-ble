@@ -539,6 +539,9 @@
       },
       "calibrate_white_balance": {
         "name": "Calibrate white balance"
+      },
+      "calibrate_hdr": {
+        "name": "Calibrate HDR colours"
       }
     },
     "sensor": {

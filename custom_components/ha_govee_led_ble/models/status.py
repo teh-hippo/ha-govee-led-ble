@@ -51,6 +51,7 @@ class Read(StrEnum):
     VIDEO_SENSITIVITY = "video_sensitivity"
     COLOUR_CALIBRATION = "colour_calibration"
     VIDEO_SATURATION = "video_saturation"
+    HDR_CALIBRATION = "hdr_calibration"  # what the last HDR calibration chose
     DREAMVIEW = "dreamview"
     DREAMVIEW_SATURATION = "dreamview_saturation"
     DREAMVIEW_SAMPLE = "dreamview_sample"

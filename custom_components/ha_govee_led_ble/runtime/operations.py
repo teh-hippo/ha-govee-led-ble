@@ -182,6 +182,7 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
             projector.SourceEdit()
             | intents.SwapParts()
             | intents.CalibrateWhiteBalance()
+            | intents.CalibrateHdr()
             | intents.RefreshInstallation()
             | intents.InitialiseProjector()
         ):

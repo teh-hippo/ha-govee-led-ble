@@ -96,6 +96,9 @@
       },
       "calibrate_white_balance": {
         "default": "mdi:white-balance-auto"
+      },
+      "calibrate_hdr": {
+        "default": "mdi:hdr"
       }
     },
     "sensor": {

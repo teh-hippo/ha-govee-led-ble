@@ -95,6 +95,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     DREAMVIEW_MODULE,
     DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
+    CalibrateHdr,
     Colour,
     ColourTemp,
     MusicIntent,
@@ -1695,6 +1696,8 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             ops.add(frames(m, SetLightCount(1))[0][1])
         if Control.LOGO in m.controls:
             ops.add(frames(m, SetLogo())[0][1])
+        if m.calibrate_hdr:
+            ops.add(frames(m, CalibrateHdr())[0][1])
         if m.refresh_installation:
             ops.add(frames(m, RefreshInstallation())[0][1])
         if m.scene_groups_enabled:

@@ -455,6 +455,7 @@ class Operations(SceneRoutes):
     bulb_colour = Operation("bulb_colour")
     bulb_music = Operation("bulb_music")
     calibrate_and_wait = Operation("calibrate_and_wait")
+    calibrate_hdr = Operation("calibrate_hdr")
     camera = Operation("camera")
     camera_position = Operation("camera_position")
     capture = Operation("capture")
@@ -1153,6 +1154,10 @@ class Resolved:
         return Operations.calibrate_and_wait(Reports.completion) in self.actions
 
     @property
+    def calibrate_hdr(self) -> bool:
+        return Operations.calibrate_hdr in self.actions
+
+    @property
     def refresh_installation(self) -> bool:
         return Operations.refresh_installation in self.actions
 
@@ -1329,6 +1334,8 @@ class Resolved:
         bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
         if self.device_presets:
             bulk.add(Read.LAMP_PRESETS)
+        if self.calibrate_hdr:
+            bulk.add(Read.HDR_CALIBRATION)
         groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
         identity = frozenset(step.read for step in self.identity.reads)
         return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
