@@ -31,6 +31,7 @@ from .lamp_presets import DevicePresets
 from .light_routes import bind_commands
 from .music_routes import bind_music
 from .own_protocol import OwnProtocol
+from .preset_list import preset_list
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .sources import SourceCommands
@@ -616,7 +617,7 @@ class Specification:
     """Features declared independently of execution order."""
 
     design = Design
-    device_presets = DevicePresets
+    device_presets = staticmethod(preset_list)
     light = Controls
     music = Music
     scenes = staticmethod(bind_scenes)

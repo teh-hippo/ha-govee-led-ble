@@ -21,11 +21,10 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
-from custom_components.ha_govee_led_ble.models import catalogue, registry
+from custom_components.ha_govee_led_ble.models import catalogue, preset_list, registry
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.h61f5 import presets as lamp_presets
 from custom_components.ha_govee_led_ble.models.h6093.projector import appearance_query
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (
@@ -1742,7 +1741,7 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
 
 def _query(read: Read) -> bytes:
     if read is Read.LAMP_PRESETS:
-        return lamp_presets.inventory()
+        return preset_list.inventory()
     if read is Read.PROJECTOR_APPEARANCE:
         return appearance_query()
     if read is Read.HDMI_BOX_LIGHT:

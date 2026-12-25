@@ -22,6 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual, via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.device_presets(limit=6)
     yield spec.music(unit.menu.rgbic, via.scaled_music, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)

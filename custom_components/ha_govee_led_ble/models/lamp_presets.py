@@ -27,7 +27,7 @@ class LampPreset:
 class DevicePresets:
     limit: int
     inventory: Callable[[], bytes]
-    decode: Callable[[bytes], tuple[LampPreset, ...]]
+    decode: Callable[[str, bytes], tuple[LampPreset, ...]]  # from the lamp's own schema
     add: Callable[[PresetValue], tuple[LampPreset, list[bytes]]]
     reorder: Callable[[tuple[LampPreset, ...]], list[bytes]]
     delete: Callable[[LampPreset, int], list[bytes]]
