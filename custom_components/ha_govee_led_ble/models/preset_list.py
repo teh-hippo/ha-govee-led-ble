@@ -5,15 +5,15 @@ from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.frame import child, parse, rgb_node, schema_root, serialize, serialize_frame
-from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, QUERY_PREFIX, fragment_byte_indexed
-from ..protocol.writers.effect_bodies import Subtype, layered_payload
-from .catalogue import Scene, SceneType
-from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours
+from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, QUERY_PREFIX, Upload
+from ..protocol.writers.effect_bodies import Subtype
+from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours, StoredScene
 
 _WIRE = schema_root("lamp_presets")
-_COLOUR_BYTES = 4
+COLOUR, SCENE, _SEGMENTS = 0, 1, 2
+COLOUR_BYTES = 4
 _SCENE_BYTES = 2
-_SEGMENTS = 2
+_NOTHING_STORED = 0xFF
 _PAGE_SIZE = 3
 _COUNT, _PAGE = 0, 1
 
@@ -81,7 +81,16 @@ def _decode_pages(_schema: str, replies: tuple[Any, ...]) -> tuple[LampPreset, .
     return _presets([record for page in pages for record in page.records][: count.count])
 
 
-def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: Scene | None = None) -> list[bytes]:
+def store(edit: Any, scene: StoredScene) -> int:
+    """Attach what the lamp plays with the scene, and return its size."""
+    kept = edit.stored = child(_WIRE.StoredScene, edit)
+    kept.subtype = scene.upload.subtype if scene.upload else _NOTHING_STORED
+    kept.data = scene.upload.body if scene.upload else b""
+    kept.len_data = len(kept.data)
+    return 3 + kept.len_data if scene.upload else 1
+
+
+def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: StoredScene | None = None) -> list[bytes]:
     edit = _WIRE.PresetEdit()
     edit.operation = _WIRE.PresetOperation.add if adding else _WIRE.PresetOperation.reorder
     edit.entries = []
@@ -92,7 +101,7 @@ def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: Scene | Non
     for record in records:
         entry = child(_WIRE.PresetEntry, edit)
         entry.kind = record.kind
-        entry.value = record.payload[:_SCENE_BYTES] if record.kind == 1 else record.payload
+        entry.value = record.payload[:_SCENE_BYTES] if record.kind == SCENE else record.payload
         if record.kind == _SEGMENTS:
             entry.len_segments = len(entry.value)
             size += 1
@@ -101,17 +110,8 @@ def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: Scene | Non
     if scene is not None:
         details = edit.scene = child(_WIRE.PresetSceneAdd, edit)
         details.music_code = 0
-        size += 3
-        if scene.scene_type is SceneType.PLAIN:
-            details.subtype = 0xFF
-        elif scene.scene_type is SceneType.LAYERED:
-            details.subtype = Subtype.layered_effect
-            details.data = layered_payload(scene.param, scene.speed_pages, scene.speed_default)
-            details.len_data = len(details.data)
-            size += 2 + details.len_data
-        else:
-            raise ValueError("Unsupported lamp preset scene format")
-    return fragment_byte_indexed(Subtype.lamp_presets, serialize(edit, size))
+        size += 2 + store(details, scene)
+    return Upload(Subtype.lamp_presets, serialize(edit, size)).frames
 
 
 def _segments(colours: tuple[Rgb, ...]) -> LampPreset:
@@ -133,58 +133,63 @@ def _segments(colours: tuple[Rgb, ...]) -> LampPreset:
     return LampPreset(describe(_SEGMENTS, value), _SEGMENTS, payload)
 
 
-def add(colour: PresetValue) -> tuple[LampPreset, list[bytes]]:
-    if isinstance(colour, Scene):
-        scene = _WIRE.PresetScene()
-        scene.scene_code, scene.music_code = colour.code, 0
-        preset = LampPreset({"type": "scene", "scene_code": colour.code, "music_code": 0}, 1, serialize(scene, 4))
-        return preset, _upload((preset,), adding=True, scene=colour)
-    if isinstance(colour, SegmentColours):
-        preset = _segments(colour.colours)
-        return preset, _upload((preset,), adding=True)
+def scene_preset(scene: StoredScene) -> LampPreset:
+    value = _WIRE.PresetScene()
+    value.scene_code, value.music_code = scene.code, 0
+    return LampPreset(describe(SCENE, value), SCENE, serialize(value, 4))
+
+
+def colour_preset(colour: Rgb | int) -> LampPreset:
     value = _WIRE.PresetColour()
     if isinstance(colour, int):
         value.white, value.kelvin, value.reserved = 1, colour, 0
-        description: dict[str, object] = {"type": "white", "color_temp_kelvin": colour}
     else:
         value.white, value.rgb = 0, rgb_node(value, colour)
-        description = {"type": "colour", "rgb_color": list(colour)}
-    preset = LampPreset(description, 0, serialize(value, _COLOUR_BYTES))
-    return preset, _upload((preset,), adding=True)
+    return LampPreset(describe(COLOUR, value), COLOUR, serialize(value, COLOUR_BYTES))
 
 
-def reorder(records: tuple[LampPreset, ...]) -> list[bytes]:
-    return _upload(records, adding=False)
+def _add(current: tuple[LampPreset, ...], value: PresetValue) -> tuple[tuple[LampPreset, ...], list[bytes]]:
+    scene = value if isinstance(value, StoredScene) else None
+    if isinstance(value, StoredScene):
+        preset = scene_preset(value)
+    else:
+        preset = _segments(value.colours) if isinstance(value, SegmentColours) else colour_preset(value)
+    return (*current, preset), _upload((preset,), adding=True, scene=scene)
 
 
-def delete(record: LampPreset, position: int) -> list[bytes]:
+def _reorder(_current: tuple[LampPreset, ...], ordered: tuple[LampPreset, ...]) -> list[bytes]:
+    return _upload(ordered, adding=False)
+
+
+def _delete(current: tuple[LampPreset, ...], position: int) -> list[bytes]:
+    record = current[position]
     root = _WIRE()
     root.header = COMMAND_PREFIX
     root.body = child(_WIRE.Deletion, root)
     body = root.body.body = child(_WIRE.DeletePreset, root.body)
     body.kind = record.kind
-    if record.kind == 0:
+    if record.kind == COLOUR:
         body.white = record.payload[0]
         body.identifier = record.payload[1:3] if body.white else record.payload[1:]
-    elif record.kind == 1:
+    elif record.kind == SCENE:
         body.identifier = record.payload[:_SCENE_BYTES]
     else:
         body.identifier = bytes([position])
-    body.padding = bytes(BODY_SIZE - 1 - int(record.kind == 0) - len(body.identifier))
+    body.padding = bytes(BODY_SIZE - 1 - int(record.kind == COLOUR) - len(body.identifier))
     return [serialize_frame(root)]
 
 
-def _add_whole(value: PresetValue) -> tuple[LampPreset, list[bytes]]:
+def _add_whole(current: tuple[LampPreset, ...], value: PresetValue) -> tuple[tuple[LampPreset, ...], list[bytes]]:
     if isinstance(value, SegmentColours):
         raise ValueError("The lamp keeps no section colours")
-    return add(value)
+    return _add(current, value)
 
 
 def preset_list(*, limit: int) -> DevicePresets:
     """Read in one combined reply; it can also hold section colours."""
-    return DevicePresets(limit, _whole_list, _decode, add, reorder, delete)
+    return DevicePresets(limit, _whole_list, _decode, _add, _reorder, _delete, combined=True)
 
 
 def paged_presets(*, limit: int) -> DevicePresets:
     """Read as a count and then pages of colours and scenes."""
-    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, reorder, delete)
+    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, _reorder, _delete)

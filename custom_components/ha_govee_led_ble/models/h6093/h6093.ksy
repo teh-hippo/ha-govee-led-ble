@@ -22,8 +22,15 @@ enums:
     2: breathe
     3: blink
     4: stream
+  preset_operation:
+    0x24: count
+    0x26: scenes
+    0x28: delete
+    0x29: reorder
   command_op:
     0x01: power
+    0x28: delete_preset
+    0x29: reorder_presets
     0x30: projection
     0x31: playback
     0x32: volume
@@ -31,6 +38,7 @@ enums:
     0x04: brightness
     0x05: multi
   upload_kind:
+    0x0b: presets
     0x0c: appearance
     0x58: scene
   report_kind:
@@ -44,6 +52,8 @@ enums:
     0x0d: whole_static
   domain:
     0x01: power
+    0x24: preset_count
+    0x26: preset_scenes
     0x34: parts
     0x04: brightness
     0x05: colour_mode
@@ -163,6 +173,8 @@ types:
             'command_op::brightness': brightness_cmd
             'command_op::multi': multi
             'command_op::disconnect_speaker': zero_body
+            'command_op::delete_preset': delete_preset
+            'command_op::reorder_presets': reorder_presets
   power_cmd:
     seq:
       - id: is_on
@@ -212,6 +224,8 @@ types:
             - domain::colour_mode
             - domain::firmware
             - domain::hardware
+            - domain::preset_count
+            - domain::preset_scenes
       - id: body
         size: 17
         type:
@@ -222,6 +236,8 @@ types:
             'domain::brightness': zero_body
             'domain::colour_mode': colour_mode_query_body
             'domain::firmware': zero_body
+            'domain::preset_count': zero_body
+            'domain::preset_scenes': preset_page_query
             'domain::hardware': hardware_query_body
   status_reply:
     seq:
@@ -236,6 +252,8 @@ types:
             - domain::colour_mode
             - domain::firmware
             - domain::hardware
+            - domain::preset_count
+            - domain::preset_scenes
       - id: body
         size: 17
         type:
@@ -246,6 +264,8 @@ types:
             'domain::brightness': brightness_reply
             'domain::colour_mode': colour_mode
             'domain::firmware': version_reply
+            'domain::preset_count': preset_count_reply
+            'domain::preset_scenes': preset_scenes_reply
             'domain::hardware': device_info_reply
   colour_mode:
     seq:
@@ -284,6 +304,80 @@ types:
           in-enum: true
       - id: body
         size-eos: true
+        type:
+          switch-on: subtype
+          cases:
+            'upload_kind::presets': preset_edit
+  preset_page_query:
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+      - id: padding
+        size-eos: true
+  preset_count_reply:
+    seq:
+      - id: num_scenes
+        type: u1
+      - id: padding
+        size-eos: true
+  preset_scenes_reply:
+    seq:
+      - id: group
+        type: u1
+      - id: scenes
+        size: 3
+        type: preset_scene
+        repeat: expr
+        repeat-expr: 5
+      - id: padding
+        size-eos: true
+  preset_scene:
+    seq:
+      - id: scene_code
+        type: u2le
+      - id: music_code
+        type: u1
+  delete_preset:
+    seq:
+      - id: scene_code
+        type: u2le
+      - id: padding
+        size-eos: true
+  reorder_presets:
+    seq:
+      - id: num_scene_codes
+        type: u1
+      - id: scene_codes
+        type: u2le
+        repeat: expr
+        repeat-expr: num_scene_codes
+      - id: padding
+        size-eos: true
+  preset_edit:
+    seq:
+      - id: kind
+        type: u1
+        valid:
+          any-of: [1]
+      - id: scene
+        type: preset_scene_add
+        if: kind == 1
+  preset_scene_add:
+    seq:
+      - id: scene
+        type: preset_scene
+      - id: subtype
+        type: u1
+        valid:
+          any-of: [5, 0xff]
+      - id: len_data
+        type: u2le
+        if: subtype != 0xff
+      - id: data
+        size: len_data
+        if: subtype != 0xff
   setting:
     seq:
       - id: selector

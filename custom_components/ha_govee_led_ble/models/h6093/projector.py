@@ -4,7 +4,7 @@ from functools import partial
 
 from ...protocol.converters import PERCENT_MAX, brightness_percent
 from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
-from ...protocol.transport import fragment_byte_indexed
+from ...protocol.transport import Upload, fragment_byte_indexed
 from ...protocol.writers import parts, standard_commands
 from ..appearance import Appearance, SourceEdit
 from .status import PROJECTION
@@ -153,11 +153,11 @@ def speeds(param: bytes, settings: tuple[tuple[int, ...], ...]) -> bytes:
     return serialize(body, len(param))
 
 
-def scene(param: bytes) -> list[bytes]:
+def scene(param: bytes) -> Upload:
     if not param.startswith(Wire.Scene.marker) or not param[1:]:
         raise ValueError("missing projector scene body")
     parse_exact(Wire.Scene, param, root=Wire())
-    return fragment_byte_indexed(Wire.UploadKind.scene, param[1:])
+    return Upload(Wire.UploadKind.scene, param[1:])
 
 
 initialise_split = partial(initialise, expanded=True)

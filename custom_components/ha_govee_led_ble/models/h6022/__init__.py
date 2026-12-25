@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
+from .presets import PRESETS
 from .scenes import SCENES
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
@@ -26,4 +27,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
+    yield PRESETS
     yield spec.reports(read.mode, read.colour_if_present)

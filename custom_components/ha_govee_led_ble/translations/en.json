@@ -166,8 +166,8 @@
       "name": "Edit lamp presets",
       "description": "Choose one operation. Positions start at 1 in the lamp's current preset list.",
       "fields": {
-        "rgb_color": {"name": "Add colour", "description": "Append an RGB colour to the lamp's presets."},
-        "color_temp_kelvin": {"name": "Add white", "description": "Append a white temperature in kelvin."},
+        "rgb_color": {"name": "Add colour", "description": "Add an RGB colour after the lamp's other colours or presets."},
+        "color_temp_kelvin": {"name": "Add white", "description": "Add a white temperature in kelvin."},
         "segment_colors": {"name": "Add segment colours", "description": "List one RGB triplet per installed segment, in order."},
         "scene": {"name": "Add scene", "description": "Enter a catalogue scene name to add it without music."},
         "order": {"name": "New order", "description": "List each current position once, for example [2, 1, 3]."},

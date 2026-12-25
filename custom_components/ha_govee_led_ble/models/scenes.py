@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
+from ..protocol.transport import Upload
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 RGB_LOCAL_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 15})
@@ -17,7 +18,7 @@ class SceneRoute:
     scene_formats: frozenset[int] = frozenset({0})  # scene formats the lamp accepts for type-2 catalogue scenes
     uploads: bool = True  # it takes scene uploads, which every other scene needs
     operations: frozenset[SceneOperation] | None = None
-    native_upload: Callable[[bytes], list[bytes]] | None = None
+    native_upload: Callable[[bytes], Upload] | None = None
     native_speeds: Callable[[bytes, tuple[tuple[int, ...], ...]], bytes] | None = None
     confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
 
@@ -73,7 +74,7 @@ class SceneRoutes:
 
     @staticmethod
     def own_scene(
-        upload: Callable[[bytes], list[bytes]],
+        upload: Callable[[bytes], Upload],
         *,
         speeds: Callable[[bytes, tuple[tuple[int, ...], ...]], bytes],
         confirm_start: bool = False,

@@ -7,7 +7,7 @@ from typing import Any, Literal
 from .. import load_generated_class
 from ..converters import Rgb, segment_mask_lsb
 from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_node, serialize
-from ..transport import fragment_byte_indexed, fragment_early
+from ..transport import Upload, fragment_byte_indexed, fragment_early
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 GroupedEffect = load_generated_class("grouped_effect", "GroupedEffect")
@@ -143,7 +143,7 @@ def _fit(layer: Any, ic: int) -> None:
         movement.interval = min(movement.interval, max(0, area_ic - _SPARE_ICS))
 
 
-def _ripple_scene(param: bytes, pages: Sequence[SpeedPage], index: int | None) -> list[bytes]:
+def _ripple_scene(param: bytes, pages: Sequence[SpeedPage], index: int | None) -> Upload:
     source = parse_exact(EffectBodies.RippleCatalogue, param)
     upload = EffectBodies.RippleUpload()
     upload.len_side, upload.len_top = len(source.side._raw_body), source.len_top
@@ -159,23 +159,16 @@ def _ripple_scene(param: bytes, pages: Sequence[SpeedPage], index: int | None) -
                     ripple.movement_speed = page.ripple_move[index]
                 if index < len(page.ripple_colour):
                     ripple.colour_speed = page.ripple_colour[index]
-    return fragment_byte_indexed(Subtype.ripple_scene, serialize(upload, 4 + upload.len_side + upload.len_top))
+    return Upload(Subtype.ripple_scene, serialize(upload, 4 + upload.len_side + upload.len_top))
 
 
 def is_ripple_scene(param: bytes) -> bool:
     return param.startswith(EffectBodies.RippleCatalogue.marker)
 
 
-def layered_payload(param: bytes, pages: Sequence[SpeedPage], speed_index: int | None) -> bytes:
-    root = parse(EffectBodies.LayeredEffect, param)
-    if speed_index is not None:
-        _apply_speed([record.body for record in root.records], pages, speed_index)
-    return serialize(root, len(param))
-
-
 def layered_scene(
     param: bytes, pages: Sequence[SpeedPage], speed_index: int | None, *, compose: bool = False
-) -> list[bytes]:
+) -> Upload:
     """Compose carries its upload subtype as the catalogue body's first byte."""
     if compose and is_ripple_scene(param):
         return _ripple_scene(param, pages, speed_index)
@@ -183,15 +176,15 @@ def layered_scene(
         container = parse(EffectBodies.ComposeScene, param)
         root, size, subtype = container.body, len(container._raw_body), Subtype.compose_scene
     else:
-        return fragment_byte_indexed(Subtype.layered_effect, layered_payload(param, pages, speed_index))
+        root, size, subtype = parse(EffectBodies.LayeredEffect, param), len(param), Subtype.layered_effect
     if speed_index is not None:
         _apply_speed([record.body for record in root.records], pages, speed_index)
-    return fragment_byte_indexed(subtype, serialize(root, size))
+    return Upload(subtype, serialize(root, size))
 
 
-def graffiti_scene(param: bytes) -> list[bytes]:
+def graffiti_scene(param: bytes) -> Upload:
     root = parse(EffectBodies.GraffitiScene, param)
-    return fragment_byte_indexed(Subtype.graffiti_scene, serialize(root.body, len(root._raw_body)))
+    return Upload(Subtype.graffiti_scene, serialize(root.body, len(root._raw_body)))
 
 
 @dataclass(frozen=True)
@@ -404,9 +397,9 @@ def _fill_palette(
     return size
 
 
-def palette_scene(param: bytes) -> list[bytes]:
+def palette_scene(param: bytes) -> Upload:
     """Upload a type-1 catalogue scene."""
-    return fragment_byte_indexed(Subtype.palette_scene, serialize(parse(EffectBodies.PaletteScene, param), len(param)))
+    return Upload(Subtype.palette_scene, serialize(parse(EffectBodies.PaletteScene, param), len(param)))
 
 
 def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> list[bytes]:

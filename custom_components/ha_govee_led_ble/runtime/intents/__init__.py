@@ -13,6 +13,7 @@ from .controls import lamp_part as lamp_part
 from .controls import lit as lit
 from .controls import low_blue_light_frame as low_blue_light_frame
 from .effects import _authored, _native, _scene, _source_effect, _uploaded
+from .effects import preset_scene as preset_scene
 from .music import _music_frames
 from .requests import DISPLAY_SETTING as DISPLAY_SETTING
 from .requests import DREAMVIEW_INTENTS as DREAMVIEW_INTENTS

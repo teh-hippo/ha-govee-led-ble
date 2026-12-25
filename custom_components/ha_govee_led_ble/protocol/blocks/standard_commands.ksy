@@ -54,6 +54,7 @@ enums:
     0x31: camera_position
     0x39: curtain_direction
     0x37: disconnect_speaker
+    0x7c: delete_preset
     0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw
     0x45: brightness_mode

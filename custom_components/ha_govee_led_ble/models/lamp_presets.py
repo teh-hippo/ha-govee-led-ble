@@ -5,8 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
-from .catalogue import Scene
-from .scenes import Scenes
+from ..protocol.transport import Upload
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,7 +13,13 @@ class SegmentColours:
     colours: tuple[Rgb, ...]
 
 
-type PresetValue = Rgb | int | SegmentColours | Scene
+@dataclass(frozen=True, slots=True)
+class StoredScene:
+    code: int
+    upload: Upload | None  # what playing it sends before its code
+
+
+type PresetValue = Rgb | int | SegmentColours | StoredScene
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,9 +34,10 @@ class DevicePresets:
     limit: int
     request: Callable[[tuple[Any, ...]], bytes | None]  # the next query after these replies; None once complete
     decode: Callable[[str, tuple[Any, ...]], tuple[LampPreset, ...]]  # from the lamp's own schema
-    add: Callable[[PresetValue], tuple[LampPreset, list[bytes]]]
-    reorder: Callable[[tuple[LampPreset, ...]], list[bytes]]
-    delete: Callable[[LampPreset, int], list[bytes]]
+    add: Callable[[tuple[LampPreset, ...], PresetValue], tuple[tuple[LampPreset, ...], list[bytes]]]
+    reorder: Callable[[tuple[LampPreset, ...], tuple[LampPreset, ...]], list[bytes]]  # current, then wanted
+    delete: Callable[[tuple[LampPreset, ...], int], list[bytes]]
+    combined: bool = False  # answered in the frames that otherwise carry combined status
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,15 +53,13 @@ class PresetEdit:
         current: tuple[LampPreset, ...],
         white: KelvinRange,
         segments: int,
-        scenes: Scenes | None,
+        scene: Callable[[str], StoredScene],
     ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
         if sum(value is not None for value in (self.colour, self.order, self.remove, self.scene)) != 1:
             raise ValueError("Choose one lamp preset operation")
         value: PresetValue | None = self.colour
         if self.scene is not None:
-            if not scenes or not (scene := scenes.by_name.get(self.scene.casefold())) or not scenes.accepts(scene):
-                raise ValueError("Unknown lamp scene")
-            value = scene
+            value = scene(self.scene.casefold())
         if value is not None:
             if len(current) >= presets.limit:
                 raise ValueError("Lamp preset inventory is full")
@@ -63,16 +67,17 @@ class PresetEdit:
                 raise ValueError("White temperature outside the lamp range")
             if isinstance(self.colour, SegmentColours) and len(self.colour.colours) != segments:
                 raise ValueError("Supply one colour per installed segment")
-            record, frames = presets.add(value)
-            if any(item.description == record.description for item in current):
+            updated, frames = presets.add(current, value)
+            descriptions = [item.description for item in updated]
+            if any(description in descriptions[:index] for index, description in enumerate(descriptions)):
                 raise ValueError("Lamp preset already exists")
-            return (*current, record), frames
+            return updated, frames
         if self.order is not None:
             if sorted(self.order) != list(range(1, len(current) + 1)):
                 raise ValueError("Expected every preset position exactly once")
             ordered = tuple(current[index - 1] for index in self.order)
-            return ordered, [] if ordered == current else presets.reorder(ordered)
+            return ordered, [] if ordered == current else presets.reorder(current, ordered)
         if self.remove is None or not 1 <= self.remove <= len(current):
             raise ValueError("Unknown lamp preset position")
         index = self.remove - 1
-        return current[:index] + current[index + 1 :], presets.delete(current[index], index)
+        return current[:index] + current[index + 1 :], presets.delete(current, index)

@@ -167,7 +167,7 @@ def test_music_palette_minimum(name: str, minimum: int) -> None:
 @pytest.mark.parametrize(("prefix", "wire"), [(0x40, b"\x58\x5a"), (0x41, b"\x58\x5a"), (0x42, b"\x04")])
 def test_matrix_scene_prefix_precedes_fragmentation(prefix: int, wire: bytes) -> None:
     tail = bytes(range(32))
-    [(_, envelope)] = uploads(upload(bytes([prefix]) + tail))
+    [(_, envelope)] = uploads(upload(bytes([prefix]) + tail).frames)
     assert envelope[2:] == (wire + tail).ljust(len(envelope) - 2, b"\0")
 
 

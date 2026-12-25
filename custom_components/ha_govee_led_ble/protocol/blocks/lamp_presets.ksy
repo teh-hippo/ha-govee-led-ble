@@ -27,7 +27,53 @@ enums:
   preset_operation:
     3: add
     4: reorder
+  separate_operation:
+    0x72: count
+    0x73: colours
+    0x74: scenes
+    0x77: delete
+    0x78: reorder
 types:
+  separate_frame:
+    doc: Lamps that keep colours apart from scenes.
+    seq:
+      - id: header
+        type: u1
+        enum: framing::prefix
+      - id: opcode
+        type: u1
+      - id: body
+        size: 17
+      - id: checksum
+        type: u1
+  separate_colours:
+    doc: Every colour, in order. The lamp has no command for changing just one.
+    seq:
+      - id: kind
+        contents: [2]
+      - id: num_colours
+        type: u1
+      - id: colours
+        size: 4
+        repeat: expr
+        repeat-expr: num_colours
+  separate_scene:
+    params:
+      - id: is_music_one_byte
+        type: bool
+    seq:
+      - id: kind
+        contents: [1]
+      - id: scene_code
+        type: u2
+      - id: music_code
+        type: u2
+        if: not is_music_one_byte
+      - id: one_byte_music_code
+        type: u1
+        if: is_music_one_byte
+      - id: stored
+        type: stored_scene
   page_query:
     doc: Group 0 asks how many presets there are; group 1 asks for a page of them.
     seq:
@@ -118,10 +164,13 @@ types:
     seq:
       - id: music_code
         type: u2
+      - id: stored
+        type: stored_scene
+  stored_scene:
+    doc: What the lamp plays with the scene. A scene it knows by its code alone has nothing to keep.
+    seq:
       - id: subtype
         type: u1
-        valid:
-          any-of: [0xff, 2]
       - id: len_data
         type: u2
         if: subtype != 0xff

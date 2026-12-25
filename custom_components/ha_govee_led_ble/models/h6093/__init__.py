@@ -6,6 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
 from . import projector, status
+from .presets import PRESETS
 from .projection import PROJECTION
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"))
@@ -42,6 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.projection(editor=PROJECTION), via.upload_then_start("a3", require=read.prefix_status))
 
+    yield PRESETS
     yield status.PARTS
     yield status.REPORTS
     yield spec.reports(read.mode, read.colour_if_present)

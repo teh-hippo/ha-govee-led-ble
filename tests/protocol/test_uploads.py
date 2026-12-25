@@ -44,7 +44,7 @@ UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
     [bytes.fromhex("01000000000000000100000000"), bytes.fromhex("01020001020304050202aabbccddee031122334455668899")],
 )
 def test_graffiti_upload_strips_only_its_parsed_header(body: bytes) -> None:
-    sent = graffiti_scene(body)
+    sent = graffiti_scene(body).frames
     assert guard(SCHEMA, sent) == sent
     [(end, envelope)] = uploads(sent)
     assert end == len(sent) - 1
@@ -70,14 +70,14 @@ def test_graffiti_refuses_invalid_reference_header_or_record_walk(body: bytes) -
 
 def test_graffiti_accepts_reference_final_record_overrun() -> None:
     body = bytes.fromhex("010000000000000001ff")
-    sent = graffiti_scene(body)
+    sent = graffiti_scene(body).frames
     [(end, envelope)] = uploads(sent)
     assert end == len(sent) - 1
     assert envelope[2:11] == b"\x07" + body[2:]
 
 
 def test_graffiti_upload_is_not_granted_by_the_shared_block() -> None:
-    sent = graffiti_scene(bytes.fromhex("01000000000000000100000000"))
+    sent = graffiti_scene(bytes.fromhex("01000000000000000100000000")).frames
     with pytest.raises(RefusedFrameError):
         guard(HVIDEO.schema, sent)
 

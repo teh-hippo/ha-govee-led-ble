@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from enum import IntEnum
 from hashlib import sha256
+from itertools import chain
 from pathlib import Path
 
 import pytest
@@ -26,6 +27,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import Scene as Catalog
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h6093.projector import appearance_query
+from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -73,6 +75,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
+    COMMAND_PREFIX,
     QUERY_PREFIX,
     BulkAssembly,
     fragment_byte_indexed,
@@ -480,7 +483,7 @@ def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
 
 def test_h6046_admits_structural_graffiti_uploads() -> None:
     model = registry.MODELS["H6046"].resolve(protocol="1/1")
-    sent = effect_bodies.graffiti_scene(bytes.fromhex("01000000000000000100000000"))
+    sent = effect_bodies.graffiti_scene(bytes.fromhex("01000000000000000100000000")).frames
     assert guard(model.schema, sent) == sent
     assert status.reply_keys(model, sent) == [None] * (len(sent) - 1) + [("ack", 0xA3, 0x07)]
     with pytest.raises(RefusedFrameError):
@@ -1645,8 +1648,8 @@ def _used_query_domains(resolved_all: tuple[Resolved, ...]) -> set[str]:
     for m in resolved_all:
         for read in m.reads:
             frame = frames(m, Query(read, group=1 if read is Read.SEGMENTS else 0))[0]
-            if frame[0] == QUERY_PREFIX:
-                domains.add(by_code[frame[1]])
+            if frame[0] == QUERY_PREFIX and not (read is Read.LAMP_PRESETS and frame[1] not in by_code):
+                domains.add(by_code[frame[1]])  # a lamp may number its preset list its own way
     return domains
 
 
@@ -1708,12 +1711,18 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             ops.update({0x60} if m.dreamview.module_addressed else {0x43, 0x50, 0x51, 0x52, 0x53, 0x54})
         if m.dreamview is not None and m.dreamview.same_brightness:
             ops.add(0x60)
+        if m.device_presets is not None:
+            record = LampPreset({}, 1, bytes(4))
+            edits = [m.device_presets.delete((record,), 0), m.device_presets.reorder((record,), (record, record))]
+            ops.update(frame[1] for frame in chain(*edits) if frame[0] == COMMAND_PREFIX)
     return ops
 
 
 def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
     subtypes: set[int] = set()
     for m in resolved_all:
+        if m.device_presets is not None:
+            subtypes.add(0x0B)
         if m.action("initialise_projection"):
             subtypes.update({0x0C, 0x58})
         if m.scenes is not None and Capability.SCENE in m.capabilities and m.scenes.uploads:
