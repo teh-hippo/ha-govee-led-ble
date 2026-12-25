@@ -33,14 +33,12 @@ _SELECTORS: dict[str, Callable[..., bytes]] = {
     "music": standard_commands.music_selector,
     "scaled_music": standard_commands.music_selector,
     "counted_palette": counted_palette_music.selector,
-    "bulb_music": standard_commands.music_selector,
     "early_music": early_commands.music_selector,
     "plain_music": plain_music.music_selector,
     "masked_music": masked_music.music_selector,
     "styled_music": whole_music.music_selector,
     "single_music": whole_music.single_music_selector,
     "rhythm_flag": standard_commands.rhythm_flag_music_selector,
-    "legacy_bar_music": paired_colour.legacy_music,
     "paired_music": paired_colour.music,
 }
 

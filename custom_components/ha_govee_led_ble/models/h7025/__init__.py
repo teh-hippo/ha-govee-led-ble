@@ -20,7 +20,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(MUSIC, via.bulb_music, sensitivity=(0, 99))
+    yield spec.music(MUSIC, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.mode, read.sections(4))

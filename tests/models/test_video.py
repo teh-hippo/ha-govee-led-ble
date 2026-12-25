@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
     [
         ("missing_controls", "Video controls and mode reports"),
         ("unknown_edit", "Unknown video edit operation"),
-        ("invalid_fallback", "Enclosure light requires HDMI readback"),
+        ("invalid_fallback", "Enclosure light requires HDMI and a valid fallback"),
     ],
 )
 def test_invalid_hdmi_video_declarations_are_rejected(fault: str, message: str) -> None:

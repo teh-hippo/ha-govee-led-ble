@@ -558,8 +558,6 @@ class VideoSubmode(IntEnum):
 class VideoLayout(StrEnum):
     STANDARD = "standard"
     PICTURE_CAPTURE = "picture_capture"
-    PICTURE_CAPTURE_CLAMPED = "picture_capture_clamped"
-    PICTURE_CAPTURE_NORMALISED = "picture_capture_normalised"
     FOUR_STYLE = "four_style"
 
 
@@ -636,7 +634,6 @@ class Video:
     fresh_mode: bool = False
     retain_picture: bool = False
     mode_brightness: bool = False  # editable whole-strip level in the standard mode selector
-    independent_zone_register: bool = False
     hdmi: bool = False
     enclosure: EnclosureLight | None = None
     hdmi_hdr: bool = False

@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -40,7 +40,7 @@ def _gradual(
 
 def _empty(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power)
-    yield spec.reports(read.bulk_parts)
+    yield PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))
 
 
 def _lamp(product: Product) -> pytest.MarkDecorator:

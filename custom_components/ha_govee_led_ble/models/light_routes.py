@@ -75,7 +75,7 @@ def bind_commands(model: Resolved) -> StandardCommands:
         brightness=register.to_wire if register else brightness_percent,
         writers=writers,
         mask=segment_mask_pair if rgb == "paired_rgb" else segment_mask_lsb,
-        boolean_power_on=any(setting.name == "restore_power" for setting in model.setting_operations),
+        boolean_power_on=bool(model.power_return.get("switch")),
         kelvin_direct_rgb=white.direct_rgb if white and white.direct_rgb else RGB_WHITE,
         swatch_kelvin=swatches.kelvin_of if swatches else None,
         bulb_colours=bool(light.rgb and light.rgb.options.get("per_bulb")),

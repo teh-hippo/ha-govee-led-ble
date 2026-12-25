@@ -39,6 +39,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Recipe,
     SectionLayout,
     Transfer,
+    VideoLayout,
     VideoSetting,
     WhiteBalanceScale,
     rgbic_music,
@@ -115,7 +116,7 @@ ADVANCED = "template:native-diy:501"
 
 def test_hdr_positions_are_optional_and_independent_of_saturation() -> None:
     assert BORDER_VIDEO.video is not None
-    model = _video_model(BORDER_VIDEO, contrast=Operations.hdr_calibration, border=None, blank_screen=None)
+    model = _video_model(BORDER_VIDEO, contrast=True, border=False, blank_screen=None)
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
     for position in range(1, 5):
@@ -157,8 +158,8 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
         yield spec.light(power=via.power)
         yield spec.video(
             ("movie", "game"),
-            via.clamped_capture,
-            border=via.black_border if unit.wifi_firmware.at_least("1.00.11") else None,
+            VideoLayout.PICTURE_CAPTURE,
+            border=unit.wifi_firmware.at_least("1.00.11"),
         )
         yield spec.reports(read.mode, read.video)
 
@@ -433,14 +434,14 @@ def test_a_video_profile_outside_the_model_is_refused(change: dict[str, object],
 )
 def test_hdmi_rejects_incomplete_or_camera_only_settings(changes, reason) -> None:
     assert VIDEO_MODEL.video is not None
-    model = _video_model(VIDEO_MODEL, start=Operations.hdmi)
+    model = _video_model(VIDEO_MODEL, hdmi=True)
     with pytest.raises(EffectError, match=reason):
         compile_content(model, {**MOVIE, **changes})
 
 
 def test_inline_profile_cannot_replay_unavailable_capture_mode_or_changed_zones(monkeypatch) -> None:
     assert VIDEO_MODEL.video is not None
-    model = _video_model(VIDEO_MODEL, start=Operations.capture)
+    model = _video_model(VIDEO_MODEL, regions=2)
     assert model.video is not None
     monkeypatch.setitem(vars(model), "video", replace(model.video, brightness_zones=("left", "right")))
     with pytest.raises(EffectError, match="does not support video capture"):

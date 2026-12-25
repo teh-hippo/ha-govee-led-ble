@@ -114,8 +114,8 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 - **Picture/capture video:** `Video.layout` selects the finite picture-first six-byte selector, retaining the
   existing Movie/Game and full-screen choices.
-  `PICTURE_CAPTURE` preserves raw reported capture values; `PICTURE_CAPTURE_NORMALISED` treats only 9 as All and
-  everything else as Part, while keeping the raw value in diagnostics.
+  With `PICTURE_CAPTURE`, the model's schema decides which reported capture values mean All (`whole_screen`);
+  diagnostics keep the raw value.
   `FOUR_STYLE` keeps Movie/Game (0/1) independent of the picture style: Solid (9), Vivid (8), Smooth (10) or Delicate (11).
   Its signed reported style is clamped to 8..11; partial edits preserve that style unless the profile supplies `capture_mode`.
   The reply's fixed byte remains uninterpreted; softness is not brightness.

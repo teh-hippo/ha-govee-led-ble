@@ -6,7 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
 from .effects import PALETTE
-from .music import music
+from .music import early_selector, music
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(part_poll=Clock.EVERY_POLL)
@@ -29,7 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     yield bars.controls(
-        power=via.bar_switch(left_bar=0, right_bar=4), rgb=via.fill_sections, brightness=via.bar_level, white=white
+        power=via.bar_switch(left_bar=0, right_bar=4), rgb=via.fill_sections, brightness=via.part_level, white=white
     )
     if split:
         yield spec.sections(12, rgb=via.rgb, brightness=via.relative_level, white=white.together(bars))
@@ -42,7 +42,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
         music(extended=not unit.listed or unit.firmware.at_least("1.08.00"), early=early),
-        via.legacy_bar_music if early else via.paired_music,
+        via.paired_music.using(early_selector) if early else via.paired_music,
         sensitivity=(0, 99),
     )
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)

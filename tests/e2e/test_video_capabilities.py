@@ -119,7 +119,7 @@ def test_selectable_video_catalogue(layout, inline, label, names, partial) -> No
         yield spec.light(power=via.power)
         yield spec.video(
             ("movie",),
-            via.capture if layout == VideoLayout.STANDARD else via.four_style,
+            layout,
             regions=3 if inline else None,
             edit=via.edit_fresh_video,
         )

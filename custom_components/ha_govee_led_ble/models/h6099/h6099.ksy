@@ -1157,6 +1157,9 @@ types:
         type: s1
       - id: unknown_tail
         size-eos: true
+    instances:
+      whole_screen:
+        value: capture_region == 9
   mode_indicator:
     seq:
       - id: unknown_tail

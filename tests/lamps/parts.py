@@ -44,7 +44,7 @@ def describe(
         int(reverse),
         sections=panel,
         power=via.part_switch,
-        brightness=via.panel_level,
+        brightness=via.part_level,
         rgb=via.fill_sections,
         white=white,
     )

@@ -34,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.sections(15, rgb=colour, brightness=via.relative_level if levels else None)
         yield spec.settings(via.gradual(recover=shared_reader))
     if shared_reader and pair == "3/1":
-        yield spec.settings(via.write_only_power_return(confirm=read.ack))
+        yield spec.settings(via.power_return(readable=False))
     if shared_reader and fw.at_least("1.04.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     else:

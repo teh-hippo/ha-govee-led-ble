@@ -48,7 +48,6 @@ from ..protocol.transport import (
     xor_checksum,
 )
 from ..protocol.writers import scene_groups, video_settings
-from ..protocol.writers.standard_commands import CaptureRegion
 from .unexpected import MODE_REPLY, explain, without_mode_record
 
 # A named observation, optionally indexed by segment, part, zone or member.
@@ -664,7 +663,6 @@ def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
         hdmi["video_mode_saturation" if model.video.hdmi_hdr else "video_saturation"] = body.saturation
         return hdmi
     if model.video.layout is not VideoLayout.STANDARD:
-        normalised = model.video.layout is VideoLayout.PICTURE_CAPTURE_NORMALISED
         fields: dict[FieldKey, object] = {
             "video_saturation": min(PERCENT_MAX, max(1, int(body.saturation))),
             "video_sound_effects": body.sound_effects == 1,
@@ -674,10 +672,8 @@ def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
             fields["video_picture_style"] = PictureStyle(body.picture_style)
             fields["video_capture_raw"] = int(body.raw_picture_style)
             return fields
-        raw = int(body.capture_region)
-        fields["video_capture_raw"] = raw
-        if normalised or raw in (CaptureRegion.part, CaptureRegion.all):
-            fields["video_whole_screen"] = raw == CaptureRegion.all
+        fields["video_capture_raw"] = int(body.capture_region)
+        fields["video_whole_screen"] = bool(body.whole_screen)
         return fields
     if model.video.inline_zones:
         if not hasattr(body, "zones"):

@@ -100,15 +100,13 @@ def _describe_video(
     )
     yield spec.video(
         ("movie", "game"),
-        via.camera,
         contract=VIDEO,
         defaults=DEFAULTS,
         white_balance_gains=WHITE_BALANCE_GAINS,
-        sound=via.sound_effects if expanded else None,
+        sound=expanded,
         edges=via.edge_levels(preserve_pair=True) if edges else None,
-        brightness=via.video_level if whole else None,
-        inline_brightness=via.inline_level if inline else None,
-        white_balance=via.white_balance if balance and not original else None,
+        brightness=whole,
+        inline_brightness=inline,
+        white_balance=balance and not original,
         blank_screen=via.blank_screen(10, 120) if edges else None,
     )
-    yield spec.reports(read.white_balance)

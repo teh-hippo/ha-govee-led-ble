@@ -21,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
     yield spec.sections(bulbs, rgb=via.rgb, brightness=via.relative_level)
-    yield spec.settings(via.restore_power)
+    yield spec.settings(via.power_return(switch=True))
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(unit.menu.strip_programmes, via.music, sensitivity=(0, 99))

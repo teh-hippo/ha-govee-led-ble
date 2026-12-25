@@ -29,7 +29,6 @@ _FLAGGED_COMPANIONS = KelvinRange(1000, 10000, palette_aliases=True)
 _MUSIC = {
     "single_music": InlineMusic.SINGLE,
     "styled_music": InlineMusic.STYLED,
-    "capped_styled_music": InlineMusic.STYLED_CAPPED,
     "style_and_sensitivity": InlineMusic.STYLED_SENSITIVITY,
     "picker_music": InlineMusic.STANDARD_PALETTE,
     "device_style": InlineMusic.DEVICE_STYLE,
@@ -39,10 +38,10 @@ _MUSIC = {
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
     light = model.light
     settings = {route.name for route in model.setting_operations}
-    plain = any(report.name == "plain_mode" for report in model.reports)
+    flagged = all(report.options.get("flagged", True) for report in model.reports if report.name == "mode")
     return Queries(
         power=light.power_query or standard_queries.power,
-        colour_mode=standard_queries.colour_mode if plain else standard_queries.flagged_colour_mode,
+        colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
         gradual=standard_queries.gradual_early if "early_gradual" in settings else standard_queries.gradual,
         power_on_behaviour=standard_queries.power_on_state
@@ -51,10 +50,8 @@ def _queries(model: Resolved, *, colour_only: bool) -> Queries:
     )
 
 
-def _bulk(model: Resolved, names: set[str], parts: PartStatus, *, combined_sections: bool) -> frozenset[Read]:
+def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> frozenset[Read]:
     domains = set(parts.bulk)
-    if "bulk_parts" in names:
-        domains.update((Read.POWER_ON_BEHAVIOUR, Read.PARTS))
     if combined_sections:
         domains.add(Read.SEGMENTS)
         if any(setting.name == "gradual" for setting in model.setting_operations):
@@ -86,7 +83,7 @@ def _schedule(
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     brightness = model.light.brightness
     omitted: set[Read] = set()
-    if not reports.intersection({"mode", "strip_mode", "plain_mode", "static_mode", "scene"}):
+    if not reports.intersection({"mode", "strip_mode", "static_mode", "scene"}):
         omitted.add(Read.COLOUR_MODE)
     if brightness is None or (brightness.confirm and brightness.confirm.name == "ack"):
         omitted.add(Read.BRIGHTNESS)
@@ -116,8 +113,10 @@ def bind_reports(model: Resolved) -> StandardStatus:
         raise TypeError("Expected a section report")
     parts = INDIVIDUAL_SWITCHES if "indexed_switches" in reports else model.declared_part_status
     inline = next((_MUSIC[name] for name in reports if name in _MUSIC), None)
+    if inline is InlineMusic.STYLED and reports["styled_music"].options.get("capped"):
+        inline = InlineMusic.STYLED_CAPPED
     names = set(reports)
-    bulk = _bulk(model, names, parts, combined_sections=bool(pages and pages.combined))
+    bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
     reads, polled, combined_mode = _schedule(model, names, parts, bulk)
     colour_layout = None
     if "signed_kelvin" in reports:

@@ -25,14 +25,12 @@ from ..models.vocab import (
     Register,
     Reread,
     Start,
-    VideoLayout,
     part_mask_bits,
 )
 from ..protocol.frame import guard
 from ..protocol.transport import (
     BulkAssembly,
 )
-from ..protocol.writers.standard_commands import CaptureRegion
 from . import intents, operations, policy, status
 from .exchange import (
     MAX_CONSECUTIVE_MISSES,
@@ -69,9 +67,6 @@ def _reported_picture(model: Resolved, fields: Mapping[FieldKey, object]) -> int
     if video is None or not isinstance(mode, tuple) or mode[1] not in {item.source for item in video.modes}:
         return None
     capture = fields.get(f"video_{video.picture_field}")
-    raw = fields.get("video_capture_raw")
-    if video.layout is VideoLayout.PICTURE_CAPTURE_CLAMPED and isinstance(raw, int):
-        capture = raw >= CaptureRegion.all
     return intents.picture_video_settings(
         capture, *(fields.get(f"video_{name}") for name in intents.PICTURE_PARAMETERS)
     )

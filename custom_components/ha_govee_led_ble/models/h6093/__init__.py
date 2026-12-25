@@ -18,12 +18,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=projector.power, power_query=projector.power_query, brightness=via.percent, rgb=via.whole_colour
     )
     yield spec.settings(
-        via.projector_pairing.using(projector.set_pairing),
-        via.pairing_prompt.using(projector.set_pairing_prompt),
-        via.quiet_start.using(projector.set_quiet_start),
+        via.device_switch("projector_pairing").using(projector.set_pairing),
+        via.device_switch("pairing_prompt").using(projector.set_pairing_prompt),
+        via.device_switch("quiet_start").using(projector.set_quiet_start),
     )
     if known and unit.protocol == "2/1":
-        yield spec.settings(via.dreamview_laser.using(projector.set_dreamview_laser))
+        yield spec.settings(via.device_switch("dreamview_laser").using(projector.set_dreamview_laser))
     if known:
         yield spec.actions(
             via.initialise_projection.using(projector.initialise if live else projector.initialise_split)

@@ -32,17 +32,16 @@ from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
 
-def _inline(unit, spec, via, read, *, three=True, independent=False):
+def _inline(unit, spec, via, read, *, three=True):
     yield spec.light(power=via.power, rgb=via.rgb, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
-        via.capture,
         edit=via.edit_fresh_video,
         regions=3 if three else 2,
-        sound=via.sound_effects,
+        sound=True,
         edges=via.edge_levels,
     )
-    yield spec.reports(read.mode, read.video, *((read.inline_edge_levels,) if independent else ()))
+    yield spec.reports(read.mode, read.video)
 
 
 def _product(**options):
@@ -97,9 +96,9 @@ async def test_partial_zone_write_keeps_other_fields_and_zones(device, lamp) -> 
     assert device.state.field("video_inline").confirmed
 
 
-async def test_silent_independent_zones_leave_inline_video_usable(hass, lamp) -> None:
+async def test_silent_zone_register_leaves_inline_video_usable(hass, lamp) -> None:
     assert MODEL.video is not None
-    model = _product(independent=True)
+    model = _product()
     lamp.mode = INITIAL
     lamp.edges = bytes([1, 4, 60, 70, 80, 90])
     device = Device(hass, ADDRESS, model)
@@ -590,7 +589,6 @@ def test_profile_layout_and_compiler_preserve_omitted_fields(lamp, three, names,
     assert MODEL.video is not None
     model = _product(three=three).resolve()
     assert VideoSetting.CAPTURE_REGION in video_settings(model)
-    assert Read.RELATIVE_BRIGHTNESS not in model.setting_reads
     descriptor = next(s for s in catalogue(model)["video"]["settings"] if s["id"] == "capture_region")
     assert [option["label"] for option in descriptor["fields"][0]["control"]["options"]] == names
     content = video_template(model, "movie")
