@@ -113,7 +113,6 @@ class Commands:
         self._next_state_poll = self._next_segment_poll = 0.0
         self._full_refresh_requested = False
         self._power_refresh_requested = False
-        self._output_counts: tuple[int, int] | None = None
         self._output_reply: Reply | None = None
         self._session_sections: int | None = None
         self._previous_total: int | None = None
@@ -146,13 +145,13 @@ class Commands:
 
     @property
     def read_sections(self) -> int | None:
-        if defaults := self.model.connection.output_section_defaults:
+        if default := self.model.connection.unreported_sections:
             if self._output_reply:
                 if self._output_reply.read_sections:
                     return self._output_reply.read_sections
             elif self._session_sections is not None:
                 return self._session_sections
-            return defaults[0] if self._output_counts is None else defaults[1]
+            return default
         return None
 
     async def submit(
@@ -623,10 +622,7 @@ class Commands:
         if not self._output_reply or not (pair := self._output_reply.output_counts):
             return
         if success:
-            # Calibration ignores the transient section counts and only supplies a pair for two outputs.
             self._session_sections = None if calibration else self.read_sections
-            if pair[0] and (not calibration or pair[1]):
-                self._output_counts = pair
         if not success or (not sum(pair) and self._previous_total is not None):
             self.identity.physical_ic_count = self._previous_total
         self._output_reply = None

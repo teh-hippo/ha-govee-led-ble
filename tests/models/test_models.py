@@ -1636,7 +1636,7 @@ def _check_segment_query_bounds(model: Product) -> None:
             // m.status.page_size
             for m in matching
         )
-        if model.connection.output_section_defaults:
+        if model.connection.unreported_sections:
             # Two signed output counts can exceed the editor's layout.
             guard(model.schema, [query_fn(max_pages + 1)])
             size = matching[0].status.page_size

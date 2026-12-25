@@ -439,7 +439,7 @@ Format 1 scenes such as Green Reign and Awaken C also require firmware 1.06.00.
 H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03.18.  Either threshold suffices.
 Earlier hardware skips the Gradual query during connection and recovery, even when firmware enables the switch.
 On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
-H612A uses the retained output count for section reads after calibration without changing the logical segment count.
+H612A reads every section after calibration without changing the logical segment count.
 Version 8 uses the configured model and `effect_categories`, not the entry title or `effect_families`.
 
 ### Current saved effects

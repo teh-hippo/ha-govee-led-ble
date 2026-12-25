@@ -88,7 +88,7 @@ class Connection:
     optional_reads: tuple[Read, ...] = ()
     part_poll: Clock | None = None
     bulk_partial: bool = False
-    output_section_defaults: tuple[int, int] | None = None  # before and after learning the physical output pair
+    unreported_sections: int = 0  # sections to read when the light count reply does not give their number
 
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
