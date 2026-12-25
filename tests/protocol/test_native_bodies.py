@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.writers import dual_section, effect_bodies, source_parts
+from custom_components.ha_govee_led_ble.protocol.writers import dual_section, effect_bodies
 from custom_components.ha_govee_led_ble.protocol.writers import native_bodies as native
 
 PALETTE = ((1, 2, 3), (4, 5, 6))
@@ -75,12 +75,3 @@ def test_dual_section_requires_an_unambiguous_selection_and_background() -> None
         dual_section.DualBody(section, section, basic=True)
     with pytest.raises(ValueError, match="needs a background"):
         dual_section.encode(dual_section.DualBody(None, section))
-
-
-def test_source_selection_depends_on_fade_layout() -> None:
-    with pytest.raises(ValueError, match="source positions"):
-        source_parts.palette(0, 50)
-    with pytest.raises(ValueError, match="section fades"):
-        source_parts.fade("whole", 50, PALETTE, sections=True)
-    with pytest.raises(ValueError, match="legacy fades"):
-        source_parts.fade("top", 50, PALETTE, sections=False)

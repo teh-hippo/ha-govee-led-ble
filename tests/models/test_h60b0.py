@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import source_templates
 from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.h60b0 import sources as source_parts
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
@@ -378,3 +379,12 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(top).attributes["rgb_color"] == (0, 0, 255)
+
+
+def test_source_selection_depends_on_fade_layout() -> None:
+    with pytest.raises(ValueError, match="source positions"):
+        source_parts.palette(0, 50)
+    with pytest.raises(ValueError, match="section fades"):
+        source_parts.fade("whole", 50, ((1, 2, 3), (4, 5, 6)), sections=True)
+    with pytest.raises(ValueError, match="legacy fades"):
+        source_parts.fade("top", 50, ((1, 2, 3), (4, 5, 6)), sections=False)

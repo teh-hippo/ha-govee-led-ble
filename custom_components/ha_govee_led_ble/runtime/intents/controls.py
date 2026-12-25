@@ -24,7 +24,6 @@ from ...protocol.writers import (
     dreamview,
     dreamview_module,
     parts,
-    source_parts,
     standard_commands,
     standard_queries,
     video_settings,
@@ -83,7 +82,7 @@ def low_blue_light_frame(m: Resolved, enabled: bool, level: int) -> bytes:
 def _source_frames(m: Resolved, intent: Intent) -> list[bytes] | None:
     cmd = m.commands
     write = cmd.writers
-    if m.status.part_dialect is PartDialect.SOURCE:
+    if sources := m.sources:
         match intent:
             case SourceEffect():
                 return _source_effect(m, intent)
@@ -93,21 +92,21 @@ def _source_frames(m: Resolved, intent: Intent) -> list[bytes] | None:
                 value, preview = cmd.kelvin(kelvin)
                 return [write.static_colour(cmd.kelvin_direct_rgb, value, preview, 1)]
             case RippleSpeed(ripple):
-                return [source_parts.ripple(ripple)]
+                return [sources.ripple(ripple)]
             case WhiteSource(kelvin, level):
                 value = level if level is not None else cmd.kelvin(kelvin or 0)[0]
-                return [source_parts.white(value, brightness=level is not None)]
+                return [sources.white(value, brightness=level is not None)]
             case SegmentColour(groups):
                 return [
                     frame
                     for positions, rgb in groups
-                    for frame in source_parts.palette(cmd.mask(positions, m.segments), 0, _one_colour(m, rgb))
+                    for frame in sources.palette(cmd.mask(positions, m.segments), 0, _one_colour(m, rgb))
                 ]
             case SegmentColourTemp(positions, kelvin):
                 value, preview = cmd.kelvin(kelvin)
-                return source_parts.palette(cmd.mask(positions, m.segments), value, preview)
+                return sources.palette(cmd.mask(positions, m.segments), value, preview)
             case SegmentBrightness(positions, percent):
-                return source_parts.palette(cmd.mask(positions, m.segments), percent)
+                return sources.palette(cmd.mask(positions, m.segments), percent)
     return None
 
 

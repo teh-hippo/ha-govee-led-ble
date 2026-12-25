@@ -15,7 +15,6 @@ from ...protocol.writers import (
     effect_bodies,
     native_bodies,
     section_palette,
-    source_parts,
     standard_commands,
 )
 from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, SourceEffect, Uploaded
@@ -33,12 +32,9 @@ def _source_effect(m: Resolved, intent: SourceEffect) -> list[bytes]:
             raise ValueError("unsupported ripple speed index")
         upload = effect_bodies.layered_scene(scene.param, scene.speed_pages, intent.speed, compose=True)
         return [*upload, _start(route, intent)]
-    if intent.kind not in {EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE} or intent.speed is None:
+    if m.sources is None or intent.target not in m.sources.fades.values() or intent.speed is None:
         raise ValueError("invalid source fade")
-    upload = source_parts.fade(
-        intent.target, intent.speed, intent.palette, sections=intent.kind is EffectKind.SECTION_FADE
-    )
-    return [*upload, _start(route, intent)]
+    return [*m.sources.fade(intent.target, intent.speed, intent.palette), _start(route, intent)]
 
 
 def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:

@@ -1,12 +1,14 @@
 """Separate writes for the side mask, top position and independent white source."""
 
+from functools import partial
 from typing import Any
 
-from .. import load_generated_class
-from ..converters import Rgb
-from ..frame import child, rgb_node, serialize, serialize_frame
-from ..transport import fragment_byte_indexed
-from .effect_bodies import Subtype
+from ...protocol import load_generated_class
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, rgb_node, serialize, serialize_frame
+from ...protocol.transport import fragment_byte_indexed
+from ...protocol.writers.effect_bodies import Subtype
+from ..sources import SourceCommands
 
 Sources = load_generated_class("source_parts", "SourceParts")
 Fade = load_generated_class("source_fade", "SourceFade")
@@ -92,3 +94,12 @@ def fade(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -
             raise ValueError("legacy fades target the whole lamp or side")
         whole.fade = _palette(whole, speed, colours)
     return fragment_byte_indexed(Subtype.native_layers, serialize(root, size))
+
+
+_RESTORE_ORDER = (3, 1, 2)  # the bottom before the top and side
+WHOLE_FADES = SourceCommands(
+    palette, white, ripple, partial(fade, sections=False), {"1:single:1": "whole", "1:1:1": "side"}, _RESTORE_ORDER
+)
+SECTION_FADES = SourceCommands(
+    palette, white, ripple, partial(fade, sections=True), {"3:0:2": "top", "3:1:2": "side"}, _RESTORE_ORDER
+)

@@ -91,13 +91,8 @@ def native_template_id(model: Resolved, preset: NativePreset) -> str:
 def source_templates(model: Resolved) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     prefix = f"template:{model.sku.lower()}"
-    for kind, suffix, target in (
-        (EffectKind.SOURCE_FADE, "1:single:1", "whole"),
-        (EffectKind.SOURCE_FADE, "1:1:1", "side"),
-        (EffectKind.SECTION_FADE, "3:0:2", "top"),
-        (EffectKind.SECTION_FADE, "3:1:2", "side"),
-    ):
-        if kind in model.effects:
+    for kind in (EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE):
+        for suffix, target in model.sources.fades.items() if model.sources and kind in model.effects else ():
             found[f"{prefix}:{suffix}"] = {
                 "kind": kind.value,
                 "target": target,

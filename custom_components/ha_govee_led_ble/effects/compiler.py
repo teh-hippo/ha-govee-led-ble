@@ -247,7 +247,7 @@ def _source(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -
         if speed is not None and not scene.accepts_speed(speed):
             raise EffectError("unsupported ripple speed index")
         return intents.SourceEffect(kind, target, code, speed)
-    if target not in ({"top", "side"} if kind is EffectKind.SECTION_FADE else {"whole", "side"}):
+    if model.sources is None or target not in model.sources.fades.values():
         raise EffectError("unsupported source fade target")
     palette = content.get("palette")
     if not isinstance(palette, list) or not _MIN_SOURCE_COLOURS <= len(palette) <= _MAX_SOURCE_COLOURS:
