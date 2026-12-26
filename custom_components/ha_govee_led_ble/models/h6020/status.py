@@ -1,12 +1,34 @@
-"""The lamp's combined read, which also carries its touch key."""
+"""The lamp's combined read, and the speaker and touch switches that it and the speaker report carry."""
 
-from ...protocol import load_generated_class
-from ...protocol.frame import child, serialize_frame
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
-_BULK = load_generated_class("bulk_status", "BulkStatus")
+from ...protocol.frame import child, schema_root, serialize_frame
+from ..own_protocol import OwnProtocol
+from ..part_status import packed_switches
+
+if TYPE_CHECKING:
+    from ..product import Resolved
+
+_WIRE = schema_root("h6020")
 
 
 def combined_query() -> bytes:
-    root = _BULK.TouchKeyQuery()
-    root.body = child(_BULK.TouchKeyQueryBody, root)
+    root = _WIRE.TouchKeyQuery()
+    root.body = child(_WIRE.TouchKeyQueryBody, root)
     return serialize_frame(root)
+
+
+def _switches(m: Resolved, status: Any) -> Mapping[Any, object]:
+    names = [str(route.arguments[0]) for route in m.setting_operations if route.name == "device_switch"]
+    values = {name: getattr(status, name, None) for name in names}
+    return {name: int(value) for name, value in values.items() if value is not None}
+
+
+def _speaker(m: Resolved, detail: Any) -> Mapping[Any, object]:
+    return _switches(m, detail.body) if getattr(detail.kind, "name", None) == "speaker_status" else {}
+
+
+OWN_PROTOCOL = OwnProtocol(
+    replies={"touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)}, "detail": _speaker}
+)

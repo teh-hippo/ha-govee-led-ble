@@ -2,9 +2,10 @@
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from enum import IntEnum
+from functools import cache
 from hashlib import sha256
 from itertools import chain
 from pathlib import Path
@@ -22,12 +23,10 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
-from custom_components.ha_govee_led_ble.models import catalogue, preset_list, registry
+from custom_components.ha_govee_led_ble.models import catalogue, registry
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.h6020.status import combined_query
-from custom_components.ha_govee_led_ble.models.h6093.projector import appearance_query
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (
@@ -46,7 +45,6 @@ from custom_components.ha_govee_led_ble.models.static_colour import flagged, who
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
-    DISPLAY_SETTING_READS,
     ENERGETIC_WITH_PALETTE,
     MUSIC_PALETTE,
     RGBIC_LOCAL_SCENES,
@@ -94,8 +92,6 @@ from custom_components.ha_govee_led_ble.protocol.writers import (
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
-    DREAMVIEW_MODULE,
-    DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
     CalibrateHdr,
     Colour,
@@ -1518,13 +1514,13 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
     resolved_all = model.variants
     representative = resolved_all[0]
     readable = frozenset().union(*(resolved.reads for resolved in resolved_all))
+    own = {
+        frame for m in resolved_all for read in m.reads for frame in frames(m, Query(read, group=read is Read.SEGMENTS))
+    }
     for read in set(Read) - readable:
-        if read is Read.HDMI_BOX_LIGHT and any(
-            Read.PARTS in m.reads and frames(m, Query(Read.PARTS)) == [parts.device_info()] for m in resolved_all
-        ):
-            continue  # AA 07 08 also supplies packed part switches
-        with pytest.raises(RefusedFrameError):
-            guard(model.schema, [_query(read)])
+        for request in _requests()[read] - own:  # one request can serve two reads
+            with pytest.raises(RefusedFrameError):
+                guard(model.schema, [request])
 
     if not any(VideoSetting.HDR_CONTRAST in resolved.video_settings for resolved in resolved_all):
         with pytest.raises(RefusedFrameError):
@@ -1730,24 +1726,16 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
     return subtypes
 
 
-def _query(read: Read) -> bytes:
-    if read is Read.LAMP_PRESETS:
-        return preset_list.preset_list(limit=1).request(()) or b""
-    if read is Read.PROJECTOR_APPEARANCE:
-        return appearance_query()
-    if read is Read.HDMI_BOX_LIGHT:
-        return parts.device_info()
-    if read is Read.TOUCH_KEY:
-        return combined_query()
-    if read in {Read.BULK_STATUS, Read.PARTS}:
-        return bulk_status.query(() if read is Read.BULK_STATUS else (read.value,))
-    if read in DISPLAY_SETTING_READS:
-        return standard_queries.query(DISPLAY_SETTING, setting=read.value)
-    if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
-        return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
-    if read is Read.SEGMENTS:
-        return standard_queries.query(read.value, group=1)
-    return standard_queries.query(read.value)
+@cache
+def _requests() -> Mapping[Read, frozenset[bytes]]:
+    """Every way a lamp asks for each read."""
+    found: dict[Read, set[bytes]] = {read: set() for read in Read}
+    found[Read.BULK_STATUS].add(bulk_status.query())
+    for model in MODELS:
+        for resolved in model.variants:
+            for read in resolved.reads:
+                found[read] |= {*frames(resolved, Query(read, group=int(read is Read.SEGMENTS)))}
+    return {read: frozenset(sent) for read, sent in found.items()}
 
 
 @pytest.mark.parametrize(

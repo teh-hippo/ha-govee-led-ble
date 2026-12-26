@@ -99,22 +99,6 @@ types:
         repeat-expr: num_domains
       - id: padding
         size: capacity - num_domains
-  touch_key_query:
-    seq:
-      - id: header
-        contents: [0xac]
-      - id: body
-        type: touch_key_query_body
-      - id: checksum
-        type: u1
-  touch_key_query_body:
-    seq:
-      - id: command
-        contents: [0x03, 0x07]
-      - id: domains
-        contents: [0x42, 0x36, 0x7a, 0x71, 0x79, 0xa5, 0x41]
-      - id: padding
-        size: 9
   record:
     params:
       - id: segment_count
