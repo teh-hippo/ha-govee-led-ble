@@ -92,17 +92,14 @@ from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
     Brightness,
-    CalibrateHdr,
     Colour,
     ColourTemp,
-    DisconnectSpeaker,
     MusicIntent,
     PaintDiy,
     PaletteDiy,
     PartPower,
     Power,
     Query,
-    RefreshInstallation,
     Scene,
     SegmentColour,
     SegmentColourTemp,
@@ -110,7 +107,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLogo,
     SetRegister,
     SetSceneGroupLayout,
-    SwapParts,
     VideoIntent,
     cancel_light_count,
     check_video,
@@ -1657,8 +1653,6 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
         for part in m.parts:
             mask = part_mask_bits(m.parts) if m.commands.writers.part_mask else None
             ops.add(frames(m, PartPower(part.key, True, mask))[0][1])
-        if m.commands.writers.swap_parts:
-            ops.add(frames(m, SwapParts())[0][1])
         for register in m.registers:
             track = 1 if register is Register.LOCAL_SOUND_PLAYBACK else None
             ops.add(frames(m, SetRegister(register, min(m.register_values(register)), track))[0][1])
@@ -1666,12 +1660,7 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             ops.add(frames(m, SetLightCount(1))[0][1])
         if Control.LOGO in m.controls:
             ops.add(frames(m, SetLogo())[0][1])
-        if m.calibrate_hdr:
-            ops.add(frames(m, CalibrateHdr())[0][1])
-        if m.disconnect_speaker:
-            ops.add(frames(m, DisconnectSpeaker())[0][1])
-        if m.refresh_installation:
-            ops.add(frames(m, RefreshInstallation())[0][1])
+        ops.update(frame[1] for action in m.actions for frame in action.frames() if frame[0] == COMMAND_PREFIX)
         if m.scene_groups_enabled:
             layout = ((10, False), (10, True))
             grouped = replace(m, scene_groups=layout)
@@ -1696,7 +1685,7 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
     for m in resolved_all:
         if m.device_presets is not None:
             subtypes.add(0x0B)
-        if m.action("initialise_projection"):
+        if m.action("initialise_projector"):
             subtypes.update({0x0C, 0x58})
         if m.scenes is not None and Capability.SCENE in m.capabilities and m.scenes.uploads:
             # A catalogue need not contain every scene type the model can upload.

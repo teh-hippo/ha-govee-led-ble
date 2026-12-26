@@ -355,7 +355,7 @@ def _controls(model: Resolved) -> list[str]:
         or model.light_capacity < 1
     ):
         errors.append("light count control needs a section layout and a positive factory light count")
-    if model.refresh_installation and (
+    if any(action.recounts for action in model.actions) and (
         Control.CONFIGURED_STRINGS in model.controls
         or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity.reads
         or Read.SEGMENTS not in model.reads

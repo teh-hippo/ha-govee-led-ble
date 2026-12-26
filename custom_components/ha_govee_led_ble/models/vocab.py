@@ -494,7 +494,6 @@ class Writers:
     music_selector: Callable[..., bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
     part_mask: Callable[[int], bytes] | None = None
-    swap_parts: Callable[[], bytes] | None = None
     light_count: Callable[[int], list[bytes]] = _light_count.direct_calibration
     light_count_cancel: Callable[[], bytes] = _light_count.direct_cancel
 

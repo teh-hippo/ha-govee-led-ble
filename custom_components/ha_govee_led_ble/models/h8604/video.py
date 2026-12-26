@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
-from ...protocol.writers import parts, standard_queries
+from ...protocol.writers import parts, standard_queries, video_settings
+from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..status import Read
 from ..video import BlankScreenControl, VideoContract, VideoControl, VideoNumber, VideoSwitch
@@ -222,4 +223,8 @@ OWN = OwnProtocol(
         },
     },
     replies={Read.HARDWARE.value: _hardware, "display_setting": _display_setting, "detail": _detail},
+)
+
+CALIBRATE_HDR = Action(
+    "calibrate_hdr", partial(video_settings.calibrate, "hdr_calibration"), then=(Read.HDR_CALIBRATION,)
 )

@@ -123,7 +123,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         bulk_partial=combined_mode or connection.bulk_partial,
         bulk_connect=connection.bulk_connect,
         retained_palette=connection.retained_palette,
-        reports_light_count=model.refresh_installation,
+        reports_light_count=any(action.recounts for action in model.actions),
         reported_kelvin=model.kelvin,
         unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
         scene_field=str(mode.get("scene_field", "scene_id")),

@@ -25,11 +25,8 @@ from .requests import BlackBorder as BlackBorder
 from .requests import BlankScreen as BlankScreen
 from .requests import Brightness as Brightness
 from .requests import BulbColours as BulbColours
-from .requests import CalibrateHdr as CalibrateHdr
-from .requests import CalibrateWhiteBalance as CalibrateWhiteBalance
 from .requests import Colour as Colour
 from .requests import ColourTemp as ColourTemp
-from .requests import DisconnectSpeaker as DisconnectSpeaker
 from .requests import DreamviewIntent as DreamviewIntent
 from .requests import DreamviewMemberBrightness as DreamviewMemberBrightness
 from .requests import DreamviewMemberConnection as DreamviewMemberConnection
@@ -39,7 +36,6 @@ from .requests import DreamviewSaturation as DreamviewSaturation
 from .requests import DreamviewSound as DreamviewSound
 from .requests import DreamviewSwitch as DreamviewSwitch
 from .requests import EdgeBrightness as EdgeBrightness
-from .requests import InitialiseProjector as InitialiseProjector
 from .requests import Intent as Intent
 from .requests import LayeredEffect as LayeredEffect
 from .requests import MusicIntent as MusicIntent
@@ -50,8 +46,8 @@ from .requests import PartPower as PartPower
 from .requests import Power as Power
 from .requests import PutBack as PutBack
 from .requests import Query as Query
-from .requests import RefreshInstallation as RefreshInstallation
 from .requests import RippleSpeed as RippleSpeed
+from .requests import RunAction as RunAction
 from .requests import Saved as Saved
 from .requests import Scene as Scene
 from .requests import SceneGroups as SceneGroups
@@ -64,7 +60,6 @@ from .requests import SetLowBlueLight as SetLowBlueLight
 from .requests import SetRegister as SetRegister
 from .requests import SetSceneGroupLayout as SetSceneGroupLayout
 from .requests import Snapshot as Snapshot
-from .requests import SwapParts as SwapParts
 from .requests import Uploaded as Uploaded
 from .requests import VideoIntent as VideoIntent
 from .requests import VideoRegister as VideoRegister

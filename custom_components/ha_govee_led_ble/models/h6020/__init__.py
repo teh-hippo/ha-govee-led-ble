@@ -10,7 +10,7 @@ from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
-from .status import OWN_PROTOCOL
+from .status import DISCONNECT_SPEAKER, OWN_PROTOCOL
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
@@ -38,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             yield spec.settings(via.device_switch("indicator_light", 8))
         if unit.firmware.at_least("1.00.39"):
             yield spec.settings(via.device_switch("touch_wake", 11))
-        yield spec.actions(via.disconnect_speaker)
+        yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.sections(6, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":

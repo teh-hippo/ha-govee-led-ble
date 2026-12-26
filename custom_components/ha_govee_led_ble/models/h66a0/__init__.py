@@ -8,7 +8,7 @@ from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
 from .music import music
 from .presets import TEMPLATES, layers
-from .video import BLANK_SCREEN_TIMERS, CONTRAST, OWN, VIDEO
+from .video import BLANK_SCREEN_TIMERS, CALIBRATE_WHITE_BALANCE, CONTRAST, OWN, VIDEO
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "2/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -28,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(14, rgb=colour, white=white, brightness=via.relative_level)
     yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
     if calibrate:
-        yield spec.actions(via.calibrate_white_balance)
+        yield spec.actions(CALIBRATE_WHITE_BALANCE)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.video(

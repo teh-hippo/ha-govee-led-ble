@@ -8,7 +8,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.vocab import Read
-from custom_components.ha_govee_led_ble.runtime.intents import CalibrateHdr, frames
+from custom_components.ha_govee_led_ble.runtime.intents import RunAction, frames
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, frame, lamp_for
 
@@ -62,5 +62,5 @@ async def test_calibration_needs_hdr_firmware(hass, setup_entry, lamp) -> None:
     model = (await setup_entry("H8604")).runtime_data.resolved
     entity_id = _button(hass)
     assert entity_id is None or hass.states.get(entity_id).state == "unavailable"
-    with pytest.raises(ValueError, match="HDR calibration"):
-        frames(model, CalibrateHdr())
+    with pytest.raises(ValueError, match="calibrate hdr"):
+        frames(model, RunAction("calibrate_hdr"))

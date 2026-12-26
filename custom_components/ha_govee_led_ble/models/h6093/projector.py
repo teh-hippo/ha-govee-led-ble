@@ -1,12 +1,15 @@
 """Projection settings and explicit first-use appearance."""
 
+from dataclasses import replace
 from functools import partial
 
 from ...protocol.converters import PERCENT_MAX, brightness_percent
 from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
 from ...protocol.transport import Upload, fragment_byte_indexed
 from ...protocol.writers import parts, standard_commands
+from ..actions import Action
 from ..appearance import Appearance, LightSource, SourceEdit
+from ..status import Read
 from .status import PROJECTION
 
 Wire = schema_root("h6093")
@@ -166,7 +169,20 @@ def scene(param: bytes) -> Upload:
     return Upload(Wire.UploadKind.scene, param[1:])
 
 
-initialise_split = partial(initialise, expanded=True)
+INITIALISE = Action(
+    "initialise_projector",
+    initialise,
+    then=(Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PROJECTOR_APPEARANCE),
+    shows={
+        "power": True,
+        ("part", PROJECTION): True,
+        "brightness": FIRST_BRIGHTNESS,
+        "mode": ("appearance", None),
+    },
+    rearranges=True,
+)
+INITIALISE_SPLIT = replace(INITIALISE, write=partial(initialise, expanded=True))
+DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, offered=False)
 set_pairing, set_pairing_prompt, set_quiet_start = (partial(setting, selector) for selector in (2, 3, 4))
 enable_sound, set_dreamview_laser = (partial(setting, selector) for selector in (6, 7))
 APPEARANCE = Appearance((STARS, AURORA), appearance_query, observed, edit, activate)

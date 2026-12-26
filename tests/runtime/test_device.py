@@ -53,6 +53,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     PartPower,
     Power,
     Query,
+    RunAction,
     Scene,
     SegmentBrightness,
     SegmentColour,
@@ -60,7 +61,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
     SetLowBlueLight,
     SetRegister,
-    SwapParts,
     VideoIntent,
     WhiteBalance,
     complete,
@@ -481,7 +481,7 @@ async def test_relative_swap_is_not_retried_and_refreshes_after_missing_ack(hass
     lamp.swap_ack = False
 
     with pytest.raises(TimeoutError, match="may have happened"):
-        await device.submit(SwapParts())
+        await device.submit(RunAction("swap_bars"))
     assert sum(packet[:2] == b"\x33\x34" for packet in lamp.written) == 1
     assert (baseline := device.state.baseline) is not None and baseline["colour", 10] == (255, 0, 0)
     await device.release()
@@ -492,7 +492,7 @@ async def test_two_relative_swap_requests_are_not_coalesced(hass, lamp) -> None:
     device = Device(hass, ADDRESS, COMBINED_PARTS)
     await device.refresh()
     lamp.written.clear()
-    assert all(await asyncio.gather(device.submit(SwapParts()), device.submit(SwapParts())))
+    assert all(await asyncio.gather(device.submit(RunAction("swap_bars")), device.submit(RunAction("swap_bars"))))
     assert sum(packet[:2] == b"\x33\x34" for packet in lamp.written) == 2
     await device.release()
 
@@ -504,7 +504,7 @@ async def test_relative_swap_with_incomplete_readback_cannot_restore_stale_colou
     await device.submit(SegmentColour((((1,), (255, 0, 0)),)))
     assert device.state.baseline is not None
     lamp.drop[Domain.segments] = 1
-    assert await device.submit(SwapParts())
+    assert await device.submit(RunAction("swap_bars"))
     assert device.static_snapshot() is None
     assert device.state.value(("colour", 1)) is None
     await device.release()

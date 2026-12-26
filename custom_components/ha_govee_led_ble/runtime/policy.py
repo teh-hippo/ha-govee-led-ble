@@ -12,13 +12,7 @@ from .intents import Intent
 def build_under_lock(model: Resolved, intent: Intent) -> bool:
     if uses_scene_groups(intent):
         return True
-    if isinstance(
-        intent,
-        intents.CalibrateWhiteBalance
-        | intents.CalibrateHdr
-        | intents.RefreshInstallation
-        | intents.InitialiseProjector,
-    ):
+    if isinstance(intent, intents.RunAction):
         return True
     if not isinstance(model.geometry.sections, SectionLayout):
         return False
@@ -40,7 +34,7 @@ def uses_scene_groups(intent: Intent) -> bool:
 
 
 def changes_scene_layout(intent: Intent) -> bool:
-    return isinstance(intent, intents.SetLightCount | intents.RefreshInstallation) or (
+    return isinstance(intent, intents.SetLightCount) or (
         isinstance(intent, intents.SetRegister)
         and intent.register in {Register.CONFIGURED_STRINGS, Register.STRIP_DIRECTION}
     )

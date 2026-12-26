@@ -27,10 +27,8 @@ from .requests import (
     BlackBorder,
     BlankScreen,
     Brightness,
-    CalibrateHdr,
     Colour,
     ColourTemp,
-    DisconnectSpeaker,
     DreamviewMemberBrightness,
     DreamviewMemberConnection,
     DreamviewSameBrightness,
@@ -39,7 +37,6 @@ from .requests import (
     DreamviewSound,
     DreamviewSwitch,
     EdgeBrightness,
-    InitialiseProjector,
     Intent,
     LayeredEffect,
     MusicIntent,
@@ -49,8 +46,8 @@ from .requests import (
     PartPower,
     Power,
     PutBack,
-    RefreshInstallation,
     RippleSpeed,
+    RunAction,
     Saved,
     Scene,
     SceneGroups,
@@ -62,7 +59,6 @@ from .requests import (
     SetLowBlueLight,
     SetRegister,
     SetSceneGroupLayout,
-    SwapParts,
     Uploaded,
     VideoIntent,
     VideoRegister,
@@ -242,8 +238,6 @@ def also_changed(m: Resolved, intent: Intent, mode: object) -> list[Read]:
         found.append(Read.POWER)
     if isinstance(intent, DreamviewMemberBrightness) and evidence(m, intent) != Read.DREAMVIEW_BRIGHTNESS:
         found.append(Read.DREAMVIEW_BRIGHTNESS)  # the positions are read back, not guessed
-    if isinstance(intent, CalibrateHdr):
-        found.append(Read.HDR_CALIBRATION)
     if isinstance(intent, DreamviewMemberConnection):
         found.append(Read.DREAMVIEW_MEMBERS)
     if isinstance(intent, SetSceneGroupLayout):
@@ -257,14 +251,12 @@ def also_changed(m: Resolved, intent: Intent, mode: object) -> list[Read]:
 
 def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
-    if isinstance(intent, InitialiseProjector | CalibrateHdr | DisconnectSpeaker):
+    if isinstance(intent, RunAction):
         return ACK
     if isinstance(intent, SceneGroups):
         return Read.COLOUR_MODE
     if isinstance(intent, SetSceneGroupLayout):
         return Read.SCENE_GROUPS
-    if isinstance(intent, RefreshInstallation):
-        return Read.PHYSICAL_IC_COUNT
     if isinstance(intent, SetRegister):
         if intent.register is Register.BRIGHTNESS_MODE or intent.register in m.write_only_registers:
             return ACK
@@ -291,7 +283,7 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return ACK
     if isinstance(intent, PartPower) and Read.PARTS in m.reads:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
-    if isinstance(intent, (PartPower, SwapParts, SetLogo, SetLowBlueLight, *DREAMVIEW_INTENTS)):
+    if isinstance(intent, (PartPower, SetLogo, SetLowBlueLight, *DREAMVIEW_INTENTS)):
         return ACK
     if isinstance(intent, PutBack):  # the mode reply shows the effect left
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None

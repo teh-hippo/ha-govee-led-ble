@@ -7,10 +7,11 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.ha_govee_led_ble.models.h66a0.video import CALIBRATE_WHITE_BALANCE
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, CalibrateWhiteBalance, VideoIntent
+from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, RunAction, VideoIntent
 from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 from tests.lamps import HVIDEO
 
@@ -21,7 +22,7 @@ PICTURE = MODELS["H6099"]
 def _calibration(unit, spec, via, read):
     yield spec.light(power=via.power)
     if unit.wifi_hardware.one_of("6.01.00") and unit.wifi_firmware.below("1.00.22"):
-        yield spec.actions(via.calibrate_white_balance)
+        yield spec.actions(CALIBRATE_WHITE_BALANCE)
         yield spec.reports(read.calibrated)
 
 
@@ -128,14 +129,14 @@ async def test_calibration_cannot_borrow_a_grant_from_the_previous_connection(ha
     lamp.versions.update({Domain.wifi_firmware: b"1.00.21", Domain.wifi_hardware: b"6.01.00"})
     try:
         await device.refresh()
-        assert device.identity.current.calibrate_white_balance
+        assert device.identity.current.actions
         await device.release()
         if malformed:
             lamp.versions[missing] = b"invalid"
         else:
             lamp.drop[missing] = 100
-        with pytest.raises(ValueError, match="calibration"):
-            await device.submit(CalibrateWhiteBalance())
+        with pytest.raises(ValueError, match="calibrate white balance"):
+            await device.submit(RunAction("calibrate_white_balance"))
         assert START not in lamp.written
     finally:
         await device.release()
@@ -157,7 +158,7 @@ async def test_queued_calibrations_each_wait_for_a_separate_completion(hass, lam
     monkeypatch.setattr(device.link, "write", record)
     try:
         async with asyncio.timeout(2), asyncio.TaskGroup() as group:
-            calls = [group.create_task(device.submit(CalibrateWhiteBalance())) for _ in range(2)]
+            calls = [group.create_task(device.submit(RunAction("calibrate_white_balance"))) for _ in range(2)]
             for call in calls:
                 await writes.get()
                 assert not call.done()
