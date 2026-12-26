@@ -14,15 +14,6 @@ types:
         type: u2le
       - id: scene_type
         type: u1
-  scene_with_music:
-    seq:
-      - id: code
-        type: u2le
-      - id: music_code
-        doc: Zero when scene audio is disabled.
-        type: u2le
-      - id: unknown_tail
-        size-eos: true
   diy_selector:
     seq:
       - id: code

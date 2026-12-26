@@ -11,7 +11,6 @@ meta:
     - /protocol/blocks/standard_queries
     - /protocol/blocks/standard_status
     - /protocol/blocks/lamp_reports
-    - /protocol/blocks/segment_page
     - /protocol/blocks/light_count
     - /protocol/blocks/parts
     - /protocol/blocks/power_on

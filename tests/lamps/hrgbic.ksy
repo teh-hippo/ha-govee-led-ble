@@ -10,7 +10,6 @@ meta:
     - /protocol/blocks/standard_status
     - /protocol/blocks/lamp_reports
     - /protocol/blocks/selectors
-    - /protocol/blocks/segment_page
     - /protocol/blocks/upload
     - /protocol/blocks/effect_bodies
 doc: A test-only lamp for standard RGBIC frames and uploads.

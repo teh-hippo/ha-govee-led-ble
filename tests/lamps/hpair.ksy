@@ -10,7 +10,6 @@ meta:
     - /protocol/blocks/standard_status
     - /protocol/blocks/standard_commands
     - /protocol/blocks/standard_queries
-    - /protocol/blocks/segment_page
 types:
   upload_body:
     doc: No upload can reach this type; write accepts no upload frames.

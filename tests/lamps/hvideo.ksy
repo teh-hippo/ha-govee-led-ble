@@ -10,7 +10,6 @@ meta:
     - /protocol/blocks/standard_status
     - /protocol/blocks/lamp_reports
     - /protocol/blocks/selectors
-    - /protocol/blocks/segment_page
     - /protocol/blocks/upload
     - /protocol/blocks/early_upload
     - /protocol/blocks/early_commands

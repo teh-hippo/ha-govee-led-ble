@@ -44,12 +44,3 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  reply_body:
-    seq:
-      - id: unknown_prefix
-        type: u1
-      - id: state
-        type: u1
-        enum: power_on_state
-      - id: unknown_tail
-        size-eos: true

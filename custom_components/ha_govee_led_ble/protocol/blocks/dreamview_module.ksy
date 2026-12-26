@@ -49,25 +49,6 @@ types:
             'selector::saturation': dreamview::flag
             'selector::sample': dreamview::sample
             'selector::sound': dreamview::sound
-  reply:
-    seq:
-      - id: setting
-        type: u1
-        enum: selector
-        valid:
-          in-enum: true
-      - id: body
-        size-eos: true
-        type:
-          switch-on: setting
-          cases:
-            'selector::switch': dreamview::flag
-            'selector::brightness': dreamview::levels
-            'selector::same_brightness': dreamview::flag
-            'selector::members': dreamview::connections
-            'selector::saturation': dreamview::flag
-            'selector::sample': dreamview::sample
-            'selector::sound': dreamview::sound
   query:
     seq:
       - id: setting
