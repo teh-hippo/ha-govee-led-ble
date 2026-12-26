@@ -8,8 +8,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import CONTROL_SPECS, Control, LowBlueLightSpec, NumberSpec
-from .runtime.intents import SetLightCount, SetLowBlueLight, SetRegister
+from .models.vocab import Control, LevelSwitchSpec, NumberSpec
+from .runtime.intents import SetLightCount, SetOwn, SetRegister
 
 PARALLEL_UPDATES = 0
 
@@ -18,11 +18,13 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = coordinator.model.controls
     async_add_entities(
         [
             *(GoveeNumber(coordinator, control, spec) for control, spec in coordinator.model.control_specs(NumberSpec)),
-            *([GoveeLowBlueLightLevel(coordinator)] if Control.LOW_BLUE_LIGHT in shown else []),
+            *(
+                GoveeSwitchLevel(coordinator, control, spec)
+                for control, spec in coordinator.model.control_specs(LevelSwitchSpec)
+            ),
         ]
     )
 
@@ -73,29 +75,29 @@ class GoveeNumber(GoveeEntity, NumberEntity):
         await self._submit(SetRegister(self._register, round(value)) if self._register else SetLightCount(round(value)))
 
 
-class GoveeLowBlueLightLevel(GoveeEntity, NumberEntity):
+class GoveeSwitchLevel(GoveeEntity, NumberEntity):
+    """The level of a setting that is also a switch; choosing one switches it on."""
+
     _attr_entity_category = EntityCategory.CONFIG
-    _attr_translation_key = "low_blue_light"
     _attr_mode = NumberMode.SLIDER
     _attr_native_step = 1.0
     _attr_native_unit_of_measurement = None
 
-    def __init__(self, coordinator: GoveeCoordinator) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: LevelSwitchSpec) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{self.addr}_low_blue_light"
-        spec = CONTROL_SPECS[Control.LOW_BLUE_LIGHT]
-        assert isinstance(spec, LowBlueLightSpec)
-        self._attr_native_min_value = float(spec.minimum)
-        self._attr_native_max_value = float(spec.maximum)
+        self._control, self._spec = control, spec
+        self._attr_translation_key = control.value
+        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_native_min_value, self._attr_native_max_value = map(float, spec.bounds)
 
     @property
     def available(self) -> bool:
-        return super().available and Control.LOW_BLUE_LIGHT in self.coordinator.resolved.controls
+        return super().available and self._control in self.coordinator.resolved.controls
 
     @property
     def native_value(self) -> float | None:
-        value = self._value("low_blue_light_level")
+        value = self._value(self._spec.level_field)
         return float(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
     async def async_set_native_value(self, value: float) -> None:
-        await self._submit(SetLowBlueLight(True, round(value)))
+        await self._submit(SetOwn(self._control.value, {"enabled": True, "level": round(value)}))

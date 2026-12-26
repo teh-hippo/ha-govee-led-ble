@@ -34,5 +34,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.external_music,
         read.music(every_colour_inline),
-        read.sections(3, colour=read.tint, white_per_head=True),
+        read.sections(3, colour=read.tint),
     )

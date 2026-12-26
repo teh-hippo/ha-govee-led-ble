@@ -8,6 +8,28 @@ from .status import Read
 
 if TYPE_CHECKING:
     from .product import Resolved
+    from .vocab import ControlSpec
+
+
+@dataclass(frozen=True, slots=True)
+class Recall:
+    """What stands in for a value the request leaves out: the last one the lamp reported or accepted, under the
+    name its replies give it."""
+
+    omitted: str
+    field: str
+    default: int
+
+
+@dataclass(frozen=True, slots=True)
+class OwnSetting:
+    """A setting only this lamp has.  Its request carries values by name, and what they mean is the lamp's."""
+
+    write: Callable[[Resolved, Mapping[str, Any]], list[bytes]]
+    shows: Callable[[Resolved, Mapping[str, Any]], Mapping[Any, object]]  # what replies then report
+    confirm: Read | None = None  # None: the lamp accepting it
+    recall: Recall | None = None
+    spec: ControlSpec | None = None  # its control, where the setting shares a control's name
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +39,7 @@ class OwnProtocol:
     Replies are keyed by domain or report name and add to, or correct, what shared code read.
     `gathered` reads what several records of one combined reply carry between them."""
 
+    settings: Mapping[str, OwnSetting] = field(default_factory=dict)
     commands: Mapping[str, Callable[[Resolved, Any], list[bytes]]] = field(default_factory=dict)
     queries: Mapping[Read, Callable[[], bytes]] = field(default_factory=dict)
     replies: Mapping[str, Callable[[Resolved, Any], Mapping[Any, object]]] = field(default_factory=dict)

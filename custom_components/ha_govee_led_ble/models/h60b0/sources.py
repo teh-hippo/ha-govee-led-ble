@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
-from ..own_protocol import OwnProtocol
+from ..own_protocol import OwnProtocol, OwnSetting
 from ..part_status import packed_switches
-from ..status import PartStatus
+from ..status import PartStatus, Read
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 _WIRE = schema_root("h60b0")
 Light = _WIRE.Light
 Setting = _WIRE.SourceSetting
+_TOP, _BOTTOM = 1, 3
 
 
 def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask: int = 0) -> bytes:
@@ -58,10 +59,20 @@ def _whole_white(m: Resolved, request: Any) -> list[bytes]:
     return [m.settable_colour.write(m.commands.kelvin_direct_rgb, value, preview, 1)]
 
 
-def _white_source(m: Resolved, request: Any) -> list[bytes]:
-    if request.level is not None:
-        return [white(request.level, brightness=True)]
-    return [white(m.commands.kelvin(request.kelvin or 0)[0], brightness=False)]
+def _white_level(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    return [white(values["value"], brightness=True)]
+
+
+def _white_kelvin(m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    return [white(m.commands.kelvin(values["value"])[0], brightness=False)]
+
+
+def _shows_kelvin(m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
+    return {("white_kelvin", _BOTTOM): m.commands.kelvin(values["value"])[0]}
+
+
+def _ripple_speed(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    return [ripple(values["value"])]
 
 
 def _section_colours(m: Resolved, request: Any) -> list[bytes]:
@@ -81,9 +92,9 @@ def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
         raise ValueError("the bottom light has no white range")
     low, high = white.kelvin.display_bounds
     return {
-        ("ripple_speed", 1): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
-        ("white_kelvin", 3): data.bottom_kelvin if low <= data.bottom_kelvin <= high else None,
-        ("white_level", 3): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
+        ("ripple_speed", _TOP): data.ripple_speed if data.ripple_speed <= PERCENT_MAX else None,
+        ("white_kelvin", _BOTTOM): data.bottom_kelvin if low <= data.bottom_kelvin <= high else None,
+        ("white_level", _BOTTOM): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
     }
 
 
@@ -93,11 +104,18 @@ def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
 
 
 OWN_PROTOCOL = OwnProtocol(
+    settings={
+        "white_kelvin": OwnSetting(_white_kelvin, _shows_kelvin, confirm=Read.PARTS),
+        "white_level": OwnSetting(
+            _white_level, lambda _, values: {("white_level", _BOTTOM): values["value"]}, confirm=Read.PARTS
+        ),
+        "ripple_speed": OwnSetting(
+            _ripple_speed, lambda _, values: {("ripple_speed", _TOP): values["value"]}, confirm=Read.PARTS
+        ),
+    },
     commands={
         "Colour": lambda m, request: [m.settable_colour.write(request.rgb, 0, (0, 0, 0), 1)],
         "ColourTemp": _whole_white,
-        "RippleSpeed": lambda _, request: [ripple(request.speed)],
-        "WhiteSource": _white_source,
         "SegmentColour": _section_colours,
         "SegmentColourTemp": _section_white,
         "SegmentBrightness": lambda m, request: palette(
@@ -137,9 +155,9 @@ PARTS = PartStatus(
     refuses=_two_at_most,
     remembers_appearance=True,
     put_back={
-        ("white_kelvin", 3): ("WhiteSource", "kelvin"),
-        ("white_level", 3): ("WhiteSource", "level"),
-        ("ripple_speed", 1): ("RippleSpeed", "speed"),
+        ("white_kelvin", _BOTTOM): "white_kelvin",
+        ("white_level", _BOTTOM): "white_level",
+        ("ripple_speed", _TOP): "ripple_speed",
     },
     lowest_section_level=1,
     restore_order=(3, 1, 2),  # the bottom before the top and side

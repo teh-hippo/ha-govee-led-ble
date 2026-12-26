@@ -30,7 +30,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ConnectRead,
     Control,
     EffectKind,
-    LowBlueLightSpec,
+    LevelSwitchSpec,
     NumberSpec,
     Read,
     Register,
@@ -71,7 +71,7 @@ _PLATFORMS: dict[type[Any], tuple[str, ...]] = {
     SelectSpec: ("select",),
     NumberSpec: ("number",),
     SensorSpec: ("sensor",),
-    LowBlueLightSpec: ("switch", "number"),
+    LevelSwitchSpec: ("switch", "number"),
 }
 
 

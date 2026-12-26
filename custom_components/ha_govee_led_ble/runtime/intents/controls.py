@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 
+from ...models.own_protocol import OwnSetting, Recall
 from ...models.product import Part, Resolved
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
@@ -42,8 +43,7 @@ from .requests import (
     SegmentColour,
     SegmentColourTemp,
     SetLightCount,
-    SetLogo,
-    SetLowBlueLight,
+    SetOwn,
     SetRegister,
 )
 
@@ -93,10 +93,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
                 raise ValueError(f"light count must be between 1 and {capacity}")
             return m.commands.writers.light_count(count)
-        case SetLogo():
-            raise ValueError(f"{m.sku} with this identity has no logo setting")
-        case SetLowBlueLight():
-            raise ValueError(f"{m.sku} with this identity has no low-blue-light setting")
+        case SetOwn():
+            return own_setting(m, intent).write(m, intent.values)
     raise ValueError(f"unknown intent {intent!r}")
 
 
@@ -179,6 +177,18 @@ def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
         raise ValueError(f"{m.sku} does not say how to set {intent.register.replace('_', ' ')}")
     built = writer(intent.value)
     return built if isinstance(built, list) else [built]
+
+
+def own_setting(m: Resolved, intent: SetOwn) -> OwnSetting:
+    if (setting := m.own.settings.get(intent.name)) is None:
+        raise ValueError(f"{m.sku} with this identity has no {intent.name.replace('_', ' ')} setting")
+    return setting
+
+
+def recall(m: Resolved, intent: Intent) -> Recall | None:
+    """What the request leaves for the last known value to fill, once its turn comes."""
+    setting = m.own.settings.get(intent.name) if isinstance(intent, SetOwn) else None
+    return setting.recall if setting else None
 
 
 def lamp_part(m: Resolved, key: str) -> Part:

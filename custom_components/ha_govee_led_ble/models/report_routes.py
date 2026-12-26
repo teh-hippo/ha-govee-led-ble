@@ -103,10 +103,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
     names = set(reports)
     bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
     reads, polled, combined_mode = _schedule(model, names, parts, bulk)
-    if pages and pages.white_per_head:
-        heads = tuple(part.segments for part in model.parts if part.controls.white)
-        if not parts.individual or heads != tuple((n,) for n in range(1, model.segments + 1)):
-            raise ValueError("Head white needs one indexed white control per section")
     light = model.light
     mode = reports["mode"].options if "mode" in reports else {}
     return StandardStatus(

@@ -19,9 +19,7 @@ from ..models.vocab import (
     ACK,
     Clock,
     ConnectRead,
-    Control,
     Evidence,
-    LowBlueLightSpec,
     Read,
     Register,
     Reread,
@@ -102,7 +100,7 @@ class Commands:
         self._exchange = Exchange(link, identity, bulk)
         self._lock = asyncio.Lock()
         self._latest: dict[Hashable, int] = {}
-        self._low_blue_level: int | None = None
+        self._recalled: dict[FieldKey, int] = {}
         self._last_video: tuple[tuple[object, ...], object | None] | None = None  # what fresh video last showed
         self._recovery: asyncio.Task[None] | None = None
         self._next_state_poll = self._next_segment_poll = 0.0
@@ -117,8 +115,9 @@ class Commands:
 
     def observe(self, event: Ack | Reply) -> bool:
         if isinstance(event, Reply):
-            if type(level := event.fields.get("low_blue_light_level")) is int:
-                self._low_blue_level = level
+            for setting in self.identity.current.own.settings.values():
+                if setting.recall and type(value := event.fields.get(setting.recall.field)) is int:
+                    self._recalled[setting.recall.field] = value
             video = self.identity.current.video
             if video and video.fresh and _video_shown(event.fields):
                 self._last_video = (self.identity.video_observation_key(), _shown_video(video.fresh, event.fields))
@@ -189,7 +188,7 @@ class Commands:
         values = operations.expected_state(m, intent, steps)
         key = operations.control(m, intent)
         token = self._latest[key] = self.state.next_generation()
-        generations = {} if deferred or isinstance(intent, intents.SetLowBlueLight) else self._request(m, values, token)
+        generations = {} if deferred or intents.recall(m, intent) else self._request(m, values, token)
         attempts = None
         try:
             async with self._lock:
@@ -207,8 +206,8 @@ class Commands:
                             m, deferred = self._ready_model(m, intent, deferred, submission)
                             intent, steps = self._ready_steps(m, intent, steps, new, deferred, selector_when)
                             fresh = operations.expected_state(m, intent, steps) if deferred or new else values
-                            if deferred or fresh != values or isinstance(intent, intents.SetLowBlueLight):
-                                values, generations = fresh, self._request(m, fresh, token, replacing=generations)
+                            if deferred or fresh != values or intents.recall(m, intent):
+                                values, generations = fresh, self._request(m, fresh, token, intent, generations)
                             try:
                                 ok = await self._execute(m, intent, steps, generations, values)
                             finally:
@@ -276,12 +275,12 @@ class Commands:
         m: Resolved,
         values: Mapping[FieldKey, object],
         token: int,
-        *,
+        intent: Intent | None = None,
         replacing: Mapping[FieldKey, int] | None = None,
     ) -> dict[FieldKey, int]:
         if replacing:
             self.state.withdraw(replacing)
-        guarded: set[FieldKey] = {key for key in values if key in {"low_blue_light_enabled", "low_blue_light_level"}}
+        guarded: set[FieldKey] = set(values) if intent and intents.recall(m, intent) else set()
         if m.commands.writers.part_mask or m.status.part_status.replies:
             guarded.update(key for key in values if isinstance(key, tuple) and key[0] == "part")
         return self.state.request(values, guarded=guarded or None, generation=token)
@@ -1088,8 +1087,10 @@ class Commands:
         self, intent: Intent, values: Mapping[FieldKey, object], expected: Mapping[FieldKey, object]
     ) -> None:
         self.state.delivered(values)
-        if isinstance(intent, intents.SetLowBlueLight) and type(level := expected.get("low_blue_light_level")) is int:
-            self._low_blue_level = level
+        if (recall := intents.recall(self.identity.current, intent)) and type(
+            value := expected.get(recall.field)
+        ) is int:
+            self._recalled[recall.field] = value
 
     async def _refresh_configured_segments(self, confirmed: bool) -> None:
         if not confirmed:
@@ -1115,15 +1116,17 @@ class Commands:
             count = reply.fields["edge_count"]
             assert isinstance(count, int)
             return intent.frames(m, retained, count), {**values, "retained_edge_pair": retained, "edge_count": count}
-        if isinstance(intent, intents.SetLowBlueLight) and intent.level is None:
-            spec = m.control_spec(Control.LOW_BLUE_LIGHT)
-            assert isinstance(spec, LowBlueLightSpec)
-            cached: object = self._low_blue_level
-            if cached is None:
-                cached = self.state.remembered.get("low_blue_light_level")
-            level = cached if isinstance(cached, int) and not isinstance(cached, bool) else spec.default_level
-            known = replace(intent, level=level, reported=True)
-            return intents.frames(m, known), {**values, "low_blue_light_level": level}
+        if (
+            isinstance(intent, intents.SetOwn)
+            and (recall := intents.recall(m, intent))
+            and recall.omitted not in intent.values
+        ):
+            last = self._recalled.get(recall.field, self.state.remembered.get(recall.field))
+            known: dict[str, object] = {recall.field: last if type(last) is int else recall.default}
+            return intents.frames(m, replace(intent, values={**intent.values, **known})), {
+                **values,
+                recall.field: known[recall.field],
+            }
         if not isinstance(intent, intents.PartPower) or m.commands.writers.part_mask is None:
             return frames, values
         fresh = await self.read([Query(Read.PARTS)], once=True)

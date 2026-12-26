@@ -77,7 +77,6 @@ from .vocab import (
     PaletteSpec,
     Register,
     SelectSpec,
-    SensorSpec,
     StandardCommands,
     SwitchSpec,
     VideoSetting,
@@ -361,7 +360,6 @@ class SectionReport(Observation):
     colour_only: bool = False
     combined: bool = False
     colour: SectionColour | None = None
-    white_per_head: bool = False
     replay_levels_through: int | None = None
 
 
@@ -383,7 +381,6 @@ class Reports:
     camera_status = Observation("camera_status")
     external_music = Observation("external_music")
     gradual = Observation("gradual")
-    logo_mode = Observation("logo_mode")
     mode = Observation("mode")
 
     @staticmethod
@@ -402,7 +399,6 @@ class Reports:
         colour_only: bool = False,
         combined: bool = False,
         colour: SectionColour | None = None,
-        white_per_head: bool = False,
         replay_levels_through: int | None = None,
     ) -> SectionReport:
         return SectionReport(
@@ -411,7 +407,6 @@ class Reports:
             colour_only=colour_only,
             combined=combined,
             colour=colour,
-            white_per_head=white_per_head,
             replay_levels_through=replay_levels_through,
         )
 
@@ -1037,10 +1032,7 @@ class Resolved:
                 controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
                 continue
             controls.add(Control(route.name))
-        if "SetLogo" in self.own.commands:
-            controls.add(Control.LOGO)
-        if "SetLowBlueLight" in self.own.commands:
-            controls.add(Control.LOW_BLUE_LIGHT)
+        controls.update(Control(name) for name, setting in self.own.settings.items() if setting.spec)
         if Reports.calibrated in self.reports:
             controls.add(Control.WHITE_BALANCE_CALIBRATED)
         if Reports.camera_status in self.reports:
@@ -1094,10 +1086,8 @@ class Resolved:
         )
 
     def control_spec(self, control: Control) -> ControlSpec:
-        if control is Control.LOGO:
-            for report in self.reports:
-                if report.name == "logo_mode":
-                    return SensorSpec(Read.LOGO, tuple(str(name) for name in report.arguments))
+        if (own := self.own.settings.get(control.value)) and own.spec:
+            return own.spec
         if control is Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
         route = next((each for each in self.setting_operations if each.name == control.value), None)

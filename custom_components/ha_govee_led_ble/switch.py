@@ -12,8 +12,8 @@ from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
 from .models.product import Part
-from .models.vocab import Control, SwitchSpec
-from .runtime.intents import PartPower, SetLowBlueLight, SetRegister
+from .models.vocab import Control, LevelSwitchSpec, SwitchSpec
+from .runtime.intents import PartPower, SetOwn, SetRegister
 
 PARALLEL_UPDATES = 0
 
@@ -22,11 +22,13 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: GoveeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     coordinator = entry.runtime_data
-    shown = coordinator.model.controls
     async_add_entities(
         [
             *(GoveeSwitch(coordinator, control, spec) for control, spec in coordinator.model.control_specs(SwitchSpec)),
-            *([GoveeLowBlueLightSwitch(coordinator)] if Control.LOW_BLUE_LIGHT in shown else []),
+            *(
+                GoveeLevelSwitch(coordinator, control, spec)
+                for control, spec in coordinator.model.control_specs(LevelSwitchSpec)
+            ),
             *(GoveePartSwitch(coordinator, part) for part in coordinator.parts),
         ]
     )
@@ -91,25 +93,28 @@ class GoveePartSwitch(GoveeEntity, SwitchEntity):
         await self._submit(PartPower(self._part.key, False))
 
 
-class GoveeLowBlueLightSwitch(GoveeEntity, SwitchEntity):
-    _attr_entity_category = EntityCategory.CONFIG
-    _attr_translation_key = "low_blue_light"
+class GoveeLevelSwitch(GoveeEntity, SwitchEntity):
+    """The switch of a setting that also has a level."""
 
-    def __init__(self, coordinator: GoveeCoordinator) -> None:
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: LevelSwitchSpec) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{self.addr}_low_blue_light"
+        self._control, self._spec = control, spec
+        self._attr_translation_key = control.value
+        self._attr_unique_id = f"{self.addr}_{control.value}"
 
     @property
     def available(self) -> bool:
-        return super().available and Control.LOW_BLUE_LIGHT in self.coordinator.resolved.controls
+        return super().available and self._control in self.coordinator.resolved.controls
 
     @property
     def is_on(self) -> bool | None:
-        value = self._value("low_blue_light_enabled")
+        value = self._value(self._spec.enabled_field)
         return value if isinstance(value, bool) else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._submit(SetLowBlueLight(True))
+        await self._submit(SetOwn(self._control.value, {"enabled": True}))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._submit(SetLowBlueLight(False))
+        await self._submit(SetOwn(self._control.value, {"enabled": False}))

@@ -103,7 +103,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentColour,
     SegmentColourTemp,
     SetLightCount,
-    SetLogo,
+    SetOwn,
     SetRegister,
     SetSceneGroupLayout,
     VideoIntent,
@@ -1662,7 +1662,7 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
         if Control.LIGHT_COUNT in m.controls:
             ops.add(frames(m, SetLightCount(1))[0][1])
         if Control.LOGO in m.controls:
-            ops.add(frames(m, SetLogo())[0][1])
+            ops.add(frames(m, SetOwn("logo", {"colour": None, "brightness": None}))[0][1])
         ops.update(frame[1] for action in m.actions for frame in action.frames() if frame[0] == COMMAND_PREFIX)
         if m.scene_groups_enabled:
             layout = ((10, False), (10, True))

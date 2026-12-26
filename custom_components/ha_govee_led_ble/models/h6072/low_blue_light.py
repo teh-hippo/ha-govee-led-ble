@@ -5,13 +5,15 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
-from ..own_protocol import OwnProtocol
+from ..own_protocol import OwnProtocol, OwnSetting, Recall
 from ..status import Read
+from ..vocab import LevelSwitchSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
 
 _QUERY_ZEROS = 16
+_NAME, _ENABLED, _LEVEL = "low_blue_light", "low_blue_light_enabled", "low_blue_light_level"
 
 
 def _start(kind: str, body_type: str) -> tuple[Any, Any]:
@@ -22,16 +24,17 @@ def _start(kind: str, body_type: str) -> tuple[Any, Any]:
     return root, root.body
 
 
-def _set(_m: Resolved, request: Any) -> list[bytes]:
-    level = PERCENT_MAX if request.level is None else request.level
-    if type(request.enabled) is not bool or type(level) is not int:
+def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    enabled, chosen = values["enabled"], "level" in values
+    level = values["level"] if chosen else values.get(_LEVEL, PERCENT_MAX)
+    if type(enabled) is not bool or type(level) is not int:
         raise ValueError("invalid low-blue-light setting")
-    if not (0 if request.reported else 1) <= level <= PERCENT_MAX:
+    if not (1 if chosen else 0) <= level <= PERCENT_MAX:  # the lamp may report zero, but nobody may choose it
         raise ValueError("invalid low-blue-light setting")
     root, command = _start("command", "CommandWrite")
     command.opcode = schema_root("standard_commands").CommandOp.low_blue_light
     command.body = body = child(schema_root("h6072").SetBody, command)
-    body.enabled = int(request.enabled)
+    body.enabled = int(enabled)
     body.red, body.green, body.blue = PERCENT_MAX, PERCENT_MAX, level
     return [serialize_frame(root)]
 
@@ -45,9 +48,22 @@ def _query() -> bytes:
 
 
 def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
-    return {"low_blue_light_enabled": data.enabled == 1, "low_blue_light_level": data.blue}
+    return {_ENABLED: data.enabled == 1, _LEVEL: data.blue}
+
+
+def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
+    return {_ENABLED: values["enabled"], **({_LEVEL: values["level"]} if "level" in values else {})}
 
 
 OWN = OwnProtocol(
-    commands={"SetLowBlueLight": _set}, queries={Read.LOW_BLUE_LIGHT: _query}, replies={"low_blue_light": _reported}
+    settings={
+        _NAME: OwnSetting(
+            _set,
+            _shows,
+            recall=Recall("level", _LEVEL, PERCENT_MAX),
+            spec=LevelSwitchSpec(Read.LOW_BLUE_LIGHT, _ENABLED, _LEVEL, (1, PERCENT_MAX)),
+        )
+    },
+    queries={Read.LOW_BLUE_LIGHT: _query},
+    replies={_NAME: _reported},
 )

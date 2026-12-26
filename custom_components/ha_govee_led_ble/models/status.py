@@ -184,9 +184,7 @@ class PartStatus:
     individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
     refuses: Callable[[Sequence[bool], bool], str | None] | None = None  # why not, given the switches and the request
     remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
-    put_back: Mapping[tuple[str, int], tuple[str, str]] = field(
-        default_factory=dict
-    )  # more fields, each with its request
+    put_back: Mapping[tuple[str, int], str] = field(default_factory=dict)  # more fields, each with its own setting
     lowest_section_level: int = 0
     restore_order: tuple[int, ...] = ()  # part numbers, in the order a put-back switches them; off always goes first
 

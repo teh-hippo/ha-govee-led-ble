@@ -1,5 +1,7 @@
 """Diagnostic enum sensors."""
 
+from collections.abc import Mapping
+
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -31,7 +33,7 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
     def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SensorSpec) -> None:
         super().__init__(coordinator)
         self._control = control
-        self._read = spec.read
+        self._read, self._spec = spec.read, spec
         self._attr_translation_key = control.value
         self._attr_unique_id = f"{self.addr}_{control.value}"
         self._attr_options = list(spec.options)
@@ -41,17 +43,14 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
         return super().available and self._control in self.coordinator.resolved.controls
 
     @property
-    def extra_state_attributes(self) -> dict[str, object] | None:
-        if self._read is Read.LOGO and isinstance(value := self._value(self._read.value), tuple):
-            return {"rgb_color": value[0], "brightness_pct": value[1]}
-        return None
+    def extra_state_attributes(self) -> Mapping[str, object] | None:
+        return self._spec.attributes(self._value(self._read.value)) if self._spec.attributes else None
 
     @property
     def native_value(self) -> str | None:
         """The last reply's status: a poll without one keeps it, as the hardware state has not changed."""
-        if self._read is Read.LOGO:
-            value = self._value(self._read.value)
-            return "custom" if isinstance(value, tuple) else "auto" if value == "auto" else None
+        if self._spec.state:
+            return self._spec.state(self._value(self._read.value))
         observed = self.coordinator.device.state.field(self._read.value).observed
         if self._read is Read.WHITE_BALANCE_CALIBRATED:
             return ("calibrated" if observed else "not_calibrated") if isinstance(observed, bool) else None

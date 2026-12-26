@@ -18,7 +18,7 @@ from ...models.vocab import (
 )
 from ...protocol.converters import PaletteTemperature
 from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
-from . import requests
+from .controls import own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
     DREAMVIEW_INTENTS,
@@ -46,7 +46,6 @@ from .requests import (
     PartPower,
     Power,
     PutBack,
-    RippleSpeed,
     RunAction,
     Saved,
     Scene,
@@ -55,15 +54,13 @@ from .requests import (
     SegmentColour,
     SegmentColourTemp,
     SetLightCount,
-    SetLogo,
-    SetLowBlueLight,
+    SetOwn,
     SetRegister,
     SetSceneGroupLayout,
     Uploaded,
     VideoIntent,
     VideoRegister,
     WhiteBalance,
-    WhiteSource,
     WholeRelativeBrightness,
 )
 from .scene_groups import resumed_groups
@@ -206,10 +203,10 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
     if not (put_back := m.status.part_status.put_back):
         return out + _parts(m, baseline)
     further: list[Intent] = []
-    for key, (request, argument) in put_back.items():
+    for key, name in put_back.items():
         if not isinstance(value := baseline.get(key), int):
             raise ValueError(f"missing {key[0]} to put back")
-        further.append(getattr(requests, request)(**{argument: value}))
+        further.append(SetOwn(name, {"value": value}))
     return [*_parts(m, baseline), *further, *out]
 
 
@@ -277,13 +274,13 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return m.video.white_balance.evidence
     if isinstance(intent, SetLightCount):
         return Read.PHYSICAL_IC_COUNT
-    if isinstance(intent, WhiteSource | RippleSpeed):
-        return Read.PARTS
+    if isinstance(intent, SetOwn):
+        return own_setting(m, intent).confirm or ACK
     if isinstance(intent, PartPower) and m.status.part_status.individual:
         return ACK
     if isinstance(intent, PartPower) and Read.PARTS in m.reads:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
-    if isinstance(intent, (PartPower, SetLogo, SetLowBlueLight, *DREAMVIEW_INTENTS)):
+    if isinstance(intent, (PartPower, *DREAMVIEW_INTENTS)):
         return ACK
     if isinstance(intent, PutBack):  # the mode reply shows the effect left
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None

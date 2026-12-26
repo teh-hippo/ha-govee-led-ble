@@ -92,12 +92,8 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {("level", n): percent for n in intents.brightness_segments(m, segments)}
         case intents.SegmentColourTemp(segments, kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in intents.kelvin_segments(m, segments)}
-        case intents.RippleSpeed() | intents.WhiteSource():
-            return {
-                key: cmd.kelvin(value)[0] if argument == "kelvin" else value
-                for key, (request, argument) in m.status.part_status.put_back.items()
-                if request == type(intent).__name__ and (value := getattr(intent, argument)) is not None
-            }
+        case intents.SetOwn():
+            return dict(intents.own_setting(m, intent).shows(m, intent.values))
         case intents.PartPower(key, on):
             return {("part", intents.lamp_part(m, key).enable): on}
         case intents.SetRegister(register, value):
@@ -105,13 +101,6 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {register.value: value, **(setting.shows(value) if setting and setting.shows else {})}
         case intents.SetLightCount(count):
             return {Read.PHYSICAL_IC_COUNT.value: count}
-        case intents.SetLogo(colour, brightness):
-            return {Read.LOGO.value: (colour, brightness) if colour is not None else "auto"}
-        case intents.SetLowBlueLight(enabled, level):
-            result: dict[FieldKey, object] = {"low_blue_light_enabled": enabled}
-            if level is not None:
-                result["low_blue_light_level"] = level
-            return result
         case intents.VideoIntent() if m.video is not None:
             return {"mode": intents.leaves(m, intent), **intents.setting_fields(m, intent)}
         case intents.SceneGroups() if m.scene_groups:
@@ -183,8 +172,8 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
             return intents.SegmentColour, (intents.kelvin_segments(m, segments),)
         case intents.SegmentBrightness(segments):
             return intents.SegmentBrightness, intents.brightness_segments(m, segments)
-        case intents.WhiteSource(kelvin):
-            return intents.WhiteSource, kelvin is not None
+        case intents.SetOwn(name):
+            return intents.SetOwn, name
         case intents.PartPower(key):
             return intents.PartPower, key
         case intents.MusicIntent(colour_target=target) if target is not None:

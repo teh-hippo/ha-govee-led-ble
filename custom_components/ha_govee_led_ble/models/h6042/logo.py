@@ -5,7 +5,8 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
-from ..own_protocol import OwnProtocol
+from ..own_protocol import OwnProtocol, OwnSetting
+from ..vocab import Read, SensorSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -14,8 +15,11 @@ _BODY_SIZE = 17
 _CUSTOM_SIZE = 5  # the custom flag, brightness and colour
 
 
-def _set(_m: Resolved, request: Any) -> list[bytes]:
-    colour, brightness = request.colour, request.brightness
+_AUTO, _CUSTOM = "auto", "custom"
+
+
+def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    colour, brightness = values["colour"], values["brightness"]
     if (colour is None) != (brightness is None):
         raise ValueError("custom logo requires both colour and brightness")
     if brightness is not None and (type(brightness) is not int or not 1 <= brightness <= PERCENT_MAX):
@@ -35,7 +39,27 @@ def _set(_m: Resolved, request: Any) -> list[bytes]:
 
 def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
     colour = (data.colour.red, data.colour.green, data.colour.blue)
-    return {"logo": (colour, data.brightness) if data.custom else "auto"}
+    return {"logo": (colour, data.brightness) if data.custom else _AUTO}
 
 
-OWN = OwnProtocol(commands={"SetLogo": _set}, replies={"logo": _reported})
+def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
+    colour = values["colour"]
+    return {"logo": _AUTO if colour is None else (colour, values["brightness"])}
+
+
+def _state(value: object) -> str | None:
+    return _CUSTOM if isinstance(value, tuple) else _AUTO if value == _AUTO else None
+
+
+def _attributes(value: object) -> Mapping[str, object] | None:
+    return {"rgb_color": value[0], "brightness_pct": value[1]} if isinstance(value, tuple) else None
+
+
+OWN = OwnProtocol(
+    settings={
+        "logo": OwnSetting(
+            _set, _shows, spec=SensorSpec(Read.LOGO, (_AUTO, _CUSTOM), state=_state, attributes=_attributes)
+        )
+    },
+    replies={"logo": _reported},
+)

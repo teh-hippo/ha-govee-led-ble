@@ -71,21 +71,6 @@ class SegmentColourTemp:
 
 
 @dataclass(frozen=True)
-class WhiteSource:
-    kelvin: int | None = None
-    level: int | None = None
-
-    def __post_init__(self) -> None:
-        if (self.kelvin is None) == (self.level is None):
-            raise ValueError("a white source write sets either temperature or level")
-
-
-@dataclass(frozen=True)
-class RippleSpeed:
-    speed: int
-
-
-@dataclass(frozen=True)
 class PartPower:
     """Switch one part of the lamp on or off."""
 
@@ -292,16 +277,11 @@ class SetLightCount:
 
 
 @dataclass(frozen=True)
-class SetLogo:
-    colour: Rgb | None = None
-    brightness: int | None = None
+class SetOwn:
+    """A setting whose meaning belongs to the lamp, with its values by name."""
 
-
-@dataclass(frozen=True)
-class SetLowBlueLight:
-    enabled: bool
-    level: int | None = None
-    reported: bool = False  # the level is the lamp's own, not a choice to limit
+    name: str
+    values: Mapping[str, object]
 
 
 @dataclass(frozen=True)
@@ -381,8 +361,6 @@ type Intent = (
     | SegmentBrightness
     | SegmentColourTemp
     | PartPower
-    | WhiteSource
-    | RippleSpeed
     | RunAction
     | Query
     | Scene
@@ -399,8 +377,7 @@ type Intent = (
     | WholeRelativeBrightness
     | SetRegister
     | SetLightCount
-    | SetLogo
-    | SetLowBlueLight
+    | SetOwn
     | DreamviewIntent
     | Uploaded
     | PutBack
