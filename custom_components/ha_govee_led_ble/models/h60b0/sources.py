@@ -2,17 +2,13 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
-from ...protocol.frame import child, rgb_node, schema_root, serialize, serialize_frame
-from ...protocol.transport import fragment_byte_indexed
+from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
-from ...protocol.writers.effect_bodies import Subtype
 from ..own_protocol import OwnProtocol
 from ..part_status import packed_switches
-from ..sources import SourceCommands
 from ..status import PartStatus
 
 if TYPE_CHECKING:
@@ -55,52 +51,6 @@ def white(value: int, *, brightness: bool) -> bytes:
 
 def ripple(speed: int) -> bytes:
     return _write(Light.top, Setting.ripple, speed)
-
-
-def _palette(parent: Any, speed: int, colours: tuple[Rgb, ...]) -> Any:
-    palette = child(_WIRE.Palette, parent)
-    palette.speed, palette.num_colours = speed, len(colours)
-    palette.colours = [rgb_node(palette, colour) for colour in colours]
-    return palette
-
-
-def fade(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -> list[bytes]:
-    root = _WIRE.SourceFadeBody()
-    root.padding = []
-    palette_size = 2 + 3 * len(colours)
-    if sections:
-        if target not in {"top", "side"}:
-            raise ValueError("section fades target the top or side")
-        top = target == "top"
-        body = root.body = child(_WIRE.Sections, root)
-        body.top = child(_WIRE.Ripple, body)
-        body.top.flow_speed, body.top.enabled = 50, int(top)
-        body.side = child(_WIRE.SideZone, body)
-        body.side.family = 1 if top else 2
-        if top:
-            body.top.family = _WIRE.Ripple.fixed_family
-            body.top.fade = _palette(body.top, speed, colours)
-        else:
-            body.side.fade = _palette(body.side, speed, colours)
-        body.len_top = 4 + palette_size if top else 3
-        body.len_side = 1 if top else 1 + palette_size
-        root.layout = body.len_top + body.len_side + 4
-        size = root.layout + 2
-    else:
-        if target == "side":
-            root.layout = 13
-            body = root.body = child(_WIRE.Advanced, root)
-            body.len_side = 1 + palette_size
-            whole = body.side = child(_WIRE.Whole, body)
-            size = 5 + body.len_side
-        elif target == "whole":
-            root.layout = 1
-            whole = root.body = child(_WIRE.Whole, root)
-            size = 2 + palette_size
-        else:
-            raise ValueError("legacy fades target the whole lamp or side")
-        whole.fade = _palette(whole, speed, colours)
-    return fragment_byte_indexed(Subtype.native_layers, serialize(root, size))
 
 
 def _whole_white(m: Resolved, request: Any) -> list[bytes]:
@@ -192,9 +142,6 @@ PARTS = PartStatus(
         ("ripple_speed", 1): ("RippleSpeed", "speed"),
     },
     lowest_section_level=1,
+    restore_order=(3, 1, 2),  # the bottom before the top and side
 )
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)
-
-_RESTORE_ORDER = (3, 1, 2)  # the bottom before the top and side
-WHOLE_FADES = SourceCommands(partial(fade, sections=False), {"1:single:1": "whole", "1:1:1": "side"}, _RESTORE_ORDER)
-SECTION_FADES = SourceCommands(partial(fade, sections=True), {"3:0:2": "top", "3:1:2": "side"}, _RESTORE_ORDER)

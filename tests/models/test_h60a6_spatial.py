@@ -8,7 +8,6 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60a6.spatial import body, defaults
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.protocol.writers.native_bodies import encode
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 
 MODEL = MODELS["H60A6"].resolve()
@@ -55,12 +54,12 @@ def test_spatial_reuse_requires_exact_support() -> None:
     ],
 )
 def test_basic_records(controls: dict[str, Any], payload: str) -> None:
-    assert encode(body(_BASE | controls))[2:] == bytes.fromhex(payload)
+    assert body(_BASE | controls).upload()[2:] == bytes.fromhex(payload)
 
 
 def test_line_replay() -> None:
     content = dict(_BASE, variant=2, count=5, colourful=True, rebound=False)
-    assert encode(body(content)) == encode(body(dict(content)))
+    assert body(content).upload() == body(dict(content)).upload()
 
 
 @pytest.mark.parametrize(

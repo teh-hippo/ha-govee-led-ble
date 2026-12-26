@@ -3,7 +3,7 @@
 import io
 from typing import Any
 
-from kaitaistruct import KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
+from kaitaistruct import ConsistencyError, KaitaiStream, KaitaiStructError, ReadWriteKaitaiStruct
 
 from . import load_generated_class
 from .transport import (
@@ -18,6 +18,7 @@ from .transport import (
 )
 
 SharedValues = load_generated_class("shared_values", "SharedValues")
+WRITE_ERRORS = (ConsistencyError, KaitaiStructError, EOFError, ValueError)  # what an unwritable body raises
 
 
 class RefusedFrameError(ValueError):

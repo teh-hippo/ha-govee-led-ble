@@ -15,11 +15,12 @@ from custom_components.ha_govee_led_ble.effects import compiler, native
 from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h60a6 import bodies
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, uploads, word_indexed_uploads
-from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Scene, frames
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
@@ -122,7 +123,7 @@ def test_accumulation_editor_boundaries_round_trip(speed, direction, count) -> N
     intent = compiler.compile_content(ACCUMULATION, content).intent
     assert isinstance(intent, NativeEffect)
     assert native.content(intent.body, content["family"]) == content
-    assert native_bodies.encode(intent.body) == bytes([0x22, speed, direction, 0, count, *RED * count])
+    assert intent.body.upload() == bytes([0x22, speed, direction, 0, count, *RED * count])
 
 
 def test_saved_preset_cannot_use_scene_or_spatial_routes_after_a_model_change() -> None:
@@ -133,7 +134,7 @@ def test_saved_preset_cannot_use_scene_or_spatial_routes_after_a_model_change() 
         frames(ACCUMULATION, replace(intent, family=255))
     with pytest.raises(ValueError, match="spatial"):
         frames(ACCUMULATION, replace(intent, spatial=True))
-    painted = NativeEffect(native_bodies.PaintBody((), (0, 0, 0), 100, 1), 254, DIY["family"])
+    painted = NativeEffect(bodies.PaintBody((), (0, 0, 0), 100, 1), 254, DIY["family"])
     with pytest.raises(ValueError, match="does not match its family"):
         frames(NATIVE, painted)
 
@@ -183,7 +184,7 @@ def test_saved_native_content_builds_named_bodies_on_its_family_route(content, t
     [(end, envelope)] = (uploads if transfer == 0xA3 else word_indexed_uploads)(sent)
     root = schema_root(NATIVE.schema)
     tree = parse(root.UploadBody if transfer == 0xA3 else root.WordIndexedUploadBody, envelope)
-    assert tree.subtype == native_bodies.SUBTYPE
+    assert tree.subtype == Subtype.native_layers
     assert end == len(sent) - 2
 
 
@@ -246,27 +247,27 @@ def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
                 "point_2_x": -3,
                 "point_2_y": 3,
             },
-            native_bodies.Layers.AreaFlow,
+            bodies.Layers.AreaFlow,
             {"start_x": -128, "point_2_y": 3, "scale_start": 100},
         ),
         (
             {"kind": 2, "direction": 1, "random_points": 2, "points": [0, 255]},
-            native_bodies.Layers.LineFlow,
+            bodies.Layers.LineFlow,
             {"points": [0, 255], "num_points": 2, "range_end": 100},
         ),
         (
             {"kind": 3, "mode": 2, "laps": 3, "direction": 4},
-            native_bodies.Layers.SpreadGather,
+            bodies.Layers.SpreadGather,
             {"mode": 2, "laps": 3, "style": 1},
         ),
         (
             {"kind": 4, "direction": 1, "angle": 65535},
-            native_bodies.Layers.Rotation,
+            bodies.Layers.Rotation,
             {"direction": 1, "angle": 65535, "rebound": 0},
         ),
         (
             {"kind": 5, "led_count": 17, "synchronised": 1},
-            native_bodies.Layers.RandomBreathing,
+            bodies.Layers.RandomBreathing,
             {"led_count": 17, "synchronised": 1},
         ),
         (
@@ -278,17 +279,17 @@ def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
                 "interval_seconds": 2,
                 "mode": 3,
             },
-            native_bodies.Layers.Meteor,
+            bodies.Layers.Meteor,
             {"led_count": 17, "trail_length": 4, "interval_seconds": 2},
         ),
         (
             {"kind": 7, "block_min": 2, "block_max": 8},
-            native_bodies.Layers.RandomGradient,
+            bodies.Layers.RandomGradient,
             {"block_min": 2, "block_max": 8},
         ),
-        ({"kind": 8}, native_bodies.Layers.SingleParameter, {"mode": 1}),
-        ({"kind": 9, "mode": 2}, native_bodies.Layers.SingleParameter, {"mode": 2}),
-        ({"kind": 10, "mode": 3}, native_bodies.Layers.SingleParameter, {"mode": 3}),
+        ({"kind": 8}, bodies.Layers.SingleParameter, {"mode": 1}),
+        ({"kind": 9, "mode": 2}, bodies.Layers.SingleParameter, {"mode": 2}),
+        ({"kind": 10, "mode": 3}, bodies.Layers.SingleParameter, {"mode": 3}),
     ],
 )
 def test_diy_layer_kinds_write_their_named_fields(layer, body_type, expected) -> None:
@@ -300,8 +301,8 @@ def test_diy_layer_kinds_write_their_named_fields(layer, body_type, expected) ->
         "background_brightness": 15,
     }
     body = native.decode(NATIVE, content)
-    assert isinstance(body, native_bodies.DiyBody)
-    tree = parse(native_bodies.Layers, native_bodies.encode(body))
+    assert isinstance(body, bodies.DiyBody)
+    tree = parse(bodies.Layers, body.upload())
     decoded = tree.payload.layers[0].body
     assert isinstance(decoded, body_type)
     for name, value in expected.items():
@@ -358,7 +359,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     for i, content in enumerate((DIY, PAINT), 1):
         compiled = compiler.compile_content(NATIVE, content)
         assert isinstance(compiled.intent, NativeEffect)
-        body = NATIVE.native_families[compiled.intent.family].to_catalogue(native_bodies.encode(compiled.intent.body))
+        body = NATIVE.native_families[compiled.intent.family].to_catalogue(compiled.intent.body.upload())
         effects.append(
             {
                 "name": f"Native {i}",

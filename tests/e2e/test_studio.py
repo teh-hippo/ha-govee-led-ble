@@ -28,6 +28,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import rgbic_layers
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, NativeEffect
@@ -107,7 +108,7 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield from PRESET.describe(unit, spec, via, read)
-    yield spec.design(unit.menu.rgbic_layers, via.upload_then_start("a4", fixed=254))
+    yield spec.design(unit.menu.layers(rgbic_layers), via.upload_then_start("a4", fixed=254))
 
 
 @pytest.mark.parametrize("lamp", [editor_lamp(replace(MODEL, describe=_mixed_editors))], indirect=True)

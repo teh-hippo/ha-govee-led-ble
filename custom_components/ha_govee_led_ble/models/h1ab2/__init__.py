@@ -33,7 +33,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers(LAYERS), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.layers(LAYERS), via.fixed_workshop_then_start)
     yield spec.design(unit.menu.accumulation(NATIVE), via.upload_then_start("a3", fixed=254))
 
     yield spec.reports(read.mode, read.sections(4, colour=read.refill))

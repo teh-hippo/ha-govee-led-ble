@@ -1,13 +1,16 @@
 """Family-specific layered effect presets."""
 
-from dataclasses import dataclass
-from typing import Literal
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Any, Literal
 
-from ..protocol.writers.effect_bodies import LayerSelection, QuantitySelection, RandomSelection
+from ..protocol.writers.effect_bodies import Layer, LayerSelection, QuantitySelection, RandomSelection
 from .authoring import STANDARD_PALETTE
 from .music import Rgb
 
 type LayeredReply = Literal["status", "prefix_status"]
+
+_BLOOM_LAYERS = 4
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,30 @@ class LayeredPreset:
     scene_code: int | None = None
     editor_scene_code: int | None = None
     reply: LayeredReply | None = None
+    refit: Callable[[Sequence[Layer], int], list[Layer]] | None = None  # edited layers, for the lamp's light count
+
+
+@dataclass(frozen=True)
+class LayerTemplates:
+    """Templates a lamp's own editor changes in groups before they become layers."""
+
+    recipe: str  # names these templates in saved content
+    template: Callable[[int, int], dict[str, Any]]  # a preset's fresh content at a light count
+    # The layers of edited content, refused when a lamp's light count is given and differs.
+    expand: Callable[[Mapping[str, Any], int | None], tuple[LayeredLayerSpec, ...]]
+
+
+def refit_bloom(layers: Sequence[Layer], lights: int) -> list[Layer]:
+    """The last two layers share the lights, or one covers them all."""
+    first = _BLOOM_LAYERS - 2
+    if len(layers) < _BLOOM_LAYERS:
+        return list(layers)
+    widths = (lights // 2,) * 2 if layers[first].applied_area else (lights, 1)
+    swept = (
+        replace(layer, selection=QuantitySelection(width, continuous=True))
+        for layer, width in zip(layers[first:_BLOOM_LAYERS], widths, strict=True)
+    )
+    return [*layers[:first], *swept, *layers[_BLOOM_LAYERS:]]
 
 
 DEFAULT_BLANK_LAYER = LayeredLayerSpec(
@@ -156,7 +183,7 @@ def _layer(
     )
 
 
-def rgbic_layered_presets(lights: int) -> tuple[LayeredPreset, ...]:
+def rgbic_layers(lights: int) -> tuple[LayeredPreset, ...]:
     if lights < 1:
         raise ValueError("layered presets need at least one light")
     rainbow = STANDARD_PALETTE.default_colours

@@ -12,7 +12,7 @@ from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
 from .controls import lit as lit
 from .controls import low_blue_light_frame as low_blue_light_frame
-from .effects import _authored, _native, _scene, _source_effect, _uploaded
+from .effects import _authored, _native, _scene, _uploaded
 from .effects import preset_scene as preset_scene
 from .music import _music_frames
 from .requests import DISPLAY_SETTING as DISPLAY_SETTING
@@ -66,7 +66,6 @@ from .requests import SetLowBlueLight as SetLowBlueLight
 from .requests import SetRegister as SetRegister
 from .requests import SetSceneGroupLayout as SetSceneGroupLayout
 from .requests import Snapshot as Snapshot
-from .requests import SourceEffect as SourceEffect
 from .requests import SwapParts as SwapParts
 from .requests import Uploaded as Uploaded
 from .requests import VideoIntent as VideoIntent
@@ -128,8 +127,6 @@ def _build(m: Resolved, intent: Intent) -> list[bytes]:
     if own := m.own.commands.get(type(intent).__name__):
         return own(m, intent)
     match intent:
-        case SourceEffect():
-            return _source_effect(m, intent)
         case Scene(key, speed, body):
             return _scene(m, key, speed, body)
         case SceneGroups():

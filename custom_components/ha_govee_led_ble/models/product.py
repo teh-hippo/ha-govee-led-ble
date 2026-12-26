@@ -33,10 +33,10 @@ from .effects import (
     EffectRoute,
     Start,
 )
-from .geometry import ConfiguredStrings, Geometry, Recipe, SceneGroupLayout, SectionLayout
-from .grouped_layers import GroupedTemplates
+from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayout
 from .identity import IdentityPolicy
 from .lamp_presets import DevicePresets
+from .layered_presets import LayerTemplates
 from .light_routes import bind_commands
 from .music import bind_music
 from .music_replies import ReadMusic
@@ -44,7 +44,6 @@ from .own_protocol import OwnProtocol
 from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
-from .sources import SourceCommands
 from .static_colour import StaticColour
 from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, SectionColour, StandardStatus
 from .versions import ReportedVersion, Version, parse
@@ -278,7 +277,7 @@ class Design:
                 if self.editor.options.get("combined"):
                     return EffectKind.PALETTE, EffectKind.PALETTE_COMBINED
                 return (EffectKind.PALETTE,)
-            case "normal_layers" | "rgbic_layers" | "stock_layers" | "grouped_meteors_layers" | "layer_presets":
+            case "layers":
                 return (EffectKind.LAYERED,)
             case name:
                 return (EffectKind(name),)
@@ -288,11 +287,6 @@ class Design:
         route = self.apply.route
         if self.editor.editor is not None:
             return replace(route, editor=self.editor.editor)
-        if self.editor.name == "grouped":
-            positions = self.editor.options["positions"]
-            if not isinstance(positions, int):
-                raise TypeError("Grouped effects need a position count")
-            return replace(route, positions=positions)
         return route
 
 
@@ -545,11 +539,9 @@ class Menus:
     drawing = Menu("drawing")
     dual_section = Menu("dual_section")
     grouped = Menu("grouped")
-    grouped_meteors_layers = Menu("grouped_meteors_layers")
-    layer_presets = Menu("layer_presets")
+    layers = Menu("layers")
     native_diy = Menu("native_diy")
     native_paint = Menu("native_paint")
-    normal_layers = Menu("normal_layers")
 
     @staticmethod
     def paint(lights: Lights | int, choices: PaintSpec = PHYSICAL_IC_PAINT) -> Menu:
@@ -560,13 +552,11 @@ class Menus:
 
     palettes = Menu("palettes")
     projection = Menu("projection")
-    rgbic_layers = Menu("rgbic_layers")
     ripple_compose = Menu("ripple_compose")
     scenes: SceneMenu
     section_fade = Menu("section_fade")
     source_fade = Menu("source_fade")
     spatial = Menu("spatial")
-    stock_layers = Menu("stock_layers")
 
 
 @dataclass(frozen=True, slots=True)
@@ -597,7 +587,6 @@ type Declaration = (
     | Sync
     | DevicePresets
     | Appearance
-    | SourceCommands
     | OwnProtocol
     | PartStatus
 )
@@ -692,7 +681,7 @@ class Product:
     identity: IdentityPolicy
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
     connection: Connection = field(default_factory=Connection)
-    grouped_templates: GroupedTemplates | None = None
+    layer_templates: LayerTemplates | None = None
 
     @cached_property
     def controls(self) -> frozenset[Control]:
@@ -853,20 +842,6 @@ class Resolved:
             music_group=sync.music_group,
             movie_first=sync.movie_first,
         )
-
-    @property
-    def layered_recipe(self) -> Recipe | None:
-        for design in self.designs:
-            match design.editor.name:
-                case "rgbic_layers":
-                    return Recipe.RGBIC
-                case "normal_layers":
-                    return Recipe.NORMAL
-                case "grouped_meteors_layers":
-                    return Recipe.GROUPED_METEORS
-                case "layer_presets":
-                    return Recipe.BULB
-        return None
 
     @property
     def paint(self) -> PaintSpec | None:
@@ -1130,10 +1105,6 @@ class Resolved:
     @property
     def appearance(self) -> Appearance | None:
         return self._one(Appearance)
-
-    @property
-    def sources(self) -> SourceCommands | None:
-        return self._one(SourceCommands)
 
     @cached_property
     def own(self) -> OwnProtocol:

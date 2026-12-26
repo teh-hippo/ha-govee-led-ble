@@ -7,9 +7,10 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections, send_three_per_bulb
 from .drawing import DRAWING
-from .effects import NATIVE, PALETTE
-from .grouped import BULBS
+from .effects import PALETTE
+from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
 from .music import MUSIC
+from .native import NATIVE
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=(), listed_only=True)
 connection = Connection(bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.PHYSICAL_IC_COUNT, Read.SEGMENTS))
@@ -36,7 +37,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
-    yield spec.design(unit.menu.grouped(NATIVE, positions=BULBS), via.upload_then_start("a4"))
-    if unit.protocol in ("1/2", "1/3"):
+    draws = unit.protocol in ("1/2", "1/3")
+    groups = DRAWING_GROUPS if draws else PALETTE_GROUPS
+    yield spec.design(unit.menu.grouped(NATIVE, editor=groups), via.upload_then_start("a4"))
+    if draws:
         yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"))
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55))

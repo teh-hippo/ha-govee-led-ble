@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, VideoLayout, on_pages, or_as_tint, send_sections
+from ..vocab import BACKLIGHT_PALETTE, StaticColour, VideoLayout, on_pages, or_as_tint, send_sections
 from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"), optional=("wifi_firmware",))
@@ -35,10 +35,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         border=unit.wifi_firmware.at_least("1.00.11"),
     )
     yield spec.sync(via.module, max_members=7, same_brightness=True, movie_first=True)
-    yield spec.design(
-        unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start
-    )
+    yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+    yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(read.mode, read.camera_status, read.sections(4), read.video)

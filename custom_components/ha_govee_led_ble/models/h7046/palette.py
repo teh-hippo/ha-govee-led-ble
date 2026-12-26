@@ -28,9 +28,11 @@ class ChromaticFamily(OwnPaletteFamily):
     enabled: bool = False
     width: int = 2
     adjustable_width: bool = False
+    grouped: bool = False  # can be used in bulb groups
 
     def studio(self) -> dict[str, Any]:
         return {
+            "grouped": self.grouped,
             "rate_default": self.speed_default,
             **({"switch_label": self.switch, "switch_default": self.enabled} if self.switch else {}),
             **({"line_width": True} if self.adjustable_width else {}),

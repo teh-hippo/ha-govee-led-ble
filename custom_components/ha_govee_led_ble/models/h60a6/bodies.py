@@ -1,19 +1,15 @@
-"""Native layer and point-group bodies, serialized by their shared schemas."""
+"""The ceiling light's own effect bodies: moving layers and point groups."""
 
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any, ClassVar
 
-from kaitaistruct import ConsistencyError, KaitaiStructError
-
-from .. import load_generated_class
-from ..converters import Rgb
-from ..frame import child, parse, rgb_node, serialize
-from .effect_bodies import Subtype
+from ...protocol import load_generated_class
+from ...protocol.converters import Rgb
+from ...protocol.frame import child, parse, rgb_node, serialize
+from ..editing import OwnBody
 
 Layers = load_generated_class("native_layers", "NativeLayers")
 Points = load_generated_class("point_layers", "PointLayers")
-SUBTYPE = Subtype.native_layers
 _LENGTH_SIZE = 2
 _KIND_SIZE = 1
 _DIY_HEAD = 2
@@ -21,23 +17,7 @@ _PAINT_HEAD = 7
 _PALETTE_HEAD = 1
 _CHANNELS = 3
 _PAINT_SETTINGS = 10  # action, speed, level, priority, duration and four unknown bytes
-
-
-class OwnBody(ABC):
-    """A body whose format belongs to one lamp."""
-
-    kind: ClassVar[str]
-
-    @abstractmethod
-    def encode(self) -> bytes: ...
-
-    @abstractmethod
-    def content(self) -> dict[str, Any]:
-        """The saved fields, without its kind and family."""
-
-    @abstractmethod
-    def studio(self) -> dict[str, Any]:
-        """What Studio needs beside a preset's name and content."""
+_SAVED_FROM: dict[str, Any] = {"preset_id": None, "template": None, "speed_index": None}
 
 
 @dataclass(frozen=True)
@@ -176,56 +156,81 @@ class PaintLayer:
 
 
 @dataclass(frozen=True)
-class DiyBody:
+class DiyBody(OwnBody):
+    kind: ClassVar[str] = "native_diy"
+
     layers: tuple[DiyLayer | OpaqueLayer, ...]
     backgrounds: tuple[Rgb, ...]
     background_brightness: int
     unknown_tail: bytes = b""
 
+    def encode(self) -> bytes:
+        return _diy(self)
+
+    def content(self) -> dict[str, Any]:
+        return {
+            "layers": [_diy_content(layer) for layer in self.layers],
+            "backgrounds": [list(colour) for colour in self.backgrounds],
+            "background_brightness": self.background_brightness,
+            "opaque": self.unknown_tail.hex(),
+            **_SAVED_FROM,
+        }
+
 
 @dataclass(frozen=True)
-class PaintBody:
+class PaintBody(OwnBody):
+    kind: ClassVar[str] = "native_paint"
+
     layers: tuple[PaintLayer | OpaqueLayer, ...]
     background: Rgb
     background_brightness: int
     show_type: int
     unknown_tail: bytes = b""
 
+    def encode(self) -> bytes:
+        return _paint(self)
 
-type Body = DiyBody | PaintBody | OwnBody
+    def content(self) -> dict[str, Any]:
+        return {
+            "layers": [_paint_content(layer) for layer in self.layers],
+            "background": list(self.background),
+            "background_brightness": self.background_brightness,
+            "show_type": self.show_type,
+            "opaque": self.unknown_tail.hex(),
+            **_SAVED_FROM,
+        }
 
 
-def decode(data: bytes, *, body_type: type[DiyBody] | type[PaintBody]) -> Body:
-    """Parse one complete native body of the explicitly selected format."""
-    if body_type is PaintBody:
-        root = parse(Points, data)
-        if root._io.pos() != len(data):
-            raise ValueError("native paint body has trailing bytes")
-        paint_layers: tuple[PaintLayer | OpaqueLayer, ...] = tuple(
-            PaintLayer(
-                tuple(PaintGroup(_rgb(group.colour), tuple(group.indices)) for group in layer.body.data.groups),
-                int(layer.body.action),
-                layer.body.speed,
-                layer.body.brightness,
-                layer.body.priority,
-                layer.body.duration,
-                bytes(layer.body.unknown_tail),
-                bytes(layer.body.data.unknown_tail),
-                bytes(layer.body.trailing),
-            )
-            if int(layer.kind) == int(Points.LayerKind.point_groups)
-            else OpaqueLayer(int(layer.kind), bytes(layer.body.data))
-            for layer in root.layers
+def open_paint(data: bytes) -> PaintBody:
+    root = parse(Points, data)
+    if root._io.pos() != len(data):
+        raise ValueError("native paint body has trailing bytes")
+    paint_layers: tuple[PaintLayer | OpaqueLayer, ...] = tuple(
+        PaintLayer(
+            tuple(PaintGroup(_rgb(group.colour), tuple(group.indices)) for group in layer.body.data.groups),
+            int(layer.body.action),
+            layer.body.speed,
+            layer.body.brightness,
+            layer.body.priority,
+            layer.body.duration,
+            bytes(layer.body.unknown_tail),
+            bytes(layer.body.data.unknown_tail),
+            bytes(layer.body.trailing),
         )
-        return PaintBody(
-            paint_layers,
-            _rgb(root.background),
-            root.background_brightness,
-            root.show_type,
-            bytes(root.unknown_tail),
-        )
-    if body_type is not DiyBody:
-        raise ValueError("unsupported native body format")
+        if int(layer.kind) == int(Points.LayerKind.point_groups)
+        else OpaqueLayer(int(layer.kind), bytes(layer.body.data))
+        for layer in root.layers
+    )
+    return PaintBody(
+        paint_layers,
+        _rgb(root.background),
+        root.background_brightness,
+        root.show_type,
+        bytes(root.unknown_tail),
+    )
+
+
+def open_diy(data: bytes) -> DiyBody:
     root = parse(Layers, data)
     if root._io.pos() != len(data):
         raise ValueError("native DIY body has trailing bytes")
@@ -312,15 +317,6 @@ def _decode_diy_layer(layer: Any) -> DiyLayer | OpaqueLayer:
 
 def _rgb(value: Any) -> Rgb:
     return value.red, value.green, value.blue
-
-
-def encode(content: Body) -> bytes:
-    try:
-        if isinstance(content, OwnBody):
-            return content.encode()
-        return _diy(content) if isinstance(content, DiyBody) else _paint(content)
-    except (ConsistencyError, KaitaiStructError, EOFError, ValueError) as error:
-        raise ValueError(f"invalid native body: {error}") from error
 
 
 def _diy(content: DiyBody) -> bytes:
@@ -478,3 +474,45 @@ def layer_speeds(data: bytes, speeds: tuple[int, ...]) -> bytes:
             raise ValueError("an unknown layer has no qualified speed")
         layer.body.speed = speed
     return serialize(root, len(data))
+
+
+def _paint_content(layer: PaintLayer | OpaqueLayer) -> dict[str, Any]:
+    if isinstance(layer, OpaqueLayer):
+        return {"type": "opaque", "kind": layer.kind, "data": layer.unknown_data.hex()}
+    return {
+        "type": "paint",
+        "groups": [{"colour": list(group.colour), "indices": list(group.indices)} for group in layer.groups],
+        "action": layer.action,
+        "speed": layer.speed,
+        "brightness": layer.brightness,
+        "priority": layer.priority,
+        "duration": layer.duration,
+        "opaque": layer.unknown_tail.hex(),
+        "data_opaque": layer.unknown_data_tail.hex(),
+        "trailing": layer.unknown_trailing.hex(),
+    }
+
+
+def _diy_content(layer: DiyLayer | OpaqueLayer) -> dict[str, Any]:
+    if isinstance(layer, OpaqueLayer):
+        return {"type": "opaque", "kind": layer.kind, "data": layer.unknown_data.hex()}
+    fields = asdict(layer)
+    fields["palette"] = [list(colour) for colour in layer.palette]
+    fields["opaque"] = fields.pop("unknown_tail").hex()
+    fields["type"] = "diy"
+    fields["kind"] = (
+        layer.kind
+        if isinstance(layer, SingleParameterLayer)
+        else int(
+            {
+                AreaFlowLayer: Layers.LayerKind.area_flow,
+                LineFlowLayer: Layers.LayerKind.line_flow,
+                SpreadGatherLayer: Layers.LayerKind.spread_gather,
+                RotationLayer: Layers.LayerKind.rotation,
+                RandomBreathingLayer: Layers.LayerKind.random_breathing,
+                MeteorLayer: Layers.LayerKind.meteor,
+                RandomGradientLayer: Layers.LayerKind.random_gradient,
+            }[type(layer)]
+        )
+    )
+    return fields

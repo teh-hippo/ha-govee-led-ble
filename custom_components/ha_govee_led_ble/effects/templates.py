@@ -1,10 +1,10 @@
 """Editable effect templates derived from a model's capabilities and data."""
 
+from copy import deepcopy
 from typing import Any
 
 from ..models.product import Resolved
-from ..models.vocab import NO_COLOUR, EffectKind, NativePreset
-from . import grouped
+from ..models.vocab import NativePreset
 from .layers import preset_layer_content
 from .native import content as native_content
 
@@ -70,8 +70,9 @@ def layered_template(model: Resolved, preset_id: int) -> dict[str, Any]:
     preset = next((candidate for candidate in model.layered_presets if candidate.preset_id == preset_id), None)
     if preset is None:
         raise KeyError(f"{model.sku} has no layered preset {preset_id}")
-    if (draft := grouped.template(model, preset_id)) is not None:
-        return draft
+    templates = model.product.layer_templates
+    if templates is not None and model.lights is not None:
+        return templates.template(preset_id, model.lights)
     return {
         "kind": "layered",
         "preset_id": preset.preset_id,
@@ -85,56 +86,15 @@ def native_template_id(model: Resolved, preset: NativePreset) -> str:
     return f"template:native:{preset.preset_id}"
 
 
-def source_templates(model: Resolved) -> dict[str, dict[str, Any]]:
-    found: dict[str, dict[str, Any]] = {}
-    prefix = f"template:{model.sku.lower()}"
-    for kind in (EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE):
-        for suffix, target in model.sources.fades.items() if model.sources and kind in model.effects else ():
-            found[f"{prefix}:{suffix}"] = {
-                "kind": kind.value,
-                "target": target,
-                "speed": 50,
-                "palette": [[255, 0, 0], [0, 0, 255]],
-            }
-    if EffectKind.RIPPLE_COMPOSE in model.effects and model.scenes is not None:
-        for key, scene in model.scenes.by_name.items():
-            if model.scenes.accepts(scene) and scene.ripple:
-                found[f"{prefix}:combined"] = {"kind": EffectKind.RIPPLE_COMPOSE.value, "target": key}
-                break
-    return found
-
-
-def section_templates(model: Resolved) -> dict[str, dict[str, Any]]:
-    palette = model.palette
-    if not palette or not palette.section_families:
-        return {}
-    templates: dict[str, dict[str, Any]] = {}
-    colours = [list(colour) for colour in palette.default_colours]
-    for family in palette.families:
-        for variant in family.substyles:
-            content: dict[str, Any] = {
-                "kind": "palette",
-                "family": family.code,
-                "variant": variant.code,
-                "speed": family.fixed_speed or 50,
-                "palette": colours[: family.palette_max],
-            }
-            if family.secondary_bounds:
-                content["secondary"] = [list(NO_COLOUR)] if family.secondary_bounds[1] == 1 else colours.copy()
-            templates[f"template:native:{family.code}:{variant.code}"] = content
-    first = palette.section_families[0]
-    templates["template:native:paired"] = {
-        "kind": "palette_combined",
-        "speed": 50,
-        "palette": colours,
-        "effects": [{"family": first.code, "variant": first.substyles[0].code} for _ in range(2)],
-    }
-    return templates
+def own_templates(model: Resolved) -> dict[str, dict[str, Any]]:
+    """The starting points the lamp's own editors supply."""
+    own = [route.editor.templates for route in model.effects.values() if route.editor is not None]
+    if model.palette is not None:
+        own.append(model.palette.templates)
+    return {template_id: deepcopy(dict(content)) for templates in own for template_id, content in templates.items()}
 
 
 def native_template(model: Resolved, template_id: str) -> dict[str, Any]:
-    if (section := section_templates(model).get(template_id)) is not None:
-        return section
     preset = next((p for p in model.native_presets if native_template_id(model, p) == template_id), None)
     if (
         preset is not None

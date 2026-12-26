@@ -33,6 +33,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(outdoor_lights.PALETTE, combined=True), via.upload_then_start)
     if lights.count is not None:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers(outdoor_lights.LAYERED_PRESETS), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.layers(outdoor_lights.LAYERED_PRESETS), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, minimum_lights=4))

@@ -4,13 +4,13 @@ from dataclasses import replace
 
 from ..protocol.writers.effect_bodies import QuantitySelection, RandomSelection
 from .layer_patterns import bloom_layers, meteor_layers, shower_layers, stack_layers
-from .layered_presets import LayeredMovementSpec, LayeredPreset
+from .layered_presets import LayeredMovementSpec, LayeredPreset, refit_bloom
 from .layered_presets import _brightness as brightness_block
 from .layered_presets import _layer as preset_layer
 from .music import BLUE, GREEN, MUSIC_PALETTE, RED
 
 
-def normal_presets(lights: int) -> tuple[LayeredPreset, ...]:
+def normal_layers(lights: int) -> tuple[LayeredPreset, ...]:
     brilliant = (
         preset_layer(
             palette=(BLUE,),
@@ -80,7 +80,16 @@ def normal_presets(lights: int) -> tuple[LayeredPreset, ...]:
     bloom, bloom_reverse, bloom_out = bloom_layers(lights, sweep=sweep)
     stack, stack_reverse = stack_layers(sweep=sweep)
     return tuple(
-        LayeredPreset(identifier, name, "advanced", layers, selector, editor_scene_code=2002, reply="prefix_status")
+        LayeredPreset(
+            identifier,
+            name,
+            "advanced",
+            layers,
+            selector,
+            editor_scene_code=2002,
+            reply="prefix_status",
+            refit=refit_bloom if name.startswith("Bloom") else None,
+        )
         for identifier, selector, name, layers in (
             (20, 501, "Brilliant / Colorful 1", tuple(replace(layer, colour_retention=50) for layer in brilliant)),
             (21, 501, "Brilliant / Colorful 2", brilliant),

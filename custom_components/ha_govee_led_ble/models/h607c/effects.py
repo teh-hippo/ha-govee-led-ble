@@ -1,13 +1,30 @@
 """Palette effects for the whole lamp and its sections."""
 
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
-from ..vocab import PaletteFamily, PaletteSpec, PaletteSubstyle, SectionPalette
+from ..editing import EffectError, integer, rgb
+from ..vocab import MUSIC_PALETTE, NO_COLOUR, PaletteDesign, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h607c")
+_SECTIONS = 2
+_DEFAULT_SPEED = 50
+
+
+@dataclass(frozen=True)
+class _Section:
+    """One section's palette effect."""
+
+    family: int
+    variant: int
+    speed: int
+    palette: tuple[Rgb, ...]
+    secondary: tuple[Rgb, ...] = ()
+
 
 _DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
 
@@ -31,7 +48,7 @@ def _palette(parent: Any, colours: tuple[Rgb, ...]) -> Any:
     return palette
 
 
-def _settings(parent: Any, section: SectionPalette) -> Any:
+def _settings(parent: Any, section: _Section) -> Any:
     body = child(_WIRE.Settings, parent, section.family)
     body.variant, body.speed = section.variant, section.speed
     body.primary = _palette(body, section.palette)
@@ -40,7 +57,7 @@ def _settings(parent: Any, section: SectionPalette) -> Any:
     return body
 
 
-def _body(sections: tuple[SectionPalette, ...], paired: bool) -> bytes:
+def _body(sections: tuple[_Section, ...], paired: bool) -> bytes:
     root = _WIRE.SectionPaletteBody()
     root.padding = []
     if not paired:
@@ -59,43 +76,108 @@ def _body(sections: tuple[SectionPalette, ...], paired: bool) -> bytes:
     return serialize(root, root.encoded_size)
 
 
+_WHOLE = (
+    PaletteFamily(106, "fade", "Fade", _VARIANTS, palette_min=2),
+    PaletteFamily(107, "breathe", "Breathe", _VARIANTS, palette_min=2),
+    PaletteFamily(108, "stream", "Stream", _STREAM, palette_min=2),
+    _LAVA,
+    _WALL,
+    PaletteFamily(112, "shock", "Shock", _VARIANTS, supports_multi=False),
+    _GLOW,
+    PaletteFamily(
+        113,
+        "drip",
+        "Drip",
+        _DEFAULT,
+        supports_multi=False,
+        palette_min=2,
+        secondary_bounds=(2, 8),
+        fixed_speed=50,
+    ),
+    _CHASE,
+)
+_COMBINED = (
+    PaletteFamily(106, "fade", "Fade", (PaletteSubstyle(89, "initial", "Initial"), *_DEFAULT), palette_min=2),
+    PaletteFamily(107, "breathe", "Breathe", _DEFAULT, palette_min=2),
+    PaletteFamily(
+        108,
+        "stream",
+        "Stream",
+        (*_STREAM, PaletteSubstyle(108, "third", "3"), PaletteSubstyle(107, "fourth", "4")),
+        palette_min=2,
+    ),
+    _LAVA,
+    _WALL,
+    _GLOW,
+    _CHASE,
+)
+
+
+def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]) -> _Section:
+    code = integer(data, "family", 0, 255)
+    family = next((item for item in families if item.code == code), None)
+    variant = integer(data, "variant", 0, 255)
+    if family is None or not any(style.code == variant for style in family.substyles):
+        raise EffectError("unknown section palette effect or variant")
+    speed = integer(data if "speed" in data else defaults, "speed", 1, 100)
+    if family.fixed_speed is not None and speed != family.fixed_speed:
+        raise EffectError(f"{family.label} requires speed {family.fixed_speed}")
+    colours = data.get("palette", defaults.get("palette"))
+    if not isinstance(colours, list) or not family.palette_min <= len(colours) <= family.palette_max:
+        raise EffectError("invalid section palette size")
+    secondary = data.get("secondary", [])
+    low, high = family.secondary_bounds or (0, 0)
+    if not isinstance(secondary, list) or not low <= len(secondary) <= high:
+        raise EffectError("invalid secondary palette size")
+    return _Section(
+        family.code,
+        variant,
+        speed,
+        tuple(rgb(value, "palette") for value in colours),
+        tuple(rgb(value, "secondary") for value in secondary),
+    )
+
+
+def _encode(content: Mapping[str, Any], effects: Sequence[Any]) -> PaletteDesign:
+    if not all(isinstance(effect, Mapping) for effect in effects):
+        raise EffectError("a section palette takes a list of effects")
+    combined = "effects" in content
+    sections = tuple(_section(effect, _COMBINED if combined else _WHOLE, content) for effect in effects)
+    pairs = tuple((section.family, section.variant) for section in sections)
+    return PaletteDesign(pairs, sections[0].palette, _body(sections, combined))
+
+
+def _templates() -> dict[str, dict[str, Any]]:
+    colours = [list(colour) for colour in MUSIC_PALETTE]
+    templates: dict[str, dict[str, Any]] = {}
+    for family in _WHOLE:
+        for variant in family.substyles:
+            content: dict[str, Any] = {
+                "kind": "palette",
+                "family": family.code,
+                "variant": variant.code,
+                "speed": family.fixed_speed or _DEFAULT_SPEED,
+                "palette": colours[: family.palette_max],
+            }
+            if family.secondary_bounds:
+                content["secondary"] = [list(NO_COLOUR)] if family.secondary_bounds[1] == 1 else colours.copy()
+            templates[f"template:native:{family.code}:{variant.code}"] = content
+    first = _COMBINED[0]
+    templates["template:native:paired"] = {
+        "kind": "palette_combined",
+        "speed": _DEFAULT_SPEED,
+        "palette": colours,
+        "effects": [{"family": first.code, "variant": first.substyles[0].code} for _ in range(_SECTIONS)],
+    }
+    return templates
+
+
 PALETTE = PaletteSpec(
-    families=(
-        PaletteFamily(106, "fade", "Fade", _VARIANTS, palette_min=2),
-        PaletteFamily(107, "breathe", "Breathe", _VARIANTS, palette_min=2),
-        PaletteFamily(108, "stream", "Stream", _STREAM, palette_min=2),
-        _LAVA,
-        _WALL,
-        PaletteFamily(112, "shock", "Shock", _VARIANTS, supports_multi=False),
-        _GLOW,
-        PaletteFamily(
-            113,
-            "drip",
-            "Drip",
-            _DEFAULT,
-            supports_multi=False,
-            palette_min=2,
-            secondary_bounds=(2, 8),
-            fixed_speed=50,
-        ),
-        _CHASE,
-    ),
+    families=_WHOLE,
     combined_speed_min=1,
-    section_body=_body,
+    combined_families=_COMBINED,
+    combined_max=_SECTIONS,
+    encode=_encode,
     own_subtype=Subtype.section_palette,
-    section_families=(
-        PaletteFamily(106, "fade", "Fade", (PaletteSubstyle(89, "initial", "Initial"), *_DEFAULT), palette_min=2),
-        PaletteFamily(107, "breathe", "Breathe", _DEFAULT, palette_min=2),
-        PaletteFamily(
-            108,
-            "stream",
-            "Stream",
-            (*_STREAM, PaletteSubstyle(108, "third", "3"), PaletteSubstyle(107, "fourth", "4")),
-            palette_min=2,
-        ),
-        _LAVA,
-        _WALL,
-        _GLOW,
-        _CHASE,
-    ),
+    templates=_templates(),
 )

@@ -12,6 +12,8 @@ from .layered_presets import (
     LayeredPreset,
     _brightness,
     _layer,
+    refit_bloom,
+    rgbic_layers,
 )
 from .music import MUSIC_PALETTE, Rgb
 
@@ -140,8 +142,8 @@ def _reverse_stack(stack: tuple[LayeredLayerSpec, ...]) -> tuple[LayeredLayerSpe
     )
 
 
-def rgbic_variants(presets: tuple[LayeredPreset, ...], lights: int) -> tuple[LayeredPreset, ...]:
-    brilliant, sky, meteor, shower, shine, bloom, stack = presets
+def rgbic_layers_with_variants(lights: int) -> tuple[LayeredPreset, ...]:
+    brilliant, sky, meteor, shower, shine, bloom, stack = rgbic_layers(lights)
     forward, reverse, _ = bloom_layers(lights)
     gradual = tuple(replace(layer, colour_retention=50) for layer in brilliant.layers)
     return (
@@ -155,8 +157,12 @@ def rgbic_variants(presets: tuple[LayeredPreset, ...], lights: int) -> tuple[Lay
             5042, "Meteor Shower (reverse)", "advanced", _reverse_meteors(shower.layers, (9, 5, 2)), scene_code=504
         ),
         shine,
-        LayeredPreset(5061, "Bloom DIY (forward)", "advanced", bloom.layers[:2] + forward[2:], scene_code=506),
-        LayeredPreset(5062, "Bloom DIY (reverse)", "advanced", bloom.layers[:2] + reverse[2:], scene_code=506),
+        LayeredPreset(
+            5061, "Bloom DIY (forward)", "advanced", bloom.layers[:2] + forward[2:], scene_code=506, refit=refit_bloom
+        ),
+        LayeredPreset(
+            5062, "Bloom DIY (reverse)", "advanced", bloom.layers[:2] + reverse[2:], scene_code=506, refit=refit_bloom
+        ),
         bloom,
         stack,
         LayeredPreset(5072, "Stack (reverse)", "advanced", _reverse_stack(stack.layers), scene_code=507),

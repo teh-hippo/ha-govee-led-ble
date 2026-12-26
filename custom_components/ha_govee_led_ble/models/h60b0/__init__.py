@@ -6,9 +6,10 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_whole
+from .effects import RIPPLE, SCENES, SECTION_FADES, SOURCE_FADES
 from .music import MUSIC
 from .presets import PRESETS
-from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, SECTION_FADES, WHOLE_FADES
+from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(
@@ -45,16 +46,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_compose)
+    yield spec.scenes(unit.menu.scenes, SCENES)
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     if unit.protocol == "1/3":
-        yield SECTION_FADES
-        yield spec.design(unit.menu.section_fade, via.upload_then_start)
+        yield spec.design(unit.menu.section_fade(editor=SECTION_FADES), via.upload_then_start)
     else:
-        yield WHOLE_FADES
-        yield spec.design(unit.menu.ripple_compose, via.upload_then_scene(fixed=510))
-        yield spec.design(unit.menu.source_fade, via.upload_then_start)
+        yield spec.design(unit.menu.ripple_compose(editor=RIPPLE), via.upload_then_scene(fixed=510))
+        yield spec.design(unit.menu.source_fade(editor=SOURCE_FADES), via.upload_then_start)
     yield PARTS_WITH_EXCHANGE if unit.protocol == "1/1" else PARTS
     yield PRESETS
     yield spec.reports(read.sections(4))

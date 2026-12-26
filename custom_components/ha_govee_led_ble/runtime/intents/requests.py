@@ -5,6 +5,7 @@ from dataclasses import dataclass, field, fields
 from typing import Any, Literal
 
 from ...models.appearance import SourceEdit
+from ...models.editing import OwnBody
 from ...models.geometry import SceneGroupLayout
 from ...models.product import Resolved
 from ...models.vocab import (
@@ -22,7 +23,6 @@ from ...protocol.converters import PERCENT_MAX, Rgb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     effect_bodies,
-    native_bodies,
     video_settings,
 )
 from ..status import FieldKey
@@ -377,15 +377,6 @@ class LayeredEffect:
 
 
 @dataclass(frozen=True)
-class SourceEffect:
-    kind: EffectKind
-    target: str
-    code: int
-    speed: int | None = None
-    palette: tuple[Rgb, ...] = ()
-
-
-@dataclass(frozen=True)
 class AuthoredUpload:
     kind: EffectKind
     code: int
@@ -394,7 +385,7 @@ class AuthoredUpload:
 
 @dataclass(frozen=True)
 class NativeEffect:
-    body: native_bodies.Body
+    body: OwnBody
     code: int
     family: int
     scene: bool = False  # the lamp's own scene, started as a scene; else authored content, started as its route says
@@ -402,7 +393,7 @@ class NativeEffect:
     spatial: bool = False
 
 
-Uploaded = PaintDiy | PaletteDiy | LayeredEffect | NativeEffect | SourceEffect | AuthoredUpload
+Uploaded = PaintDiy | PaletteDiy | LayeredEffect | NativeEffect | AuthoredUpload
 
 
 @dataclass(frozen=True)

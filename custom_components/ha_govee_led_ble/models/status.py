@@ -188,6 +188,7 @@ class PartStatus:
         default_factory=dict
     )  # more fields, each with its request
     lowest_section_level: int = 0
+    restore_order: tuple[int, ...] = ()  # part numbers, in the order a put-back switches them; off always goes first
 
 
 _TEMPERATURE_TABLE = KelvinRange(1000, 10000)

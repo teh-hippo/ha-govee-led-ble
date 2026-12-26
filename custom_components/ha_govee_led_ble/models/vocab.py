@@ -17,7 +17,6 @@ from ..protocol.converters import (
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     early_commands,
-    native_bodies,
     parts,
     standard_commands,
     standard_queries,
@@ -31,6 +30,7 @@ from ..protocol.writers.effect_bodies import (
     Subtype,
 )
 from .authoring import (
+    BACKLIGHT_PALETTE,
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
     FLOOR_LAMP_PALETTE,
@@ -48,10 +48,10 @@ from .authoring import (
     OwnPaletteFamily,
     PaintSpec,
     PaintStyle,
+    PaletteDesign,
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
-    SectionPalette,
 )
 from .capabilities import Capability
 from .effects import (
@@ -63,15 +63,16 @@ from .effects import (
     Start,
     native_body_kind,
 )
-from .geometry import Geometry, Recipe, SectionLayout
+from .geometry import Geometry, SectionLayout
 from .identity import ProtocolConflictError
-from .layer_patterns import BULB_RIBBON, bulb_spin_layers
+from .layer_patterns import BULB_RIBBON, bulb_spin_layers, rgbic_layers_with_variants
 from .layered_presets import (
     DEFAULT_BLANK_LAYER,
     LayeredAreaSpec,
     LayeredMovementSpec,
     LayeredPreset,
     LayeredReply,
+    rgbic_layers,
 )
 from .layered_presets import _brightness as brightness_block
 from .layered_presets import _layer as preset_layer
@@ -127,6 +128,7 @@ from .music_replies import (
     style_by_flag,
     styled_music,
 )
+from .normal_presets import normal_layers
 from .part_status import INDIVIDUAL_SWITCHES
 from .scenes import RGBIC_LOCAL_SCENES, Scenes
 from .static_colour import (
@@ -162,9 +164,7 @@ from .status import (
     SectionColour,
 )
 
-NATIVE_BODIES = native_bodies
-NATIVE_BODY_SUBTYPE = native_bodies.SUBTYPE
-GROUPED_BODY_SUBTYPE = Subtype.grouped_effect
+NATIVE_BODY_SUBTYPE = Subtype.native_layers
 EARLY_COMMANDS = early_commands
 COLOUR_SEGMENTS = standard_queries.colour_segments
 
@@ -737,6 +737,7 @@ class DreamView:
 
 __all__ = [
     "ACK",
+    "BACKLIGHT_PALETTE",
     "BLOOM",
     "BLUE",
     "BULB_RIBBON",
@@ -756,7 +757,6 @@ __all__ = [
     "GAME",
     "GRAFFITI",
     "GREEN",
-    "GROUPED_BODY_SUBTYPE",
     "IDENTITY_READS",
     "INDIVIDUAL_SWITCHES",
     "INLINE_VIDEO_ZONES",
@@ -765,7 +765,6 @@ __all__ = [
     "MOVIE",
     "MUSIC_PALETTE",
     "MUSIC_PALETTE_MAX",
-    "NATIVE_BODIES",
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",
     "ORANGE",
@@ -824,6 +823,7 @@ __all__ = [
     "Pacing",
     "PaintSpec",
     "PaintStyle",
+    "PaletteDesign",
     "PaletteFamily",
     "PaletteSpec",
     "PaletteSubstyle",
@@ -833,13 +833,11 @@ __all__ = [
     "QuantitySelection",
     "RandomSelection",
     "Read",
-    "Recipe",
     "Register",
     "Reread",
     "Scenes",
     "SectionColour",
     "SectionLayout",
-    "SectionPalette",
     "SelectSpec",
     "SensorSpec",
     "SeparationGradient",
@@ -869,12 +867,15 @@ __all__ = [
     "fountain",
     "hopping",
     "native_body_kind",
+    "normal_layers",
     "on_pages",
     "on_pages_unless_early",
     "or_as_tint",
     "panel_effect",
     "preset_layer",
     "replace",
+    "rgbic_layers",
+    "rgbic_layers_with_variants",
     "scaled_day_and_night",
     "scaled_piano_keys",
     "send_masked_sections",

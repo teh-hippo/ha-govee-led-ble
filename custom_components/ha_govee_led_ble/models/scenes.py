@@ -1,10 +1,11 @@
 """Catalogue scene selection and upload support."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from ..protocol.transport import Upload
+from ..protocol.writers.effect_bodies import SpeedPage
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 RGB_LOCAL_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 15})
@@ -21,6 +22,8 @@ class SceneRoute:
     operations: frozenset[SceneOperation] | None = None
     native_upload: Callable[[bytes], Upload] | None = None
     native_speeds: Callable[[bytes, Any], bytes] | None = None  # takes the catalogue's own speed option
+    # The lamp's own upload of a composed scene and its speed option.
+    compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
     confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
 
 
@@ -101,5 +104,6 @@ def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = 
         operations=route.operations,
         native_upload=route.native_upload,
         native_speeds=route.native_speeds,
+        compose=route.compose,
         confirm_start=route.confirm_start,
     )

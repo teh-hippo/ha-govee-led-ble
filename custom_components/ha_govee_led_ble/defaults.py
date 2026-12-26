@@ -15,11 +15,10 @@ from homeassistant.util.hass_dict import HassKey
 from .const import DOMAIN
 from .effects.compiler import compile_content
 from .effects.content import canonical_hash
-from .effects.templates import layered_template, music_template, native_template, source_templates, video_template
+from .effects.templates import layered_template, music_template, native_template, own_templates, video_template
 from .models.catalogue import Scene as CatalogueScene
 from .models.editing import EffectError
 from .models.product import Resolved
-from .protocol.writers import native_bodies
 from .runtime import intents
 from .runtime.intents import Intent, MusicIntent, NativeEffect, Scene, VideoIntent
 from .storage import Document, Spec, StorageError
@@ -136,7 +135,7 @@ class Defaults:
         if isinstance(intent, Scene):
             body = intent.body if intent.body is not None else scene.param
         elif isinstance(intent, NativeEffect) and intent.scene:
-            body = model.native_families[intent.family].to_catalogue(native_bodies.encode(intent.body))
+            body = model.native_families[intent.family].to_catalogue(intent.body.upload())
         else:
             raise EffectError("scene content did not compile as a scene")
         if check is not None:
@@ -223,8 +222,8 @@ def catalogue_template(model: Resolved, template_id: str) -> dict[str, Any]:
             return layered_template(model, preset_id)
         except KeyError as err:
             raise KeyError(f"{model.sku} has no editable template {template_id}") from err
-    if (source := source_templates(model).get(template_id)) is not None:
-        return source
+    if (own := own_templates(model).get(template_id)) is not None:
+        return own
     return native_template(model, template_id)
 
 
