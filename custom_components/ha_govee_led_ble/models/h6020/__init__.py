@@ -5,7 +5,13 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import INDIVIDUAL_SWITCHES, on_pages, or_as_tint, send_sections, swatch_as_white
+from ..vocab import (
+    INDIVIDUAL_SWITCHES,
+    colour_from_section_pages,
+    send_sections,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
@@ -18,7 +24,9 @@ connection = Connection(bulk_connect=("touch_key", "section_chunk"))
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500, palette_aliases=True)
-    colour = swatch_as_white(send_sections, white.kelvin, read=on_pages, agrees=or_as_tint)
+    colour = white_swatch_sent_as_kelvin(
+        send_sections, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
 
     yield OWN_PROTOCOL
     yield spec.layout(lights=250)

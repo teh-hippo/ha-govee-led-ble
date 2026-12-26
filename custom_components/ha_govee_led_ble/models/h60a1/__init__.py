@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
 from .effects import PALETTE
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
@@ -12,7 +12,7 @@ identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     coloured = unit.listed or (unit.firmware.one_of("1.02.20") and unit.hardware.one_of("1.04.03"))
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     minimum = 2700 if unit.hardware.at_least("1.04.03") else 2200
 
     yield spec.layout(lights=14)

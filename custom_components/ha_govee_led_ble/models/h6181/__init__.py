@@ -11,13 +11,13 @@ from ..vocab import (
     SHINY,
     WHOLE_BASIC_PALETTE,
     flagged,
-    or_as_tint,
     send_whole_early,
     signed,
     style_by_code,
     style_by_flag,
-    swatch_as_white,
-    swatch_with_temperature,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+    white_swatch_sent_with_kelvin,
 )
 
 identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), listed_only=True)
@@ -32,9 +32,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
-        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint)
+        rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
         if type_ten
-        else swatch_as_white(send_whole_early, white.kelvin, read=flagged, agrees=or_as_tint),
+        else white_swatch_sent_as_kelvin(
+            send_whole_early, white.kelvin, read=flagged, agrees=white_or_its_reported_rgb
+        ),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from .. import outdoor_lights
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
 from .brightness import BRIGHTNESS_MODE
 from .groups import GROUPS, OWN
 
@@ -15,7 +15,7 @@ identity = product_identity(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     installation = via.strings(range(1, 10), bulbs=12, nominal=108, physical_limit=224)
     yield spec.settings(installation)
     lights = installation.lights

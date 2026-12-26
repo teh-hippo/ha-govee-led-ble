@@ -7,7 +7,13 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.static_colour import Read as ColourReader
-from custom_components.ha_govee_led_ble.models.static_colour import StaticColour, flagged, or_as_tint, signed, whole
+from custom_components.ha_govee_led_ble.models.static_colour import (
+    StaticColour,
+    colour_from_mode_reply,
+    flagged,
+    signed,
+    white_or_its_reported_rgb,
+)
 from custom_components.ha_govee_led_ble.models.status import ColourMode
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -38,8 +44,10 @@ from tests.lamps import HPAGES, HVIDEO, NATIVE
 from tests.runtime.products import pair
 
 
-def _bulb(unit, spec, via, read, *, layout=whole):
-    yield spec.light(rgb=StaticColour(whole_colour.static_colour, layout, or_as_tint), white=via.kelvin(2000, 9000))
+def _bulb(unit, spec, via, read, *, layout=colour_from_mode_reply):
+    yield spec.light(
+        rgb=StaticColour(whole_colour.static_colour, layout, white_or_its_reported_rgb), white=via.kelvin(2000, 9000)
+    )
     yield spec.reports(read.mode)
 
 
@@ -131,7 +139,7 @@ def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, exp
 @pytest.mark.parametrize(
     ("layout", "payload", "number", "colour"),
     [
-        (whole, "11223301ffeede00", None, None),
+        (colour_from_mode_reply, "11223301ffeede00", None, None),
         (flagged, "11223302ffeede00", None, (17, 34, 51)),
         (flagged, "11223301ffeede00", None, 5500),
         (flagged, "ffffff0100000000", None, None),

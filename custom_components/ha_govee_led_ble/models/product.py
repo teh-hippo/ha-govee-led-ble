@@ -366,8 +366,8 @@ class MusicReport(Observation):
 class Reports:
     physical: int | None
     configured: int | None
-    tint = section_colour.TINT
-    refill = section_colour.REFILL
+    sections_show_white_rgb = section_colour.SECTIONS_SHOW_WHITE_RGB
+    steady_reply_fills_sections_white = section_colour.STEADY_REPLY_FILLS_SECTIONS_WHITE
     ack = Observation("ack")
     brightness = Observation("brightness")
     camera_status = Observation("camera_status")

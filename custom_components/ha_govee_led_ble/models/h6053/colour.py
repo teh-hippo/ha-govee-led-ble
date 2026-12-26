@@ -4,7 +4,7 @@ from typing import Any
 
 from ...protocol.converters import BarMask, KelvinRange, Rgb, shown_rgb, temperature_tint
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
-from ..static_colour import Reading, StaticColour, or_as_tint, rgb
+from ..static_colour import Reading, StaticColour, rgb, white_or_its_reported_rgb
 
 _WIRE = schema_root("h6053")
 _KELVIN = KelvinRange(2000, 9000, palette_aliases=True)
@@ -41,7 +41,7 @@ def read(data: Any) -> Reading:
 def agrees(requested: object, observed: object, table: KelvinRange) -> bool:
     if isinstance(requested, tuple) and isinstance(observed, int):
         return written_kelvin(requested) == observed
-    return or_as_tint(requested, observed, table)
+    return white_or_its_reported_rgb(requested, observed, table)
 
 
 BARS = StaticColour(static_colour, read, agrees)

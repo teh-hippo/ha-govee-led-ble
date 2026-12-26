@@ -5,7 +5,13 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import (
+    STANDARD_MUSIC_MODES,
+    StaticColour,
+    colour_from_section_pages,
+    send_sections,
+    white_or_its_reported_rgb,
+)
 from .colour import original_colour
 from .music import ORIGINAL, early_selector, modern_reply, original_reply
 from .settings import GRADIENT, STRIP_DIRECTION
@@ -32,7 +38,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     )
     white = via.kelvin(2000, 9000)
-    colour = StaticColour(original_colour if original else send_sections, on_pages, or_as_tint)
+    colour = StaticColour(
+        original_colour if original else send_sections, colour_from_section_pages, white_or_its_reported_rgb
+    )
 
     yield spec.light(
         power=via.power,
@@ -67,7 +75,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.camera_status,
-        read.sections(4, colour=read.tint, colour_only=original),
+        read.sections(4, colour=read.sections_show_white_rgb, colour_only=original),
         read.video,
         read.music(original_reply if original else modern_reply),
     )

@@ -12,15 +12,15 @@ from ..vocab import (
     PLAIN_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
+    colour_from_mode_reply_tag_0b_unconfirmed,
+    colour_from_section_pages_tag_0b_unconfirmed,
     flagged,
     normal_layers,
-    on_pages_unless_early,
-    or_as_tint,
     rgbic_layers,
     send_masked_sections,
     send_sections,
     send_whole_early,
-    whole_unless_early,
+    white_or_its_reported_rgb,
 )
 from .music import uploaded_effects
 
@@ -48,8 +48,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_sections if levels else send_masked_sections if segmented else send_whole_early,
-        on_pages_unless_early if segmented else whole_unless_early if shared_reader else flagged,
-        or_as_tint,
+        colour_from_section_pages_tag_0b_unconfirmed
+        if segmented
+        else colour_from_mode_reply_tag_0b_unconfirmed
+        if shared_reader
+        else flagged,
+        white_or_its_reported_rgb,
     )
     lights = 50
 
@@ -101,5 +105,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if layers:
         yield spec.design(unit.menu.layers(normal_layers if pair == "1/1" else rgbic_layers), via.workshop_then_start)
     if segmented:
-        yield spec.reports(read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))
+        yield spec.reports(
+            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
+        )
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))

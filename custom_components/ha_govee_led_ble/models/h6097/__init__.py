@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import BACKLIGHT_PALETTE, StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import BACKLIGHT_PALETTE, StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
 from .music import music
 from .video import VIDEO, WHITE_BALANCE
 
@@ -12,7 +12,7 @@ identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     white = via.kelvin(2000, 9000)
     lights = read.installed_lights(nominal=24)
 
@@ -48,4 +48,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.tint), read.video)
+    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.sections_show_white_rgb), read.video)

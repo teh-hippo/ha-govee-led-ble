@@ -12,7 +12,6 @@ from ..vocab import (
     WHOLE_BASIC_PALETTE,
     StaticColour,
     flagged,
-    or_as_tint,
     send_whole_early,
     send_whole_tinted,
     signed,
@@ -21,6 +20,7 @@ from ..vocab import (
     style_by_code,
     style_by_flag,
     styled_music,
+    white_or_its_reported_rgb,
 )
 
 identity = product_identity(
@@ -40,9 +40,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(6, 254),
-        rgb=StaticColour(send_whole_tinted, signed, or_as_tint)
+        rgb=StaticColour(send_whole_tinted, signed, white_or_its_reported_rgb)
         if type_ten
-        else StaticColour(send_whole_early, flagged, or_as_tint),
+        else StaticColour(send_whole_early, flagged, white_or_its_reported_rgb),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

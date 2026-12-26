@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, or_as_tint, send_whole_tinted, whole
+from ..vocab import StaticColour, colour_from_mode_reply, send_whole_tinted, white_or_its_reported_rgb
 from .direction import CURTAIN_DIRECTION
 from .drawing import DRAWING
 from .music import EXTENDED_MUSIC, MUSIC
@@ -20,7 +20,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=StaticColour(send_whole_tinted, whole, or_as_tint),
+        rgb=StaticColour(send_whole_tinted, colour_from_mode_reply, white_or_its_reported_rgb),
         white=white,
     )
     yield spec.settings(CURTAIN_DIRECTION)

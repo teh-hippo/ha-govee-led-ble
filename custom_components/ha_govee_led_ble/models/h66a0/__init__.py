@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
 from .effects import PALETTE
 from .music import music
 from .presets import TEMPLATES, layers
@@ -17,7 +17,7 @@ layer_templates = TEMPLATES
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     wifi = unit.wifi_firmware
     calibrate = unit.wifi_hardware.one_of("6.01.00") and wifi.below("1.00.22")
     white = via.kelvin(2700, 6500)

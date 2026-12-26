@@ -12,7 +12,6 @@ from ..vocab import (
     WHOLE_BASIC_PALETTE,
     MusicCode,
     MusicMode,
-    or_as_tint,
     send_whole_early,
     signed,
     single_music,
@@ -20,8 +19,9 @@ from ..vocab import (
     style_by_code,
     style_by_flag,
     styled_music,
-    swatch_as_white,
-    swatch_with_temperature,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+    white_swatch_sent_with_kelvin,
 )
 from .identity import Policy
 
@@ -44,9 +44,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_two else via.scaled(6, 254),
-        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint)
+        rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
         if type_two
-        else swatch_as_white(send_whole_early, white.kelvin, read=signed, agrees=or_as_tint),
+        else white_swatch_sent_as_kelvin(send_whole_early, white.kelvin, read=signed, agrees=white_or_its_reported_rgb),
         white=white,
     )
     if type_two or fw.at_least("1.03.00"):

@@ -39,5 +39,5 @@ def _refill(white: WhiteReport) -> Mapping[SectionField, object]:
     return {(field, n): value for n in range(1, white.sections + 1) for field, value in shown.items()}
 
 
-TINT = SectionColour(_tint)  # over the section pages
-REFILL = SectionColour(_refill, only_steady=True)  # with full levels, until the next pages
+SECTIONS_SHOW_WHITE_RGB = SectionColour(_tint)  # over the section pages
+STEADY_REPLY_FILLS_SECTIONS_WHITE = SectionColour(_refill, only_steady=True)  # with full levels, until the next pages

@@ -8,11 +8,11 @@ from ..status import Connection
 from ..vocab import (
     FLOOR_LAMP_PALETTE,
     StaticColour,
+    colour_from_section_pages,
     described_music,
     every_colour_inline,
-    on_pages,
-    or_as_tint,
     send_sections,
+    white_or_its_reported_rgb,
 )
 from .colour import WHITE, static_colour
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
@@ -30,7 +30,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 66
 
     yield spec.layout(lights=lights)
-    colour = StaticColour(send_sections if levels else static_colour, on_pages, or_as_tint)
+    colour = StaticColour(
+        send_sections if levels else static_colour, colour_from_section_pages, white_or_its_reported_rgb
+    )
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
     yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)
@@ -50,5 +52,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.external_music,
         read.music(described_music if extended else every_colour_inline),
-        read.sections(3, colour=read.tint, colour_only=not levels),
+        read.sections(3, colour=read.sections_show_white_rgb, colour_only=not levels),
     )

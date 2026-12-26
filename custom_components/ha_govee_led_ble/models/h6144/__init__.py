@@ -9,11 +9,11 @@ from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
+    colour_from_section_pages_tag_0b_unconfirmed,
     normal_layers,
-    on_pages_unless_early,
-    or_as_tint,
     send_masked_sections,
     send_sections,
+    white_or_its_reported_rgb,
 )
 from .music import short_energetic_selector, uploaded_effects
 
@@ -30,7 +30,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     layers = levels or fw.at_least("1.04.00") or pair == "1/2"
     upload = via.early_upload_then_start if early else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
-    colour = StaticColour(send_sections if levels else send_masked_sections, on_pages_unless_early, or_as_tint)
+    colour = StaticColour(
+        send_sections if levels else send_masked_sections,
+        colour_from_section_pages_tag_0b_unconfirmed,
+        white_or_its_reported_rgb,
+    )
     lights = 50
 
     yield spec.layout(lights=lights)
@@ -59,5 +63,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
     yield spec.reports(
         read.mode,
-        read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels),
+        read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels),
     )

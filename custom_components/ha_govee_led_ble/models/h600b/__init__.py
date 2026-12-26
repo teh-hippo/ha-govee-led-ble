@@ -5,7 +5,12 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
-from ..vocab import WHOLE_LIGHT_PALETTE, exactly, swatch_with_temperature, whole_unless_early
+from ..vocab import (
+    WHOLE_LIGHT_PALETTE,
+    colour_from_mode_reply_tag_0b_unconfirmed,
+    exactly,
+    white_swatch_sent_with_kelvin,
+)
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(pacing=Pacing(idle_release=1.5))
@@ -16,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=swatch_with_temperature(white.kelvin, read=whole_unless_early, agrees=exactly),
+        rgb=white_swatch_sent_with_kelvin(white.kelvin, read=colour_from_mode_reply_tag_0b_unconfirmed, agrees=exactly),
         white=white,
     )
 

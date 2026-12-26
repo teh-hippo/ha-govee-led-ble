@@ -9,12 +9,12 @@ from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
+    colour_from_section_pages,
+    colour_from_section_pages_tag_0b_unconfirmed,
     normal_layers,
-    on_pages,
-    on_pages_unless_early,
-    or_as_tint,
     send_masked_sections,
     send_sections,
+    white_or_its_reported_rgb,
 )
 from .music import ORIGINAL, uploaded_effects
 
@@ -48,8 +48,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_sections if standard or extended else send_masked_sections,
-        on_pages_unless_early if shared_reader else on_pages,
-        or_as_tint,
+        colour_from_section_pages_tag_0b_unconfirmed if shared_reader else colour_from_section_pages,
+        white_or_its_reported_rgb,
     )
     lights = 50
 
@@ -98,4 +98,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
     if shared_reader:
-        yield spec.reports(read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))
+        yield spec.reports(
+            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
+        )

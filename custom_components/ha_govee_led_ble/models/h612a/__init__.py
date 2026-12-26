@@ -5,7 +5,13 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, normal_layers, on_pages_unless_early, or_as_tint, send_sections
+from ..vocab import (
+    StaticColour,
+    colour_from_section_pages_tag_0b_unconfirmed,
+    normal_layers,
+    send_sections,
+    white_or_its_reported_rgb,
+)
 from .music import music
 from .outputs import SECTIONS_TO_READ
 
@@ -19,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = installation.lights
     white = via.kelvin(2700, 6500)
 
-    colour = StaticColour(send_sections, on_pages_unless_early, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages_tag_0b_unconfirmed, white_or_its_reported_rgb)
     yield spec.layout(lights=lights)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(2, limit=10, round_up=True), rgb=colour, brightness=via.relative_level)
@@ -31,4 +37,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.tint), read.light_count)
+    yield spec.reports(read.mode, read.sections(4, colour=read.sections_show_white_rgb), read.light_count)

@@ -52,10 +52,11 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   `StaticColour.white_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours.
 - **Section colour:** `StandardStatus.section_colour` describes how a positive mode temperature interacts with
-  standalone section pages.  Without one, pages are always right.  `REFILL` shows the mode tint until each page arrives.
-  `TINT` keeps showing the tint over page RGB.  A lamp that does neither supplies its own function.  Without a matching
+  standalone section pages.  Without one, pages are always right.  `steady_reply_fills_sections_white` sets every section
+  to the temperature's RGB at full level until each page arrives.  `sections_show_white_rgb` keeps showing the
+  temperature's RGB over page RGB.  A lamp that does neither supplies its own function.  Without a matching
   palette, use the reported Kelvin, not stale page RGB.
-  A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a tint.
+  A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a temperature's RGB.
   When the lamp leaves a positive temperature for static RGB, wait for fresh colours on sections whose RGB
   was hidden by that temperature before restoring the palette.
   The policy does not select a query, change the connection sequence or grant a capability.

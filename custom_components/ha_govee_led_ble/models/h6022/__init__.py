@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import or_as_tint, swatch_with_temperature, whole
+from ..vocab import colour_from_mode_reply, white_or_its_reported_rgb, white_swatch_sent_with_kelvin
 from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
@@ -20,7 +20,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=swatch_with_temperature(white.kelvin, read=whole, agrees=or_as_tint),
+        rgb=white_swatch_sent_with_kelvin(white.kelvin, read=colour_from_mode_reply, agrees=white_or_its_reported_rgb),
         white=white,
     )
     yield spec.settings(via.gradual)

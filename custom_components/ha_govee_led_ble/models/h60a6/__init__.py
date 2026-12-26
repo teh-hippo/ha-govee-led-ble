@@ -5,7 +5,14 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read, ReadName
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections, send_whole, whole
+from ..vocab import (
+    StaticColour,
+    colour_from_mode_reply,
+    colour_from_section_pages,
+    send_sections,
+    send_whole,
+    white_or_its_reported_rgb,
+)
 from .effects import NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -28,8 +35,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2700, 6500)
     part_rgb = via.fill_sections if split else None
     part_white = white if split and pair != "1/2" else None
-    one_colour = StaticColour(send_whole, on_pages if split else whole, or_as_tint)
-    sections = StaticColour(send_sections, on_pages, or_as_tint)
+    one_colour = StaticColour(
+        send_whole, colour_from_section_pages if split else colour_from_mode_reply, white_or_its_reported_rgb
+    )
+    sections = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     lights = 133
 
     yield spec.layout(lights=lights)

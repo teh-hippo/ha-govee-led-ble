@@ -8,11 +8,11 @@ from ..status import Connection, Read, ReadName
 from ..vocab import (
     FLOOR_LAMP_PALETTE,
     StaticColour,
+    colour_from_section_pages,
     described_music,
     every_colour_inline,
-    on_pages,
-    or_as_tint,
     send_sections,
+    white_or_its_reported_rgb,
 )
 from .music import MUSIC, extended_music
 
@@ -27,7 +27,7 @@ connection = Connection(retained_palette=True, power_refresh=_mode_and_pages)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     bulk = unit.protocol == "2/1"
     extended = unit.listed and unit.firmware.at_least("1.02.00")
     white = via.kelvin(2700 if bulk else 2200, 6500)
@@ -57,5 +57,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.external_music,
         read.music(described_music if extended else every_colour_inline),
-        read.sections(4, colour=read.tint, combined=bulk),
+        read.sections(4, colour=read.sections_show_white_rgb, combined=bulk),
     )

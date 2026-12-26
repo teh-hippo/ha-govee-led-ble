@@ -10,9 +10,9 @@ from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.static_colour import (
     Reading,
     StaticColour,
-    or_as_tint,
     rgb,
     white_by_bar,
+    white_or_its_reported_rgb,
 )
 from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.protocol.converters import Rgb, shown_rgb, temperature_tint
@@ -54,7 +54,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
     white = via.kelvin(2000, 9000)
     bars = spec.parts(left=(1, 2), right=(3, 4))
     colour = (
-        StaticColour(_pair_colour, _pair_read, or_as_tint)
+        StaticColour(_pair_colour, _pair_read, white_or_its_reported_rgb)
         if size == 2
         else white_by_bar(standard_commands.static_colour, bars.members)
     )

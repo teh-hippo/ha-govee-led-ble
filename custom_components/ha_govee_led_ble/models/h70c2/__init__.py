@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, on_pages, or_as_tint, rgbic_layers, send_sections
+from ..vocab import StaticColour, colour_from_section_pages, rgbic_layers, send_sections, white_or_its_reported_rgb
 from .effects import EXTENDED_PALETTE, PALETTE
 from .music import extended_music, music
 
@@ -14,7 +14,7 @@ connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     white = via.kelvin(2000, 9000)
     lights = 200
 

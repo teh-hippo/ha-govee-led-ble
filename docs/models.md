@@ -157,8 +157,8 @@ A name says what happens on the wire or to state, so the lamp's folder reads wit
 
 | Unclear | Says what happens |
 |---|---|
-| `on_pages_unless_early` | `colour_from_section_pages_not_mode_0b` |
-| `or_as_tint` | `white_or_its_reported_rgb` |
+| `colour_from_section_pages_tag_0b_unconfirmed` | `colour_from_section_pages_not_mode_0b` |
+| `white_or_its_reported_rgb` | `white_or_its_reported_rgb` |
 | `rgbic_layers_with_variants` | A menu in the lamp's folder, named for its entries |
 
 New and renamed shared names pass a [gate review](review.md).

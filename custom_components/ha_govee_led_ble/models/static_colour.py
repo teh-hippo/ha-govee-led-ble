@@ -43,24 +43,24 @@ def _kelvin(body: Any) -> int | None:
     return None if value is None else int(value)
 
 
-def on_pages(data: Any) -> Reading:
+def colour_from_section_pages(data: Any) -> Reading:
     """The colours are on the section pages; the mode reply names only the temperature."""
     return Reading(_kelvin(data.mode_body))
 
 
-def on_pages_unless_early(data: Any) -> Reading:
+def colour_from_section_pages_tag_0b_unconfirmed(data: Any) -> Reading:
     """The same, for a controller that also answers with the early tag outside steady colour."""
     body = getattr(data.mode_body, "modern", data.mode_body)
     return Reading(_kelvin(body), confirms_mode=_tag(data) != ColourMode.early_static.value)
 
 
-def whole(data: Any) -> Reading:
+def colour_from_mode_reply(data: Any) -> Reading:
     """The lamp has one colour, and the mode reply carries it."""
     return _whole(data, getattr(data.mode_body, "modern", data.mode_body))
 
 
-def whole_unless_early(data: Any) -> Reading:
-    return replace(whole(data), confirms_mode=_tag(data) != ColourMode.early_static.value)
+def colour_from_mode_reply_tag_0b_unconfirmed(data: Any) -> Reading:
+    return replace(colour_from_mode_reply(data), confirms_mode=_tag(data) != ColourMode.early_static.value)
 
 
 def signed(data: Any) -> Reading:
@@ -75,7 +75,7 @@ def flagged(data: Any) -> Reading:
 
 def _selected(data: Any, layout: str) -> Reading:
     if data.mode != ColourMode.whole_static:
-        return whole(data)
+        return colour_from_mode_reply(data)
     return replace(_whole(data, getattr(data.mode_body, layout)), shown_only=getattr(data, "colour_only", False))
 
 
@@ -121,7 +121,7 @@ def exactly(requested: object, observed: object, _table: KelvinRange) -> bool:
     return requested == observed
 
 
-def or_as_tint(requested: object, observed: object, table: KelvinRange) -> bool:
+def white_or_its_reported_rgb(requested: object, observed: object, table: KelvinRange) -> bool:
     """A lamp may report a white as the colour that stands for it."""
     if isinstance(requested, int) and isinstance(observed, tuple):
         if table.palette_aliases:
@@ -155,7 +155,7 @@ class StaticColour:
 
 
 @dataclass(frozen=True, slots=True)
-class _SwatchAsWhite:
+class _WhiteSwatchSentAsKelvin:
     write: Write
     swatches: KelvinRange
 
@@ -164,7 +164,7 @@ class _SwatchAsWhite:
 
 
 @dataclass(frozen=True, slots=True)
-class _SwatchWithTemperature:
+class _WhiteSwatchSentWithKelvin:
     swatches: KelvinRange
     repeat_tint: bool
 
@@ -174,16 +174,16 @@ class _SwatchWithTemperature:
         )
 
 
-def swatch_as_white(write: Write, white: KelvinRange, **parts: Any) -> StaticColour:
+def white_swatch_sent_as_kelvin(write: Write, white: KelvinRange, **parts: Any) -> StaticColour:
     """A picked colour from the white palette is sent as that white."""
     swatches = replace(white, palette_aliases=True)
-    return StaticColour(_SwatchAsWhite(write, swatches), swatches=swatches, **parts)
+    return StaticColour(_WhiteSwatchSentAsKelvin(write, swatches), swatches=swatches, **parts)
 
 
-def swatch_with_temperature(white: KelvinRange, *, repeat_tint: bool = False, **parts: Any) -> StaticColour:
+def white_swatch_sent_with_kelvin(white: KelvinRange, *, repeat_tint: bool = False, **parts: Any) -> StaticColour:
     """A picked colour from the white palette is sent unchanged, with its temperature alongside."""
     swatches = replace(white, palette_aliases=True)
-    return StaticColour(_SwatchWithTemperature(swatches, repeat_tint), swatches=swatches, **parts)
+    return StaticColour(_WhiteSwatchSentWithKelvin(swatches, repeat_tint), swatches=swatches, **parts)
 
 
 def white_by_bar(write: Write, bars: Mapping[str, tuple[int, ...]]) -> StaticColour:

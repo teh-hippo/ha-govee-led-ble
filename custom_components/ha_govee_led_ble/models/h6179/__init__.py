@@ -9,11 +9,11 @@ from ..vocab import (
     DYNAMIC_AND_SOFT,
     SHINY,
     WHOLE_BASIC_PALETTE,
-    or_as_tint,
     signed,
     style_by_code,
     style_by_flag,
-    swatch_with_temperature,
+    white_or_its_reported_rgb,
+    white_swatch_sent_with_kelvin,
 )
 from .music import capped_styled_music
 
@@ -33,7 +33,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
-        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint),
+        rgb=white_swatch_sent_with_kelvin(
+            white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb
+        ),
         white=white,
     )
     if pair == "1/1":

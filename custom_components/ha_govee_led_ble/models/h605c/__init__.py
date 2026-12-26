@@ -5,7 +5,14 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import BACKLIGHT_PALETTE, STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import (
+    BACKLIGHT_PALETTE,
+    STANDARD_MUSIC_MODES,
+    StaticColour,
+    colour_from_section_pages,
+    send_sections,
+    white_or_its_reported_rgb,
+)
 from .video import WHITE_BALANCE, video
 
 identity = product_identity(
@@ -16,7 +23,7 @@ connection = Connection(fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     fw, wifi = unit.firmware, unit.wifi_firmware
     edges = fw.at_least("1.00.12") and wifi.at_least("1.00.08")
     whole = not edges and fw.at_least("1.00.09") and wifi.at_least("1.00.04") and unit.wifi_hardware.at_least("1.03.30")
@@ -44,4 +51,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.refill), read.video)
+    yield spec.reports(
+        read.mode, read.camera_status, read.sections(4, colour=read.steady_reply_fills_sections_white), read.video
+    )

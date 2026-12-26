@@ -11,14 +11,14 @@ from ..vocab import (
     SHINY,
     WHOLE_BASIC_PALETTE,
     StaticColour,
-    or_as_tint,
     send_whole,
     signed,
     style_and_sensitivity,
     style_by_code,
     style_by_flag,
     styled_music,
-    swatch_with_temperature,
+    white_or_its_reported_rgb,
+    white_swatch_sent_with_kelvin,
 )
 from .identity import Policy
 
@@ -46,9 +46,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if advertised_v2 else via.scaled(6, 254),
-        rgb=swatch_with_temperature(white.kelvin, repeat_tint=unit.advertised, read=signed, agrees=or_as_tint)
+        rgb=white_swatch_sent_with_kelvin(
+            white.kelvin, repeat_tint=unit.advertised, read=signed, agrees=white_or_its_reported_rgb
+        )
         if unit.listed
-        else StaticColour(send_whole, signed, or_as_tint),
+        else StaticColour(send_whole, signed, white_or_its_reported_rgb),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

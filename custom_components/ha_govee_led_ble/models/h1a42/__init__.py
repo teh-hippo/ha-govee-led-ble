@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, normal_layers, on_pages, or_as_tint, send_sections
+from ..vocab import StaticColour, colour_from_section_pages, normal_layers, send_sections, white_or_its_reported_rgb
 from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2"))
@@ -13,7 +13,7 @@ connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
     lights = read.installed_lights(nominal=12, physical_limit=32767)
     white = via.kelvin(1000, 10000)
 
@@ -29,4 +29,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers(normal_layers), via.fixed_workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.refill))
+    yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))

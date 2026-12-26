@@ -44,7 +44,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     Video,
 )
-from custom_components.ha_govee_led_ble.models.static_colour import flagged, whole_unless_early
+from custom_components.ha_govee_led_ble.models.static_colour import colour_from_mode_reply_tag_0b_unconfirmed, flagged
 from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -1504,7 +1504,7 @@ def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
         if mode_colours(resolved) != {1} or Read.BULK_STATUS in resolved.reads:
             continue
         assert resolved.static_colour is not None
-        if resolved.sku == "H6127" and resolved.static_colour.read is whole_unless_early:
+        if resolved.sku == "H6127" and resolved.static_colour.read is colour_from_mode_reply_tag_0b_unconfirmed:
             for raw, kelvin in (("01 0f a0", 4000), ("01 ff ff", None), ("01 00 00", None)):
                 data = bytes.fromhex(f"aa 05 0d {raw}").ljust(19, b"\0")
                 reply = status.decode(resolved, data + bytes((xor_checksum(data),)))
