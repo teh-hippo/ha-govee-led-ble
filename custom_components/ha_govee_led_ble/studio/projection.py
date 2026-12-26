@@ -16,7 +16,6 @@ from ..models.vocab import (
     OwnPaletteFamily,
     VideoSetting,
 )
-from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
 _DEFAULT_PERCENT = 100
@@ -73,7 +72,7 @@ def _editable(model: Resolved, kind: EffectKind, authored: dict[str, Any]) -> bo
 
 
 def scene_groups(model: Resolved) -> dict[str, Any] | None:
-    if not model.scene_groups_enabled or not model.scene_groups or model.scenes is None:
+    if model.scene_grouping is None or not model.scene_groups or model.scenes is None:
         return None
     scenes = [
         {"scene_id": scene.template[0], "effect_id": scene.template[1], "name": scene.label}
@@ -85,7 +84,7 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
     return {
         "groups": [{"lights": lights, "reversed": reverse} for lights, reverse in model.scene_groups],
         "scenes": scenes,
-        "layout": {"max_groups": MAX_GROUPS, "min_group_lights": MIN_GROUP_LIGHTS},
+        "layout": {"max_groups": model.scene_grouping.most, "min_group_lights": MIN_GROUP_LIGHTS},
     }
 
 

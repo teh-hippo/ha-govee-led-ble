@@ -24,7 +24,6 @@ from ..effects.content import MAX_EFFECT_NAME_LENGTH, MAX_SAFE_INTEGER, Item, ch
 from ..models.catalogue import Scene, SceneType, raw_catalogue
 from ..models.editing import EffectError
 from ..models.vocab import Capability, Scenes
-from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
 from ..storage import StorageError
@@ -90,7 +89,7 @@ CONTENT = vol.All(dict, _document)
 LABELS = vol.All([_strict_int(1, 0xFF)], vol.Length(max=1024))
 SCENE_GROUP_LAYOUT = vol.All(
     [vol.Schema({vol.Required("lights"): _strict_int(1, 0xFFFF), vol.Required("reversed"): bool})],
-    vol.Length(min=1, max=MAX_GROUPS),
+    vol.Length(min=1),  # the lamp's own limit is checked with the request
 )
 
 

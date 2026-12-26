@@ -9,6 +9,7 @@ from ...protocol.transport import Upload, fragment_byte_indexed
 from ...protocol.writers import parts, standard_commands
 from ..actions import Action
 from ..appearance import Appearance, LightSource, SourceEdit
+from ..product import Operation
 from ..status import Read
 from .status import PROJECTION
 
@@ -183,6 +184,9 @@ INITIALISE = Action(
 )
 INITIALISE_SPLIT = replace(INITIALISE, write=partial(initialise, expanded=True))
 DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, offered=False)
-set_pairing, set_pairing_prompt, set_quiet_start = (partial(setting, selector) for selector in (2, 3, 4))
-enable_sound, set_dreamview_laser = (partial(setting, selector) for selector in (6, 7))
+enable_sound = partial(setting, 6)
+SWITCHES = {
+    name: Operation(name, writer=partial(setting, selector))
+    for name, selector in (("projector_pairing", 2), ("pairing_prompt", 3), ("quiet_start", 4), ("dreamview_laser", 7))
+}
 APPEARANCE = Appearance((STARS, AURORA), appearance_query, observed, edit, activate)

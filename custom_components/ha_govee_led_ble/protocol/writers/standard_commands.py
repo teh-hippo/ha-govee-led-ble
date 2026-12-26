@@ -1,14 +1,11 @@
 """Writer for the standard "33" command frame and the selectors it carries."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from typing import Any
 
 from .. import load_generated_class
 from ..converters import RGB_WHITE, KelvinRange, Rgb
 from ..frame import child, rgb_node, serialize_frame
-from . import low_blue_light as _low_blue_light
-from .scene_groups import MAX_GROUPS
-from .scene_groups import Wire as SceneGroups
 
 Cmd = load_generated_class("standard_commands", "StandardCommands")
 Selectors = load_generated_class("selectors", "Selectors")
@@ -16,7 +13,6 @@ CaptureRegion = Selectors.CaptureRegion
 # The bytes a static body's segment mask fills, up to the checksum.
 _COLOUR_MASK = 7
 _BRIGHTNESS_MASK = 14
-_GRADIENT_MASK = 6
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
 _FLAG_PADDING = 16  # validated zero bytes after the register value, up to the checksum
 
@@ -54,40 +50,16 @@ def power(on: bool) -> bytes:
     return serialize_frame(root)
 
 
-def _flag(value: int, opcode: Any) -> bytes:
-    root, body = _frame(opcode, Cmd.FlagCmd)
+def flag(name: str, value: int) -> bytes:
+    """Set the register of that name."""
+    root, body = _frame(Cmd.CommandOp[name], Cmd.FlagCmd)
     body.value, body.padding = value, [0] * _FLAG_PADDING
-    return serialize_frame(root)
-
-
-def brightness_mode(value: int) -> bytes:
-    root, body = _frame(Cmd.CommandOp.brightness_mode, Cmd.BrightnessModeCmd)
-    body.value, body.padding = value, [0] * _FLAG_PADDING
-    return serialize_frame(root)
-
-
-def device_switch(selector: int, value: int) -> bytes:
-    root, body = _frame(Cmd.CommandOp.strip_direction, Cmd.DeviceSwitchCmd)
-    body.selector, body.value, body.padding = selector, value, [0] * (_FLAG_PADDING - 1)
     return serialize_frame(root)
 
 
 def gradual(value: int) -> bytes:
     """The gradual register: whether colours blend between sections."""
-    return _flag(value, Cmd.CommandOp.gradual)
-
-
-def gradual_early(value: int) -> bytes:
-    """The gradual register where the early command language keeps it."""
-    return _flag(value, Cmd.CommandOp.gradual_early)
-
-
-def curtain_direction(value: int) -> bytes:
-    return _flag(value, Cmd.CommandOp.curtain_direction)
-
-
-def current_limit(value: int) -> bytes:
-    return _flag(value, Cmd.CommandOp.current_limit)
+    return flag("gradual", value)
 
 
 def signal(name: str) -> bytes:
@@ -99,26 +71,6 @@ def signal(name: str) -> bytes:
 def configured_strings(count: int) -> bytes:
     root, body = _frame(Cmd.CommandOp.configured_strings, Cmd.ConfiguredStringsCmd, 9)
     body.count = count
-    return serialize_frame(root)
-
-
-def logo(colour: Rgb | None, brightness: int | None) -> bytes:
-    root, body = _frame(Cmd.CommandOp.logo, Cmd.LogoCmd)
-    body.custom = int(colour is not None)
-    if colour is not None:
-        body.brightness = brightness
-        body.colour = rgb_node(body, colour)
-    body.zeros = [0] * (12 if body.custom else 16)
-    return serialize_frame(root)
-
-
-def set_low_blue_light(enabled: bool, level: int) -> bytes:
-    root = Cmd()
-    root.opcode = Cmd.CommandOp.low_blue_light
-    body = child(_low_blue_light.SetBody, root)
-    body.enabled = int(enabled)
-    body.red, body.green, body.blue = 100, 100, level
-    root.body = body
     return serialize_frame(root)
 
 
@@ -151,13 +103,6 @@ def swatch_colour(
     return writer(rgb_direct, kelvin, preview, mask)
 
 
-def static_gradient(colours: Sequence[Rgb], mask: int) -> bytes:
-    root, body = _static(Cmd.StaticSub.gradient, Cmd.StaticGradient)
-    body.colours = [rgb_node(body, colour) for colour in colours]
-    body.mask = _mask(body, mask, _GRADIENT_MASK)
-    return serialize_frame(root)
-
-
 def static_brightness(percent: int, mask: int) -> bytes:
     root, body = _static(Cmd.StaticSub.brightness, Cmd.StaticBrightness)
     body.percent = percent
@@ -169,31 +114,6 @@ def scene_selector(code: int) -> bytes:
     root, body = _multi(Cmd.MultiSub.scene, Selectors.SceneActivate)
     body.code = code
     body.scene_type = 0
-    return serialize_frame(root)
-
-
-def scene_group_selector(count: int) -> bytes:
-    root, body = _multi(Cmd.MultiSub.scene_groups, SceneGroups.Selector)
-    body.composite_id = 0
-    body.enabled = [int(index < count) for index in range(MAX_GROUPS)]
-    body.padding = [0] * body.padding_size
-    return serialize_frame(root)
-
-
-def scene_group_editor(open_: bool) -> bytes:
-    root, body = _frame(Cmd.CommandOp.scene_group_editor, SceneGroups.Editor)
-    body.action = SceneGroups.EditorAction.open if open_ else SceneGroups.EditorAction.close
-    body.padding = [0] * _FLAG_PADDING
-    return serialize_frame(root)
-
-
-def scene_group_layout(groups: Sequence[tuple[int, bool]]) -> bytes:
-    root, body = _frame(Cmd.CommandOp.scene_group_layout, SceneGroups.Layout)
-    body.save, body.highlighted = SceneGroups.Layout.save, SceneGroups.Layout.highlighted
-    body.num_lengths = len(groups)
-    body.lengths = [length for length, _reversed in groups]
-    body.reversed = [index < len(groups) and groups[index][1] for index in range(8)]
-    body.padding = [0] * body.padding_size
     return serialize_frame(root)
 
 

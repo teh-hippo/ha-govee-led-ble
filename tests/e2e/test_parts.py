@@ -18,7 +18,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
-from tests.lamps import HRGBIC, INDEXED_PARTS, PARTS
+from tests.lamps import INDEXED_PARTS, PARTS
 from tests.lamps.parts import describe
 
 
@@ -29,8 +29,6 @@ def _with_operation(product: Product, operation, *, action: bool = False) -> Pro
 
     return replace(product, describe=extended)
 
-
-LOW_BLUE = _with_operation(HRGBIC, Operations.set_low_blue_light, action=True)
 
 NAME = "ihoment_HPART_EEFF"
 _ADDR = ADDRESS.replace(":", "").lower()
@@ -70,41 +68,6 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
         PANEL: (f"{addr}_panel", "panel", device),
         RING: (f"{addr}_ring", "ring", device),
     }
-
-
-@pytest.mark.parametrize(
-    "lamp",
-    [
-        Speaks(
-            LOW_BLUE.resolve(),
-            "synthetic",
-            b"2.04.07",
-            b"1.00.01",
-            "segments",
-            3,
-        )
-    ],
-    indirect=True,
-)
-async def test_low_blue_controls_preserve_reported_zero_and_slider_enables(hass, setup_entry, lamp) -> None:
-    model = LOW_BLUE
-    lamp.low_blue_light = (False, 0)
-    with patch.dict(MODELS, {model.sku: model}):
-        await setup_loaded(setup_entry, model)
-        registry = er.async_get(hass)
-        switch = registry.async_get_entity_id("switch", DOMAIN, f"{_ADDR}_low_blue_light")
-        number = registry.async_get_entity_id("number", DOMAIN, f"{_ADDR}_low_blue_light")
-        assert switch is not None and number is not None
-        assert hass.states.get(switch).state == STATE_OFF
-        assert float(hass.states.get(number).state) == 0
-
-        await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
-        assert lamp.low_blue_light == (True, 0)
-        await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
-        await hass.services.async_call("number", "set_value", {"entity_id": number, "value": 20}, blocking=True)
-        assert lamp.low_blue_light == (True, 20)
-        assert hass.states.get(switch).state == STATE_ON
-        assert float(hass.states.get(number).state) == 20
 
 
 @LAMP

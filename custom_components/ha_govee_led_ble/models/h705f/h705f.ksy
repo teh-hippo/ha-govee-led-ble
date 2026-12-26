@@ -2,6 +2,7 @@ meta:
   id: h705f
   title: Govee H705F BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -13,7 +14,6 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/counted_palette_music
     - ../../protocol/blocks/power_on
-    - ../../protocol/blocks/scene_groups
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/dreamview_module
 doc: >
@@ -21,6 +21,11 @@ doc: >
   for mounting along eaves. Nine strings of 12 lights form up to 27 colour
   sections. Paint addresses individual lights rather than the colour sections.
 enums:
+  limit:
+    5: max_groups
+  editor_action:
+    0: open
+    1: close
   command_op:
     0x01: power
     0x04: brightness
@@ -300,7 +305,7 @@ types:
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::brightness_mode': brightness_mode_reply
-            'standard_status::domain::scene_groups': scene_groups::geometry
+            'standard_status::domain::scene_groups': geometry
             'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::dreamview_module': music_group_reply
@@ -426,7 +431,7 @@ types:
   selector:
     instances:
       padding_size:
-        value: 16 - sizeof<u2> - scene_groups::limit::max_groups.to_i
+        value: 16 - sizeof<u2> - limit::max_groups.to_i
     seq:
       - id: composite_id
         type: u2
@@ -436,7 +441,7 @@ types:
         valid:
           max: 1
         repeat: expr
-        repeat-expr: scene_groups::limit::max_groups.to_i
+        repeat-expr: limit::max_groups.to_i
       - id: padding
         type: u1
         valid: 0
@@ -490,7 +495,7 @@ types:
     seq:
       - id: action
         type: u1
-        enum: scene_groups::editor_action
+        enum: editor_action
         valid:
           in-enum: true
       - id: padding
@@ -513,7 +518,7 @@ types:
         type: u1
         valid:
           min: 1
-          max: scene_groups::limit::max_groups.to_i
+          max: limit::max_groups.to_i
       - id: highlighted
         contents: [0xff]
       - id: lengths
@@ -530,6 +535,34 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  geometry:
+    meta:
+      bit-endian: le
+    seq:
+      - id: changed
+        type: u1
+      - id: num_groups
+        type: u1
+      - id: lengths
+        type: u2
+        repeat: expr
+        repeat-expr: num_groups
+      - id: reversed
+        type: b1
+        repeat: expr
+        repeat-expr: 8
+      - id: unknown_tail
+        size-eos: true
+  scene_group_mode:
+    seq:
+      - id: composite_id
+        type: s2
+      - id: codes
+        type: s2
+        repeat: expr
+        repeat-expr: limit::max_groups.to_i
+      - id: unknown_tail
+        size-eos: true
   zero_body:
     seq:
       - id: zeros
@@ -965,7 +998,7 @@ types:
         type: u2
         valid:
           min: 1
-          max: (1 << scene_groups::limit::max_groups.to_i) - 1
+          max: (1 << limit::max_groups.to_i) - 1
       - id: code
         type: u2
         valid:
@@ -1020,7 +1053,7 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::scene_groups': scene_groups::mode
+            'standard_status::colour_mode::scene_groups': scene_group_mode
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply

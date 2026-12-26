@@ -6,6 +6,7 @@ from .. import outdoor_lights
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from .groups import GROUPS, OWN
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "1/2", "2/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -28,7 +29,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(lights.groups(4, limit=56, round_up=False), rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return, via.brightness_mode("fixed", "smart"))
     if groups:
-        yield spec.actions(via.scene_groups)
+        yield GROUPS
+        yield OWN
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(outdoor_lights.MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)

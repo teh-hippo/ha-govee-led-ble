@@ -1,14 +1,12 @@
 """Build light controls, device settings and status queries."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable
 
 from ...models.product import Part, Resolved
 from ...models.vocab import (
-    DEVICE_SWITCHES,
     DISPLAY_SETTING_READS,
     DREAMVIEW_READS,
     Control,
-    LowBlueLightSpec,
     Read,
     Register,
     SelectSpec,
@@ -18,14 +16,9 @@ from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     bulk_status,
-    camera_controls,
     dreamview,
     dreamview_module,
-    standard_commands,
     standard_queries,
-)
-from ...protocol.writers import (
-    power_on as power_setting,
 )
 from .requests import (
     DISPLAY_SETTING,
@@ -60,10 +53,6 @@ from .requests import (
 def cancel_light_count(m: Resolved) -> bytes:
     """Build the guarded cancel frame that exits cuttable-strip calibration mode."""
     return guard(m.schema, [m.commands.writers.light_count_cancel()], m.transfers)[0]
-
-
-def low_blue_light_frame(m: Resolved, enabled: bool, level: int) -> bytes:
-    return guard(m.schema, [standard_commands.set_low_blue_light(enabled, level)], m.transfers)[0]
 
 
 def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
@@ -106,16 +95,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
                 raise ValueError(f"light count must be between 1 and {capacity}")
             return m.commands.writers.light_count(count)
-        case SetLogo(colour, brightness):
-            if Control.LOGO not in m.controls:
-                raise ValueError(f"{m.sku} with this identity has no logo setting")
-            if (colour is None) != (brightness is None):
-                raise ValueError("custom logo requires both colour and brightness")
-            if brightness is not None and (type(brightness) is not int or not 1 <= brightness <= PERCENT_MAX):
-                raise ValueError("logo brightness must be between 1 and 100")
-            return [standard_commands.logo(colour, brightness)]
-        case SetLowBlueLight(enabled, level):
-            return [_low_blue_light(m, enabled, level)]
+        case SetLogo():
+            raise ValueError(f"{m.sku} with this identity has no logo setting")
+        case SetLowBlueLight():
+            raise ValueError(f"{m.sku} with this identity has no low-blue-light setting")
     raise ValueError(f"unknown intent {intent!r}")
 
 
@@ -132,18 +115,6 @@ def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColo
         case ((_, _, _), _, _) if m.settable_colour.write_bulbs:
             return m.settable_colour.write_bulbs(colour, mask)
     return m.settable_colour.write(_one_colour(m, colour), 0, (0, 0, 0), mask)
-
-
-def _low_blue_light(m: Resolved, enabled: bool, level: int | None) -> bytes:
-    if Control.LOW_BLUE_LIGHT not in m.controls:
-        raise ValueError(f"{m.sku} with this identity has no low-blue-light setting")
-    spec = m.control_spec(Control.LOW_BLUE_LIGHT)
-    assert isinstance(spec, LowBlueLightSpec)
-    if not isinstance(enabled, bool) or (
-        level is not None and (type(level) is not int or not spec.minimum <= level <= spec.maximum)
-    ):
-        raise ValueError("invalid low-blue-light setting")
-    return standard_commands.set_low_blue_light(enabled, spec.default_level if level is None else level)
 
 
 def combined_query(m: Resolved, read: Read) -> bool:
@@ -201,17 +172,15 @@ def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
         raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
     if isinstance(value, bool) or value not in m.register_values(register):
         raise ValueError(f"{register} does not accept {value}")
-    if register is Register.GRADUAL:
-        return [m.commands.writers.gradual(value)]
     if register is Register.LOCAL_SOUND_PLAYBACK:
         if intent.track is None or m.sounds is None:
             raise ValueError("playback requires the current track")
         return [m.sounds.play(intent.track, value)]
-    if register is Register.POWER_ON_BEHAVIOUR and m.commands.boolean_power_on:
-        return [power_setting.boolean_setting(value)]
-    if register in DEVICE_SWITCHES:
-        return [standard_commands.device_switch(number, value) for number in m.switch_numbers(register, bool(value))]
-    result = [(m.register_writer(register) or _REGISTER_WRITERS[register])(value)]
+    writer = m.register_writer(register)
+    if writer is None:
+        raise ValueError(f"{m.sku} does not say how to set {register.replace('_', ' ')}")
+    built = writer(value)
+    result = built if isinstance(built, list) else [built]
     if register is Register.LOCAL_SOUND_ENABLED and value and m.sounds:
         result.append(m.sounds.play(first_sound(m), 1))
     return result
@@ -221,17 +190,6 @@ def first_sound(m: Resolved) -> int:
     sounds = m.control_spec(Control.LOCAL_SOUND)
     assert isinstance(sounds, SelectSpec)
     return sounds.options[0][1]
-
-
-_REGISTER_WRITERS: Mapping[Register, Callable[[int], bytes]] = {
-    Register.CONFIGURED_STRINGS: standard_commands.configured_strings,
-    Register.CURRENT_LIMIT: standard_commands.current_limit,
-    Register.CURTAIN_DIRECTION: standard_commands.curtain_direction,
-    Register.POWER_ON_BEHAVIOUR: power_setting.setting,
-    Register.BRIGHTNESS_MODE: standard_commands.brightness_mode,
-    Register.STRIP_DIRECTION: lambda value: camera_controls.control(Register.STRIP_DIRECTION.value, value),
-    Register.CAMERA_POSITION: lambda value: camera_controls.control(Register.CAMERA_POSITION.value, value),
-}
 
 
 def lamp_part(m: Resolved, key: str) -> Part:

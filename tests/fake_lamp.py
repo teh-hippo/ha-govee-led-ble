@@ -23,7 +23,7 @@ from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import flagged
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS
+from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS, Control, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
@@ -287,7 +287,9 @@ class Lamp:
         self.bulk_mode_misses = 0
         self.bulk_omissions: dict[int, int] = {}
         self.bulk_settings = {
-            0x41: b"\x00" if speaks.model.commands.boolean_power_on else bytes([2, 0]),
+            0x41: b"\x00"
+            if isinstance(speaks.model.control_spec(Control.POWER_ON_BEHAVIOUR), SwitchSpec)
+            else bytes([2, 0]),
             0x42: bytes(4),
         }
         self.report_parts_in_bulk = False
@@ -336,9 +338,7 @@ class Lamp:
         match _named(command.opcode):
             case "power_on_behaviour":
                 self.bulk_settings[0x41] = (
-                    bytes([body.enabled])
-                    if self.speaks.model.commands.boolean_power_on
-                    else bytes([2, int(body.state)])
+                    bytes([body.enabled]) if hasattr(body, "enabled") else bytes([2, int(body.state)])
                 )
             case "scene_group_layout" if not self.ignore_writes:
                 lengths = b"".join(length.to_bytes(2, "little") for length in body.lengths)
@@ -568,9 +568,9 @@ class Lamp:
             self.apply_register(command, data)
         elif command.opcode == Cmd.CommandOp.current_limit:
             self.current_limit = command.body.value
-        elif command.opcode == Cmd.CommandOp.logo:
+        elif _named(command.opcode) == "logo":
             self.logo = data[2:7]
-        elif command.opcode == Cmd.CommandOp.low_blue_light:
+        elif _named(command.opcode) == "low_blue_light":
             self.low_blue_light = bool(command.body.enabled), command.body.blue
         elif _named(command.opcode) == "hdmi_box_light":
             self.box_light = data[2:6]

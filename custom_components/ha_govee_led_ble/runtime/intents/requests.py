@@ -302,6 +302,7 @@ class SetLogo:
 class SetLowBlueLight:
     enabled: bool
     level: int | None = None
+    reported: bool = False  # the level is the lamp's own, not a choice to limit
 
 
 @dataclass(frozen=True)

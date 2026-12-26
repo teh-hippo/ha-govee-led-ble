@@ -134,7 +134,6 @@ def or_as_tint(requested: object, observed: object, table: KelvinRange) -> bool:
 
 send_sections = standard_commands.static_colour
 send_masked_sections = masked_colour.static_colour
-send_three_per_bulb = standard_commands.static_gradient
 send_whole = whole_colour.static_colour
 send_whole_tinted = whole_colour.companion_static_colour
 send_whole_early = early_whole_colour.static_colour

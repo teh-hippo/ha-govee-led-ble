@@ -1132,7 +1132,8 @@ class Commands:
             if cached is None:
                 cached = self.state.remembered.get("low_blue_light_level")
             level = cached if isinstance(cached, int) and not isinstance(cached, bool) else spec.default_level
-            return [intents.low_blue_light_frame(m, intent.enabled, level)], {**values, "low_blue_light_level": level}
+            known = replace(intent, level=level, reported=True)
+            return intents.frames(m, known), {**values, "low_blue_light_level": level}
         if not isinstance(intent, intents.PartPower) or m.commands.writers.part_mask is None:
             return frames, values
         fresh = await self.read([Query(Read.PARTS)], once=True)

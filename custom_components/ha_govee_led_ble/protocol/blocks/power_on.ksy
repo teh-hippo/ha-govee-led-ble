@@ -20,24 +20,6 @@ enums:
     1: "on"
     2: "off"
 types:
-  boolean_write:
-    seq:
-      - id: header
-        contents: [0x33]
-      - id: opcode
-        contents: [0x41]
-      - id: body
-        type: boolean_setting
-      - id: checksum
-        type: u1
-  boolean_setting:
-    seq:
-      - id: enabled
-        type: u1
-        valid:
-          any-of: [0, 1]
-      - id: unknown_tail
-        size: 16
   setting:
     seq:
       - id: selector
