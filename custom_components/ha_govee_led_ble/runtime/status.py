@@ -445,8 +445,6 @@ def _display_setting(model: Resolved, data: Any) -> dict[FieldKey, object]:
     if name not in model.reads:
         return {}
     match name:
-        case Read.WHITE_BALANCE_CALIBRATED:
-            return {name: payload.calibrated == 1}
         case Read.BLACK_BORDER:
             return {name: payload.is_on == 1}
         case Read.WHOLE_RELATIVE_BRIGHTNESS:

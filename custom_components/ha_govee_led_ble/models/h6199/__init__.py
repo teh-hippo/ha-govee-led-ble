@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
 from .colour import original_colour
+from .gradient import GRADIENT
 from .music import ORIGINAL, early_selector, modern_reply, original_reply
 from .video import video, white_balance
 
@@ -45,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=None if original else via.relative_level,
     )
     yield spec.settings(
-        via.camera_position("top", "bottom"), via.gradient, via.strip_direction("clockwise", "anticlockwise")
+        via.camera_position("top", "bottom"), GRADIENT, via.strip_direction("clockwise", "anticlockwise")
     )
     if expanded:
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)

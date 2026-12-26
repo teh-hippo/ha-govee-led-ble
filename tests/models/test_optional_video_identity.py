@@ -7,7 +7,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.ha_govee_led_ble.models.h66a0.video import CALIBRATE_WHITE_BALANCE
+from custom_components.ha_govee_led_ble.models.h66a0.video import CALIBRATE_WHITE_BALANCE, OWN_WITH_CALIBRATION
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -23,7 +23,7 @@ def _calibration(unit, spec, via, read):
     yield spec.light(power=via.power)
     if unit.wifi_hardware.one_of("6.01.00") and unit.wifi_firmware.below("1.00.22"):
         yield spec.actions(CALIBRATE_WHITE_BALANCE)
-        yield spec.reports(read.calibrated)
+        yield OWN_WITH_CALIBRATION
 
 
 CALIBRATION = replace(HVIDEO, describe=_calibration, connection=replace(HVIDEO.connection, pacing=PACING))
