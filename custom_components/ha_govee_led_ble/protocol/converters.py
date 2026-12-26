@@ -87,7 +87,9 @@ class BrightnessRegister:
         return (self.low * PERCENT_MAX + (percent - 1) * span) // PERCENT_MAX
 
     def from_wire(self, raw: int) -> int:
-        """Inverts `to_wire`; a register outside the range reads as its nearest end."""
+        """Inverts `to_wire`; zero reads as zero and any other register outside the range reads as its nearest end."""
+        if raw == 0:
+            return 0
         span = self.high - self.low + self._SPAN_EXTRA
         clamped = min(max(raw, self.low), self.high)
         return max(1, min(PERCENT_MAX, 1 - (-((clamped - self.low) * PERCENT_MAX) // span)))

@@ -402,7 +402,17 @@ def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) ->
 
 @pytest.mark.parametrize(
     ("sku", "protocol"),
-    [("H6159", "2/1"), ("H6179", "10/1"), ("H6179", "10/2"), ("H6182", "2/1")],
+    [
+        ("H6159", "2/1"),
+        ("H6179", "10/1"),
+        ("H6179", "10/2"),
+        ("H6182", "2/1"),
+        *(
+            (sku, protocol)
+            for sku in ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E")
+            for protocol in ("10/1", "10/2")
+        ),
+    ],
 )
 def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: str) -> None:
     model = MODELS[sku].resolve(protocol=protocol, advertised=True, firmware="2.04.00", hardware="3.01.00")
@@ -412,21 +422,46 @@ def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: s
 
 
 @pytest.mark.parametrize(
-    ("sku", "protocol", "hardware", "minimum", "maximum"),
+    ("sku", "protocol", "hardware", "maximum", "notified_zero"),
     [
-        ("H6159", None, "1.00.02", 1, 254),
-        ("H6179", "1/1", "1.00.02", 1, 254),
-        ("H6182", None, "1.00.02", 1, 254),
-        ("H6182", None, "2.00.00", 0, 100),
+        ("H6159", None, "1.00.02", 254, 1),
+        ("H6179", "1/1", "1.00.02", 254, 1),
+        ("H6182", None, "1.00.02", 254, 1),
+        ("H6182", None, "2.00.00", 100, 1),
     ],
 )
 def test_original_brightness_keeps_its_controller_conversion(
-    sku: str, protocol: str | None, hardware: str, minimum: int, maximum: int
+    sku: str, protocol: str | None, hardware: str, maximum: int, notified_zero: int
 ) -> None:
     model = MODELS[sku].resolve(protocol=protocol, firmware="1.07.00", hardware=hardware)
-    for raw, percent in ((0, minimum), (maximum, 100)):
-        assert decode(model, frame(0xAA, 4, raw)) == Reply((Read.BRIGHTNESS, 0), {"brightness": percent})
-        assert decode(model, frame(0xEE, 0x20, raw)) == Reply(("report", 0x20), {"brightness": percent})
+    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
+    assert decode(model, frame(0xEE, 0x20, 0)) == Reply(("report", 0x20), {"brightness": notified_zero})
+    assert decode(model, frame(0xAA, 4, maximum)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 100})
+    assert decode(model, frame(0xEE, 0x20, maximum)) == Reply(("report", 0x20), {"brightness": 100})
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "advertised", "hardware"),
+    [
+        ("H6053", "1/1", True, None),
+        ("H6199", "1/1", True, None),
+        ("H6102", "1/1", True, "1.00.01"),
+        ("H6117", "1/1", True, "1.00.01"),
+        ("H6125", "10/1", True, "1.00.01"),
+        ("H6127", "10/1", True, "1.00.01"),
+        ("H6144", "1/1", True, "1.00.01"),
+        ("H6138", None, False, "1.00.01"),
+        ("H613B", "65535/255", True, "1.00.01"),
+        ("H6181", None, False, "1.00.01"),
+        ("H6195", "1/1", True, "1.00.01"),
+    ],
+)
+def test_a_zero_brightness_register_queries_as_zero(
+    sku: str, protocol: str | None, advertised: bool, hardware: str | None
+) -> None:
+    model = MODELS[sku].resolve(protocol=protocol, advertised=advertised, firmware="1.07.00", hardware=hardware)
+    assert model.light.brightness.register is not None
+    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
 
 
 @pytest.mark.parametrize("sku", MODELS)

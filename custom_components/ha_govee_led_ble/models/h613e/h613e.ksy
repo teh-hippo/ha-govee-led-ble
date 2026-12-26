@@ -679,11 +679,14 @@ types:
         type: lamp_reports_brightness_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: value
+      - id: raw
         doc: As the model's brightness reply carries it.
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      value:
+        value: 'raw == 0 ? 1 : raw'
   ack_reply:
     params:
       - id: protocol
