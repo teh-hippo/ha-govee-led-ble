@@ -105,6 +105,7 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         if (
             error
             and not protocol_ids(discovery_info.manufacturer_data)
+            and not MODELS[model].identity.name_settles_controller(discovery_info.name)
             and (address := discovery_info.address) not in scanned
         ):
             await self._claim(address)  # a configured lamp needs no scan

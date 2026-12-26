@@ -143,6 +143,12 @@ class IdentityPolicy:
     def names_original_controller(self, name: str) -> bool:
         return any(_original_name(name, prefix) for prefix in self.original_controller_names)
 
+    def name_settles_controller(self, name: str) -> bool:
+        """Whether an advertised ID would be ignored under this name."""
+        names = self.protocol_id_names
+        ignored = names is not None and discovery_sku(name) is not None and not name.startswith(names)
+        return ignored or self.names_original_controller(name)
+
     def accepts_discovery_name(self, name: str, *, has_protocol_id: bool) -> bool:
         if not name.startswith("GVH"):
             return True
