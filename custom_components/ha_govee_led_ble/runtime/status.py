@@ -6,7 +6,7 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
-from ..models.music_replies import InlineMusicObservation, described_music
+from ..models.music_replies import InlineMusicObservation
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
 from ..models.static_colour import StaticColour
@@ -189,7 +189,7 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
 def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
     domain, data = body.domain.name, body.body
     match domain:
-        case Read.POWER | "indexed_parts" if hasattr(data, "is_on"):
+        case Read.POWER:
             return Reply((domain, 0), {"power": data.is_on == 1})
         case Read.BRIGHTNESS:
             return Reply((domain, 0), {"brightness": model.status.brightness_reply(data.percent)})
@@ -269,9 +269,6 @@ def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {}
     for n, record in enumerate(data.segments, _first(model.status.page_size, data.group)):
         fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
-        if hasattr(record, "lower_colours"):
-            colours = (_rgb(record.colour), *map(_rgb, record.lower_colours))
-            fields["gradient", n] = colours if len(set(colours)) > 1 else None
     return fields
 
 
@@ -301,10 +298,7 @@ def _own_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, 
 def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
     if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
-        switches = body.body.switches
-        if not model.status.part_status.replies:  # an identity without its part switches still reports power
-            return {"power": bool(switches.is_on)}
-        return dict(packed_switches(model, switches))
+        return dict(packed_switches(model, body.body.switches))
     if report == "detail" and model.status.part_status.replies and hasattr(body.body, "is_on"):
         return dict(packed_switches(model, body.body))
     if report == Read.BRIGHTNESS:
@@ -518,10 +512,6 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
     match name:
         case Read.POWER:
             return {"power": bool(body.is_on)}
-        case "indexed_parts":
-            return {}
-        case "source_parts" if model.status.bulk_connect:
-            return {"power": bool(body.switches.is_on)}
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
@@ -576,7 +566,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
                         identity[prefix + kind] = f"{major}.{minor:02d}.{patch:02d}"
         elif (detail := _bulk_fields(model, name, body)) is not None:
             if name == Read.COLOUR_MODE:
-                music = described_music(body).detail
+                music = model.status.read_music(body).detail
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")
             fields.update(detail | _own_fields(model, name, body))

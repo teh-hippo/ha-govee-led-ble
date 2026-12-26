@@ -1,4 +1,4 @@
-"""The colour and brightness of the lit logo, or the lamp's own choice."""
+"""The lit logo, with a chosen colour and brightness or the lamp's own, and the power of the two bars."""
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
@@ -42,6 +42,10 @@ def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
     return {"logo": (colour, data.brightness) if data.custom else _AUTO}
 
 
+def _power(_m: Resolved, data: Any) -> Mapping[Any, object]:
+    return {"power": data.is_on == 1}
+
+
 def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
     colour = values["colour"]
     return {"logo": _AUTO if colour is None else (colour, values["brightness"])}
@@ -61,5 +65,5 @@ OWN = OwnProtocol(
             _set, _shows, spec=SensorSpec(Read.LOGO, (_AUTO, _CUSTOM), state=_state, attributes=_attributes)
         )
     },
-    replies={"logo": _reported},
+    replies={"logo": _reported, "indexed_parts": _power},
 )
