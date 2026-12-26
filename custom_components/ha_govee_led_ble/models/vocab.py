@@ -593,6 +593,15 @@ class InlineVideoState:
     softness: int
     zones: tuple[int, int, int, int]
 
+    @property
+    def as_read(self) -> InlineVideoState:
+        """How the reference reads these values back: the top softness it sends comes back one lower."""
+        return replace(
+            self,
+            saturation=min(PERCENT_MAX, max(1, self.saturation)),
+            softness=min(PERCENT_MAX - 1, max(0, self.softness)),
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class EnclosureLight:
