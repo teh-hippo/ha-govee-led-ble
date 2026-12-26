@@ -5,7 +5,8 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections, send_three_per_bulb
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from .colour import three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
 from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
@@ -20,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = read.installed_lights(nominal=1100)
     white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
 
-    colour = StaticColour(send_sections, on_pages, or_as_tint, write_bulbs=send_three_per_bulb)
+    colour = StaticColour(send_sections, on_pages, or_as_tint, write_bulbs=three_per_bulb)
 
     yield spec.layout(lights=lights)
     yield spec.light(

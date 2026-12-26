@@ -12,10 +12,3 @@ def setting(value: int) -> bytes:
     root.body.selector = PowerOn.Request.state
     root.body.state = PowerOn.PowerOnState(value)
     return serialize_frame(root)
-
-
-def boolean_setting(value: int) -> bytes:
-    root = PowerOn.BooleanWrite()
-    root.body = child(PowerOn.BooleanSetting, root)
-    root.body.enabled = value
-    return serialize_frame(root)

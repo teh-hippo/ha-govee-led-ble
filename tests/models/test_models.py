@@ -83,7 +83,6 @@ from custom_components.ha_govee_led_ble.protocol.writers import (
     bulk_status,
     effect_bodies,
     parts,
-    power_on,
     standard_commands,
     standard_queries,
     video_settings,
@@ -1820,10 +1819,12 @@ def test_h6117_power_memory_is_write_only_on_the_shared_3_1_page() -> None:
 
 
 def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_off() -> None:
-    memory = _with_setting(Operations.power_return(switch=True))
+    memory = registry.MODELS["H7020"].resolve(protocol="1/1")
     register = Register.POWER_ON_BEHAVIOUR
-    assert power_on.boolean_setting(1).hex() == "3341010000000000000000000000000000000073"
-    assert power_on.boolean_setting(0).hex() == "3341000000000000000000000000000000000072"
+    assert [frames(memory, SetRegister(register, value)) for value in (1, 0)] == [
+        [frame(0x33, 0x41, 1)],
+        [frame(0x33, 0x41, 0)],
+    ]
     with pytest.raises(ValueError, match="does not accept 2"):
         frames(memory, SetRegister(register, 2))
 

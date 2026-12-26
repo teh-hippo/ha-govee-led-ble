@@ -36,7 +36,7 @@ from ..protocol.transport import (
     word_indexed_uploads,
     xor_checksum,
 )
-from ..protocol.writers import scene_groups, video_settings
+from ..protocol.writers import video_settings
 from .unexpected import MODE_REPLY, explain, without_mode_record
 
 # A named observation, optionally indexed by segment, part, zone or member.
@@ -232,10 +232,6 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
             return Reply((domain, 0), {domain: int(data.value == 1)})
-        case Read.LOGO if Read.LOGO in model.reads:
-            return Reply((domain, 0), {domain: (_rgb(data.colour), data.brightness) if data.custom else "auto"})
-        case Read.LOW_BLUE_LIGHT if Read.LOW_BLUE_LIGHT in model.reads:
-            return Reply((domain, 0), {"low_blue_light_enabled": data.enabled == 1, "low_blue_light_level": data.blue})
         case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:
             return Reply((domain, 0), {domain: int(data.state)})
         case Read.BRIGHTNESS_MODE if Read.BRIGHTNESS_MODE in model.reads:
@@ -246,8 +242,6 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, 0), {Read.LAMP_PRESETS.value: data})
         case "preset_colours" | "preset_scenes":
             return Reply((domain, int(data.group)), {Read.LAMP_PRESETS.value: data})
-        case Read.SCENE_GROUPS:
-            return _scene_group_layout(model, data)
         case Read.CAMERA_STATUS:
             return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
         case "display_setting":
@@ -274,13 +268,6 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
 def _version_text(reported: bytes) -> str:
     """Text up to the first zero byte; the reference never reads past it."""
     return reported.partition(b"\0")[0].decode("utf-8", errors="replace").strip(_VERSION_TRIM)
-
-
-def _scene_group_layout(model: Resolved, data: Any) -> Reply | None:
-    if not model.scene_groups_enabled or not isinstance(data, scene_groups.Wire.Geometry):
-        return None
-    domain = Read.SCENE_GROUPS.value
-    return Reply((domain, 0), {domain: tuple(zip(data.lengths, data.reversed[: data.num_groups], strict=True))})
 
 
 def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:

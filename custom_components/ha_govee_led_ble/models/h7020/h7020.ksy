@@ -2,6 +2,7 @@ meta:
   id: h7020
   title: H7020 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/effect_bodies

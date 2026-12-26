@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from functools import cached_property
+from functools import cached_property, partial
 from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal, Self
@@ -10,11 +10,13 @@ from typing import Any, Literal, Self
 from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
+    camera_controls,
     early_commands,
     masked_music,
     paired_music,
     parts,
     plain_music,
+    power_on,
     standard_commands,
     standard_queries,
     whole_music,
@@ -44,6 +46,7 @@ from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
+from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .static_colour import StaticColour
 from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, SectionColour, StandardStatus
@@ -105,6 +108,7 @@ class PartSwitch(Operation):
 @dataclass(frozen=True, slots=True)
 class Setting(Operation):
     query: Callable[[], bytes] | None = None  # None: the read shares the setting's name
+    spec: ControlSpec | None = None  # None: the usual control for this setting
 
 
 @dataclass(frozen=True, slots=True)
@@ -425,6 +429,9 @@ class Reports:
         return replace(lights, strings=ConfiguredStrings(bulbs, max(counts)))
 
 
+_STRIP_DIRECTION = partial(camera_controls.control, "strip_direction")
+
+
 @dataclass(frozen=True, slots=True)
 class Operations(SceneRoutes):
     reports: Reports
@@ -433,22 +440,27 @@ class Operations(SceneRoutes):
 
     blank_screen = staticmethod(timed_blank_screen)
 
-    brightness_mode = Operation("brightness_mode")
-    camera_position = Operation("camera_position")
+    brightness_mode = Operation("brightness_mode", writer=partial(standard_commands.flag, "brightness_mode"))
+    camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))
     controller = Operation("controller")
-    current_limit = Operation("current_limit")
-    curtain_direction = Operation("curtain_direction")
-    device_switch = Operation("device_switch")
-    early_gradual = Setting("gradual", writer=standard_commands.gradual_early, query=standard_queries.gradual_early)
+    current_limit = Operation("current_limit", writer=partial(standard_commands.flag, "current_limit"))
+    curtain_direction = Operation("curtain_direction", writer=partial(standard_commands.flag, "curtain_direction"))
+    early_gradual = Setting(
+        "gradual", writer=partial(standard_commands.flag, "gradual_early"), query=standard_queries.gradual_early
+    )
     early_music = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")
     fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
-    gradient = Operation("gradient")
+    gradient = Operation("gradient", writer=standard_commands.gradual)
     gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
     indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
-    installation_diagram = Operation("installation_diagram")
+
+    @staticmethod
+    def installation_diagram(*numbers: int) -> Setting:
+        names = tuple(f"diagram_{number}" for number in numbers)
+        return Setting("strip_direction", names, writer=_STRIP_DIRECTION, spec=INSTALLATION_DIAGRAMS)
 
     @staticmethod
     def kelvin(
@@ -470,8 +482,8 @@ class Operations(SceneRoutes):
     percent = Brightness()
     plain_music = staticmethod(plain_music.music_selector)
     power = staticmethod(standard_commands.power)
-    power_return = Setting("power_return", query=standard_queries.power_on_behaviour)
-    power_return_state = Setting("power_return", query=standard_queries.power_on_state)
+    power_return = Setting("power_on_behaviour", writer=power_on.setting, query=standard_queries.power_on_behaviour)
+    power_return_state = Setting("power_on_behaviour", writer=power_on.setting, query=standard_queries.power_on_state)
     relative_level = Operation("relative_level")
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
@@ -479,12 +491,9 @@ class Operations(SceneRoutes):
     def scaled(low: int, high: int) -> Brightness:
         return Brightness(BrightnessRegister(low, high))
 
-    scene_groups = Operation("scene_groups")
-    set_logo = Operation("set_logo")
-    set_low_blue_light = Operation("set_low_blue_light")
     set_section_levels = Operation("set_section_levels")
     single_music = staticmethod(whole_music.single_music_selector)
-    strip_direction = Operation("strip_direction")
+    strip_direction = Operation("strip_direction", writer=_STRIP_DIRECTION)
     styled_music = staticmethod(whole_music.music_selector)
     swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
@@ -553,6 +562,7 @@ type Declaration = (
     | Settings
     | Operation
     | Action
+    | SceneGrouping
     | Observations
     | Design
     | Scenes
@@ -864,8 +874,12 @@ class Resolved:
         return self.product.pacing
 
     @property
+    def scene_grouping(self) -> SceneGrouping | None:
+        return self._one(SceneGrouping)
+
+    @property
     def scene_groups_enabled(self) -> bool:
-        return Operations.scene_groups in self.operations
+        return self.scene_grouping is not None
 
     @property
     def capabilities(self) -> frozenset[Capability]:
@@ -1025,22 +1039,14 @@ class Resolved:
             if isinstance(route, Installation):
                 controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
                 continue
-            match route.name:
-                case "power_return":
-                    controls.add(Control.POWER_ON_BEHAVIOUR)
-                case "installation_diagram":
-                    controls.add(Control.STRIP_DIRECTION)
-                case "device_switch":
-                    controls.add(Control(str(route.arguments[0])))
-                case name:
-                    controls.add(Control(name))
+            controls.add(Control(route.name))
         if self.sounds:
             controls.update(
                 (Control.LOCAL_SOUND, Control.LOCAL_SOUND_ENABLED, Control.LOCAL_SOUND_PLAYBACK, Control.LOCAL_VOLUME)
             )
-        if Operations.set_logo in self.operations:
+        if "SetLogo" in self.own.commands:
             controls.add(Control.LOGO)
-        if Operations.set_low_blue_light in self.operations:
+        if "SetLowBlueLight" in self.own.commands:
             controls.add(Control.LOW_BLUE_LIGHT)
         if Reports.calibrated in self.reports:
             controls.add(Control.WHITE_BALANCE_CALIBRATED)
@@ -1049,21 +1055,10 @@ class Resolved:
         return frozenset(controls)
 
     @property
-    def power_return(self) -> Mapping[str, object]:
-        """How the setting for power after an outage differs from the usual three readable choices."""
-        return next((route.options for route in self.setting_operations if route.name == "power_return"), {})
-
-    @property
     def write_only_registers(self) -> frozenset[Register]:
-        if self.power_return.get("readable") is False:
-            return frozenset({Register.POWER_ON_BEHAVIOUR})
-        return frozenset()
-
-    def switch_numbers(self, register: Register, on: bool) -> tuple[int, ...]:
-        """The lamp's switch number, then any other it turns on with it."""
-        route = next(item for item in self.setting_operations if item.arguments[:1] == (register.value,))
-        numbers = (route.arguments[1], route.options.get("then_on") if on else None)
-        return tuple(number for number in numbers if isinstance(number, int))
+        return frozenset(
+            Register(route.name) for route in self.setting_operations if route.options.get("readable") is False
+        )
 
     @property
     def appearance(self) -> Appearance | None:
@@ -1077,7 +1072,7 @@ class Resolved:
     def declared_part_status(self) -> PartStatus:
         return self._one(PartStatus) or PartStatus()
 
-    def register_writer(self, register: Register) -> Callable[..., bytes] | None:
+    def register_writer(self, register: Register) -> Callable[..., bytes | list[bytes]] | None:
         """The lamp's own command for a setting."""
         if sounds := self.sounds:
             own = {Register.LOCAL_VOLUME: sounds.set_volume, Register.LOCAL_SOUND_ENABLED: sounds.enable}
@@ -1085,10 +1080,13 @@ class Resolved:
                 return lambda track: sounds.play(track, 1)
             if register in own:
                 return own[register]
-        return next(
-            (route.writer for route in self.setting_operations if register.value in (route.name, *route.arguments[:1])),
-            None,
-        )
+        for route in self.settings:
+            if isinstance(route, Installation):
+                if register is Register.CONFIGURED_STRINGS:
+                    return standard_commands.configured_strings
+            elif getattr(self.control_spec(Control(route.name)), "register", None) is register:
+                return route.writer
+        return None
 
     @property
     def registers(self) -> frozenset[Register]:
@@ -1107,24 +1105,14 @@ class Resolved:
             for report in self.reports:
                 if report.name == "logo_mode":
                     return SensorSpec(Read.LOGO, tuple(str(name) for name in report.arguments))
-        if control is Control.POWER_ON_BEHAVIOUR and self.power_return.get("switch"):
-            return SwitchSpec(Register.POWER_ON_BEHAVIOUR)
         if control is Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
-        spec = CONTROL_SPECS[control]
-        if not isinstance(spec, SelectSpec):
+        route = next((each for each in self.setting_operations if each.name == control.value), None)
+        spec = (route.spec if isinstance(route, Setting) else None) or CONTROL_SPECS[control]
+        if route is None or not route.arguments or not isinstance(spec, SelectSpec):
             return spec
-        for route in self.setting_operations:
-            if control is Control.STRIP_DIRECTION and route.name == "installation_diagram":
-                spec = INSTALLATION_DIAGRAMS
-                names = tuple(f"diagram_{number}" for number in route.arguments)
-            elif route.name == control.value and route.arguments:
-                names = tuple(str(option) for option in route.arguments)
-            else:
-                continue
-            wires = dict(spec.options)
-            return replace(spec, options=tuple((name, wires[name]) for name in names))
-        return spec
+        wires = dict(spec.options)
+        return replace(spec, options=tuple((str(name), wires[str(name)]) for name in route.arguments))
 
     def register_values(self, register: Register) -> frozenset[int]:
         values: set[int] = set()

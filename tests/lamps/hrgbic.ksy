@@ -8,7 +8,6 @@ meta:
     - /protocol/blocks/shared_values
     - /protocol/blocks/standard_queries
     - /protocol/blocks/standard_status
-    - /protocol/blocks/low_blue_light
     - /protocol/blocks/lamp_reports
     - /protocol/blocks/selectors
     - /protocol/blocks/segment_page
@@ -65,7 +64,6 @@ types:
             - standard_commands::command_op::brightness
             - standard_commands::command_op::multi
             - standard_commands::command_op::gradual
-            - standard_commands::command_op::low_blue_light
       - id: body
         size: 17
         type:
@@ -75,7 +73,6 @@ types:
             'standard_commands::command_op::brightness': standard_commands::brightness_cmd
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::gradual': standard_commands::flag_cmd
-            'standard_commands::command_op::low_blue_light': low_blue_light::set_body
   multi:
     seq:
       - id: sub
@@ -109,7 +106,6 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::segments
-            - standard_queries::domain::low_blue_light
       - id: body
         size: 17
         type:
@@ -121,7 +117,6 @@ types:
             'standard_queries::domain::firmware': standard_queries::zero_body
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
             'standard_queries::domain::segments': standard_queries::segment_query_body(5)
-            'standard_queries::domain::low_blue_light': low_blue_light::query_body
   status_reply:
     params:
       - id: segment_count
@@ -142,7 +137,6 @@ types:
             - standard_status::domain::physical_ic_count
             - standard_status::domain::gradual
             - standard_status::domain::segments
-            - standard_status::domain::low_blue_light
       - id: body
         size: 17
         type:
@@ -156,7 +150,6 @@ types:
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
             'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
-            'standard_status::domain::low_blue_light': low_blue_light_reply
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:
@@ -361,20 +354,6 @@ types:
         type: u1
       - id: colour
         type: shared_values::rgb
-  low_blue_light_reply:
-    seq:
-      - id: method
-        type: u1
-      - id: enabled
-        type: u1
-      - id: red
-        type: u1
-      - id: green
-        type: u1
-      - id: blue
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   lamp_reports_reply:
     doc: |
       What the lamp sends unasked after a change.

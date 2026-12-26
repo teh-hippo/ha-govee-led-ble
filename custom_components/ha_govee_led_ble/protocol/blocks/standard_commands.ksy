@@ -6,8 +6,6 @@ meta:
     - shared_values
     - selectors
     - whole_colour
-    - low_blue_light
-    - scene_groups
 doc: |
   20-byte command frame. The final byte is the XOR of bytes 0 through 18.
   This root is the shape the shared writer builds. Importing it grants nothing:
@@ -28,18 +26,13 @@ seq:
         'command_op::brightness': brightness_cmd
         'command_op::multi': multi_cmd
         'command_op::gradual': flag_cmd
-        'command_op::logo': logo_cmd
         'command_op::curtain_direction': flag_cmd
-        'command_op::strip_direction': device_switch_cmd
         'command_op::gradual_early': flag_cmd
         'command_op::current_limit': flag_cmd
         'command_op::configured_strings': configured_strings_cmd(9)
         'command_op::refresh_installation': empty_cmd
         'command_op::disconnect_speaker': empty_cmd
-        'command_op::low_blue_light': low_blue_light::set_body
-        'command_op::brightness_mode': brightness_mode_cmd
-        'command_op::scene_group_editor': scene_groups::editor
-        'command_op::scene_group_layout': scene_groups::layout
+        'command_op::brightness_mode': flag_cmd
   - id: checksum
     type: u1
 enums:
@@ -88,25 +81,6 @@ enums:
     0x02: brightness
     0x05: gradient
 types:
-  logo_cmd:
-    seq:
-      - id: custom
-        type: u1
-        valid:
-          any-of: [0, 1]
-      - id: brightness
-        type: u1
-        if: custom == 1
-        valid:
-          min: 1
-          max: 100
-      - id: colour
-        type: shared_values::rgb
-        if: custom == 1
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
   empty_cmd:
     seq:
       - id: padding
@@ -133,28 +107,6 @@ types:
         type: u1
         valid:
           max: 100
-  brightness_mode_cmd:
-    seq:
-      - id: value
-        type: u1
-        valid:
-          any-of: [1, 2]
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
-  device_switch_cmd:
-    seq:
-      - id: selector
-        type: u1
-      - id: value
-        type: u1
-        valid:
-          any-of: [0, 1]
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
@@ -176,7 +128,6 @@ types:
           cases:
             'multi_sub::video': selectors::picture_capture_video_selector
             'multi_sub::scene': selectors::scene_activate
-            'multi_sub::scene_groups': scene_groups::selector
             'multi_sub::diy': selectors::diy_selector
             'multi_sub::rhythm_flag_music': selectors::rhythm_flag_music_selector
             'multi_sub::music': selectors::music_selector
@@ -191,7 +142,6 @@ types:
           any-of:
             - static_sub::colour
             - static_sub::brightness
-            - static_sub::gradient
       - id: static_body
         size: 15
         type:
@@ -199,7 +149,6 @@ types:
           cases:
             'static_sub::colour': static_colour
             'static_sub::brightness': static_brightness
-            'static_sub::gradient': static_gradient
   segment_mask:
     doc: >
       Least-significant-bit-first selection of logical segments, little endian over every byte
@@ -218,16 +167,6 @@ types:
         type: u2be
       - id: rgb_preview
         type: shared_values::rgb
-      - id: mask
-        type: segment_mask
-        size-eos: true
-  static_gradient:
-    doc: Three colours down each selected bulb, top first.
-    seq:
-      - id: colours
-        type: shared_values::rgb
-        repeat: expr
-        repeat-expr: 3
       - id: mask
         type: segment_mask
         size-eos: true

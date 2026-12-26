@@ -35,8 +35,6 @@ FOLDERS = sorted({model.folder for model in MODELS.values()})
 # How bytes travel, and a colour's three bytes.
 COMMON = {"framing", "upload", "upload16", "early_upload", "standard_status"}
 COMMON_TYPES = {"shared_values::rgb"}
-# Reply blocks that a single lamp reads.
-ONE_LAMP = {"scene_groups"}
 MESSAGES = ("write", "upload_body", "word_indexed_upload_body", "early_upload_body", "notify", "bulk_payload")
 REPLIES = ("notify", "bulk_payload")
 # What tells one message from another may refuse a frame; a value may not.
@@ -80,7 +78,7 @@ def test_a_lamp_owns_its_messages(sku: str) -> None:
         f"{name}.{field['id']} uses {head}"
         for name, field, heads in _reached(types, MESSAGES)
         for head in heads
-        if head.split("::")[0] not in COMMON | ONE_LAMP
+        if head.split("::")[0] not in COMMON
     ]
     refused = [
         f"{name}.{field['id']} refuses a value"
@@ -88,16 +86,6 @@ def test_a_lamp_owns_its_messages(sku: str) -> None:
         if field["id"] not in TELLS_MESSAGES_APART and field.keys() & {"valid", "contents"}
     ]
     assert borrowed + refused == []
-
-
-def test_a_block_for_one_lamp_stays_with_one_lamp() -> None:
-    users: dict[str, set[str]] = {}
-    for folder in FOLDERS:
-        for _name, _field, heads in _reached(_schema_types(folder), MESSAGES):
-            for head in heads:
-                users.setdefault(head.split("::")[0], set()).add(folder)
-    assert {block: lamps for block, lamps in users.items() if block in ONE_LAMP and len(lamps) > 1} == {}
-    assert users.keys() >= ONE_LAMP
 
 
 @pytest.mark.parametrize("sku", MODELS)
@@ -1000,13 +988,10 @@ def test_paired_reply_layout_follows_the_controller(selector: int) -> None:
     assert segmented.fields["bar_kelvin", 2] == 7001
 
 
-def test_boolean_observation_is_independent_of_power_on_command() -> None:
-    model = _current("H7020")
-    commands = replace(model.commands, boolean_power_on=False)
-    with patch("custom_components.ha_govee_led_ble.models.product.bind_commands", return_value=commands):
-        assert decode(replace(model), frame(0xAA, 0x41, 2)) == Reply(
-            ("power_on_behaviour", 0), {"power_on_behaviour": 1}
-        )
+def test_any_nonzero_power_memory_reads_as_on() -> None:
+    assert decode(_current("H7020"), frame(0xAA, 0x41, 2)) == Reply(
+        ("power_on_behaviour", 0), {"power_on_behaviour": 1}
+    )
 
 
 @pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)

@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
+from .logo import OWN
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "2/1"))
@@ -27,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(5, rgb=colour, white=white, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return_state)
-    yield spec.actions(via.set_logo)
+    yield OWN
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC, sensitivity=(0, 99))

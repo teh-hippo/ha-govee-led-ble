@@ -1,23 +1,17 @@
 """Plan complete group scene assignments and readback."""
 
-from ...models.catalogue import Scene, SceneType
+from ...models.catalogue import Scene
 from ...models.product import Resolved
-from ...protocol.writers import effect_bodies, scene_groups, standard_commands
 from .requests import SceneGroups, SetSceneGroupLayout
 
 MIN_GROUP_LIGHTS = 1
 _SIGNED_CODE_LIMIT = 32768
 
-_OPCODES = {
-    SceneType.PALETTE: effect_bodies.Subtype.palette_scene,
-    SceneType.LAYERED: effect_bodies.Subtype.layered_effect,
-}
-
 
 def _scenes(model: Resolved, intent: SceneGroups) -> tuple[Scene, ...]:
-    if not model.scene_groups_enabled or model.scenes is None:
+    if model.scene_grouping is None or model.scenes is None:
         raise ValueError(f"{model.sku} does not support scene groups")
-    if not 1 <= len(model.scene_groups) <= scene_groups.MAX_GROUPS:
+    if not 1 <= len(model.scene_groups) <= model.scene_grouping.most:
         raise ValueError("scene groups require a fresh layout")
     if len(intent.keys) != len(model.scene_groups):
         raise ValueError("assign one scene to every observed group")
@@ -40,15 +34,16 @@ def _reported_code(scene: Scene) -> int:
 
 def group_codes(model: Resolved, intent: SceneGroups) -> tuple[int, ...]:
     codes = tuple(_reported_code(scene) for scene in _scenes(model, intent))
-    return codes + (0,) * (scene_groups.MAX_GROUPS - len(codes))
+    assert model.scene_grouping is not None
+    return codes + (0,) * (model.scene_grouping.most - len(codes))
 
 
 def resumed_groups(model: Resolved, codes: object) -> SceneGroups | None:
     catalogue = model.scenes
     count = len(model.scene_groups)
-    if not model.scene_groups_enabled or catalogue is None or not count or not isinstance(codes, tuple):
+    if model.scene_grouping is None or catalogue is None or not count or not isinstance(codes, tuple):
         return None
-    if len(codes) != scene_groups.MAX_GROUPS or any(codes[count:]):
+    if len(codes) != model.scene_grouping.most or any(codes[count:]):
         return None
     keys = []
     for code in codes[:count]:
@@ -65,7 +60,7 @@ def resumed_groups(model: Resolved, codes: object) -> SceneGroups | None:
 
 def scene_group_frames(model: Resolved, intent: SceneGroups) -> list[bytes]:
     selected = _scenes(model, intent)
-    assert model.scenes is not None
+    assert model.scenes is not None and model.scene_grouping is not None
     masks: dict[int, int] = {}
     entries: dict[int, Scene] = {}
     for index, scene in enumerate(selected):
@@ -75,12 +70,12 @@ def scene_group_frames(model: Resolved, intent: SceneGroups) -> list[bytes]:
     for code, mask in masks.items():
         scene = entries[code]
         value = b"" if model.scenes.by_selector(scene) else scene.param
-        frames.extend(scene_groups.assignment(mask, code, _OPCODES.get(scene.scene_type), value))
-    return [*frames, standard_commands.scene_group_selector(len(selected))]
+        frames.extend(model.scene_grouping.assign(mask, scene, value))
+    return [*frames, model.scene_grouping.start(len(selected))]
 
 
 def scene_group_layout_frames(model: Resolved, intent: SetSceneGroupLayout) -> list[bytes]:
-    if not model.scene_groups_enabled:
+    if model.scene_grouping is None:
         raise ValueError(f"{model.sku} does not support scene groups")
     current = model.scene_groups
     if not current:
@@ -88,16 +83,12 @@ def scene_group_layout_frames(model: Resolved, intent: SetSceneGroupLayout) -> l
     if intent.expected != current:
         raise ValueError("scene group layout changed; reload it")
     groups = intent.groups
-    if not 1 <= len(groups) <= scene_groups.MAX_GROUPS:
-        raise ValueError(f"use between 1 and {scene_groups.MAX_GROUPS} scene groups")
+    if not 1 <= len(groups) <= model.scene_grouping.most:
+        raise ValueError(f"use between 1 and {model.scene_grouping.most} scene groups")
     for length, reversed_ in groups:
         if type(length) is not int or length < MIN_GROUP_LIGHTS or type(reversed_) is not bool:
             raise ValueError("each scene group needs at least one light and a direction")
     total = sum(length for length, _reversed in current)
     if sum(length for length, _reversed in groups) != total:
         raise ValueError(f"scene groups must cover all {total} lights")
-    return [
-        standard_commands.scene_group_editor(True),
-        standard_commands.scene_group_layout(groups),
-        standard_commands.scene_group_editor(False),
-    ]
+    return model.scene_grouping.arrange(groups)

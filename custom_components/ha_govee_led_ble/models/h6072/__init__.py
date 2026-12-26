@@ -15,6 +15,7 @@ from ..vocab import (
     send_sections,
 )
 from .colour import static_colour
+from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, extended_music
 
 identity = product_identity(protocols=("1/1", "2/1"))
@@ -35,7 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)
     if unit.firmware.at_least("2.04.07"):
-        yield spec.actions(via.set_low_blue_light)
+        yield LOW_BLUE_LIGHT
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
     )

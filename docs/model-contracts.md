@@ -216,7 +216,7 @@ The manual setting takes effect on a successful command acknowledgement.  The al
 It reads the lamp's choice on connection and uses the write acknowledgement to confirm changes.
 It is separate from the light's brightness level.
 
-`yield spec.actions(via.scene_groups)` enables the lamp's own scene groups.  The runtime reads the layout (`AA 48`) before every
+A lamp enables its own scene groups by yielding a `SceneGrouping` with its commands.  The runtime reads the layout (`AA 48`) before every
 group write and refuses a layout that changed since it was compiled.  Assignments name a scene for every reported group
 and are confirmed by the colour-mode reply.  The Studio layout editor is a separate device action: it sends the edit
 session open (`33 46 00`), the saved layout (`33 48 01`) and close (`33 46 01`), then reads the layout back.  Each group

@@ -345,7 +345,7 @@ def _controls(model: Resolved) -> list[str]:
                 errors.append(f"controls {other.value} and {control.value} both bind register {spec.register.value}")
             seen_registers[spec.register] = control
     if Register.GRADUAL in model.registers and Read.GRADUAL not in model.status.bulk:
-        write_op = model.commands.writers.gradual(0)[1]
+        write_op = intents.frames(model, intents.SetRegister(Register.GRADUAL, 0))[0][1]
         query_op = model.status.queries.gradual()[1]
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")

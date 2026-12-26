@@ -9,9 +9,9 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content,
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h705f.groups import GROUPS
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, Register
-from custom_components.ha_govee_led_ble.protocol.writers import scene_groups as scene_group_writer
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -330,7 +330,7 @@ def test_scene_group_plans_refuse_without_a_usable_layout_or_catalogue(monkeypat
     with pytest.raises(ValueError, match="fresh layout"):
         frames(replace(enabled, scene_groups=()), SetSceneGroupLayout((), layout))
     with pytest.raises(ValueError, match="unsupported group scene body"):
-        scene_group_writer.assignment(1, 0x1234, None, b"\x01")
+        GROUPS.assign(1, CatalogueScene("Still", 0x1234, SceneType.PLAIN, b""), b"\x01")
     assert resumed_groups(OUTDOOR.resolve(protocol="1/1", scene_groups=layout), (0x1234,) * 5) is None
     assert resumed_groups(enabled, (0x1234, 0x1234)) is None
     assert resumed_groups(enabled, (0x1234, 0x1234, 0x1234, 0, 0)) is None

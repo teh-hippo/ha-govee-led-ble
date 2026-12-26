@@ -10,7 +10,7 @@ from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
-from .status import DISCONNECT_SPEAKER, OWN_PROTOCOL
+from .status import DISCONNECT_SPEAKER, OWN_PROTOCOL, SWITCHES
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
@@ -28,21 +28,21 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.part("base", 1, power=via.part_switch)
         yield INDIVIDUAL_SWITCHES
         yield spec.settings(
-            via.device_switch("bluetooth_speaker", 6, then_on=2),
-            via.device_switch("speaker_pairing", 2),
-            via.device_switch("pairing_sound", 3),
-            via.device_switch("pairing_effect", 4),
-            via.device_switch("energy_saving", 7),
+            SWITCHES["bluetooth_speaker"],
+            SWITCHES["speaker_pairing"],
+            SWITCHES["pairing_sound"],
+            SWITCHES["pairing_effect"],
+            SWITCHES["energy_saving"],
         )
         if unit.firmware.at_least("1.00.25"):
-            yield spec.settings(via.device_switch("indicator_light", 8))
+            yield spec.settings(SWITCHES["indicator_light"])
         if unit.firmware.at_least("1.00.39"):
-            yield spec.settings(via.device_switch("touch_wake", 11))
+            yield spec.settings(SWITCHES["touch_wake"])
         yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.sections(6, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":
-        yield spec.settings(via.device_switch("touch_key", 10))
+        yield spec.settings(SWITCHES["touch_key"])
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else EARLY_MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)

@@ -138,7 +138,6 @@ from .static_colour import (
     or_as_tint,
     send_masked_sections,
     send_sections,
-    send_three_per_bulb,
     send_whole,
     send_whole_early,
     send_whole_tinted,
@@ -490,7 +489,6 @@ class Writers:
     power: Callable[[bool], bytes] = standard_commands.power
     brightness: Callable[[int], bytes] = standard_commands.brightness
     static_brightness: Callable[[int, int], bytes] = standard_commands.static_brightness
-    gradual: Callable[[int], bytes] = standard_commands.gradual
     music_selector: Callable[..., bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
     part_mask: Callable[[int], bytes] | None = None
@@ -505,7 +503,6 @@ class StandardCommands:
     kelvin: KelvinRange
     brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
     writers: Writers = Writers()
-    boolean_power_on: bool = False
     kelvin_direct_rgb: Rgb = RGB_WHITE
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
     kelvin_groups: tuple[tuple[int, ...], ...] = ()
@@ -724,7 +721,6 @@ __all__ = [
     "scaled_piano_keys",
     "send_masked_sections",
     "send_sections",
-    "send_three_per_bulb",
     "send_whole",
     "send_whole_early",
     "send_whole_tinted",

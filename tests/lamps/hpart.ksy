@@ -75,7 +75,7 @@ types:
             'command_op::combined_enable': parts::combined
             'command_op::swap': parts::empty
             'command_op::power_on_behaviour': power_on::setting
-            'command_op::brightness_mode': standard_commands::brightness_mode_cmd
+            'command_op::brightness_mode': standard_commands::flag_cmd
             'command_op::light_count': light_count::operation
             'command_op::gradual': standard_commands::flag_cmd
             'command_op::gradual_early': standard_commands::flag_cmd

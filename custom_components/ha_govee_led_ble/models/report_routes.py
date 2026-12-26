@@ -32,7 +32,7 @@ def _queries(model: Resolved, *, colour_only: bool) -> Queries:
         colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
         gradual=own.get("gradual", standard_queries.gradual),
-        power_on_behaviour=own.get("power_return", standard_queries.power_on_behaviour),
+        power_on_behaviour=own.get("power_on_behaviour", standard_queries.power_on_behaviour),
     )
 
 
