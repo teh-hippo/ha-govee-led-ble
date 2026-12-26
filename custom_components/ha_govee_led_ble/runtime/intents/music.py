@@ -5,18 +5,11 @@ from typing import Any, cast
 
 from ...models.music import (
     NO_MUSIC,
-    RGBIC_LONG_STRIP_LIGHTS,
     check_music_palette,
     check_music_parameters,
-    fountain_pieces,
-    piano_off_maximum,
-    piano_off_minimum,
-    piano_speed,
-    separation_speed,
 )
 from ...models.product import Resolved
 from ...models.vocab import (
-    NO_COLOUR,
     MusicMode,
     MusicPreset,
 )
@@ -140,113 +133,11 @@ def _music(
         check_music_palette(mode, palette)
     checked = check_music_parameters(slug, mode.parameters, parameters)
     preset = mode.preset
-    changed_parameters = {
-        name: value
-        for name, value in checked.items()
-        if body_format == "counted_palette"
-        or preset is None
-        or value != _preset_parameter(name, preset.settings, mode.parameters[name].default)
-    }
-    changed_palette = palette if palette != (preset.palette if preset is not None else None) else None
-    if preset is not None and (calm is not None or changed_palette is not None or changed_parameters):
-        if body_format != "standard":
-            settings = dict(preset.settings)
-            for name, value in changed_parameters.items():
-                spec = mode.parameters[name]
-                if spec.kind == "select":
-                    if len(spec.wire_values) != len(spec.options):
-                        raise ValueError(f"music parameter {name} has no wire values")
-                    settings[name] = spec.wire_values[spec.options.index(value)]
-                else:
-                    settings[name] = int(value) if isinstance(value, bool) else value
-            preset = MusicPreset(changed_palette if changed_palette is not None else preset.palette, settings)
-        else:
-            preset = _edited_music_preset(
-                mode.slug,
-                preset,
-                calm,
-                changed_palette,
-                changed_parameters,
-                m.lights,
-                m.music.rgbic.scaled_piano,
-                m.music.rgbic.zero_fountain_pieces,
-            )
+    if preset is not None:
+        settings = dict(preset.settings)
+        if calm is not None:
+            settings |= mode.calm_settings.get(calm, {})
+        for name, value in checked.items():
+            settings |= mode.parameters[name].settings(name, value)
+        preset = MusicPreset(palette or preset.palette, settings)
     return mode.code, sensitivity, preset, calm is True, colour
-
-
-def _preset_parameter(name: str, settings: Mapping[str, int | str | Rgb], default: object) -> object:
-    if name == "relative_brightness" and "rel_brightness" in settings:
-        return settings["rel_brightness"]
-    if name == "segment_count" and "piece_count" in settings:
-        return settings["piece_count"]
-    if name == "direction" and isinstance(point := settings.get("start_point"), int):
-        return ("clockwise", "two_way", "counterclockwise")[point]
-    if name == "start_point" and isinstance(point := settings.get("start_point"), int):
-        return ("up", "out", "down")[point]
-    if name == "background" and "background" in settings:
-        return None if settings["background"] == NO_COLOUR else settings["background"]
-    if name == "gradient" and "gradient" in settings:
-        return bool(settings["gradient"])
-    return settings.get(name, default)
-
-
-def _edited_music_preset(
-    slug: str,
-    preset: MusicPreset,
-    calm: bool | None,
-    palette: tuple[Rgb, ...] | None,
-    parameters: Mapping[str, Any],
-    lights: int | None,
-    preserve_piano_speed: bool,
-    zero_fountain_pieces: bool,
-) -> MusicPreset:
-    settings = dict(preset.settings)
-    values = dict(parameters)
-    settings |= {name: value for name, value in values.items() if name != "direction"}
-    long = (lights or 0) >= RGBIC_LONG_STRIP_LIGHTS
-    if slug == "bloom":
-        if calm is not None:
-            settings |= {"no_rhythm_speed": 10, "rhythm_speed": 20 if calm else 80}
-    elif slug == "shiny":
-        if calm is not None:
-            minimum, maximum = (20, 70) if calm else (5, 100)
-            settings |= {"minimum_brightness": minimum, "maximum_brightness": maximum, "speed": 10}
-    elif slug == "separation":
-        if "gradient" in values:
-            settings["speed"] = separation_speed(long=long, gradient=bool(settings["gradient"]))
-    elif slug == "hopping":
-        if "background" in values:
-            settings["background"] = NO_COLOUR if values["background"] is None else values["background"]
-        if "relative_brightness" in values:
-            settings["rel_brightness"] = settings.pop("relative_brightness")
-    elif slug == "piano_keys":
-        if {"off_minimum", "key_count"} & values.keys():
-            if lights is not None and "off_minimum" not in values:
-                if not preserve_piano_speed:
-                    settings["speed"] = piano_speed(lights, scaled=False)
-                settings["off_minimum"] = piano_off_minimum(lights)
-            settings["off_maximum"] = piano_off_maximum(
-                _music_number(settings, "off_minimum"),
-                _music_number(settings, "key_count"),
-            )
-    elif slug == "fountain":
-        if (direction := values.get("direction")) is not None:
-            if not isinstance(direction, str):
-                raise ValueError("music direction must be a string")
-            start = {"clockwise": 0, "counterclockwise": 2, "two_way": 1}[direction]
-            settings["start_point"] = start
-            settings["piece_len"], settings["piece_num"] = fountain_pieces(
-                lights or 1, two_way=start == 1, allow_zero=zero_fountain_pieces
-            )
-            if lights is not None:
-                settings["speed"] = 85 if long else 80
-    elif slug == "day_and_night":
-        settings["piece_count"] = settings.pop("segment_count", settings["piece_count"])
-    return MusicPreset(palette or preset.palette, settings)
-
-
-def _music_number(settings: Mapping[str, int | str | Rgb], key: str) -> int:
-    value = settings[key]
-    if not isinstance(value, int):
-        raise ValueError(f"music parameter {key} must be an integer")
-    return value

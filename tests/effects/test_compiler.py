@@ -19,9 +19,7 @@ from custom_components.ha_govee_led_ble.models.authoring import (
 )
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.music import (
-    GRAFFITI_MUSIC_MODE,
     MUSIC_PALETTE,
-    SPRAWL_MUSIC_MODE,
     STANDARD_MUSIC_MODES,
     MusicMode,
     MusicModeOverride,
@@ -29,6 +27,7 @@ from custom_components.ha_govee_led_ble.models.music import (
     MusicPreset,
     RgbicMusicOptions,
 )
+from custom_components.ha_govee_led_ble.models.music_effects import GRAFFITI, SPRAWL, capped_piano_keys, fountain
 from custom_components.ha_govee_led_ble.models.product import Menus, Operations, Product, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.sources import SourceCommands
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -730,12 +729,12 @@ def test_palette_admission_keeps_static_policy_in_resolved_outcomes_and_music(fi
 
 def test_sprawl_music_start_point_is_a_named_mode_parameter() -> None:
     music = rgbic_music(MODEL.lights or 20)
-    model = _music_model(replace(music, modes=(*music.modes, SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)))
+    model = _music_model(replace(music, modes=(*music.modes, SPRAWL, GRAFFITI)))
     compiled = compile_content(
         model,
         {
             "kind": "music",
-            "mode": SPRAWL_MUSIC_MODE.slug,
+            "mode": SPRAWL.slug,
             "sensitivity": 50,
             "palette": [[255, 0, 0], [0, 0, 255]],
             "parameters": {"start_point": "down"},
@@ -1103,26 +1102,18 @@ def test_recipe_rejects_invalid_mode_overrides(recipe, slug, override, message) 
 
 
 @pytest.mark.parametrize(("lights", "speed"), [(20, 10), (30, 10), (31, 35)])
-def test_fixed_piano_edit_keeps_existing_speed_recalculation(lights: int, speed: int) -> None:
-    piano = next(mode for mode in rgbic_music(lights).modes if mode.slug == "piano_keys")
-    assert piano.preset is not None
-    piano = replace(piano, preset=replace(piano.preset, settings={**piano.preset.settings, "speed": 73}))
-    model = _music_model(Music(modes=(piano,)), lights=lights)
+def test_piano_key_edit_keeps_the_speed_for_the_light_count(lights: int, speed: int) -> None:
+    model = _music_model(Music(modes=(capped_piano_keys(lights),)), lights=lights)
     edited = MusicIntent("piano_keys", parameters=(("key_count", 12),))
     assert bytes([0, 12, speed, 1 if lights >= 30 else 5, 6]) in b"".join(frames(model, edited))
 
 
-@pytest.mark.parametrize(("lights", "edited"), [(None, (1, 1, 1, 73)), (30, (1, 2, 3, 85))])
-def test_fixed_fountain_only_direction_recalculates_geometry(lights: int | None, edited: tuple[int, ...]) -> None:
-    fountain = next(mode for mode in rgbic_music(30).modes if mode.slug == "fountain")
-    assert fountain.preset is not None
-    settings = {"start_point": 0, "piece_len": 4, "piece_num": 6, "speed": 73}
-    fountain = replace(fountain, preset=replace(fountain.preset, settings=settings))
-    model = _music_model(Music(modes=(fountain,)), lights=lights)
-    unchanged = MusicIntent("fountain", palette=((1, 2, 3), (4, 5, 6)))
-    assert bytes((0, 4, 6, 73)) in b"".join(frames(model, unchanged))
-    direction = MusicIntent("fountain", parameters=(("direction", "two_way"),))
-    assert bytes(edited) in b"".join(frames(model, direction))
+def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
+    model = _music_model(Music(modes=(fountain(30, fewest_pieces=1),)), lights=30)
+    recoloured = MusicIntent("fountain", palette=((1, 2, 3), (4, 5, 6)))
+    assert bytes((1, 2, 3, 85)) in b"".join(frames(model, recoloured))
+    direction = MusicIntent("fountain", parameters=(("direction", "clockwise"),))
+    assert bytes((0, 3, 5, 85)) in b"".join(frames(model, direction))
 
 
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
@@ -1207,20 +1198,20 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
         Music(recipe=Recipe.RGBIC),
         sections=sections,
         lights=50,
-        newer=Music(recipe=Recipe.RGBIC, modes=(SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)),
+        newer=Music(recipe=Recipe.RGBIC, modes=(SPRAWL, GRAFFITI)),
         threshold="1.00.09",
     )
     at_13 = strip.resolve(firmware="1.06.00", lights=13)
     at_45 = strip.resolve(firmware="1.06.00", lights=45)
 
     assert at_13.music is not None and at_45.music is not None
-    assert at_13.music.modes == (*rgbic_music(13).modes, SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)
-    assert at_45.music.modes == (*rgbic_music(45).modes, SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)
+    assert at_13.music.modes == (*rgbic_music(13).modes, SPRAWL, GRAFFITI)
+    assert at_45.music.modes == (*rgbic_music(45).modes, SPRAWL, GRAFFITI)
     sprawl = compile_content(
         at_13,
         {
             "kind": "music",
-            "mode": SPRAWL_MUSIC_MODE.slug,
+            "mode": SPRAWL.slug,
             "sensitivity": 50,
             "palette": [[255, 0, 0], [0, 0, 255]],
             "parameters": {"start_point": "down"},
@@ -1240,7 +1231,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
 
 def test_recipe_resolution_is_idempotent() -> None:
     strip = _music_product(
-        Music(recipe=Recipe.RGBIC, modes=(SPRAWL_MUSIC_MODE, GRAFFITI_MUSIC_MODE)),
+        Music(recipe=Recipe.RGBIC, modes=(SPRAWL, GRAFFITI)),
         sections=SectionLayout(2, 15),
         lights=20,
     )

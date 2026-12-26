@@ -30,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        unit.menu.floor_programmes(separation_speed=97, extended=extended, sensitivity_only=True),
+        unit.menu.floor_programmes(extended=extended, sensitivity_only=True),
         via.rhythm_flag,
         sensitivity=(0, 99),
     )

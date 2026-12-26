@@ -1,7 +1,7 @@
 """Music mode data and shared music behaviour."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import IntEnum
 from typing import Any, Literal
 
@@ -31,14 +31,8 @@ MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET
 NO_MUSIC = 0  # the code for a part that stays dark
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
 MUSIC_PALETTE_MAX = 8
-_DEFAULT_PERCENT = 100
-_SCALED_SPEED_MAX = 50
 _CHANNEL_MAX = 0xFF
 _RGB_CHANNELS = 3
-RGBIC_LONG_STRIP_LIGHTS = 30
-_SEPARATION_POINT_MAX = 5
-_HOPPING_BRIGHTNESS_MAX = 50
-_PIANO_LONG_KEYS_MIN = 9
 
 
 @dataclass(frozen=True)
@@ -50,6 +44,7 @@ class MusicParameterSpec:
     options: tuple[str, ...] = ()
     allow_none: bool = False
     wire_values: tuple[int, ...] = ()
+    writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None  # None: the preset setting of the same name
 
     @classmethod
     def choice(cls, default: IntEnum, *options: IntEnum) -> MusicParameterSpec:
@@ -63,6 +58,14 @@ class MusicParameterSpec:
             or any(not 0 <= value <= _CHANNEL_MAX for value in self.wire_values)
         ):
             raise ValueError("music parameter wire values must match the select options and fit in a byte")
+
+    def settings(self, name: str, value: Any) -> Mapping[str, int | str | Rgb]:
+        """What choosing this value changes in the mode's preset."""
+        if self.writes is not None:
+            return self.writes(value)
+        if self.wire_values:
+            return {name: self.wire_values[self.options.index(value)]}
+        return {name: int(value) if isinstance(value, bool) else value}
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,8 @@ class MusicMode:
     default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for
     supports_calm: bool = False
     default_calm: bool = False
+    calm_settings: Mapping[bool, Mapping[str, int]] = field(default_factory=dict)  # what each style uploads
+    sensitivity_alone: bool = False  # the reference changes it without a new upload
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
     palette_range: tuple[int, int] = (1, MUSIC_PALETTE_MAX)
     colour_targets: Mapping[str, int] = field(default_factory=dict)
@@ -130,16 +135,6 @@ def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, .
         },
         parts=parts,
     )
-
-
-SPRAWL_MUSIC_MODE = MusicMode(
-    "sprawl",
-    MusicCode.sprawl,
-    MusicPreset(MUSIC_PALETTE, {"start_point": "out"}),
-    parameters={"start_point": MusicParameterSpec("select", "out", options=("up", "out", "down"))},
-    palette_range=(2, 8),
-)
-GRAFFITI_MUSIC_MODE = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8))
 
 
 PLAIN_MUSIC_MODES = (
@@ -216,8 +211,8 @@ class Music:
         return any(mode.slug == slug and mode.preset is not None for mode in self.modes)
 
     def can_update_sensitivity(self, slug: str) -> bool:
-        return self.format_for(slug) != "standard" or (
-            (self.companion_sensitivity_only or slug in self.sensitivity_only_modes) and self.has_preset(slug)
+        return self.format_for(slug) != "standard" or any(
+            mode.slug == slug and mode.sensitivity_alone for mode in self.modes
         )
 
     def __post_init__(self) -> None:
@@ -271,23 +266,6 @@ class Music:
 
 
 RGB_MUSIC = Music(modes=(MusicMode("dynamic", MusicCode.dynamic), MusicMode("soft", MusicCode.soft)))
-_BLOOM_AND_SHINY = (
-    MusicMode(
-        "bloom",
-        MusicCode.bloom,
-        MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
-        supports_calm=True,
-    ),
-    MusicMode(
-        "shiny",
-        MusicCode.shiny,
-        MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
-        supports_calm=True,
-    ),
-)
-RGB_MUSIC_WITH_PALETTE = Music(modes=(*RGB_MUSIC.modes, *_BLOOM_AND_SHINY))
-
-
 _ENERGETIC_COLOUR = MusicModeOverride(colour_modes=("auto", "specified"), default_colour_mode="auto")
 PANEL_MUSIC = Music(
     modes=(
@@ -327,233 +305,6 @@ FLOOR_LAMP_MUSIC = Music(
         MusicMode("spray", Selectors.RhythmFlagMusicMode.spray),
     )
 )
-
-
-def floor_lamp_music_with_presets(*, separation_speed: int) -> Music:
-    energetic, *others = FLOOR_LAMP_MUSIC.modes
-    return Music(
-        modes=(
-            replace(energetic, default_colour=RED),
-            *others,
-            MusicMode(
-                "skittles", Selectors.RhythmFlagMusicMode.skittles, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
-            ),
-            MusicMode("torch", Selectors.RhythmFlagMusicMode.torch, MusicPreset(MUSIC_PALETTE, {})),
-            MusicMode(
-                "candy_crush",
-                Selectors.RhythmFlagMusicMode.candy_crush,
-                MusicPreset(MUSIC_PALETTE, {}),
-                palette_range=(3, 8),
-            ),
-            MusicMode(
-                "fusion", Selectors.RhythmFlagMusicMode.fusion, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
-            ),
-            MusicMode(
-                "shiny", Selectors.RhythmFlagMusicMode.shiny, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)
-            ),
-            MusicMode(
-                "separation",
-                Selectors.RhythmFlagMusicMode.separation,
-                MusicPreset(MUSIC_PALETTE, {"point": 2, "gradient": 0, "speed": separation_speed}),
-                parameters={
-                    "point": MusicParameterSpec("number", 2, 1, 3),
-                    "gradient": MusicParameterSpec("switch", False),
-                },
-                palette_range=(2, 8),
-            ),
-        )
-    )
-
-
-def fountain_pieces(lights: int, *, two_way: bool, allow_zero: bool = False) -> tuple[int, int]:
-    if lights < RGBIC_LONG_STRIP_LIGHTS:
-        return 1, max(int(not allow_zero), lights // (4 if two_way else 3))
-    if two_way:
-        return 2, (lights + 9) // 10
-    return 3, (lights * 8 + 49) // 50
-
-
-def separation_speed(*, long: bool, gradient: bool) -> int:
-    return (98 if gradient else 99) if long else (94 if gradient else 97)
-
-
-def piano_off_minimum(lights: int) -> int:
-    return 1 if lights >= RGBIC_LONG_STRIP_LIGHTS else max(1, (lights + 3) // 4)
-
-
-def piano_off_maximum(minimum: int, keys: int) -> int:
-    return max(minimum, keys // 2)
-
-
-def piano_speed(lights: int, *, scaled: bool) -> int:
-    fast = lights >= RGBIC_LONG_STRIP_LIGHTS if scaled else lights > RGBIC_LONG_STRIP_LIGHTS
-    return 35 if fast else 10
-
-
-def _day_and_night_count_max(lights: int) -> int:
-    return max(1, lights // 2 if lights < RGBIC_LONG_STRIP_LIGHTS else (lights + 4) // 5)
-
-
-def day_and_night_speed(lights: int, *, scaled: bool) -> int:
-    return 10 if scaled and lights < RGBIC_LONG_STRIP_LIGHTS else 20
-
-
-def rgbic_music(lights: int, options: RgbicMusicOptions = RgbicMusicOptions()) -> Music:
-    """The standard and companion music modes of the unified RGBIC strip screen, scaled to its IC count."""
-    long = lights >= RGBIC_LONG_STRIP_LIGHTS
-    if options.scaled_piano:
-        piano_keys = (lights * 3 + (9 if long else 3)) // (10 if long else 4)
-    else:
-        piano_keys = 15 if long else (lights * 3) // 4
-    piano_keys = max(1, piano_keys)
-    piano_off_min = piano_off_minimum(lights)
-    day_and_night_count = max(1, lights // 2)
-    if long:
-        day_and_night_count = (lights * 7 + 49) // 50 if options.scaled_day_and_night else 7
-    day_and_night_max = _day_and_night_count_max(lights)
-    day_and_night = day_and_night_speed(lights, scaled=options.scaled_day_and_night)
-    if options.count_sets_speed:
-        day_and_night_max = min(day_and_night_max, _SCALED_SPEED_MAX)
-        day_and_night = min(day_and_night_count, day_and_night_max)
-    fountain_length, fountain_count = fountain_pieces(lights, two_way=True, allow_zero=options.zero_fountain_pieces)
-    energetic, *inline = STANDARD_MUSIC_MODES
-    if options.energetic_companion:
-        energetic = replace(
-            energetic,
-            preset=MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
-        )
-    modes = (
-        energetic,
-        *inline,
-        MusicMode(
-            "separation",
-            MusicCode.separation,
-            MusicPreset(
-                MUSIC_PALETTE, {"point": 3, "gradient": 0, "speed": separation_speed(long=long, gradient=False)}
-            ),
-        ),
-        MusicMode(
-            "hopping",
-            MusicCode.hopping,
-            MusicPreset(
-                MUSIC_PALETTE,
-                {
-                    "background": NO_COLOUR,
-                    "rel_brightness": 25,
-                    "speed": 98,
-                    "piece_length_min": 1,
-                    "piece_length_max": 3,
-                    "piece_count_min": max(1, (lights * 6 + 49) // 50),
-                    "piece_count_max": max(1, (lights * 2 + 4) // 5),
-                },
-            ),
-        ),
-        MusicMode(
-            "piano_keys",
-            MusicCode.piano_keys,
-            MusicPreset(
-                MUSIC_PALETTE,
-                {
-                    "gradient": 0,
-                    "key_count": piano_keys,
-                    "speed": piano_speed(lights, scaled=options.scaled_piano),
-                    "off_minimum": piano_off_min,
-                    "off_maximum": piano_off_maximum(piano_off_min, piano_keys),
-                },
-            ),
-        ),
-        MusicMode(
-            "fountain",
-            MusicCode.fountain,
-            MusicPreset(
-                MUSIC_PALETTE,
-                {
-                    "start_point": 1,
-                    "piece_len": fountain_length,
-                    "piece_num": fountain_count,
-                    "speed": 85 if long else 80,
-                },
-            ),
-        ),
-        MusicMode(
-            "day_and_night",
-            MusicCode.day_and_night,
-            MusicPreset(
-                MUSIC_PALETTE,
-                {
-                    "piece_count": day_and_night_count,
-                    "speed": day_and_night,
-                    "gradient": 0,
-                },
-            ),
-        ),
-        *_BLOOM_AND_SHINY,
-    )
-    return Music(
-        modes=tuple(
-            replace(
-                mode,
-                default_calm=options.soft_start and mode.supports_calm,
-                parameters=_rgbic_parameter_specs(mode.slug, lights, mode.preset.settings, options)
-                if mode.preset is not None
-                else {},
-            )
-            for mode in modes
-            if options.include_shiny or mode.slug != "shiny"
-        ),
-        rgbic=options,
-    )
-
-
-def _rgbic_parameter_specs(
-    slug: str, lights: int, preset: Mapping[str, Any], options: RgbicMusicOptions
-) -> dict[str, MusicParameterSpec]:
-    if slug in {"bloom", "shiny"}:
-        return {}
-    if slug == "separation":
-        default = min(max(1, int(preset["point"])), _SEPARATION_POINT_MAX)
-        return {
-            "point": MusicParameterSpec("number", default, 1, _SEPARATION_POINT_MAX),
-            "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
-        }
-    if slug == "hopping":
-        background = None if tuple(preset["background"]) == NO_COLOUR else tuple(preset["background"])
-        return {
-            "background": MusicParameterSpec("colour", background, allow_none=True),
-            "relative_brightness": MusicParameterSpec(
-                "number", int(preset["rel_brightness"]), 0, _HOPPING_BRIGHTNESS_MAX
-            ),
-        }
-    if slug == "piano_keys":
-        key_min, key_max = (
-            (max(1, (lights + 1) // 2), max(1, lights))
-            if lights < RGBIC_LONG_STRIP_LIGHTS
-            else (_PIANO_LONG_KEYS_MIN, max(_PIANO_LONG_KEYS_MIN, (lights * 3 + 4) // 5))
-        )
-        default = min(max(int(preset["key_count"]), key_min), key_max)
-        return {
-            "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
-            "key_count": MusicParameterSpec("number", default, key_min, key_max),
-        }
-    if slug == "fountain":
-        directions = ("clockwise", "counterclockwise", "two_way")
-        selected = ("clockwise", "two_way", "counterclockwise")[int(preset["start_point"])]
-        return {"direction": MusicParameterSpec("select", selected, options=directions)}
-    if slug == "day_and_night":
-        count_max = _day_and_night_count_max(lights)
-        speed_max = _SCALED_SPEED_MAX if options.scaled_day_and_night else _DEFAULT_PERCENT
-        if options.count_sets_speed:
-            speed_max = min(count_max, speed_max)
-        count = MusicParameterSpec("number", min(max(1, int(preset["piece_count"])), count_max), 1, count_max)
-        return {
-            **({} if options.count_sets_speed else {"segment_count": count}),
-            "speed": MusicParameterSpec("number", int(preset["speed"]), 1, speed_max),
-            "gradient": MusicParameterSpec("switch", bool(preset["gradient"])),
-        }
-    return {}
-
-
-RGBIC_SLUGS: frozenset[str] = frozenset(mode.slug for mode in rgbic_music(1).modes)
 
 
 def check_music_palette(mode: MusicMode, palette: Sequence[object]) -> None:

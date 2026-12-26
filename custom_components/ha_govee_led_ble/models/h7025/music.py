@@ -3,7 +3,7 @@
 from typing import cast
 
 from ...protocol.frame import schema_root
-from ..music import day_and_night_speed, piano_off_maximum, piano_off_minimum, piano_speed
+from ..music_effects import day_and_night_speed, piano_off_maximum, piano_off_minimum, scaled_piano_speed
 from ..vocab import (
     MUSIC_PALETTE,
     NO_COLOUR,
@@ -44,11 +44,11 @@ def _scaled(mode: MusicMode, bulbs: int) -> MusicMode:
     settings = dict(mode.preset.settings)
     if mode.slug == "piano_keys":
         minimum = piano_off_minimum(bulbs)
-        settings["speed"] = piano_speed(bulbs, scaled=True)
+        settings["speed"] = scaled_piano_speed(bulbs)
         settings["minimum_off"] = minimum
         settings["maximum_off"] = piano_off_maximum(minimum, cast(int, settings["pieces"]))
     elif mode.slug == "day_and_night":
-        settings["speed"] = day_and_night_speed(bulbs, scaled=True)
+        settings["speed"] = day_and_night_speed(bulbs)
     return replace(mode, preset=replace(mode.preset, settings=settings))
 
 
