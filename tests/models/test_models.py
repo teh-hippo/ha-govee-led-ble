@@ -1360,11 +1360,30 @@ def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
     assert layered_template(current, 20)["layers"] != layered_template(current, 21)["layers"]
 
 
-@pytest.mark.parametrize("firmware", ["1.04.00", "1.05.99", "1.06.00"])
-def test_h6117_layered_format_one_with_upload_support(firmware: str) -> None:
-    model = registry.MODELS["H6117"].resolve(protocol="1/1", firmware=firmware, hardware="1.00.02")
-    assert model.scenes is not None and model.scenes.uploads
-    assert frames(model, Scene("green reign"))[-1].startswith(bytes.fromhex("330504"))
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "original", "versioned"),
+    [
+        ("1.03.99", "1.00.02", False, False),
+        ("1.04.00", "1.00.02", True, False),
+        ("1.05.99", "1.00.02", True, False),
+        ("1.06.00", "1.00.02", True, True),
+        ("1.06.00", "1.00.01", False, False),
+    ],
+)
+def test_h6117_layered_scene_format_gates(
+    protocol: str, firmware: str, hardware: str, original: bool, versioned: bool
+) -> None:
+    model = registry.MODELS["H6117"].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    assert model.scenes is not None
+    for key, accepted in (("dracarys", original), ("green reign", versioned)):
+        if accepted:
+            *upload, activate = frames(model, Scene(key))
+            assert upload
+            assert activate == standard_commands.scene_selector(model.scenes.by_name[key].code)
+        else:
+            with pytest.raises(ValueError, match="needs a scene format"):
+                frames(model, Scene(key))
 
 
 @pytest.mark.parametrize("firmware", ["1.03.17", "1.03.18"])

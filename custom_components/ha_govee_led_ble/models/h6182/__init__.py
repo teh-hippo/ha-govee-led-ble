@@ -20,6 +20,7 @@ from ..vocab import (
     swatch_as_white,
     swatch_with_temperature,
 )
+from .status import REMAPPED_REPORTS
 
 identity = product_identity(
     protocols=("2/1",),
@@ -61,6 +62,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(music, start, sensitivity=(0, 99), confirm=read.ack if reply is style_by_flag else None)
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
+    if type_two:
+        yield REMAPPED_REPORTS
     yield spec.reports(
         read.mode,
         read.music(reply),

@@ -135,6 +135,14 @@ def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str
         assert event.identity == {"firmware": "1.06.00"}
 
 
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1"])
+@pytest.mark.parametrize(("raw", "brightness"), [(0x80, 1), (0xFF, 1), (0, 1), (1, 1), (100, 100), (101, 101)])
+def test_hdmi_box_light_report_uses_signed_brightness(protocol: str, raw: int, brightness: int) -> None:
+    model = MODELS["H8604"].resolve(protocol=protocol)
+    event = decode(model, frame(0xAA, 7, 8, 0, 0, 1, raw, 0, 0))
+    assert isinstance(event, Reply) and event.fields == {"hdmi_box_light": (True, brightness, True, 0)}
+
+
 @pytest.mark.parametrize(
     ("sources", "error", "message"),
     [
@@ -390,6 +398,35 @@ def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) ->
     model = _current(sku)
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
     assert decode(model, frame(0xEE, 0x20, 0)) == Reply(("report", 0x20), {"brightness": 1})
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol"),
+    [("H6159", "2/1"), ("H6179", "10/1"), ("H6179", "10/2"), ("H6182", "2/1")],
+)
+def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: str) -> None:
+    model = MODELS[sku].resolve(protocol=protocol, advertised=True, firmware="2.04.00", hardware="3.01.00")
+    for raw in (0, 1, 50, 100):
+        assert decode(model, frame(0xAA, 4, raw)) == Reply((Read.BRIGHTNESS, 0), {"brightness": raw})
+        assert decode(model, frame(0xEE, 0x20, raw)) == Reply(("report", 0x20), {"brightness": max(1, raw)})
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "hardware", "minimum", "maximum"),
+    [
+        ("H6159", None, "1.00.02", 1, 254),
+        ("H6179", "1/1", "1.00.02", 1, 254),
+        ("H6182", None, "1.00.02", 1, 254),
+        ("H6182", None, "2.00.00", 0, 100),
+    ],
+)
+def test_original_brightness_keeps_its_controller_conversion(
+    sku: str, protocol: str | None, hardware: str, minimum: int, maximum: int
+) -> None:
+    model = MODELS[sku].resolve(protocol=protocol, firmware="1.07.00", hardware=hardware)
+    for raw, percent in ((0, minimum), (maximum, 100)):
+        assert decode(model, frame(0xAA, 4, raw)) == Reply((Read.BRIGHTNESS, 0), {"brightness": percent})
+        assert decode(model, frame(0xEE, 0x20, raw)) == Reply(("report", 0x20), {"brightness": percent})
 
 
 @pytest.mark.parametrize("sku", MODELS)
