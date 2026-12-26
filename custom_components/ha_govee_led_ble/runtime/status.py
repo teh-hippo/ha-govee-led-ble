@@ -99,7 +99,7 @@ def decode(
         key = (REPORT, int(body.report))
         report = getattr(body.report, "name", None)
         if report in ("physical_ic_count", "installed_light_count"):
-            if report == "physical_ic_count" and not model.status.reports_light_count:
+            if not model.status.reports_light_count:
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             return _installed_lights(geometry, body.body.count, key)

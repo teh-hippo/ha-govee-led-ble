@@ -8,7 +8,6 @@ from ..protocol.transport import Upload
 from ..protocol.writers.effect_bodies import SpeedPage
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
-RGB_LOCAL_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 15})
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
 ORIGINAL_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_ORIGINAL}
 ALL_LAYERED_OPERATIONS = ORIGINAL_LAYERED_OPERATIONS | {SceneOperation.LAYERED_VERSIONED}

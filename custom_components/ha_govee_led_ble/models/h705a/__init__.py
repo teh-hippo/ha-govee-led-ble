@@ -29,6 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual)
     if unit.protocol == "1/1":
         yield spec.actions(REFRESH_INSTALLATION)
+        yield spec.reports(read.light_count)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(outdoor_lights.MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(outdoor_lights.PALETTE, combined=True), via.upload_then_start)

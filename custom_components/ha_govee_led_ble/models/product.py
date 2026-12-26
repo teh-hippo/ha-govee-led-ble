@@ -379,12 +379,17 @@ class Reports:
     brightness = Observation("brightness")
     camera_status = Observation("camera_status")
     external_music = Observation("external_music")
-    gradual = Observation("gradual")
+    light_count = Observation("light_count")  # it says so itself when the count changes
     mode = Observation("mode")
 
     @staticmethod
     def music(reader: ReadMusic) -> MusicReport:
         return MusicReport(read=reader)
+
+    @staticmethod
+    def on_connect(*reads: ConnectRead) -> Observation:
+        """The first state reads on a connection, where the lamp needs them in its own order."""
+        return Observation("on_connect", reads)
 
     power = Observation("power")
     prefix_status = Observation("prefix_status")
@@ -1181,15 +1186,6 @@ class Resolved:
         )
         parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
         return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
-
-    @property
-    def supplementary_zones(self) -> bool:
-        """Inline video does not depend on the separate zone observation."""
-        return (
-            self.video is not None
-            and self.video.inline_zones
-            and VideoSetting.RELATIVE_BRIGHTNESS in self.video.registers
-        )
 
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
