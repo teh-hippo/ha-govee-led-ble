@@ -1,6 +1,7 @@
 """The H66A0's video mode, which takes a picture style, and its own display settings."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from enum import IntEnum
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -11,7 +12,7 @@ from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..status import Read
 from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
-from ..vocab import BlankScreenTimerChoices
+from ..vocab import BlankScreenTimerChoices, SensorSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -93,8 +94,11 @@ CONTRAST = VideoControl(
 )
 
 
-def _display_setting(_model: Resolved, reply: Any) -> Mapping[Any, object]:
-    if getattr(reply.setting, "name", None) != Read.HDR_CONTRAST:
+def _display_setting(model: Resolved, reply: Any) -> Mapping[Any, object]:
+    setting = getattr(reply.setting, "name", None)
+    if setting == Read.WHITE_BALANCE_CALIBRATED and setting in model.reads:
+        return {setting: reply.payload.calibrated == 1}
+    if setting != Read.HDR_CONTRAST:
         return {}
     contrast = reply.payload
     shown = contrast.enabled and contrast.position in _CONTRAST_POSITIONS
@@ -104,6 +108,26 @@ def _display_setting(_model: Resolved, reply: Any) -> Mapping[Any, object]:
 OWN = OwnProtocol(
     queries={Read.HDR_CONTRAST: partial(standard_queries.query, "display_setting", setting="hdr_contrast")},
     replies={"display_setting": _display_setting},
+)
+
+
+def _calibration(calibrated: object) -> str | None:
+    return ("calibrated" if calibrated else "not_calibrated") if isinstance(calibrated, bool) else None
+
+
+OWN_WITH_CALIBRATION = replace(
+    OWN,
+    queries={
+        **OWN.queries,
+        Read.WHITE_BALANCE_CALIBRATED: partial(
+            standard_queries.query, "display_setting", setting="white_balance_calibrated"
+        ),
+    },
+    sensors={
+        "white_balance_calibrated": SensorSpec(
+            Read.WHITE_BALANCE_CALIBRATED, ("calibrated", "not_calibrated"), state=_calibration
+        )
+    },
 )
 
 

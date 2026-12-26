@@ -9,7 +9,9 @@ from homeassistant.helpers.entity import Entity
 
 from custom_components.ha_govee_led_ble import button, sensor
 from custom_components.ha_govee_led_ble.models.actions import Action
-from custom_components.ha_govee_led_ble.models.product import Reports, Specification
+from custom_components.ha_govee_led_ble.models.own_protocol import OwnProtocol
+from custom_components.ha_govee_led_ble.models.product import Specification
+from custom_components.ha_govee_led_ble.models.vocab import Read, SensorSpec
 from custom_components.ha_govee_led_ble.runtime.commands import CalibrationUncertainError
 from custom_components.ha_govee_led_ble.runtime.intents import RunAction
 from tests.fake_lamp import ADDRESS
@@ -18,7 +20,15 @@ from tests.lamps import HRGBIC
 
 async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(hass) -> None:
     action_spec = Specification.actions(Action("calibrate_white_balance", bytes, finished=bool))
-    diagnostic_spec = Specification.reports(Reports.calibrated)
+    diagnostic_spec = OwnProtocol(
+        sensors={
+            "white_balance_calibrated": SensorSpec(
+                Read.WHITE_BALANCE_CALIBRATED,
+                ("calibrated", "not_calibrated"),
+                state={None: None, False: "not_calibrated", True: "calibrated"}.get,
+            )
+        }
+    )
     product = replace(
         HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))
     )
@@ -37,7 +47,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     assert error.value.translation_key == "calibration_uncertain"
     coordinator.submit.assert_awaited_once_with(RunAction("calibrate_white_balance"), submission=None, more=False)
     for observed, value in [(None, None), (False, "not_calibrated"), (True, "calibrated")]:
-        coordinator.device.state.field.return_value.observed = observed
+        coordinator.device.state.value.return_value = observed
         assert diagnostic.native_value == value
     coordinator.resolved = replace(model, declarations=(diagnostic_spec,))
     assert (diagnostic.available, action.available) == (True, False)

@@ -377,7 +377,6 @@ class Reports:
     refill = section_colour.REFILL
     ack = Observation("ack")
     brightness = Observation("brightness")
-    calibrated = Observation("calibrated")
     camera_status = Observation("camera_status")
     external_music = Observation("external_music")
     gradual = Observation("gradual")
@@ -452,7 +451,6 @@ class Operations(SceneRoutes):
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")
     fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
-    gradient = Operation("gradient", writer=standard_commands.gradual)
     gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
     indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
 
@@ -1033,8 +1031,7 @@ class Resolved:
                 continue
             controls.add(Control(route.name))
         controls.update(Control(name) for name, setting in self.own.settings.items() if setting.spec)
-        if Reports.calibrated in self.reports:
-            controls.add(Control.WHITE_BALANCE_CALIBRATED)
+        controls.update(map(Control, self.own.sensors))
         if Reports.camera_status in self.reports:
             controls.add(Control.CAMERA_STATUS)
         return frozenset(controls)
@@ -1093,6 +1090,8 @@ class Resolved:
     def control_spec(self, control: Control) -> ControlSpec:
         if (own := self.own.settings.get(control.value)) and own.spec:
             return own.spec
+        if sensor := self.own.sensors.get(control.value):
+            return sensor
         if control is Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
         route = next((each for each in self.setting_operations if each.name == control.value), None)

@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Control, Read, SensorSpec
+from .models.vocab import Control, SensorSpec
 from .runtime.status import CAMERA_UNKNOWN
 
 PARALLEL_UPDATES = 0
@@ -52,6 +52,4 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
         if self._spec.state:
             return self._spec.state(self._value(self._read.value))
         observed = self.coordinator.device.state.field(self._read.value).observed
-        if self._read is Read.WHITE_BALANCE_CALIBRATED:
-            return ("calibrated" if observed else "not_calibrated") if isinstance(observed, bool) else None
         return observed if isinstance(observed, str) else CAMERA_UNKNOWN

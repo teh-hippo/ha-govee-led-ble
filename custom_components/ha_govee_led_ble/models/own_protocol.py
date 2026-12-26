@@ -8,7 +8,7 @@ from .status import Read
 
 if TYPE_CHECKING:
     from .product import Resolved
-    from .vocab import ControlSpec
+    from .vocab import ControlSpec, SensorSpec
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,9 +37,11 @@ class OwnProtocol:
     """Commands are keyed by the request's class name and replace the shared ones.
     Queries replace the shared request for a read.  Reads asked the same way as `BULK_STATUS` share its answer.
     Replies are keyed by domain or report name and add to, or correct, what shared code read.
+    `sensors` are states its replies report, by control name.
     `gathered` reads what several records of one combined reply carry between them."""
 
     settings: Mapping[str, OwnSetting] = field(default_factory=dict)
+    sensors: Mapping[str, SensorSpec] = field(default_factory=dict)
     commands: Mapping[str, Callable[[Resolved, Any], list[bytes]]] = field(default_factory=dict)
     queries: Mapping[Read, Callable[[], bytes]] = field(default_factory=dict)
     replies: Mapping[str, Callable[[Resolved, Any], Mapping[Any, object]]] = field(default_factory=dict)

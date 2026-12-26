@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Operations,
     Product,
     Reports,
+    Setting,
     Specification,
     Unit,
 )
@@ -21,9 +22,18 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     STANDARD_MUSIC_MODES,
     EarlyMusicCode,
     MusicMode,
+    Register,
+    SelectSpec,
 )
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
+
+_GRADIENT = Setting(
+    "gradient",
+    writer=standard_commands.gradual,
+    spec=SelectSpec(Register.GRADUAL, (("off", 0), ("on", 1)), enabled_default=False),
+)
 
 
 def _scene_menu() -> SceneMenu:
@@ -84,7 +94,7 @@ def describe(
     )
     yield spec.settings(
         via.camera_position("top", "bottom"),
-        via.gradient,
+        _GRADIENT,
         via.installation_diagram(1, 2, 3, 4) if diagrams else via.strip_direction("clockwise", "anticlockwise"),
     )
     if expanded:
