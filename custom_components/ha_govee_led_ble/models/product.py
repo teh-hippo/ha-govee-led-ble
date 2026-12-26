@@ -429,7 +429,7 @@ class Reports:
         return replace(lights, strings=ConfiguredStrings(bulbs, max(counts)))
 
 
-_STRIP_DIRECTION = partial(camera_controls.control, "strip_direction")
+_strip_direction = partial(camera_controls.control, "strip_direction")
 
 
 @dataclass(frozen=True, slots=True)
@@ -457,7 +457,7 @@ class Operations(SceneRoutes):
     @staticmethod
     def installation_diagram(*numbers: int) -> Setting:
         names = tuple(f"diagram_{number}" for number in numbers)
-        return Setting("strip_direction", names, writer=_STRIP_DIRECTION, spec=INSTALLATION_DIAGRAMS)
+        return Setting("strip_direction", names, writer=_strip_direction, spec=INSTALLATION_DIAGRAMS)
 
     @staticmethod
     def kelvin(
@@ -489,7 +489,6 @@ class Operations(SceneRoutes):
 
     set_section_levels = Operation("set_section_levels")
     single_music = staticmethod(whole_music.single_music_selector)
-    strip_direction = Operation("strip_direction", writer=_STRIP_DIRECTION)
     styled_music = staticmethod(whole_music.music_selector)
     swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))

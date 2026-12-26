@@ -126,7 +126,7 @@ from .music_replies import (
 )
 from .normal_presets import normal_layers
 from .part_status import INDIVIDUAL_SWITCHES
-from .scenes import RGBIC_LOCAL_SCENES, Scenes
+from .scenes import Scenes
 from .static_colour import (
     StaticColour,
     exactly,
@@ -316,11 +316,6 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
         ),
         Control.GRADUAL: SwitchSpec(Register.GRADUAL),
         Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
-        Control.STRIP_DIRECTION: SelectSpec(
-            Register.STRIP_DIRECTION,
-            (("clockwise", 0), ("anticlockwise", 1)),
-            enabled_default=False,
-        ),
         Control.CAMERA_POSITION: SelectSpec(
             Register.CAMERA_POSITION,
             (("top", 0), ("bottom", 1)),
@@ -528,7 +523,6 @@ __all__ = [
     "PALETTE_STREAM",
     "PLAIN_MUSIC_MODES",
     "RED",
-    "RGBIC_LOCAL_SCENES",
     "SHINY",
     "STANDARD_CONFIRM",
     "STANDARD_MUSIC_MODES",

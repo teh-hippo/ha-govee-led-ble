@@ -25,7 +25,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Register,
     SelectSpec,
 )
-from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers import camera_controls, standard_commands
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
 
@@ -33,6 +33,11 @@ _GRADIENT = Setting(
     "gradient",
     writer=standard_commands.gradual,
     spec=SelectSpec(Register.GRADUAL, (("off", 0), ("on", 1)), enabled_default=False),
+)
+_STRIP_DIRECTION = Setting(
+    "strip_direction",
+    writer=partial(camera_controls.control, "strip_direction"),
+    spec=SelectSpec(Register.STRIP_DIRECTION, (("clockwise", 0), ("anticlockwise", 1)), enabled_default=False),
 )
 
 
@@ -95,7 +100,7 @@ def describe(
     yield spec.settings(
         via.camera_position("top", "bottom"),
         _GRADIENT,
-        via.installation_diagram(1, 2, 3, 4) if diagrams else via.strip_direction("clockwise", "anticlockwise"),
+        via.installation_diagram(1, 2, 3, 4) if diagrams else _STRIP_DIRECTION,
     )
     if expanded:
         yield spec.scenes(_SCENES, via.select_or_upload)

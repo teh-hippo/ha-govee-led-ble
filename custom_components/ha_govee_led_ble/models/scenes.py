@@ -9,7 +9,6 @@ from ..protocol.writers.effect_bodies import SpeedPage
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 RGB_LOCAL_SCENES = frozenset({0, 1, 4, 5, 7, 8, 9, 15})
-RGBIC_LOCAL_SCENES = RGB_LOCAL_SCENES | {10, 16, 21, 22}
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
 ORIGINAL_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_ORIGINAL}
 ALL_LAYERED_OPERATIONS = ORIGINAL_LAYERED_OPERATIONS | {SceneOperation.LAYERED_VERSIONED}
@@ -74,21 +73,6 @@ class SceneRoutes:
     select_scene = SceneRoute(uploads=False)
     select_or_upload = SceneRoute(scene_formats=frozenset({0, 1}))
     select_or_upload_palette = SceneRoute(operations=RGB_SCENE_OPERATIONS)
-    select_or_compose = SceneRoute(operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}))
-
-    @staticmethod
-    def own_scene(
-        upload: Callable[[bytes], Upload],
-        *,
-        speeds: Callable[[bytes, Any], bytes],
-        confirm_start: bool = False,
-    ) -> SceneRoute:
-        return SceneRoute(
-            operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
-            native_upload=upload,
-            native_speeds=speeds,
-            confirm_start=confirm_start,
-        )
 
     @staticmethod
     def layered_scenes(*, versioned: bool) -> SceneRoute:

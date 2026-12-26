@@ -10,6 +10,7 @@ from .effects import PALETTE
 from .music import MUSIC
 from .parts import PARTS
 from .presets import PRESETS
+from .scenes import SCENES
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 connection = Connection(retained_palette=True)
@@ -27,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(13, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_compose)
+    yield spec.scenes(unit.menu.scenes, SCENES)
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)

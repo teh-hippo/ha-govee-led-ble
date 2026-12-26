@@ -50,7 +50,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     COLOUR_SEGMENTS,
     ENERGETIC_WITH_PALETTE,
     MUSIC_PALETTE,
-    RGBIC_LOCAL_SCENES,
     STANDARD_PALETTE,
     Capability,
     Clock,
@@ -118,6 +117,8 @@ from tests.fake_lamp import bulk_frames, frame, mode_colours
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
 from tests.lamps.music import strip_music
 lazy from tests.models.check import check
+
+RGBIC_LOCAL_SCENES = {0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}
 
 
 def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
