@@ -290,7 +290,7 @@ def test_bulk_music_sensitivity_stays_inside_its_record(payload: str, sensitivit
     [
         ({"sku": "OTHER"}, "invalid scene catalogue"),
         ({"speed": {"default_index": 0}}, "unsupported scene speed"),
-        ({"speed": {"minimum": 1, "maximum": 10, "default": 11}}, "invalid matrix speed"),
+        ({"speed": {"minimum": 1, "maximum": 10, "default": 11}}, "invalid scene speed range"),
     ],
 )
 def test_catalogue_refuses_misidentified_or_malformed_scenes(monkeypatch, change, message) -> None:

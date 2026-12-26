@@ -468,10 +468,9 @@ class Operations(SceneRoutes):
         high: int,
         *,
         direct_rgb: tuple[int, int, int] | None = None,
-        display: tuple[int, int] | None = None,
         palette_aliases: bool = False,
     ) -> White:
-        return White(KelvinRange(low, high, display=display, palette_aliases=palette_aliases), direct_rgb)
+        return White(KelvinRange(low, high, palette_aliases=palette_aliases), direct_rgb)
 
     masked_music = staticmethod(masked_music.music_selector)
     module = Operation("module")

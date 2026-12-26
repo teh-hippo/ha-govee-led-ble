@@ -14,7 +14,7 @@ from ..vocab import (
     or_as_tint,
     send_sections,
 )
-from .colour import static_colour
+from .colour import WHITE, static_colour
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, extended_music
 
@@ -27,12 +27,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     extended = (unit.protocol == "1/1" and unit.firmware.at_least("1.03.00")) or (
         unit.protocol == "2/1" and unit.firmware.at_least("2.02.00")
     )
-    white = via.kelvin(2000, 9000, display=(2200, 6500))
     lights = 66
 
     yield spec.layout(lights=lights)
     colour = StaticColour(send_sections if levels else static_colour, on_pages, or_as_tint)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
     yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)
     if unit.firmware.at_least("2.04.07"):

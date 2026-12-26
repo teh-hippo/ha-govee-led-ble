@@ -47,14 +47,6 @@ SHINY = MusicMode(
         False: {"minimum_brightness": 5, "maximum_brightness": 100},
     },
 )
-SPRAWL = MusicMode(
-    "sprawl",
-    MusicCode.sprawl,
-    MusicPreset(MUSIC_PALETTE, {"start_point": "out"}),
-    parameters={"start_point": MusicParameterSpec("select", "out", options=("up", "out", "down"))},
-    palette_range=(2, 8),
-)
-GRAFFITI = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8))
 
 
 def sensitivity_alone(*modes: MusicMode) -> tuple[MusicMode, ...]:

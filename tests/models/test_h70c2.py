@@ -79,7 +79,6 @@ def test_extended_palette_families_start_at_firmware_1_00_14() -> None:
 
     assert not {138, 139, 140} & before
     assert {138, 139, 140} <= after.keys()
-    assert (after[140].layout, after[140].tail) == ("strike", (20, 80))
 
 
 @pytest.mark.parametrize(("firmware", "family", "variant"), [("1.00.13", 0, 0), ("1.00.14", 140, 0)])
@@ -113,3 +112,9 @@ def test_extended_palette_families_compile_for_h70c2() -> None:
             "palette": [[255, 0, 0]],
         }
         assert frames(model, compile_content(model, content, diy_code=37).intent)[-1][:5] == bytes.fromhex("33050a2500")
+
+
+def test_strike_sends_its_brightness_limits_and_no_variant() -> None:
+    content = {"kind": PALETTE_KIND, "family": 140, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    sent = frames(_at("1.00.14"), compile_content(_at("1.00.14"), content, diy_code=37).intent)
+    assert sent[0][4:13] == bytes.fromhex("048c3203ff00001450")

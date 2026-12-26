@@ -2,6 +2,7 @@ meta:
   id: h70c2
   title: Govee H70C2 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/selectors

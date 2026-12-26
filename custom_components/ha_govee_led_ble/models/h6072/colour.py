@@ -1,7 +1,10 @@
-"""Segment colour with an RGB/Kelvin companion and big-endian mask."""
+"""Segment colour with an RGB/Kelvin companion and big-endian mask, and the whites the lamp offers."""
 
-from ...protocol.converters import Rgb
+from dataclasses import dataclass
+
+from ...protocol.converters import KELVIN_STEP, KelvinRange, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ..product import White
 
 _WIRE = schema_root("h6072")
 _ALL_SECTIONS = 0xFF
@@ -16,3 +19,31 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     # Legacy whole-lamp white uses a fixed ff 00 pair, unlike the big-endian RGB selection.
     root.body.mask = 0xFF00 if kelvin and mask == _ALL_SECTIONS else mask
     return serialize_frame(root)
+
+
+def _scale(value: int, source: tuple[int, int], target: tuple[int, int]) -> int:
+    low, high = source
+    if value <= low:
+        return target[0]
+    if value >= high:
+        return target[1]
+    scaled = target[0] + (value - low) * (target[1] - target[0]) // (high - low)
+    return (scaled + KELVIN_STEP // 2) // KELVIN_STEP * KELVIN_STEP
+
+
+@dataclass(frozen=True)
+class _StretchedWhites(KelvinRange):
+    """Users pick from a narrower range, which is stretched over what the lamp is sent."""
+
+    @property
+    def display_bounds(self) -> tuple[int, int]:
+        return 2200, 6500
+
+    def to_display(self, kelvin: int) -> int:
+        return _scale(kelvin, (self.low, self.high), self.display_bounds)
+
+    def from_display(self, kelvin: int) -> int:
+        return _scale(kelvin, self.display_bounds, (self.low, self.high))
+
+
+WHITE = White(_StretchedWhites(2000, 9000))

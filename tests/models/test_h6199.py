@@ -16,8 +16,52 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, 
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, setup_loaded
+from tests.fake_lamp import Domain, Speaks
 
 MODEL = MODELS["H6199"]
+
+
+def _original(firmware: str) -> Speaks:
+    wifi = (b"1.00.30", b"1.03.00")
+    model = MODEL.resolve(
+        protocol="1/1",
+        advertised=True,
+        firmware=firmware,
+        hardware="1.00.05",
+        wifi_firmware=wifi[0].decode(),
+        wifi_hardware=wifi[1].decode(),
+    )
+    return Speaks(
+        model,
+        "ihoment_H6199_EEFF",
+        firmware.encode(),
+        b"1.00.05",
+        "colour_segments",
+        4,
+        {0x8803: bytes.fromhex("ec000101")},
+        early=True,
+        wifi=wifi,
+    )
+
+
+@pytest.mark.parametrize("lamp", [_original("1.06.00"), _original("1.06.01")], indirect=True)
+async def test_the_original_controller_takes_its_own_brightness_and_colour(hass, setup_entry, lamp) -> None:
+    entity = "light.govee_h6199"
+    lamp.power = True
+    await setup_loaded(setup_entry, MODEL)
+    assert {data[1] for data in lamp.written if data[1] in (Domain.segments, Domain.colour_segments)} == {
+        Domain.colour_segments
+    }
+
+    state = await call(hass, entity, brightness=128)
+    assert (lamp.brightness, state.attributes["brightness"]) == (136, 128)
+
+    mark = len(lamp.written)
+    state = await call(hass, entity, rgb_color=(255, 0, 0))
+    assert [data[2] for data in lamp.written[mark:] if data[:2] == b"\x33\x05"] == [0x0B]
+    assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
+    assert state.attributes["rgb_color"] == (255, 0, 0)
+    assert "unconfirmed_state_fields" not in state.attributes
 
 
 @pytest.mark.parametrize("protocol", [2, 3, 4])

@@ -39,7 +39,7 @@ from .content import (
 _PAINT_COUNT_MAX = 0xFF
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
 _BULB_COLOURS = 3
-_OWN_CONTROLS = frozenset({"enabled", "line_width"})
+_PALETTE_CONTENT = frozenset({"kind", "family", "variant", "effects", "speed", "palette", "secondary"})
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
 _BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
 _BLANK_POLICY = (
@@ -271,17 +271,14 @@ def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int)
     colours = tuple(rgb(colour, "palette colour") for colour in colours_raw)
     selected_family = families[pairs[0][0]]
     own = selected_family if isinstance(selected_family, OwnPaletteFamily) else None
-    if extra := (_OWN_CONTROLS & content.keys()) - (own.controls if own else frozenset()):
+    if extra := content.keys() - _PALETTE_CONTENT - (own.controls if own else frozenset()):
         raise EffectError(f"this palette effect has no {', '.join(sorted(extra)).replace('_', ' ')}")
-    if combined and any(families[family_code].layout != "standard" for family_code, _variant in pairs):
+    if combined and palette.own_body(tuple(pairs)):
         raise EffectError("this palette family cannot be combined")
     if own:
         body = own.body(pairs[0][1], speed, colours, content)
         return intents.PaletteDiy(tuple(pairs), speed, colours, False, code, own_body=body)
-    assert selected_family.layout != "own"
-    return intents.PaletteDiy(
-        tuple(pairs), speed, colours, combined, code, selected_family.layout, selected_family.tail
-    )
+    return intents.PaletteDiy(tuple(pairs), speed, colours, combined, code)
 
 
 def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
@@ -618,7 +615,7 @@ def _native(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -
         code = found.code
         if speed is not None:
             index = integer(content, "speed_index", 0, found.speed_options - 1)
-            speeds = found.native_speeds[index]
+            speeds = tuple(found.native_speeds[index])
         if model.scenes.by_selector(found) and found.param == model.native_families[family].to_catalogue(body.upload()):
             return intents.Scene(key)
     return intents.NativeEffect(body, code, family, scene, speeds)

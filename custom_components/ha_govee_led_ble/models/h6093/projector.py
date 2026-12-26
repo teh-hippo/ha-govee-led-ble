@@ -1,5 +1,6 @@
 """Projection settings and explicit first-use appearance."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 
@@ -146,11 +147,12 @@ def activate(body: bytes) -> list[bytes]:
     return [*fragment_byte_indexed(command.body.subtype, body), serialize_frame(command)]
 
 
-def speeds(param: bytes, settings: tuple[tuple[int, ...], ...]) -> bytes:
+def speeds(param: bytes, settings: Sequence[Mapping[str, Sequence[int]]]) -> bytes:
     body = parse_exact(Wire.Scene, param, root=Wire())
     for record, values in zip(body.layers, settings, strict=False):
         layer = record.body
-        layer.movement, coarse, fine, flicker, movement = values
+        layer.movement, coarse, fine = values["aurora"]
+        flicker, movement = values["stars"]
         if layer.coarse.enabled:
             layer.coarse.speed = coarse
         if hasattr(layer, "fine") and layer.fine.enabled:

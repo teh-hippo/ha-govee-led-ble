@@ -1,5 +1,8 @@
 """Build effect uploads and playback commands."""
 
+from functools import partial
+from typing import Any
+
 from ...models.catalogue import Scene, SceneType
 from ...models.lamp_presets import StoredScene
 from ...models.product import Resolved
@@ -7,7 +10,6 @@ from ...models.vocab import (
     EffectKind,
     EffectRoute,
     NativeFamily,
-    OwnPaletteFamily,
     Start,
     native_body_kind,
 )
@@ -48,40 +50,21 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
                 ]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
             return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, intent)]
-        case PaletteDiy(pairs, speed, palette, combined, _code, layout, tail):
+        case PaletteDiy(pairs, speed, palette, combined):
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
             if m.palette is None:
                 raise ValueError("model has no palette authoring specification")
-            if m.palette.encode is not None:
-                if intent.own_body is None:
-                    raise ValueError("palette settings do not match this controller")
+            if m.palette.own_body(pairs) is not (intent.own_body is not None):
+                raise ValueError("palette settings do not match this controller")
+            if intent.own_body is not None:
                 return [*fragment_byte_indexed(m.palette.own_subtype, intent.own_body), _start(route, intent)]
             minimum, maximum = m.palette.colour_bounds(pairs)
             if not minimum <= len(palette) <= maximum:
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
-            own = {item.code for item in m.palette.families if isinstance(item, OwnPaletteFamily)}
-            if intent.own_body is not None or any(code in own for code, _ in pairs):
-                if intent.own_body is None or combined or len(pairs) != 1 or pairs[0][0] not in own:
-                    raise ValueError("palette settings do not match this controller")
-                return [
-                    *fragment_byte_indexed(m.palette.own_subtype, intent.own_body),
-                    _start(route, intent),
-                ]
+            upload = _PALETTE_UPLOADS[route.transfer]
             if route.upload_destination:
-                body = effect_bodies.early_palette_diy(
-                    pairs,
-                    speed,
-                    palette,
-                    combined=combined,
-                    layout=layout,
-                    tail=tail,
-                    slot=_start_code(route, intent),
-                )
-            else:
-                body = _PALETTE_UPLOADS[route.transfer](
-                    pairs, speed, palette, combined=combined, layout=layout, tail=tail
-                )
-            return [*body, _start(route, intent)]
+                upload = partial(effect_bodies.early_palette_diy, slot=_start_code(route, intent))
+            return [*upload(pairs, speed, palette, combined=combined), _start(route, intent)]
     route = _transferred(m, EffectKind.LAYERED, Transfer.BYTE_INDEX)
     geometry = None
     if not intent.scene and m.geometry.fit_layered and m.lights is not None:
@@ -155,15 +138,14 @@ def scene_upload(
         family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
         if family is not None:
             param = family.from_catalogue(param)
-        if scene.speed_range is not None and speed_option is not None:
-            assert m.scenes.native_speeds is not None
-            param = m.scenes.native_speeds(param, speed_option)
-        elif scene.native_speeds and speed is not None:
-            if family is None or family.set_speeds is None:
+        option: Any = speed_option if scene.speed_range else None
+        if scene.native_speeds and speed is not None:
+            option = scene.native_speeds[speed]
+        if option is not None:
+            set_speeds = m.scenes.native_speeds or (family.set_speeds if family else None)
+            if set_speeds is None:
                 raise ValueError("this scene's speeds have no writer on this identity")
-            param = family.set_speeds(param, scene.native_speeds[speed])
-        elif scene.projector_speeds and speed is not None and m.scenes.native_speeds:
-            param = m.scenes.native_speeds(param, scene.projector_speeds[speed])
+            param = set_speeds(param, option)
         if m.scenes.native_upload is not None:
             upload = m.scenes.native_upload(param)
         else:

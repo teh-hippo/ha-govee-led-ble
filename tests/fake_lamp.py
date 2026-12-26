@@ -23,7 +23,7 @@ from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import flagged
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS, Control, SwitchSpec
+from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS, Control, OwnPaletteFamily, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
@@ -213,7 +213,7 @@ def lamp_for(sku: str) -> Speaks:
         part_count=len(resolved.parts) or None,
         native=bool(
             resolved.native_families
-            or (resolved.palette and any(family.layout == "own" for family in resolved.palette.families))
+            or (resolved.palette and any(isinstance(family, OwnPaletteFamily) for family in resolved.palette.families))
         ),
         whole_colour=mode_colours(resolved) == {1},
         wifi=wifi,

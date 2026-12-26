@@ -93,34 +93,28 @@ class BrightnessRegister:
         return max(1, min(PERCENT_MAX, 1 - (-((clamped - self.low) * PERCENT_MAX) // span)))
 
 
-def _scale_kelvin(value: int, source: tuple[int, int], target: tuple[int, int]) -> int:
-    low, high = source
-    if value <= low:
-        return target[0]
-    if value >= high:
-        return target[1]
-    scaled = target[0] + (value - low) * (target[1] - target[0]) // (high - low)
-    return (scaled + KELVIN_STEP // 2) // KELVIN_STEP * KELVIN_STEP
-
-
 @dataclass(frozen=True)
 class KelvinRange:
     """Clamp to the model's range, round to the Kelvin grid (ties up) and look up the companion."""
 
     low: int
     high: int
-    display: tuple[int, int] | None = None
     palette_aliases: bool = False
 
     @property
     def display_bounds(self) -> tuple[int, int]:
-        return self.display or (self.low, self.high)
+        """What users pick from, where a lamp labels its whites differently from what it is sent."""
+        return self.low, self.high
+
+    @property
+    def relabelled(self) -> bool:
+        return self.display_bounds != (self.low, self.high)
 
     def to_display(self, kelvin: int) -> int:
-        return _scale_kelvin(kelvin, (self.low, self.high), self.display) if self.display else kelvin
+        return kelvin
 
     def from_display(self, kelvin: int) -> int:
-        return _scale_kelvin(kelvin, self.display, (self.low, self.high)) if self.display else kelvin
+        return kelvin
 
     def __call__(self, kelvin: int) -> tuple[int, Rgb]:
         value = max(self.low, min(self.high, kelvin))

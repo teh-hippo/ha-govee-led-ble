@@ -330,7 +330,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
                 restored = _Restored(
                     ColorMode.COLOR_TEMP,
                     color_temp_kelvin=self._kelvin.to_display(command),
-                    command_kelvin=command if self._kelvin.display else None,
+                    command_kelvin=command if self._kelvin.relabelled else None,
                     video=video,
                 )
             elif self.color_mode == ColorMode.RGB:
@@ -367,7 +367,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             if type(command) is not int or self._kelvin.to_display(command) != kelvin:
                 command = self._kelvin.from_display(kelvin)
                 # Older restore rows stored the command temperature directly.
-                if self._kelvin.display and self._kelvin(kelvin)[1] == self._colours()[0]:
+                if self._kelvin(kelvin)[1] == self._colours()[0]:
                     command = kelvin
             self._kelvin_hint = self._kelvin(command)[0]
 
