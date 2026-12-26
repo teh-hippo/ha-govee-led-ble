@@ -14,6 +14,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests import ADDRESS
 from tests.conftest import govee_entry
 from tests.fake_lamp import lamp_for
@@ -75,6 +76,14 @@ async def test_discovery_scans_once_for_a_lamp_that_never_answers(hass, scans) -
     _seen(hass, ANSWER)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert hass.config_entries.flow.async_progress_by_handler(DOMAIN)
+
+
+@pytest.mark.parametrize("scans", [None], indirect=True)
+async def test_discovery_does_not_scan_for_an_id_the_name_rules_out(hass, scans) -> None:
+    info = BluetoothServiceInfo("GVH6125AABB", ADDRESS, -60, {}, {}, [], "local")
+    inject_bluetooth_service_info(hass, info)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert not scans.asked
 
 
 @pytest.mark.parametrize("answers", [True, False])
@@ -142,3 +151,14 @@ async def test_startup_uses_a_protocol_id_heard_by_another_scanner(hass, scans, 
     assert preferred is not None and not preferred.manufacturer_data
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     assert not scans.asked
+
+
+@pytest.mark.parametrize("sku", MODELS)
+@pytest.mark.parametrize("prefix", ["ihoment_", "Govee_", "Minger_", "GBK_", "GV"])
+def test_setup_never_waits_for_an_id_it_would_ignore(sku, prefix) -> None:
+    model = MODELS[sku]
+    name = f"{prefix}{sku}_EEFF"
+    for pair in model.identity.protocol_ids:
+        observed = model.identity.observe(sku, name, frozenset({pair}), known=False)
+        if observed is not None and not observed.ids:
+            assert not model.awaits_protocol_id(name)
