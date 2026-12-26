@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
-from ..vocab import WHOLE_BASIC_PALETTE
+from ..vocab import WHOLE_BASIC_PALETTE, or_as_tint, send_whole_early, signed, swatch_as_white, swatch_with_temperature
 from .identity import Policy
 
 identity = product_identity(
@@ -27,7 +27,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_two else via.scaled(6, 254),
-        rgb=via.swatch_or_rgb(repeat_tint=True) if type_two else via.early_swatch,
+        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint)
+        if type_two
+        else swatch_as_white(send_whole_early, white.kelvin, read=signed, agrees=or_as_tint),
         white=white,
     )
     if type_two or fw.at_least("1.03.00"):
@@ -43,6 +45,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.signed_kelvin,
         read.picker_music(unit) if type_two else read.original_music(fw),
     )

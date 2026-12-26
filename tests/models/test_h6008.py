@@ -6,8 +6,8 @@ from time import monotonic
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.product import Operations
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.static_colour import send_sections
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -65,7 +65,7 @@ async def test_bulb_leaves_scene_only_with_matching_static_readback(device, lamp
 def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
     bulb = MODELS[LAMP_SKU].resolve()
     assert bulb.light.rgb is not None
-    light = replace(bulb.light, rgb=replace(Operations.rgb, options=bulb.light.rgb.options))
+    light = replace(bulb.light, rgb=replace(bulb.light.rgb, write=send_sections))
     model = replace(bulb, declarations=tuple(light if item is bulb.light else item for item in bulb.declarations))
     state = DeviceState(lambda: model, False)
     assert not state.matches(("colour", 1), 2700, model.commands.kelvin(2700)[1])

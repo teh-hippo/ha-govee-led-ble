@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
+from ..vocab import StaticColour, on_pages, or_as_tint, send_whole
 from .music import MUSIC
 from .presets import PRESETS
 from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, SECTION_FADES, WHOLE_FADES
@@ -22,11 +23,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
+    colour = StaticColour(send_whole, on_pages, or_as_tint)
 
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=via.whole_colour,
+        rgb=colour,
         white=white,
         confirm_rgb=Read.SEGMENTS,
         confirm_white=Read.SEGMENTS,
@@ -35,7 +37,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.part_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.set_section_levels
     )
     yield spec.part("bottom", 3, power=via.part_switch, brightness=via.set_section_levels, white=white)
-    yield spec.sections(9, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.sections(
+        9,
+        rgb=colour,
+        white=white,
+        brightness=via.relative_level,
+    )
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_compose)

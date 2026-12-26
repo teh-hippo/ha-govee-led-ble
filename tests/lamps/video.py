@@ -1,6 +1,7 @@
 """A camera strip with two command languages and version-dependent video settings."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from custom_components.ha_govee_led_ble.models.vocab import EARLY_COMMANDS, VideoLayout
 from tests.lamps import choices
+from tests.lamps.colour import SECTIONED
 
 
 def _scene_menu() -> SceneMenu:
@@ -53,7 +55,7 @@ def describe(
         )
     )
     white = via.kelvin(2000, 9000)
-    colour = via.rgb.using(EARLY_COMMANDS.static_colour) if original else via.rgb
+    colour = replace(SECTIONED, write=EARLY_COMMANDS.static_colour) if original else SECTIONED
 
     yield spec.layout(lights=15)
     yield spec.light(
@@ -113,8 +115,8 @@ def describe(
 
 
 def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=via.kelvin(2000, 9000))
-    yield spec.sections(15, rgb=via.rgb, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=via.kelvin(2000, 9000))
+    yield spec.sections(15, rgb=SECTIONED, brightness=via.relative_level)
     yield spec.video(
         ("movie", "game"),
         VideoLayout.PICTURE_CAPTURE,

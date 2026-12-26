@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
+from ..vocab import StaticColour, on_pages_unless_early, or_as_tint, send_masked_sections, send_sections
 from .music import short_energetic_selector
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"), listed_only=True)
@@ -20,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     layers = levels or fw.at_least("1.04.00") or pair == "1/2"
     upload = via.early_upload_then_start if early else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
-    colour = via.rgb if levels else via.masked_rgb
+    colour = StaticColour(send_sections if levels else send_masked_sections, on_pages_unless_early, or_as_tint)
     lights = 50
 
     yield spec.layout(lights=lights)

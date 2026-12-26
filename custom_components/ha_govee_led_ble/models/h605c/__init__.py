@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .video import WHITE_BALANCE_GAINS
 
 identity = product_identity(
@@ -12,6 +13,7 @@ identity = product_identity(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    colour = StaticColour(send_sections, on_pages, or_as_tint)
     fw, wifi = unit.firmware, unit.wifi_firmware
     edges = fw.at_least("1.00.12") and wifi.at_least("1.00.08")
     whole = not edges and fw.at_least("1.00.09") and wifi.at_least("1.00.04") and unit.wifi_hardware.at_least("1.03.30")
@@ -19,8 +21,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = read.installed_lights(nominal=100)
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(14, rgb=via.rgb, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(14, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.camera_position("top", "bottom"), via.installation_diagram(1, 2, 3, 4), via.gradual)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)

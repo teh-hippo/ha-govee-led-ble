@@ -21,7 +21,8 @@ from pytest_homeassistant.components.bluetooth import MockBleakClient
 from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Read, WholeColourLayout
+from custom_components.ha_govee_led_ble.models.static_colour import flagged
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
@@ -48,10 +49,12 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     REPORT_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
     WRITE_UUID,
+    BulkAssembly,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests import ADDRESS
 from tests.frames import frame
 lazy from tests.lamps import SYNTHETIC_MODELS
@@ -169,6 +172,10 @@ class Speaks:
             values[Domain.physical_ic_count] = self.lights.to_bytes(2)
         return values
 
+    @property
+    def flagged_colour(self) -> bool:
+        return self.model.static_colour is not None and self.model.static_colour.read is flagged
+
 
 def lamp_for(sku: str) -> Speaks:
     model = MODELS.get(sku) or SYNTHETIC_MODELS[sku]
@@ -218,7 +225,7 @@ def lamp_for(sku: str) -> Speaks:
             resolved.native_families
             or (resolved.palette and any(family.layout == "own" for family in resolved.palette.families))
         ),
-        whole_colour=resolved.status.mode_colour,
+        whole_colour=mode_colours(resolved) == {1},
         wifi=wifi,
         lights=lights,
         section_count=resolved.segments,
@@ -245,7 +252,7 @@ class Lamp:
             False,
             100,
             0,
-            [0] * len(speaks.model.status.kelvin_bars),
+            [0] * len(speaks.model.white_bars),
             6500,
             80,
         )
@@ -679,7 +686,7 @@ class Lamp:
             self.kelvin = body.kelvin
             rgb = body.rgb_preview if self.kelvin else body.rgb_direct
             self.segments = [(level, (rgb.red, rgb.green, rgb.blue)) for level, _ in self.segments]
-        elif multi.sub == 0x02 and self.speaks.model.status.mode_colour_layout is WholeColourLayout.FLAGGED:
+        elif multi.sub == 0x02 and self.speaks.flagged_colour:
             self.mode, body = None, multi.sub_body
             rgb = body.rgb_preview if body.is_temperature else body.rgb_direct
             colour = (rgb.red, rgb.green, rgb.blue)
@@ -700,7 +707,7 @@ class Lamp:
                 for n in hit:
                     self.segments[n] = (self.segments[n][0], (rgb.red, rgb.green, rgb.blue))
                     self.lower_colours.pop(n, None)
-                for index, bar in enumerate(self.speaks.model.status.kelvin_bars):
+                for index, bar in enumerate(self.speaks.model.white_bars):
                     if any(n + 1 in bar for n in hit):
                         self.bar_kelvin[index] = self.kelvin
             elif static.static_sub == Cmd.StaticSub.gradient:
@@ -727,7 +734,7 @@ class Lamp:
         if self.speaks.whole_colour:
             colour = bytes(self.segments[0][1])
             direct, companion = (bytes(WHITE), colour) if self.kelvin else (colour, bytes(3))
-            if self.speaks.model.status.mode_colour_layout is WholeColourLayout.FLAGGED:
+            if self.speaks.flagged_colour:
                 return b"\x02" + direct + bytes([bool(self.kelvin)]) + companion
             return bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
         if self.speaks.early:
@@ -1066,6 +1073,22 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
         elif self.v1_key is not None:
             data = v1_transform(data, self.v1_key, encrypt=True)
         self.raw_notify(data)
+
+
+def mode_colours(model: Resolved) -> frozenset[int]:
+    """The sections whose colour the lamp's mode reply gives, alone or within its combined reply."""
+    found = set()
+    for tag in (0x02, 0x0D, 0x15):
+        body = bytes((tag, 0x11, 0x22, 0x33)).ljust(17, b"\0")
+        packets = [frame(QUERY_PREFIX, Domain.colour_mode, body)]
+        if model.status.bulk:
+            packets += bulk_frames(bytes((Domain.colour_mode, len(body))) + body)
+        bulk = BulkAssembly()
+        for packet in packets:
+            if isinstance(event := decode(model, packet, bulk), Reply):
+                colours = {key[1] for key, value in event.fields.items() if key[0] == "colour" and value is not None}
+                found |= colours
+    return frozenset(found)
 
 
 def bulk_frames(payload: bytes) -> list[bytes]:

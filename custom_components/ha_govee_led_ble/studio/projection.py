@@ -85,7 +85,7 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         "palette": _palette(model),
         "layered": _layered(model),
         **({"fades": fades} if fades else {}),
-        **({"bulb_colours": True} if model.commands.bulb_colours else {}),
+        **({"bulb_colours": True} if model.static_colour and model.static_colour.write_bulbs else {}),
         **({"grouped_positions": grouped.positions} if grouped else {}),
         **authored,
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),

@@ -1,7 +1,5 @@
 """A picked white and an explicit temperature need not send the same RGB."""
 
-from dataclasses import replace
-
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -15,16 +13,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.frames import frame
-
-
-def test_unknown_swatch_route_cannot_fall_back_to_plain_rgb() -> None:
-    model = MODELS["H617A"].resolve()
-    light = model.light
-    assert light.rgb is not None
-    invalid = replace(light, rgb=replace(light.rgb, name="unknown_swatch"))
-    declarations = tuple(invalid if item is light else item for item in model.declarations)
-    with pytest.raises(ValueError, match="Unknown colour route unknown_swatch"):
-        _ = replace(model, declarations=declarations).commands
 
 
 def test_restore_section_swatch_without_section_temperature() -> None:

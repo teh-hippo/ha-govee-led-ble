@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
+from ..vocab import on_pages_unless_early, or_as_tint, send_sections, swatch_as_white
 
 identity = product_identity(protocols=("10/1",))
 connection = Connection(retained_palette=True)
@@ -12,11 +13,12 @@ connection = Connection(retained_palette=True)
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2000, 9000, palette_aliases=True)
+    colour = swatch_as_white(send_sections, white.kelvin, read=on_pages_unless_early, agrees=or_as_tint)
     lights = 30
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.section_swatch, white=white)
-    yield spec.sections(15, rgb=via.section_swatch, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(15, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual)
 
     yield spec.scenes(

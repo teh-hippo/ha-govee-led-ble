@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
-from ..vocab import WHOLE_BASIC_PALETTE
+from ..vocab import WHOLE_BASIC_PALETTE, StaticColour, flagged, or_as_tint, send_whole_early, send_whole_tinted, signed
 
 identity = product_identity(
     protocols=("10/1", "10/2", "65535/255"),
@@ -24,7 +24,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(6, 254),
-        rgb=via.repeat_tint if type_ten else via.early_colour,
+        rgb=StaticColour(send_whole_tinted, signed, or_as_tint)
+        if type_ten
+        else StaticColour(send_whole_early, flagged, or_as_tint),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
@@ -44,6 +46,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.signed_kelvin if type_ten else read.flagged_colour,
         read.picker_music(unit) if type_ten else read.original_music(fw),
     )

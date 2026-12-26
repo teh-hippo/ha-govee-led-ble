@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import or_as_tint, swatch_with_temperature, whole
 from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
@@ -16,7 +17,12 @@ identity = product_identity(protocols=("1/1", "2/1", "2/2"))
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0))
 
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.swatch_or_rgb, white=white)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent,
+        rgb=swatch_with_temperature(white.kelvin, read=whole, agrees=or_as_tint),
+        white=white,
+    )
     yield spec.settings(via.gradual)
 
     yield spec.scenes(unit.menu.scenes, SCENES)
@@ -28,4 +34,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
     yield PRESETS
-    yield spec.reports(read.mode, read.colour_if_present)
+    yield spec.reports(read.mode)

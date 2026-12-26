@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.effects.templates import music_template,
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Product, Resolved
+from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
@@ -42,13 +43,20 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Transfer,
     VideoLayout,
     VideoSetting,
-    WholeColourLayout,
     rgbic_music,
 )
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers import parts as part_writers
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio.projection import templates
+from tests.fake_lamp import mode_colours
+from tests.frames import frame
 from tests.models import supports_static_restore
 
 _SEGMENT_CAPABILITIES = {
@@ -344,20 +352,31 @@ def _controls(model: Resolved) -> list[str]:
     return errors
 
 
+def _flagged_whites_read_back(model: Resolved) -> bool:
+    kelvin = model.commands.kelvin
+    for value in (kelvin.low, kelvin.high):
+        flag_and_tint = bytes((*RGB_WHITE, 1, *kelvin(value)[1]))
+        reply = decode(model, frame(QUERY_PREFIX, Query.Domain.colour_mode, Cmd.MultiSub.whole_static, flag_and_tint))
+        if not isinstance(reply, Reply) or reply.fields.get(("colour", 1)) != value:
+            return False
+    return True
+
+
 def _whole_colour_settings(model: Resolved) -> list[str]:
     errors = []
-    if model.status.mode_colour and (
+    colours = mode_colours(model)
+    if colours == {1} and (
         model.segments != 1
         or isinstance(model.geometry.sections, SectionLayout)
         or not {Read.COLOUR_MODE, Read.BULK_STATUS} & model.reads
     ):
         errors.append("colour from the mode reply needs a one-segment lamp that reads its mode")
-    if model.status.mode_colour_layout is not None and (
-        not model.status.mode_colour or Read.COLOUR_MODE not in model.reads or model.status.bulk
-    ):
-        errors.append("identity-selected colour layout needs standalone whole-light colour replies")
-    if model.status.mode_colour_layout is WholeColourLayout.FLAGGED and model.status.companion_kelvin is None:
-        errors.append("flagged colour replies need a companion Kelvin table")
+    colour = model.static_colour
+    if colour is not None and colour.read in (signed, flagged):
+        if colours != {1} or Read.COLOUR_MODE not in model.reads or model.status.bulk:
+            errors.append("identity-selected colour layout needs standalone whole-light colour replies")
+        if colour.read is flagged and not _flagged_whites_read_back(model):
+            errors.append("flagged colour replies must read back the whites the lamp offers")
     return errors
 
 
@@ -372,34 +391,40 @@ def _brightness_settings(model: Resolved) -> list[str]:
     return []
 
 
+def _reports_every_colour(model: Resolved) -> bool:
+    """The mode reply gives a colour or temperature for each of several sections, and no page is needed."""
+    return len(mode_colours(model)) > 1 and not model.white_bars
+
+
 def _bar_colour_settings(model: Resolved) -> list[str]:
     errors = []
+    declared = {model.light.rgb, model.sections.rgb if model.sections else None} - {None}
+    if len(declared) > 1:
+        errors.append("the light and its sections must declare the same steady colour")
+    colours = mode_colours(model)
     if model.status.section_colour is not SectionColour.PAGE and (
-        not {Read.COLOUR_MODE, Read.SEGMENTS} <= model.reads
-        or model.status.mode_colour
-        or model.status.pair_kelvin
-        or model.status.kelvin_bars
+        not {Read.COLOUR_MODE, Read.SEGMENTS} <= model.reads or colours or model.white_bars
     ):
         errors.append("section colour reconciliation needs a mode and section pages without another colour source")
     groups = model.commands.kelvin_groups
     if groups and (Capability.SEGMENT_COLOUR_TEMP not in model.capabilities or not _partition(groups, model.segments)):
         errors.append("Kelvin groups must partition all sections of a lamp with segment colour temperature")
-    if model.status.pair_kelvin and (
-        model.segments != 2
-        or isinstance(model.geometry.sections, SectionLayout)
-        or Read.COLOUR_MODE not in model.reads
-        or model.status.mode_colour
-        or model.status.bulk
-    ):
-        errors.append("paired colour needs a two-segment lamp with a standalone mode read")
-    if model.status.pair_kelvin and not (model.light.rgb and model.light.rgb.writer):
-        errors.append("paired colour needs the lamp's own colour writer")
-    if model.status.kelvin_bars and (
-        len(model.status.kelvin_bars) != 2
-        or not _partition(model.status.kelvin_bars, model.segments)
+    if _reports_every_colour(model):
+        if (
+            colours != {1, 2}
+            or model.segments != 2
+            or isinstance(model.geometry.sections, SectionLayout)
+            or Read.COLOUR_MODE not in model.reads
+            or model.status.bulk
+        ):
+            errors.append("paired colour needs a two-segment lamp with a standalone mode read")
+        if model.settable_colour.write is standard_commands.static_colour:
+            errors.append("paired colour needs the lamp's own colour writer")
+    if model.white_bars and (
+        len(model.white_bars) != 2
+        or model.settable_colour.read != WhiteBars(model.white_bars)
+        or not _partition(model.white_bars, model.segments)
         or not {Read.COLOUR_MODE, Read.SEGMENTS} <= model.reads
-        or model.status.mode_colour
-        or model.status.pair_kelvin
         or model.status.bulk
     ):
         errors.append("bar Kelvin needs two nonempty section groups, a standalone mode read and segment pages")
@@ -407,7 +432,7 @@ def _bar_colour_settings(model: Resolved) -> list[str]:
 
 
 def _paired_colour_confirmation(model: Resolved) -> list[str]:
-    if not model.status.pair_kelvin:
+    if not _reports_every_colour(model):
         return []
     return [
         f"paired {cap} must be confirmed by colour mode"
@@ -460,7 +485,7 @@ def _settings(model: Resolved) -> list[str]:
         and Capability.SEGMENT_COLOUR_TEMP in model.capabilities
         and model.evidence(Capability.SEGMENT_COLOUR_TEMP) != Read.SEGMENTS
         and not (
-            model.status.pair_kelvin
+            _reports_every_colour(model)
             and not bar_colour_errors
             and model.evidence(Capability.SEGMENT_COLOUR_TEMP) == Read.COLOUR_MODE
         )

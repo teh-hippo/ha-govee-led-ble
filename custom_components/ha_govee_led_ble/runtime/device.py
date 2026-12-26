@@ -144,7 +144,7 @@ class Device:
             self.identity.update(event.identity)
             if event.key == (Read.SCENE_GROUPS.value, 0):
                 self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
-            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model.status.kelvin_bars:
+            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model.white_bars:
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
             for key, value in event.display_only.items():
                 self.state.field(key).rendered = value

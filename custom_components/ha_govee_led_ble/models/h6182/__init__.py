@@ -5,7 +5,15 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Read
-from ..vocab import WHOLE_BASIC_PALETTE
+from ..vocab import (
+    WHOLE_BASIC_PALETTE,
+    flagged,
+    or_as_tint,
+    send_whole_early,
+    signed,
+    swatch_as_white,
+    swatch_with_temperature,
+)
 
 identity = product_identity(
     protocols=("2/1",),
@@ -25,7 +33,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if first_board and not type_two else via.percent,
-        rgb=via.swatch_or_rgb(repeat_tint=True) if type_two else via.early_swatch,
+        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint)
+        if type_two
+        else swatch_as_white(send_whole_early, white.kelvin, read=flagged, agrees=or_as_tint),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
@@ -45,6 +55,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.signed_kelvin if type_two else read.flagged_colour,
         read.picker_music(unit) if type_two else read.single_music,
     )

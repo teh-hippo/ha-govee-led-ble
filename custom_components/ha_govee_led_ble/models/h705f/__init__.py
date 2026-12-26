@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from .. import outdoor_lights
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "1/2", "2/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -12,6 +13,7 @@ identity = product_identity(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    colour = StaticColour(send_sections, on_pages, or_as_tint)
     installation = via.strings(range(1, 10), bulbs=12, nominal=108, physical_limit=224)
     yield spec.settings(installation)
     lights = installation.lights
@@ -22,8 +24,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2700, 6500)
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(lights.groups(4, limit=56, round_up=False), rgb=via.rgb, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(lights.groups(4, limit=56, round_up=False), rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return, via.brightness_mode("fixed", "smart"))
     if groups:
         yield spec.actions(via.scene_groups)

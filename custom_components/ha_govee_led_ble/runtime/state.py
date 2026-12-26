@@ -5,12 +5,12 @@ from dataclasses import dataclass, field, replace
 from itertools import count
 
 from ..models.product import Resolved
+from ..models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from ..models.vocab import Capability, Read, SectionColour, WhiteBalanceScale
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
 from .status import (
     COLOUR_FALLBACK,
     SCENE_ASSIGNMENTS,
-    WHITE_WITHOUT_TEMPERATURE,
     FieldKey,
     InlineMusicObservation,
     is_static_mode,
@@ -169,7 +169,7 @@ class DeviceState:
         if generation is None:
             generation = self.next_generation()
         generations = dict.fromkeys(values, generation)
-        for index, segments in enumerate(self._model().status.kelvin_bars, 1):
+        for index, segments in enumerate(self._model().white_bars, 1):
             if any(("colour", segment) in values for segment in segments):
                 self.field(("bar_kelvin", index)).stale = True
         for key, value in values.items():
@@ -239,21 +239,8 @@ class DeviceState:
     def matches(self, key: FieldKey, requested: object, observed: object) -> bool:
         if key == "mode" and isinstance(requested, tuple) and requested[1] is None:  # any code of the mode asked for
             return isinstance(observed, tuple) and observed[0] == requested[0]
-        colour = isinstance(key, tuple) and key[0] == "colour"
-        if colour and isinstance(requested, int) and not isinstance(observed, int):
-            m = self._model()
-            if m.status.kelvin_bars or m.status.require_numeric_kelvin:
-                return False
-            if self.kelvin.palette_aliases and isinstance(observed, tuple):
-                return self.kelvin.kelvin_of(observed) == requested
-            return isinstance(observed, tuple) and self.kelvin.reported_rgb(requested) == observed
-        if (
-            colour
-            and isinstance(requested, tuple)
-            and isinstance(observed, int)
-            and (written := self._model().status.pair_kelvin)
-        ):
-            return written(requested) == observed
+        if isinstance(key, tuple) and key[0] == "colour" and (colour := self._model().static_colour):
+            return colour.agrees(requested, observed, self.kelvin)
         return requested == observed
 
     def invalidate_mode(self) -> None:
@@ -390,9 +377,7 @@ class DeviceState:
             item.observed, item.stale = evidence[key], False
             if key == "brightness":
                 self.acknowledged_brightness = None
-            mode_colour = (
-                model.status.kelvin_bars and "mode" in evidence and isinstance(key, tuple) and key[0] == "colour"
-            )
+            mode_colour = model.white_bars and "mode" in evidence and isinstance(key, tuple) and key[0] == "colour"
             required = item.required
             complete = required is None or (
                 bool(required) and all(k in evidence and self.matches(k, v, evidence[k]) for k, v in required.items())
@@ -432,7 +417,7 @@ class DeviceState:
         """Bars with a fresh temperature in the current static mode."""
         if not self._observed_static:
             return
-        for index, segments in enumerate(self._model().status.kelvin_bars, 1):
+        for index, segments in enumerate(self._model().white_bars, 1):
             item = self.field(("bar_kelvin", index))
             kelvin = item.observed
             if not item.stale and isinstance(kelvin, int) and kelvin > 0:

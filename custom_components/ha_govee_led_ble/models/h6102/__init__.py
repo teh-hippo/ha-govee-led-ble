@@ -4,8 +4,18 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
-from ..vocab import EARLY_STRIP_FOUR_COLOURS, EARLY_STRIP_PALETTE
+from ..status import ColourMode, Connection, Pacing
+from ..vocab import (
+    EARLY_STRIP_FOUR_COLOURS,
+    EARLY_STRIP_PALETTE,
+    StaticColour,
+    flagged,
+    on_pages_unless_early,
+    or_as_tint,
+    send_masked_sections,
+    send_sections,
+    send_whole_early,
+)
 from .identity import Policy
 from .music import retained_selector
 
@@ -15,6 +25,10 @@ identity = product_identity(
     policy=Policy,
 )
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
+# Tags that only the later controller uses.
+_LATER_MODES = frozenset(
+    {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -34,7 +48,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else via.early_upload_then_start(numbered=True)
     )
     white = via.kelvin(2000, 9000)
-    colour = via.rgb if levels else via.masked_rgb if segmented else via.early_colour
+    colour = (
+        StaticColour(
+            send_sections if levels else send_masked_sections,
+            on_pages_unless_early,
+            or_as_tint,
+        )
+        if segmented or levels
+        else StaticColour(send_whole_early, flagged, or_as_tint)
+    )
     lights = 60
 
     yield spec.layout(lights=lights)
@@ -86,8 +108,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if layers:
         yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
     if segmented:
-        yield spec.reports(
-            read.strip_mode(True), read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
-        )
+        yield spec.reports(read.mode, read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))
     else:
-        yield spec.reports(read.mode(scene_field="legacy_scene_id"), read.flagged_colour)
+        yield spec.reports(read.mode(unused=_LATER_MODES, scene_field="legacy_scene_id"))

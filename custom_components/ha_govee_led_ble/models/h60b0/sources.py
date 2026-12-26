@@ -105,7 +105,7 @@ def fade(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -
 
 def _whole_white(m: Resolved, request: Any) -> list[bytes]:
     value, preview = m.commands.kelvin(request.kelvin)
-    return [m.commands.writers.static_colour(m.commands.kelvin_direct_rgb, value, preview, 1)]
+    return [m.settable_colour.write(m.commands.kelvin_direct_rgb, value, preview, 1)]
 
 
 def _white_source(m: Resolved, request: Any) -> list[bytes]:
@@ -144,7 +144,7 @@ def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
 
 OWN_PROTOCOL = OwnProtocol(
     commands={
-        "Colour": lambda m, request: [m.commands.writers.static_colour(request.rgb, 0, (0, 0, 0), 1)],
+        "Colour": lambda m, request: [m.settable_colour.write(request.rgb, 0, (0, 0, 0), 1)],
         "ColourTemp": _whole_white,
         "RippleSpeed": lambda _, request: [ripple(request.speed)],
         "WhiteSource": _white_source,

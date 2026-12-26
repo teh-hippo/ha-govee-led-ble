@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from ..vocab import on_pages, or_as_tint, send_sections, swatch_as_white
 from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
@@ -16,9 +17,10 @@ connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500, palette_aliases=True)
+    colour = swatch_as_white(send_sections, white.kelvin, read=on_pages, agrees=or_as_tint)
 
     yield spec.layout(lights=250)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.section_swatch, white=white)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     if unit.listed:
         yield spec.part("top", 0, power=via.part_switch)
         yield spec.part("base", 1, power=via.part_switch)
@@ -35,7 +37,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if unit.firmware.at_least("1.00.39"):
             yield spec.settings(via.device_switch("touch_wake", 11))
         yield spec.actions(via.disconnect_speaker)
-    yield spec.sections(6, rgb=via.section_swatch, brightness=via.relative_level)
+    yield spec.sections(6, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":
         yield spec.settings(via.device_switch("touch_key", 10))

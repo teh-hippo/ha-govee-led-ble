@@ -35,6 +35,7 @@ from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .sources import SourceCommands
+from .static_colour import StaticColour
 from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, SectionColour, StandardStatus
 from .versions import ReportedVersion, Version, parse
 from .video_routes import bind_video
@@ -149,7 +150,7 @@ type ColourRead = Literal[Read.COLOUR_MODE, Read.SEGMENTS]
 class Controls:
     power: Callable[[bool], bytes] | None = None
     brightness: Brightness | None = None
-    rgb: Operation | None = None
+    rgb: StaticColour | None = None
     white: White | None = None
     confirm_rgb: ColourRead | None = None
     confirm_white: ColourRead | None = None
@@ -158,9 +159,10 @@ class Controls:
 @dataclass(frozen=True, slots=True)
 class Sections:
     count: int | Lights | SectionLayout
-    rgb: Operation | None = None
+    rgb: StaticColour | None = None
     white: White | None = None
     brightness: Operation | None = None
+    confirm: ColourRead | None = None  # None: the section pages
 
 
 @dataclass(frozen=True, slots=True)
@@ -346,7 +348,6 @@ class SectionReport(Observation):
     colour_only: bool = False
     combined: bool = False
     colour: SectionColour = SectionColour.PAGE
-    white_by: Parts | None = None
     white_per_head: bool = False
     replay_levels_through: int | None = None
 
@@ -362,15 +363,11 @@ class Reports:
     brightness = Observation("brightness")
     calibrated = Observation("calibrated")
     camera_status = Observation("camera_status")
-    colour_if_present = Observation("colour_if_present")
     external_music = Observation("external_music")
-    flagged_colour = Observation("flagged_colour")
     gradual = Observation("gradual")
     indexed_switches = Observation("indexed_switches")
     logo_mode = Observation("logo_mode")
     mode = Observation("mode")
-    numeric_kelvin = Observation("numeric_kelvin")
-    paired_colour = Observation("paired_colour")
     palette_music = Observation("picker_music")
     device_style = Observation("device_style")
 
@@ -396,7 +393,6 @@ class Reports:
         colour_only: bool = False,
         combined: bool = False,
         colour: SectionColour = SectionColour.PAGE,
-        white_by: Parts | None = None,
         white_per_head: bool = False,
         replay_levels_through: int | None = None,
     ) -> SectionReport:
@@ -406,15 +402,12 @@ class Reports:
             colour_only=colour_only,
             combined=combined,
             colour=colour,
-            white_by=white_by,
             white_per_head=white_per_head,
             replay_levels_through=replay_levels_through,
         )
 
-    signed_kelvin = Observation("signed_kelvin")
     single_music = Observation("single_music")
     static_mode = Observation("static_mode")
-    strip_mode = Observation("strip_mode")
     style_and_sensitivity = Observation("style_and_sensitivity")
     styled_music = Observation("styled_music")
     switch_mask = Observation("switch_mask")
@@ -456,8 +449,6 @@ class Operations(SceneRoutes):
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
     disconnect_speaker = Operation("disconnect_speaker")
-    early_colour = Operation("early_colour")
-    early_swatch = Operation("early_swatch")
     early_gradual = Operation("early_gradual")
     early_music = Operation("early_music")
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
@@ -484,7 +475,6 @@ class Operations(SceneRoutes):
         return White(KelvinRange(low, high, display=display, palette_aliases=palette_aliases), direct_rgb)
 
     masked_music = Operation("masked_music")
-    masked_rgb = Operation("masked_rgb")
     module = Operation("module")
     music = Operation("music")
     paired_music = Operation("paired_music")
@@ -497,8 +487,6 @@ class Operations(SceneRoutes):
     power_return_state = Operation("power_return_state")
     refresh_installation = Operation("refresh_installation")
     relative_level = Operation("relative_level")
-    repeat_tint = Operation("repeat_tint")
-    rgb = Operation("rgb")
     rhythm_flag = Operation("rhythm_flag")
 
     @staticmethod
@@ -514,13 +502,10 @@ class Operations(SceneRoutes):
     strip_direction = Operation("strip_direction")
     styled_music = Operation("styled_music")
     swap_bars = Operation("swap_bars")
-    section_swatch = Operation("section_swatch")
-    swatch_or_rgb = Operation("swatch_or_rgb")
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
 
-    whole_colour = Operation("whole_colour")
     workshop_then_start = Upload(WORKSHOP_ROUTE)
 
     def strings(
@@ -590,6 +575,7 @@ class Observations:
 
 type Declaration = (
     Lights
+    | StaticColour
     | Controls
     | Sections
     | Part
@@ -990,6 +976,20 @@ class Resolved:
     def sections(self) -> Sections | None:
         return self._one(Sections)
 
+    @property
+    def static_colour(self) -> StaticColour | None:
+        return self._one(StaticColour) or self.light.rgb or (self.sections.rgb if self.sections else None)
+
+    @property
+    def settable_colour(self) -> StaticColour:
+        if self.static_colour is None:
+            raise ValueError(f"{self.sku} with this identity has no steady colour")
+        return self.static_colour
+
+    @property
+    def white_bars(self) -> tuple[tuple[int, ...], ...]:
+        return self.static_colour.white_bars if self.static_colour else ()
+
     @cached_property
     def kelvin(self) -> KelvinRange:
         sections = self.sections
@@ -1228,8 +1228,10 @@ class Resolved:
             return self.light.confirm_rgb
         if capability is Capability.COLOUR_TEMP and self.light.confirm_white:
             return self.light.confirm_white
-        if capability in (Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP) and self.status.pair_kelvin:
-            return Read.COLOUR_MODE
+        if capability in (Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP) and (
+            self.sections and self.sections.confirm
+        ):
+            return self.sections.confirm
         if capability is Capability.MUSIC and Reports.device_style in self.reports:
             return ACK
         if capability is Capability.BRIGHTNESS and self.light.brightness and self.light.brightness.confirm:

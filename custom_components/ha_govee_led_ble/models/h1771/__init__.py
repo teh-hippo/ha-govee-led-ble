@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import NATIVE
 from .music import MUSIC
 from .parts import PARTS
@@ -15,12 +16,13 @@ connection = Connection(bulk_partial=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    colour = StaticColour(send_sections, on_pages, or_as_tint)
     white = via.kelvin(*KELVIN, palette_aliases=True)
 
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=via.rgb,
+        rgb=colour,
         white=white,
         confirm_rgb=Read.SEGMENTS,
         confirm_white=Read.SEGMENTS,
@@ -28,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.parts(source_0=(1, 2, 3), source_1=(4,)).controls(
         power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
     )
-    yield spec.sections(4, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.sections(4, rgb=colour, white=white, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)

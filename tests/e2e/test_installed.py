@@ -34,6 +34,7 @@ from tests.conftest import call, govee_entry, setup_loaded
 from tests.e2e.test_parts import MAIN, NAME
 from tests.fake_lamp import ADDRESS, Domain, Lamp, Speaks, lamp_for
 from tests.lamps import PARTS, SYNTHETIC_MODELS
+from tests.lamps.colour import SECTIONED
 
 LIGHTS = 72  # 18 segments, past what two mask bytes address
 
@@ -45,10 +46,10 @@ def _counted(
     yield spec.settings(installation)
     yield spec.layout(lights=installation.lights)
     white = via.kelvin(2700, 6500)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(
         installation.lights.groups(4, limit=56, round_up=round_up),
-        rgb=via.rgb,
+        rgb=SECTIONED,
         white=white,
         brightness=via.relative_level,
     )
@@ -57,8 +58,8 @@ def _counted(
 
 def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=50)
-    yield spec.light(power=via.power, rgb=via.rgb)
-    yield spec.sections(14, rgb=via.rgb)
+    yield spec.light(power=via.power, rgb=SECTIONED)
+    yield spec.sections(14, rgb=SECTIONED)
     yield spec.reports(read.mode, read.sections(3))
 
 

@@ -75,7 +75,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
         case intents.Brightness(percent):
             return {"brightness": m.status.brightness_reply(cmd.brightness(percent))}
         case intents.Colour(rgb):
-            kelvin = cmd.swatch_kelvin(rgb) if cmd.swatch_kelvin else None
+            kelvin = m.settable_colour.white_of(rgb)
             return {("colour", n): rgb if kelvin is None else kelvin for n in every}
         case intents.ColourTemp(kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
@@ -86,7 +86,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
                     if isinstance(colour[0], tuple):
                         fields["colour", n], fields["gradient", n] = colour[0], colour
                     else:
-                        kelvin = cmd.swatch_kelvin(colour) if cmd.swatch_kelvin else None
+                        kelvin = m.settable_colour.white_of(colour)
                         fields["colour", n] = colour if kelvin is None else kelvin
             return fields
         case intents.SegmentBrightness(segments, percent):
@@ -157,7 +157,7 @@ def confirmation_queries(m: Resolved, evidence: Evidence | None, values: Mapping
             Query(Read.SEGMENTS, group)
             for group in segment_pages(m, (key[1] for key in values if isinstance(key, tuple)))
         ]
-        return [Query(Read.COLOUR_MODE), *queries] if m.status.kelvin_bars else queries
+        return [Query(Read.COLOUR_MODE), *queries] if m.white_bars else queries
     return [Query(evidence)]
 
 

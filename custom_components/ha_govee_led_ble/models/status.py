@@ -5,8 +5,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal
 
-from ..protocol.converters import KelvinRange, Rgb, brightness_percent
+from ..protocol.converters import KelvinRange, brightness_percent
+from ..protocol.frame import schema_root
 from ..protocol.writers import standard_queries
+
+ColourMode = schema_root("standard_status").ColourMode
 
 
 class Read(StrEnum):
@@ -162,11 +165,6 @@ class SectionColour(StrEnum):
     RETAIN = "retain"  # standalone pages update levels but keep established colours
 
 
-class WholeColourLayout(StrEnum):
-    FLAGGED = "flagged"
-    SIGNED_KELVIN = "signed_kelvin"
-
-
 class InlineMusic(StrEnum):
     """Settings available in a music observation, independent of playback commands."""
 
@@ -178,7 +176,6 @@ class InlineMusic(StrEnum):
     STANDARD_PALETTE = "standard_palette"
 
 
-type PairKelvin = Callable[[Rgb], int | None]
 type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
 
 
@@ -225,19 +222,13 @@ class StandardStatus:
     bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
     retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
     reports_light_count: bool = False
-    mode_colour: bool = False  # the mode reply carries a one-segment lamp's static colour
-    mode_colour_layout: WholeColourLayout | None = None  # standalone replies whose tag does not determine the layout
-    companion_kelvin: KelvinRange | None = None
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     scene_field: str = "scene_id"  # where the lamp's schema puts the scene that its mode reply names
-    remapped_mode: bool = False  # the shared strip controller replaces the original mode reader
+    unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
     inline_music: InlineMusic | None = None
     inline_all_music_colours: bool = False
     reuse_music_colour: bool = False
-    pair_kelvin: PairKelvin | None = None  # the mode reply has a colour for each of two lights; the white it stores
     section_colour: SectionColour = SectionColour.PAGE
-    kelvin_bars: tuple[tuple[int, ...], ...] = ()  # the sections each of two mode-reply Kelvin values covers
-    require_numeric_kelvin: bool = False
     part_status: PartStatus = PartStatus()
     part_mask_reply: bool = False
     queries: Queries = Queries()

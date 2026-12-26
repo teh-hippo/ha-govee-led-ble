@@ -84,7 +84,7 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Brightness(percent):
             return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
-            return [write.static_colour(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
+            return [m.settable_colour.write(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
@@ -158,9 +158,9 @@ def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
 def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
     mask = segment_mask_lsb(segments, m.segments)
     match colour:
-        case ((_, _, _), _, _) if m.commands.bulb_colours:
-            return standard_commands.static_gradient(colour, mask)
-    return m.commands.writers.static_colour(_one_colour(m, colour), 0, (0, 0, 0), mask)
+        case ((_, _, _), _, _) if m.settable_colour.write_bulbs:
+            return m.settable_colour.write_bulbs(colour, mask)
+    return m.settable_colour.write(_one_colour(m, colour), 0, (0, 0, 0), mask)
 
 
 def _low_blue_light(m: Resolved, enabled: bool, level: int | None) -> bytes:
@@ -331,7 +331,7 @@ def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int, companion: Rgb 
             raise ValueError("invalid Kelvin companion")
         preview = companion
     mask = segment_mask_lsb(kelvin_segments(m, segments), m.segments)
-    return m.commands.writers.static_colour(m.commands.kelvin_direct_rgb, value, preview, mask)
+    return m.settable_colour.write(m.commands.kelvin_direct_rgb, value, preview, mask)
 
 
 def _dreamview(m: Resolved, intent: Intent) -> bytes:

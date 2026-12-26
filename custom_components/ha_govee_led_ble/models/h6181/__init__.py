@@ -5,7 +5,15 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Read
-from ..vocab import WHOLE_BASIC_PALETTE
+from ..vocab import (
+    WHOLE_BASIC_PALETTE,
+    flagged,
+    or_as_tint,
+    send_whole_early,
+    signed,
+    swatch_as_white,
+    swatch_with_temperature,
+)
 
 identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), listed_only=True)
 
@@ -19,7 +27,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
-        rgb=via.swatch_or_rgb(repeat_tint=True) if type_ten else via.early_swatch,
+        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint)
+        if type_ten
+        else swatch_as_white(send_whole_early, white.kelvin, read=flagged, agrees=or_as_tint),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
@@ -36,4 +46,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload = via.strip_palette_upload if type_ten else via.early_upload_then_start
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
-    yield spec.reports(read.mode, read.signed_kelvin if type_ten else read.flagged_colour)
+    yield spec.reports(read.mode)

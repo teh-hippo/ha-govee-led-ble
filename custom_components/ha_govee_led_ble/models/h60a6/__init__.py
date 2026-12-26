@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections, send_whole, whole
 from .effects import NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -17,25 +18,27 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     qualified = not unit.listed and unit.firmware.one_of("1.00.41") and unit.hardware.one_of("1.04.03")
     levels = pair in ("1/2", "1/3", "1/4")
     split = levels or qualified
-    colour = split or pair == "1/1"
+    coloured = split or pair == "1/1"
     white = via.kelvin(2700, 6500)
     part_rgb = via.fill_sections if split else None
     part_white = white if split and pair != "1/2" else None
+    one_colour = StaticColour(send_whole, on_pages if split else whole, or_as_tint)
+    sections = StaticColour(send_sections, on_pages, or_as_tint)
     lights = 133
 
     yield spec.layout(lights=lights)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.ack),
-        rgb=via.whole_colour if pair == "1/1" else via.rgb if colour else None,
-        white=white if colour else None,
+        rgb=one_colour if pair == "1/1" else sections if coloured else None,
+        white=white if coloured else None,
     )
     yield spec.part(
         "panel",
         0,
         sections=(13,) if split else (),
         power=via.part_switch,
-        brightness=via.part_level if colour else None,
+        brightness=via.part_level if coloured else None,
         rgb=part_rgb,
         white=part_white,
     )
@@ -44,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if split:
         yield spec.sections(
-            13, rgb=via.rgb, white=white if pair != "1/2" else None, brightness=via.relative_level if levels else None
+            13, rgb=sections, white=white if pair != "1/2" else None, brightness=via.relative_level if levels else None
         )
     yield spec.settings(via.power_return)
 
@@ -58,5 +61,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode)
     if split:
         yield spec.reports(read.sections(4, combined=levels))
-    else:
-        yield spec.reports(read.colour_if_present)
+    elif not coloured:
+        yield one_colour  # it reports a colour that it does not let anyone choose

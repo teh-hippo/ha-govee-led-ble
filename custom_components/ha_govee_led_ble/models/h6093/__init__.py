@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
+from ..vocab import StaticColour, or_as_tint, send_whole, whole
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
@@ -17,7 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     known = unit.listed
     live = known and unit.protocol == "1/1"
 
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.whole_colour)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=StaticColour(send_whole, whole, or_as_tint))
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(
         via.device_switch("projector_pairing").using(projector.set_pairing),
@@ -46,4 +47,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield PRESETS
     yield status.PARTS
     yield status.REPORTS
-    yield spec.reports(read.mode, read.colour_if_present)
+    yield spec.reports(read.mode)

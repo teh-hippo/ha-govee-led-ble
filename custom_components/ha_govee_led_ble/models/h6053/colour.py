@@ -1,7 +1,10 @@
 """Colour for firmware that addresses the two bars, not their sections."""
 
-from ...protocol.converters import BarMask, KelvinRange, Rgb, shown_rgb
+from typing import Any
+
+from ...protocol.converters import BarMask, KelvinRange, Rgb, shown_rgb, temperature_tint
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ..static_colour import Reading, StaticColour, or_as_tint, rgb
 
 _WIRE = schema_root("h6053")
 _KELVIN = KelvinRange(2000, 9000, palette_aliases=True)
@@ -9,17 +12,36 @@ _ANY_KELVIN = KelvinRange(0, 0xFFFF, palette_aliases=True)
 _BARS = {1: BarMask.left_bar, 2: BarMask.right_bar, 3: BarMask.both}
 
 
-def written_kelvin(rgb: Rgb) -> int | None:
+def written_kelvin(colour: Rgb) -> int | None:
     """The bars store a recognised white as a temperature, or their lowest one if it is outside their range."""
-    return None if _ANY_KELVIN.kelvin_of(rgb) is None else _KELVIN.kelvin_of(rgb) or _KELVIN.low
+    return None if _ANY_KELVIN.kelvin_of(colour) is None else _KELVIN.kelvin_of(colour) or _KELVIN.low
 
 
-def static_colour(rgb: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
+def static_colour(direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
     root = _WIRE.EarlyColourFrame()
     root.body = child(_WIRE.ColourWrite, root)
     root.body.mask = _BARS[mask]
-    colour = shown_rgb(rgb, kelvin, preview)
+    colour = shown_rgb(direct, kelvin, preview)
     root.body.rgb = rgb_node(root.body, colour)
-    root.body.kelvin = kelvin or written_kelvin(rgb) or 0
+    root.body.kelvin = kelvin or written_kelvin(direct) or 0
     root.body.padding = bytes(10)
     return serialize_frame(root)
+
+
+def read(data: Any) -> Reading:
+    """The mode reply gives each bar a colour or a temperature."""
+    colours: dict[Any, object] = {}
+    for n, source in enumerate(data.mode_body.legacy.sources, 1):
+        kelvin = int(source.kelvin)
+        known = not kelvin or temperature_tint(kelvin) is not None
+        colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None
+    return Reading(fields=colours)
+
+
+def agrees(requested: object, observed: object, table: KelvinRange) -> bool:
+    if isinstance(requested, tuple) and isinstance(observed, int):
+        return written_kelvin(requested) == observed
+    return or_as_tint(requested, observed, table)
+
+
+BARS = StaticColour(static_colour, read, agrees)

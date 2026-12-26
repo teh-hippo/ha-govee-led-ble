@@ -45,9 +45,7 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
     async def _submit_segments(self, *intents: Intent | None) -> None:
         """Bind part numbering across reconnects, but let installed lengths resolve live."""
         resolved = self.coordinator.resolved
-        if resolved.status.kelvin_bars and not any(
-            isinstance(step, SegmentColour | SegmentColourTemp) for step in intents
-        ):
+        if resolved.white_bars and not any(isinstance(step, SegmentColour | SegmentColourTemp) for step in intents):
             for step in intents:
                 if isinstance(step, SegmentBrightness) and any(
                     not set(step.segments).isdisjoint(bar) for bar, _ in self.coordinator.device.state.white_bars()

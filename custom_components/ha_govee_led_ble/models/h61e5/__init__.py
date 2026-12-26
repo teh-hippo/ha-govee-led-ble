@@ -5,20 +5,22 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
 connection = Connection(retained_palette=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    colour = StaticColour(send_sections, on_pages, or_as_tint)
     installation = via.light_count(1, 36, nominal=36)
     yield spec.settings(installation)
     lights = installation.lights
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0))
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(lights.groups(3, limit=12, round_up=True), rgb=via.rgb, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(lights.groups(3, limit=12, round_up=True), rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
