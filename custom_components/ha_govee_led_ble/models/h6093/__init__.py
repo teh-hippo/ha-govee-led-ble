@@ -34,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield projector.APPEARANCE
     elif known:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
-    yield spec.scenes(unit.menu.scenes, via.own_scene(projector.scene, speeds=projector.speeds, confirm_start=True))
+    yield spec.scenes(unit.menu.scenes, projector.SCENES)
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),

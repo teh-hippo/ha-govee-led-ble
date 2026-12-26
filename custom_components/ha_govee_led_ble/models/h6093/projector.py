@@ -10,7 +10,9 @@ from ...protocol.transport import Upload, fragment_byte_indexed
 from ...protocol.writers import parts, standard_commands
 from ..actions import Action
 from ..appearance import Appearance, LightSource, SourceEdit
+from ..catalogue import SceneOperation
 from ..product import Setting
+from ..scenes import SceneRoute
 from ..status import Read
 from ..vocab import Register, SwitchSpec
 from .status import PROJECTION
@@ -191,4 +193,11 @@ APPEARANCE = Appearance(
     observe=observed,
     edit=edit,
     activate=activate,
+)
+
+SCENES = SceneRoute(
+    operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
+    native_upload=scene,
+    native_speeds=speeds,
+    confirm_start=True,
 )

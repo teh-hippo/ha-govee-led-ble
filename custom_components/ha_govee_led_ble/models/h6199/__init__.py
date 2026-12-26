@@ -7,8 +7,8 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
 from .colour import original_colour
-from .gradient import GRADIENT
 from .music import ORIGINAL, early_selector, modern_reply, original_reply
+from .settings import GRADIENT, STRIP_DIRECTION
 from .video import video, white_balance
 
 identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
@@ -45,9 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         brightness=None if original else via.relative_level,
     )
-    yield spec.settings(
-        via.camera_position("top", "bottom"), GRADIENT, via.strip_direction("clockwise", "anticlockwise")
-    )
+    yield spec.settings(via.camera_position("top", "bottom"), GRADIENT, STRIP_DIRECTION)
     if expanded:
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     else:

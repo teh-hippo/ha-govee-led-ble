@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any, ClassVar, Protocol, cast
+from typing import Any, ClassVar, cast
 
 from ..protocol.converters import PERCENT_MAX
 from ..protocol.writers import standard_commands, video_settings
@@ -38,13 +38,6 @@ class VideoRequest:
     brightness: int | None = None
     capture: object | None = None  # one of the lamp's own capture choices
     zones: tuple[int | None, ...] | None = None  # levels its mode command carries
-
-
-class RepeatedSettings(Protocol):
-    """Everything a lamp's mode command repeats, in the lamp's own shape."""
-
-    @property
-    def sound_effects(self) -> bool: ...
 
 
 class FreshVideo(ABC):
