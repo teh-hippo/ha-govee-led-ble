@@ -81,7 +81,11 @@ SOUNDS = (
     Setting(
         "local_sound",
         writer=_play,
-        spec=SelectSpec(Register.LOCAL_SOUND, tuple((name, code) for code, name in enumerate(_TRACKS, _FIRST))),
+        spec=SelectSpec(
+            Register.LOCAL_SOUND,
+            tuple((name, code) for code, name in enumerate(_TRACKS, _FIRST)),
+            reported_in=Read.PARTS,
+        ),
         shows=_playing,
         asks=Read.PARTS,
         prepare=_choose,
@@ -89,13 +93,13 @@ SOUNDS = (
     Setting(
         "local_sound_enabled",
         writer=_enable,
-        spec=SwitchSpec(Register.LOCAL_SOUND_ENABLED),
+        spec=SwitchSpec(Register.LOCAL_SOUND_ENABLED, reported_in=Read.PARTS),
         shows=lambda enabled: _playing(_FIRST) if enabled else {},
         ack_each=True,
     ),
     Setting(
         "local_sound_playback",
-        spec=SwitchSpec(Register.LOCAL_SOUND_PLAYBACK),
+        spec=SwitchSpec(Register.LOCAL_SOUND_PLAYBACK, reported_in=Read.PARTS),
         asks=Read.PARTS,
         prepare=_pause_or_resume,
     ),

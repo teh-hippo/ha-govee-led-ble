@@ -208,42 +208,6 @@ class Register(StrEnum):
     LOCAL_SOUND_PLAYBACK = "local_sound_playback"
     LOCAL_VOLUME = "local_volume"
 
-    @property
-    def read(self) -> Read:
-        if self in PROJECTOR_REGISTERS:
-            return Read.PARTS
-        if self in DEVICE_SWITCHES:
-            return Read.TOUCH_KEY
-        return Read(self.value)
-
-
-PROJECTOR_REGISTERS = frozenset(
-    {
-        Register.PROJECTOR_PAIRING,
-        Register.PAIRING_PROMPT,
-        Register.QUIET_START,
-        Register.LOCAL_SOUND_ENABLED,
-        Register.DREAMVIEW_LASER,
-        Register.LOCAL_SOUND,
-        Register.LOCAL_SOUND_PLAYBACK,
-        Register.LOCAL_VOLUME,
-    }
-)
-
-
-DEVICE_SWITCHES = frozenset(
-    {
-        Register.TOUCH_KEY,
-        Register.BLUETOOTH_SPEAKER,
-        Register.SPEAKER_PAIRING,
-        Register.PAIRING_SOUND,
-        Register.PAIRING_EFFECT,
-        Register.ENERGY_SAVING,
-        Register.INDICATOR_LIGHT,
-        Register.TOUCH_WAKE,
-    }
-)
-
 
 class Control(StrEnum):
     """An approved configuration or diagnostic control; values are entity translation keys and unique-ID suffixes."""
@@ -284,10 +248,11 @@ class Control(StrEnum):
 class SwitchSpec:
     register: Register
     visible_default: bool = True
+    reported_in: Read | None = None  # None: the reply of the same name
 
     @property
     def read(self) -> Read:
-        return self.register.read
+        return self.reported_in or Read(self.register.value)
 
 
 @dataclass(frozen=True)
@@ -297,10 +262,11 @@ class SelectSpec:
     _: KW_ONLY
     visible_default: bool = True
     enabled_default: bool = True
+    reported_in: Read | None = None  # None: the reply of the same name
 
     @property
     def read(self) -> Read:
-        return self.register.read
+        return self.reported_in or Read(self.register.value)
 
 
 @dataclass(frozen=True)

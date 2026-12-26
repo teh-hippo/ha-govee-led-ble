@@ -44,7 +44,7 @@ SWITCHES = {
     name: Setting(
         name,
         writer=partial(_switch, numbers),
-        spec=SwitchSpec(Register(name), visible_default=name not in _HIDDEN),
+        spec=SwitchSpec(Register(name), visible_default=name not in _HIDDEN, reported_in=Read.TOUCH_KEY),
     )
     for name, numbers in {
         "bluetooth_speaker": (6, 2),
