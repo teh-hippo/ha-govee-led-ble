@@ -290,7 +290,7 @@ or the retained palette read.
 - `status.connect`: initial state, usually power, brightness, mode and segment pages.  Rules can change these reads,
   not the queries needed to select them.  We do not set the clock because we offer no timers.
 - `status.polled`: which values a held connection asks for again and on which schedule (§6).
-  `reread_on` names events that repeat the state and settings reads, currently power changing outside the integration.
+  Power changing outside the integration repeats the state and settings reads.
   Lamp reports and the confirmation requirements in `Resolved.evidence` also keep values current.
 
 **Worked out from the identity as it is now.** Anything that depends on a lamp's identity (its

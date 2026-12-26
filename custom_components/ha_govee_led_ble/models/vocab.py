@@ -20,7 +20,6 @@ from ..protocol.writers import (
     standard_commands,
     standard_queries,
 )
-from ..protocol.writers import light_count as _light_count
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.effect_bodies import (
     QuantitySelection,
@@ -155,7 +154,6 @@ from .status import (
     Pacing,
     PolledRead,
     Read,
-    Reread,
 )
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
@@ -249,6 +247,7 @@ class SwitchSpec:
     register: Register
     visible_default: bool = True
     reported_in: Read | None = None  # None: the reply of the same name
+    registered_as: str | None = None  # the entity's lasting ID, where it is not the control's name
 
     @property
     def read(self) -> Read:
@@ -389,12 +388,9 @@ class Writers:
 
     power: Callable[[bool], bytes] = standard_commands.power
     brightness: Callable[[int], bytes] = standard_commands.brightness
-    static_brightness: Callable[[int, int], bytes] = standard_commands.static_brightness
     music_selector: Callable[..., bytes] = standard_commands.music_selector
     part_enable: Callable[[int, bool], bytes] = parts.enable
     part_mask: Callable[[int], bytes] | None = None
-    light_count: Callable[[int], list[bytes]] = _light_count.direct_calibration
-    light_count_cancel: Callable[[], bytes] = _light_count.direct_cancel
 
 
 @dataclass(frozen=True)
@@ -577,7 +573,6 @@ __all__ = [
     "RandomSelection",
     "Read",
     "Register",
-    "Reread",
     "Scenes",
     "SectionLayout",
     "SelectSpec",

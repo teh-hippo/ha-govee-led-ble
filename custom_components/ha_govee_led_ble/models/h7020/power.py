@@ -23,5 +23,5 @@ POWER_MEMORY = Setting(
     "power_on_behaviour",
     writer=_remember,
     query=standard_queries.power_on_behaviour,
-    spec=SwitchSpec(Register.POWER_ON_BEHAVIOUR),
+    spec=SwitchSpec(Register.POWER_ON_BEHAVIOUR, registered_as="power_off_memory"),
 )

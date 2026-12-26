@@ -84,9 +84,10 @@ class Device:
         """Capture the complete static appearance for Effect Off."""
         m, state = self.identity.current, self.state
         appearance = state.baseline
+        whites = {"colour", *(part.white_setting for part in m.parts)}
         if appearance is not None and any(
             isinstance(key, tuple)
-            and key[0] in ("colour", "white_kelvin")
+            and key[0] in whites
             and isinstance(value, int)
             and m.commands.kelvin(value)[0] != value
             for key, value in appearance.items()

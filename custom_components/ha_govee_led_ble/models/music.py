@@ -84,7 +84,6 @@ class MusicMode:
     slug: str
     code: int
     preset: MusicPreset | None = None
-    default_sensitivity: int | None = None  # None: the lamp's highest
     colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
     default_colour_mode: Literal["auto", "specified"] | None = "auto"
     default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for

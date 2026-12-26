@@ -23,7 +23,7 @@ from .vocab import (
 )
 
 VIDEO_ZONES = ("left", "top", "right", "bottom")
-_PERCENT = (1, PERCENT_MAX)
+PICTURE_RANGE = (1, PERCENT_MAX)
 
 
 @dataclass(frozen=True)
@@ -139,9 +139,6 @@ class VideoContract:
     fresh: FreshVideo | None = None
     captures: Captures | None = None
     authoring: VideoSettings = field(default_factory=VideoSettings)  # what Studio starts from
-    saturation: tuple[int, int] = _PERCENT
-    softness: tuple[int, int] = _PERCENT
-    brightness: tuple[int, int] = _PERCENT
     offers_brightness: bool = False  # the mode command carries an editable whole-strip level
     confirms: tuple[str, ...] = ()  # settings the mode reply must match
     carried: tuple[str, ...] = ()  # further reported fields the command repeats
@@ -289,7 +286,7 @@ class PictureVideo(FreshVideo):
         capture, saturation, sound_effects, softness = values
         if type(capture) is not type(self.start) or type(sound_effects) is not bool:
             return None
-        low, high = _PERCENT
+        low, high = PICTURE_RANGE
         if any(type(value) is not int or not low <= value <= high for value in (saturation, softness)):
             return None
         return PictureSettings(capture, cast(int, saturation), sound_effects, cast(int, softness))

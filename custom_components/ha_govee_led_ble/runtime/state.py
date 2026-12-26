@@ -17,7 +17,7 @@ from .status import (
     is_static_mode,
 )
 
-_APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level", "white_kelvin", "white_level", "ripple_speed"})
+_APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level"})
 _USE_OBSERVED = object()
 
 
@@ -452,18 +452,23 @@ class DeviceState:
                         item.rendered = None
                 self._baseline[key] = value
 
+    def _shows_appearance(self, key: FieldKey) -> bool:
+        return isinstance(key, tuple) and (
+            key[0] in _APPEARANCE_FIELDS or key in self._model().status.part_status.put_back
+        )
+
     def invalidate_appearance(self) -> None:
         self._section_kelvin = None
         for key in list(self._baseline):
-            if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
+            if self._shows_appearance(key):
                 del self._baseline[key]
         for key, item in self.fields.items():
-            if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
+            if self._shows_appearance(key):
                 if item.confirmed:
                     item.requested = None
                 item.observed, item.rendered, item.stale = None, _USE_OBSERVED, True
         for key in list(self.remembered):
-            if isinstance(key, tuple) and key[0] in _APPEARANCE_FIELDS:
+            if self._shows_appearance(key):
                 del self.remembered[key]
 
     @property

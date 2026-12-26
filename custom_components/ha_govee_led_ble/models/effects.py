@@ -54,7 +54,6 @@ class EffectRoute:
 
     transfer: Transfer
     start: Start
-    speed_max: int = field(default=100, kw_only=True)
     default_code: int | None = field(default=None, kw_only=True)
     fixed_code: int | None = field(default=None, kw_only=True)
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
