@@ -6,9 +6,10 @@ from itertools import count
 
 from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
+from ..models.section_colour import WhiteReport
 from ..models.static_colour import WHITE_WITHOUT_TEMPERATURE
-from ..models.vocab import Capability, Read, SectionColour
-from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
+from ..models.vocab import Capability, Read
+from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
 from .status import (
     COLOUR_FALLBACK,
     SCENE_ASSIGNMENTS,
@@ -189,8 +190,10 @@ class DeviceState:
 
     def start_evidence(self, generations: Mapping[FieldKey, int]) -> None:
         """Observations before transmission cannot confirm or override this write."""
-        if self._model().status.section_colour in (SectionColour.TINT, SectionColour.RETAIN) and any(
-            isinstance(key, tuple) and key[0] == "colour" for key in generations
+        if (
+            (policy := self._model().status.section_colour)
+            and not policy.only_steady
+            and any(isinstance(key, tuple) and key[0] == "colour" for key in generations)
         ):
             self.invalidate_mode()
         for item in self._current(generations):
@@ -288,20 +291,21 @@ class DeviceState:
         policy = model.status.section_colour
         if self._mode_model is not model:
             self._section_kelvin = None
-        if policy is SectionColour.PAGE:
+        if policy is None:
             return {}
         mode = values.get("mode")
-        reported = mode[1] if isinstance(mode, tuple) and is_static_mode(mode) else None
+        steady = is_static_mode(mode)
+        reported = mode[1] if isinstance(mode, tuple) and steady else None
         combined = source == Read.BULK_STATUS
-        colours = [key for key in values if isinstance(key, tuple) and key[0] == "colour"]
+        colours = {key: value for key, value in values.items() if isinstance(key, tuple) and key[0] == "colour"}
         previous = self._section_kelvin
-        if reported is not None or (policy is SectionColour.REFILL and mode is not None and not is_static_mode(mode)):
+        if reported is not None or (policy.only_steady and mode is not None and not steady):
             self._section_kelvin = reported
         elif combined and (mode is not None or colours):
             self._section_kelvin = None
         kelvin = self._section_kelvin
         if kelvin is None or kelvin <= 0:
-            if not is_static_mode(mode):
+            if not steady:
                 return {}
             # A page hidden by Kelvin is not fresh RGB, even across a reconnect.
             return {
@@ -309,30 +313,15 @@ class DeviceState:
                 for key, item in self.fields.items()
                 if item.rendered is not _USE_OBSERVED and item.rendered is not None and key not in values
             }
-        if policy is SectionColour.REFILL:
-            if not is_static_mode(mode):
-                return {}
-            tint = temperature_tint(kelvin)
-            return {
-                (key, n): value
-                for n in range(1, model.segments + 1)
-                for key, value in (("colour", tint), ("level", 100))
-            }
+        keys: tuple[tuple[str, int], ...] = ()
         if source in (Read.SEGMENTS, "colour_segments"):
-            keys = colours
+            keys = tuple(colours)
         elif reported is not None:
-            keys = [("colour", n) for n in range(1, model.segments + 1)]
-        else:
-            return {}
-        if policy is SectionColour.RETAIN:
-            if combined and colours:
-                return {key: values[key] for key in colours}
-            if kelvin == previous:
-                return {key: self.field(key).appearance for key in keys}
-            return dict.fromkeys(keys, kelvin)
-        if combined:
-            return {}
-        return dict.fromkeys(keys, temperature_tint(kelvin))
+            keys = tuple(("colour", n) for n in range(1, model.segments + 1))
+        white = WhiteReport(
+            kelvin, previous, steady, combined, model.segments, keys, colours, lambda key: self.field(key).appearance
+        )
+        return dict(policy.show(white))
 
     def observe(
         self,

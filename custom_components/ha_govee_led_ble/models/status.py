@@ -3,11 +3,12 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.frame import schema_root
 from ..protocol.writers import standard_queries
+from .section_colour import SectionColour
 
 if TYPE_CHECKING:
     from .music_replies import MusicReading
@@ -32,7 +33,7 @@ class Read(StrEnum):
     BULK_STATUS = "bulk_status"
     LAMP_PRESETS = "lamp_presets"
     TOUCH_KEY = "touch_key"
-    PROJECTOR_APPEARANCE = "projector_appearance"
+    APPEARANCE = "appearance"
     PARTS = "parts"
     SCENE_GROUPS = "scene_groups"
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
@@ -67,7 +68,15 @@ class Read(StrEnum):
     DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
 
 
-type BulkReads = tuple[Read | Literal["source_parts", "source_mode", "section_chunk"], ...]
+type BulkReads = tuple[str, ...]  # `Read`s and the lamp's own record names
+
+
+@dataclass(frozen=True, slots=True)
+class SectionsToRead:
+    """Sections to read on a lamp whose light count reply can give their number."""
+
+    reported: Callable[[Any], int]
+    otherwise: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,7 +104,7 @@ class Connection:
     part_poll: Clock | None = None
     bulk_partial: bool = False
     fresh_only: frozenset[Read] = frozenset()  # settings an earlier reading says nothing about
-    unreported_sections: int = 0  # sections to read when the light count reply does not give their number
+    sections_to_read: SectionsToRead | None = None  # None: all that the lamp has
 
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
@@ -160,15 +169,6 @@ class Queries:
     power_on_behaviour: Callable[[], bytes] = standard_queries.power_on_behaviour
 
 
-class SectionColour(StrEnum):
-    """Source of section RGB while the mode reports a positive colour temperature."""
-
-    PAGE = "page"
-    REFILL = "refill"  # each white report seeds tint and full levels until the next pages
-    TINT = "tint"  # the tint takes precedence over standalone pages
-    RETAIN = "retain"  # standalone pages update levels but keep established colours
-
-
 type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
 
 
@@ -219,7 +219,7 @@ class StandardStatus:
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     scene_field: str = "scene_id"  # where the lamp's schema puts the scene that its mode reply names
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
-    section_colour: SectionColour = SectionColour.PAGE
+    section_colour: SectionColour | None = None  # None: the section pages are always right
     part_status: PartStatus = PartStatus()
     part_mask_reply: bool = False
     queries: Queries = Queries()

@@ -66,8 +66,7 @@ class Reply:
     identity: Mapping[str, str] = field(default_factory=dict)  # keyed by the identity read
     inline_music: InlineMusicObservation | None = None  # observation detail, never a confirmation field
     display_only: Mapping[FieldKey, object] = field(default_factory=dict)
-    output_counts: tuple[int, int] | None = None
-    read_sections: int = 0
+    read_sections: int | None = None
 
 
 def decode(
@@ -210,10 +209,8 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             reply = _installed_lights(geometry, data.count, (domain, 0))
-            if reply and model.product.connection.unreported_sections:
-                return replace(
-                    reply, output_counts=(data.first_count, data.second_count), read_sections=data.read_sections
-                )
+            if reply and (sections := model.product.connection.sections_to_read):
+                return replace(reply, read_sections=sections.reported(data))
             return reply
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
             if data.count not in layout.counts:
@@ -226,16 +223,12 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(data.group_size, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
-        case Read.STRIP_DIRECTION | Read.CAMERA_POSITION | Read.CURTAIN_DIRECTION if hasattr(data, "value"):
-            return Reply((domain, 0), {domain: data.value})
         case Read.GRADUAL | "gradual_early":
             return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
             return Reply((domain, 0), {domain: int(data.value == 1)})
         case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:
             return Reply((domain, 0), {domain: int(data.state)})
-        case Read.BRIGHTNESS_MODE if Read.BRIGHTNESS_MODE in model.reads:
-            return Reply((domain, 0), {domain: data.value})
         case Read.LAMP_PRESETS:
             return Reply((domain, int(data.group)), {domain: data})
         case "preset_count":
@@ -262,6 +255,8 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
                 edge_fields["edge_count"] = getattr(data, "num_edges", len(data.edges))
             return Reply((domain, 0), edge_fields)
+        case _ if domain in model.setting_reads and hasattr(data, "value"):
+            return Reply((domain, 0), {domain: data.value})
     return Reply((domain, 0))
 
 
@@ -271,12 +266,8 @@ def _version_text(reported: bytes) -> str:
 
 
 def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:
-    return _section_fields(data.segments, _first(model.status.page_size, data.group))
-
-
-def _section_fields(segments: list[Any], first: int) -> dict[FieldKey, object]:
     fields: dict[FieldKey, object] = {}
-    for n, record in enumerate(segments, first):
+    for n, record in enumerate(data.segments, _first(model.status.page_size, data.group)):
         fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
         if hasattr(record, "lower_colours"):
             colours = (_rgb(record.colour), *map(_rgb, record.lower_colours))
@@ -566,14 +557,10 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
     fields: dict[FieldKey, object] = {}
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
-    chunks = bytearray()
     corrected: dict[FieldKey, object] = {}
     music = None
     for record in _bulk_records(model, payload.records):
         name, body = getattr(record.domain, "name", None), record.body
-        if name == "section_chunk":
-            chunks.extend(body.payload)
-            continue
         if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             if installed := _installed_lights(geometry, body.count, (name, 0)):
@@ -603,12 +590,6 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
             raise ValueError("duplicate bulk record")
         seen.add(key)
     fields.update(corrected)
-    if chunks:
-        try:
-            packed = parse(schema_root(model.schema).PackedSections, bytes(chunks))
-        except EOFError:
-            pass  # An incomplete palette does not invalidate unrelated settings.
-        else:
-            if len(packed.segments) == model.segments:
-                fields.update(_section_fields(packed.segments, 1))
+    if model.own.gathered:
+        fields.update(model.own.gathered(model, payload.records))
     return Reply((Read.BULK_STATUS.value, 0), fields, identity=identity, inline_music=music)

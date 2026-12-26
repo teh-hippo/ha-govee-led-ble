@@ -1604,7 +1604,7 @@ def _check_segment_query_bounds(model: Product) -> None:
             // m.status.page_size
             for m in matching
         )
-        if model.connection.unreported_sections:
+        if model.connection.sections_to_read:
             # Two signed output counts can exceed the editor's layout.
             guard(model.schema, [query_fn(max_pages + 1)])
             size = matching[0].status.page_size
@@ -1781,8 +1781,8 @@ def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values
         assert reply == status.Reply(("power_on_behaviour", 0), {"power_on_behaviour": state_byte})
 
 
-def test_brightness_mode_round_trips_as_its_own_register() -> None:
-    model = _with_setting(Operations.brightness_mode)
+def test_h705f_brightness_mode_round_trips_as_its_own_register() -> None:
+    model = registry.MODELS["H705F"].resolve(protocol="1/1")
     assert Read.BRIGHTNESS_MODE in model.setting_reads
     query = frames(model, Query(Read.BRIGHTNESS_MODE))
     assert query == [frame(0xAA, 0x45)]

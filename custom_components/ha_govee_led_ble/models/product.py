@@ -21,6 +21,7 @@ from ..protocol.writers import (
     standard_queries,
     whole_music,
 )
+from . import section_colour
 from .actions import Action
 from .appearance import Appearance
 from .authoring import PHYSICAL_IC_PAINT
@@ -48,8 +49,9 @@ from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
+from .section_colour import SectionColour
 from .static_colour import StaticColour
-from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, SectionColour, StandardStatus
+from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, StandardStatus
 from .versions import ReportedVersion, Version, parse
 from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
@@ -120,6 +122,7 @@ class Setting(Operation):
     # `ValueError`, and answers None where the reply is not enough.
     asks: Read | None = None
     prepare: Callable[[int, Mapping[Any, object]], Prepared | None] | None = None
+    trusts_ack: bool = False  # confirmed by the lamp accepting it, though it can be read
     ack_each: bool = False  # each frame waits for the one before it to be acknowledged
 
 
@@ -357,7 +360,7 @@ class SectionReport(Observation):
     minimum_lights: int | None = None
     colour_only: bool = False
     combined: bool = False
-    colour: SectionColour = SectionColour.PAGE
+    colour: SectionColour | None = None
     white_per_head: bool = False
     replay_levels_through: int | None = None
 
@@ -372,9 +375,8 @@ class MusicReport(Observation):
 class Reports:
     physical: int | None
     configured: int | None
-    tint = SectionColour.TINT
-    refill = SectionColour.REFILL
-    retain = SectionColour.RETAIN
+    tint = section_colour.TINT
+    refill = section_colour.REFILL
     ack = Observation("ack")
     brightness = Observation("brightness")
     calibrated = Observation("calibrated")
@@ -399,7 +401,7 @@ class Reports:
         minimum_lights: int | None = None,
         colour_only: bool = False,
         combined: bool = False,
-        colour: SectionColour = SectionColour.PAGE,
+        colour: SectionColour | None = None,
         white_per_head: bool = False,
         replay_levels_through: int | None = None,
     ) -> SectionReport:
@@ -444,11 +446,9 @@ class Operations(SceneRoutes):
 
     blank_screen = staticmethod(timed_blank_screen)
 
-    brightness_mode = Operation("brightness_mode", writer=partial(standard_commands.flag, "brightness_mode"))
     camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))
     controller = Operation("controller")
     current_limit = Operation("current_limit", writer=partial(standard_commands.flag, "current_limit"))
-    curtain_direction = Operation("curtain_direction", writer=partial(standard_commands.flag, "curtain_direction"))
     early_gradual = Setting(
         "gradual", writer=partial(standard_commands.flag, "gradual_early"), query=standard_queries.gradual_early
     )
@@ -1052,6 +1052,10 @@ class Resolved:
         return frozenset(
             Register(route.name) for route in self.setting_operations if route.options.get("readable") is False
         )
+
+    def trusts_ack(self, register: Register) -> bool:
+        setting = self.setting(register)
+        return register in self.write_only_registers or (setting is not None and setting.trusts_ack)
 
     @property
     def appearance(self) -> Appearance | None:

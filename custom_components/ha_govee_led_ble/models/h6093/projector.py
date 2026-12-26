@@ -27,7 +27,7 @@ def observed(data: bytes) -> dict[str, object]:
     body = parse(Wire.ReportedAppearance, data, root=Wire())
     colours = [(rgb.red, rgb.green, rgb.blue) for rgb in body.colours if rgb.red or rgb.green or rgb.blue]
     return {
-        "projector_appearance": data,
+        "appearance": data,
         "stars": body.stars > 0,
         "star_brightness": brightness_percent(body.star_brightness),
         "aurora": body.aurora > 0,
@@ -159,7 +159,7 @@ def scene(param: bytes) -> Upload:
 INITIALISE = Action(
     "initialise_projector",
     initialise,
-    then=(Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PROJECTOR_APPEARANCE),
+    then=(Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.APPEARANCE),
     shows={
         "power": True,
         ("part", PROJECTION): True,
@@ -179,4 +179,12 @@ SWITCHES = {
         ("dreamview_laser", 7, True),
     )
 }
-APPEARANCE = Appearance((STARS, AURORA), appearance_query, observed, edit, activate)
+APPEARANCE = Appearance(
+    (STARS, AURORA),
+    editable={"power": True, ("part", PROJECTION): True, "mode": ("appearance", None)},
+    reads=(Read.POWER, Read.PARTS, Read.COLOUR_MODE),
+    query=appearance_query,
+    observe=observed,
+    edit=edit,
+    activate=activate,
+)

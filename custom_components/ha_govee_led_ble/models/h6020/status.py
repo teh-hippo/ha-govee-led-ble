@@ -1,16 +1,18 @@
 """The lamp's combined read, and the speaker and touch switches that it and the speaker report carry."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.frame import child, parse, schema_root, serialize_frame
 from ...protocol.writers import standard_commands
 from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..part_status import packed_switches
-from ..product import Operation
+from ..product import Setting
+from ..section_colour import SectionColour, WhiteReport
 from ..status import Read
+from ..vocab import Register, SwitchSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -37,8 +39,13 @@ def _switch(numbers: tuple[int, ...], value: int) -> list[bytes]:
     return frames
 
 
+_HIDDEN = ("speaker_pairing", "pairing_sound", "pairing_effect", "indicator_light", "touch_wake")
 SWITCHES = {
-    name: Operation(name, writer=partial(_switch, numbers))
+    name: Setting(
+        name,
+        writer=partial(_switch, numbers),
+        spec=SwitchSpec(Register(name), visible_default=name not in _HIDDEN),
+    )
     for name, numbers in {
         "bluetooth_speaker": (6, 2),
         "speaker_pairing": (2,),
@@ -67,7 +74,36 @@ def _speaker(m: Resolved, detail: Any) -> Mapping[Any, object]:
     return _switches(m, detail.body) if getattr(detail.kind, "name", None) == "speaker_status" else {}
 
 
+def _palette(m: Resolved, records: Sequence[Any]) -> Mapping[Any, object]:
+    """The combined reply cuts one section list into numbered pieces."""
+    pieces = [record.body.payload for record in records if getattr(record.domain, "name", None) == "section_chunk"]
+    try:
+        sections = parse(_WIRE.PackedSections, b"".join(pieces)).segments
+    except EOFError:
+        return {}
+    if len(sections) != m.segments:
+        return {}
+    fields: dict[tuple[str, int], object] = {}
+    for n, section in enumerate(sections, 1):
+        fields["level", n] = section.brightness
+        fields["colour", n] = (section.colour.red, section.colour.green, section.colour.blue)
+    return fields
+
+
+def _keep_palette(white: WhiteReport) -> Mapping[Any, object]:
+    """Section pages change levels only; the palette is the combined reply's until the temperature changes."""
+    if white.combined and white.reported:
+        return white.reported
+    if white.kelvin == white.previous:
+        return {key: white.shown(key) for key in white.keys}
+    return dict.fromkeys(white.keys, white.kelvin)
+
+
+KEPT_PALETTE = SectionColour(_keep_palette)
+
+
 OWN_PROTOCOL = OwnProtocol(
     queries=dict.fromkeys((Read.BULK_STATUS, Read.TOUCH_KEY), combined_query),
     replies={"touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)}, "detail": _speaker},
+    gathered=_palette,
 )

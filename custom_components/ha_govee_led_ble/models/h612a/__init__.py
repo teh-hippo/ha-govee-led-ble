@@ -7,9 +7,10 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import StaticColour, normal_layers, on_pages_unless_early, or_as_tint, send_sections
 from .music import music
+from .outputs import SECTIONS_TO_READ
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2", "2/1"))
-connection = Connection(retained_palette=True, unreported_sections=10)
+connection = Connection(retained_palette=True, sections_to_read=SECTIONS_TO_READ)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

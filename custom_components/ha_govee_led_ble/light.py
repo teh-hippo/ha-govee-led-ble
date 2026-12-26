@@ -101,10 +101,9 @@ class GoveeSourceLight(GoveeEntity, LightEntity):
     def available(self) -> bool:
         return (
             super().available
-            and self.coordinator.resolved.appearance is not None
-            and all(self._value(key) is True for key in intents.lit(self.coordinator.resolved))
-            and self._value("mode") == ("appearance", None)
-            and isinstance(self._value(Read.PROJECTOR_APPEARANCE.value), bytes)
+            and (appearance := self.coordinator.resolved.appearance) is not None
+            and all(self._value(key) == value for key, value in appearance.editable.items())
+            and isinstance(self._value(Read.APPEARANCE.value), bytes)
         )
 
     @property

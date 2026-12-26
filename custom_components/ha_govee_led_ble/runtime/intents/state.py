@@ -258,7 +258,7 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     if isinstance(intent, SetSceneGroupLayout):
         return Read.SCENE_GROUPS
     if isinstance(intent, SetRegister):
-        if intent.register is Register.BRIGHTNESS_MODE or intent.register in m.write_only_registers:
+        if m.trusts_ack(intent.register):
             return ACK
         if intent.register is Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
             return ACK

@@ -59,14 +59,14 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
     palette = blue if protocol == "1/1" else b"\x01\x01" + blue + b"\x01" + blue
     assert envelope[2:].startswith(bytes.fromhex("0c 01 32 00 32 00 32 01 00 64 04 00") + palette)
     if protocol == "1/1":
-        assert frames(model, Query(Read.PROJECTOR_APPEARANCE)) == [frame(0xAC, 3, 5, 12)]
+        assert frames(model, Query(Read.APPEARANCE)) == [frame(0xAC, 3, 5, 12)]
         bulk = BulkAssembly()
         assert decode(model, frame(0xAC, 0, 2, 0, 3, 3, 5, envelope[3:15]), bulk) is None
         observed = decode(model, frame(0xAC, 255, envelope[15:18]), bulk)
-        assert isinstance(observed, Reply) and observed.fields["projector_appearance"] == envelope[3:18]
+        assert isinstance(observed, Reply) and observed.fields["appearance"] == envelope[3:18]
     else:
         with pytest.raises(ValueError, match="cannot read"):
-            frames(model, Query(Read.PROJECTOR_APPEARANCE))
+            frames(model, Query(Read.APPEARANCE))
 
 
 @pytest.mark.parametrize("protocol", [None, "3/1"])
@@ -150,7 +150,7 @@ def test_projector_audio_reports_change_only_the_reported_fields() -> None:
 async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) -> None:
     entry = await setup_entry(LAMP_SKU)
     lamp.written.clear()
-    with pytest.raises(ValueError, match="require projector readback"):
+    with pytest.raises(ValueError, match="require a stored appearance"):
         await entry.runtime_data.submit(SourceEdit("stars", False))
     assert not lamp.written
 
@@ -184,7 +184,7 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
 
     monkeypatch.setattr(lamp, "handle", respond)
     entry = await setup_entry(LAMP_SKU)
-    assert Read.PROJECTOR_APPEARANCE in entry.runtime_data.resolved.reads
+    assert Read.APPEARANCE in entry.runtime_data.resolved.reads
     assert not any(packet[0] == 0xA3 for packet in lamp.written)
     lamp.written.clear()
     await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6093_stars"}, blocking=True)
@@ -199,13 +199,13 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
     current = b""
     lamp.written.clear()
-    with pytest.raises(UnansweredError, match="live projector appearance"):
+    with pytest.raises(UnansweredError, match="live appearance"):
         await entry.runtime_data.submit(SourceEdit("stars", True))
     assert not any(packet[0] in (0x33, 0xA3) for packet in lamp.written)
     state = entry.runtime_data.device.state
-    assert state.reported(Read.PROJECTOR_APPEARANCE.value) is not None
+    assert state.reported(Read.APPEARANCE.value) is not None
     await entry.runtime_data.submit(Scene("emerald aurora"))
-    assert state.reported(Read.PROJECTOR_APPEARANCE.value) is None
+    assert state.reported(Read.APPEARANCE.value) is None
 
 
 @pytest.mark.parametrize("track", [0, 255])
@@ -468,7 +468,7 @@ def test_projector_observes_source_flags_independently_of_levels_and_palette(pal
     assert observed["stars"] and observed["aurora"]
     assert observed["star_brightness"] == observed["aurora_brightness"] == 0
     assert observed["aurora_rgb"] == rgb
-    assert observed["projector_appearance"] == appearance
+    assert observed["appearance"] == appearance
     assert not projector.observed(b"\xff" + appearance[1:])["stars"]
     with pytest.raises(ValueError, match="invalid projector appearance"):
         projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit("stars", False))

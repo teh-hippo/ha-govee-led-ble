@@ -932,8 +932,6 @@ types:
     instances:
       count:
         value: first_count + second_count
-      read_sections:
-        value: first_sections + second_sections
   installed_light_count_reply:
     seq:
       - id: count
