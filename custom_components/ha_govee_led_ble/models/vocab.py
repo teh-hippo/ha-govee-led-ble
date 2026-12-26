@@ -307,6 +307,8 @@ class SelectSpec:
 class SensorSpec:
     read: Read
     options: tuple[str, ...]
+    state: Callable[[object], str | None] | None = None  # the option a value stands for, where it is not one itself
+    attributes: Callable[[object], Mapping[str, object] | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -320,14 +322,16 @@ class NumberSpec:
 
 
 @dataclass(frozen=True)
-class LowBlueLightSpec:
-    read: Read = Read.LOW_BLUE_LIGHT
-    minimum: int = 1
-    maximum: int = 100
-    default_level: int = 100
+class LevelSwitchSpec:
+    """A switch and its level, in one setting that takes `enabled` and `level`."""
+
+    read: Read
+    enabled_field: str
+    level_field: str
+    bounds: tuple[int, int]
 
 
-type ControlSpec = SwitchSpec | SelectSpec | SensorSpec | NumberSpec | LowBlueLightSpec
+type ControlSpec = SwitchSpec | SelectSpec | SensorSpec | NumberSpec | LevelSwitchSpec
 
 _POWER_ON_OFF = 2
 
@@ -367,8 +371,6 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
             ("absent", "healthy", "incompatible", "unknown"),
         ),
         Control.LIGHT_COUNT: NumberSpec(Read.PHYSICAL_IC_COUNT, enabled_default=False),
-        Control.LOW_BLUE_LIGHT: LowBlueLightSpec(),
-        Control.LOGO: SensorSpec(Read.LOGO, ("auto", "custom")),
         Control.CONFIGURED_STRINGS: SelectSpec(
             Register.CONFIGURED_STRINGS, tuple((str(count), count) for count in range(1, 10))
         ),

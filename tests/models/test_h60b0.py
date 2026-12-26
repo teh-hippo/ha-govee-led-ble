@@ -165,8 +165,6 @@ def test_independent_readback_and_restore() -> None:
     assert baseline is not None
     with pytest.raises(ValueError, match="missing white_level"):
         intents.restore(MODEL, {key: value for key, value in baseline.items() if key != ("white_level", 3)})
-    with pytest.raises(ValueError, match="either temperature or level"):
-        intents.WhiteSource(kelvin=3000, level=50)
     writes = [frame for intent in intents.restore(MODEL, baseline) for frame in intents.frames(MODEL, intent)]
     assert _frame("33 05 2c 01 02 32") in writes
     assert _frame("33 05 2c 02 02 0a ff 00") in writes
@@ -222,7 +220,7 @@ def test_bottom_observation_has_its_own_kelvin_bounds(kelvin: int) -> None:
 
 def test_bottom_confirmation_requires_detail_not_flags() -> None:
     state = DeviceState(lambda: MODEL, False)
-    intent = intents.WhiteSource(kelvin=5000)
+    intent = intents.SetOwn("white_kelvin", {"value": 5000})
     assert intents.frames(MODEL, intent) == [_frame("33 05 2c 03 01 1388")]
     assert intents.evidence(MODEL, intent) is Read.PARTS
     query = intents.frames(MODEL, intents.Query(Read.PARTS))
@@ -342,7 +340,7 @@ async def test_combined_connection_retries_missing_identity(setup_entry, lamp) -
 @pytest.mark.parametrize(
     ("omitted", "intent", "field"),
     [
-        (0x42, intents.WhiteSource(level=40), ("white_level", 3)),
+        (0x42, intents.SetOwn("white_level", {"value": 40}), ("white_level", 3)),
         (0xA5, intents.SegmentBrightness((9,), 60), ("level", 9)),
     ],
 )

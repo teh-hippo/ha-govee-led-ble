@@ -460,7 +460,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         await self._submit_segments(intents.SegmentBrightness(tuple(segments), brightness))
 
     async def async_set_logo(self, color: Rgb | None = None, brightness: int | None = None) -> None:
-        await self._submit(intents.SetLogo(color, brightness))
+        await self._submit(intents.SetOwn("logo", {"colour": color, "brightness": brightness}))
 
     async def async_get_lamp_presets(self) -> dict[str, Any]:
         return await self._lamp_presets(None)
@@ -677,14 +677,18 @@ class GoveePartLight(GoveeEntity, LightEntity):
             colour = intents.SegmentColour(((segments, tuple(kwargs[ATTR_RGB_COLOR])),))
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             kelvin = self._write_kelvin.from_display(kwargs[ATTR_COLOR_TEMP_KELVIN])
-            colour = intents.SegmentColourTemp(segments, kelvin) if segments else intents.WhiteSource(kelvin=kelvin)
+            colour = (
+                intents.SegmentColourTemp(segments, kelvin)
+                if segments
+                else intents.SetOwn("white_kelvin", {"value": kelvin})
+            )
         level: Intent | None = None
         if ATTR_BRIGHTNESS in kwargs:
             percent = max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS])))
             whole = Capability.BRIGHTNESS in part.capabilities
             level = intents.Brightness(percent) if whole else intents.SegmentBrightness(segments, percent)
             if not segments and not whole:
-                level = intents.WhiteSource(level=percent)
+                level = intents.SetOwn("white_level", {"value": percent})
         await self._submit_segments(power, enable, colour, level)
 
     async def async_turn_off(self, **kwargs: Any) -> None:

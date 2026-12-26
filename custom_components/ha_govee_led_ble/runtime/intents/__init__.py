@@ -11,6 +11,8 @@ from .controls import combined_query as combined_query
 from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
 from .controls import lit as lit
+from .controls import own_setting as own_setting
+from .controls import recall as recall
 from .effects import _authored, _native, _scene, _uploaded
 from .effects import preset_scene as preset_scene
 from .music import _music_frames
@@ -45,7 +47,6 @@ from .requests import PartPower as PartPower
 from .requests import Power as Power
 from .requests import PutBack as PutBack
 from .requests import Query as Query
-from .requests import RippleSpeed as RippleSpeed
 from .requests import RunAction as RunAction
 from .requests import Saved as Saved
 from .requests import Scene as Scene
@@ -54,8 +55,7 @@ from .requests import SegmentBrightness as SegmentBrightness
 from .requests import SegmentColour as SegmentColour
 from .requests import SegmentColourTemp as SegmentColourTemp
 from .requests import SetLightCount as SetLightCount
-from .requests import SetLogo as SetLogo
-from .requests import SetLowBlueLight as SetLowBlueLight
+from .requests import SetOwn as SetOwn
 from .requests import SetRegister as SetRegister
 from .requests import SetSceneGroupLayout as SetSceneGroupLayout
 from .requests import Snapshot as Snapshot
@@ -64,7 +64,6 @@ from .requests import VideoIntent as VideoIntent
 from .requests import VideoRegister as VideoRegister
 from .requests import VideoSettingIntent as VideoSettingIntent
 from .requests import WhiteBalance as WhiteBalance
-from .requests import WhiteSource as WhiteSource
 from .requests import WholeRelativeBrightness as WholeRelativeBrightness
 from .scene_groups import group_codes as group_codes
 from .scene_groups import scene_group_frames, scene_group_layout_frames

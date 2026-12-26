@@ -34,4 +34,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.refill), read.logo_mode("auto", "custom"))
+    yield spec.reports(read.mode, read.sections(4, colour=read.refill))

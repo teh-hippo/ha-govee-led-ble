@@ -11,7 +11,7 @@ import pytest
 import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
-from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Part, Resolved, SectionReport
+from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Part, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -140,7 +140,6 @@ def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str
     [
         ((Observation("power"),) * 2, ValueError, "Duplicate report"),
         ((Observation("sections"),), TypeError, "Expected a section report"),
-        ((SectionReport(size=4, white_per_head=True),), ValueError, "Head white needs one indexed white control"),
     ],
 )
 def test_inconsistent_section_reports_are_rejected(

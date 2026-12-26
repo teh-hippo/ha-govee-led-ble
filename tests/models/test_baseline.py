@@ -66,7 +66,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
-    SetLowBlueLight,
+    SetOwn,
     SetRegister,
     VideoIntent,
     VideoRegister,
@@ -527,7 +527,7 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
         case "power_on_behaviour" | "low_blue_light", "query":
             return Query(Read(family))
         case "low_blue_light", "set":
-            return SetLowBlueLight(args["enabled"], args["level"])
+            return SetOwn(family, {name: args[name] for name in ("enabled", "level") if args[name] is not None})
         case "installation", "refresh_ic":
             return RunAction("refresh_installation")
         case "installation", "configured_strings":
