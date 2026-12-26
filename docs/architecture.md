@@ -47,10 +47,8 @@ Tests preserve independently established expectations; they do not establish dev
    The model chooses which presets it offers, their order, editor limits and activation route.
    Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
    Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
-   without sharing a command number. Where formats differ, let each model select a named writer and reply layout.
-   Keep SKU branches out of shared code.
-   Extend the vocabulary for a demonstrated difference, not a hypothetical one. Represent a distinct operation
-   explicitly rather than approximating it with an unrelated capability.
+   without sharing a command number. Where formats differ, each model supplies its own writer and reply reader.
+   Represent a distinct operation explicitly rather than approximating it with an unrelated capability.
 4. Show a requested value as unconfirmed until the lamp provides the evidence the model requires (§4).
    A timer never confirms a write.
 5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
@@ -68,11 +66,23 @@ Changing one model must not change another, even where two are identical today.
 | Bluetooth, framing, checksum, encryption and splitting uploads | Every message it sends or reads, and what each field means |
 | Connection, scheduling, confirmation and state | Which modes it has and how it treats an unknown one |
 | Values with no meaning of their own, such as RGB, and plain arithmetic | Limits, defaults, presets and version rules |
-| Home Assistant entities and Studio | Code for an ability no other lamp has |
+| Home Assistant entities and Studio | Menus, and code for an ability no other lamp has |
 
-**Sharing.** Share only what is common across the models by its nature.  Two lamps being alike is not enough, and
-there are no families: a look-alike can still read one byte differently.  When in doubt, repeat it in the model.
-Verify each distinct behaviour once and check which models select it.
+**Shared code does the same job for every lamp that uses it, and never has to ask what kind of lamp it is.
+Anything that can differ comes from the lamp.**
+
+- **The lamp decides and shared code does the work.**  A lamp supplies a value, a list or a small function.
+- **Do not ask in disguise.**  Branching on a kind, family or option name is still asking.  Take the reader itself, not
+  a word that stands for one.
+- **State what differs.**  Where the reference shows lamps differ, there is no default: each lamp says which it is.
+- **Repeat choices, not machinery.**  Two lamps may hold identical menus, limits and starting values.  Bluetooth,
+  retries, confirmation and arithmetic stay in one place.
+- **Shared tools are optional.**  A lamp picks one or supplies its own, and shared code cannot tell which.
+- **Prove shared behaviour for every lamp that uses it.**  Two lamps being alike is not enough and there are no
+  families: a look-alike can still read one byte differently.  The number of lamps using something proves nothing.
+
+When a lamp turns out to differ, first ask whether the lamp can supply the difference.  Change shared code only when its
+own job is wrong or incomplete for the lamps that use it.
 
 **Extension files.** Most models need only `__init__.py` and the `.ksy`.  A special ability gets a file named after it,
 such as `video.py`.  It imports only `models`, `protocol` and its own files, never another model, Home Assistant or
@@ -178,7 +188,7 @@ models/
 - **Capabilities are explicit facts** in the mapping.
 - **One status shape.** `runtime/status.py` decodes replies into `Reply` and `Ack` values, the same for every model.
 - **Converters** are shared (`brightness_percent`, `BrightnessRegister(20, 254)`, `KelvinRange(low, high)`).
-  A model picks one and supplies its parameters where needed. A new converter goes into the shared set, not into a model.
+  A model picks one and supplies its parameters, or uses its own.
 
 ### 3.1 Identity and rules
 
@@ -305,7 +315,7 @@ The first protocol ID a lamp reports is recorded; the entry reloads only if the 
 For example, H618A reads three sections per page except on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11,
 where the lamp reported four per page.
 The page width does not select scene formats.  A section writer can be present without a page reader.
-Derive consequences in the shared binder rather than repeating a predicate for every consumer.
+The shared binder combines what the lamp declared.  It does not infer behaviour from the name of an operation.
 
 `Product.variants` samples protocol IDs and version boundaries, including checks discovered inside earlier branches.
 It merges equal declarations, not equivalent controller histories.  Compare the

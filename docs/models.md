@@ -23,6 +23,7 @@ is a new encoding; offering a distinct authoring operation the drawing model can
 | New preset or protocol variant using existing concepts | Proceed |
 | Refactoring, including fields that only represent an existing decision differently | Proceed |
 | Moving a model's lists, defaults or presets into shared code | Ask first |
+| Adding an option, kind or branch to shared code because one lamp differs | [Let the lamp supply it](#what-only-one-lamp-does) instead |
 | Fixing a confirmed defect within the existing contract | Proceed |
 | A new decision about what to allow, confirm or restore | Ask first |
 | New control, register, intent or effect kind | Ask first |
@@ -96,9 +97,14 @@ in an empty directory from the saved responses and compares bytes.  A failed dow
 There is no Studio file: its screens follow from the mapping ([architecture §5.1](architecture.md#51-what-studio-knows-about-a-lamp)).
 
 A change outside the listed model files and entries is a **shared change**. This describes where it belongs,
-not whether it needs approval. The [layer guide](architecture.md#2-layers) identifies the layer. Make shared code
-generic and name it for what it does, never for a model. No SKU appears in `protocol/`, `runtime/`, `effects/`,
-`studio/`, the HA layer or the panel.  Keep each shared change, its callers and focused tests in one coherent commit.
+not whether it needs approval. The [layer guide](architecture.md#2-layers) identifies the layer. Follow the
+[sharing rules](architecture.md#what-is-common-and-what-belongs-to-a-model) and name shared code for what it does.
+No SKU appears in `protocol/`, `runtime/`, `effects/`, `studio/`, the HA layer or the panel.
+
+Before a shared change, say why the lamp cannot supply the difference, list the lamps that use the code and
+show the evidence for each.  Then run every test.
+Keep the change, its callers and focused tests in one coherent commit.
+A change inside one lamp's folder needs that lamp checked against the reference and its tests while you work.
 
 **Start with a declaration.** [H617A](../custom_components/ha_govee_led_ble/models/h617a) illustrates the normal
 shape: a model schema, a typed declaration selecting building blocks, and its scene catalogue. Copying a similar
@@ -120,10 +126,12 @@ Pair each editor with its apply operation.  Declaration order is not command ord
 ## What only one lamp does
 
 Keep it in the lamp's folder and declare it.  Shared code runs it without knowing which lamp it came from.
+What a lamp supplies must compare equal to itself: use module functions and frozen values, not lambdas or bound methods.
 
 | The lamp has its own | Declare |
 |---|---|
-| Colour, music, setting or speaker command | `via.<operation>.using(writer)` |
+| Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
+| Music, setting or speaker command | `via.<operation>.using(writer)` |
 | Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |
 | Way of reporting or confirming its part switches | `PartStatus(...)` |
 | Scene upload | A `SceneRoute` with `native_upload` |
@@ -155,8 +163,8 @@ Sharing the upload subtype does not make these bodies interchangeable; the model
 
 Use ordinary conditions on [identity](architecture.md#31-identity-and-rules) to select typed operations.
 Keep independent decisions separate: a controller may allow section writes without reading section pages.
-Reuse an existing operation when its parameters, target and confirmation match.  Otherwise identify the
-smallest new behaviour, not a new model family switch.  Wire layout belongs in the schema.
+Reuse an existing operation when its parameters, target and confirmation match.  Otherwise the lamp
+[supplies its own](#what-only-one-lamp-does).  Wire layout belongs in the schema.
 Compare the [operation inventories](evidence.md#compare-operation-inventories) before calling the model complete.
 
 ## Done
