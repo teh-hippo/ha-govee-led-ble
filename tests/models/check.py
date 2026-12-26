@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from inspect import isfunction
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,7 @@ from custom_components.ha_govee_led_ble.effects.content import (
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.product import Product, Resolved
+from custom_components.ha_govee_led_ble.models.product import Lights, Product, Resolved
 from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -25,6 +26,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     CONTROL_SPECS,
     IDENTITY_READS,
     INSTALLATION_DIAGRAMS,
+    RED,
     VERSION_READS,
     Capability,
     ConnectRead,
@@ -64,6 +66,7 @@ _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_BRIGHTNESS,
     Capability.SEGMENT_COLOUR_TEMP,
 }
+_MUSIC_LIGHTS = (1, 15, 29, 30, 31, 200)  # either side of where strips change their sums, and both ends
 _INTEGRATION = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble"
 _STRINGS = _INTEGRATION / "strings.json"
 _TRANSLATIONS = _INTEGRATION / "translations/en.json"
@@ -100,6 +103,7 @@ def check(model: Product) -> list[str]:
             if route is not None and route.transfer is not family.transfer:
                 errors.append(f"native family {family_id} travels in {family.transfer}, its authored route in another")
         errors += _recipes(outcome)
+        errors += _listed_music(outcome)
         errors += _settings(outcome)
     errors += _control_translations()
     errors += _identity(model)
@@ -134,10 +138,49 @@ def _recipes(model: Resolved) -> list[str]:
                     expected = replace(
                         expected, colour_modes=override.colour_modes, default_colour_mode=override.default_colour_mode
                     )
-                if replace(mode, code=expected.code) != expected:
+                if replace(mode, code=expected.code, sensitivity_alone=False) != expected:
                     errors.append(f"music mode {mode.slug} differs from its recipe and declared overrides")
     if model.layered_recipe is not None and not has_lights:
         errors.append("layered recipe needs a positive light count")
+    return errors
+
+
+def _listed_music(model: Resolved) -> list[str]:
+    """Every effect a lamp lists must work for any light count, at each end of what it lets someone change."""
+    spec = model.music_spec
+    if spec is None or not isfunction(spec.programmes):
+        return []
+    errors: list[str] = []
+    for lights in sorted({model.lights or 1, *_MUSIC_LIGHTS}):
+        at_count = replace(
+            model,
+            declarations=tuple(
+                replace(item, count=lights) if isinstance(item, Lights) else item for item in model.declarations
+            ),
+        )
+        modes = spec.programmes(lights)
+        for name, values in (("slugs", [mode.slug for mode in modes]), ("codes", [mode.code for mode in modes])):
+            if len(set(values)) != len(values):
+                errors.append(f"music {name} repeat at {lights} lights")
+        for mode in modes:
+            styles = (None, True, False) if mode.supports_calm else (None,)
+            edits = [intents.MusicIntent(mode.slug, calm=calm) for calm in styles]
+            for name, setting in mode.parameters.items():
+                choices = {
+                    "number": (setting.default, setting.minimum, setting.maximum),
+                    "switch": (False, True),
+                    "select": (setting.default, *setting.options),
+                    "colour": (setting.default, RED),
+                }[setting.kind]
+                edits += [intents.MusicIntent(mode.slug, parameters=((name, value),)) for value in choices]
+                written = setting.settings(name, setting.default).keys()
+                if mode.preset is None or not written <= mode.preset.settings.keys():
+                    errors.append(f"music {mode.slug} {name} writes a setting its upload does not have")
+            for edit in edits:
+                try:
+                    intents.frames(at_count, edit)
+                except (KeyError, OverflowError, ValueError) as error:
+                    errors.append(f"music {mode.slug} at {lights} lights: {error}")
     return errors
 
 
@@ -699,6 +742,7 @@ def _identity(model: Product) -> list[str]:
         or raw.geometry.fit_layered
         or raw.layered_recipe is not None
         or (raw.music is not None and (raw.music.recipe is not None or raw.music.scaled is not None))
+        or (raw.music_spec is not None and isfunction(raw.music_spec.programmes))
         or (raw.paint is not None and raw.paint.addressing == "lights")
         for raw in variants
     ):

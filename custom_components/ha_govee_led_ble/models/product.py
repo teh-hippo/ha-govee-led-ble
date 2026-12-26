@@ -55,6 +55,7 @@ from .vocab import (
     EnclosureLight,
     Evidence,
     LayeredPreset,
+    MusicMode,
     NativeFamily,
     NativePreset,
     NumberSpec,
@@ -275,7 +276,7 @@ class Design:
 
 @dataclass(frozen=True, slots=True)
 class Music:
-    programmes: Menu | MusicOptions
+    programmes: Menu | MusicOptions | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
     start: Operation
     sensitivity: tuple[int, int] | None = None
 
