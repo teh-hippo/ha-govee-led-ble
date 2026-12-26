@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields
-from typing import Any, Literal
+from typing import Any
 
 from ...models.appearance import SourceEdit
 from ...models.editing import OwnBody
@@ -326,8 +326,6 @@ class PaletteDiy:
     palette: tuple[Rgb, ...]
     combined: bool
     code: int
-    layout: Literal["standard", "strike"] = "standard"
-    tail: tuple[int, ...] = ()
     own_body: bytes | None = None  # built by the lamp's own palette
 
 

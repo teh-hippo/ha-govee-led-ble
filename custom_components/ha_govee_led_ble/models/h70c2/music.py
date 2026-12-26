@@ -1,13 +1,15 @@
 """The curtain strip's music effects, for its light count."""
 
+from ..music import MusicCode
 from ..vocab import (
     BLOOM,
     ENERGETIC_WITH_PALETTE,
-    GRAFFITI,
+    MUSIC_PALETTE,
     SHINY,
-    SPRAWL,
     STANDARD_MUSIC_MODES,
     MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
     fountain,
     hopping,
     scaled_day_and_night,
@@ -15,6 +17,15 @@ from ..vocab import (
     sensitivity_alone,
     separation,
 )
+
+_SPRAWL = MusicMode(
+    "sprawl",
+    MusicCode.sprawl,
+    MusicPreset(MUSIC_PALETTE, {"start_point": "out"}),
+    parameters={"start_point": MusicParameterSpec("select", "out", options=("up", "out", "down"))},
+    palette_range=(2, 8),
+)
+_GRAFFITI = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8))
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
@@ -35,4 +46,4 @@ def music(lights: int) -> tuple[MusicMode, ...]:
 
 
 def extended_music(lights: int) -> tuple[MusicMode, ...]:
-    return *music(lights), *sensitivity_alone(SPRAWL, GRAFFITI)
+    return *music(lights), *sensitivity_alone(_SPRAWL, _GRAFFITI)

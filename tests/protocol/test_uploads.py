@@ -20,7 +20,6 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     graffiti_scene,
     music_body,
     palette_diy,
-    palette_diy_body,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import (
     Cmd,
@@ -281,35 +280,6 @@ def test_new_music_modes_use_their_observed_tails(code: int, settings: dict[str,
     frames = music_body(code, [(255, 0, 0)], settings)
     assert guard(SCHEMA, frames) == frames
     assert frames[0][4 : 10 + len(tail)] == bytes([0x41, code, 0x01, 0xFF, 0x00, 0x00]) + tail
-
-
-def test_strike_palette_diy_uses_its_body_without_a_variant_byte() -> None:
-    body = palette_diy_body(
-        [(0x8C, 0)],
-        50,
-        [(255, 0, 0)],
-        combined=False,
-        layout="strike",
-        tail=(20, 80),
-    )
-    assert body == bytes.fromhex("8c3203ff00001450")
-    frames = palette_diy(
-        [(0x8C, 0)],
-        50,
-        [(255, 0, 0)],
-        combined=False,
-        layout="strike",
-        tail=(20, 80),
-    )
-    assert guard(SCHEMA, frames) == frames
-
-    invalid = [_with(frames[0], 11, 0)]
-    with pytest.raises(RefusedFrameError):
-        guard(SCHEMA, invalid)
-
-    missing_tail = fragment_byte_indexed(0x04, bytes.fromhex("8c3203ff0000"))
-    with pytest.raises(RefusedFrameError):
-        guard(SCHEMA, missing_tail)
 
 
 def test_sprawl_rejects_an_undefined_start_point_on_the_wire() -> None:

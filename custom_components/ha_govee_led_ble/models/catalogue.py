@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 MODELS_DIR = Path(__file__).parent
 _BYTE_MAX = 0xFF
+_NATIVE_SPEEDS = ("layer_speeds", "projector_speeds")
 
 
 class SceneType(IntEnum):
@@ -54,8 +55,7 @@ class Scene:
     template: tuple[int, int] | None = None
     speed_default: int | None = None
     speed_pages: tuple[SpeedPage, ...] = ()
-    native_speeds: tuple[tuple[int, ...], ...] = ()
-    projector_speeds: tuple[tuple[tuple[int, ...], ...], ...] = ()
+    native_speeds: tuple[Any, ...] = ()  # each speed option as the catalogue writes it, for the lamp to apply
     speed_range: tuple[int, int] | None = None
 
     def accepts_speed(self, value: object) -> bool:
@@ -69,7 +69,7 @@ class Scene:
             v for p in self.speed_pages for v in (p.move_in, p.move_all, p.colour_speed, p.ripple_move, p.ripple_colour)
         ]
         lists += [values for p in self.speed_pages for _block, values in p.brightness]
-        return max(map(len, [*lists, self.native_speeds, self.projector_speeds]))
+        return max(map(len, [*lists, self.native_speeds]))
 
     @property
     def operation(self) -> SceneOperation:
@@ -82,7 +82,7 @@ class Scene:
 
 
 def speed_pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
-    if set(speed) in ({"default_index", "layer_speeds"}, {"default_index", "projector_speeds"}):
+    if any(set(speed) == {"default_index", options} for options in _NATIVE_SPEEDS):
         return ()
     if set(speed) != {"default_index", "pages"}:
         raise ValueError(f"unsupported scene speed shape {sorted(speed)}")
@@ -133,12 +133,11 @@ def scenes(catalogue: str) -> dict[str, Scene]:
         speed = effect.get("speed")
         ranged = speed is not None and set(speed) == {"minimum", "maximum", "default"}
         if ranged and (
-            effect.get("diy_effect_codes") != [693]
-            or effect["scene_type"] != SceneType.NATIVE
+            effect["scene_type"] != SceneType.NATIVE
             or not all(type(n) is int for n in speed.values())
             or not 0 <= speed["minimum"] <= speed["default"] <= speed["maximum"] <= _BYTE_MAX
         ):
-            raise ValueError("invalid matrix speed metadata")
+            raise ValueError("invalid scene speed range")
         out[key] = Scene(
             label=name,
             code=effect["code"],
@@ -150,11 +149,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             speed_default=None if speed is None else speed["default" if ranged else "default_index"],
             speed_pages=() if speed is None or ranged else speed_pages(speed),
             speed_range=(speed["minimum"], speed["maximum"]) if ranged else None,
-            native_speeds=() if speed is None else tuple(tuple(row) for row in speed.get("layer_speeds", ())),
-            projector_speeds=tuple(
-                tuple((*layer["aurora"], *layer["stars"]) for layer in option)
-                for option in (speed or {}).get("projector_speeds", ())
-            ),
+            native_speeds=tuple(option for name in _NATIVE_SPEEDS for option in (speed or {}).get(name, ())),
         )
     return out
 

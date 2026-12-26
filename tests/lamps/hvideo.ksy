@@ -145,7 +145,6 @@ types:
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
-            - standard_commands::multi_sub::early_static_colour
             - standard_commands::multi_sub::early_music
       - id: sub_body
         size: 16
@@ -157,7 +156,6 @@ types:
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
             'standard_commands::multi_sub::static': standard_commands::static_cmd
-            'standard_commands::multi_sub::early_static_colour': early_commands::static_colour
             'standard_commands::multi_sub::early_music': early_commands::music_selector
   status_query:
     seq:

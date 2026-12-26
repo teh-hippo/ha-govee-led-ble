@@ -9,7 +9,7 @@ from ..protocol.writers import effect_bodies
 from .music import MUSIC_PALETTE, Rgb
 
 _FAMILY_CODE_MAX = 0xFF
-_PALETTE_WIRE_MAX = {"standard": 255 // 3, "strike": 24 // 3, "own": 8}
+_COLOURS_MAX = 255 // 3  # the body counts its palette in bytes
 
 
 @dataclass(frozen=True)
@@ -60,25 +60,18 @@ class PaletteFamily:
     label: str
     substyles: tuple[PaletteSubstyle, ...] = ()
     palette_max: int = 8
-    supports_multi: bool | None = True
-    layout: Literal["standard", "strike", "own"] = "standard"
-    tail: tuple[int, ...] = ()
+    supports_multi: bool = True
     palette_min: int = 1
     secondary_bounds: tuple[int, int] | None = None
     fixed_speed: int | None = None
     secondary_default: Rgb | None = None
     speed_min: int | None = None
-    _multi_gated: bool = field(init=False, repr=False)
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "_multi_gated", self.supports_multi is None)
 
 
 @dataclass(frozen=True, kw_only=True)
 class OwnPaletteFamily(PaletteFamily, ABC):
     """A palette effect whose settings and body are the lamp's own."""
 
-    layout: Literal["standard", "strike", "own"] = "own"
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
 
     @abstractmethod
@@ -88,12 +81,6 @@ class OwnPaletteFamily(PaletteFamily, ABC):
     @abstractmethod
     def studio(self) -> dict[str, Any]:
         """The controls and defaults Studio shows."""
-
-
-class _GatedPaletteFamily(PaletteFamily):
-    # dataclasses.replace preserves this type and its original gated policy.
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "_multi_gated", True)
 
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
@@ -158,7 +145,6 @@ class PaletteSpec:
     basic_speed_min: int = 1
     combined_speed_min: int = 0
     default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
-    multi_families: frozenset[int] | None = None
     combined_families: tuple[PaletteFamily, ...] = ()  # offered when effects are combined; none: the same ones
     combined_max: int = 4
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
@@ -168,7 +154,12 @@ class PaletteSpec:
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:
             return family.speed_min
-        return 0 if family.layout == "own" else self.basic_speed_min
+        return 0 if isinstance(family, OwnPaletteFamily) else self.basic_speed_min
+
+    def own_body(self, pairs: tuple[tuple[int, int], ...]) -> bool:
+        """Whether the lamp builds the body itself."""
+        own = {family.code for family in self.families if isinstance(family, OwnPaletteFamily)}
+        return self.encode is not None or any(code in own for code, _variant in pairs)
 
     def colour_bounds(self, pairs: tuple[tuple[int, int], ...]) -> tuple[int, int]:
         by_code = {family.code: family for family in self.families}
@@ -291,43 +282,12 @@ def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
         or not family.label
         or type(family.palette_min) is not int
         or type(family.palette_max) is not int
-        or not 1 <= family.palette_min <= family.palette_max <= _PALETTE_WIRE_MAX.get(family.layout, 0)
+        or not 1 <= family.palette_min <= family.palette_max <= _COLOURS_MAX
         or any(not 1 <= style.palette_min <= family.palette_max for style in family.substyles)
-        or (family.supports_multi is not None and not isinstance(family.supports_multi, bool))
+        or not isinstance(family.supports_multi, bool)
         for family in families
     ):
         raise ValueError("palette families need valid records and byte codes")
-    by_code = {family.code: family for family in families}
-    if len(by_code) != len(families):
+    if len({family.code for family in families}) != len(families):
         raise ValueError("palette family codes must be unique")
-    admitted = palette.multi_families
-    if admitted is None:
-        if any(family._multi_gated for family in families):
-            raise ValueError("gated palette families need multi_families")
-        return palette
-    if not isinstance(admitted, frozenset) or any(
-        not isinstance(code, int) or isinstance(code, bool) or not 0 <= code <= _FAMILY_CODE_MAX for code in admitted
-    ):
-        raise ValueError("palette multi_families must contain integer byte codes")
-    unknown = admitted - by_code.keys()
-    if unknown:
-        raise ValueError(f"palette multi_families targets absent family {min(unknown)}")
-    if any(by_code[code].supports_multi is False and not by_code[code]._multi_gated for code in admitted):
-        raise ValueError("palette multi_families cannot admit fixed false families")
-    resolved = tuple(
-        _GatedPaletteFamily(
-            family.code,
-            family.key,
-            family.label,
-            family.substyles,
-            family.palette_max,
-            family.code in admitted,
-            family.layout,
-            family.tail,
-            family.palette_min,
-        )
-        if family._multi_gated
-        else family
-        for family in families
-    )
-    return palette if resolved == families else replace(palette, families=resolved)
+    return palette

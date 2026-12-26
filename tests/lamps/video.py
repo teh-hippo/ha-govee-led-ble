@@ -18,7 +18,6 @@ from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
-    EARLY_COMMANDS,
     STANDARD_MUSIC_MODES,
     EarlyMusicCode,
     MusicMode,
@@ -69,19 +68,18 @@ def describe(
         )
     )
     white = via.kelvin(2000, 9000)
-    colour = replace(SECTIONED, write=EARLY_COMMANDS.static_colour) if original else SECTIONED
 
     yield spec.layout(lights=15)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if original else via.percent,
-        rgb=colour,
+        rgb=SECTIONED,
         white=white,
     )
     yield spec.sections(
         15,
         white=white,
-        rgb=colour,
+        rgb=SECTIONED,
         brightness=None if original else via.relative_level,
     )
     yield spec.settings(

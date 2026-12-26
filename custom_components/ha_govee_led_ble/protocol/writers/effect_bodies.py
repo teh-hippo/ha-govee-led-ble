@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any
 
 from .. import load_generated_class
 from ..converters import Rgb
@@ -26,8 +26,6 @@ _PAIR = 2  # family_variant
 _PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
 _PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
 _DIY_HEAD = 4  # family, variant, speed, len_palette
-_STRIKE_HEAD = 5  # family, speed, len_palette and two family parameters
-_STRIKE_PARAMETERS = ("parameter_min", "parameter_max")
 
 SelectType = SharedValues.SelectType
 
@@ -254,13 +252,11 @@ def palette_diy(
     palette: Sequence[Rgb],
     *,
     combined: bool,
-    layout: Literal["standard", "strike"] = "standard",
-    tail: tuple[int, ...] = (),
 ) -> list[bytes]:
     """Upload a palette DIY body: one family and variant, or a combination of them."""
     return fragment_byte_indexed(
         Subtype.palette_diy,
-        palette_diy_body(pairs, speed, palette, combined=combined, layout=layout, tail=tail),
+        palette_diy_body(pairs, speed, palette, combined=combined),
     )
 
 
@@ -271,13 +267,11 @@ def early_palette_diy(
     *,
     combined: bool,
     slot: int = FIXED_DIY_DESTINATION,
-    layout: Literal["standard", "strike"] = "standard",
-    tail: tuple[int, ...] = (),
 ) -> list[bytes]:
     root = EffectBodies.EarlyPalette(EffectBodies.DestinationPolicy.unrestricted)
     root.destination = slot
     root.body = child(EffectBodies.PaletteDiy, root)
-    length = _fill_palette(root.body, pairs, speed, palette, combined, layout, tail)
+    length = _fill_palette(root.body, pairs, speed, palette, combined)
     return fragment_early(serialize(root, 1 + length))
 
 
@@ -287,11 +281,9 @@ def palette_diy_body(
     palette: Sequence[Rgb],
     *,
     combined: bool,
-    layout: Literal["standard", "strike"] = "standard",
-    tail: tuple[int, ...] = (),
 ) -> bytes:
     root = EffectBodies.PaletteDiy()
-    return serialize(root, _fill_palette(root, pairs, speed, palette, combined, layout, tail))
+    return serialize(root, _fill_palette(root, pairs, speed, palette, combined))
 
 
 def _fill_palette(
@@ -300,23 +292,11 @@ def _fill_palette(
     speed: int,
     palette: Sequence[Rgb],
     combined: bool,
-    layout: Literal["standard", "strike"],
-    tail: tuple[int, ...],
 ) -> int:
     root.family = EffectBodies.DiyFamily.combined if combined else pairs[0][0]
-    if layout == "strike":
-        if combined or root.family != EffectBodies.DiyFamily.strike or len(tail) != len(_STRIKE_PARAMETERS):
-            raise ValueError("Strike needs one family and two family parameters")
-        body = root.body = child(EffectBodies.StrikeDiy, root)
-        for name, value in zip(_STRIKE_PARAMETERS, tail, strict=True):
-            setattr(body, name, value)
-        size = _STRIKE_HEAD
-    else:
-        if root.family == EffectBodies.DiyFamily.strike or tail:
-            raise ValueError("Strike needs its named body layout and family parameters")
-        body = root.body = child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
-        body.variant = 0 if combined else pairs[0][1]
-        size = _DIY_HEAD
+    body = root.body = child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
+    body.variant = 0 if combined else pairs[0][1]
+    size = _DIY_HEAD
     body.speed = speed
     palette_bytes = _RGB * len(palette)
     size += palette_bytes

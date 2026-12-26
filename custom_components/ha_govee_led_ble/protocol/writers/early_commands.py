@@ -3,7 +3,7 @@
 from typing import Any
 
 from .. import load_generated_class
-from ..converters import Rgb, shown_rgb
+from ..converters import Rgb
 from ..frame import child, rgb_node, serialize_frame
 
 Early = load_generated_class("early_commands", "EarlyCommands")
@@ -26,16 +26,6 @@ def _multi(sub: Any, body_type: Any) -> tuple[Any, Any]:
 def brightness(register: int) -> bytes:
     root, body = _frame(Early.CommandOp.brightness, Early.BrightnessRegister)
     body.register = register
-    body.unknown_tail = bytes(body.tail_size)
-    return serialize_frame(root)
-
-
-def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
-    """The standard writer's arguments; this frame carries one colour, the preview for a Kelvin write."""
-    root, body = _multi(Early.MultiSub.early_static_colour, Early.StaticColour)
-    body.rgb = rgb_node(body, shown_rgb(rgb_direct, kelvin, preview))
-    body.kelvin = kelvin
-    body.mask = mask
     body.unknown_tail = bytes(body.tail_size)
     return serialize_frame(root)
 

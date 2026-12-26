@@ -60,24 +60,7 @@ types:
         type:
           switch-on: sub
           cases:
-            'multi_sub::early_static_colour': static_colour
             'multi_sub::early_music': music_selector
-  static_colour:
-    instances:
-      tail_size:
-        value: 9
-    doc: A Kelvin write carries its companion RGB in the colour field and the temperature beside it.
-    seq:
-      - id: rgb
-        type: shared_values::rgb
-      - id: kelvin
-        type: u2be
-      - id: mask
-        type: u2le
-        valid:
-          max: 0x7fff
-      - id: unknown_tail
-        size: tail_size
   music_selector:
     instances:
       tail_size:

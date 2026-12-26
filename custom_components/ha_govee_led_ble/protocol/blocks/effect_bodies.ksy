@@ -352,7 +352,6 @@ types:
           switch-on: family
           cases:
             'diy_family::combined': combined_diy
-            'diy_family::strike': strike_diy
             _: single_diy
   diy_palette:
     seq:
@@ -378,29 +377,6 @@ types:
       - id: palette
         type: diy_palette
         size: len_palette
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
-  strike_diy:
-    seq:
-      - id: speed
-        type: u1
-        valid:
-          max: 100
-      - id: len_palette
-        type: u1
-        valid:
-          expr: _ % 3 == 0 and _ <= 24
-      - id: palette
-        type: diy_palette
-        size: len_palette
-      - id: parameter_min
-        type: u1
-        valid: 20
-      - id: parameter_max
-        type: u1
-        valid: 80
       - id: padding
         type: u1
         valid: 0

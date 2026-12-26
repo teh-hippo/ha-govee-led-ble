@@ -82,8 +82,7 @@ NO_UPLOADS = _camera("1.05.00", "3.00.00")
 EARLY = _camera("1.06.00", "1.00.05", protocol=1)
 EARLY_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
 UNKNOWN = _camera(protocol=None)
-EARLY_BRIGHTNESS_50 = 136  # the register for 50 %
-EARLY_STATIC_COLOUR, EARLY_MUSIC = 0x0B, 0x0C
+EARLY_MUSIC = 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
 ADDR = "aabbccddeeff"
 CAMERA_ROWS = {
@@ -218,26 +217,6 @@ async def test_an_effect_this_lamp_does_not_take_is_refused_before_anything_is_s
 
     assert not lamp.power
     assert not [data for data in lamp.written[before:] if data[0] == COMMAND_PREFIX]
-
-
-@_lamps(EARLY, EARLY_UPLOADS)
-async def test_the_early_language_drives_the_light(hass, setup_entry, lamp: Lamp) -> None:
-    lamp.power = True
-    await setup_loaded(setup_entry, MODEL)
-    assert {data[1] for data in lamp.written if data[1] in (Domain.segments, Domain.colour_segments)} == {
-        Domain.colour_segments
-    }
-
-    state = await call(hass, ENTITY, brightness=128)  # 50 %
-    assert (lamp.brightness, state.attributes["brightness"]) == (EARLY_BRIGHTNESS_50, 128)
-
-    mark = len(lamp.written)
-    state = await call(hass, ENTITY, rgb_color=(255, 0, 0))
-    selectors = [data[2] for data in lamp.written[mark:] if data[:2] == bytes((COMMAND_PREFIX, MULTI))]
-    assert selectors == [EARLY_STATIC_COLOUR]
-    assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
-    assert state.attributes["rgb_color"] == (255, 0, 0)
-    assert "unconfirmed_state_fields" not in state.attributes
 
 
 @pytest.mark.parametrize(
