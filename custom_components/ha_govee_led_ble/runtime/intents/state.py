@@ -259,7 +259,7 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
             return ACK
         if intent.register is Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
             return ACK
-        return intent.register.read
+        return m.register_read(intent.register)
     if isinstance(intent, EdgeBrightness):
         return m.edge_evidence
     if isinstance(intent, WholeRelativeBrightness):

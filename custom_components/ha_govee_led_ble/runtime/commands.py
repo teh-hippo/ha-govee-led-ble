@@ -954,7 +954,7 @@ class Commands:
         ack_each = isinstance(intent, intents.SetLightCount)
         if combined := (
             (isinstance(intent, intents.PartPower) and m.commands.writers.part_mask is not None)
-            or (isinstance(intent, intents.SetRegister) and intent.register.read is Read.PARTS)
+            or (isinstance(intent, intents.SetRegister) and m.register_read(intent.register) is Read.PARTS)
             or isinstance(intent, intents.SceneGroups | intents.SetSceneGroupLayout)
         ):
             self.state.guard(generations)

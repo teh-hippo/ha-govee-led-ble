@@ -171,7 +171,11 @@ INITIALISE = Action(
 INITIALISE_SPLIT = replace(INITIALISE, write=partial(initialise, expanded=True))
 DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, offered=False)
 SWITCHES = {
-    name: Setting(name, writer=partial(setting, selector), spec=SwitchSpec(Register(name), visible_default=visible))
+    name: Setting(
+        name,
+        writer=partial(setting, selector),
+        spec=SwitchSpec(Register(name), visible_default=visible, reported_in=Read.PARTS),
+    )
     for name, selector, visible in (
         ("projector_pairing", 2, False),
         ("pairing_prompt", 3, True),

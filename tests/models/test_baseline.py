@@ -509,9 +509,13 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
     kind = rest.split(".")[0]
     match family, kind:
         case "boolean", _ if (register := _BOOLEAN_REGISTERS.get(kind)) is not None:
-            if register.read is Read.PARTS and register not in model.registers:
+            if (read := model.register_read(register)) is None and register.value not in Read:
                 raise ValueError(f"{model.sku} lacks {kind}")
-            return Query(register.read) if rest.endswith(".query") else SetRegister(register, int(args["on"]))
+            return (
+                Query(read or Read(register.value))
+                if rest.endswith(".query")
+                else SetRegister(register, int(args["on"]))
+            )
         case "boolean", _:
             if rest.endswith(".query"):
                 return Query(Read.PARTS)

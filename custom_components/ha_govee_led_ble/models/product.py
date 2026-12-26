@@ -1075,6 +1075,11 @@ class Resolved:
                 )
         return None
 
+    def register_read(self, register: Register) -> Read | None:
+        """The reply that reports a setting the lamp offers."""
+        specs = (self.control_spec(control) for control in self.controls)
+        return next((spec.read for spec in specs if getattr(spec, "register", None) is register), None)
+
     @property
     def registers(self) -> frozenset[Register]:
         """The registers something on the lamp writes."""
@@ -1157,7 +1162,7 @@ class Resolved:
             for control in Control
             if control in self.controls
             and (read := self.control_spec(control).read) not in (*IDENTITY_READS, Read.PARTS)
-            and not any(register.read is read for register in self.write_only_registers)
+            and not any(self.register_read(register) is read for register in self.write_only_registers)
         )
         video: tuple[Read, ...] = ()
         if self.video is not None:
