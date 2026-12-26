@@ -21,11 +21,7 @@ async def async_setup_entry(
     shown = coordinator.model.controls
     async_add_entities(
         [
-            *(
-                GoveeNumber(coordinator, control, spec)
-                for control in Control
-                if control in shown and isinstance(spec := CONTROL_SPECS[control], NumberSpec)
-            ),
+            *(GoveeNumber(coordinator, control, spec) for control, spec in coordinator.model.control_specs(NumberSpec)),
             *([GoveeLowBlueLightLevel(coordinator)] if Control.LOW_BLUE_LIGHT in shown else []),
         ]
     )

@@ -10,8 +10,9 @@ from ...protocol.transport import Upload, fragment_byte_indexed
 from ...protocol.writers import parts, standard_commands
 from ..actions import Action
 from ..appearance import Appearance, LightSource, SourceEdit
-from ..product import Operation
+from ..product import Setting
 from ..status import Read
+from ..vocab import Register, SwitchSpec
 from .status import PROJECTION
 
 Wire = schema_root("h6093")
@@ -71,23 +72,6 @@ def setting(selector: int, enabled: int) -> bytes:
     command.body.selector = selector
     command.body.enabled = enabled
     command.body.padding = [0] * 15
-    return serialize_frame(command)
-
-
-def playback(track: int, playing: int = 1) -> bytes:
-    command = Wire.Command()
-    command.opcode = Wire.CommandOp.playback
-    command.body = child(Wire.Playback, command)
-    command.body.track, command.body.playing = track, playing
-    command.body.padding = [0] * 15
-    return serialize_frame(command)
-
-
-def volume(level: int) -> bytes:
-    command = Wire.Command()
-    command.opcode = Wire.CommandOp.volume
-    command.body = child(Wire.Volume, command)
-    command.body.level, command.body.padding = level, [0] * 16
     return serialize_frame(command)
 
 
@@ -186,9 +170,13 @@ INITIALISE = Action(
 )
 INITIALISE_SPLIT = replace(INITIALISE, write=partial(initialise, expanded=True))
 DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, offered=False)
-enable_sound = partial(setting, 6)
 SWITCHES = {
-    name: Operation(name, writer=partial(setting, selector))
-    for name, selector in (("projector_pairing", 2), ("pairing_prompt", 3), ("quiet_start", 4), ("dreamview_laser", 7))
+    name: Setting(name, writer=partial(setting, selector), spec=SwitchSpec(Register(name), visible_default=visible))
+    for name, selector, visible in (
+        ("projector_pairing", 2, False),
+        ("pairing_prompt", 3, True),
+        ("quiet_start", 4, True),
+        ("dreamview_laser", 7, True),
+    )
 }
 APPEARANCE = Appearance((STARS, AURORA), appearance_query, observed, edit, activate)

@@ -18,13 +18,12 @@ from custom_components.ha_govee_led_ble.effects.templates import music_template,
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Lights, Product, Resolved
+from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
-    CONTROL_SPECS,
     IDENTITY_READS,
-    INSTALLATION_DIAGRAMS,
     RED,
     VERSION_READS,
     Capability,
@@ -67,6 +66,14 @@ _MUSIC_LIGHTS = (1, 15, 29, 30, 31, 200)  # either side of where strips change t
 _INTEGRATION = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble"
 _STRINGS = _INTEGRATION / "strings.json"
 _TRANSLATIONS = _INTEGRATION / "translations/en.json"
+
+_PLATFORMS: dict[type[Any], tuple[str, ...]] = {
+    SwitchSpec: ("switch",),
+    SelectSpec: ("select",),
+    NumberSpec: ("number",),
+    SensorSpec: ("sensor",),
+    LowBlueLightSpec: ("switch", "number"),
+}
 
 
 def check(model: Product) -> list[str]:
@@ -169,43 +176,28 @@ def _listed_music(model: Resolved) -> list[str]:
 
 
 def _control_translations() -> list[str]:
-    """Every Control in vocab must have matching entity and option keys in strings.json and translations/en.json."""
-    errors: list[str] = []
+    """Every Control must have the entity and option keys that lamps offer in strings.json and translations/en.json."""
+    offered: dict[Control, dict[str, set[str] | None]] = {control: {} for control in Control}
+    for product in MODELS.values():
+        for kind, platforms in _PLATFORMS.items():
+            for control, spec in product.control_specs(kind):
+                for platform in platforms:
+                    names = {
+                        name if isinstance(name, str) else name[0] for name in getattr(spec, "options", ())
+                    } or None
+                    known = offered[control].setdefault(platform, names)
+                    if known is not None and names is not None:
+                        known |= names
+    errors = [f"no lamp offers {control.value}" for control, entries in offered.items() if not entries]
     for label, path in (("strings.json", _STRINGS), ("translations/en.json", _TRANSLATIONS)):
         entity = json.loads(path.read_text(encoding="utf-8"))["entity"]
-        for control in Control:
-            spec = CONTROL_SPECS[control]
-            if isinstance(spec, LowBlueLightSpec):
-                errors.extend(
-                    f"add {platform}.{control.value} to {label}"
-                    for platform in ("switch", "number")
-                    if not isinstance(entity.get(platform, {}).get(control.value), dict)
-                )
-                continue
-            platform = (
-                "switch"
-                if isinstance(spec, SwitchSpec)
-                else "select"
-                if isinstance(spec, SelectSpec)
-                else "number"
-                if isinstance(spec, NumberSpec)
-                else "sensor"
-            )
-            entry = entity.get(platform, {}).get(control.value)
-            if not isinstance(entry, dict):
-                errors.append(f"add {platform}.{control.value} to {label}")
-                continue
-            expected = (
-                {name for name, _ in spec.options}
-                if isinstance(spec, SelectSpec)
-                else set(spec.options)
-                if isinstance(spec, SensorSpec)
-                else None
-            )
-            if control is Control.STRIP_DIRECTION and expected is not None:
-                expected.update(name for name, _ in INSTALLATION_DIAGRAMS.options)
-            if expected is not None and set(entry.get("state", {})) != expected:
-                errors.append(f"{platform}.{control.value} state keys in {label} must match {sorted(expected)}")
+        for control, entries in offered.items():
+            for platform, names in entries.items():
+                entry = entity.get(platform, {}).get(control.value)
+                if not isinstance(entry, dict):
+                    errors.append(f"add {platform}.{control.value} to {label}")
+                elif names is not None and set(entry.get("state", {})) != names:
+                    errors.append(f"{platform}.{control.value} state keys in {label} must match {sorted(names)}")
     return errors
 
 

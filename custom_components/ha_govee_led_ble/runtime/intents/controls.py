@@ -8,8 +8,6 @@ from ...models.vocab import (
     DREAMVIEW_READS,
     Control,
     Read,
-    Register,
-    SelectSpec,
     part_mask_bits,
 )
 from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
@@ -166,30 +164,21 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
     return standard_queries.query(read.value, group)
 
 
-def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
+def check_register(m: Resolved, intent: SetRegister) -> None:
     register, value = intent.register, intent.value
     if register not in m.registers:
         raise ValueError(f"{m.sku} with this identity has no {register.replace('_', ' ')} setting")
     if isinstance(value, bool) or value not in m.register_values(register):
         raise ValueError(f"{register} does not accept {value}")
-    if register is Register.LOCAL_SOUND_PLAYBACK:
-        if intent.track is None or m.sounds is None:
-            raise ValueError("playback requires the current track")
-        return [m.sounds.play(intent.track, value)]
-    writer = m.register_writer(register)
+
+
+def _register_frames(m: Resolved, intent: SetRegister) -> list[bytes]:
+    check_register(m, intent)
+    writer = m.register_writer(intent.register)
     if writer is None:
-        raise ValueError(f"{m.sku} does not say how to set {register.replace('_', ' ')}")
-    built = writer(value)
-    result = built if isinstance(built, list) else [built]
-    if register is Register.LOCAL_SOUND_ENABLED and value and m.sounds:
-        result.append(m.sounds.play(first_sound(m), 1))
-    return result
-
-
-def first_sound(m: Resolved) -> int:
-    sounds = m.control_spec(Control.LOCAL_SOUND)
-    assert isinstance(sounds, SelectSpec)
-    return sounds.options[0][1]
+        raise ValueError(f"{m.sku} does not say how to set {intent.register.replace('_', ' ')}")
+    built = writer(intent.value)
+    return built if isinstance(built, list) else [built]
 
 
 def lamp_part(m: Resolved, key: str) -> Part:

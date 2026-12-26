@@ -215,7 +215,7 @@ async def test_playback_refuses_invalid_fresh_track(lamp, setup_entry, track, pl
     entry = await setup_entry(LAMP_SKU)
     lamp.track = track
     lamp.written.clear()
-    with pytest.raises(UnansweredError, match="no valid current projector track"):
+    with pytest.raises(UnansweredError, match="local sound playback depends on"):
         await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, playing))
     assert frame(0xAA, 0x34) in lamp.written
     assert not any(packet.startswith(b"\x33\x31") for packet in lamp.written)

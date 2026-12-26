@@ -135,6 +135,11 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
 MODELS = list(registry.MODELS.values())
 
 
+def _needs_reading(model: Resolved, register: Register) -> bool:
+    """Whether the command exists only once the lamp has reported something."""
+    return (setting := model.setting(register)) is not None and setting.prepare is not None and setting.writer is None
+
+
 @pytest.mark.parametrize(
     ("kind", "version", "operation", "default"),
     [
@@ -1443,8 +1448,7 @@ def test_every_declared_scene_mode_and_read_builds(model: Product) -> None:
                 assert frames(resolved, Query(Read.SEGMENTS, group=group))
         for register in resolved.registers:
             for value in sorted(resolved.register_values(register)):
-                track = 1 if register is Register.LOCAL_SOUND_PLAYBACK else None
-                assert frames(resolved, SetRegister(register, value, track))
+                assert _needs_reading(resolved, register) or frames(resolved, SetRegister(register, value))
         for part in resolved.parts:
             for on in (False, True):
                 mask = (
@@ -1653,8 +1657,8 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             mask = part_mask_bits(m.parts) if m.commands.writers.part_mask else None
             ops.add(frames(m, PartPower(part.key, True, mask))[0][1])
         for register in m.registers:
-            track = 1 if register is Register.LOCAL_SOUND_PLAYBACK else None
-            ops.add(frames(m, SetRegister(register, min(m.register_values(register)), track))[0][1])
+            if not _needs_reading(m, register):
+                ops.add(frames(m, SetRegister(register, min(m.register_values(register))))[0][1])
         if Control.LIGHT_COUNT in m.controls:
             ops.add(frames(m, SetLightCount(1))[0][1])
         if Control.LOGO in m.controls:
