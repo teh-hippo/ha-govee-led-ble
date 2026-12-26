@@ -45,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(SWITCHES["touch_key"])
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else EARLY_MUSIC, sensitivity=(0, 99))
-    yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
+    yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4"))
     yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))
 

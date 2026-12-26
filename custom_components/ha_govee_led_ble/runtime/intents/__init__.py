@@ -18,8 +18,6 @@ from .effects import preset_scene as preset_scene
 from .music import _music_frames
 from .requests import DISPLAY_SETTING as DISPLAY_SETTING
 from .requests import DREAMVIEW_INTENTS as DREAMVIEW_INTENTS
-from .requests import DREAMVIEW_MODULE as DREAMVIEW_MODULE
-from .requests import DREAMVIEW_SAME_BRIGHTNESS as DREAMVIEW_SAME_BRIGHTNESS
 from .requests import VIDEO_MODE_FIELDS as VIDEO_MODE_FIELDS
 from .requests import AuthoredUpload as AuthoredUpload
 from .requests import BlackBorder as BlackBorder

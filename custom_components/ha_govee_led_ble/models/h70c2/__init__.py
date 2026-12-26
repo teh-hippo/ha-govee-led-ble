@@ -29,7 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.music,
         sensitivity=(0, 99),
     )
-    yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
+    yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(
         unit.menu.palettes(EXTENDED_PALETTE if unit.firmware.at_least("1.00.14") else PALETTE, combined=True),
         via.upload_then_start,

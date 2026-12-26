@@ -39,7 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 120) if wifi.at_least("1.00.08") else None,
     )
-    yield spec.sync(via.controller, max_members=5, same_brightness=True)
+    yield spec.sync(via.separate_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)

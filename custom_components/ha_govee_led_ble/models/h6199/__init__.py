@@ -56,7 +56,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=(0, 99),
     )
     yield from _describe_video(unit, spec, via, read, original, expanded)
-    yield spec.sync(via.controller, max_members=5, same_brightness=fw.at_least("1.09.00") and hw.at_least("3.02.01"))
+    one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
+    yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.palettes(combined=True, video_only=True),
         via.early_upload_then_start if original else via.upload_then_start,

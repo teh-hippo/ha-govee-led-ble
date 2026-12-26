@@ -62,14 +62,15 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 ## DreamView and parts
 
-- **DreamView:** use `via.module` only for lamps that address the existing settings through module `60`.
+- **DreamView:** give `spec.sync` the lamp's group commands: `via.separate_group`, or for lamps that address them through
+  module `60`, `via.video_group`, `via.movie_first_group` or `via.music_group`.
   Use `dreamview_module::command` and `::query` in the model's schema; its replies are its own.
   The video switch query includes group `01`; it does not switch the group on. Music groups omit the group byte
   on both switch reads and writes, and do not expose video settings. A write acknowledgement matches its
   selector, not a member or transaction, so a retry relies on the shared
   [correlation rule](architecture.md#4-runtime-responsibilities) to keep a late acknowledgement from answering it.
   `max_members` is the reference's member limit for that lamp. Connection status bytes are not evidence of a member's
-  identity or presence. Set `movie_first=True` where the reference numbers Movie before Game, and use
+  identity or presence. Use `via.movie_first_group` where the reference numbers Movie before Game, and
   `dreamview::sample_content_movie_first` in that schema. Direct-command lamps keep their existing schema and dialect.
 - **Parts:** only lamps built from physically separate lights the reference switches one by one. Each `Part` key is
   the entity's existing translation key; its segments are the lamp's numbers.

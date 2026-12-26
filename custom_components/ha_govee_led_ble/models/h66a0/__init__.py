@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         controls=(CONTRAST,),
     )
     yield OWN_WITH_CALIBRATION if wifi.at_least("1.01.16") else OWN
-    yield spec.sync(via.module, max_members=10, same_brightness=True)
+    yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers(layers), via.fixed_workshop_then_start)

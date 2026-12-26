@@ -6,7 +6,6 @@ from ...models.own_protocol import OwnSetting, Recall
 from ...models.product import Part, Resolved
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
-    DREAMVIEW_READS,
     Control,
     Read,
     ReadName,
@@ -16,16 +15,12 @@ from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     bulk_status,
-    dreamview,
-    dreamview_module,
     light_count,
     standard_commands,
     standard_queries,
 )
 from .requests import (
     DISPLAY_SETTING,
-    DREAMVIEW_MODULE,
-    DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
     BulbColours,
     Colour,
@@ -161,11 +156,8 @@ def _query(m: Resolved, read: ReadName, group: int) -> bytes:
     if read in DISPLAY_SETTING_READS:
         balance = m.video.white_balance if m.video is not None and read == Read.WHITE_BALANCE else None
         return standard_queries.query(DISPLAY_SETTING, setting=balance.setting if balance else read)
-    if read in DREAMVIEW_READS and m.dreamview is not None and m.dreamview.module_addressed:
-        setting = read.removeprefix("dreamview_") if read != Read.DREAMVIEW else "switch"
-        return dreamview_module.query(setting, music_group=m.dreamview.music_group)
-    if read == Read.DREAMVIEW_SAME_BRIGHTNESS:
-        return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
+    if m.dreamview and read in m.dreamview.reads:
+        return m.dreamview.commands.query(read)
     return standard_queries.query(read, group)
 
 
@@ -248,40 +240,35 @@ def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int, companion: Rgb 
 
 
 def _dreamview(m: Resolved, intent: Intent) -> bytes:
-    if m.dreamview is None or not m.dreamview.enabled:
+    if (group := m.dreamview) is None:
         raise ValueError(f"{m.sku} with this identity has no DreamView")
-    module = m.dreamview.module_addressed
-    if m.dreamview.music_group and isinstance(intent, DreamviewSaturation | DreamviewSample | DreamviewSound):
-        raise ValueError("music groups have no video settings")
+    commands = group.commands
     match intent:
         case DreamviewSwitch(enabled):
-            return (
-                dreamview_module.switch(enabled, music_group=m.dreamview.music_group)
-                if module
-                else dreamview.switch(enabled)
-            )
-        case DreamviewSaturation(percent):
+            return commands.switch(enabled)
+        case DreamviewSaturation(percent) if commands.saturation:
             _percent(percent, "saturation")
-            return (dreamview_module.saturation if module else dreamview.saturation)(percent)
-        case DreamviewSample(area, content):
-            values = dreamview.sample_values(area, content, movie_first=m.dreamview.movie_first)
-            return (dreamview_module.sample if module else dreamview.sample)(values)
-        case DreamviewSound(enabled, softness):
+            return commands.saturation(percent)
+        case DreamviewSample(area, content) if commands.sample:
+            return commands.sample(area, content)
+        case DreamviewSound(enabled, softness) if commands.sound:
             _percent(softness, "softness")
-            return (dreamview_module.sound if module else dreamview.sound)(enabled, softness)
+            return commands.sound(enabled, softness)
+        case DreamviewSaturation() | DreamviewSample() | DreamviewSound():
+            raise ValueError(f"{m.sku} has no DreamView video settings")
         case DreamviewSameBrightness(enabled):
-            if not m.dreamview.same_brightness:
+            if not group.same_brightness:
                 raise ValueError(f"{m.sku} with this identity has no single DreamView brightness")
-            return dreamview.same_brightness(enabled)
+            return commands.same_brightness(enabled)
         case DreamviewMemberBrightness(position, level):
             _percent(level, "brightness")
-            if not 0 <= position <= m.dreamview.max_members:
-                raise ValueError(f"position must be 0 for the lamp or 1 to {m.dreamview.max_members} for a member")
-            return (dreamview_module.member_brightness if module else dreamview.member_brightness)(position, level)
+            if not 0 <= position <= group.max_members:
+                raise ValueError(f"position must be 0 for the lamp or 1 to {group.max_members} for a member")
+            return commands.member_brightness(position, level)
         case DreamviewMemberConnection(member, connected):
-            if not 0 <= member < m.dreamview.max_members:
-                raise ValueError(f"member must be from 0 to {m.dreamview.max_members - 1}")
-            return (dreamview_module.member_connection if module else dreamview.member_connection)(member, connected)
+            if not 0 <= member < group.max_members:
+                raise ValueError(f"member must be from 0 to {group.max_members - 1}")
+            return commands.member_connection(member, connected)
     raise ValueError(f"not a DreamView intent: {intent}")
 
 

@@ -34,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         blank_screen=via.blank_screen(10, 120),
         border=unit.wifi_firmware.at_least("1.00.11"),
     )
-    yield spec.sync(via.module, max_members=7, same_brightness=True, movie_first=True)
+    yield spec.sync(via.movie_first_group, max_members=7, same_brightness=True)
     yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)

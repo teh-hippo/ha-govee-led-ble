@@ -2,14 +2,15 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.dreamview import DreamView
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import DreamView, Read
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import Domain, frame, lamp_for
 
 VIDEO_LAMPS = [
-    sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and not group.music_group
+    sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and group.commands.sample
 ]
 
 MUSIC_GROUPS = {
@@ -53,7 +54,7 @@ async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> No
     device = (await setup_entry(sku)).runtime_data.device
     for content, value in values.items():
         (written,) = intents.frames(lamp.speaks.model, intents.DreamviewSample("part", content))
-        payload = written[3:5] if _group(sku).module_addressed else written[2:4]
+        payload = written[3:5] if _group(sku).commands.ack_names_setting else written[2:4]
         assert payload == bytes([1, value])
         assert await device.submit(intents.DreamviewSample("part", content))
         assert await device.submit(intents.Query(Read.DREAMVIEW_SAMPLE))
@@ -65,7 +66,7 @@ def test_music_group_limits() -> None:
         sku: group.max_members
         for sku in MODELS
         for model in MODELS[sku].variants
-        if (group := model.dreamview) is not None and group.music_group and group.same_brightness
+        if (group := model.dreamview) is not None and group.commands.sample is None and group.same_brightness
     }
     assert groups == MUSIC_GROUPS
     assert all(MODELS["H6076"].resolve(protocol=protocol).dreamview for protocol in ("1/1", "2/1"))

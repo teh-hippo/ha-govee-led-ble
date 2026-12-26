@@ -6,6 +6,7 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
+from ..models.dreamview import GroupCommands
 from ..models.music_replies import InlineMusicObservation
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
@@ -240,15 +241,13 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case "display_setting":
             return Reply((domain, int(data.setting)), _display_setting(model, data))
         case "dreamview_module":
-            setting = _name(data.setting)
             key = (domain, int(data.setting))
-            module = model.dreamview is not None and model.dreamview.module_addressed
-            if setting == "same_brightness" or module:
-                field = "dreamview" if setting == "switch" else f"dreamview_{setting}"
-                return Reply(key, _dreamview_fields(field, data.body, module=module))
+            commands = model.dreamview.commands if model.dreamview else None
+            if commands and (reading := commands.readings.get(getattr(data.setting, "name", ""))):
+                return Reply(key, _dreamview_fields(commands, reading, data.body))
             return Reply(key)
-        case _ if domain.startswith(Read.DREAMVIEW):
-            return Reply((domain, 0), _dreamview_fields(domain, data))
+        case _ if domain.startswith(Read.DREAMVIEW) and model.dreamview:
+            return Reply((domain, 0), _dreamview_fields(model.dreamview.commands, domain, data))
         case Read.RELATIVE_BRIGHTNESS if model.video is not None:
             edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(model.video.zones)])}
             if model.video.preserve_edge_pair:
@@ -311,29 +310,24 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
         fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
         return fields
-    if report == "members" and model.dreamview is not None and model.dreamview.enabled:
+    if report == "members" and model.dreamview:
         return {"dreamview_members": tuple(body.body.connected)}
-    if (
-        report == Read.DREAMVIEW
-        and model.dreamview is not None
-        and model.dreamview.enabled
-        and getattr(body.body.kind, "name", None) == "switch"
-    ):
-        return {"dreamview": body.body.is_on == 1 if model.dreamview.module_addressed else bool(body.body.is_on)}
+    if report == Read.DREAMVIEW and model.dreamview and getattr(body.body.kind, "name", None) == "switch":
+        return {"dreamview": model.dreamview.commands.is_on(body.body.is_on)}
     return {}
 
 
-def _dreamview_fields(domain: str, data: Any, *, module: bool = False) -> dict[FieldKey, object]:
+def _dreamview_fields(commands: GroupCommands, domain: str, data: Any) -> dict[FieldKey, object]:
     """Map direct queries and module settings to the same DreamView reads."""
     match domain:
         case Read.DREAMVIEW | Read.DREAMVIEW_SAME_BRIGHTNESS:
-            return {domain: data.value == 1 if module else bool(data.value)}
+            return {domain: commands.is_on(data.value)}
         case Read.DREAMVIEW_SATURATION:
             return {domain: data.value}
         case Read.DREAMVIEW_SAMPLE:
             return {domain: (_name(data.area), _name(data.content))}
         case Read.DREAMVIEW_SOUND:
-            return {domain: (data.is_on == 1 if module else bool(data.is_on), data.softness)}
+            return {domain: (commands.is_on(data.is_on), data.softness)}
         case Read.DREAMVIEW_MEMBERS:
             return {domain: tuple(data.connected)}
         case Read.DREAMVIEW_BRIGHTNESS:
@@ -459,7 +453,7 @@ def _display_setting(model: Resolved, data: Any) -> dict[FieldKey, object]:
 
 def _ack_key(model: Resolved, header: int, opcode: int, selector: int | None) -> AckKey:
     key = (ACK, header, opcode)
-    if selector is not None and model.dreamview is not None and model.dreamview.module_addressed:
+    if selector is not None and model.dreamview and model.dreamview.commands.ack_names_setting:
         return (*key, int(selector))
     return key
 

@@ -27,6 +27,7 @@ from .appearance import Appearance
 from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
 from .design_routes import Choices, Editors, bind_designs
+from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
     EARLY_EDITOR_ROUTE,
@@ -60,7 +61,6 @@ from .video_routes import bind_video
 from .vocab import (
     ACK,
     CONTROL_SPECS,
-    DREAMVIEW_READS,
     INSTALLATION_DIAGRAMS,
     STANDARD_CONFIRM,
     VIDEO_MODE_SETTINGS,
@@ -68,7 +68,6 @@ from .vocab import (
     Control,
     ControlName,
     ControlSpec,
-    DreamView,
     Evidence,
     LayeredPreset,
     MusicMode,
@@ -328,15 +327,6 @@ class Video:
 
 
 @dataclass(frozen=True, slots=True)
-class Sync:
-    route: Operation
-    same_brightness: bool
-    max_members: int
-    music_group: bool = False
-    movie_first: bool = False
-
-
-@dataclass(frozen=True, slots=True)
 class Lights:
     count: int | None
     maximum: int | None = None
@@ -448,7 +438,6 @@ class Operations(SceneRoutes):
     blank_screen = staticmethod(timed_blank_screen)
 
     camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))
-    controller = Operation("controller")
     current_limit = Operation("current_limit", writer=partial(standard_commands.flag, "current_limit"))
     early_gradual = Setting(
         "gradual", writer=partial(standard_commands.flag, "gradual_early"), query=standard_queries.gradual_early
@@ -477,8 +466,11 @@ class Operations(SceneRoutes):
         return White(KelvinRange(low, high, palette_aliases=palette_aliases), direct_rgb)
 
     masked_music = staticmethod(masked_music.music_selector)
-    module = Operation("module")
+    movie_first_group = MOVIE_FIRST_GROUP
     music = staticmethod(standard_commands.music_selector)
+    music_group = MUSIC_GROUP
+    separate_group = SEPARATE_GROUP
+    video_group = VIDEO_GROUP
     paired_music = staticmethod(paired_music.music)
     part_level = Operation("part_level", options={"whole": True})
     part_switch = PartSwitch("part_switch", writer=parts.enable)
@@ -567,7 +559,7 @@ type Declaration = (
     | Scenes
     | Music
     | Video
-    | Sync
+    | DreamView
     | DevicePresets
     | Appearance
     | OwnProtocol
@@ -585,7 +577,7 @@ class Specification:
     music = Music
     scenes = staticmethod(bind_scenes)
     sections = Sections
-    sync = Sync
+    sync = DreamView
     video = Video
 
     @staticmethod
@@ -815,19 +807,6 @@ class Resolved:
     def status(self) -> StandardStatus:
         return bind_reports(self)
 
-    @cached_property
-    def dreamview(self) -> DreamView | None:
-        if not (sync := self.sync):
-            return None
-        return DreamView(
-            max_members=sync.max_members,
-            enabled=True,
-            same_brightness=sync.same_brightness,
-            module_addressed=sync.route == Operations.module,
-            music_group=sync.music_group,
-            movie_first=sync.movie_first,
-        )
-
     @property
     def paint(self) -> PaintSpec | None:
         return self.editors.paint
@@ -998,8 +977,8 @@ class Resolved:
         return self._one(Video)
 
     @property
-    def sync(self) -> Sync | None:
-        return self._one(Sync)
+    def dreamview(self) -> DreamView | None:
+        return self._one(DreamView)
 
     @property
     def device_presets(self) -> DevicePresets | None:
@@ -1181,17 +1160,7 @@ class Resolved:
                 *(control.read for control in (*self.video.controls, *self.video.contract.apart)),
                 *(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video.registers),
             )
-        dreamview = tuple(
-            read
-            for read in DREAMVIEW_READS
-            if self.dreamview is not None
-            and self.dreamview.enabled
-            and (
-                not self.dreamview.music_group
-                or read not in {Read.DREAMVIEW_SATURATION, Read.DREAMVIEW_SAMPLE, Read.DREAMVIEW_SOUND}
-            )
-            and (read != Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview.same_brightness)
-        )
+        dreamview = self.dreamview.reads if self.dreamview else ()
         parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
         return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
 
