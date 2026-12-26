@@ -13,11 +13,16 @@ Flag unrelated problems without expanding the task.
 Correct behaviour to match the evidence.  Do not add migration or keep wrong behaviour for old installations.
 After confirming a fault, check every identity and model that makes the same choice before calling it fixed.
 
-Shared code is machinery: it does the same job for every lamp and takes each lamp's choices as values, lists or
-small functions.  It never holds a lamp's choice, even one that several lamps repeat today.
-If one lamp differs, change that lamp's folder.  If its declaration only offers shared options, let it take the
-lamp's own value or function instead of adding another option.  Before committing a shared change, follow the
-[sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
+## Models and shared code
+
+- Every reachable route matches the reference and is traced on both sides.  Never accept an untraced route; get help.
+- Anything offered that the reference lacks is a defect.
+- A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
+- Shared code is machinery.  It takes each lamp's choices as values, lists or small functions and never holds one,
+  even a choice several lamps repeat.  If a lamp differs, change its folder.
+- Models never talk to Home Assistant.
+- Every shared change passes a [gate review](docs/review.md) before commit; each model ends with a model review.
+- Follow the [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model) and [naming](docs/models.md#names).
 
 Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).

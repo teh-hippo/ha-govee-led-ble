@@ -6,7 +6,7 @@ This guide covers installation and hardware qualification, not publication.
 ## Release holds
 
 **#973: mode replies and recovery.** Hold candidates containing this change until
-[independent review](evidence.md#independent-review) and [regression comparisons](evidence.md#check-for-regressions)
+[independent review](review.md) and [regression comparisons](evidence.md#check-for-regressions)
 cover every affected identity and shared path, including added and removed static confirmation, music recognition,
 signed colour handling and restoration.  Require evidence for any exclusion and resolve unexplained differences.
 

@@ -82,7 +82,8 @@ Anything that can differ comes from the lamp.**
   families: a look-alike can still read one byte differently.  The number of lamps using something proves nothing.
 
 When a lamp turns out to differ, first ask whether the lamp can supply the difference.  Change shared code only when its
-own job is wrong or incomplete for the lamps that use it.
+own job is wrong or incomplete for the lamps that use it, after a [gate review](review.md).
+Name shared code by what it does, following the [naming rules](models.md#names).
 
 **Extension files.** Most models need only `__init__.py` and the `.ksy`.  A special ability gets a file named after it,
 such as `video.py`.  It imports only `models`, `protocol` and its own files, never another model, Home Assistant or

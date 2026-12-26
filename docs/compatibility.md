@@ -494,7 +494,7 @@ Known baseline limits:
 - [The inventory](../tools/rebuild_baseline/identities.py) pins the historical commit, SKUs, revision labels and
   identity inputs, including models not yet registered.  Missing expected records are a coverage defect.
   Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
-  history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](evidence.md#independent-review)
+  history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](review.md)
   reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
 - H60A6's recorded unlisted 2/1 identity is resolved as the newest listed ID, 1/4, as the architecture requires,
   granting sections and settings master withheld. The baseline names every affected request as a known

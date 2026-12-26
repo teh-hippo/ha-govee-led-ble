@@ -144,7 +144,4 @@ For upgrade issues, choose revisions that distinguish a regression from an exist
 
 ## Independent review
 
-When [independent review](../CONTRIBUTING.md#review-and-change-design) is needed, a second reader derives the
-expected result from the evidence rather than the proposed fix.  Check where that expectation applies.
-Resolve disagreements at the step that decides the outcome.  Say what remains uncertain and which conclusions depend on it.
-Follow any specific [release holds](release-candidates.md#release-holds).
+Follow the [review standard](review.md).

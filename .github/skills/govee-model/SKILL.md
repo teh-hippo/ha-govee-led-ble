@@ -41,7 +41,9 @@ The same version check can still select the wrong format.  Check each protocol I
 An existing test shows what we do, not that it is right.
 
 Then list what our [operation inventory](../../../docs/evidence.md#compare-operation-inventories) has that the reference
-lacks, and the reverse.  For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
+lacks, and the reverse.  What we offer and the reference lacks is a defect: remove it.
+An untraced route is unfinished.  Never accept it; ask another agent or use further study until both sides are shown.
+For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 Reuse a conclusion only after proving the same page, parameters and reply reader.
 Finish all five steps before starting another model, and name anything you did not reach.
@@ -60,6 +62,8 @@ A shared menu, version gate, scale or timing that lamps borrow is a lamp choice 
 for one lamp, copy it into each borrowing lamp's folder and correct only the lamps the evidence covers.
 Report shared code that branches on a kind or option to work out lamp behaviour, even where today's result is right.
 Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
+Every new or renamed shared shape passes a [gate review](../../../docs/review.md) first, and each model ends with a
+model review.  The lamp's folder must read on its own: [names](../../../docs/models.md#names) say what happens.
 Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
 
 Describe the user impact and affected identities.  Distinguish confirmed defects from gaps in evidence.

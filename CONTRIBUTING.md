@@ -61,6 +61,7 @@ Keep Studio compatible with Safari 15.6.
 
 Cover changed behaviour and relevant failure modes at the boundary users or callers see.
 Prefer extending existing coverage over repeating cases for each device or issue.
+Test a shared verb once, independent of models.  Remove model tests that only restate a declaration.
 Synchronise on events or a virtual clock rather than sleeps.
 
 Keep shipped SKUs in `tests/models/`.  For shared behaviour, select fixtures by capability.
@@ -74,14 +75,10 @@ When agents share a checkout, one coordinates testing.
 Scale review to the risk of the change.  Trace affected callers and fix the cause.
 Review related changes together and revisit conclusions only when their assumptions change.
 
-Get a [second review](docs/evidence.md#independent-review) for new models, behaviour changes spanning multiple
-controllers or when a [release hold](docs/release-candidates.md#release-holds) requires it.
+Follow the [review standard](docs/review.md): gate reviews before shared changes, a model review after each model,
+and second reviews for new models, multi-controller behaviour changes and release holds.
 Group models that follow the same path; check selection and exceptions separately.
 For new models, check the [implementation scope](docs/models.md#approval-boundaries).
-
-For every shared file a change touches, list the lamps that use it and show each one's bytes and state are unchanged
-or intentionally changed.  Reject a shared value, list or condition that a lamp could state, and a declaration that
-only lets a lamp pick from shared options.  The reviewer derives the expected result from the evidence, not the diff.
 
 ## From a local change to a release candidate
 

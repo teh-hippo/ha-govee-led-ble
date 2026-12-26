@@ -144,6 +144,24 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 
 An editor also sends Studio its choices, ranges and labels.  Studio draws what it receives.
 
+## Names
+
+A name says what happens on the wire or to state, so the lamp's folder reads without opening shared code.
+
+- Name the behaviour: what is sent, read or decided, and under which condition.
+- Never name a time, era, source or audience: no `early`, `modern`, `legacy`, `new`, `v2` or reference terms.
+- Never use a word that needs a glossary: no `tint`, `variants`, `extra` or `misc`.
+- A condition in a name states the condition: `not_mode_0b`, not `unless_early`.
+- A shared helper name holds no lamp, family or kind.  A lamp-owned name may say what the lamp does.
+
+| Unclear | Says what happens |
+|---|---|
+| `on_pages_unless_early` | `colour_from_section_pages_not_mode_0b` |
+| `or_as_tint` | `white_or_its_reported_rgb` |
+| `rgbic_layers_with_variants` | A menu in the lamp's folder, named for its entries |
+
+New and renamed shared names pass a [gate review](review.md).
+
 ## Named fields, not byte strings
 
 Every value sent to a lamp is a named setting; never a hex or byte string to decode, and a comment does not count as
