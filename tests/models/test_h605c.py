@@ -9,11 +9,11 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h605c.video import THREE_MODES, InlineVideoState, VideoSubmode
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import InlineVideoState, Read, VideoSetting, VideoSubmode
+from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
-from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent, WholeRelativeBrightness, frames
-from custom_components.ha_govee_led_ble.runtime.intents.video import inline_video
+from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent, WholeRelativeBrightness, edit_video, frames
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
@@ -52,7 +52,7 @@ def test_signed_video_values_survive_saturation_edit(raw: int, saturation: int, 
     observed = reply.fields["video_inline"]
     assert isinstance(observed, InlineVideoState)
     assert observed == InlineVideoState(VideoSubmode.ONE, 0, saturation, True, softness, (10, 20, 30, 40))
-    _, packets, _ = inline_video(model, VideoIntent("movie", saturation=37), observed)
+    packets, _ = edit_video(model, VideoIntent("movie", saturation=37), observed)
     assert packets[0][5:8] == bytes([37, 1, softness])
 
 
@@ -157,7 +157,7 @@ def test_independent_video_limits(firmware: str, wifi: str, zones: bool, third: 
     assert model.video is not None
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video.registers) is zones
     assert any(step.read is Read.RELATIVE_BRIGHTNESS and step.optional for step in model.recovery_settings) is zones
-    assert model.video.three_submodes is third
+    assert (model.video.contract.captures is THREE_MODES) is third
 
 
 @pytest.mark.parametrize(
@@ -202,7 +202,7 @@ async def test_cold_movie_entry_uses_non_adjustable_zone_defaults(lamp, setup_en
     lamp.written.clear()
     intent = VideoIntent("movie", whole_screen=False, saturation=37, sound_effects=True, softness=24)
     with pytest.raises(ValueError, match="does not support video relative_brightness"):
-        await device.submit(replace(intent, inline_zones=(1, 1, 1, 1)))
+        await device.submit(replace(intent, zones=(1, 1, 1, 1)))
     with pytest.raises(ValueError, match="fresh complete video reply"):
         await device.submit(replace(intent, saturation=None))
     assert not any(packet[0] == 0x33 for packet in lamp.written)

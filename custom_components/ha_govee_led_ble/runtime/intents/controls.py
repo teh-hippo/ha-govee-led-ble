@@ -12,7 +12,6 @@ from ...models.vocab import (
     Read,
     Register,
     SelectSpec,
-    WhiteBalanceScale,
     part_mask_bits,
 )
 from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
@@ -22,7 +21,6 @@ from ...protocol.writers import (
     camera_controls,
     dreamview,
     dreamview_module,
-    parts,
     standard_commands,
     standard_queries,
     video_settings,
@@ -188,8 +186,6 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
         raise ValueError(f"{m.sku} cannot read {read}")
     if read is Read.LAMP_PRESETS and m.device_presets and (query := m.device_presets.request(())):
         return query
-    if read is Read.HDMI_BOX_LIGHT:
-        return parts.device_info()
     if own := m.own.queries.get(read):
         return own()
     if combined_query(m, read):
@@ -214,15 +210,8 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
     if read is Read.POWER_ON_BEHAVIOUR:
         return queries.power_on_behaviour()
     if read in DISPLAY_SETTING_READS:
-        if read is Read.BLANK_SCREEN and m.video and m.video.hdmi:
-            return standard_queries.query(DISPLAY_SETTING, setting="hdmi_blank_screen")
-        if (
-            read is Read.WHITE_BALANCE
-            and m.video is not None
-            and m.video.white_balance is WhiteBalanceScale.DIRECT_POSITION
-        ):
-            return standard_queries.query(DISPLAY_SETTING, setting="white_balance_position")
-        return standard_queries.query(DISPLAY_SETTING, setting=read.value)
+        balance = m.video.white_balance if m.video is not None and read is Read.WHITE_BALANCE else None
+        return standard_queries.query(DISPLAY_SETTING, setting=balance.setting if balance else read.value)
     if read in DREAMVIEW_READS and m.dreamview is not None and m.dreamview.module_addressed:
         setting = read.value.removeprefix("dreamview_") if read is not Read.DREAMVIEW else "switch"
         return dreamview_module.query(setting, music_group=m.dreamview.music_group)

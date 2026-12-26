@@ -66,8 +66,13 @@ _UNCONFIRMED_NAMES = {
     "power": "is_on",
     "brightness": "brightness_pct",
     "mode": "color_mode",
-    "video_inline": "video_settings",
 }
+
+
+def _unconfirmed_name(key: object) -> str:
+    if not isinstance(key, str):
+        return "color"
+    return "video_settings" if key.startswith("video_") else _UNCONFIRMED_NAMES.get(key, "color")
 
 
 async def async_setup_entry(
@@ -176,9 +181,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     def _unconfirmed(self) -> list[str]:
         names = {
-            _UNCONFIRMED_NAMES.get(key, "color") if isinstance(key, str) else "color"
-            for key, item in self.coordinator.device.state.fields.items()
-            if not item.confirmed
+            _unconfirmed_name(key) for key, item in self.coordinator.device.state.fields.items() if not item.confirmed
         }
         return sorted(names)
 

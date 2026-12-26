@@ -27,20 +27,18 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content,
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h605c.video import InlineVideoState, VideoSubmode
 from custom_components.ha_govee_led_ble.models.identity import IdentityValue
 from custom_components.ha_govee_led_ble.models.product import Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     MUSIC_PALETTE,
-    InlineVideoState,
     ProtocolConflictError,
     ProtocolId,
     Read,
     Register,
-    VideoLayout,
     VideoSetting,
-    VideoSubmode,
-    WhiteBalanceScale,
     part_mask_bits,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import video_settings
@@ -58,8 +56,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     DreamviewSound,
     DreamviewSwitch,
     EdgeBrightness,
-    HdmiSetting,
-    HdrContrast,
     Intent,
     MusicIntent,
     PartPower,
@@ -73,15 +69,16 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLowBlueLight,
     SetRegister,
     VideoIntent,
+    VideoRegister,
     WhiteBalance,
     WholeRelativeBrightness,
     complete,
+    edit_video,
     frames,
-    inline_video,
-    picture_capture_video,
     steps,
 )
 from custom_components.ha_govee_led_ble.studio import projection
+from tests.fake_lamp import frame
 from tests.lamps import DIRECT_VIDEO, HRGBIC
 from tools.rebuild_baseline.expectations import (
     KNOWN_FAILURES,
@@ -109,7 +106,7 @@ VIDEO_SETTINGS = {
     "video.whole_relative_brightness": VideoSetting.WHOLE_RELATIVE_BRIGHTNESS,
     "video.blank_screen.on": VideoSetting.BLANK_SCREEN,
     "video.black_border.on": VideoSetting.BLACK_BORDER,
-    "video.hdr_contrast": VideoSetting.HDR_CONTRAST,
+    "video.hdr_contrast": "hdr_contrast",
 }
 DREAMVIEW_INTENTS: dict[str, Callable[[dict[str, Any]], Intent]] = {
     "video_settings": lambda a: DreamviewSample(
@@ -287,22 +284,27 @@ def test_hdmi_video_wire_formats(label: str) -> None:
     for name in ("video.mode.movie", "video.mode.part_sound_sat50"):
         args = records[name]["args"]
         separate = label == "pact1.1-wifi-fw2.01.11-hw2.02.11"
-        mode = video_settings.hdmi_mode(
-            whole_screen=args["whole_screen"],
-            level=100 if separate else args["saturation"],
-            sound_effects=args["sound_effects"],
-            softness=args["softness"],
+        mode = frame(
+            0x33,
+            5,
+            0,
+            0,
+            9 if args["whole_screen"] else 8,
+            100 if separate else args["saturation"],
+            int(args["sound_effects"]),
+            2,
+            args["softness"],
         )
         frames = [mode.hex()]
         if separate:
-            frames.append(video_settings.saturation(args["saturation"]).hex())
+            frames.append(frame(0x33, 0xA9, 14, 1, args["saturation"]).hex())
         assert frames == records[name]["frames"]
 
 
 @pytest.mark.parametrize("hdr", [False, True])
 def test_hdmi_selection_keeps_mode_settings_without_rewriting_independent_saturation(hdr: bool) -> None:
     model = MODELS["H8604"].resolve(wifi_firmware="2.02.11" if hdr else None, wifi_hardware="2.01.11")
-    assert model.video and model.video.hdmi_hdr is hdr
+    assert model.video and bool(model.video.contract.apart) is hdr
     reported = {
         "video_whole_screen": True,
         "video_saturation": 73,
@@ -313,7 +315,7 @@ def test_hdmi_selection_keeps_mode_settings_without_rewriting_independent_satura
     intent = complete(VideoIntent("movie"), reported.get, model=model)
 
     assert [packet for step in steps(model, intent) for packet in frames(model, step)] == [
-        video_settings.hdmi_mode(whole_screen=True, level=41 if hdr else 73, sound_effects=True, softness=27)
+        frame(0x33, 5, 0, 0, 9, 41 if hdr else 73, 1, 2, 27)
     ]
 
 
@@ -583,15 +585,15 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
 def _video_intent(model: Resolved, kind: str, args: dict[str, Any]) -> Intent:
     match kind:
         case "hdmi_input":
-            return HdmiSetting(Read.HDMI_INPUT, args["input"])
+            return VideoRegister(Read.HDMI_INPUT, args["input"])
         case "hdmi_box_light":
-            return HdmiSetting(Read.HDMI_BOX_LIGHT, (args["on"], args["level"], False, args["input"]))
+            return VideoRegister(Read.HDMI_BOX_LIGHT, (args["on"], args["level"], False, args["input"]))
         case "color_calibration" | "color_calibration_red":
-            return HdmiSetting(Read.COLOUR_CALIBRATION, tuple(args["channels"]))
+            return VideoRegister(Read.COLOUR_CALIBRATION, tuple(args["channels"]))
         case "saturation_register":
-            return HdmiSetting(Read.VIDEO_SATURATION, args["level"])
+            return VideoRegister(Read.VIDEO_SATURATION, args["level"])
         case "sensitivity":
-            return HdmiSetting(Read.VIDEO_SENSITIVITY, args["level"])
+            return VideoRegister(Read.VIDEO_SENSITIVITY, args["level"])
         case "mode":
             return VideoIntent(
                 args["mode"],
@@ -599,7 +601,7 @@ def _video_intent(model: Resolved, kind: str, args: dict[str, Any]) -> Intent:
                 saturation=args["saturation"],
                 sound_effects=args["sound_effects"],
                 softness=args["softness"],
-                brightness=None if model.video and model.video.fresh_mode else BUILDER_BRIGHTNESS,
+                brightness=None if model.video and model.video.fresh else BUILDER_BRIGHTNESS,
                 reported=frozenset({"brightness"}),
             )
         case "relative_brightness":
@@ -611,7 +613,7 @@ def _video_intent(model: Resolved, kind: str, args: dict[str, Any]) -> Intent:
         case "black_border":
             return BlackBorder(args["on"])
         case "hdr_contrast":
-            return HdrContrast(args["level"])
+            return VideoRegister(Read.HDR_CONTRAST, args["level"])
         case "white_balance":
             return WhiteBalance(1)
     raise AssertionError(f"unmapped video record {kind}")
@@ -621,17 +623,10 @@ def _frames(model: Resolved, sent: Intent) -> list[bytes]:
     if isinstance(sent, EdgeBrightness) and model.sku in {"H6097", "H6099"}:
         # Replay the four-slot camera builder with a fresh zero pair matching its padding.
         return sent.frames(model, retained=bytes(2), count=4)
-    if isinstance(sent, VideoIntent) and model.video and model.video.inline_zones:
-        observed = InlineVideoState(VideoSubmode.ONE, 0, 50, False, 50, (50, 60, 70, 80))
-        return inline_video(model, sent, observed)[1]
-    if (
-        isinstance(sent, VideoIntent)
-        and model.video
-        and model.video.layout is not VideoLayout.STANDARD
-        and not sent.settings
-    ):
-        # A recorded builder call supplies all four fields. Never invent an observed mode for a partial request.
-        return picture_capture_video(model, sent, None)[1]
+    if isinstance(sent, VideoIntent) and model.video and model.video.fresh and not sent.settings:
+        # A recorded builder call supplies every setting but the H605C's zones. Never invent more than those.
+        shown = InlineVideoState(VideoSubmode.ONE, 0, 50, False, 50, (50, 60, 70, 80))
+        return edit_video(model, sent, shown if model.video.inline_zones else None)[0]
     if isinstance(sent, PartPower) and model.commands.writers.part_mask:
         part = next(part for part in model.parts if part.key == sent.key)
         sent = replace(sent, mask=part_mask_bits(model.parts) & ~(int(not sent.on) << part.enable))
@@ -771,7 +766,7 @@ def _video_setting_frames(model: Resolved, name: str, record: dict[str, Any]) ->
         raise ValueError(f"{model.sku} does not grant {setting}")
     if name == "video.white_balance":
         red, blue = record["args"]["gains"]
-        if model.video and model.video.white_balance is WhiteBalanceScale.DIRECT_POSITION:
+        if model.video and isinstance(model.video.white_balance, WhiteBalanceScale):
             if blue is not None:
                 raise ValueError("a direct white balance takes a single position, not two gains")
             return [frame.hex() for frame in _frames(model, WhiteBalance(red))]
@@ -811,16 +806,18 @@ def _video_template(model: Resolved, name: str, record: dict[str, Any]) -> list[
     assert isinstance(profile, VideoIntent) and model.video is not None
     payload = record["settings"]
     given = {type(setting): setting for setting in profile.settings}
-    if model.video.hdmi:
+    if model.video.controls:
         assert set(given) == {EdgeBrightness, BlankScreen}
         assert payload["color_calibration"] == [50, 50, 50]
         assert payload["hdmi_input"] == 1
         assert payload["video_sensitivity"] == 50
     elif "white_balance_position" in payload:
         assert WhiteBalance not in given  # untouched gain-table templates do not write white-balance gains
-        assert model.video.white_balance[payload["white_balance_position"] - 1] == tuple(payload["white_balance_wire"])
+        assert model.video.white_balance is not None
+        gains = bytes(payload["white_balance_wire"])
+        assert model.video.white_balance.encode(payload["white_balance_position"])[5:7] == gains
     else:
-        assert model.video.white_balance is WhiteBalanceScale.DIRECT_POSITION, "template has no scalar white balance"
+        assert isinstance(model.video.white_balance, WhiteBalanceScale), "template has no scalar white balance"
         assert set(given) == {WhiteBalance, EdgeBrightness, BlankScreen}, "scalar template setting set differs"
         assert given.get(WhiteBalance) == WhiteBalance(*payload["white_balance_wire"]), (
             "scalar white-balance setting differs"
@@ -847,9 +844,8 @@ def _check_inline_template(model: Resolved, profile: Intent, payload: dict[str, 
     assert isinstance(profile, VideoIntent)
     assert profile == VideoIntent("movie")
     before = InlineVideoState(VideoSubmode.ZERO, 1, 37, True, 24, (11, 32, 53, 74))
-    target, activation, settings = inline_video(model, profile, before)
-    assert target == replace(before, source=0)
-    assert not settings
+    activation, shown = edit_video(model, profile, before)
+    assert shown == {"video_inline": replace(before, source=0)}
     assert len(activation) == 1
     assert activation[0][:13] == bytes.fromhex("3305000000250118000b20354a")
 
@@ -859,7 +855,7 @@ def _check_inline_template(model: Resolved, profile: Intent, payload: dict[str, 
     [
         VideoIntent("game"),
         VideoIntent("movie", settings=(BlankScreen(False),)),
-        VideoIntent("movie", inline_zones=(100, 100, 100, 100)),
+        VideoIntent("movie", zones=(100, 100, 100, 100)),
         VideoIntent("movie", saturation=50),
     ],
 )

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import BACKLIGHT_PALETTE, STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
-from .video import WHITE_BALANCE_GAINS
+from .video import WHITE_BALANCE, video
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1",), optional=("wifi_firmware", "wifi_hardware"), listed_only=True
@@ -29,14 +29,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(STANDARD_MUSIC_MODES, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
-        edit=via.edit_fresh_video,
+        video(three_modes=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
         sound=True,
         edges=via.edge_levels if edges else None,
         brightness=whole,
-        white_balance=True,
-        white_balance_gains=WHITE_BALANCE_GAINS,
+        white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 120) if wifi.at_least("1.00.08") else None,
-        regions=3 if fw.at_least("1.00.15") and wifi.at_least("1.00.09") else 2,
     )
     yield spec.sync(via.controller, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)

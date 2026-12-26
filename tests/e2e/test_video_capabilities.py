@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNE
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import VideoLayout
+from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, Captures
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
@@ -108,20 +108,20 @@ def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
 
 
 @pytest.mark.parametrize(
-    ("layout", "inline", "label", "names", "partial"),
+    ("title", "label", "names", "partial"),
     [
-        (VideoLayout.STANDARD, True, "Capture mode", ("Smooth", "Vivid", "Solid"), {}),
-        (VideoLayout.FOUR_STYLE, False, "Picture style", ("Solid", "Vivid", "Smooth", "Delicate"), {"partial": True}),
+        ("Capture region", "Capture mode", ("Smooth", "Vivid", "Solid"), {}),
+        ("Picture style", "Picture style", ("Solid", "Vivid"), {"partial": True}),
     ],
 )
-def test_selectable_video_catalogue(layout, inline, label, names, partial) -> None:
+def test_selectable_video_catalogue(title, label, names, partial) -> None:
+    captures = Captures(tuple((name.lower(), name) for name in names), title, label, partial=bool(partial))
+
     def selectable(unit, spec, via, read):
         yield spec.light(power=via.power)
         yield spec.video(
             ("movie",),
-            layout,
-            regions=3 if inline else None,
-            edit=via.edit_fresh_video,
+            replace(CAPTURE_REGION_VIDEO, captures=captures),
         )
         yield spec.reports(read.mode, read.video)
 
@@ -131,7 +131,7 @@ def test_selectable_video_catalogue(layout, inline, label, names, partial) -> No
         "settings": [
             {
                 "id": "capture_region",
-                "label": "Capture region" if inline else "Picture style",
+                "label": title,
                 "kind": "scalar",
                 "fields": [
                     {

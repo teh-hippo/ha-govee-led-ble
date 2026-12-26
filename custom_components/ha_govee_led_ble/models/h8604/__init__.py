@@ -8,12 +8,12 @@ from ..vocab import (
     BACKLIGHT_PALETTE,
     STANDARD_MUSIC_MODES,
     StaticColour,
-    VideoSettings,
     on_pages,
     or_as_tint,
     send_sections,
 )
 from .music import selector
+from .video import BLANK_SCREEN, OWN, controls, video
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "2/1", "3/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -35,17 +35,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(STANDARD_MUSIC_MODES, selector, sensitivity=(0, 99))
     yield spec.video(
         ("movie",),
-        hdmi=True,
-        defaults=VideoSettings(whole_screen=True, saturation=100),
-        enclosure=via.enclosure_light(brightness=range(1, 101), selections=range(1, 11), fallback=9),
+        video(hdr=hdr),
         sound=True,
         edges=via.edge_levels(preserve_pair=True),
-        blank_screen=via.blank_screen(30, 0, detection=1),
+        blank_screen=BLANK_SCREEN,
         border=True,
-        sensitivity=True,
-        calibration=True,
-        saturation=hdr,
+        controls=controls(hdr=hdr),
     )
+    yield OWN
     if hdr:
         yield spec.actions(via.calibrate_hdr)
     yield spec.sync(via.module, max_members=10, same_brightness=True)

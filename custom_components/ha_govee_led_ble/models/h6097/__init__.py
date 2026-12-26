@@ -4,8 +4,9 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import BACKLIGHT_PALETTE, StaticColour, VideoLayout, on_pages, or_as_tint, send_sections
+from ..vocab import BACKLIGHT_PALETTE, StaticColour, on_pages, or_as_tint, send_sections
 from .music import music
+from .video import VIDEO, WHITE_BALANCE
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
 
@@ -35,11 +36,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.video(
         ("movie", "game"),
-        VideoLayout.PICTURE_CAPTURE,
-        edit=via.edit_fresh_video(retain_picture=True),
+        VIDEO,
         sound=True,
         edges=via.edge_levels(preserve_pair=True),
-        white_balance=True,
+        white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 120),
         border=True,
     )

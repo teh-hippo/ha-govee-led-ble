@@ -2,14 +2,15 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.h66a0.video import compose
+from custom_components.ha_govee_led_ble.models.video import PictureSettings
 from custom_components.ha_govee_led_ble.protocol.frame import guard, parse, schema_root
-from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import four_style_video_selector
 
 
 @pytest.mark.parametrize("source", [0, 1])
 @pytest.mark.parametrize("style", [8, 9, 10, 11])
 def test_source_and_style_are_independent(source: int, style: int) -> None:
-    frame = four_style_video_selector(source, picture_style=style, saturation=44, sound_effects=True, softness=35)
+    frame = compose(source, PictureSettings(style, 44, True, 35))
     assert frame[:9] == bytes((0x33, 5, 0, source, style, 44, 1, 2, 35))
     assert guard("h66a0", [frame]) == [frame]
     reply = parse(schema_root("h66a0").VideoState, frame[3:-1])

@@ -127,8 +127,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             | intents.EdgeBrightness()
             | intents.BlankScreen()
             | intents.BlackBorder()
-            | intents.HdmiSetting()
-            | intents.HdrContrast()
+            | intents.VideoRegister()
             | intents.WholeRelativeBrightness()
         ):
             return intents.setting_fields(m, intent)
@@ -160,11 +159,11 @@ def confirmation_queries(m: Resolved, evidence: Evidence | None, values: Mapping
     return [Query(evidence)]
 
 
-def inline_control(intent: intents.VideoIntent) -> tuple[object, ...]:
-    zones = tuple(i for i, value in enumerate(intent.inline_zones or ()) if value is not None)
+def fresh_video_control(intent: intents.VideoIntent) -> tuple[object, ...]:
+    zones = tuple(i for i, value in enumerate(intent.zones or ()) if value is not None)
     return (
         intents.VideoIntent,
-        intent.whole_screen is not None or intent.submode is not None or intent.picture_style is not None,
+        intent.whole_screen is not None or intent.capture is not None,
         intent.saturation is not None,
         intent.sound_effects is not None,
         intent.softness is not None,

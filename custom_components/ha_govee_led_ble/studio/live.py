@@ -222,9 +222,7 @@ class Live:
 
             intent = (
                 compiled.intent
-                if isinstance(compiled.intent, intents.VideoIntent)
-                and model.video is not None
-                and model.video.fresh_mode
+                if isinstance(compiled.intent, intents.VideoIntent) and model.video is not None and model.video.fresh
                 else intents.complete(compiled.intent, device.state.reported, device.commands.saved, model=model)
             )
             revision = device.observation_revision

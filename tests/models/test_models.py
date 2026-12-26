@@ -27,6 +27,8 @@ from custom_components.ha_govee_led_ble.models import catalogue, registry
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h66a0.video import CONTRAST
+from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (
@@ -42,6 +44,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Video,
 )
 from custom_components.ha_govee_led_ble.models.static_colour import flagged, whole_unless_early
+from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
@@ -53,10 +56,8 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Clock,
     Control,
     EffectKind,
-    InlineVideoState,
     MusicMode,
     MusicPreset,
-    PictureStyle,
     PolledRead,
     ProtocolId,
     Read,
@@ -64,10 +65,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Scenes,
     SectionLayout,
     Transfer,
-    VideoLayout,
     VideoSetting,
-    VideoSubmode,
-    WhiteBalanceScale,
     part_mask_bits,
     rgbic_layers,
     rgbic_layers_with_variants,
@@ -116,10 +114,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     VideoIntent,
     cancel_light_count,
     check_video,
+    edit_video,
     evidence,
     frames,
-    inline_video,
-    picture_capture_video,
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame, mode_colours
@@ -546,7 +543,7 @@ def test_fresh_video_templates_refuse_invalid_fields_and_unsupported_settings(fi
     model = replace(
         base,
         declarations=tuple(
-            replace(d, edit=Operations.edit_fresh_video) if isinstance(d, Video) else d for d in base.declarations
+            replace(d, contract=CAPTURE_REGION_VIDEO) if isinstance(d, Video) else d for d in base.declarations
         ),
     )
     content = {"kind": "video", "mode": "movie", **fields}
@@ -1438,19 +1435,8 @@ def test_every_declared_scene_mode_and_read_builds(model: Product) -> None:
         for mode in resolved.music.modes if resolved.music and Capability.MUSIC in resolved.capabilities else ():
             assert frames(resolved, MusicIntent(mode.slug))
         for video in resolved.video.modes if resolved.video and Capability.VIDEO in resolved.capabilities else ():
-            if resolved.video is not None and resolved.video.inline_zones:
-                observed = InlineVideoState(VideoSubmode.ONE, 0, 50, False, 50, (100, 100, 100, 100))
-                assert inline_video(resolved, VideoIntent(video.slug), observed)[1]
-            elif resolved.video is not None and resolved.video.layout is not VideoLayout.STANDARD:
-                intent = VideoIntent(video.slug, saturation=50, sound_effects=False, softness=50)
-                _, encoded, _ = picture_capture_video(
-                    resolved,
-                    replace(intent, picture_style=PictureStyle.SOLID)
-                    if resolved.video.layout is VideoLayout.FOUR_STYLE
-                    else replace(intent, whole_screen=False),
-                    None,
-                )
-                assert encoded
+            if resolved.video is not None and (fresh := resolved.video.fresh):
+                assert edit_video(resolved, VideoIntent(video.slug), fresh.first(video.source))[0]
             else:
                 assert frames(resolved, VideoIntent(video.slug))
         for read in resolved.reads - {Read.SEGMENTS}:
@@ -1531,9 +1517,9 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
             with pytest.raises(RefusedFrameError):
                 guard(model.schema, [request])
 
-    if not any(VideoSetting.HDR_CONTRAST in resolved.video_settings for resolved in resolved_all):
+    if not any("hdr_contrast" in resolved.video_settings for resolved in resolved_all):
         with pytest.raises(RefusedFrameError):
-            guard(model.schema, [video_settings.hdr_contrast(1)])
+            guard(model.schema, [CONTRAST.encode(1)])
 
     if not any(VideoSetting.BLACK_BORDER in resolved.video_settings for resolved in resolved_all):
         for enabled in (False, True):
@@ -1541,7 +1527,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
                 guard(model.schema, [video_settings.black_border(enabled)])
 
     if not any(
-        resolved.video is not None and resolved.video.white_balance is WhiteBalanceScale.DIRECT_POSITION
+        resolved.video is not None and isinstance(resolved.video.white_balance, WhiteBalanceScale)
         for resolved in resolved_all
     ):
         with pytest.raises(RefusedFrameError):
@@ -1603,7 +1589,7 @@ def test_only_hdmi_box_models_take_enclosure_writes() -> None:
     for model in MODELS:
         if not any(Read.HDMI_BOX_LIGHT in resolved.reads for resolved in model.variants):
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [video_settings.hdmi_box_light(True, 50, False, 1)])
+                guard(model.schema, [BOX.encode((True, 50, False, 1))])
 
 
 def _check_segment_query_bounds(model: Product) -> None:

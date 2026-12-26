@@ -38,7 +38,9 @@ def music(mode: str, *, start: Callable[..., bytes] | None) -> MusicSpec:
 
 
 def camera() -> VideoSpec:
-    return next(spec for model in _shipped() if (spec := model.video_spec) and spec.contract)
+    return next(
+        spec for model in _shipped() if (spec := model.video_spec) and spec.contract.compose and not spec.controls
+    )
 
 
 def own_editor(name: str, *, cells: bool = False) -> Editor:

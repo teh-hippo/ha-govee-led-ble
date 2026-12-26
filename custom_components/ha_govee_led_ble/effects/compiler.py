@@ -1,30 +1,23 @@
 """Saved-effect content to one runtime intent, checked against the model's Studio facts."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
 from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
+from ..models.video import BlankScreenControl, Video, VideoNumber
 from ..models.vocab import (
-    HDMI_BLANK_DELAYS,
-    HDMI_INPUTS,
-    HDR_POSITIONS,
-    INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
     BlankScreenTimerChoices,
     Capability,
     EffectKind,
     EffectRoute,
     OwnPaletteFamily,
-    PictureStyle,
-    Read,
     Start,
-    Video,
     VideoSetting,
-    VideoSubmode,
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
@@ -54,11 +47,6 @@ _BLANK_POLICY = (
     "blank_screen_low_brightness_duration_seconds",
     "blank_screen_same_tone_duration_seconds",
 )
-_BOX_KEYS = ("box_enabled", "box_brightness", "box_automatic", "box_selection")
-_CALIBRATION_KEYS = ("calibration_yellow", "calibration_blue", "calibration_purple", "calibration_red")
-_HDMI_KEYS = frozenset(
-    {"hdmi_input", "video_sensitivity", "blank_screen_duration_seconds", *_BOX_KEYS, *_CALIBRATION_KEYS}
-)
 _ALLOWED_VIDEO_KEYS = frozenset(
     {
         "kind",
@@ -72,7 +60,6 @@ _ALLOWED_VIDEO_KEYS = frozenset(
         "relative_brightness",
         "blank_screen",
         "black_border",
-        "hdr_contrast",
         "whole_relative_brightness",
         *_BLANK_POLICY,
     }
@@ -391,11 +378,10 @@ def _music_for_mode(content: Mapping[str, Any], mode: MusicMode, sensitivity: in
     )
 
 
-def _capture_mode(model: Resolved, capture: object) -> VideoSubmode | PictureStyle:
-    video = model.video
-    if video is None or not video.capture_modes:
-        raise EffectError(f"{model.sku} has no three-value video capture mode")
-    options = video.capture_modes
+def _capture_mode(model: Resolved, video: Video, capture: object) -> object:
+    if (offered := video.contract.captures) is None:
+        raise EffectError(f"{model.sku} has no video capture mode")
+    options = dict(offered.choices)
     if not isinstance(capture, str) or capture not in options:
         raise EffectError(f"{model.sku} does not support video capture mode {capture!r}")
     return options[capture]
@@ -419,48 +405,35 @@ def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices) 
     return policy
 
 
-def _hdmi_settings(content: Mapping[str, Any], video: Video) -> list[intents.VideoSettingIntent]:
+def _own_settings(content: Mapping[str, Any], video: Video) -> list[intents.VideoSettingIntent]:
     settings: list[intents.VideoSettingIntent] = []
-    if any(content.get(key) is not None for key in _BOX_KEYS):
-        if not all(content.get(key) is not None for key in _BOX_KEYS):
-            raise EffectError("HDMI box light needs all four settings")
-        if video.enclosure is None:
-            raise EffectError("This lamp has no HDMI box light")
-        box = (
-            _flag(content, "box_enabled"),
-            integer(content, "box_brightness", video.enclosure.brightness.start, video.enclosure.brightness[-1]),
-            _flag(content, "box_automatic"),
-            integer(content, "box_selection", video.enclosure.selections.start, video.enclosure.selections[-1]),
+    for control in video.controls:
+        given = [content.get(item.key) for item in control.fields]
+        if all(value is None for value in given):
+            continue
+        if None in given:
+            raise EffectError(f"{control.label} needs all its settings")
+        values = tuple(
+            integer(content, item.key, item.minimum, item.maximum)
+            if isinstance(item, VideoNumber)
+            else _flag(content, item.key)
+            for item in control.fields
         )
-        settings.append(intents.HdmiSetting(Read.HDMI_BOX_LIGHT, box))
-    if content.get("hdmi_input") is not None:
-        settings.append(
-            intents.HdmiSetting(Read.HDMI_INPUT, integer(content, "hdmi_input", HDMI_INPUTS.start, HDMI_INPUTS[-1]))
-        )
-    if content.get("video_sensitivity") is not None:
-        settings.append(
-            intents.HdmiSetting(Read.VIDEO_SENSITIVITY, integer(content, "video_sensitivity", 1, PERCENT_MAX))
-        )
-    if any(content.get(key) is not None for key in _CALIBRATION_KEYS):
-        if not video.hdmi_hdr and content.get("calibration_red") is not None:
-            raise EffectError("HDMI red calibration requires HDR")
-        keys = _CALIBRATION_KEYS if video.hdmi_hdr else _CALIBRATION_KEYS[:-1]
-        channels = tuple(integer(content, key, 1, PERCENT_MAX) for key in keys)
-        settings.append(intents.HdmiSetting(Read.COLOUR_CALIBRATION, channels))
+        settings.append(intents.VideoRegister(control.read, values[0] if len(values) == 1 else values))
     return settings
 
 
-def _video_blank_policy(content: Mapping[str, Any], video: Video) -> BlankScreenPolicy | None:
-    if not video.hdmi:
-        return _blank_policy(content, video.blank_screen_timer_choices)
+def _video_blank_policy(content: Mapping[str, Any], blank: BlankScreenControl | None) -> BlankScreenPolicy | None:
+    if blank is None or blank.delay is None:
+        return _blank_policy(content, BlankScreenTimerChoices() if blank is None else blank.timers)
     if any(content.get(key) is not None for key in _BLANK_POLICY):
-        raise EffectError("HDMI blank screen takes a single delay")
-    if content.get("blank_screen_duration_seconds") is None:
+        raise EffectError("this blank screen takes a single delay")
+    if content.get(blank.delay.key) is None:
         return None
     if content.get("blank_screen") is None:
         raise EffectError("a blank-screen delay needs blank_screen")
-    seconds = integer(content, "blank_screen_duration_seconds", HDMI_BLANK_DELAYS.start, HDMI_BLANK_DELAYS[-1])
-    return BlankScreenPolicy(1, seconds, 0)
+    seconds = integer(content, blank.delay.key, blank.delay.minimum, blank.delay.maximum)
+    return replace(blank.policy, low_brightness_seconds=seconds)
 
 
 def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
@@ -468,11 +441,11 @@ def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
         return None
     if not isinstance(levels, Mapping):
         raise EffectError("relative brightness must give a level for each zone")
-    if any(zone not in video.brightness_zones for zone in levels):
+    if any(zone not in video.zones for zone in levels):
         raise EffectError("relative brightness contains an unknown zone")
     return tuple(
         None if video.inline_zones and zone not in levels else integer(levels, zone, 1, PERCENT_MAX)
-        for zone in video.brightness_zones
+        for zone in video.zones
     )
 
 
@@ -481,7 +454,9 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
     video = model.video
     if video is None or content.get("mode") not in {mode.slug for mode in video.modes}:
         raise EffectError(f"unknown video mode {content.get('mode')!r}")
-    allowed = _ALLOWED_VIDEO_KEYS | _HDMI_KEYS if video.hdmi else _ALLOWED_VIDEO_KEYS
+    allowed = _ALLOWED_VIDEO_KEYS | {item.key for control in video.controls for item in control.fields}
+    if video.blank_screen is not None and video.blank_screen.delay is not None:
+        allowed |= {video.blank_screen.delay.key}
     unknown = sorted(key for key in content if key not in allowed and content[key] is not None)
     if unknown:
         raise EffectError(f"{model.sku} has no video setting {', '.join(unknown)}")
@@ -489,50 +464,39 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
     if content.get("full_screen") is not None:
         given["whole_screen"] = _flag(content, "full_screen")
     if (capture := content.get("capture_mode")) is not None:
-        selection = _capture_mode(model, capture)
-        given["picture_style" if isinstance(selection, PictureStyle) else "submode"] = selection
+        given["capture"] = _capture_mode(model, video, capture)
     if content.get("saturation") is not None:
-        given["saturation"] = integer(content, "saturation", *video.saturation_bounds)
+        given["saturation"] = integer(content, "saturation", *video.contract.saturation)
     if content.get("sound_effects") is not None:
         given["sound_effects"] = _flag(content, "sound_effects")
     if content.get("sound_effects_softness") is not None:
-        given["softness"] = integer(content, "sound_effects_softness", *video.softness_bounds)
+        given["softness"] = integer(content, "sound_effects_softness", *video.contract.softness)
     zones = _video_zones(video, content.get("relative_brightness"))
     blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
-    policy = _video_blank_policy(content, video)
-    settings = _hdmi_settings(content, video) if video.hdmi else []
+    policy = _video_blank_policy(content, video.blank_screen)
+    settings = _own_settings(content, video)
     if content.get("white_balance_position") is not None:
-        if video.white_balance_read_only:
+        if video.white_balance is None or not video.white_balance.adjustable:
             raise EffectError("this light does not support manual white balance")
+        positions = video.white_balance.positions
         settings.append(
-            intents.WhiteBalance(
-                integer(
-                    content,
-                    "white_balance_position",
-                    video.white_balance_positions.start,
-                    video.white_balance_positions.stop - 1,
-                )
-            )
+            intents.WhiteBalance(integer(content, "white_balance_position", positions.start, positions.stop - 1))
         )
     if zones is not None:
         if video.inline_zones:
-            if len(zones) != len(INLINE_VIDEO_ZONES):
-                raise EffectError("inline video needs four zones")
-            given["inline_zones"] = (zones[0], zones[1], zones[2], zones[3])
+            given["zones"] = zones
         else:
             settings.append(intents.EdgeBrightness(tuple(level for level in zones if level is not None)))
     if blank is not None:
         settings.append(intents.BlankScreen(blank, policy))
     if content.get("whole_relative_brightness") is not None:
         level = integer(content, "whole_relative_brightness", 1, PERCENT_MAX)
-        if video.mode_brightness:
+        if video.contract.offers_brightness:
             given["brightness"] = level
         elif VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in video.registers:
             settings.append(intents.WholeRelativeBrightness(level))
         else:
             raise EffectError("this light does not support whole-strip video brightness")
-    if content.get("hdr_contrast") is not None:
-        settings.append(intents.HdrContrast(integer(content, "hdr_contrast", HDR_POSITIONS.start, HDR_POSITIONS[-1])))
     if content.get("black_border") is not None:
         settings.append(intents.BlackBorder(_flag(content, "black_border")))
     return intents.VideoIntent(content["mode"], **given, settings=tuple(settings))

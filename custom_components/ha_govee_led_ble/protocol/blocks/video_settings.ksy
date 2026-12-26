@@ -20,14 +20,12 @@ seq:
       cases:
         'command_op::display_setting': display_setting
         'command_op::relative_brightness': relative_brightness
-        'command_op::hdmi_box_light': hdmi_box_light
   - id: checksum
     type: u1
 enums:
   command_op:
     0xa9: display_setting
     0xae: relative_brightness
-    0xb6: hdmi_box_light
   display_setting_id:
     0x01: video_sensitivity
     0x03: hdmi_input
@@ -46,33 +44,10 @@ enums:
   blank_screen_detection:
     0x01: low_brightness
     0x02: same_tone
-  hdr_position_limit:
-    1: minimum
-    4: maximum
   white_balance_position_limit:
     1: minimum
     100: maximum
 types:
-  hdmi_box_light:
-    seq:
-      - id: enabled
-        type: u1
-        valid:
-          max: 1
-      - id: brightness
-        type: u1
-        valid:
-          min: 1
-      - id: manual
-        type: u1
-        valid:
-          max: 1
-      - id: selection
-        type: u1
-        valid:
-          expr: manual == 0 or (_ >= 1 and _ <= 10)
-      - id: tail
-        size-eos: true
   display_setting:
     seq:
       - id: setting
@@ -85,49 +60,14 @@ types:
         type:
           switch-on: setting
           cases:
-            'display_setting_id::video_saturation': saturation
-            'display_setting_id::video_sensitivity': saturation
-            'display_setting_id::hdmi_input': hdmi_input
-            'display_setting_id::colour_calibration': colour_calibration
-            'display_setting_id::hdmi_blank_screen': hdmi_blank_screen
             'display_setting_id::white_balance': white_balance
             'display_setting_id::whole_relative_brightness': whole_relative_brightness
             'display_setting_id::white_balance_position': white_balance_position
             'display_setting_id::blank_screen': blank_screen
-            'display_setting_id::hdr_contrast': hdr_contrast
             'display_setting_id::black_border': black_border
       - id: unknown_tail
         size-eos: true
   whole_relative_brightness:
-    seq:
-      - id: level
-        type: u1
-        valid:
-          min: 1
-          max: 100
-  hdmi_input:
-    seq:
-      - id: port
-        type: u1
-        valid:
-          min: 1
-          max: 4
-  hdmi_blank_screen:
-    seq:
-      - id: is_on
-        type: u1
-        valid:
-          max: 1
-      - id: seconds
-        type: u2
-  colour_calibration:
-    seq:
-      - id: levels
-        type: u1
-        repeat: eos
-        valid:
-          max: 100
-  saturation:
     seq:
       - id: level
         type: u1
@@ -165,16 +105,6 @@ types:
         valid:
           min: white_balance_position_limit::minimum.to_i
           max: white_balance_position_limit::maximum.to_i
-  hdr_contrast:
-    seq:
-      - id: enabled
-        type: u1
-        valid: 1
-      - id: position
-        type: u1
-        valid:
-          min: hdr_position_limit::minimum.to_i
-          max: hdr_position_limit::maximum.to_i
   black_border:
     doc: >
       Whether picture borders are ignored. The reply's preceding length byte is not

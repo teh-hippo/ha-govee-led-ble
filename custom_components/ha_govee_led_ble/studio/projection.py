@@ -8,17 +8,13 @@ from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, own_templates
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
+from ..models.video import VideoControl
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
-    HDMI_BLANK_DELAYS,
-    HDMI_INPUTS,
-    HDR_POSITIONS,
     Capability,
     EffectKind,
     OwnPaletteFamily,
-    VideoLayout,
     VideoSetting,
-    WhiteBalanceScale,
 )
 from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
@@ -28,16 +24,11 @@ _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
     VideoSetting.SOUND_EFFECTS,
     VideoSetting.BLANK_SCREEN,
-    VideoSetting.HDR_CONTRAST,
     VideoSetting.BLACK_BORDER,
     VideoSetting.SATURATION,
     VideoSetting.WHITE_BALANCE,
     VideoSetting.RELATIVE_BRIGHTNESS,
     VideoSetting.WHOLE_RELATIVE_BRIGHTNESS,
-    VideoSetting.HDMI_INPUT,
-    VideoSetting.HDMI_BOX_LIGHT,
-    VideoSetting.VIDEO_SENSITIVITY,
-    VideoSetting.COLOUR_CALIBRATION,
 )
 
 
@@ -282,7 +273,24 @@ def _video(model: Resolved) -> dict[str, Any] | None:
         return None
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.video.modes],
-        "settings": [_video_setting(model, setting) for setting in video_settings(model)],
+        "settings": [
+            *(_video_setting(model, setting) for setting in video_settings(model)),
+            *(_own_video_setting(control) for control in model.video.controls),
+        ],
+    }
+
+
+def _own_video_setting(control: VideoControl) -> dict[str, Any]:
+    return {
+        "id": control.read.value,
+        "label": control.label,
+        "kind": "scalar",
+        "fields": [
+            {"key": item.key, "label": item.label, "section": "image", "control": item.control}
+            for item in control.fields
+        ],
+        "blank_screen_policy": None,
+        **({"partial": True} if control.partial else {}),
     }
 
 
@@ -290,7 +298,7 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
     video = model.video
     if video is None:
         raise ValueError("video settings need a video specification")
-    defaults = video.authoring_defaults
+    defaults = video.contract.authoring
 
     def scalar(
         label: str, *fields: dict[str, Any], partial: bool = False, policy: dict[str, Any] | None = None
@@ -315,38 +323,17 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
     def switch(key: str, label: str, section: str, *, default: bool = False) -> dict[str, Any]:
         return {"key": key, "label": label, "section": section, "control": {"kind": "switch", "default": default}}
 
-    if setting is VideoSetting.HDMI_INPUT:
-        return scalar("HDMI input", number(setting.value, "Input", 1, HDMI_INPUTS.start, HDMI_INPUTS[-1]))
-    if setting is VideoSetting.VIDEO_SENSITIVITY:
-        return scalar("Sensitivity", number(setting.value, "Sensitivity", 50, 1, _DEFAULT_PERCENT))
-    if setting is VideoSetting.HDMI_BOX_LIGHT and (box := video.enclosure):
-        return scalar(
-            "Box light",
-            switch("box_enabled", "Box light", "image"),
-            number("box_brightness", "Box brightness", 50, box.brightness.start, box.brightness[-1]),
-            switch("box_automatic", "Automatic", "image", default=True),
-            number("box_selection", "Selection", box.fallback, box.selections.start, box.selections[-1]),
-        )
-    if setting is VideoSetting.COLOUR_CALIBRATION:
-        channels = ("yellow", "blue", "purple", "red") if video.hdmi_hdr else ("yellow", "blue", "purple")
-        return scalar(
-            "Colour calibration",
-            *(number(f"calibration_{colour}", colour.title(), 50, 1, _DEFAULT_PERCENT) for colour in channels),
-        )
     if setting is VideoSetting.CAPTURE_REGION:
         default: str | bool
         choices: tuple[tuple[str | bool, str], ...]
         label = "Capture region"
-        if modes := video.capture_modes:
-            partial = video.layout is VideoLayout.FOUR_STYLE
-            field_label = "Capture mode"
-            if partial:
-                label = field_label = "Picture style"
-            key, default = "capture_mode", next(iter(modes))
-            choices = tuple((value, value.title()) for value in modes)
+        if captures := video.contract.captures:
+            label, field_label, partial = captures.title, captures.label, captures.partial
+            choices = tuple((name, name.title()) for name, _value in captures.choices)
+            key, default = "capture_mode", choices[0][0]
         else:
             field_label = "Capture area"
-            key, default, partial = "full_screen", bool(defaults.whole_screen), video.fresh_mode
+            key, default, partial = "full_screen", bool(defaults.whole_screen), video.fresh is not None
             choices = ((True, "Full screen"), (False, "Part screen"))
         return scalar(
             label,
@@ -374,22 +361,16 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
                 "control": {
                     "kind": "number",
                     "default": defaults.softness,
-                    "min": video.softness_bounds[0],
-                    "max": video.softness_bounds[1],
+                    "min": video.contract.softness[0],
+                    "max": video.contract.softness[1],
                 },
             },
-            partial=video.fresh_mode,
+            partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHOLE_RELATIVE_BRIGHTNESS:
         return scalar(
             "Whole-strip brightness",
             number(setting.value, "Whole-strip brightness", 50, 1, _DEFAULT_PERCENT),
-            partial=True,
-        )
-    if setting is VideoSetting.HDR_CONTRAST:
-        return scalar(
-            "HDR contrast",
-            number(setting.value, "HDR contrast", HDR_POSITIONS.start, HDR_POSITIONS.start, HDR_POSITIONS[-1]),
             partial=True,
         )
     if setting is VideoSetting.BLACK_BORDER:
@@ -398,24 +379,20 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
             switch("black_border", "Black bar elimination", "image"),
         )
     if setting is VideoSetting.BLANK_SCREEN:
-        policy = video.blank_screen
-        if policy is None:
+        blank = video.blank_screen
+        if blank is None:
             raise ValueError("blank screen needs a default policy")
-        if video.hdmi:
+        policy = blank.policy
+        if blank.delay is not None:
             return scalar(
                 "Blank screen",
                 switch("blank_screen", "Blank screen", "general"),
                 {
-                    "key": "blank_screen_duration_seconds",
-                    "label": "Delay (seconds)",
+                    "key": blank.delay.key,
+                    "label": blank.delay.label,
                     "section": "general",
                     "when_true": "blank_screen",
-                    "control": {
-                        "kind": "number",
-                        "min": HDMI_BLANK_DELAYS.start,
-                        "max": HDMI_BLANK_DELAYS[-1],
-                        "default": policy.low_brightness_seconds,
-                    },
+                    "control": blank.delay.control,
                 },
             )
         return scalar(
@@ -425,18 +402,19 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
                 "default_detection": policy.detection,
                 "default_low_brightness_seconds": policy.low_brightness_seconds,
                 "default_same_tone_seconds": policy.same_tone_seconds,
-                "timer_choices": video.blank_screen_timer_choices._asdict(),
+                "timer_choices": blank.timers._asdict(),
             },
         )
     if setting is VideoSetting.SATURATION:
         return scalar(
             "Saturation",
-            number(setting.value, "Saturation", defaults.saturation, *video.saturation_bounds),
-            partial=video.fresh_mode,
+            number(setting.value, "Saturation", defaults.saturation, *video.contract.saturation),
+            partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHITE_BALANCE:
-        positions = video.white_balance_positions
-        direct = video.white_balance is WhiteBalanceScale.DIRECT_POSITION
+        balance = video.white_balance
+        if balance is None:
+            raise ValueError("white balance needs its positions")
         return scalar(
             "White balance",
             {
@@ -445,10 +423,9 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
                 "section": "image",
                 "control": {
                     "kind": "number",
-                    "default": None if direct else max(1, (len(positions) + 1) // 2),
-                    "min": positions.start,
-                    "max": max(1, positions.stop - 1),
-                    **({} if direct else {"endpoints": ["Cool", "Warm"]}),
+                    "min": balance.positions.start,
+                    "max": balance.positions.stop - 1,
+                    **balance.control,
                 },
             },
         )
@@ -459,7 +436,7 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
         "label": "Relative brightness",
         "kind": "zones",
         "key": "relative_brightness",
-        "zones": list(video.brightness_zones),
+        "zones": list(video.zones),
         "min": 1,
         "max": _DEFAULT_PERCENT,
         "default": _DEFAULT_PERCENT,

@@ -10,19 +10,19 @@ import pytest
 from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
+from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h605c.video import InlineVideoState, VideoSubmode, video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    InlineVideoState,
     Pacing,
     Read,
     VideoSetting,
-    VideoSubmode,
 )
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import CompiledSubmission
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import EdgeBrightness, VideoIntent
+from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue, video_settings
@@ -37,8 +37,7 @@ def _inline(unit, spec, via, read, *, three=True):
     yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
-        edit=via.edit_fresh_video,
-        regions=3 if three else 2,
+        video(three_modes=three, zones=True),
         sound=True,
         edges=via.edge_levels,
     )
@@ -54,7 +53,7 @@ SPEAKS = Speaks(MODEL, "HINLINE_EEFF", b"1.10.04", b"3.02.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 2, 0, 35, 1, 25, 0, 10, 20, 30, 40])
 FULL = VideoIntent(
-    "game", submode=VideoSubmode.TWO, saturation=40, sound_effects=False, softness=1, inline_zones=(12, 23, 34, 45)
+    "game", capture=VideoSubmode.TWO, saturation=40, sound_effects=False, softness=1, zones=(12, 23, 34, 45)
 )
 
 
@@ -64,11 +63,9 @@ def test_video_commands_cannot_cross_layouts(lamp) -> None:
         intents.check_video(standard, FULL)
     with pytest.raises(ValueError, match="inline settings"):
         intents.frames(standard, FULL)
-    with pytest.raises(ValueError, match="picture/capture"):
-        intents.picture_capture_video(MODEL, FULL, None)
     assert MODEL.video is not None
     two_modes = _product(three=False).resolve()
-    with pytest.raises(ValueError, match="third video submode"):
+    with pytest.raises(ValueError, match="that video submode"):
         intents.check_video(two_modes, FULL)
 
 
@@ -90,7 +87,7 @@ def test_inline_mode_reply_retains_all_values(lamp, submode) -> None:
 
 async def test_partial_zone_write_keeps_other_fields_and_zones(device, lamp) -> None:
     device.state.remembered["video_inline"] = "stale"
-    assert await device.submit(VideoIntent("game", inline_zones=(None, 55, None, 65)))
+    assert await device.submit(VideoIntent("game", zones=(None, 55, None, 65)))
 
     assert lamp.mode == bytes([0, 2, 1, 35, 1, 25, 0, 10, 55, 30, 65])
     assert all(item[2] == 1 for item in lamp.written if item[:2] == bytes([QUERY_PREFIX, Domain.colour_mode]))
@@ -150,12 +147,10 @@ async def test_partial_profile_preserves_unedited_zones(device, lamp) -> None:
     [None, bytes([0x04, 0x34, 0x12]), bytes([0x0A, 0x34, 0x12]), bytes([0x13, 0x30, 50])],
     ids=["static", "scene", "diy", "music"],
 )
-@pytest.mark.parametrize("zone_setting", [False, True], ids=["inline-zones", "edge-setting"])
-async def test_complete_explicit_video_enters_from_fresh_non_video(device, lamp, mode, zone_setting) -> None:
+async def test_complete_explicit_video_enters_from_fresh_non_video(device, lamp, mode) -> None:
     lamp.mode = mode
-    intent = replace(FULL, inline_zones=None, settings=(EdgeBrightness((12, 23, 34, 45)),)) if zone_setting else FULL
 
-    assert await device.submit(intent)
+    assert await device.submit(FULL)
     assert lamp.mode == bytes([0, 2, 1, 40, 0, 1, 0, 12, 23, 34, 45])
     assert device.state.field("video_inline").confirmed
     mode_queries = [i for i, item in enumerate(lamp.written) if item[:2] == bytes([QUERY_PREFIX, Domain.colour_mode])]
@@ -169,7 +164,7 @@ async def test_two_submode_boolean_request_can_enter_video(device, lamp) -> None
     device.identity.model = _product(three=False)
     lamp.mode = None
 
-    assert await device.submit(replace(FULL, submode=None, whole_screen=False))
+    assert await device.submit(replace(FULL, capture=None, whole_screen=False))
     assert lamp.mode == bytes([0, 0, 1, 40, 0, 1, 0, 12, 23, 34, 45])
 
 
@@ -192,7 +187,7 @@ async def test_queued_partial_after_complete_entry_uses_new_video_state(device, 
     lamp.mode = None
     results = await asyncio.gather(
         device.submit(FULL),
-        device.submit(VideoIntent("game", inline_zones=(None, 55, None, None))),
+        device.submit(VideoIntent("game", zones=(None, 55, None, None))),
     )
 
     assert results[0] is True and results[1] is True
@@ -202,12 +197,12 @@ async def test_queued_partial_after_complete_entry_uses_new_video_state(device, 
 @pytest.mark.parametrize(
     "changes",
     [
-        {"submode": None},
+        {"capture": None},
         {"saturation": None},
         {"sound_effects": None},
         {"softness": None},
-        {"inline_zones": None},
-        {"inline_zones": (12, None, 34, 45)},
+        {"zones": None},
+        {"zones": (12, None, 34, 45)},
     ],
     ids=["submode", "saturation", "sound", "softness", "zones", "one-zone"],
 )
@@ -262,11 +257,10 @@ async def test_mode_only_profile_does_not_use_inline_video_history_from_static(d
         {"saturation": 0},
         {"softness": 101},
         {"softness": 0},
-        {"submode": 3},
+        {"capture": 3},
         {"whole_screen": False},
-        {"inline_zones": (50, 50, 50)},
-        {"inline_zones": (1, 2, 3, 101)},
-        {"settings": (EdgeBrightness((1, 2, 3, 4)),)},
+        {"zones": (50, 50, 50)},
+        {"zones": (1, 2, 3, 101)},
     ],
 )
 async def test_invalid_profile_cannot_partially_change_video(device, lamp, changes) -> None:
@@ -313,7 +307,7 @@ async def test_complete_entry_does_not_write_if_ownership_changes_after_the_read
 async def test_queued_partial_writes_merge_from_each_fresh_reply(device, lamp) -> None:
     results = await asyncio.gather(
         device.submit(VideoIntent("movie", saturation=75)),
-        device.submit(VideoIntent("movie", inline_zones=(None, 55, None, None))),
+        device.submit(VideoIntent("movie", zones=(None, 55, None, None))),
     )
 
     assert results[0] is True and results[1] is True
@@ -351,7 +345,7 @@ async def test_older_inline_confirmation_cannot_replace_a_newer_mode_request(dev
 
 @pytest.mark.parametrize("submode", list(VideoSubmode))
 async def test_each_submode_round_trips_without_changing_zones(device, lamp, submode) -> None:
-    assert await device.submit(VideoIntent("movie", submode=submode))
+    assert await device.submit(VideoIntent("movie", capture=submode))
     assert lamp.mode == bytes([0, submode, 0, 35, 1, 25, 0, 10, 20, 30, 40])
 
 
@@ -597,7 +591,7 @@ def test_profile_layout_and_compiler_preserve_omitted_fields(lamp, three, names,
     assert content["saturation"] is None
     assert content["relative_brightness"] is None
     intent = compile_content(model, {**content, "capture_mode": capture}).intent
-    assert isinstance(intent, VideoIntent) and intent.submode is submode
+    assert isinstance(intent, VideoIntent) and intent.capture is submode
 
 
 def test_inline_profile_bounds_follow_its_wire_fields(lamp) -> None:
@@ -608,3 +602,11 @@ def test_inline_profile_bounds_follow_its_wire_fields(lamp) -> None:
     assert (softness["min"], softness["max"]) == (1, 100)
     assert settings[VideoSetting.SOUND_EFFECTS]["partial"] is True
     assert settings[VideoSetting.RELATIVE_BRIGHTNESS]["partial"] is True
+
+
+def test_profile_cannot_ask_for_an_unavailable_capture_mode_or_zone(lamp) -> None:
+    movie = video_template(MODEL, "movie")
+    with pytest.raises(EffectError, match="does not support video capture"):
+        compile_content(_product(three=False).resolve(), {**movie, "capture_mode": "smooth"})
+    with pytest.raises(EffectError, match="unknown zone"):
+        compile_content(MODEL, {**movie, "relative_brightness": {"centre": 100}})

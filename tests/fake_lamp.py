@@ -432,7 +432,7 @@ class Lamp:
         if (
             domain == Domain.hardware
             and self.speaks.model.video
-            and self.speaks.model.video.hdmi
+            and Read.HDMI_BOX_LIGHT in self.speaks.model.reads
             and body.selector == 8
         ):
             client.notify(frame(QUERY_PREFIX, domain, 8, 0, 0, self.box_light))

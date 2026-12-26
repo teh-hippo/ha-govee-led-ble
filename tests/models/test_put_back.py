@@ -88,25 +88,25 @@ def test_edge_level_requests_are_limited(sku: str) -> None:
     for model in _with(sku, setting=VideoSetting.RELATIVE_BRIGHTNESS):
         assert model.video is not None
         for value in (0, 101):
-            edges = intents.EdgeBrightness((50, 50, 50, value))
+            levels = (50, 50, 50, value)
             if model.video.inline_zones:
                 with pytest.raises(ValueError, match="zone levels must be between"):
-                    intents.check_video(model, intents.VideoIntent("movie", settings=(edges,)))
+                    intents.check_video(model, intents.VideoIntent("movie", zones=levels))
             elif Read.RELATIVE_BRIGHTNESS in model.reads:
                 with pytest.raises(ValueError, match="one percentage per edge"):
-                    intents.frames(model, edges, defer_edges=True)
+                    intents.frames(model, intents.EdgeBrightness(levels), defer_edges=True)
 
 
 @pytest.mark.parametrize("sku", ["H6199", "H8604"])
 def test_a_profile_cannot_ask_for_an_unlit_edge(sku: str) -> None:
     model = _with(sku, setting=VideoSetting.RELATIVE_BRIGHTNESS)[0]
     assert model.video is not None
-    levels = dict.fromkeys(model.video.brightness_zones, 50)
+    levels = dict.fromkeys(model.video.zones, 50)
     content = {"kind": "video", "mode": "movie", "relative_brightness": levels}
     compile_content(model, content)
     with pytest.raises(EffectError, match="unknown zone"):
         compile_content(model, {**content, "relative_brightness": {**levels, "extra": 50}})
-    levels[model.video.brightness_zones[0]] = 0
+    levels[model.video.zones[0]] = 0
     with pytest.raises(EffectError, match="must be"):
         compile_content(model, content)
 
@@ -114,14 +114,14 @@ def test_a_profile_cannot_ask_for_an_unlit_edge(sku: str) -> None:
 @pytest.mark.parametrize("read", [Read.VIDEO_SENSITIVITY, Read.VIDEO_SATURATION])
 @pytest.mark.parametrize("value", [0, 101])
 def test_hdmi_levels_are_limited_where_they_are_asked_for(read: Read, value: int) -> None:
-    with pytest.raises(ValueError, match="invalid HDMI"):
-        intents.frames(_h8604(), intents.HdmiSetting(read, value))
+    with pytest.raises(ValueError, match="invalid video"):
+        intents.frames(_h8604(), intents.VideoRegister(read, value))
 
 
 @pytest.mark.parametrize("box", [(True, 101, True, 3), (True, 50, True, 11), (True, 50, False, 0)])
 def test_hdmi_box_light_is_limited_where_it_is_asked_for(box: tuple[bool, int, bool, int]) -> None:
-    with pytest.raises(ValueError, match="invalid HDMI"):
-        intents.frames(_h8604(), intents.HdmiSetting(Read.HDMI_BOX_LIGHT, box))
+    with pytest.raises(ValueError, match="invalid video"):
+        intents.frames(_h8604(), intents.VideoRegister(Read.HDMI_BOX_LIGHT, box))
 
 
 def test_reported_video_sound_goes_back_where_the_lamp_does_not_offer_it() -> None:

@@ -174,7 +174,7 @@ types:
         type:
           switch-on: sub
           cases:
-            'multi_sub::video': selectors::video_selector
+            'multi_sub::video': selectors::picture_capture_video_selector
             'multi_sub::scene': selectors::scene_activate
             'multi_sub::scene_groups': scene_groups::selector
             'multi_sub::diy': selectors::diy_selector

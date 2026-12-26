@@ -27,68 +27,6 @@ types:
     seq:
       - id: code
         type: u2le
-  video_selector:
-    doc: >
-      The lamp follows the picture its camera sees. The same body is read back while the
-      mode runs; the uninterpreted suffix stays opaque.
-    seq:
-      - id: whole_screen
-        type: u1
-        valid:
-          max: 1
-      - id: source
-        type: u1
-        enum: video_source
-      - id: saturation
-        type: u1
-        valid:
-          max: 100
-      - id: sound_effects
-        type: u1
-        valid:
-          max: 1
-      - id: softness
-        type: u1
-        valid:
-          max: 100
-      - id: brightness
-        doc: A brightness for the whole strip in video mode; lamps that do not offer it keep what they report.
-        type: u1
-        valid:
-          max: 100
-      - id: unknown_tail
-        size-eos: true
-  inline_zone_video_selector:
-    doc: >
-      Video mode with a submode and four zone levels. An edit repeats the submode and zones it does not change as the
-      lamp reported them, so neither carries a limit here.
-    seq:
-      - id: submode
-        type: u1
-      - id: source
-        type: u1
-        enum: video_source
-        valid:
-          any-of: [video_source::movie, video_source::game]
-      - id: saturation
-        type: u1
-        valid:
-          min: 1
-          max: 100
-      - id: sound_effects
-        type: u1
-        valid:
-          max: 1
-      - id: softness
-        type: u1
-      - id: reserved
-        contents: [0]
-      - id: zones
-        type: u1
-        repeat: expr
-        repeat-expr: 4
-      - id: padding
-        contents: [0, 0, 0, 0, 0, 0]
   picture_capture_video_selector:
     doc: Picture then capture region, with an uninterpreted fixed byte before softness; no brightness field.
     seq:
@@ -102,36 +40,6 @@ types:
         enum: capture_region
         valid:
           in-enum: true
-      - id: saturation
-        type: u1
-        valid:
-          min: 1
-          max: 100
-      - id: sound_effects
-        type: u1
-        valid:
-          max: 1
-      - id: unknown_fixed
-        contents: [2]
-      - id: softness
-        type: u1
-        valid:
-          min: 1
-          max: 100
-      - id: unknown_tail
-        size-eos: true
-  four_style_video_selector:
-    seq:
-      - id: source
-        type: u1
-        enum: video_source
-        valid:
-          any-of: [video_source::movie, video_source::game]
-      - id: picture_style
-        type: u1
-        valid:
-          min: 8
-          max: 11
       - id: saturation
         type: u1
         valid:
