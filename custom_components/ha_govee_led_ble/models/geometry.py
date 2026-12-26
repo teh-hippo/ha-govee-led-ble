@@ -1,18 +1,8 @@
 """Model light geometry and light-count-dependent preset recipes."""
 
 from dataclasses import dataclass
-from enum import StrEnum
 
 type SceneGroupLayout = tuple[tuple[int, bool], ...]
-
-
-class Recipe(StrEnum):
-    """Closed set of light-count-dependent preset recipes."""
-
-    RGBIC = "rgbic"
-    NORMAL = "normal"
-    GROUPED_METEORS = "grouped_meteors"
-    BULB = "bulb"
 
 
 @dataclass(frozen=True)

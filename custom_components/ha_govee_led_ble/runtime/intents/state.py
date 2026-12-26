@@ -65,7 +65,6 @@ from .requests import (
     SetLowBlueLight,
     SetRegister,
     SetSceneGroupLayout,
-    SourceEffect,
     SwapParts,
     Uploaded,
     VideoIntent,
@@ -105,7 +104,7 @@ def capability(intent: Intent) -> Capability | None:
 def effect_kind(intent: Intent) -> EffectKind | None:
     """The kind of uploaded effect an intent is, if it is one."""
     match intent:
-        case SourceEffect(kind) | AuthoredUpload(kind):
+        case AuthoredUpload(kind):
             return kind
         case NativeEffect(scene=True):
             return None
@@ -228,9 +227,8 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
         for part in m.parts
         if ("part", part.enable) in baseline
     ]
-    if m.sources:
-        # Complete snapshots release sources before enabling any.
-        order = {part.key: m.sources.restore_order.index(part.enable) for part in m.parts}
+    if restore_order := m.status.part_status.restore_order:
+        order = {part.key: restore_order.index(part.enable) for part in m.parts}
         switches.sort(key=lambda switch: (switch.on, order[switch.key]))
     return switches
 

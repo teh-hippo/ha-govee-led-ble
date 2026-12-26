@@ -31,6 +31,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     Register,
     VideoSetting,
+    rgbic_layers,
 )
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BULK_PREFIX,
@@ -121,7 +122,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
         yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-        yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
+        yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
     else:
         installation = via.light_count(1, capacity, nominal=capacity)
         lights = installation.lights

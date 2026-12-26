@@ -6,8 +6,8 @@ import pytest
 
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.templates import source_templates
-from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.effects.templates import own_templates
+from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60b0 import sources as source_parts
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -38,17 +38,19 @@ def test_unknown_controller_skips_colour_mode(protocol: str | None) -> None:
 
 
 @pytest.mark.parametrize(
-    ("request_body", "error"),
+    ("revision", "content", "error"),
     [
-        (intents.SourceEffect(EffectKind.RIPPLE_COMPOSE, "missing", 510), "unknown ripple"),
-        (intents.SourceEffect(EffectKind.RIPPLE_COMPOSE, "dracarys", 510, 255), "ripple speed"),
-        (intents.SourceEffect(EffectKind.SOURCE_FADE, "whole", 1), "invalid source fade"),
-        (intents.AuthoredUpload(EffectKind.RIPPLE_COMPOSE, 510, b""), "unsupported authored"),
+        (2, {"kind": "ripple_compose", "target": "missing"}, "combined scene"),
+        (2, {"kind": "ripple_compose", "target": "dracarys", "speed": 255}, "ripple speed"),
+        (2, {"kind": "source_fade", "target": "top", "speed": 50}, "unsupported source fade target"),
+        (3, {"kind": "section_fade", "speed": 50}, "unsupported source fade target"),
+        (3, {"kind": "section_fade", "target": "whole", "speed": 50}, "unsupported source fade target"),
+        (3, {"kind": "section_fade", "target": "top", "speed": 50, "palette": [[255, 0, 0]]}, "two to eight colours"),
     ],
 )
-def test_source_effect_rejects_incompatible_scene_or_upload(request_body, error) -> None:
-    with pytest.raises(ValueError, match=error):
-        intents.frames(MODEL, request_body)
+def test_source_effects_refuse_what_the_lamp_cannot_play(revision: int, content, error) -> None:
+    with pytest.raises(EffectError, match=error):
+        compile_content(_model(revision), content, diy_code=None if content["kind"] == "ripple_compose" else 24)
 
 
 @pytest.mark.parametrize("revision", [1, 2, 3])
@@ -57,7 +59,7 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     studio = catalogue(model)
     kind = "section_fade" if revision == 3 else "source_fade"
     assert "ripple_compose" not in studio["custom_kinds"]
-    templates = source_templates(model)
+    templates = own_templates(model)
     fades = [templates[item["id"]] for item in studio["fades"]]
     assert fades == [catalogue_template(model, item["id"]) for item in studio["fades"]]
     assert {fade["kind"] for fade in fades} == {kind}
@@ -381,10 +383,6 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
     assert hass.states.get(top).attributes["rgb_color"] == (0, 0, 255)
 
 
-def test_source_selection_depends_on_fade_layout() -> None:
+def test_a_source_write_needs_a_position() -> None:
     with pytest.raises(ValueError, match="source positions"):
         source_parts.palette(0, 50)
-    with pytest.raises(ValueError, match="section fades"):
-        source_parts.fade("whole", 50, ((1, 2, 3), (4, 5, 6)), sections=True)
-    with pytest.raises(ValueError, match="legacy fades"):
-        source_parts.fade("top", 50, ((1, 2, 3), (4, 5, 6)), sections=False)

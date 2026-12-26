@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from ..effects.content import SCENE_GROUPS_KIND, STATIC_RGB_KIND
+from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
-from ..effects.templates import layered_template, native_template_id, section_templates, source_templates
+from ..effects.templates import layered_template, native_template_id, own_templates
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
 from ..models.vocab import (
@@ -20,7 +20,6 @@ from ..models.vocab import (
     VideoSetting,
     WhiteBalanceScale,
 )
-from ..protocol.writers.native_bodies import OwnBody
 from ..protocol.writers.scene_groups import MAX_GROUPS
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
@@ -48,50 +47,38 @@ def catalogue(model: Resolved) -> dict[str, Any]:
     for route in model.effects.values():
         if route.editor is not None:
             authored.update(route.editor.studio())
-    grouped = model.effects.get(EffectKind.GROUPED)
-    custom_kinds = [
-        kind.value
-        for kind in EffectKind
-        if kind in model.effects
-        and kind
-        not in {
-            EffectKind.NATIVE_DIY,
-            EffectKind.NATIVE_PAINT,
-            EffectKind.RIPPLE_COMPOSE,
-        }
-    ]
-    if Capability.SEGMENT_RGB in model.capabilities and model.segments > 0:
-        custom_kinds.append(STATIC_RGB_KIND)
-    if groups is not None:
-        custom_kinds.append(SCENE_GROUPS_KIND)
-    fades = [
-        {"id": template_id, "label": f"{content['target'].title()} fade"}
-        for template_id, content in source_templates(model).items()
-        if content["kind"] in {EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE}
-    ]
     for preset in model.native_presets:
-        if isinstance(preset.body, OwnBody) and EffectKind(preset.body.kind) in model.effects:
+        if (offered := preset.body.studio()) is not None and EffectKind(preset.body.kind) in model.effects:
             authored.setdefault(f"{preset.body.kind}s", []).append(
                 {
                     "id": native_template_id(model, preset),
                     "label": preset.name,
-                    **preset.body.studio(),
+                    **offered,
                     "content": native_content(preset.body, preset.family),
                 }
             )
+    custom_kinds = [kind.value for kind in EffectKind if kind in model.effects and _editable(model, kind, authored)]
+    if Capability.SEGMENT_RGB in model.capabilities and model.segments > 0:
+        custom_kinds.append(STATIC_RGB_KIND)
+    if groups is not None:
+        custom_kinds.append(SCENE_GROUPS_KIND)
     return {
         "custom_kinds": custom_kinds,
         "painted": _painted(model),
         "palette": _palette(model),
         "layered": _layered(model),
-        **({"fades": fades} if fades else {}),
         **({"bulb_colours": True} if model.static_colour and model.static_colour.write_bulbs else {}),
-        **({"grouped_positions": grouped.positions} if grouped else {}),
         **authored,
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
         "music": _music(model),
         "video": _video(model),
     }
+
+
+def _editable(model: Resolved, kind: EffectKind, authored: dict[str, Any]) -> bool:
+    """Whether Studio can edit the kind from blank, rather than only from one of the lamp's templates."""
+    editor = model.effects[kind].editor
+    return bool(editor.studio()) if editor else kind not in NATIVE_KINDS or f"{kind}s" in authored
 
 
 def scene_groups(model: Resolved) -> dict[str, Any] | None:
@@ -122,8 +109,7 @@ def templates(model: Resolved) -> dict[str, dict[str, Any]]:
             for preset in model.native_presets
         }
     )
-    found.update(section_templates(model))
-    found.update(source_templates(model))
+    found.update(own_templates(model))
     return found
 
 
@@ -166,8 +152,8 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
         "default_palette": [list(colour) for colour in model.palette.default_colours],
         "palette_min": min(family.palette_min for family in model.palette.families),
         "palette_max": max((family.palette_max for family in model.palette.families), default=MUSIC_PALETTE_MAX),
-        "multi_max": 2 if model.palette.section_families else 4,
-        **({"section_effects": _effects(model, sections=True)} if model.palette.section_families else {}),
+        "multi_max": model.palette.combined_max,
+        **({"section_effects": _effects(model, sections=True)} if model.palette.combined_families else {}),
         "speed_min": 0,
         "speed_max": max((route.speed_max for route in routes), default=100),
     }
@@ -188,7 +174,7 @@ def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]
             "category": "single_layer",
             "rate": "sensitivity" if family.key == "music" else "speed",
             "rate_min": family.fixed_speed or model.palette.minimum_speed(family),
-            **({"grouped": family.grouped, **family.studio()} if isinstance(family, OwnPaletteFamily) else {}),
+            **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or speed_max,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **({"secondary_default": list(family.secondary_default)} if family.secondary_default else {}),
@@ -206,7 +192,7 @@ def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]
                 for style in family.substyles
             ],
         }
-        for family in (model.palette.section_families if sections else model.palette.families)
+        for family in (model.palette.combined_families if sections else model.palette.families)
     ]
 
 

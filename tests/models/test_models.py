@@ -60,7 +60,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     PolledRead,
     ProtocolId,
     Read,
-    Recipe,
     Register,
     Scenes,
     SectionLayout,
@@ -70,6 +69,8 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoSubmode,
     WhiteBalanceScale,
     part_mask_bits,
+    rgbic_layers,
+    rgbic_layers_with_variants,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -1222,7 +1223,15 @@ def test_model_is_consistent(model: Product) -> None:
 
 
 @pytest.mark.parametrize(
-    "current", [m for p in MODELS for m in p.variants if m.layered_recipe == Recipe.RGBIC], ids=lambda m: m.sku
+    "current",
+    [
+        m
+        for p in MODELS
+        for m in p.variants
+        if p.sku != "H6127"  # its light count has no recorded upload
+        and any(design.editor.choices in (rgbic_layers, rgbic_layers_with_variants) for design in m.designs)
+    ],
+    ids=lambda m: m.sku,
 )
 def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(current: Resolved) -> None:
     lights = current.lights

@@ -20,7 +20,7 @@ def _models() -> dict[str, Product]:
                 package.identity,
                 package.describe,
                 getattr(package, "connection", Connection()),
-                getattr(package, "grouped_templates", None),
+                getattr(package, "layer_templates", None),
             )
     return products
 

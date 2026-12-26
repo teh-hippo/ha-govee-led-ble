@@ -25,7 +25,6 @@ from custom_components.ha_govee_led_ble.effects.content import (
     canonical_hash,
 )
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind
-from custom_components.ha_govee_led_ble.protocol.writers import native_bodies
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, frames
 from custom_components.ha_govee_led_ble.studio import get_studio
 from custom_components.ha_govee_led_ble.studio.panel import async_update_panel
@@ -585,7 +584,7 @@ async def test_accumulation_template_library_reload_and_compile(
     assert reloaded["result"]["item"]["content"] == edited
     intent = compile_content(model, reloaded["result"]["item"]["content"]).intent
     assert isinstance(intent, NativeEffect)
-    assert native_bodies.encode(intent.body) == bytes([0x22, 55, 2, variant, 2, 1, 2, 3, 4, 5, 6])
+    assert intent.body.upload() == bytes([0x22, 55, 2, variant, 2, 1, 2, 3, 4, 5, 6])
     assert frames(model, intent)[-1].hex() == "33050afe000000000000000000000000000000c2"
 
 

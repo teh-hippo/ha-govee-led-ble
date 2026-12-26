@@ -1,7 +1,7 @@
 """Saved-effect content to one runtime intent, checked against the model's Studio facts."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from ..models.catalogue import Scene
@@ -19,11 +19,8 @@ from ..models.vocab import (
     EffectKind,
     EffectRoute,
     OwnPaletteFamily,
-    PaletteFamily,
     PictureStyle,
     Read,
-    Recipe,
-    SectionPalette,
     Start,
     Video,
     VideoSetting,
@@ -31,8 +28,6 @@ from ..models.vocab import (
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
-from ..protocol.writers import effect_bodies, native_bodies
-from ..protocol.writers.effect_bodies import QuantitySelection
 from ..runtime import intents
 from . import grouped, native, scenes
 from .content import (
@@ -50,13 +45,8 @@ from .content import (
 
 _PAINT_COUNT_MAX = 0xFF
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
-_BLOOM_SCENE = 506
-_BLOOM_LAYERS = 4
-_SECTION_LIMIT = 2
 _BULB_COLOURS = 3
 _OWN_CONTROLS = frozenset({"enabled", "line_width"})
-_SOURCE_KINDS = frozenset({EffectKind.SOURCE_FADE, EffectKind.SECTION_FADE, EffectKind.RIPPLE_COMPOSE})
-_MIN_SOURCE_COLOURS, _MAX_SOURCE_COLOURS = 2, 8
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
 _BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
 _BLANK_POLICY = (
@@ -140,17 +130,8 @@ def content_route(model: Resolved, content: Mapping[str, Any]) -> EffectRoute | 
     kind = content.get("kind")
     if not isinstance(kind, str):
         return None
-    if kind in _SOURCE_KINDS or kind in (EffectKind.SPATIAL, EffectKind.PROJECTION, EffectKind.DRAWING):
+    if kind in EffectKind and kind not in NATIVE_KINDS:
         return model.effects.get(EffectKind(kind))
-    uploaded = {
-        "grouped": EffectKind.GROUPED,
-        PAINTED_KIND: EffectKind.PAINTED,
-        PALETTE_KIND: EffectKind.PALETTE,
-        PALETTE_COMBINED_KIND: EffectKind.PALETTE_COMBINED,
-        LAYERED_KIND: EffectKind.LAYERED,
-    }.get(kind)
-    if uploaded is not None:
-        return model.effects.get(uploaded)
     if kind in NATIVE_KINDS:
         family_id = content.get("family")
         family = model.native_families.get(family_id) if isinstance(family_id, int) else None
@@ -172,28 +153,19 @@ def compile_content(
 
 def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, *, draft: bool) -> intents.Intent:
     kind = content["kind"]
-    if kind == EffectKind.GROUPED:
-        code = _diy_code(model, content_route(model, content), diy_code)
-        return _bulb_groups(model, content, code)
-    if kind in (EffectKind.SPATIAL, EffectKind.PROJECTION, EffectKind.DRAWING):
-        route = content_route(model, content)
+    route = content_route(model, content)
+    if route is not None and route.editor is not None:
         code = _diy_code(model, route, diy_code)
-        assert route is not None
-        if route.editor is None:
-            raise EffectError(f"{model.sku} has no {kind} editor")
         design = route.editor.encode(content)
         if isinstance(design, NativeDesign):
             return intents.NativeEffect(design.body, code, design.family, spatial=True)
         return intents.AuthoredUpload(EffectKind(kind), code, design)
-    if kind in _SOURCE_KINDS:
-        return _source(model, content, diy_code)
     uploaded = {
         PAINTED_KIND: EffectKind.PAINTED,
         PALETTE_KIND: EffectKind.PALETTE,
         PALETTE_COMBINED_KIND: EffectKind.PALETTE_COMBINED,
     }.get(kind)
     if uploaded is not None:
-        route = content_route(model, content)
         if route is None:
             raise EffectError(f"{model.sku} cannot run {kind} effects")
         code = _diy_code(model, route, diy_code)
@@ -229,35 +201,9 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
         return _video(content, model)
     if kind == STATIC_RGB_KIND:
         return _static_rgb(content, model)
+    if kind in EffectKind:
+        raise EffectError(f"{model.sku} has no upload route for this effect")
     raise EffectError(f"{kind} effects cannot be applied by this release")
-
-
-def _source(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -> intents.SourceEffect:
-    kind = EffectKind(content["kind"])
-    code = _diy_code(model, model.effects.get(kind), diy_code)
-    target = content.get("target")
-    if not isinstance(target, str):
-        raise EffectError("source effects require a target")
-    if kind is EffectKind.RIPPLE_COMPOSE:
-        scene = model.scenes.by_name.get(target) if model.scenes else None
-        if scene is None or not scene.ripple:
-            raise EffectError("a ripple effect requires a combined scene")
-        speed = content.get("speed")
-        if speed is not None and not scene.accepts_speed(speed):
-            raise EffectError("unsupported ripple speed index")
-        return intents.SourceEffect(kind, target, code, speed)
-    if model.sources is None or target not in model.sources.fades.values():
-        raise EffectError("unsupported source fade target")
-    palette = content.get("palette")
-    if not isinstance(palette, list) or not _MIN_SOURCE_COLOURS <= len(palette) <= _MAX_SOURCE_COLOURS:
-        raise EffectError("source fades need two to eight colours")
-    return intents.SourceEffect(
-        kind,
-        target,
-        code,
-        integer(content, "speed", 1, PERCENT_MAX),
-        tuple(rgb(item, "fade colour") for item in palette),
-    )
 
 
 def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -> intents.PaintDiy:
@@ -293,33 +239,6 @@ def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -
     )
 
 
-def _section(
-    data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]
-) -> SectionPalette:
-    code = integer(data, "family", 0, 255)
-    family = next((item for item in families if item.code == code), None)
-    variant = integer(data, "variant", 0, 255)
-    if family is None or not any(style.code == variant for style in family.substyles):
-        raise EffectError("unknown section palette effect or variant")
-    speed = integer(data if "speed" in data else defaults, "speed", 1, 100)
-    if family.fixed_speed is not None and speed != family.fixed_speed:
-        raise EffectError(f"{family.label} requires speed {family.fixed_speed}")
-    colours = data.get("palette", defaults.get("palette"))
-    if not isinstance(colours, list) or not family.palette_min <= len(colours) <= family.palette_max:
-        raise EffectError("invalid section palette size")
-    secondary = data.get("secondary", [])
-    low, high = family.secondary_bounds or (0, 0)
-    if not isinstance(secondary, list) or not low <= len(secondary) <= high:
-        raise EffectError("invalid secondary palette size")
-    return SectionPalette(
-        family.code,
-        variant,
-        speed,
-        tuple(rgb(value, "palette") for value in colours),
-        tuple(rgb(value, "secondary") for value in secondary),
-    )
-
-
 def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -> intents.PaletteDiy:
     palette = model.palette
     if palette is None:
@@ -337,17 +256,12 @@ def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int)
         combined, raw = True, effects
     else:
         raise EffectError("palette content has an unknown kind")
-    maximum = 4 if combined else 1
+    maximum = palette.combined_max if combined else 1
     if not isinstance(raw, Sequence) or not 1 <= len(raw) <= maximum:
         raise EffectError(f"Multi must contain 1 to {maximum} effects")
-    if palette.section_body is not None:
-        if len(raw) > _SECTION_LIMIT or not all(isinstance(pair, Mapping) for pair in raw):
-            raise EffectError("a section palette takes at most two effects")
-        options = palette.section_families if combined else palette.families
-        sections = tuple(_section(pair, options, content) for pair in raw)
-        keys = tuple((section.family, section.variant) for section in sections)
-        body = palette.section_body(sections, combined)
-        return intents.PaletteDiy(keys, speed, sections[0].palette, combined, code, own_body=body)
+    if palette.encode is not None:
+        design = palette.encode(content, raw)
+        return intents.PaletteDiy(design.pairs, speed, design.palette, combined, code, own_body=design.body)
     families = {family.code: family for family in palette.families}
     pairs = []
     for pair in raw:
@@ -381,38 +295,6 @@ def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int)
     return intents.PaletteDiy(
         tuple(pairs), speed, colours, combined, code, selected_family.layout, selected_family.tail
     )
-
-
-def _bulb_groups(model: Resolved, content: Mapping[str, Any], code: int) -> intents.AuthoredUpload:
-    groups = content.get("groups")
-    if not isinstance(groups, list) or not groups:
-        raise EffectError("select at least one bulb group")
-    positions = model.effects[EffectKind.GROUPED].positions
-    assert positions is not None
-    assignments = []
-    for group in groups:
-        if not isinstance(group, Mapping) or not isinstance(group.get("bulbs"), list):
-            raise EffectError("expected a bulb selection")
-        child = group.get("child")
-        if not isinstance(child, Mapping) or child.get("kind") not in (PALETTE_KIND, EffectKind.DRAWING):
-            raise EffectError("expected a palette or drawing for the selected bulbs")
-        intent = _compile(model, child, code, draft=False)
-        if isinstance(intent, intents.PaletteDiy) and intent.own_body is not None:
-            assert model.palette is not None
-            family = next(item for item in model.palette.families if item.code == intent.pairs[0][0])
-            if isinstance(family, OwnPaletteFamily) and not family.grouped:
-                raise EffectError(f"{family.label} cannot be used in bulb groups")
-            body = intent.own_body
-        elif isinstance(intent, intents.AuthoredUpload) and intent.kind is EffectKind.DRAWING:
-            body = intent.payload
-        else:
-            raise EffectError("unsupported bulb effect")
-        assignments.append((group["bulbs"], body))
-    try:
-        payload = effect_bodies.grouped_body(positions, assignments)
-    except ValueError as err:
-        raise EffectError(str(err)) from err
-    return intents.AuthoredUpload(EffectKind.GROUPED, code, payload)
 
 
 def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
@@ -690,16 +572,8 @@ def _advanced(
     if not isinstance(layers, Sequence) or not layers:
         raise EffectError("advanced effects need layers")
     records = [scenes.layer_from_content(layer) for layer in layers]
-    if (
-        preset is not None
-        and preset.scene_code == _BLOOM_SCENE
-        and model.layered_recipe is not Recipe.GROUPED_METEORS
-        and model.lights
-        and len(records) >= _BLOOM_LAYERS
-    ):
-        widths = (model.lights // 2,) * 2 if records[2].applied_area else (model.lights, 1)
-        for index, width in enumerate(widths, start=2):
-            records[index] = replace(records[index], selection=QuantitySelection(width, continuous=True))
+    if preset is not None and preset.refit is not None and model.lights:
+        records = preset.refit(records, model.lights)
     return intents.LayeredEffect(
         tuple(records),
         code,
@@ -781,11 +655,7 @@ def _native(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -
         if speed is not None:
             index = integer(content, "speed_index", 0, found.speed_options - 1)
             speeds = found.native_speeds[index]
-        if (
-            isinstance(body, native_bodies.OwnBody)
-            and model.scenes.by_selector(found)
-            and found.param == model.native_families[family].to_catalogue(body.encode())
-        ):
+        if model.scenes.by_selector(found) and found.param == model.native_families[family].to_catalogue(body.upload()):
             return intents.Scene(key)
     return intents.NativeEffect(body, code, family, scene, speeds)
 

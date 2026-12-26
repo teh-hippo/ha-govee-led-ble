@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, on_pages_unless_early, or_as_tint, send_sections
+from ..vocab import StaticColour, normal_layers, on_pages_unless_early, or_as_tint, send_sections
 from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2", "2/1"))
@@ -28,6 +28,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.normal_layers, via.workshop_then_start)
+    yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.tint))

@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .authoring import PALETTE_MUSIC, STANDARD_PALETTE, PaintSpec, PaletteSpec, resolve_palette
+from .authoring import STANDARD_PALETTE, PaintSpec, PaletteSpec, resolve_palette
 from .effects import EffectKind, NativeEffects, NativeFamily, NativePreset
-from .layer_patterns import rgbic_variants
-from .layered_presets import LayeredPreset, rgbic_layered_presets
-from .normal_presets import normal_presets
+from .layered_presets import LayeredPreset
 
 if TYPE_CHECKING:
     from .product import Menu, Resolved
 
-type Choices = PaintSpec | PaletteSpec | NativeEffects | tuple[LayeredPreset, ...]
+type Layers = tuple[LayeredPreset, ...] | Callable[[int], tuple[LayeredPreset, ...]]  # the last for a light count
+type Choices = PaintSpec | PaletteSpec | NativeEffects | Layers
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,28 +31,7 @@ def _layers(model: Resolved, editor: Menu) -> tuple[LayeredPreset, ...]:
     if isinstance(editor.choices, tuple):
         return editor.choices
     lights = model.lights
-    if editor.name == "stock_layers" or lights is None or lights < 1:
-        return ()
-    if editor.name == "grouped_meteors_layers":
-        templates = model.product.grouped_templates
-        return templates.seeds(lights) if templates else ()
-    if editor.name == "rgbic_layers" or editor.options.get("recipe") == "rgbic":
-        presets = rgbic_layered_presets(lights)
-        return rgbic_variants(presets, lights) if editor.options.get("variants") else presets
-    return normal_presets(lights)
-
-
-def _palette(editor: Menu) -> PaletteSpec:
-    options = editor.options
-    palette = editor.choices if isinstance(editor.choices, PaletteSpec) else STANDARD_PALETTE
-    if options.get("combined_speed_min") == 1:
-        palette = replace(palette, combined_speed_min=1)
-    if options.get("hide_music_rate"):
-        families = tuple(
-            replace(family, fixed_speed=50) if family is PALETTE_MUSIC else family for family in palette.families
-        )
-        palette = replace(palette, families=families)
-    return resolve_palette(palette)
+    return editor.choices(lights) if callable(editor.choices) and lights is not None and lights >= 1 else ()
 
 
 def bind_designs(model: Resolved) -> Editors:
@@ -63,7 +41,14 @@ def bind_designs(model: Resolved) -> Editors:
     native = [choice for choice in choices if isinstance(choice, NativeEffects)]
     return Editors(
         paint=next((choice for choice in choices if isinstance(choice, PaintSpec)), None),
-        palette=next((_palette(menu) for menu in menus if menu.name == "palettes"), None),
+        palette=next(
+            (
+                resolve_palette(menu.choices if isinstance(menu.choices, PaletteSpec) else STANDARD_PALETTE)
+                for menu in menus
+                if menu.name == "palettes"
+            ),
+            None,
+        ),
         layered_presets=next(
             (_layers(model, design.editor) for design in model.designs if EffectKind.LAYERED in design.kinds), ()
         ),

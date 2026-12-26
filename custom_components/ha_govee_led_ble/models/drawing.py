@@ -6,8 +6,8 @@ from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.transport import BODY_SIZE
-from ..protocol.writers import native_bodies
 from ..protocol.writers.drawing import DrawingMode, Layer
+from ..protocol.writers.effect_bodies import Subtype
 from .editing import Editor, EffectError, integer, rgb
 
 _UPLOAD_HEADER = 3  # marker, frame count and subtype
@@ -62,7 +62,7 @@ class Drawing:
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
-    subtype: int = native_bodies.SUBTYPE
+    subtype: int = Subtype.native_layers
 
     @property
     def editor(self) -> Editor:

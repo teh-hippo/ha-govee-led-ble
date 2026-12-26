@@ -24,6 +24,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers(LAYERS, resize=False), via.workshop_then_start)
+    yield spec.design(unit.menu.layers(LAYERS, resize=False), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(3))

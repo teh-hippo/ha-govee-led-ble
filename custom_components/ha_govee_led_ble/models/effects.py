@@ -6,8 +6,7 @@ from enum import StrEnum
 from typing import Any
 
 from ..protocol.transport import Transfer
-from ..protocol.writers import native_bodies
-from .editing import Editor
+from .editing import Editor, OwnBody
 from .layered_presets import LayeredReply
 
 _CATALOGUE_MARKER = b"\x50"
@@ -18,7 +17,7 @@ class NativePreset:
     preset_id: int
     name: str
     family: int
-    body: native_bodies.Body
+    body: OwnBody
     template: str | None = None  # Studio's name for it, where the preset's number is not enough
 
 
@@ -60,7 +59,6 @@ class EffectRoute:
     fixed_code: int | None = field(default=None, kw_only=True)
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
     upload_destination: bool = field(default=False, kw_only=True)
-    positions: int | None = field(default=None, kw_only=True)  # the bulbs a group's mask covers
     upload_reply: LayeredReply = field(default="status", kw_only=True)
     confirm_start: bool = field(default=False, kw_only=True)
     before_write_interval: float | None = field(default=None, kw_only=True)
@@ -81,8 +79,9 @@ class NativeFamily:
     body: EffectKind  # the body's format
     transfer: Transfer
     subtype: int  # the upload subtype the body travels under
-    read: Callable[[Any, Mapping[str, Any]], native_bodies.OwnBody] | None = None  # saved content to its own body
-    set_speeds: Callable[[bytes, tuple[int, ...]], bytes] = native_bodies.layer_speeds  # in its catalogue scenes
+    read: Callable[[Any, Mapping[str, Any]], OwnBody] | None = None  # saved content to its body
+    open_scene: Callable[[bytes], OwnBody] | None = None  # a catalogue scene's body, to edit
+    set_speeds: Callable[[bytes, tuple[int, ...]], bytes] | None = None  # in its catalogue scenes
     rewrite_scene: Callable[[bytes], bytes] | None = None  # its catalogue body as the lamp's editor writes it
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
 
@@ -97,14 +96,8 @@ class NativeFamily:
         return _CATALOGUE_MARKER + body if self.marked else body
 
 
-def native_body_kind(body: native_bodies.Body) -> EffectKind:
-    match body:
-        case native_bodies.OwnBody():
-            return EffectKind(body.kind)
-        case native_bodies.PaintBody():
-            return EffectKind.NATIVE_PAINT
-        case native_bodies.DiyBody():
-            return EffectKind.NATIVE_DIY
+def native_body_kind(body: OwnBody) -> EffectKind:
+    return EffectKind(body.kind)
 
 
 DIY_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.DIY)

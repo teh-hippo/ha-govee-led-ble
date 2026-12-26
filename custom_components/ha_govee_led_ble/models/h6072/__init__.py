@@ -44,7 +44,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(FLOOR_LAMP_PALETTE, combined=True), via.upload_then_start)
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers, via.upload_then_scene(default=402))
+    yield spec.design(unit.menu.layers, via.upload_then_scene(default=402))
 
     yield spec.reports(
         read.mode,

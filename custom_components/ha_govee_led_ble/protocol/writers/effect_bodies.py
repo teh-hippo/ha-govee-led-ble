@@ -5,12 +5,11 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from .. import load_generated_class
-from ..converters import Rgb, segment_mask_lsb
+from ..converters import Rgb
 from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_node, serialize
 from ..transport import Upload, fragment_byte_indexed, fragment_early
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
-GroupedEffect = load_generated_class("grouped_effect", "GroupedEffect")
 Selectors = load_generated_class("selectors", "Selectors")
 Subtype = EffectBodies.UploadSubtype
 
@@ -103,7 +102,7 @@ class SceneGeometry:
     physical_ic_count: int
 
 
-def _apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> None:
+def apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> None:
     """Each value a speed option lists replaces the layer's; a list without that option leaves it."""
     for page in pages:
         if not 0 <= page.page < len(layers):
@@ -142,42 +141,17 @@ def _fit(layer: Any, ic: int) -> None:
         movement.interval = min(movement.interval, max(0, area_ic - _SPARE_ICS))
 
 
-def _ripple_scene(param: bytes, pages: Sequence[SpeedPage], index: int | None) -> Upload:
-    source = parse_exact(EffectBodies.RippleCatalogue, param)
-    upload = EffectBodies.RippleUpload()
-    upload.len_side, upload.len_top = len(source.side._raw_body), source.len_top
-    upload.side = parse_child(EffectBodies.LayeredEffect, upload, source.side._raw_body)
-    upload.top = parse_child(EffectBodies.RippleSection, upload, source._raw_top)
-    upload.padding = []
-    if index is not None:
-        _apply_speed([record.body for record in upload.side.records], pages, index)
-        for page in pages:
-            if 0 <= page.page < len(upload.top.records):
-                ripple = upload.top.records[page.page].body
-                if index < len(page.ripple_move):
-                    ripple.movement_speed = page.ripple_move[index]
-                if index < len(page.ripple_colour):
-                    ripple.colour_speed = page.ripple_colour[index]
-    return Upload(Subtype.ripple_scene, serialize(upload, 4 + upload.len_side + upload.len_top))
-
-
-def is_ripple_scene(param: bytes) -> bool:
-    return param.startswith(EffectBodies.RippleCatalogue.marker)
-
-
 def layered_scene(
     param: bytes, pages: Sequence[SpeedPage], speed_index: int | None, *, compose: bool = False
 ) -> Upload:
     """Compose carries its upload subtype as the catalogue body's first byte."""
-    if compose and is_ripple_scene(param):
-        return _ripple_scene(param, pages, speed_index)
     if compose:
         container = parse(EffectBodies.ComposeScene, param)
         root, size, subtype = container.body, len(container._raw_body), Subtype.compose_scene
     else:
         root, size, subtype = parse(EffectBodies.LayeredEffect, param), len(param), Subtype.layered_effect
     if speed_index is not None:
-        _apply_speed([record.body for record in root.records], pages, speed_index)
+        apply_speed([record.body for record in root.records], pages, speed_index)
     return Upload(subtype, serialize(root, size))
 
 
@@ -272,31 +246,6 @@ def paint_diy(
     root.padding = []
     size = _PAINT_HEAD + sum(_PAINT_GROUP_HEAD + len(segments) for _fill, segments in groups)
     return fragment_byte_indexed(Subtype.paint_diy, serialize(root, size))
-
-
-def grouped_body(count: int, assignments: Sequence[tuple[Sequence[int], bytes]]) -> bytes:
-    """Later edits replace earlier selections; equal effects share one mask."""
-    bulbs: dict[int, bytes] = {}
-    for selection, effect in assignments:
-        segment_mask_lsb(selection, count)
-        bulbs.update(dict.fromkeys(selection, effect))
-    groups: dict[bytes, list[int]] = {}
-    for bulb in sorted(bulbs):
-        groups.setdefault(bulbs[bulb], []).append(bulb)
-    root = GroupedEffect()
-    root.num_groups = len(groups)
-    root.mask_size = (count + 7) // 8
-    root.groups = []
-    size = 3  # reserved, group count and mask size
-    for effect, selection in groups.items():
-        group = child(GroupedEffect.Group, root)
-        group.mask = segment_mask_lsb(selection, count).to_bytes(root.mask_size, "little")
-        group.unknown_extra = 0
-        group.len_effect = len(effect)
-        group.effect = effect
-        root.groups.append(group)
-        size += root.mask_size + 5 + len(effect)  # mode and effect length
-    return serialize(root, size)
 
 
 def palette_diy(

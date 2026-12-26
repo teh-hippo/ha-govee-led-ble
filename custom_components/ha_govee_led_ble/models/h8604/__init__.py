@@ -4,7 +4,15 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import STANDARD_MUSIC_MODES, StaticColour, VideoSettings, on_pages, or_as_tint, send_sections
+from ..vocab import (
+    BACKLIGHT_PALETTE,
+    STANDARD_MUSIC_MODES,
+    StaticColour,
+    VideoSettings,
+    on_pages,
+    or_as_tint,
+    send_sections,
+)
 from .music import selector
 
 identity = product_identity(
@@ -41,10 +49,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if hdr:
         yield spec.actions(via.calibrate_hdr)
     yield spec.sync(via.module, max_members=10, same_brightness=True)
-    yield spec.design(
-        unit.menu.palettes(combined=True, combined_speed_min=1, hide_music_rate=True), via.upload_then_start
-    )
+    yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+    yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4), read.video)

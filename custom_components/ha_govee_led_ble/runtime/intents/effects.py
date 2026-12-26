@@ -14,41 +14,23 @@ from ...models.vocab import (
 from ...protocol.transport import Transfer, Upload, fragment_byte_indexed, fragment_word_indexed
 from ...protocol.writers import (
     effect_bodies,
-    native_bodies,
     standard_commands,
 )
-from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, SourceEffect, Uploaded
+from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, Uploaded
 
-
-def _source_effect(m: Resolved, intent: SourceEffect) -> list[bytes]:
-    route = m.effects[intent.kind]
-    if route.transfer is not Transfer.BYTE_INDEX:
-        raise ValueError("source effect requires a byte-indexed upload")
-    if intent.kind is EffectKind.RIPPLE_COMPOSE and m.scenes is not None:
-        scene = m.scenes.by_name.get(intent.target)
-        if scene is None or not m.scenes.accepts(scene) or not scene.ripple:
-            raise ValueError("unknown ripple scene")
-        if intent.speed is not None and not scene.accepts_speed(intent.speed):
-            raise ValueError("unsupported ripple speed index")
-        upload = effect_bodies.layered_scene(scene.param, scene.speed_pages, intent.speed, compose=True)
-        return [*upload.frames, _start(route, intent)]
-    if m.sources is None or intent.target not in m.sources.fades.values() or intent.speed is None:
-        raise ValueError("invalid source fade")
-    return [*m.sources.fade(intent.target, intent.speed, intent.palette), _start(route, intent)]
+_FRAGMENTS = {Transfer.WORD_INDEX: fragment_word_indexed, Transfer.BYTE_INDEX: fragment_byte_indexed}
 
 
 def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
     route = m.effects[intent.kind]
     if (
-        (route.editor is None and intent.kind is not EffectKind.GROUPED)
-        or route.destination_range is None
-        or route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX)
+        route.editor is None
+        or (route.destination_range is None and route.fixed_code is None)
+        or route.transfer not in _FRAGMENTS
     ):
         raise ValueError("unsupported authored upload")
-    fragment = fragment_word_indexed if route.transfer is Transfer.WORD_INDEX else fragment_byte_indexed
-    subtype = route.editor.subtype if route.editor else effect_bodies.Subtype.grouped_effect
     return [
-        *fragment(subtype, intent.payload),
+        *_FRAGMENTS[route.transfer](route.editor.subtype, intent.payload),
         _start(route, intent),
     ]
 
@@ -58,18 +40,19 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
     match intent:
         case PaintDiy(effect, speed, level, background, groups):
             route = m.effects[EffectKind.PAINTED]
-            if route.transfer is Transfer.WORD_INDEX:
-                points = tuple(native_bodies.PaintGroup(fill, indices) for fill, indices in groups)
-                layer = native_bodies.PaintLayer(points, effect, speed, level, 1, 10_000)
-                paint = native_bodies.encode(native_bodies.PaintBody((layer,), background, 100, 0))
-                return [*fragment_word_indexed(native_bodies.SUBTYPE, paint), _start(route, intent)]
+            if m.paint is not None and m.paint.body is not None:
+                painted = m.paint.body(effect, speed, level, background, groups)
+                return [
+                    *_FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
+                    _start(route, intent),
+                ]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
             return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, intent)]
         case PaletteDiy(pairs, speed, palette, combined, _code, layout, tail):
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
             if m.palette is None:
                 raise ValueError("model has no palette authoring specification")
-            if m.palette.section_body is not None:
+            if m.palette.encode is not None:
                 if intent.own_body is None:
                     raise ValueError("palette settings do not match this controller")
                 return [*fragment_byte_indexed(m.palette.own_subtype, intent.own_body), _start(route, intent)]
@@ -163,9 +146,11 @@ def scene_upload(
     speed = scene.speed_default if speed_option is None else speed_option
     if param and scene.scene_type in {SceneType.LAYERED, SceneType.COMPOSE}:
         layer_speed = None if body is not None and speed_option is None else speed
-        upload = effect_bodies.layered_scene(
-            param, scene.speed_pages, layer_speed, compose=scene.scene_type is SceneType.COMPOSE
-        )
+        composed = scene.scene_type is SceneType.COMPOSE
+        if composed and m.scenes.compose:
+            upload = m.scenes.compose(param, scene.speed_pages, layer_speed)
+        else:
+            upload = effect_bodies.layered_scene(param, scene.speed_pages, layer_speed, compose=composed)
     elif param and scene.scene_type is SceneType.NATIVE:
         family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
         if family is not None:
@@ -174,8 +159,9 @@ def scene_upload(
             assert m.scenes.native_speeds is not None
             param = m.scenes.native_speeds(param, speed_option)
         elif scene.native_speeds and speed is not None:
-            set_speeds = family.set_speeds if family else native_bodies.layer_speeds
-            param = set_speeds(param, scene.native_speeds[speed])
+            if family is None or family.set_speeds is None:
+                raise ValueError("this scene's speeds have no writer on this identity")
+            param = family.set_speeds(param, scene.native_speeds[speed])
         elif scene.projector_speeds and speed is not None and m.scenes.native_speeds:
             param = m.scenes.native_speeds(param, scene.projector_speeds[speed])
         if m.scenes.native_upload is not None:
@@ -211,9 +197,11 @@ def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
         route = m.effects[EffectKind.SPATIAL]
     else:
         route = m.effects[family.body]
-    encoded = native_bodies.encode(intent.body)
+    encoded = intent.body.upload()
     if intent.speeds:
-        encoded = native_bodies.layer_speeds(encoded, intent.speeds)
+        if family.set_speeds is None:
+            raise ValueError("this family's speeds have no writer")
+        encoded = family.set_speeds(encoded, intent.speeds)
     return [*_native_upload(family, encoded).frames, _start(route, intent)]
 
 

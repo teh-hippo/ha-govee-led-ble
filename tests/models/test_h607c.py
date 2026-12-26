@@ -4,9 +4,10 @@ from dataclasses import replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.templates import native_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h607c.effects import PALETTE
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
@@ -108,7 +109,7 @@ def test_dual_music_checks_each_selected_mode_against_its_own_palette() -> None:
 
 
 def test_paired_section_editor_uploads_independent_settings_and_selects_saved_code() -> None:
-    content = native_template(MODEL, "template:native:paired")
+    content = catalogue_template(MODEL, "template:native:paired")
     content["effects"] = [
         {"family": 108, "variant": 13, "speed": 12, "palette": [[1, 2, 3], [4, 5, 6]]},
         {"family": 110, "variant": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]},
@@ -122,7 +123,7 @@ def test_paired_section_editor_uploads_independent_settings_and_selects_saved_co
 
 
 def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
-    content = native_template(MODEL, "template:native:113:0")
+    content = catalogue_template(MODEL, "template:native:113:0")
     content.update(palette=[[1, 2, 3], [4, 5, 6]], secondary=[[7, 8, 9], [10, 11, 12]])
     [(_, envelope)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=1).intent))
     assert envelope[2:].startswith(bytes.fromhex("560b710032 020708090a0b0c 02010203040506"))
@@ -131,7 +132,7 @@ def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
 
 
 def test_a_palette_without_the_lamps_own_body_is_never_sent() -> None:
-    intent = compile_content(MODEL, native_template(MODEL, "template:native:paired"), diy_code=1).intent
+    intent = compile_content(MODEL, catalogue_template(MODEL, "template:native:paired"), diy_code=1).intent
     assert isinstance(intent, intents.PaletteDiy)
     with pytest.raises(ValueError, match="do not match this controller"):
         frames(MODEL, replace(intent, own_body=None))
@@ -207,3 +208,17 @@ def test_reported_parts_decide_whether_the_lamp_is_on(flags: int, on: bool) -> N
     for packet in (frame(0xAA, 7, 8, 0, flags), frame(0xEE, 0x30, 1, flags)):
         reply = decode(MODEL, packet)
         assert isinstance(reply, Reply) and reply.fields["power"] is on
+
+
+def test_sections_are_each_checked_with_shared_defaults() -> None:
+    family = PALETTE.combined_families[0]
+    part = {"family": family.code, "variant": family.substyles[0].code}
+    draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]] * family.palette_min}
+    for parts, reason in (
+        ([part] * 3, "1 to 2 effects"),
+        ([part, {**part, "variant": 255}], "unknown section"),
+        ([part, {**part, "palette": []}], "section palette size"),
+        ([part, {**part, "secondary": [[0, 0, 0]]}], "secondary palette size"),
+    ):
+        with pytest.raises(EffectError, match=reason):
+            compile_content(MODEL, {**draft, "effects": parts}, diy_code=24)

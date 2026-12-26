@@ -2,7 +2,6 @@
 
 from ..vocab import (
     MUSIC_PALETTE,
-    NATIVE_BODIES,
     NATIVE_BODY_SUBTYPE,
     EffectKind,
     NativeEffects,
@@ -12,6 +11,8 @@ from ..vocab import (
     PaintStyle,
     Transfer,
 )
+from . import bodies
+from .native import painted, read_diy, read_paint
 
 _BLUE_BACKGROUND = ((0, 0, 255),)
 
@@ -20,10 +21,10 @@ _PRESETS = (
         1,
         "Native preset 1",
         797,
-        NATIVE_BODIES.DiyBody(
+        bodies.DiyBody(
             (
-                NATIVE_BODIES.AreaFlowLayer(50, MUSIC_PALETTE, -50, 0, 50, 50, 4, 0, 0, 0, 0),
-                NATIVE_BODIES.AreaFlowLayer(50, MUSIC_PALETTE, -100, 0, 50, 50, 4, 0, 0, 0, 0),
+                bodies.AreaFlowLayer(50, MUSIC_PALETTE, -50, 0, 50, 50, 4, 0, 0, 0, 0),
+                bodies.AreaFlowLayer(50, MUSIC_PALETTE, -100, 0, 50, 50, 4, 0, 0, 0, 0),
             ),
             _BLUE_BACKGROUND,
             15,
@@ -33,8 +34,8 @@ _PRESETS = (
         2,
         "Native preset 2",
         797,
-        NATIVE_BODIES.DiyBody(
-            (NATIVE_BODIES.LineFlowLayer(50, MUSIC_PALETTE, 8, 1, (1, 61)),),
+        bodies.DiyBody(
+            (bodies.LineFlowLayer(50, MUSIC_PALETTE, 8, 1, (1, 61)),),
             _BLUE_BACKGROUND,
             15,
         ),
@@ -43,8 +44,8 @@ _PRESETS = (
         3,
         "Native preset 3",
         797,
-        NATIVE_BODIES.DiyBody(
-            (NATIVE_BODIES.LineFlowLayer(50, MUSIC_PALETTE, 9, 1, (1, 61)),),
+        bodies.DiyBody(
+            (bodies.LineFlowLayer(50, MUSIC_PALETTE, 9, 1, (1, 61)),),
             _BLUE_BACKGROUND,
             15,
         ),
@@ -53,8 +54,8 @@ _PRESETS = (
         4,
         "Native preset 4",
         797,
-        NATIVE_BODIES.DiyBody(
-            (NATIVE_BODIES.LineFlowLayer(50, MUSIC_PALETTE, 10, 1, (1, 61)),),
+        bodies.DiyBody(
+            (bodies.LineFlowLayer(50, MUSIC_PALETTE, 10, 1, (1, 61)),),
             _BLUE_BACKGROUND,
             15,
         ),
@@ -63,72 +64,73 @@ _PRESETS = (
         5,
         "Native preset 5",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 6),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 6),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         6,
         "Native preset 6",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 5),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 5),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         7,
         "Native preset 7",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RotationLayer(50, MUSIC_PALETTE, 8, 90, 0),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.RotationLayer(50, MUSIC_PALETTE, 8, 90, 0),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         8,
         "Native preset 8",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RotationLayer(50, MUSIC_PALETTE, 8, 90, 1),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.RotationLayer(50, MUSIC_PALETTE, 8, 90, 1),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         9,
         "Native preset 9",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RandomBreathingLayer(100, MUSIC_PALETTE, 10, 1),), _BLUE_BACKGROUND, 5),
+        bodies.DiyBody((bodies.RandomBreathingLayer(100, MUSIC_PALETTE, 10, 1),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         10,
         "Native preset 10",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RandomBreathingLayer(50, MUSIC_PALETTE, 10, 0),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.RandomBreathingLayer(50, MUSIC_PALETTE, 10, 0),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         11,
         "Native preset 11",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 1),), _BLUE_BACKGROUND, 5),
+        bodies.DiyBody((bodies.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 1),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         12,
         "Native preset 12",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 0),), _BLUE_BACKGROUND, 5),
+        bodies.DiyBody((bodies.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 0),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         13,
         "Native preset 13",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.RandomGradientLayer(50, MUSIC_PALETTE, 1, 12),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.RandomGradientLayer(50, MUSIC_PALETTE, 1, 12),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         14,
         "Native preset 14",
         797,
-        NATIVE_BODIES.DiyBody((NATIVE_BODIES.SingleParameterLayer(8, 50, MUSIC_PALETTE),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.SingleParameterLayer(8, 50, MUSIC_PALETTE),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         15,
         "Color Painting",
         798,
-        NATIVE_BODIES.PaintBody((NATIVE_BODIES.PaintLayer((), 1, 50, 100, 1, 0),), (0, 0, 0), 100, 1),
+        bodies.PaintBody((bodies.PaintLayer((), 1, 50, 100, 1, 0),), (0, 0, 0), 100, 1),
     ),
 )
 
 PAINT = PaintSpec(
     addressing="lights",
+    body=painted,
     background=(255, 255, 255),
     default_style="flash",
     styles=(
@@ -161,9 +163,20 @@ _FAMILIES = {
         EffectKind.NATIVE_DIY,
         Transfer.BYTE_INDEX,
         NATIVE_BODY_SUBTYPE,
+        read_diy,
+        bodies.open_diy,
+        bodies.layer_speeds,
         marked=True,
     ),
-    798: NativeFamily(EffectKind.NATIVE_PAINT, Transfer.WORD_INDEX, NATIVE_BODY_SUBTYPE, marked=True),
+    798: NativeFamily(
+        EffectKind.NATIVE_PAINT,
+        Transfer.WORD_INDEX,
+        NATIVE_BODY_SUBTYPE,
+        read_paint,
+        bodies.open_paint,
+        bodies.layer_speeds,
+        marked=True,
+    ),
 }
 
 NATIVE = NativeEffects(_FAMILIES, _PRESETS)

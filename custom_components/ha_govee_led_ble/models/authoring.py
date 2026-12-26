@@ -1,7 +1,7 @@
 """Shared model data for paint and palette authoring."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar, Literal
 
@@ -38,6 +38,8 @@ class PaintSpec:
     default_style: str = "clockwise"
     default_speed: int = 50
     default_brightness: int = 100
+    # The lamp's own upload: effect, speed, brightness, background, then each colour with its positions.
+    body: Callable[[int, int, int, Rgb, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None = None
 
 
 PHYSICAL_IC_PAINT = PaintSpec(addressing="lights", background=(255, 255, 255))
@@ -77,7 +79,6 @@ class OwnPaletteFamily(PaletteFamily, ABC):
     """A palette effect whose settings and body are the lamp's own."""
 
     layout: Literal["standard", "strike", "own"] = "own"
-    grouped: bool = False  # can be used in bulb groups
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
 
     @abstractmethod
@@ -143,14 +144,12 @@ STRIP_NON_MUSIC_FAMILIES = (
 
 
 @dataclass(frozen=True)
-class SectionPalette:
-    """One section's own palette effect."""
+class PaletteDesign:
+    """A palette effect in the lamp's own format."""
 
-    family: int
-    variant: int
-    speed: int
+    pairs: tuple[tuple[int, int], ...]  # the family and variant of each effect
     palette: tuple[Rgb, ...]
-    secondary: tuple[Rgb, ...] = ()
+    body: bytes
 
 
 @dataclass(frozen=True)
@@ -160,9 +159,10 @@ class PaletteSpec:
     combined_speed_min: int = 0
     default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
     multi_families: frozenset[int] | None = None
-    section_families: tuple[PaletteFamily, ...] = ()
-    # The lamp's own upload for one whole-lamp effect, or for an effect on each section.
-    section_body: Callable[[tuple[SectionPalette, ...], bool], bytes] | None = None
+    combined_families: tuple[PaletteFamily, ...] = ()  # offered when effects are combined; none: the same ones
+    combined_max: int = 4
+    encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
+    templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID
     own_subtype: int = effect_bodies.Subtype.native_layers
 
     def minimum_speed(self, family: PaletteFamily) -> int:
@@ -267,6 +267,14 @@ EARLY_STRIP_FOUR_COLOURS = PaletteSpec(
     default_colours=MUSIC_PALETTE[:4],
 )
 
+# Backlights fix the rate of the Music effect.
+BACKLIGHT_PALETTE = replace(
+    STANDARD_PALETTE,
+    combined_speed_min=1,
+    families=tuple(
+        replace(family, fixed_speed=50) if family is PALETTE_MUSIC else family for family in STANDARD_PALETTE.families
+    ),
+)
 WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
 
 

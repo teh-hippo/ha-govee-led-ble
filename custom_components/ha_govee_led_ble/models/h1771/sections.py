@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
-from ...protocol.writers.native_bodies import OwnBody
-from ..editing import EffectError, integer, rgb
+from ..editing import EffectError, OwnBody, integer, rgb
 
 if TYPE_CHECKING:
     from ..product import Resolved

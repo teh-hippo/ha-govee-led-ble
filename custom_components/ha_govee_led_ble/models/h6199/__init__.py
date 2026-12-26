@@ -62,7 +62,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.early_upload_then_start if original else via.upload_then_start,
     )
     if expanded:
-        yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
+        yield spec.design(unit.menu.layers, via.workshop_then_start)
     yield spec.reports(
         read.mode,
         read.camera_status,

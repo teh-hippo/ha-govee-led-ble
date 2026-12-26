@@ -9,6 +9,7 @@ from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
+    normal_layers,
     on_pages_unless_early,
     or_as_tint,
     send_masked_sections,
@@ -55,7 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
-        yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
+        yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
     yield spec.reports(
         read.mode,
         read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels),

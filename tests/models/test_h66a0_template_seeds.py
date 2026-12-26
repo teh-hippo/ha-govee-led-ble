@@ -3,7 +3,6 @@
 import json
 from hashlib import sha256
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -85,8 +84,8 @@ def test_fresh_grouped_input_requires_matching_geometry_and_grant() -> None:
     draft = layered_template(model, 19)
     with pytest.raises(EffectError, match="geometry"):
         compile_content(PRODUCT.resolve(lights=90), draft)
-    with patch.object(type(model), "layered_recipe", None), pytest.raises(EffectError, match="recipe"):
-        compile_content(model, draft)
+    with pytest.raises(EffectError, match="recipe"):
+        materialise(draft, MODELS["H617A"].resolve(lights=81))
 
 
 def test_replay_pre_extraction_stored_layers() -> None:

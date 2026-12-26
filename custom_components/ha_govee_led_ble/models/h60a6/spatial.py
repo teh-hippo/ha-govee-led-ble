@@ -4,9 +4,9 @@ from collections.abc import Mapping
 from random import Random
 from typing import Any
 
-from ...protocol.writers import native_bodies as native
 from ..editing import Editor, EffectError, NativeDesign, integer, rgb
 from ..vocab import MUSIC_PALETTE
+from . import bodies as native
 
 FAMILY = 797
 _OFFSETS = {1: (0, -50), 2: (0, 50), 3: (50, 0), 4: (-50, 0)}

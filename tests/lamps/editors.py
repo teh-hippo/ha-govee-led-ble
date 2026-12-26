@@ -24,6 +24,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     day_and_night_by_speed,
     fountain,
     hopping,
+    rgbic_layers,
     sensitivity_alone,
     separation,
 )
@@ -75,7 +76,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15), via.upload_then_start(fixed=800))
-    yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
+    yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
     yield spec.reports(read.mode, read.sections(3))
 
 

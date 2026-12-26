@@ -39,6 +39,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     SectionLayout,
     SelectSpec,
     SensorSpec,
+    Start,
     SwitchSpec,
     Transfer,
     VideoLayout,
@@ -121,7 +122,7 @@ def _recipes(model: Resolved) -> list[str]:
             errors.append("section layout needs a positive nominal light count")
     if model.geometry.fit_layered and lights is not None and not has_lights:
         errors.append("fit_layered needs a positive light count")
-    if model.layered_recipe is not None and not has_lights:
+    if any(callable(design.editor.choices) for design in model.designs) and not has_lights:
         errors.append("layered recipe needs a positive light count")
     return errors
 
@@ -607,10 +608,12 @@ def _authoring(model: Resolved) -> list[str]:
     if model.geometry.fit_layered and EffectKind.LAYERED not in model.effects:
         errors.append("fit_layered has no layered effect route")
     for kind, route in model.effects.items():
+        if kind is EffectKind.RIPPLE_COMPOSE:  # it always plays from one scene
+            destination = route.start is Start.SCENE and route.fixed_code is not None
+        else:
+            destination = route.destination_range is not None and route.fixed_code is None
         if route.editor is not None and (
-            route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX)
-            or route.destination_range is None
-            or route.fixed_code is not None
+            route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX) or not destination
         ):
             errors.append(f"{kind} encoded upload needs A3 or A4 and a selectable destination")
         if kind is EffectKind.LAYERED:
@@ -724,7 +727,7 @@ def _identity(model: Product) -> list[str]:
     if any(
         isinstance(raw.geometry.sections, SectionLayout)
         or raw.geometry.fit_layered
-        or raw.layered_recipe is not None
+        or any(callable(design.editor.choices) for design in raw.designs)
         or (raw.music_spec is not None and not isinstance(raw.music_spec.programmes, tuple))
         or (raw.paint is not None and raw.paint.addressing == "lights")
         for raw in variants

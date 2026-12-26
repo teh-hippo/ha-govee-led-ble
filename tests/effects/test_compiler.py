@@ -5,7 +5,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from typing import cast
-from unittest.mock import Mock
 
 import pytest
 
@@ -29,7 +28,6 @@ from custom_components.ha_govee_led_ble.models.music import (
 )
 from custom_components.ha_govee_led_ble.models.music_effects import GRAFFITI, SPRAWL, capped_piano_keys, fountain
 from custom_components.ha_govee_led_ble.models.product import Menus, Operations, Product, Resolved, Specification
-from custom_components.ha_govee_led_ble.models.sources import SourceCommands
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankScreenPolicy,
     CountedPaletteMusic,
@@ -42,6 +40,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     WhiteBalanceScale,
     counted_palette,
     day_and_night_by_speed,
+    rgbic_layers,
     scaled_day_and_night,
     scaled_piano_keys,
 )
@@ -81,7 +80,7 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED)
-        yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
+        yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
         yield spec.music(selected, via.paired_music if sku == "HPAIR" else via.music)
         yield spec.reports(read.mode)
 
@@ -366,27 +365,6 @@ def test_layered_preset_cannot_be_redirected_to_another_destination() -> None:
         compile_content(MODEL, projection.templates(MODEL)[ADVANCED], diy_code=42)
 
 
-def test_source_effects_refuse_missing_or_incompatible_targets() -> None:
-    model = replace(
-        MODEL,
-        declarations=MODEL.declarations
-        + tuple(
-            Specification.design(editor, Operations.upload_then_start)
-            for editor in (Menus.section_fade, Menus.ripple_compose)
-        )
-        + (SourceCommands(Mock(), {"first": "top", "second": "side"}, ()),),
-    )
-    fade = {"kind": "section_fade", "speed": 50}
-    with pytest.raises(EffectError, match="require a target"):
-        compile_content(model, fade, diy_code=24)
-    with pytest.raises(EffectError, match="unsupported source fade target"):
-        compile_content(model, {**fade, "target": "whole"}, diy_code=24)
-    with pytest.raises(EffectError, match="two to eight colours"):
-        compile_content(model, {**fade, "target": "top", "palette": [[255, 0, 0]]}, diy_code=24)
-    with pytest.raises(EffectError, match="combined scene"):
-        compile_content(model, {"kind": "ripple_compose", "target": "missing"}, diy_code=24)
-
-
 def test_saved_paint_cannot_assume_the_destination_has_the_same_styles() -> None:
     draft = {"kind": "painted", "speed": 50, "effect": "withdrawn"}
     with pytest.raises(EffectError, match="unknown painted effect"):
@@ -551,23 +529,6 @@ def _palette_model(monkeypatch, palette: PaletteSpec) -> Resolved:
     model = HRGBIC.resolve()
     monkeypatch.setitem(vars(model), "editors", replace(model.editors, palette=resolve_palette(palette)))
     return model
-
-
-def test_section_palette_checks_each_part_after_inheriting_defaults(monkeypatch) -> None:
-    family = STANDARD_PALETTE.families[0]
-    model = _palette_model(
-        monkeypatch, replace(STANDARD_PALETTE, section_families=(family,), section_body=lambda *_: b"")
-    )
-    part = {"family": family.code, "variant": family.substyles[0].code}
-    draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]]}
-    for parts, reason in (
-        ([part] * 3, "at most two"),
-        ([part, {**part, "variant": 255}], "unknown section"),
-        ([part, {**part, "palette": []}], "section palette size"),
-        ([part, {**part, "secondary": [[0, 0, 0]]}], "secondary palette size"),
-    ):
-        with pytest.raises(EffectError, match=reason):
-            compile_content(model, {**draft, "effects": parts}, diy_code=24)
 
 
 @pytest.mark.parametrize("combined", [False, True])

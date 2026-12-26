@@ -13,8 +13,10 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     flagged,
+    normal_layers,
     on_pages_unless_early,
     or_as_tint,
+    rgbic_layers,
     send_masked_sections,
     send_sections,
     send_whole_early,
@@ -97,9 +99,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
-        yield spec.design(
-            unit.menu.layer_presets(recipe="normal" if pair == "1/1" else "rgbic"), via.workshop_then_start
-        )
+        yield spec.design(unit.menu.layers(normal_layers if pair == "1/1" else rgbic_layers), via.workshop_then_start)
     if segmented:
         yield spec.reports(read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))

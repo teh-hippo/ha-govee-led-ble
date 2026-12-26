@@ -11,7 +11,7 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..protocol.writers.effect_bodies import SpeedPage, is_ripple_scene
+from ..protocol.writers.effect_bodies import SpeedPage
 
 if TYPE_CHECKING:
     from .product import Product
@@ -70,10 +70,6 @@ class Scene:
         ]
         lists += [values for p in self.speed_pages for _block, values in p.brightness]
         return max(map(len, [*lists, self.native_speeds, self.projector_speeds]))
-
-    @property
-    def ripple(self) -> bool:
-        return is_ripple_scene(self.param)
 
     @property
     def operation(self) -> SceneOperation:
