@@ -460,7 +460,8 @@ def test_a_zero_brightness_register_queries_as_zero(
     sku: str, protocol: str | None, advertised: bool, hardware: str | None
 ) -> None:
     model = MODELS[sku].resolve(protocol=protocol, advertised=advertised, firmware="1.07.00", hardware=hardware)
-    assert model.light.brightness.register is not None
+    brightness = model.light.brightness
+    assert brightness is not None and brightness.register is not None
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
 
 
