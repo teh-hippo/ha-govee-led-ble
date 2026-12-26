@@ -26,7 +26,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     MusicIntent,
     PaletteDiy,
     PutBack,
-    RefreshInstallation,
+    RunAction,
     Scene,
     SegmentColour,
     SetRegister,
@@ -112,8 +112,8 @@ async def test_manual_installation_uses_physical_lights_not_colour_sections(hass
     assert entry.runtime_data.resolved.segments == 8
     lamp.clients[-1].notify(frame(0xEE, 0x21, 0, 72, 6))
     assert entry.runtime_data.resolved.lights == 35
-    with pytest.raises(ValueError, match="installation refresh"):
-        frames(entry.runtime_data.resolved, RefreshInstallation())
+    with pytest.raises(ValueError, match="cannot refresh installation"):
+        frames(entry.runtime_data.resolved, RunAction("refresh_installation"))
     await call(hass, select, "select_option", domain="select", option="2")
     assert not any(packet[:2] == b"\x33\x0f" for packet in lamp.written)
     mark = len(lamp.written)

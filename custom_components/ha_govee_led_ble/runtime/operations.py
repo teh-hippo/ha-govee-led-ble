@@ -35,7 +35,8 @@ class Operation:
             reply = intent.reply
         activate = (
             (authored is not None and authored.confirm_start)
-            or isinstance(intent, intents.InitialiseProjector | SourceEdit)
+            or isinstance(intent, SourceEdit)
+            or (isinstance(intent, intents.RunAction) and len(frames) > 1)
             or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.confirm_start)
         )
         return cls(intent, tuple(frames), tuple(status.reply_keys(m, frames)), reply, activate)
@@ -175,15 +176,7 @@ def fresh_video_control(intent: intents.VideoIntent) -> tuple[object, ...]:
 def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
-        case (
-            SourceEdit()
-            | intents.SwapParts()
-            | intents.CalibrateWhiteBalance()
-            | intents.CalibrateHdr()
-            | intents.DisconnectSpeaker()
-            | intents.RefreshInstallation()
-            | intents.InitialiseProjector()
-        ):
+        case SourceEdit() | intents.RunAction():
             return (object(),)  # Actions and partial edits must run in submission order.
         case intents.ColourTemp():
             return (intents.Colour,)

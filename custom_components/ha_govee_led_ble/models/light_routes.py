@@ -23,7 +23,6 @@ def bind_commands(model: Resolved) -> StandardCommands:
     switch = next((part.controls.power for part in model.parts if part.controls.power), None)
     enable = switch.writer if switch else None
     combined = bool(switch and switch.combined)
-    swap = model.action("swap_bars")
     writers = Writers(
         power=light.power or standard_commands.power,
         brightness=early_commands.brightness if register else standard_commands.brightness,
@@ -31,7 +30,6 @@ def bind_commands(model: Resolved) -> StandardCommands:
         music_selector=(spec.start if (spec := model.music_spec) else None) or standard_commands.music_selector,
         part_enable=enable if enable and not combined else parts.enable,
         part_mask=enable if combined else None,
-        swap_parts=swap.writer if swap else None,
     )
     white = light.white or (sections.white if sections else None)
     bars = sections.white.groups if sections and sections.white else None

@@ -19,6 +19,7 @@ from ..protocol.writers import (
     standard_queries,
     whole_music,
 )
+from .actions import Action
 from .appearance import Appearance
 from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
@@ -433,14 +434,11 @@ class Operations(SceneRoutes):
     blank_screen = staticmethod(timed_blank_screen)
 
     brightness_mode = Operation("brightness_mode")
-    calibrate_white_balance = Operation("calibrate_white_balance")
-    calibrate_hdr = Operation("calibrate_hdr")
     camera_position = Operation("camera_position")
     controller = Operation("controller")
     current_limit = Operation("current_limit")
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
-    disconnect_speaker = Operation("disconnect_speaker")
     early_gradual = Setting("gradual", writer=standard_commands.gradual_early, query=standard_queries.gradual_early)
     early_music = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
@@ -450,7 +448,6 @@ class Operations(SceneRoutes):
     gradient = Operation("gradient")
     gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
     indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
-    initialise_projection = Operation("initialise_projection")
     installation_diagram = Operation("installation_diagram")
 
     @staticmethod
@@ -475,7 +472,6 @@ class Operations(SceneRoutes):
     power = staticmethod(standard_commands.power)
     power_return = Setting("power_return", query=standard_queries.power_on_behaviour)
     power_return_state = Setting("power_return", query=standard_queries.power_on_state)
-    refresh_installation = Operation("refresh_installation")
     relative_level = Operation("relative_level")
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
@@ -490,7 +486,7 @@ class Operations(SceneRoutes):
     single_music = staticmethod(whole_music.single_music_selector)
     strip_direction = Operation("strip_direction")
     styled_music = staticmethod(whole_music.music_selector)
-    swap_bars = Operation("swap_bars", writer=parts.swap)
+    swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
@@ -556,6 +552,7 @@ type Declaration = (
     | tuple[Part, ...]
     | Settings
     | Operation
+    | Action
     | Observations
     | Design
     | Scenes
@@ -589,8 +586,8 @@ class Specification:
         return lights if isinstance(lights, Lights) else Lights(lights)
 
     @staticmethod
-    def actions(operation: Operation) -> Operation:
-        return operation
+    def actions[T: (Operation, Action)](offered: T) -> T:
+        return offered
 
     @staticmethod
     def part(
@@ -868,7 +865,7 @@ class Resolved:
 
     @property
     def scene_groups_enabled(self) -> bool:
-        return Operations.scene_groups in self.actions
+        return Operations.scene_groups in self.operations
 
     @property
     def capabilities(self) -> frozenset[Capability]:
@@ -1011,10 +1008,14 @@ class Resolved:
         return tuple(route for route in self.settings if isinstance(route, Operation))
 
     @property
-    def actions(self) -> tuple[Operation, ...]:
+    def operations(self) -> tuple[Operation, ...]:
         return tuple(item for item in self.declarations if isinstance(item, Operation))
 
-    def action(self, name: str) -> Operation | None:
+    @property
+    def actions(self) -> tuple[Action, ...]:
+        return tuple(item for item in self.declarations if isinstance(item, Action))
+
+    def action(self, name: str) -> Action | None:
         return next((item for item in self.actions if item.name == name), None)
 
     @property
@@ -1037,9 +1038,9 @@ class Resolved:
             controls.update(
                 (Control.LOCAL_SOUND, Control.LOCAL_SOUND_ENABLED, Control.LOCAL_SOUND_PLAYBACK, Control.LOCAL_VOLUME)
             )
-        if Operations.set_logo in self.actions:
+        if Operations.set_logo in self.operations:
             controls.add(Control.LOGO)
-        if Operations.set_low_blue_light in self.actions:
+        if Operations.set_low_blue_light in self.operations:
             controls.add(Control.LOW_BLUE_LIGHT)
         if Reports.calibrated in self.reports:
             controls.add(Control.WHITE_BALANCE_CALIBRATED)
@@ -1058,27 +1059,11 @@ class Resolved:
             return frozenset({Register.POWER_ON_BEHAVIOUR})
         return frozenset()
 
-    @property
-    def calibrate_white_balance(self) -> bool:
-        return Operations.calibrate_white_balance in self.actions
-
-    @property
-    def calibrate_hdr(self) -> bool:
-        return Operations.calibrate_hdr in self.actions
-
-    @property
-    def disconnect_speaker(self) -> bool:
-        return self.action("disconnect_speaker") is not None
-
     def switch_numbers(self, register: Register, on: bool) -> tuple[int, ...]:
         """The lamp's switch number, then any other it turns on with it."""
         route = next(item for item in self.setting_operations if item.arguments[:1] == (register.value,))
         numbers = (route.arguments[1], route.options.get("then_on") if on else None)
         return tuple(number for number in numbers if isinstance(number, int))
-
-    @property
-    def refresh_installation(self) -> bool:
-        return Operations.refresh_installation in self.actions
 
     @property
     def appearance(self) -> Appearance | None:
@@ -1258,8 +1243,7 @@ class Resolved:
         bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
         if self.device_presets:
             bulk.add(Read.LAMP_PRESETS)
-        if self.calibrate_hdr:
-            bulk.add(Read.HDR_CALIBRATION)
+        bulk.update(read for action in self.actions if not action.rearranges for read in action.then)
         groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
         identity = frozenset(step.read for step in self.identity.reads)
         return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups

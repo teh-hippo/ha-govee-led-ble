@@ -8,15 +8,16 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
 
 from custom_components.ha_govee_led_ble import button, sensor
-from custom_components.ha_govee_led_ble.models.product import Operations, Reports, Specification
+from custom_components.ha_govee_led_ble.models.actions import Action
+from custom_components.ha_govee_led_ble.models.product import Reports, Specification
 from custom_components.ha_govee_led_ble.runtime.commands import CalibrationUncertainError
-from custom_components.ha_govee_led_ble.runtime.intents import CalibrateWhiteBalance
+from custom_components.ha_govee_led_ble.runtime.intents import RunAction
 from tests.fake_lamp import ADDRESS
 from tests.lamps import HRGBIC
 
 
 async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(hass) -> None:
-    action_spec = Specification.actions(Operations.calibrate_white_balance)
+    action_spec = Specification.actions(Action("calibrate_white_balance", bytes, finished=bool))
     diagnostic_spec = Specification.reports(Reports.calibrated)
     product = replace(
         HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))
@@ -29,12 +30,12 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     await button.async_setup_entry(hass, entry, entities.extend)
     await sensor.async_setup_entry(hass, entry, entities.extend)
     action, diagnostic = entities
-    assert isinstance(action, button.GoveeWhiteBalanceCalibration)
+    assert isinstance(action, button.GoveeAction)
     assert isinstance(diagnostic, sensor.GoveeDiagnosticSensor)
     with pytest.raises(HomeAssistantError) as error:
         await action.async_press()
     assert error.value.translation_key == "calibration_uncertain"
-    coordinator.submit.assert_awaited_once_with(CalibrateWhiteBalance(), submission=None, more=False)
+    coordinator.submit.assert_awaited_once_with(RunAction("calibrate_white_balance"), submission=None, more=False)
     for observed, value in [(None, None), (False, "not_calibrated"), (True, "calibrated")]:
         coordinator.device.state.field.return_value.observed = observed
         assert diagnostic.native_value == value

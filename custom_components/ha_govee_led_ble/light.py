@@ -494,7 +494,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     async def async_swap_light_bars(self) -> None:
         self._kelvin_hint = None
-        await self._submit(intents.SwapParts())
+        await self._submit(intents.RunAction("swap_bars"))
 
     async def async_set_dreamview_switch(self, enabled: bool) -> None:
         await self._submit(intents.DreamviewSwitch(enabled))

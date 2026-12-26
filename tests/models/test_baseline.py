@@ -61,7 +61,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     PartPower,
     Power,
     Query,
-    RefreshInstallation,
+    RunAction,
     Scene,
     SegmentBrightness,
     SegmentColour,
@@ -529,7 +529,7 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
         case "low_blue_light", "set":
             return SetLowBlueLight(args["enabled"], args["level"])
         case "installation", "refresh_ic":
-            return RefreshInstallation()
+            return RunAction("refresh_installation")
         case "installation", "configured_strings":
             return SetRegister(Register.CONFIGURED_STRINGS, args["count"])
         case "power", _:

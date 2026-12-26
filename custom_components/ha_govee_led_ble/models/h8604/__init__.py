@@ -13,7 +13,7 @@ from ..vocab import (
     send_sections,
 )
 from .music import selector
-from .video import BLANK_SCREEN, OWN, controls, video
+from .video import BLANK_SCREEN, CALIBRATE_HDR, OWN, controls, video
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "2/1", "3/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -44,7 +44,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield OWN
     if hdr:
-        yield spec.actions(via.calibrate_hdr)
+        yield spec.actions(CALIBRATE_HDR)
     yield spec.sync(via.module, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)

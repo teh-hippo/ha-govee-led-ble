@@ -90,9 +90,9 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 - **Blank-screen timers:** override `Video.blank_screen_timer_choices` only where the reachable editor offers other
   delays. This limits explicit profile authoring, not observed values or restoration.
 - **Blank-screen detection:** the integration maps 1 to low brightness and other values to same tone, encoded as 2.
-- **White balance calibration:** `Resolved.calibrate_white_balance` exposes a one-shot configuration button.
-  A write acknowledgement is not completion; only the separate completion report finishes the request.
-  With no completion after 30 seconds, the result remains unknown and the action is not replayed.
+- **One-off actions:** a lamp yields `spec.actions(Action(...))` with its own command, what to read afterwards and what
+  those reads must show.  `finished` names the report that ends a slow one, such as white balance calibration: its
+  acknowledgement is not completion, and after 30 seconds the result remains unknown and is not replayed.
   Gate `Control.WHITE_BALANCE_CALIBRATED` separately for lamps that can report their calibration status.
   An unanswered first diagnostic read is unknown, not a negative result.  Withhold only that selector again
   after both positive and negative reports and verify that the sensor keeps the last observation.

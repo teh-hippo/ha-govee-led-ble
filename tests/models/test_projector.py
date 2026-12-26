@@ -13,11 +13,10 @@ from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
-    DisconnectSpeaker,
-    InitialiseProjector,
     PartPower,
     Power,
     Query,
+    RunAction,
     Scene,
     SetRegister,
     frames,
@@ -51,7 +50,7 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
         }
     mode = decode(model, frame(0xAA, 5, 12))
     assert isinstance(mode, Reply) and mode.fields["mode"] == ("appearance", None)
-    packets = frames(model, InitialiseProjector())
+    packets = frames(model, RunAction("initialise_projector"))
     assert packets[:3] == [frame(0x33, 1, 1), frame(0x33, 0x30, 1, 1), frame(0x33, 4, 100)]
     assert packets[-1] == frame(0x33, 5, 12)
     assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
@@ -72,8 +71,8 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
 
 @pytest.mark.parametrize("protocol", [None, "3/1"])
 def test_unknown_identity_cannot_replace_appearance(protocol: str | None) -> None:
-    with pytest.raises(ValueError, match="known protocol"):
-        frames(PRODUCT.resolve(protocol=protocol, advertised=protocol is not None), InitialiseProjector())
+    with pytest.raises(ValueError, match="cannot initialise projector"):
+        frames(PRODUCT.resolve(protocol=protocol, advertised=protocol is not None), RunAction("initialise_projector"))
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "3/1", None])
@@ -338,7 +337,7 @@ async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp
         assert frame(0x33, 5, 12) in lamp.written
     else:
         with pytest.raises(RejectedError if result == "refused" else UnansweredError):
-            await coordinator.submit(InitialiseProjector())
+            await coordinator.submit(RunAction("initialise_projector"))
         assert frame(0x33, 5, 12) not in lamp.written
     assert lamp.written.count(frame(0x33, 0x30, 1, 1)) == 1
 
@@ -358,8 +357,8 @@ async def test_initialisation_needs_all_fresh_observations(
 
     monkeypatch.setattr(lamp, "query_reply", contradict)
     lamp.written.clear()
-    with pytest.raises(UnansweredError, match="confirm initialisation"):
-        await entry.runtime_data.submit(InitialiseProjector())
+    with pytest.raises(UnansweredError, match="confirm initialise projector"):
+        await entry.runtime_data.submit(RunAction("initialise_projector"))
     assert len(list(uploads(lamp.written))) == 1
     assert lamp.written.count(frame(0x33, 5, 12)) == 1
 
@@ -421,16 +420,16 @@ async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, mon
 
     monkeypatch.setattr(lamp, "handle", wrong_verdict)
     with pytest.raises(UnansweredError):
-        await entry.runtime_data.submit(InitialiseProjector())
+        await entry.runtime_data.submit(RunAction("initialise_projector"))
     assert frame(0x33, 5, 12) not in lamp.written
 
 
 @pytest.mark.parametrize(("protocol", "offered"), [("1/1", False), ("1/2", True), ("2/1", True)])
 def test_later_controllers_disconnect_the_speaker(protocol: str, offered: bool) -> None:
     model = PRODUCT.resolve(protocol=protocol)
-    assert model.disconnect_speaker is offered
+    assert (model.action("disconnect_speaker") is not None) is offered
     if offered:
-        assert frames(model, DisconnectSpeaker()) == [frame(0x33, 0x33)]
+        assert frames(model, RunAction("disconnect_speaker")) == [frame(0x33, 0x33)]
 
 
 async def test_disconnect_speaker_button(hass, setup_entry, lamp) -> None:

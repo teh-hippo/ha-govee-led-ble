@@ -49,7 +49,6 @@ BlankScreenDetection = video_settings.Video.BlankScreenDetection
 # A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
 COLOUR_FALLBACK = "colour_fallback"
-CALIBRATION_COMPLETE = (REPORT, "white_balance_complete")
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 
 
@@ -105,12 +104,8 @@ def decode(
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             return _installed_lights(geometry, body.body.count, key)
-        if (
-            model.calibrate_white_balance
-            and getattr(body.report, "name", None) == "detail"
-            and getattr(body.body.kind, "name", None) == "white_balance_complete"
-        ):
-            return Reply(CALIBRATION_COMPLETE)
+        if done := next((each.name for each in model.actions if each.finished and each.finished(body)), None):
+            return Reply((REPORT, done))
         return Reply(key, _report(model, body) | _own_fields(model, report, body.body))
     if notify.header != QUERY_PREFIX:
         return Ack(

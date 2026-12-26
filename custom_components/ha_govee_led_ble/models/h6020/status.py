@@ -1,9 +1,12 @@
 """The lamp's combined read, and the speaker and touch switches that it and the speaker report carry."""
 
 from collections.abc import Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.writers import standard_commands
+from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..part_status import packed_switches
 from ..status import Read
@@ -12,6 +15,9 @@ if TYPE_CHECKING:
     from ..product import Resolved
 
 _WIRE = schema_root("h6020")
+DISCONNECT_SPEAKER = Action(
+    "disconnect_speaker", partial(standard_commands.signal, "disconnect_speaker"), offered=False
+)
 
 
 def combined_query() -> bytes:

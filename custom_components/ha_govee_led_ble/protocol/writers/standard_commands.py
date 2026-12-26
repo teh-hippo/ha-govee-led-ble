@@ -90,13 +90,9 @@ def current_limit(value: int) -> bytes:
     return _flag(value, Cmd.CommandOp.current_limit)
 
 
-def refresh_installation() -> bytes:
-    root, _ = _frame(Cmd.CommandOp.refresh_installation, Cmd.EmptyCmd)
-    return serialize_frame(root)
-
-
-def disconnect_speaker() -> bytes:
-    root, _ = _frame(Cmd.CommandOp.disconnect_speaker, Cmd.EmptyCmd)
+def signal(name: str) -> bytes:
+    """A command that is only its name."""
+    root, _ = _frame(Cmd.CommandOp[name], Cmd.EmptyCmd)
     return serialize_frame(root)
 
 

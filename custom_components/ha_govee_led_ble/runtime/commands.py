@@ -10,6 +10,7 @@ from functools import partial
 from bleak.exc import BleakError
 from kaitaistruct import KaitaiStructError
 
+from ..models.actions import Action
 from ..models.appearance import SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
@@ -77,7 +78,7 @@ class _PollYieldError(Exception):
     """A queued request takes the next turn on the held link."""
 
 
-_CALIBRATION_COMPLETION_TIMEOUT = 30.0
+_ACTION_TIMEOUT = 30.0  # for one whose end the lamp reports
 
 
 @dataclass
@@ -252,7 +253,7 @@ class Commands:
     async def _failed_submission(
         self, intent: Intent, attempts: int | None, generations: dict[FieldKey, int], error: BaseException
     ) -> None:
-        configured = isinstance(intent, intents.RefreshInstallation) or (
+        configured = (isinstance(intent, intents.RunAction) and self._recounts(intent)) or (
             isinstance(intent, intents.SetRegister) and intent.register is Register.CONFIGURED_STRINGS
         )
         if configured or attempts in (None, self._exchange.mutation_attempts):
@@ -268,6 +269,9 @@ class Commands:
             )
         ):
             await self.link.release()  # the next geometry-dependent write must reread the count
+
+    def _recounts(self, intent: intents.RunAction) -> bool:
+        return (action := self.identity.current.action(intent.name)) is not None and action.recounts
 
     def _request(
         self,
@@ -850,15 +854,12 @@ class Commands:
                 if isinstance(step, SourceEdit):
                     await self._edit_appearance(m, step)
                     continue
-                if isinstance(step, intents.InitialiseProjector):
-                    await self._initialise_appearance(m, op)
-                    continue
                 # Don't confirm a value that a later step replaces.
                 keys = [key for key, value in operations.requested_fields(m, step).items() if values[key] == value]
                 owned = {k: generations[k] for k in keys}
                 covered.update(keys)
-                if isinstance(step, intents.CalibrateWhiteBalance):
-                    await self._calibrate_white_balance(m, list(op.frames))
+                if isinstance(step, intents.RunAction):
+                    await self._run_action(m, step, op)
                     continue
                 if isinstance(step, intents.SceneGroups | intents.SetSceneGroupLayout) and self.identity.current != m:
                     raise ValueError("scene group layout changed before assignment")
@@ -905,20 +906,38 @@ class Commands:
         if not required.items() <= observed.items() or observed.get(Read.PROJECTOR_APPEARANCE.value) != changed:
             raise UnansweredError("the lamp did not confirm the source edit")
 
-    async def _initialise_appearance(self, m: Resolved, op: operations.Operation) -> None:
-        self.state.invalidate_appearance()
-        await self._send_step(m, op, ack_each=True)
-        queries = [Query(read) for read in (Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE)]
-        fresh = await self.read(queries, once=True)
-        action = m.action("initialise_projection")
+    async def _run_action(self, m: Resolved, intent: intents.RunAction, op: operations.Operation) -> None:
+        action = m.action(intent.name)
         assert action is not None
-        expected: dict[FieldKey, object] = {"mode": ("appearance", None)}
-        expected.update(intents.lit(m))
-        expected.update(action.options.items())
-        if not expected.items() <= fresh.items():
-            raise UnansweredError("the lamp did not confirm initialisation")
-        if Read.PROJECTOR_APPEARANCE in m.reads:
-            await self.read([Query(Read.PROJECTOR_APPEARANCE)], once=True)
+        if action.rearranges:
+            self.state.invalidate_appearance()
+        queries = [query for read in action.then if read in m.reads for query in self._queries(m, read)]
+        done = False
+        try:
+            if action.finished is None:
+                await self._acknowledged(m, action.words, op)
+            else:
+                await self._finished(m, action, op)
+            done = True
+        finally:
+            if action.rearranges and not done and self.link.connected:
+                with suppress(BleakError, TimeoutError):
+                    await self.read(queries, once=True)
+        fresh = await self.read(queries, once=action.rearranges)
+        if not action.shows.items() <= fresh.items():
+            raise UnansweredError(f"the lamp did not confirm {action.words}")
+        if action.recounts:
+            await self._refresh_configured_segments(True)
+
+    async def _acknowledged(self, m: Resolved, words: str, op: operations.Operation) -> None:
+        if op.confirm_start:
+            await self._send_step(m, op, ack_each=True)
+            return
+        (ack,) = await self._exchange.send(list(op.frames), m.pacing.reply, keys=op.keys)
+        if not isinstance(ack, Ack):
+            raise UnansweredError("the change may have happened but was not acknowledged")
+        if not ack.ok:
+            raise RejectedError(f"the lamp refused to {words}")
 
     async def _execute_step(
         self,
@@ -928,7 +947,7 @@ class Commands:
         values: Mapping[FieldKey, object],
     ) -> bool:
         intent, frames = op.intent, list(op.frames)
-        if isinstance(intent, intents.RefreshInstallation) or (
+        if (
             isinstance(intent, intents.SetRegister)
             and intent.register is Register.CONFIGURED_STRINGS
             and Read.PHYSICAL_IC_COUNT in m.reads
@@ -981,11 +1000,6 @@ class Commands:
         if combined:
             self.state.require(generations, expected)
         acknowledged = bool(acks) and len(acks) == sum(key is not None for key in op.keys)
-        if (
-            isinstance(intent, intents.SwapParts | intents.CalibrateHdr | intents.DisconnectSpeaker)
-            and not acknowledged
-        ):
-            raise UnansweredError("the change may have happened but was not acknowledged")
         if acknowledged and not indexed:
             self._delivered(intent, values, expected)
         if (evidence := intents.evidence(m, intent)) == ACK:
@@ -1002,13 +1016,12 @@ class Commands:
     async def _install_strings(
         self,
         model: Resolved,
-        intent: intents.RefreshInstallation | intents.SetRegister,
+        intent: intents.SetRegister,
         frames: list[bytes],
         generations: dict[FieldKey, int],
     ) -> bool:
         if (
-            isinstance(intent, intents.SetRegister)
-            and self.state.field(intent.register.value).observed == intent.value
+            self.state.field(intent.register.value).observed == intent.value
             # A string count worked out from an adjusted light count is a guess, so it is still written.
             and self.state.field(Read.PHYSICAL_IC_COUNT.value).observed == self.identity.physical_ic_count
         ):
@@ -1019,33 +1032,30 @@ class Commands:
             raise UnansweredError("the lamp did not acknowledge the installation change")
         if not ack.ok:
             raise RejectedError("the lamp refused the installation change")
-        if isinstance(intent, intents.RefreshInstallation):
-            await self.read([Query(Read.PHYSICAL_IC_COUNT)])
-        else:
-            strings = model.geometry.configured_strings
-            assert strings is not None
-            count = intent.value * strings.per_string
-            self.identity.update({Read.PHYSICAL_IC_COUNT.value: str(count)})
-            self.state.observe({Read.PHYSICAL_IC_COUNT.value: count, intent.register.value: intent.value})
-            self.state.confirm(generations)
+        strings = model.geometry.configured_strings
+        assert strings is not None
+        count = intent.value * strings.per_string
+        self.identity.update({Read.PHYSICAL_IC_COUNT.value: str(count)})
+        self.state.observe({Read.PHYSICAL_IC_COUNT.value: count, intent.register.value: intent.value})
+        self.state.confirm(generations)
         await self._refresh_configured_segments(True)
         return True
 
-    async def _calibrate_white_balance(self, model: Resolved, frames: list[bytes]) -> None:
-        key = status.CALIBRATION_COMPLETE
-        self.link.trace.stage("calibration_completion")
+    async def _finished(self, model: Resolved, action: Action, op: operations.Operation) -> None:
+        key = (status.REPORT, action.name)
+        self.link.trace.stage("action_completion")
         async with self._exchange.waiting(key, model.pacing.reply) as completed:
             try:
-                (ack,) = await self._exchange.send(frames, model.pacing.reply)
+                (ack,) = await self._exchange.send(list(op.frames), model.pacing.reply)
                 if isinstance(ack, Ack) and not ack.ok:
-                    completed.set_result(None)  # a refused calibration owes no completion
-                    raise RejectedError("the lamp refused white balance calibration")
-                async with asyncio.timeout(_CALIBRATION_COMPLETION_TIMEOUT):
+                    completed.set_result(None)  # a refused action owes no completion
+                    raise RejectedError(f"the lamp refused to {action.words}")
+                async with asyncio.timeout(_ACTION_TIMEOUT):
                     if await completed is not None:
                         return
-                raise TimeoutError("subscription ended before calibration completed")
+                raise TimeoutError("subscription ended before the action finished")
             except (BleakError, TimeoutError) as err:
-                raise CalibrationUncertainError("white balance calibration completion is unknown") from err
+                raise CalibrationUncertainError(f"whether the lamp finished {action.words} is unknown") from err
 
     def _start_evidence(self, m: Resolved, intent: Intent, generations: Mapping[FieldKey, int]) -> None:
         self.state.start_evidence(generations)
@@ -1163,35 +1173,26 @@ class Commands:
             if not isinstance(activation[0], Ack):
                 raise UnansweredError("the lamp did not acknowledge activation")
             return [*events, *activation]
-        if not isinstance(intent, intents.SwapParts):
-            if on_ack is None and intents.evidence(m, intent) == ACK:
-                on_ack, before_write = before_write, None
-            enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
-            guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
-            kind = intents.effect_kind(intent)
-            route = m.effects.get(kind) if kind is not None else None
-            events = await self._exchange.send(
-                frames,
-                m.pacing.reply,
-                keys=op.keys,
-                ack_each=ack_each or enable_sound,
-                on_ack=on_ack,
-                before_write=before_write,
-                upload_reply=op.upload_reply,
-                before_write_interval=route.before_write_interval if route else None,
-                geometry=m.geometry if guard_layout else None,
-            )
-            if guard_layout and self.identity.current.geometry != m.geometry:
-                raise UnansweredError("installed geometry changed before confirmation")
-            return events
-        self.state.invalidate_appearance()
-        try:
-            return await self._exchange.send(frames, m.pacing.reply, keys=op.keys, ack_each=ack_each)
-        finally:
-            if self.link.connected:
-                with suppress(BleakError, TimeoutError):
-                    reads = (read for read in (Read.COLOUR_MODE, Read.SEGMENTS) if read in m.reads)
-                    await self.read([query for read in reads for query in self._queries(m, read)], once=True)
+        if on_ack is None and intents.evidence(m, intent) == ACK:
+            on_ack, before_write = before_write, None
+        enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
+        guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
+        kind = intents.effect_kind(intent)
+        route = m.effects.get(kind) if kind is not None else None
+        events = await self._exchange.send(
+            frames,
+            m.pacing.reply,
+            keys=op.keys,
+            ack_each=ack_each or enable_sound,
+            on_ack=on_ack,
+            before_write=before_write,
+            upload_reply=op.upload_reply,
+            before_write_interval=route.before_write_interval if route else None,
+            geometry=m.geometry if guard_layout else None,
+        )
+        if guard_layout and self.identity.current.geometry != m.geometry:
+            raise UnansweredError("installed geometry changed before confirmation")
+        return events
 
     async def _confirm(
         self,

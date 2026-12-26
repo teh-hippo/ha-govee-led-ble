@@ -23,7 +23,6 @@ from ...protocol.writers import (
     dreamview_module,
     standard_commands,
     standard_queries,
-    video_settings,
 )
 from ...protocol.writers import (
     power_on as power_setting,
@@ -34,11 +33,8 @@ from .requests import (
     DREAMVIEW_SAME_BRIGHTNESS,
     Brightness,
     BulbColours,
-    CalibrateHdr,
-    CalibrateWhiteBalance,
     Colour,
     ColourTemp,
-    DisconnectSpeaker,
     DreamviewMemberBrightness,
     DreamviewMemberConnection,
     DreamviewSameBrightness,
@@ -46,12 +42,11 @@ from .requests import (
     DreamviewSaturation,
     DreamviewSound,
     DreamviewSwitch,
-    InitialiseProjector,
     Intent,
     PartPower,
     Power,
     Query,
-    RefreshInstallation,
+    RunAction,
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
@@ -59,7 +54,6 @@ from .requests import (
     SetLogo,
     SetLowBlueLight,
     SetRegister,
-    SwapParts,
 )
 
 
@@ -93,29 +87,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             return [_kelvin(m, segments, kelvin, companion)]
         case PartPower(key, on, mask):
             return [_part_power(m, key, on, mask)]
-        case InitialiseProjector():
-            if (action := m.action("initialise_projection")) is None or action.writer is None:
-                raise ValueError("projector appearance requires a known protocol")
-            frames: list[bytes] = action.writer()
-            return frames
-        case RefreshInstallation():
-            if not m.refresh_installation:
-                raise ValueError(f"{m.sku} with this identity does not support installation refresh")
-            return [standard_commands.refresh_installation()]
-        case CalibrateWhiteBalance():
-            if not m.calibrate_white_balance:
-                raise ValueError(f"{m.sku} with this identity does not support white balance calibration")
-            return [video_settings.calibrate("calibrate_white_balance")]
-        case CalibrateHdr():
-            if not m.calibrate_hdr:
-                raise ValueError(f"{m.sku} with this identity does not support HDR calibration")
-            return [video_settings.calibrate("hdr_calibration")]
-        case DisconnectSpeaker():
-            if (action := m.action("disconnect_speaker")) is None:
-                raise ValueError(f"{m.sku} with this identity cannot disconnect a speaker")
-            return [(action.writer or standard_commands.disconnect_speaker)()]
-        case SwapParts():
-            return [_swap_parts(m)]
+        case RunAction(name):
+            if (action := m.action(name)) is None:
+                raise ValueError(f"{m.sku} with this identity cannot {name.replace('_', ' ')}")
+            return action.frames()
         case Query(Read.COLOUR_MODE, standalone=True):
             return [m.status.queries.colour_mode()]
         case Query(Read.SEGMENTS, group, standalone=True):
@@ -296,12 +271,6 @@ def _part_power(m: Resolved, key: str, on: bool, mask: int | None) -> bytes:
     if mask is None or mask & ~bits or bool(mask & (1 << part.enable)) != on:
         raise ValueError("a combined part write needs a fresh complete mask")
     return writer(mask)
-
-
-def _swap_parts(m: Resolved) -> bytes:
-    if (writer := m.commands.writers.swap_parts) is None:
-        raise ValueError(f"{m.sku} cannot swap parts")
-    return writer()
 
 
 def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int, companion: Rgb | None = None) -> bytes:

@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import CalibrateWhiteBalance, Query, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Query, RunAction, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 
@@ -66,10 +66,10 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
 def test_independent_calibration_gates(ble, firmware, hardware, action, diagnostic) -> None:
     model = PRODUCT.resolve(firmware=ble, hardware=ble, wifi_firmware=firmware, wifi_hardware=hardware)
     if action:
-        assert frames(model, CalibrateWhiteBalance()) == [frame(0x33, 0xA9, 0x12)]
+        assert frames(model, RunAction("calibrate_white_balance")) == [frame(0x33, 0xA9, 0x12)]
     else:
-        with pytest.raises(ValueError, match="calibration"):
-            frames(model, CalibrateWhiteBalance())
+        with pytest.raises(ValueError, match="calibrate white balance"):
+            frames(model, RunAction("calibrate_white_balance"))
     if diagnostic:
         assert DIAGNOSTIC in model.setting_reads
         assert frames(model, Query(DIAGNOSTIC)) == [frame(0xAA, 0xA9, 0x13)]
@@ -107,7 +107,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
         written.set()
 
     monkeypatch.setattr(lamp, "handle", write)
-    pending = asyncio.create_task(device.submit(CalibrateWhiteBalance()))
+    pending = asyncio.create_task(device.submit(RunAction("calibrate_white_balance")))
     async with asyncio.timeout(1):
         await written.wait()
     if result == "refused":
@@ -156,8 +156,8 @@ async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch)
 
     monkeypatch.setattr(lamp, "handle", write)
     with pytest.raises(RejectedError):
-        await device.submit(CalibrateWhiteBalance())
+        await device.submit(RunAction("calibrate_white_balance"))
     async with asyncio.timeout(PRODUCT.pacing.reply):
-        assert await device.submit(CalibrateWhiteBalance())  # its own report finishes it
+        assert await device.submit(RunAction("calibrate_white_balance"))  # its own report finishes it
     assert len(lamp.clients) == 1
     await device.release()

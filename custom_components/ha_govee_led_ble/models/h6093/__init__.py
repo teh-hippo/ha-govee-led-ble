@@ -28,15 +28,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if known and unit.protocol == "2/1":
         yield spec.settings(via.device_switch("dreamview_laser").using(projector.set_dreamview_laser))
     if known:
-        yield spec.actions(
-            via.initialise_projection(brightness=projector.FIRST_BRIGHTNESS).using(
-                projector.initialise if live else projector.initialise_split
-            )
-        )
+        yield spec.actions(projector.INITIALISE if live else projector.INITIALISE_SPLIT)
     if live:
         yield projector.APPEARANCE
     elif known:
-        yield spec.actions(via.disconnect_speaker.using(projector.disconnect_speaker))
+        yield spec.actions(projector.DISCONNECT_SPEAKER)
     yield spec.scenes(unit.menu.scenes, via.own_scene(projector.scene, speeds=projector.speeds, confirm_start=True))
     yield spec.sounds(
         volume=(0, 100),

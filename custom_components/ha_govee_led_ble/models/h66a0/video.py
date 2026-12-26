@@ -6,7 +6,8 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.frame import child, schema_root, serialize_frame
-from ...protocol.writers import standard_queries
+from ...protocol.writers import standard_queries, video_settings
+from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..status import Read
 from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
@@ -103,4 +104,15 @@ def _display_setting(_model: Resolved, reply: Any) -> Mapping[Any, object]:
 OWN = OwnProtocol(
     queries={Read.HDR_CONTRAST: partial(standard_queries.query, "display_setting", setting="hdr_contrast")},
     replies={"display_setting": _display_setting},
+)
+
+
+def _calibration_finished(report: Any) -> bool:
+    return report.report.name == "detail" and getattr(report.body.kind, "name", None) == "white_balance_complete"
+
+
+CALIBRATE_WHITE_BALANCE = Action(
+    "calibrate_white_balance",
+    partial(video_settings.calibrate, "calibrate_white_balance"),
+    finished=_calibration_finished,
 )

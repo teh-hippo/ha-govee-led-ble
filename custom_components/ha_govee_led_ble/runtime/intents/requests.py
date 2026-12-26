@@ -95,8 +95,10 @@ class PartPower:
 
 
 @dataclass(frozen=True)
-class SwapParts:
-    """Exchange parts without asserting an absolute orientation."""
+class RunAction:
+    """Do something once that the lamp declares by name."""
+
+    name: str
 
 
 @dataclass(frozen=True)
@@ -154,31 +156,6 @@ class VideoIntent(VideoRequest):
 
 
 VIDEO_MODE_FIELDS = tuple(f.name for f in fields(VideoSettings))
-
-
-@dataclass(frozen=True)
-class InitialiseProjector:
-    """Replace the native appearance only on explicit request."""
-
-
-@dataclass(frozen=True)
-class RefreshInstallation:
-    """Ask the lamp to recount its installed lights."""
-
-
-@dataclass(frozen=True)
-class CalibrateWhiteBalance:
-    """Start one calibration, not a persistent white-balance setting."""
-
-
-@dataclass(frozen=True)
-class CalibrateHdr:
-    """Have the lamp choose its own HDR saturation and colour calibration."""
-
-
-@dataclass(frozen=True)
-class DisconnectSpeaker:
-    """Drop the phone or player connected to the lamp's Bluetooth speaker, keeping its pairing."""
 
 
 @dataclass(frozen=True)
@@ -408,18 +385,13 @@ type Intent = (
     | PartPower
     | WhiteSource
     | RippleSpeed
-    | SwapParts
+    | RunAction
     | Query
     | Scene
     | SceneGroups
     | SetSceneGroupLayout
     | MusicIntent
     | VideoIntent
-    | CalibrateWhiteBalance
-    | CalibrateHdr
-    | DisconnectSpeaker
-    | RefreshInstallation
-    | InitialiseProjector
     | SourceEdit
     | WhiteBalance
     | EdgeBrightness
