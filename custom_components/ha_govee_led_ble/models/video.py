@@ -7,7 +7,7 @@ from typing import Any, ClassVar, cast
 
 from ..protocol.converters import PERCENT_MAX
 from ..protocol.writers import standard_commands, video_settings
-from .status import Read
+from .status import Read, ReadName
 from .vocab import (
     ACK,
     GAME,
@@ -117,7 +117,7 @@ class VideoSwitch:
 class VideoControl:
     """A display register a lamp adds to its profiles.  Its value is one setting, or a tuple in field order."""
 
-    read: Read
+    read: ReadName
     label: str
     fields: tuple[VideoNumber | VideoSwitch, ...]
     encode: Callable[[Any], bytes]
@@ -145,7 +145,7 @@ class VideoContract:
     apart: tuple[VideoControl, ...] = ()  # settings kept in a register of their own, named by its field
 
     @property
-    def moved(self) -> dict[str, Read]:
+    def moved(self) -> dict[str, ReadName]:
         return {item.key: control.read for control in self.apart for item in control.fields}
 
 

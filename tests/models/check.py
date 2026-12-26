@@ -176,7 +176,9 @@ def _listed_music(model: Resolved) -> list[str]:
 
 def _control_translations() -> list[str]:
     """Every Control must have the entity and option keys that lamps offer in strings.json and translations/en.json."""
-    offered: dict[Control, dict[str, set[str] | None]] = {control: {} for control in Control}
+    offered: dict[str, dict[str, set[str] | None]] = {control: {} for control in Control}
+    for product in MODELS.values():
+        offered |= {name: {} for variant in product.variants for name in variant.listed_controls if name not in offered}
     for product in MODELS.values():
         for kind, platforms in _PLATFORMS.items():
             for control, spec in product.control_specs(kind):
@@ -187,16 +189,16 @@ def _control_translations() -> list[str]:
                     known = offered[control].setdefault(platform, names)
                     if known is not None and names is not None:
                         known |= names
-    errors = [f"no lamp offers {control.value}" for control, entries in offered.items() if not entries]
+    errors = [f"no lamp offers {control}" for control, entries in offered.items() if not entries]
     for label, path in (("strings.json", _STRINGS), ("translations/en.json", _TRANSLATIONS)):
         entity = json.loads(path.read_text(encoding="utf-8"))["entity"]
         for control, entries in offered.items():
             for platform, names in entries.items():
-                entry = entity.get(platform, {}).get(control.value)
+                entry = entity.get(platform, {}).get(control)
                 if not isinstance(entry, dict):
-                    errors.append(f"add {platform}.{control.value} to {label}")
+                    errors.append(f"add {platform}.{control} to {label}")
                 elif names is not None and set(entry.get("state", {})) != names:
-                    errors.append(f"{platform}.{control.value} state keys in {label} must match {sorted(names)}")
+                    errors.append(f"{platform}.{control} state keys in {label} must match {sorted(names)}")
     return errors
 
 
@@ -214,7 +216,7 @@ def _templates(model: Resolved) -> list[str]:
         try:
             compiled = compile_content(model, content, diy_code=code)
             cap = intents.capability(compiled.intent) or intents.effect_kind(compiled.intent)
-            if cap is None or isinstance(cap, EffectKind) or cap in model.capabilities:
+            if cap is None or not isinstance(cap, Capability) or cap in model.capabilities:
                 steps = (
                     intents.check_video(model, compiled.intent)
                     if isinstance(compiled.intent, intents.VideoIntent) and model.video and model.video.fresh
@@ -329,11 +331,11 @@ def _video(model: Resolved, settings: frozenset[str]) -> list[str]:
 
 def _controls(model: Resolved) -> list[str]:
     errors: list[str] = []
-    seen_registers: dict[Register, Control] = {}
-    for control in Control:
-        if control in model.controls and isinstance(spec := model.control_spec(control), SwitchSpec | SelectSpec):
+    seen_registers: dict[str, str] = {}
+    for control in model.listed_controls:
+        if isinstance(spec := model.control_spec(control), SwitchSpec | SelectSpec):
             if (other := seen_registers.get(spec.register)) is not None:
-                errors.append(f"controls {other.value} and {control.value} both bind register {spec.register.value}")
+                errors.append(f"controls {other} and {control} both bind register {spec.register}")
             seen_registers[spec.register] = control
     if Register.GRADUAL in model.registers and Read.GRADUAL not in model.status.bulk:
         write_op = intents.frames(model, intents.SetRegister(Register.GRADUAL, 0))[0][1]
@@ -600,7 +602,7 @@ def _authoring(model: Resolved) -> list[str]:
     if model.geometry.fit_layered and EffectKind.LAYERED not in model.effects:
         errors.append("fit_layered has no layered effect route")
     for kind, route in model.effects.items():
-        if kind is EffectKind.RIPPLE_COMPOSE:  # it always plays from one scene
+        if kind == "ripple_compose":  # it always plays from one scene
             destination = route.start is Start.SCENE and route.fixed_code is not None
         else:
             destination = route.destination_range is not None and route.fixed_code is None
@@ -608,7 +610,7 @@ def _authoring(model: Resolved) -> list[str]:
             route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX) or not destination
         ):
             errors.append(f"{kind} encoded upload needs A3 or A4 and a selectable destination")
-        if kind is EffectKind.LAYERED:
+        if kind == EffectKind.LAYERED:
             continue
         fields = (route.default_code, route.fixed_code, route.destination_range)
         if all(value is None for value in fields):
@@ -645,7 +647,7 @@ def parts(model: Resolved) -> list[str]:
         or model.commands.writers.part_enable
         is not (
             part_writers.enable
-            if Read.TOUCH_KEY in model.status.bulk_connect or model.status.part_status.query is part_writers.device_info
+            if "touch_key" in model.status.bulk_connect or model.status.part_status.query is part_writers.device_info
             else part_writers.indexed_enable
         )
         or model.commands.writers.part_mask is not None

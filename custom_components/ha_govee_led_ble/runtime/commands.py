@@ -21,6 +21,7 @@ from ..models.vocab import (
     ConnectRead,
     Evidence,
     Read,
+    ReadName,
     Register,
     Start,
     part_mask_bits,
@@ -250,7 +251,7 @@ class Commands:
         self, intent: Intent, attempts: int | None, generations: dict[FieldKey, int], error: BaseException
     ) -> None:
         configured = (isinstance(intent, intents.RunAction) and self._recounts(intent)) or (
-            isinstance(intent, intents.SetRegister) and intent.register is Register.CONFIGURED_STRINGS
+            isinstance(intent, intents.SetRegister) and intent.register == Register.CONFIGURED_STRINGS
         )
         if configured or attempts in (None, self._exchange.mutation_attempts):
             self.state.withdraw(generations)
@@ -602,7 +603,7 @@ class Commands:
             queries = [
                 Query(read, group, standalone=True)
                 for read in refresh(self.state.field("power").observed is True)
-                for group in (pages if read is Read.SEGMENTS else (0,))
+                for group in (pages if read == Read.SEGMENTS else (0,))
             ]
             if queries:
                 await self.read(queries, poll=poll)
@@ -610,11 +611,11 @@ class Commands:
         if self.identity.current.scene_groups_enabled:
             await self._read_scene_layout(poll=poll)
         for setting in m.product.connection.fresh_only:
-            self.state.field(setting.value).stale = True
+            self.state.field(setting).stale = True
         fresh: dict[FieldKey, object] = {}
         if self.identity.current.status.bulk_connect and not bulk_read:
             fresh = await self.read([Query(Read.BULK_STATUS)], poll=poll)
-        done: set[Read] = set()
+        done: set[ReadName] = set()
         while (step := self._next_state_read(done)) is not None:
             done.add(step.read)
             fresh |= await self.read(self._queries(self.identity.current, step.read), poll=poll)
@@ -627,19 +628,19 @@ class Commands:
         self._next_segment_poll = now + m.pacing.segment_poll
 
     async def _recover_settings(
-        self, m: Resolved, done: set[Read], fresh: dict[FieldKey, object], *, poll: bool
+        self, m: Resolved, done: set[ReadName], fresh: dict[FieldKey, object], *, poll: bool
     ) -> None:
         """Settings change only by command: read them on a new link, and after power changed outside the integration."""
         combined = any(intents.combined_query(m, read) for read in done)
         mode = fresh.get("mode")
-        unanswered: list[Read] = []
+        unanswered: list[ReadName] = []
         for step in m.recovery_settings:
             read = step.read
             if (
-                (m.status.bulk_connect and read.value in m.status.bulk_connect)
+                (m.status.bulk_connect and read in m.status.bulk_connect)
                 or (combined and m.status.bulk_partial and read in m.bulk_domains)
-                or (read is Read.GRADUAL and read in m.status.bulk and read.value in fresh)
-                or (read is Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
+                or (read == Read.GRADUAL and read in m.status.bulk and read in fresh)
+                or (read == Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
             ):
                 continue
             if not await self.read([Query(read)], poll=poll):
@@ -675,14 +676,14 @@ class Commands:
                 if Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect and Read.PHYSICAL_IC_COUNT not in fresh:
                     identity.physical_ic_count = None
             for step in self.model.identity.reads:
-                if step.read is Read.PROTOCOL_ID and not identity.needs_protocol_query:
+                if step.read == Read.PROTOCOL_ID and not identity.needs_protocol_query:
                     continue
                 queries = self._queries(self.identity.current, step.read)
                 if step.reply_interval is None:
                     known = step.read in (Read.FIRMWARE, Read.HARDWARE) and self.model.identity.accepts_known_version(
-                        getattr(self.identity, step.read.value)
+                        getattr(self.identity, step.read)
                     )
-                    optional = step.read is Read.FIRMWARE and self.identity.firmware_optional
+                    optional = step.read == Read.FIRMWARE and self.identity.firmware_optional
                     await self.read(queries, once=optional or known)
                     if interval := self.identity.model.pacing.identity_interval:
                         await asyncio.sleep(interval)
@@ -707,12 +708,12 @@ class Commands:
                 identity.wifi_hardware = identity.wifi_hardware or previous[1]
                 identity.queried_protocol_id = identity.queried_protocol_id or previous[2]
 
-    def _next_state_read(self, done: set[Read]) -> ConnectRead | None:
+    def _next_state_read(self, done: set[ReadName]) -> ConnectRead | None:
         return next(
             (
                 step
                 for step in self.identity.current.status.connect
-                if step.read not in done and step.read is not Read.SCENE_GROUPS
+                if step.read not in done and step.read != Read.SCENE_GROUPS
             ),
             None,
         )
@@ -763,8 +764,8 @@ class Commands:
         reported = self.state.field(Read.PHYSICAL_IC_COUNT.value).observed
         return isinstance(reported, int) and reported < minimum
 
-    def _queries(self, m: Resolved, read: Read) -> list[Query]:
-        if read is Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
+    def _queries(self, m: Resolved, read: ReadName) -> list[Query]:
+        if read == Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
             if self._no_complete_sections(m):
                 return []
             count = self.read_sections or m.segments
@@ -941,14 +942,14 @@ class Commands:
         intent, frames = op.intent, list(op.frames)
         if (
             isinstance(intent, intents.SetRegister)
-            and intent.register is Register.CONFIGURED_STRINGS
+            and intent.register == Register.CONFIGURED_STRINGS
             and Read.PHYSICAL_IC_COUNT in m.reads
         ):
             return await self._install_strings(m, intent, frames, generations)
         ack_each = isinstance(intent, intents.SetLightCount)
         if combined := (
             (isinstance(intent, intents.PartPower) and m.commands.writers.part_mask is not None)
-            or (isinstance(intent, intents.SetRegister) and m.register_read(intent.register) is Read.PARTS)
+            or (isinstance(intent, intents.SetRegister) and m.register_read(intent.register) == Read.PARTS)
             or isinstance(intent, intents.SceneGroups | intents.SetSceneGroupLayout)
         ):
             self.state.guard(generations)
@@ -999,7 +1000,7 @@ class Commands:
                 self.state.confirm(generations)
             return acknowledged
         confirmed = await self._confirm(m, evidence, generations, expected)
-        if evidence is Read.CONFIGURED_STRINGS:
+        if evidence == Read.CONFIGURED_STRINGS:
             await self._refresh_configured_segments(confirmed)
         if ack_each and not confirmed and self.link.connected:
             await self._cancel_light_count(m)
@@ -1013,7 +1014,7 @@ class Commands:
         generations: dict[FieldKey, int],
     ) -> bool:
         if (
-            self.state.field(intent.register.value).observed == intent.value
+            self.state.field(intent.register).observed == intent.value
             # A string count worked out from an adjusted light count is a guess, so it is still written.
             and self.state.field(Read.PHYSICAL_IC_COUNT.value).observed == self.identity.physical_ic_count
         ):
@@ -1028,7 +1029,7 @@ class Commands:
         assert strings is not None
         count = intent.value * strings.per_string
         self.identity.update({Read.PHYSICAL_IC_COUNT.value: str(count)})
-        self.state.observe({Read.PHYSICAL_IC_COUNT.value: count, intent.register.value: intent.value})
+        self.state.observe({Read.PHYSICAL_IC_COUNT.value: count, intent.register: intent.value})
         self.state.confirm(generations)
         await self._refresh_configured_segments(True)
         return True
@@ -1210,7 +1211,7 @@ class Commands:
         except UnansweredError:
             return False  # the write was sent; the value stays requested until the next connection reads it
         finally:
-            if evidence is Read.PHYSICAL_IC_COUNT:
+            if evidence == Read.PHYSICAL_IC_COUNT:
                 self._finish_outputs(success=confirmed, calibration=True)
         if replied:
             self.link.trace.failure(
@@ -1254,7 +1255,7 @@ class Commands:
                 )
                 if answered(event) or ask_once:
                     break
-                if query.read is Read.PROTOCOL_ID and self.identity.protocol_advertised:
+                if query.read == Read.PROTOCOL_ID and self.identity.protocol_advertised:
                     break
                 if poll:
                     self._yield_poll()

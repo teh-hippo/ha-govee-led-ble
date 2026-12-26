@@ -911,7 +911,7 @@ async def test_direct_white_balance_awaits_confirmation(hass, lamp, prewrite_rep
     read = device.commands.read
 
     async def delayed(queries, **kwargs):
-        if queries[0].read is Read.WHITE_BALANCE:
+        if queries[0].read == Read.WHITE_BALANCE:
             waiting.set()
             await resume.wait()
         return await read(queries, **kwargs)

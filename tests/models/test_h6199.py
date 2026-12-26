@@ -95,8 +95,8 @@ def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_
         wifi_firmware=wifi_firmware,
         wifi_hardware=wifi_hardware,
     )
-    assert all(step.read is not Read.WHITE_BALANCE for step in model.connect_reads)
-    assert any(step.read is Read.WHITE_BALANCE and step.optional for step in model.recovery_settings)
+    assert all(step.read != Read.WHITE_BALANCE for step in model.connect_reads)
+    assert any(step.read == Read.WHITE_BALANCE and step.optional for step in model.recovery_settings)
     assert intents.frames(model, intents.Query(Read.WHITE_BALANCE))[0][:3] == bytes.fromhex("aa a9 00")
     payload = bytes.fromhex("aa a9 00 06 00 00 00 01 07 0a").ljust(19, b"\0")
     reply = decode(model, payload + bytes([xor_checksum(payload)]))

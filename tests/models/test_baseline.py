@@ -481,10 +481,10 @@ _BOOLEAN_REGISTERS = {
     "gradual": Register.GRADUAL,
     "power_off_memory": Register.POWER_ON_BEHAVIOUR,
     "limit": Register.CURRENT_LIMIT,
-    "local_sound_enabled": Register.LOCAL_SOUND_ENABLED,
-    "quiet_start": Register.QUIET_START,
-    "pairing_prompt": Register.PAIRING_PROMPT,
-    "dreamview_laser": Register.DREAMVIEW_LASER,
+    "local_sound_enabled": "local_sound_enabled",
+    "quiet_start": "quiet_start",
+    "pairing_prompt": "pairing_prompt",
+    "dreamview_laser": "dreamview_laser",
 }
 
 
@@ -509,13 +509,9 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
     kind = rest.split(".")[0]
     match family, kind:
         case "boolean", _ if (register := _BOOLEAN_REGISTERS.get(kind)) is not None:
-            if (read := model.register_read(register)) is None and register.value not in Read:
+            if (read := model.register_read(register)) is None and register not in Read:
                 raise ValueError(f"{model.sku} lacks {kind}")
-            return (
-                Query(read or Read(register.value))
-                if rest.endswith(".query")
-                else SetRegister(register, int(args["on"]))
-            )
+            return Query(read or register) if rest.endswith(".query") else SetRegister(register, int(args["on"]))
         case "boolean", _:
             if rest.endswith(".query"):
                 return Query(Read.PARTS)
@@ -529,7 +525,7 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
                 )
             return PartPower(key, args["on"], mask)
         case "power_on_behaviour" | "low_blue_light", "query":
-            return Query(Read(family))
+            return Query(family)
         case "low_blue_light", "set":
             return SetOwn(family, {name: args[name] for name in ("enabled", "level") if args[name] is not None})
         case "installation", "refresh_ic":
@@ -551,7 +547,7 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
         case "segment", "color_temp":
             return SegmentColourTemp(tuple(args["segments"]), args["kelvin"])
         case "query", _:
-            return Query(Read(args["read"]), args.get("group", 0))
+            return Query(args["read"], args.get("group", 0))
         case "scene", _:
             return Scene(args["key"])
         case "music", _:
@@ -589,15 +585,15 @@ def intent(model: Resolved, name: str, args: dict[str, Any]) -> Intent:
 def _video_intent(model: Resolved, kind: str, args: dict[str, Any]) -> Intent:
     match kind:
         case "hdmi_input":
-            return VideoRegister(Read.HDMI_INPUT, args["input"])
+            return VideoRegister("hdmi_input", args["input"])
         case "hdmi_box_light":
-            return VideoRegister(Read.HDMI_BOX_LIGHT, (args["on"], args["level"], False, args["input"]))
+            return VideoRegister("hdmi_box_light", (args["on"], args["level"], False, args["input"]))
         case "color_calibration" | "color_calibration_red":
-            return VideoRegister(Read.COLOUR_CALIBRATION, tuple(args["channels"]))
+            return VideoRegister("colour_calibration", tuple(args["channels"]))
         case "saturation_register":
-            return VideoRegister(Read.VIDEO_SATURATION, args["level"])
+            return VideoRegister("video_saturation", args["level"])
         case "sensitivity":
-            return VideoRegister(Read.VIDEO_SENSITIVITY, args["level"])
+            return VideoRegister("video_sensitivity", args["level"])
         case "mode":
             return VideoIntent(
                 args["mode"],
@@ -617,7 +613,7 @@ def _video_intent(model: Resolved, kind: str, args: dict[str, Any]) -> Intent:
         case "black_border":
             return BlackBorder(args["on"])
         case "hdr_contrast":
-            return VideoRegister(Read.HDR_CONTRAST, args["level"])
+            return VideoRegister("hdr_contrast", args["level"])
         case "white_balance":
             return WhiteBalance(1)
     raise AssertionError(f"unmapped video record {kind}")

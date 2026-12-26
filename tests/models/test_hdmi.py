@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing, Read
+from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing
 from custom_components.ha_govee_led_ble.runtime import intents, status
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
@@ -105,12 +105,12 @@ async def test_hdmi_apply_checks_separate_saturation_after_identity(device, lamp
 @pytest.mark.parametrize("box", [False, True])
 async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matching, box) -> None:
     if box:
-        request = intents.VideoRegister(Read.HDMI_BOX_LIGHT, (True, 50, False, 9))
+        request = intents.VideoRegister("hdmi_box_light", (True, 50, False, 9))
         query = frame(0xAA, 7, 8)
         write = frame(0x33, 0xB6, 1, 50, 1, 9)
         lamp.box_light = bytes([1, 50, int(matching), 9])
     else:
-        request = intents.VideoRegister(Read.COLOUR_CALIBRATION, (10, 20, 30))
+        request = intents.VideoRegister("colour_calibration", (10, 20, 30))
         query = frame(0xAA, 0xA9, 5)
         write = frame(0x33, 0xA9, 5, 3, 10, 20, 30)
         lamp.hdmi[5] = bytes([10, 20, 30 if matching else 31, 99])
@@ -138,16 +138,16 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=100)
     steps = intents.steps(model, mode)
     expected = [frame(0x33, 5, 0, 0, 8, 50, 1, 2, 100)]
-    query = intents.Query(Read.VIDEO_SATURATION)
+    query = intents.Query("video_saturation")
     if hdr:
         expected.append(frame(0x33, 0xA9, 14, 1, 50))
         assert intents.frames(model, query) == [frame(0xAA, 0xA9, 14)]
-        assert intents.evidence(model, steps[-1]) == Read.VIDEO_SATURATION
+        assert intents.evidence(model, steps[-1]) == "video_saturation"
     else:
         with pytest.raises(ValueError, match="cannot read"):
             intents.frames(model, query)
         with pytest.raises(ValueError, match="does not support video"):
-            intents.frames(model, intents.VideoRegister(Read.VIDEO_SATURATION, 50))
+            intents.frames(model, intents.VideoRegister("video_saturation", 50))
     assert [message for step in steps for message in intents.frames(model, step)] == expected
     reply = status.decode(model, frame(0xAA, 5, 0, 0, 9, 72, 1, 2, 36))
     assert isinstance(reply, status.Reply)
@@ -160,11 +160,11 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     assert isinstance(separate, status.Reply)
     assert separate.fields.get("video_saturation") == (47 if hdr else None)
     levels = (10, 20, 30, 40) if hdr else (10, 20, 30)
-    assert intents.frames(model, intents.VideoRegister(Read.COLOUR_CALIBRATION, levels)) == [
+    assert intents.frames(model, intents.VideoRegister("colour_calibration", levels)) == [
         frame(0x33, 0xA9, 5, len(levels), *levels)
     ]
     with pytest.raises(ValueError, match="invalid video"):
-        intents.frames(model, intents.VideoRegister(Read.COLOUR_CALIBRATION, levels[:3] if hdr else (*levels, 40)))
+        intents.frames(model, intents.VideoRegister("colour_calibration", levels[:3] if hdr else (*levels, 40)))
 
 
 @pytest.mark.parametrize(
@@ -176,7 +176,7 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
         intents.VideoIntent("movie", softness=101),
         intents.VideoIntent("movie", softness=0),
         intents.VideoIntent("movie", saturation=0),
-        intents.VideoRegister(Read.HDMI_INPUT, 5),
+        intents.VideoRegister("hdmi_input", 5),
         intents.BlankScreen(True, BlankScreenPolicy(1, 60, 30)),
     ],
 )
@@ -220,7 +220,7 @@ def test_hdmi_profile_settings_and_readback() -> None:
     ):
         assert intents.frames(model, setting) == [frame(0x33, 0xA9, *body)]
         read = intents.evidence(model, setting)
-        assert isinstance(read, Read)
+        assert read is not None and read != "ack"
         assert intents.frames(model, intents.Query(read)) == [frame(0xAA, 0xA9, body[0])]
         response = [3, 2, 4, 0xF5] if body[0] == 3 else body
         reply = status.decode(model, frame(0xAA, 0xA9, *response))

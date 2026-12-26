@@ -10,6 +10,8 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
+from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
+from custom_components.ha_govee_led_ble.effects.scenes import layer_from_content
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.authoring import (
     STANDARD_PALETTE,
@@ -17,6 +19,7 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     resolve_palette,
 )
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER, refit_bloom
 from custom_components.ha_govee_led_ble.models.music import (
     MUSIC_PALETTE,
     STANDARD_MUSIC_MODES,
@@ -38,7 +41,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     CountedPaletteMusic,
     EffectKind,
     Music,
-    Read,
     SectionLayout,
     Transfer,
     VideoSetting,
@@ -132,7 +134,7 @@ ADVANCED = "template:native-diy:501"
 
 
 _CONTRAST = VideoControl(
-    Read.HDR_CONTRAST,
+    "hdr_contrast",
     "HDR contrast",
     (VideoNumber("hdr_contrast", "HDR contrast", 1, 1, 4),),
     lambda position: frame(0x33, 0xA9, 0x11, 2, 1, position),
@@ -147,7 +149,7 @@ def test_hdr_positions_are_optional_and_independent_of_saturation() -> None:
     assert template["hdr_contrast"] is None
     for position in range(1, 5):
         intent = compile_content(model, {**template, "hdr_contrast": position}).intent
-        assert isinstance(intent, VideoIntent) and intent.settings == (VideoRegister(Read.HDR_CONTRAST, position),)
+        assert isinstance(intent, VideoIntent) and intent.settings == (VideoRegister("hdr_contrast", position),)
         assert frames(model, intent.settings[0])[0][:6] == bytes([0x33, 0xA9, 0x11, 2, 1, position])
     for invalid in (False, 0, 5, 50):
         with pytest.raises(EffectError, match="hdr_contrast"):
@@ -155,7 +157,7 @@ def test_hdr_positions_are_optional_and_independent_of_saturation() -> None:
     omitted = compile_content(model, template).intent
     assert isinstance(omitted, VideoIntent)
     assert not complete(
-        omitted, lambda _: None, lambda _: VideoIntent("movie", settings=(VideoRegister(Read.HDR_CONTRAST, 2),))
+        omitted, lambda _: None, lambda _: VideoIntent("movie", settings=(VideoRegister("hdr_contrast", 2),))
     ).settings
 
 
@@ -1088,3 +1090,8 @@ def test_music_resolution_is_idempotent() -> None:
 def test_music_effects_reject_impossible_palettes(changes, message) -> None:
     with pytest.raises(ValueError, match=message):
         MusicMode("made_up", 1, **changes)
+
+
+def test_a_bloom_without_its_moving_layers_keeps_the_rest_as_edited() -> None:
+    layers = [layer_from_content(preset_layer_content(DEFAULT_BLANK_LAYER))] * 2
+    assert refit_bloom(layers, 20) == layers

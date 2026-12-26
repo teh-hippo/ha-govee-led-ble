@@ -59,11 +59,7 @@ _._attr_native_max_value  # number.py, Home Assistant reads entity bounds
 _.native_max_value  # number.py
 _.async_set_native_value  # number.py
 
-# --- Model evidence: read by reviewers and tests/models/check.py ---
-_.mirrors  # models/vocab.py
-
 # --- Kaitai fields: set on a generated object, then read by its serializer ---
-_.discriminator  # coordinate drawing envelope
 _.group_mode  # raster drawing composition
 _.remainder  # raster drawing trailing data
 _.ball_setting  # generated matrix motion writer
@@ -75,13 +71,15 @@ _.group_mask  # generated scene group assignment writer
 _.len_scene  # generated scene group assignment writer
 _.num_lengths  # generated scene group layout writer
 _.primary  # generated section palette writer
+_.mask_size  # generated grouped effect writer
+_.parameter_min  # generated strike effect writer
+_.parameter_max
 _.num_records  # protocol/writers/effect_bodies.py
 _.num_brightness_blocks
 _.num_palette
 _.num_steps  # protocol/writers scene serializer
 _.num_segment_indices
 _.segment_indices
-_.len_palette
 _.seqlen
 _.is_calm  # protocol/writers/early_commands.py music_selector
 _.static_sub  # protocol/writers/standard_commands.py
@@ -90,7 +88,6 @@ _.rgb_preview
 _.is_temperature  # protocol/writers/early_whole_colour.py; generated colour serializer
 _.heavy_bass
 _.zeros
-_.num_edges
 _.num_layers
 _.num_backgrounds
 _.num_indices
@@ -105,7 +102,6 @@ _.scope_low
 
 # --- Model data read through generic projection ---
 _.async_press  # Home Assistant button callback
-_.PICTURE_CAPTURE  # exercised by the unnormalised picture-layout test model
 _.SOLID  # PictureStyle members are iterated by the Studio projection
 _.SMOOTH
 _.DELICATE
@@ -116,7 +112,6 @@ _.len_segments  # H61F5 preset segment payload length
 _.num_positions  # H61F5 preset reorder count
 _.colour_flag  # whole-light music colour selector
 _.len_effect  # raster_drawing prefixes the complete graffiti body
-_.unknown_extra  # grouped_effect.ksy writes zero
 _.aurora_speed
 _.effect_speed
 _.opaque_tail  # h6093.ksy retains the extension on source edits

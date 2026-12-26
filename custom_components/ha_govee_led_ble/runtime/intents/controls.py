@@ -9,6 +9,7 @@ from ...models.vocab import (
     DREAMVIEW_READS,
     Control,
     Read,
+    ReadName,
     part_mask_bits,
 )
 from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
@@ -119,53 +120,53 @@ def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColo
     return m.settable_colour.write(_one_colour(m, colour), 0, (0, 0, 0), mask)
 
 
-def combined_query(m: Resolved, read: Read) -> bool:
+def combined_query(m: Resolved, read: ReadName) -> bool:
     if whole := m.own.queries.get(Read.BULK_STATUS):
         return m.own.queries.get(read) is whole
     if m.status.bulk_connect:
-        return read is Read.BULK_STATUS or (read in m.status.bulk and read in m.status.bulk_connect)
+        return read == Read.BULK_STATUS or (read in m.status.bulk and read in m.status.bulk_connect)
     return bool(m.status.bulk) and (
         read in {Read.COLOUR_MODE, Read.BULK_STATUS} or (Read.GRADUAL in m.status.bulk and read in m.status.bulk)
     )
 
 
-def _query(m: Resolved, read: Read, group: int) -> bytes:
+def _query(m: Resolved, read: ReadName, group: int) -> bytes:
     if read not in m.reads:
         raise ValueError(f"{m.sku} cannot read {read}")
-    if read is Read.LAMP_PRESETS and m.device_presets and (query := m.device_presets.request(())):
+    if read == Read.LAMP_PRESETS and m.device_presets and (query := m.device_presets.request(())):
         return query
     if own := m.own.queries.get(read):
         return own()
     if combined_query(m, read):
         if m.status.bulk_connect:
             return bulk_status.query(m.status.bulk_connect)
-        return bulk_status.query(r.value for r in m.bulk_domains)
+        return bulk_status.query(m.bulk_domains)
     if read in m.status.bulk:
-        return bulk_status.query((read.value,))
+        return bulk_status.query((read,))
     queries = m.status.queries
-    if read is Read.POWER:
+    if read == Read.POWER:
         return queries.power()
-    if read is Read.APPEARANCE and m.appearance:
+    if read == Read.APPEARANCE and m.appearance:
         return m.appearance.query()
-    if read is Read.PARTS and (part_query := m.status.part_status.query):
+    if read == Read.PARTS and (part_query := m.status.part_status.query):
         return part_query()
-    if read is Read.COLOUR_MODE:
+    if read == Read.COLOUR_MODE:
         return queries.colour_mode()
-    if read is Read.SEGMENTS:
+    if read == Read.SEGMENTS:
         return queries.segments(group)
-    if read is Read.GRADUAL:
+    if read == Read.GRADUAL:
         return queries.gradual()
-    if read is Read.POWER_ON_BEHAVIOUR:
+    if read == Read.POWER_ON_BEHAVIOUR:
         return queries.power_on_behaviour()
     if read in DISPLAY_SETTING_READS:
-        balance = m.video.white_balance if m.video is not None and read is Read.WHITE_BALANCE else None
-        return standard_queries.query(DISPLAY_SETTING, setting=balance.setting if balance else read.value)
+        balance = m.video.white_balance if m.video is not None and read == Read.WHITE_BALANCE else None
+        return standard_queries.query(DISPLAY_SETTING, setting=balance.setting if balance else read)
     if read in DREAMVIEW_READS and m.dreamview is not None and m.dreamview.module_addressed:
-        setting = read.value.removeprefix("dreamview_") if read is not Read.DREAMVIEW else "switch"
+        setting = read.removeprefix("dreamview_") if read != Read.DREAMVIEW else "switch"
         return dreamview_module.query(setting, music_group=m.dreamview.music_group)
-    if read is Read.DREAMVIEW_SAME_BRIGHTNESS:
+    if read == Read.DREAMVIEW_SAME_BRIGHTNESS:
         return standard_queries.query(DREAMVIEW_MODULE, setting=DREAMVIEW_SAME_BRIGHTNESS)
-    return standard_queries.query(read.value, group)
+    return standard_queries.query(read, group)
 
 
 def check_register(m: Resolved, intent: SetRegister) -> None:

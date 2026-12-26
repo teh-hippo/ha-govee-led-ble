@@ -58,7 +58,7 @@ def test_separate_and_combined_source_evidence() -> None:
     assert intents.frames(MODEL, intents.Query(Read.BULK_STATUS)) == [_frame("ac 03 04 41 36 a3 a5")]
     assert intents.frames(MODEL, intents.Query(Read.COLOUR_MODE)) == [_frame("aa 05 01")]
     assert intents.frames(MODEL, intents.Query(Read.PARTS)) == [_frame("ac 03 01 36")]
-    assert intents.evidence(MODEL, intents.PartPower("source_0", True)) is Read.PARTS
+    assert intents.evidence(MODEL, intents.PartPower("source_0", True)) == Read.PARTS
     reply = decode(MODEL, _frame("aa 36 01 00"))
     assert isinstance(reply, Reply)
     assert reply.fields == {("part", 0): True, ("part", 1): False}

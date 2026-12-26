@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, PartStatus, Read
+from ..status import Connection, PartStatus, Read, ReadName
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections, send_whole, whole
 from .effects import NATIVE, PAINT
 from .spatial import SPATIAL
@@ -12,7 +12,7 @@ from .spatial import SPATIAL
 identity = product_identity(protocols=("1/1", "1/2", "1/3", "1/4"))
 
 
-def _mode_when_on(on: bool) -> tuple[Read, ...]:
+def _mode_when_on(on: bool) -> tuple[ReadName, ...]:
     return (Read.COLOUR_MODE,) if on else ()
 
 

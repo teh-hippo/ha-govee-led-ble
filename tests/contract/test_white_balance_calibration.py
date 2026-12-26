@@ -11,7 +11,7 @@ from custom_components.ha_govee_led_ble import button, sensor
 from custom_components.ha_govee_led_ble.models.actions import Action
 from custom_components.ha_govee_led_ble.models.own_protocol import OwnProtocol
 from custom_components.ha_govee_led_ble.models.product import Specification
-from custom_components.ha_govee_led_ble.models.vocab import Read, SensorSpec
+from custom_components.ha_govee_led_ble.models.vocab import SensorSpec
 from custom_components.ha_govee_led_ble.runtime.commands import CalibrationUncertainError
 from custom_components.ha_govee_led_ble.runtime.intents import RunAction
 from tests.fake_lamp import ADDRESS
@@ -23,7 +23,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     diagnostic_spec = OwnProtocol(
         sensors={
             "white_balance_calibrated": SensorSpec(
-                Read.WHITE_BALANCE_CALIBRATED,
+                "white_balance_calibrated",
                 ("calibrated", "not_calibrated"),
                 state={None: None, False: "not_calibrated", True: "calibrated"}.get,
             )

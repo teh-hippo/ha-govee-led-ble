@@ -14,7 +14,7 @@ from ..catalogue import SceneOperation
 from ..product import Setting
 from ..scenes import SceneRoute
 from ..status import Read
-from ..vocab import Register, SwitchSpec
+from ..vocab import SwitchSpec
 from .status import PROJECTION
 
 Wire = schema_root("h6093")
@@ -176,7 +176,7 @@ SWITCHES = {
     name: Setting(
         name,
         writer=partial(setting, selector),
-        spec=SwitchSpec(Register(name), visible_default=visible, reported_in=Read.PARTS),
+        spec=SwitchSpec(name, visible_default=visible, reported_in=Read.PARTS),
     )
     for name, selector, visible in (
         ("projector_pairing", 2, False),

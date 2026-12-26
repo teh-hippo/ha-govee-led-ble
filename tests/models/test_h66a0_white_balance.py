@@ -7,7 +7,6 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Query, RunAction, frames
@@ -16,7 +15,7 @@ from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
 
 PRODUCT = MODELS["H66A0"]
 
-DIAGNOSTIC = Read.WHITE_BALANCE_CALIBRATED
+DIAGNOSTIC = "white_balance_calibrated"
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.01.16", b"6.01.01"), lights=14)], indirect=True)
@@ -33,7 +32,7 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
     entry = await setup_entry("H66A0")
     assert entry.state is ConfigEntryState.LOADED
     device = entry.runtime_data.device
-    assert device.state.reported(DIAGNOSTIC.value) is None
+    assert device.state.reported(DIAGNOSTIC) is None
     query = frame(0xAA, 0xA9, 0x13)
     assert lamp.written.count(query) == 1
     for value, expected in ((0, False), (None, False), (1, True), (None, True)):
@@ -42,7 +41,7 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
         lamp.written.clear()
         await device.refresh()
         assert lamp.written.count(query) == 1
-        assert device.state.reported(DIAGNOSTIC.value) is expected
+        assert device.state.reported(DIAGNOSTIC) is expected
     await device.release()
     lamp.drop[Domain.power] = 100
     with pytest.raises(UnansweredError, match="power"):
@@ -75,7 +74,7 @@ def test_independent_calibration_gates(ble, firmware, hardware, action, diagnost
         assert frames(model, Query(DIAGNOSTIC)) == [frame(0xAA, 0xA9, 0x13)]
         for value in (0, 1):
             event = decode(model, frame(0xAA, 0xA9, 0x13, 0, value))
-            assert isinstance(event, Reply) and event.fields[DIAGNOSTIC.value] is bool(value)
+            assert isinstance(event, Reply) and event.fields[DIAGNOSTIC] is bool(value)
         assert decode(model, frame(0xAA, 0xA9, 0x13, 1, 2)) == Reply(
             ("display_setting", 0x13), {"white_balance_calibrated": False}
         )
@@ -90,7 +89,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
     device = Device(hass, ADDRESS, PRODUCT)
     device.identity.observe_advertisement(frozenset({(1, 1)}))
     await device.refresh()
-    assert device.state.value(DIAGNOSTIC.value) is None
+    assert device.state.value(DIAGNOSTIC) is None
     written = asyncio.Event()
 
     handle = lamp.handle
@@ -133,7 +132,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
             assert await pending
         client.notify(frame(0xEE, 0x30, 0x12))
     await device.release()
-    assert device.state.value(DIAGNOSTIC.value) is None
+    assert device.state.value(DIAGNOSTIC) is None
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)

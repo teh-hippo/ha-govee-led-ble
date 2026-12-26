@@ -10,11 +10,12 @@ from ...models.vocab import (
     ACK,
     Capability,
     EffectKind,
+    EffectName,
     Evidence,
     Read,
+    ReadName,
     Register,
     Start,
-    native_body_kind,
 )
 from ...protocol.converters import PaletteTemperature
 from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
@@ -91,7 +92,7 @@ def capability(intent: Intent) -> Capability | None:
     return Capability.SCENE if isinstance(intent, NativeEffect) and intent.scene else CAPABILITIES.get(type(intent))
 
 
-def effect_kind(intent: Intent) -> EffectKind | None:
+def effect_kind(intent: Intent) -> EffectName | None:
     """The kind of uploaded effect an intent is, if it is one."""
     match intent:
         case AuthoredUpload(kind):
@@ -101,7 +102,7 @@ def effect_kind(intent: Intent) -> EffectKind | None:
         case NativeEffect(spatial=True):
             return EffectKind.SPATIAL
         case NativeEffect(body):
-            return native_body_kind(body)
+            return body.kind
         case PaintDiy():
             return EffectKind.PAINTED
         case PaletteDiy(combined=combined):
@@ -223,7 +224,7 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
     return switches
 
 
-def also_changed(m: Resolved, intent: Intent, mode: object) -> list[Read]:
+def also_changed(m: Resolved, intent: Intent, mode: object) -> list[ReadName]:
     """What a write may change besides what it names, read back after it: a static write leaves a running effect, a
     lit section may switch the lamp on, and a DreamView member write moves what the members report."""
     found = []
@@ -257,7 +258,7 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     if isinstance(intent, SetRegister):
         if m.trusts_ack(intent.register):
             return ACK
-        if intent.register is Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
+        if intent.register == Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
             return ACK
         return m.register_read(intent.register)
     if isinstance(intent, EdgeBrightness):
@@ -402,7 +403,7 @@ def setting_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
         case BlackBorder(enabled):
             return {Read.BLACK_BORDER.value: enabled}
         case VideoRegister(read, value):
-            return {read.value: value}
+            return {read: value}
         case DreamviewSwitch(enabled):
             return {Read.DREAMVIEW.value: enabled}
         case DreamviewSaturation(percent):

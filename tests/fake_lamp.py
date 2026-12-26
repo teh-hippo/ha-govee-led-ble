@@ -432,7 +432,7 @@ class Lamp:
         if (
             domain == Domain.hardware
             and self.speaks.model.video
-            and Read.HDMI_BOX_LIGHT in self.speaks.model.reads
+            and "hdmi_box_light" in self.speaks.model.reads
             and body.selector == 8
         ):
             client.notify(frame(QUERY_PREFIX, domain, 8, 0, 0, self.box_light))
@@ -592,7 +592,7 @@ class Lamp:
                 self.blank_screen = payload
         elif command.opcode == _RELATIVE_BRIGHTNESS:
             self.edges = (
-                data[2:10] if self.speaks.model.edge_evidence is Read.RELATIVE_BRIGHTNESS else data[2 : 4 + data[3]]
+                data[2:10] if self.speaks.model.edge_evidence == Read.RELATIVE_BRIGHTNESS else data[2 : 4 + data[3]]
             )
         elif int(command.opcode) in self.dreamview:
             domain, payload = int(command.opcode), data[2:]

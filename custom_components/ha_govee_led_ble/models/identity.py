@@ -135,7 +135,7 @@ class IdentityPolicy:
 
     @property
     def queries_protocol(self) -> bool:
-        return any(step.read is Read.PROTOCOL_ID for step in self.reads)
+        return any(step.read == Read.PROTOCOL_ID for step in self.reads)
 
     def needs_protocol_query(self, observed: AdvertisedProtocols | None) -> bool:
         return self.queries_protocol

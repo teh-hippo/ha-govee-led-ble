@@ -15,6 +15,7 @@ from .status import (
     PolledRead,
     Queries,
     Read,
+    ReadName,
     StandardStatus,
     connection_reads,
 )
@@ -36,7 +37,7 @@ def _queries(model: Resolved, *, colour_only: bool) -> Queries:
     )
 
 
-def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> frozenset[Read]:
+def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> frozenset[ReadName]:
     domains = set(parts.bulk)
     if combined_sections:
         domains.add(Read.SEGMENTS)
@@ -46,7 +47,7 @@ def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> fro
 
 
 def _schedule(
-    model: Resolved, reports: Mapping[str, Observation], parts: PartStatus, bulk: frozenset[Read]
+    model: Resolved, reports: Mapping[str, Observation], parts: PartStatus, bulk: frozenset[ReadName]
 ) -> tuple[tuple[ConnectRead, ...], tuple[PolledRead, ...], bool]:
     standalone = "sections" in reports and Read.SEGMENTS not in bulk
     order = reports.get("on_connect")
@@ -62,7 +63,7 @@ def _schedule(
         reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     brightness = model.light.brightness
-    omitted: set[Read] = set()
+    omitted: set[ReadName] = set()
     if reports.keys().isdisjoint({"mode", "static_mode", "scene"}):
         omitted.add(Read.COLOUR_MODE)
     if brightness is None or (brightness.confirm and brightness.confirm.name == "ack"):

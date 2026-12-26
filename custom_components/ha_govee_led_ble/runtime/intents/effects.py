@@ -8,10 +8,10 @@ from ...models.lamp_presets import StoredScene
 from ...models.product import Resolved
 from ...models.vocab import (
     EffectKind,
+    EffectName,
     EffectRoute,
     NativeFamily,
     Start,
-    native_body_kind,
 )
 from ...protocol.transport import Transfer, Upload, fragment_byte_indexed, fragment_word_indexed
 from ...protocol.writers import (
@@ -52,9 +52,7 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, intent)]
         case PaletteDiy(pairs, speed, palette, combined):
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
-            if m.palette is None:
-                raise ValueError("model has no palette authoring specification")
-            if m.palette.own_body(pairs) is not (intent.own_body is not None):
+            if m.palette is None or m.palette.own_body(pairs) is not (intent.own_body is not None):
                 raise ValueError("palette settings do not match this controller")
             if intent.own_body is not None:
                 return [*fragment_byte_indexed(m.palette.own_subtype, intent.own_body), _start(route, intent)]
@@ -75,7 +73,7 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
 _PALETTE_UPLOADS = {Transfer.BYTE_INDEX: effect_bodies.palette_diy, Transfer.EARLY: effect_bodies.early_palette_diy}
 
 
-def _transferred(m: Resolved, kind: EffectKind, transfer: Transfer) -> EffectRoute:
+def _transferred(m: Resolved, kind: EffectName, transfer: Transfer) -> EffectRoute:
     """The lamp's route for a kind whose only writer uses this transfer."""
     route = m.effects[kind]
     if route.transfer is not transfer:
@@ -171,7 +169,7 @@ def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
     family = m.native_families.get(intent.family)
     if family is None:
         raise ValueError(f"{m.sku} with this identity has no native family {intent.family}")
-    if native_body_kind(intent.body) is not family.body:
+    if intent.body.kind != family.body:
         raise ValueError("native body does not match its family")
     if intent.scene:
         route = EffectRoute(family.transfer, Start.SCENE)

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ..own_protocol import OwnProtocol, OwnSetting
-from ..vocab import Read, SensorSpec
+from ..vocab import SensorSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -62,7 +62,7 @@ def _attributes(value: object) -> Mapping[str, object] | None:
 OWN = OwnProtocol(
     settings={
         "logo": OwnSetting(
-            _set, _shows, spec=SensorSpec(Read.LOGO, (_AUTO, _CUSTOM), state=_state, attributes=_attributes)
+            _set, _shows, spec=SensorSpec("logo", (_AUTO, _CUSTOM), state=_state, attributes=_attributes)
         )
     },
     replies={"logo": _reported, "indexed_parts": _power},

@@ -11,7 +11,7 @@ from ..models.identity import (
     ProtocolSelection,
 )
 from ..models.product import Product, Resolved
-from ..models.status import Read
+from ..models.status import Read, ReadName
 from ..models.versions import parse
 from ..protocol.advertisement import ProtocolId, protocol_ids
 
@@ -28,7 +28,7 @@ class Identity:
         self._hardware: str | None = None
         self.wifi_firmware: str | None = None
         self.wifi_hardware: str | None = None
-        self._reported_wifi: dict[Read, str] = {}
+        self._reported_wifi: dict[ReadName, str] = {}
         self.physical_ic_count: int | None = None
         self.configured_strings: int | None = None
         self.scene_groups: SceneGroupLayout = ()
@@ -155,7 +155,7 @@ class Identity:
             if value is IdentityValue.PROTOCOL_ID and not self.model.identity.queries_protocol
             else value.described
             for value in IdentityValue
-            if Read(value.value) in self.model.required_reads
+            if value.value in self.model.required_reads
             and not self._known(value)
             and not (value is IdentityValue.FIRMWARE and self.firmware_optional)
         ]

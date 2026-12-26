@@ -10,7 +10,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Control, SensorSpec
+from .models.vocab import ControlName, SensorSpec
 from .runtime.status import CAMERA_UNKNOWN
 
 PARALLEL_UPDATES = 0
@@ -30,12 +30,12 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_device_class = SensorDeviceClass.ENUM
 
-    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SensorSpec) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: SensorSpec) -> None:
         super().__init__(coordinator)
         self._control = control
         self._read, self._spec = spec.read, spec
-        self._attr_translation_key = control.value
-        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_translation_key = control
+        self._attr_unique_id = f"{self.addr}_{control}"
         self._attr_options = list(spec.options)
 
     @property
@@ -44,12 +44,12 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> Mapping[str, object] | None:
-        return self._spec.attributes(self._value(self._read.value)) if self._spec.attributes else None
+        return self._spec.attributes(self._value(self._read)) if self._spec.attributes else None
 
     @property
     def native_value(self) -> str | None:
         """The last reply's status: a poll without one keeps it, as the hardware state has not changed."""
         if self._spec.state:
-            return self._spec.state(self._value(self._read.value))
-        observed = self.coordinator.device.state.field(self._read.value).observed
+            return self._spec.state(self._value(self._read))
+        observed = self.coordinator.device.state.field(self._read).observed
         return observed if isinstance(observed, str) else CAMERA_UNKNOWN

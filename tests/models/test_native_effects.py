@@ -137,6 +137,8 @@ def test_saved_preset_cannot_use_scene_or_spatial_routes_after_a_model_change() 
     assert isinstance(intent, NativeEffect)
     with pytest.raises(ValueError, match="no native family"):
         frames(ACCUMULATION, replace(intent, family=255))
+    with pytest.raises(ValueError, match="speeds have no writer"):
+        frames(ACCUMULATION, replace(intent, speeds=(1,)))
     with pytest.raises(ValueError, match="spatial"):
         frames(ACCUMULATION, replace(intent, spatial=True))
     painted = NativeEffect(bodies.PaintBody((), (0, 0, 0), 100, 1), 254, DIY["family"])

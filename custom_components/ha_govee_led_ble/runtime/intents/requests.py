@@ -11,10 +11,11 @@ from ...models.product import Resolved
 from ...models.video import VideoRequest
 from ...models.vocab import (
     BlankScreenPolicy,
-    EffectKind,
+    EffectName,
     LayeredReply,
     Read,
-    Register,
+    ReadName,
+    RegisterName,
     VideoSetting,
     VideoSettings,
 )
@@ -88,7 +89,7 @@ class RunAction:
 
 @dataclass(frozen=True)
 class Query:
-    read: Read
+    read: ReadName
     group: int = 0  # segment page, 1-based
     standalone: bool = field(default=False, kw_only=True)
 
@@ -162,7 +163,7 @@ class EdgeBrightness:
             raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.zones)}")
         if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in self.levels):
             raise ValueError("relative brightness needs one percentage per edge")
-        if m.edge_evidence is Read.RELATIVE_BRIGHTNESS and retained is None:
+        if m.edge_evidence == Read.RELATIVE_BRIGHTNESS and retained is None:
             return []
         if retained and count == len(self.levels) + len(retained):
             return guard(m.schema, [video_settings.relative_brightness((*self.levels, *retained))], m.transfers)
@@ -189,7 +190,7 @@ class BlackBorder:
 class VideoRegister:
     """A setting that only some lamps have, by the read that shows it."""
 
-    read: Read
+    read: ReadName
     value: int | tuple[int, ...]
 
 
@@ -267,7 +268,7 @@ DREAMVIEW_INTENTS = (
 
 @dataclass(frozen=True)
 class SetRegister:
-    register: Register
+    register: RegisterName
     value: int
 
 
@@ -320,7 +321,7 @@ class LayeredEffect:
 
 @dataclass(frozen=True)
 class AuthoredUpload:
-    kind: EffectKind
+    kind: EffectName
     code: int
     payload: bytes
 
