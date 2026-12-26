@@ -17,6 +17,9 @@ meta:
     - ../../protocol/blocks/dreamview_module
 doc: A colour-changing table lamp with a built-in JBL speaker.
 enums:
+  raster_capacity:
+    5: outer
+    10: middle
   preset_operation:
     3: add
     4: reorder
@@ -732,7 +735,7 @@ types:
       - id: top
         type: layer_group(outer_capacity)
       - id: middle
-        type: layer_group(shared_values::raster_capacity::middle.to_i)
+        type: layer_group(raster_capacity::middle.to_i)
       - id: bottom
         type: layer_group(outer_capacity)
       - id: remainder
@@ -741,7 +744,7 @@ types:
           expr: _.size == 0
     instances:
       outer_capacity:
-        value: 'group_mode == shared_values::drawing_mode::mixed ? shared_values::raster_capacity::outer.to_i : 0'
+        value: 'group_mode == shared_values::drawing_mode::mixed ? raster_capacity::outer.to_i : 0'
   layer_group:
     params:
       - id: capacity

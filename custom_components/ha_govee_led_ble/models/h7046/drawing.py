@@ -18,7 +18,7 @@ def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: 
     root.layers = []
     for ordinal, layer in enumerate(layers, 1):
         record = child(_WIRE.Layer, root)
-        colour_groups(record, layer)
+        colour_groups(_WIRE, record, layer)
         record.speed, record.brightness, record.action = layer.speed, 100, layer.action
         record.priority = ordinal if mode == DrawingMode.overlay else layer.priority
         record.duration = layer.duration

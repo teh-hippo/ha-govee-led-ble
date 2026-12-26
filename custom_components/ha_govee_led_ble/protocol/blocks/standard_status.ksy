@@ -377,20 +377,6 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: has_fixed_colour != 0
-  low_blue_light_body:
-    seq:
-      - id: method
-        type: u1
-      - id: enabled
-        type: u1
-      - id: red
-        type: u1
-      - id: green
-        type: u1
-      - id: blue
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   diy_mode:
     doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
     seq:

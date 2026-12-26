@@ -3,13 +3,11 @@
 from dataclasses import asdict, dataclass
 from typing import Any, ClassVar
 
-from ...protocol import load_generated_class
 from ...protocol.converters import Rgb
-from ...protocol.frame import child, parse, rgb_node, serialize
+from ...protocol.frame import child, parse, rgb_node, schema_root, serialize
 from ..editing import OwnBody
 
-Layers = load_generated_class("native_layers", "NativeLayers")
-Points = load_generated_class("point_layers", "PointLayers")
+Wire = schema_root("h60a6")
 _LENGTH_SIZE = 2
 _KIND_SIZE = 1
 _DIY_HEAD = 2
@@ -202,7 +200,7 @@ class PaintBody(OwnBody):
 
 
 def open_paint(data: bytes) -> PaintBody:
-    root = parse(Points, data)
+    root = parse(Wire.PointLayersBody, data, root=Wire())
     if root._io.pos() != len(data):
         raise ValueError("native paint body has trailing bytes")
     paint_layers: tuple[PaintLayer | OpaqueLayer, ...] = tuple(
@@ -217,7 +215,7 @@ def open_paint(data: bytes) -> PaintBody:
             bytes(layer.body.data.unknown_tail),
             bytes(layer.body.trailing),
         )
-        if int(layer.kind) == int(Points.LayerKind.point_groups)
+        if int(layer.kind) == int(Wire.PointLayerKind.point_groups)
         else OpaqueLayer(int(layer.kind), bytes(layer.body.data))
         for layer in root.layers
     )
@@ -231,7 +229,7 @@ def open_paint(data: bytes) -> PaintBody:
 
 
 def open_diy(data: bytes) -> DiyBody:
-    root = parse(Layers, data)
+    root = parse(Wire.NativeLayersBody, data, root=Wire())
     if root._io.pos() != len(data):
         raise ValueError("native DIY body has trailing bytes")
     payload = root.payload
@@ -251,7 +249,7 @@ def _decode_diy_layer(layer: Any) -> DiyLayer | OpaqueLayer:
         return OpaqueLayer(kind, bytes(body.data))
     common = (body.speed, tuple(_rgb(colour) for colour in body.palette.colours))
     tail = bytes(body.unknown_tail)
-    if kind == Layers.LayerKind.area_flow:
+    if kind == Wire.LayerKind.area_flow:
         return AreaFlowLayer(
             *common,
             body.start_x,
@@ -269,7 +267,7 @@ def _decode_diy_layer(layer: Any) -> DiyLayer | OpaqueLayer:
             body.rebound,
             tail,
         )
-    if kind == Layers.LayerKind.line_flow:
+    if kind == Wire.LayerKind.line_flow:
         return LineFlowLayer(
             *common,
             body.direction,
@@ -282,7 +280,7 @@ def _decode_diy_layer(layer: Any) -> DiyLayer | OpaqueLayer:
             body.rebound,
             tail,
         )
-    if kind == Layers.LayerKind.spread_gather:
+    if kind == Wire.LayerKind.spread_gather:
         return SpreadGatherLayer(
             *common,
             body.mode,
@@ -294,11 +292,11 @@ def _decode_diy_layer(layer: Any) -> DiyLayer | OpaqueLayer:
             body.rebound,
             tail,
         )
-    if kind == Layers.LayerKind.rotation:
+    if kind == Wire.LayerKind.rotation:
         return RotationLayer(*common, body.direction, body.angle, body.rebound, tail)
-    if kind == Layers.LayerKind.random_breathing:
+    if kind == Wire.LayerKind.random_breathing:
         return RandomBreathingLayer(*common, body.led_count, body.synchronised, tail)
-    if kind == Layers.LayerKind.meteor:
+    if kind == Wire.LayerKind.meteor:
         return MeteorLayer(
             *common,
             body.direction,
@@ -308,9 +306,9 @@ def _decode_diy_layer(layer: Any) -> DiyLayer | OpaqueLayer:
             body.mode,
             tail,
         )
-    if kind == Layers.LayerKind.random_gradient:
+    if kind == Wire.LayerKind.random_gradient:
         return RandomGradientLayer(*common, body.block_min, body.block_max, tail)
-    if kind in {Layers.LayerKind.fade, Layers.LayerKind.breathing, Layers.LayerKind.flashing}:
+    if kind in {Wire.LayerKind.fade, Wire.LayerKind.breathing, Wire.LayerKind.flashing}:
         return SingleParameterLayer(kind, *common, body.mode, tail)
     raise ValueError(f"native DIY layer kind {kind} is not supported")
 
@@ -320,8 +318,8 @@ def _rgb(value: Any) -> Rgb:
 
 
 def _diy(content: DiyBody) -> bytes:
-    root = Layers()
-    data = root.payload = child(Layers.Payload, root)
+    root = Wire.NativeLayersBody()
+    data = root.payload = child(Wire.Payload, root)
     data.num_layers, data.num_backgrounds = len(content.layers), len(content.backgrounds)
     data.backgrounds = [rgb_node(data, colour) for colour in content.backgrounds]
     setattr(data, "background_brightness", content.background_brightness)  # noqa: B010 - vulture reads assignments
@@ -329,10 +327,10 @@ def _diy(content: DiyBody) -> bytes:
     data.layers = []
     size = _CHANNELS + _CHANNELS * len(content.backgrounds) + len(content.unknown_tail)
     for value in content.layers:
-        layer = child(Layers.Layer, data)
+        layer = child(Wire.Layer, data)
         if isinstance(value, OpaqueLayer):
             layer.kind = value.kind
-            layer.body = child(Layers.UnknownBody, layer)
+            layer.body = child(Wire.UnknownBody, layer)
             layer.body.data = value.unknown_data
             body_size = len(value.unknown_data)
         else:
@@ -341,7 +339,7 @@ def _diy(content: DiyBody) -> bytes:
             body = layer.body = child(body_type, layer)
             for name, field_value in fields.items():
                 setattr(body, name, field_value)
-            body.palette = child(Layers.Palette, body)
+            body.palette = child(Wire.Palette, body)
             body.palette.num_colours = len(value.palette)
             body.palette.colours = [rgb_node(body.palette, c) for c in value.palette]
             body_size = pre_palette_size + _PALETTE_HEAD + _CHANNELS * len(value.palette) + len(value.unknown_tail)
@@ -355,8 +353,8 @@ def _diy(content: DiyBody) -> bytes:
 def _diy_layer(value: DiyLayer) -> tuple[object, type[object], dict[str, object], int]:
     if isinstance(value, AreaFlowLayer):
         return (
-            Layers.LayerKind.area_flow,
-            Layers.AreaFlow,
+            Wire.LayerKind.area_flow,
+            Wire.AreaFlow,
             _diy_fields(
                 value,
                 "speed start_x start_y width height direction point_1_x point_1_y point_2_x point_2_y "
@@ -366,8 +364,8 @@ def _diy_layer(value: DiyLayer) -> tuple[object, type[object], dict[str, object]
         )
     if isinstance(value, LineFlowLayer):
         return (
-            Layers.LayerKind.line_flow,
-            Layers.LineFlow,
+            Wire.LayerKind.line_flow,
+            Wire.LineFlow,
             {
                 "speed": value.speed,
                 "direction": value.direction,
@@ -380,45 +378,45 @@ def _diy_layer(value: DiyLayer) -> tuple[object, type[object], dict[str, object]
         )
     if isinstance(value, SpreadGatherLayer):
         return (
-            Layers.LayerKind.spread_gather,
-            Layers.SpreadGather,
+            Wire.LayerKind.spread_gather,
+            Wire.SpreadGather,
             _diy_fields(value, "speed mode laps direction range_start range_end style rebound unknown_tail"),
             8,
         )
     if isinstance(value, RotationLayer):
         return (
-            Layers.LayerKind.rotation,
-            Layers.Rotation,
+            Wire.LayerKind.rotation,
+            Wire.Rotation,
             _diy_fields(value, "speed direction angle rebound unknown_tail"),
             5,
         )
     if isinstance(value, RandomBreathingLayer):
         return (
-            Layers.LayerKind.random_breathing,
-            Layers.RandomBreathing,
+            Wire.LayerKind.random_breathing,
+            Wire.RandomBreathing,
             _diy_fields(value, "speed led_count synchronised unknown_tail"),
             3,
         )
     if isinstance(value, MeteorLayer):
         return (
-            Layers.LayerKind.meteor,
-            Layers.Meteor,
+            Wire.LayerKind.meteor,
+            Wire.Meteor,
             _diy_fields(value, "speed direction led_count trail_length interval_seconds mode unknown_tail"),
             6,
         )
     if isinstance(value, RandomGradientLayer):
         return (
-            Layers.LayerKind.random_gradient,
-            Layers.RandomGradient,
+            Wire.LayerKind.random_gradient,
+            Wire.RandomGradient,
             _diy_fields(value, "speed block_min block_max unknown_tail"),
             3,
         )
-    kind = Layers.LayerKind(value.kind)
-    if kind not in {Layers.LayerKind.fade, Layers.LayerKind.breathing, Layers.LayerKind.flashing}:
+    kind = Wire.LayerKind(value.kind)
+    if kind not in {Wire.LayerKind.fade, Wire.LayerKind.breathing, Wire.LayerKind.flashing}:
         raise ValueError("single-parameter layer kind is not supported")
     return (
         kind,
-        Layers.SingleParameter,
+        Wire.SingleParameter,
         _diy_fields(value, "speed mode unknown_tail"),
         2,
     )
@@ -429,28 +427,28 @@ def _diy_fields(value: object, names: str) -> dict[str, object]:
 
 
 def _paint(content: PaintBody) -> bytes:
-    root = Points()
+    root = Wire.PointLayersBody()
     root.background = rgb_node(root, content.background)
     root.background_brightness, root.show_type = content.background_brightness, content.show_type
     root.num_layers, root.unknown_tail = len(content.layers), content.unknown_tail
     root.layers = []
     size = _PAINT_HEAD + len(content.unknown_tail)
     for value in content.layers:
-        layer = child(Points.Layer, root)
+        layer = child(Wire.PointLayersLayer, root)
         if isinstance(value, OpaqueLayer):
             layer.kind = value.kind
-            layer.body = child(Points.UnknownBody, layer)
+            layer.body = child(Wire.PointLayersUnknownBody, layer)
             layer.body.data = value.unknown_data
             body_size = len(value.unknown_data)
         else:
-            layer.kind = Points.LayerKind.point_groups
-            body = layer.body = child(Points.PointGroups, layer)
-            data = body.data = child(Points.ColourGroups, body)
+            layer.kind = Wire.PointLayerKind.point_groups
+            body = layer.body = child(Wire.PointGroups, layer)
+            data = body.data = child(Wire.ColourGroups, body)
             data.num_groups, data.unknown_tail = len(value.groups), value.unknown_data_tail
             data.groups = []
             body.len_data = _LENGTH_SIZE + len(value.unknown_data_tail)
             for group in value.groups:
-                node = child(Points.ColourGroup, data)
+                node = child(Wire.ColourGroup, data)
                 node.num_indices, node.colour = len(group.indices), rgb_node(node, group.colour)
                 node.indices = list(group.indices)
                 data.groups.append(node)
@@ -466,7 +464,7 @@ def _paint(content: PaintBody) -> bytes:
 
 
 def layer_speeds(data: bytes, speeds: tuple[int, ...]) -> bytes:
-    root = parse(Layers, data)
+    root = parse(Wire.NativeLayersBody, data, root=Wire())
     if root._io.pos() != len(data) or len(root.payload.layers) != len(speeds):
         raise ValueError("scene speeds do not match the native layers")
     for layer, speed in zip(root.payload.layers, speeds, strict=True):
@@ -505,13 +503,13 @@ def _diy_content(layer: DiyLayer | OpaqueLayer) -> dict[str, Any]:
         if isinstance(layer, SingleParameterLayer)
         else int(
             {
-                AreaFlowLayer: Layers.LayerKind.area_flow,
-                LineFlowLayer: Layers.LayerKind.line_flow,
-                SpreadGatherLayer: Layers.LayerKind.spread_gather,
-                RotationLayer: Layers.LayerKind.rotation,
-                RandomBreathingLayer: Layers.LayerKind.random_breathing,
-                MeteorLayer: Layers.LayerKind.meteor,
-                RandomGradientLayer: Layers.LayerKind.random_gradient,
+                AreaFlowLayer: Wire.LayerKind.area_flow,
+                LineFlowLayer: Wire.LayerKind.line_flow,
+                SpreadGatherLayer: Wire.LayerKind.spread_gather,
+                RotationLayer: Wire.LayerKind.rotation,
+                RandomBreathingLayer: Wire.LayerKind.random_breathing,
+                MeteorLayer: Wire.LayerKind.meteor,
+                RandomGradientLayer: Wire.LayerKind.random_gradient,
             }[type(layer)]
         )
     )

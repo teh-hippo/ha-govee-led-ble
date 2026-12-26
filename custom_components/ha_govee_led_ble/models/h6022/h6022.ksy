@@ -6,7 +6,6 @@ meta:
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/effect_bodies
-    - ../../protocol/blocks/matrix_layers
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
@@ -14,6 +13,10 @@ meta:
     - ../../protocol/blocks/upload
 doc: A colour-changing table lamp for ambient lighting.
 enums:
+  matrix_marker:
+    0x40: catalogue_motion
+    0x41: catalogue_layers
+    0x5a: upload
   style:
     0: dynamic
     1: soft
@@ -70,8 +73,8 @@ types:
     seq:
       - id: discriminator
         type: u1
-        enum: matrix_layers::marker
-        valid: matrix_layers::marker::upload
+        enum: matrix_marker
+        valid: matrix_marker::upload
       - id: layers
         type: matrix_layers_body
       - id: padding

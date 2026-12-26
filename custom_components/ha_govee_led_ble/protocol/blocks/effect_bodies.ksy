@@ -407,9 +407,6 @@ types:
         valid: 0
         repeat: eos
 enums:
-  curtain_marker:
-    0x18: picture
-    0x19: animation
   destination_policy:
     0: fixed
     1: numbered

@@ -158,9 +158,6 @@ enums:
     0: overlay
     1: animation
     0xff: mixed
-  raster_capacity:
-    5: outer
-    10: middle
   bar_mask:
     0x01: left_bar
     0x10: right_bar

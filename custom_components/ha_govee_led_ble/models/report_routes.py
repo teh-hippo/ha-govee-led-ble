@@ -125,7 +125,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
         reports_light_count=any(action.recounts for action in model.actions),
         reported_kelvin=model.kelvin,
         unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
-        scene_field=str(mode.get("scene_field", "scene_id")),
         section_colour=pages.colour if pages else None,
         part_status=parts,
         part_mask_reply="switch_mask" in reports,

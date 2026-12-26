@@ -6,15 +6,15 @@ from ...protocol.writers.effect_bodies import Subtype
 from ..catalogue import SceneOperation
 from ..scenes import ALL_LAYERED_OPERATIONS, SceneRoute
 
-_Matrix = schema_root("matrix_layers")
-MatrixMarker = _Matrix.Marker
+_WIRE = schema_root("h6022")
+MatrixMarker = _WIRE.MatrixMarker
 
 
 def set_speed(param: bytes, speed: int) -> bytes:
     """Apply one selected speed to every coordinate layer, keeping the catalogue prefix."""
     if not param or param[0] != MatrixMarker.catalogue_layers:
         raise ValueError("invalid matrix scene prefix")
-    root = parse(_Matrix, param[1:])
+    root = parse(_WIRE.MatrixLayersBody, param[1:], root=_WIRE())
     if root._io.pos() != len(param) - 1:
         raise ValueError("trailing matrix scene data")
     for layer in root.layers:

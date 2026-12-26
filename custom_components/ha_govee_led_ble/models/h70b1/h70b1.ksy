@@ -577,6 +577,9 @@ types:
       - id: duration
         type: u2
 enums:
+  curtain_marker:
+    0x18: picture
+    0x19: animation
   curtain_mode:
     84: spectrum
     86: floating_mist

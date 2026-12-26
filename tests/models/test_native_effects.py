@@ -29,6 +29,11 @@ ACCUMULATION = lamps.ACCUMULATION.resolve()
 HRGBIC = lamps.HRGBIC.resolve()
 NATIVE = lamps.NATIVE.resolve(protocol="1/3")
 
+
+def _layers(data: bytes) -> Any:
+    return parse(bodies.Wire.NativeLayersBody, data, root=bodies.Wire())
+
+
 RED = [255, 0, 0]
 DIY: dict[str, Any] = {
     "kind": "native_diy",
@@ -247,27 +252,27 @@ def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
                 "point_2_x": -3,
                 "point_2_y": 3,
             },
-            bodies.Layers.AreaFlow,
+            bodies.Wire.AreaFlow,
             {"start_x": -128, "point_2_y": 3, "scale_start": 100},
         ),
         (
             {"kind": 2, "direction": 1, "random_points": 2, "points": [0, 255]},
-            bodies.Layers.LineFlow,
+            bodies.Wire.LineFlow,
             {"points": [0, 255], "num_points": 2, "range_end": 100},
         ),
         (
             {"kind": 3, "mode": 2, "laps": 3, "direction": 4},
-            bodies.Layers.SpreadGather,
+            bodies.Wire.SpreadGather,
             {"mode": 2, "laps": 3, "style": 1},
         ),
         (
             {"kind": 4, "direction": 1, "angle": 65535},
-            bodies.Layers.Rotation,
+            bodies.Wire.Rotation,
             {"direction": 1, "angle": 65535, "rebound": 0},
         ),
         (
             {"kind": 5, "led_count": 17, "synchronised": 1},
-            bodies.Layers.RandomBreathing,
+            bodies.Wire.RandomBreathing,
             {"led_count": 17, "synchronised": 1},
         ),
         (
@@ -279,17 +284,17 @@ def test_invalid_native_content_is_refused_before_any_write(fault) -> None:
                 "interval_seconds": 2,
                 "mode": 3,
             },
-            bodies.Layers.Meteor,
+            bodies.Wire.Meteor,
             {"led_count": 17, "trail_length": 4, "interval_seconds": 2},
         ),
         (
             {"kind": 7, "block_min": 2, "block_max": 8},
-            bodies.Layers.RandomGradient,
+            bodies.Wire.RandomGradient,
             {"block_min": 2, "block_max": 8},
         ),
-        ({"kind": 8}, bodies.Layers.SingleParameter, {"mode": 1}),
-        ({"kind": 9, "mode": 2}, bodies.Layers.SingleParameter, {"mode": 2}),
-        ({"kind": 10, "mode": 3}, bodies.Layers.SingleParameter, {"mode": 3}),
+        ({"kind": 8}, bodies.Wire.SingleParameter, {"mode": 1}),
+        ({"kind": 9, "mode": 2}, bodies.Wire.SingleParameter, {"mode": 2}),
+        ({"kind": 10, "mode": 3}, bodies.Wire.SingleParameter, {"mode": 3}),
     ],
 )
 def test_diy_layer_kinds_write_their_named_fields(layer, body_type, expected) -> None:
@@ -302,7 +307,7 @@ def test_diy_layer_kinds_write_their_named_fields(layer, body_type, expected) ->
     }
     body = native.decode(NATIVE, content)
     assert isinstance(body, bodies.DiyBody)
-    tree = parse(bodies.Layers, body.upload())
+    tree = _layers(body.upload())
     decoded = tree.payload.layers[0].body
     assert isinstance(decoded, body_type)
     for name, value in expected.items():
@@ -409,11 +414,11 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         if i == 1:
             [(_end, envelope)] = uploads(sent)
             tree = parse(schema_root(model.schema).UploadBody, envelope)
-            assert tree.body.payload.layers[0].body.speed == 85
+            assert _layers(tree.body).payload.layers[0].body.speed == 85
             content["speed_index"] = 0
             [(_end, envelope)] = uploads(frames(model, compiler.compile_content(model, content).intent))
             tree = parse(schema_root(model.schema).UploadBody, envelope)
-            assert tree.body.payload.layers[0].body.speed == 65
+            assert _layers(tree.body).payload.layers[0].body.speed == 65
     catalogue.scenes.cache_clear()
     catalogue.raw_catalogue.cache_clear()
 

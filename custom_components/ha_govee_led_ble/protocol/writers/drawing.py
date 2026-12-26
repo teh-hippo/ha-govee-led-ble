@@ -6,9 +6,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..converters import Rgb
-from ..frame import SharedValues, child, rgb_node, schema_root
+from ..frame import SharedValues, child, rgb_node
 
-_Matrix = schema_root("matrix_layers")
 DrawingMode = SharedValues.DrawingMode
 RGB_SIZE = 3
 
@@ -24,16 +23,17 @@ class Layer:
     pixels: tuple[Rgb | None, ...]
 
 
-def colour_groups(body: Any, layer: Layer) -> None:
+def colour_groups(wire: Any, body: Any, layer: Layer) -> None:
+    """Cells by colour, in the lamp's own record."""
     indices: dict[Rgb, list[int]] = {}
     for index, colour in enumerate(layer.pixels):
         if colour is not None:
             indices.setdefault(colour, []).append(index)
-    data = body.data = child(_Matrix.ColourGroups, body)
+    data = body.data = child(wire.ColourGroups, body)
     data.num_groups, data.groups = len(indices), []
     body.len_data = 1
     for colour, cells in indices.items():
-        group = child(_Matrix.ColourGroup, data)
+        group = child(wire.ColourGroup, data)
         group.num_indices, group.indices = len(cells), cells
         group.colour = rgb_node(group, colour)
         data.groups.append(group)

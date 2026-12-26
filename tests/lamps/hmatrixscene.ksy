@@ -3,7 +3,6 @@ meta:
   title: Test-only matrix scene receiver
   endian: le
   imports:
-    - /protocol/blocks/matrix_layers
     - /protocol/blocks/selectors
     - /protocol/blocks/upload
 types:
@@ -35,8 +34,4 @@ types:
       - id: prefix
         contents: [0x58, 0x5a]
       - id: body
-        type: matrix_layers
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+        size-eos: true
