@@ -1564,7 +1564,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
                 parse(root.UploadBody, bytes([0x01, 0x01, int(subtype)]) + bytes(15))
 
     # Non-DreamView models may accept an opaque diagnostic, never DreamView fields.
-    if not any(m.dreamview is not None and m.dreamview.enabled for m in resolved_all):
+    if not any(m.dreamview is not None for m in resolved_all):
         for report in (0x40, 0x60):
             raw = bytes([0xEE, report, 1, 1]) + bytes(15)
             packet = raw + bytes((xor_checksum(raw),))
@@ -1674,8 +1674,8 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             ops.add(0xA9)
         if VideoSetting.RELATIVE_BRIGHTNESS in m.video_settings:
             ops.add(0xAE)
-        if m.dreamview is not None and m.dreamview.enabled:
-            ops.update({0x60} if m.dreamview.module_addressed else {0x43, 0x50, 0x51, 0x52, 0x53, 0x54})
+        if m.dreamview is not None:
+            ops.update({0x60} if m.dreamview.commands.ack_names_setting else {0x43, 0x50, 0x51, 0x52, 0x53, 0x54})
         if m.dreamview is not None and m.dreamview.same_brightness:
             ops.add(0x60)
         if m.device_presets is not None:

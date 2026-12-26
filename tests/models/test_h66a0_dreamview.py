@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import DREAMVIEW_READS, Pacing
+from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -33,7 +33,7 @@ async def test_existing_group_reads_and_writes(hass, lamp, monkeypatch):
 
     monkeypatch.setattr(lamp, "handle", record)
     try:
-        for read in DREAMVIEW_READS:
+        for read in lamp.speaks.model.dreamview.reads:
             assert await device.submit(intents.Query(read))
         assert not any(raw[:2] == b"\x33\x60" for raw in wire)
         for setting, action, payload in (

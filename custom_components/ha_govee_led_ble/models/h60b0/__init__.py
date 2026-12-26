@@ -57,7 +57,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, SCENES)
     yield spec.music(MUSIC, sensitivity=(0, 99))
-    yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
+    yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     if unit.protocol == "1/3":
         yield spec.design(Menu("section_fade", editor=SECTION_FADES), via.upload_then_start)
     else:

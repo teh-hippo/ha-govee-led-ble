@@ -34,8 +34,8 @@ def sample_values(area: str, content: str, *, movie_first: bool) -> dict[str, An
     return {"area": Dreamview.SampleArea[area], "content": contents[content]}
 
 
-def sample(values: dict[str, Any]) -> bytes:
-    return _command("sample", Dreamview.Sample, values)
+def sample(area: str, content: str) -> bytes:
+    return _command("sample", Dreamview.Sample, sample_values(area, content, movie_first=False))
 
 
 def sound(enabled: bool, softness: int) -> bytes:

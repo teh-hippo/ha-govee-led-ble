@@ -6,7 +6,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.product import Operations, Sync
+from custom_components.ha_govee_led_ble.models.dreamview import SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
@@ -16,11 +16,11 @@ from tests.lamps import HVIDEO
 
 def _model(group):
     base = HVIDEO.resolve(protocol="3/1")
-    declarations = tuple(item for item in base.declarations if not isinstance(item, Sync))
+    declarations = tuple(item for item in base.declarations if not isinstance(item, DreamView))
     return replace(base, declarations=declarations if group is None else (*declarations, group))
 
 
-MODULE = Sync(Operations.module, same_brightness=True, max_members=10)
+MODULE = DreamView(VIDEO_GROUP, max_members=10, same_brightness=True)
 MODEL = _model(MODULE)
 
 
@@ -62,9 +62,9 @@ def test_module_setting(read, intent, selector, write, query, result, value):
     ("group", "intent"),
     [
         (None, intents.DreamviewSwitch(True)),
-        (Sync(Operations.controller, False, 4), intents.DreamviewMemberConnection(4, True)),
-        (Sync(Operations.controller, False, 4), intents.DreamviewMemberBrightness(5, 50)),
-        (Sync(Operations.controller, False, 4), intents.DreamviewSameBrightness(True)),
+        (DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False), intents.DreamviewMemberConnection(4, True)),
+        (DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False), intents.DreamviewMemberBrightness(5, 50)),
+        (DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False), intents.DreamviewSameBrightness(True)),
         (MODULE, intents.DreamviewSound(True, 101)),
     ],
 )
@@ -93,7 +93,7 @@ async def test_module_switch_write_changes_switch_only():
 
 
 def test_direct_model_keeps_module_brightness_ack_and_flag_semantics():
-    direct = _model(Sync(Operations.controller, True, 7))
+    direct = _model(DreamView(SEPARATE_GROUP, max_members=7, same_brightness=True))
     writes = intents.frames(direct, intents.DreamviewSameBrightness(True))
     assert reply_keys(direct, writes) == [("ack", 0x33, 0x60)]
     assert decode(direct, frame(0x33, 0x60, 4, 0)) == Ack(("ack", 0x33, 0x60), True)

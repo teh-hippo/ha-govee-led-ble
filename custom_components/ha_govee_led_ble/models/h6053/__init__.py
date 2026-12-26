@@ -48,7 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         early_selector if early else via.paired_music,
         sensitivity=(0, 99),
     )
-    yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
+    yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
         via.early_upload_then_start if early else via.upload_then_start,

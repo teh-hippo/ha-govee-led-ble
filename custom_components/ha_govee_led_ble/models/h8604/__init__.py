@@ -45,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield OWN
     if hdr:
         yield spec.actions(CALIBRATE_HDR)
-    yield spec.sync(via.module, max_members=10, same_brightness=True)
+    yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)

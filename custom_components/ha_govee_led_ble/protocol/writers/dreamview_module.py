@@ -5,7 +5,7 @@ from typing import Any
 from .. import load_generated_class
 from ..frame import child, serialize_frame
 from ..transport import BODY_SIZE, COMMAND_PREFIX, QUERY_PREFIX
-from .dreamview import Dreamview
+from .dreamview import Dreamview, sample_values
 
 Module = load_generated_class("dreamview_module", "DreamviewModule")
 MusicGroup = load_generated_class("music_group", "MusicGroup")
@@ -19,7 +19,7 @@ def _root(header: int, setting: str, body_type: Any, schema: Any = Module) -> An
     return root
 
 
-def query(setting: str, *, music_group: bool = False) -> bytes:
+def query(setting: str, *, music_group: bool) -> bytes:
     schema = MusicGroup if music_group else Module
     root = _root(QUERY_PREFIX, setting, schema.Query, schema)
     size = BODY_SIZE - 1
@@ -40,7 +40,7 @@ def _command(setting: str, body_type: Any, *, schema: Any = Module, **fields: An
     return serialize_frame(root)
 
 
-def switch(enabled: bool, *, music_group: bool = False) -> bytes:
+def switch(enabled: bool, *, music_group: bool) -> bytes:
     if music_group:
         return _command("switch", Dreamview.Flag, schema=MusicGroup, value=int(enabled))
     return _command("switch", Module.SwitchWrite, value=int(enabled), group_id=Module.SwitchWrite.group_id)
@@ -58,8 +58,8 @@ def saturation(percent: int) -> bytes:
     return _command("saturation", Dreamview.Flag, value=percent)
 
 
-def sample(values: dict[str, Any]) -> bytes:
-    return _command("sample", Dreamview.Sample, **values)
+def sample(area: str, content: str, *, movie_first: bool) -> bytes:
+    return _command("sample", Dreamview.Sample, **sample_values(area, content, movie_first=movie_first))
 
 
 def sound(enabled: bool, softness: int) -> bytes:

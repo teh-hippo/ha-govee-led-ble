@@ -40,7 +40,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes, via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
     )
     yield spec.music(extended_music if extended else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
-    yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
+    yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(FLOOR_LAMP_PALETTE, combined=True), via.upload_then_start)
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start)

@@ -297,16 +297,6 @@ CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
 )
 
 
-# In the reference's order: settings, then the members' connections and brightness.
-DREAMVIEW_READS = (
-    Read.DREAMVIEW_SATURATION,
-    Read.DREAMVIEW_SAMPLE,
-    Read.DREAMVIEW_SAME_BRIGHTNESS,
-    Read.DREAMVIEW_SOUND,
-    Read.DREAMVIEW,
-    Read.DREAMVIEW_MEMBERS,
-    Read.DREAMVIEW_BRIGHTNESS,
-)
 DISPLAY_SETTING_READS = frozenset(
     {
         Read.WHITE_BALANCE,
@@ -431,18 +421,6 @@ class WhiteBalanceGains(NamedTuple):
     blue: int
 
 
-@dataclass(frozen=True)
-class DreamView:
-    """DreamView sync-group leadership: member capacity and identity-gated capabilities."""
-
-    max_members: int
-    enabled: bool = False  # leads a DreamView group of member lamps
-    same_brightness: bool = False
-    module_addressed: bool = False
-    music_group: bool = False
-    movie_first: bool = False  # picture sampling numbers Movie before Game
-
-
 __all__ = [
     "ACK",
     "BACKLIGHT_PALETTE",
@@ -455,7 +433,6 @@ __all__ = [
     "CYAN",
     "DEFAULT_BLANK_LAYER",
     "DISPLAY_SETTING_READS",
-    "DREAMVIEW_READS",
     "DYNAMIC_AND_SOFT",
     "EARLY_COMMANDS",
     "EARLY_STRIP_FOUR_COLOURS",
@@ -502,7 +479,6 @@ __all__ = [
     "ControlName",
     "ControlSpec",
     "CountedPaletteMusic",
-    "DreamView",
     "EarlyMusicCode",
     "EffectKind",
     "EffectName",

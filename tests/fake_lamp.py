@@ -599,7 +599,7 @@ class Lamp:
             if (
                 domain == Domain.dreamview_module
                 and self.speaks.model.dreamview
-                and self.speaks.model.dreamview.module_addressed
+                and self.speaks.model.dreamview.commands.ack_names_setting
                 and payload[0] in _MODULE_QUERY_DOMAINS
             ):
                 domain, payload = _MODULE_QUERY_DOMAINS[payload[0]], payload[1:]
@@ -761,7 +761,7 @@ class Lamp:
         if (
             domain == Domain.dreamview_module
             and self.speaks.model.dreamview
-            and self.speaks.model.dreamview.module_addressed
+            and self.speaks.model.dreamview.commands.ack_names_setting
             and group in _MODULE_QUERY_DOMAINS
         ):
             return frame(QUERY_PREFIX, domain, group, self.dreamview[_MODULE_QUERY_DOMAINS[group]])

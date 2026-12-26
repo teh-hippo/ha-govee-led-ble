@@ -26,7 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC, sensitivity=(0, 99))
-    yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
+    yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
     yield INDIVIDUAL_SWITCHES

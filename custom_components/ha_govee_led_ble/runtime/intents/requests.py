@@ -202,9 +202,6 @@ type VideoSettingIntent = (
 DISPLAY_SETTING = "display_setting"
 
 
-DREAMVIEW_MODULE, DREAMVIEW_SAME_BRIGHTNESS = "dreamview_module", "same_brightness"  # the query and its setting
-
-
 @dataclass(frozen=True)
 class DreamviewSwitch:
     enabled: bool
