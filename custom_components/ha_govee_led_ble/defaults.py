@@ -78,7 +78,7 @@ class Defaults:
         compiled = compile_content(model, content)
         steps = (
             intents.check_video(model, compiled.intent)
-            if isinstance(compiled.intent, VideoIntent) and model.video is not None and model.video.fresh_mode
+            if isinstance(compiled.intent, VideoIntent) and model.video is not None and model.video.fresh
             else intents.steps(model, compiled.intent)
         )
         for step in steps:

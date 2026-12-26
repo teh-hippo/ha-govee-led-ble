@@ -1,4 +1,4 @@
-"""Writers for video display settings and HDMI mode."""
+"""Writers for video display settings."""
 
 from collections.abc import Sequence
 from typing import Any
@@ -7,12 +7,10 @@ from .. import load_generated_class
 from ..frame import child, serialize_frame
 
 Video = load_generated_class("video_settings", "VideoSettings")
-Hdmi = load_generated_class("hdmi_video", "HdmiVideo")
 WHITE_BALANCE_POSITIONS = range(
     int(Video.WhiteBalancePositionLimit.minimum), int(Video.WhiteBalancePositionLimit.maximum) + 1
 )
 _BODY_SIZE = 17  # every command body, up to the checksum
-_VIDEO_TAIL_SIZE = 10
 _DISPLAY_SETTING_HEAD = 2  # setting id and payload length
 _WHITE_BALANCE_SIZE = 3
 _BLANK_SCREEN_SIZE = 6
@@ -72,64 +70,9 @@ def whole_relative_brightness(level: int) -> bytes:
     return serialize_frame(root)
 
 
-def hdr_contrast(position: int) -> bytes:
-    root, payload = _display_setting(Video.DisplaySettingId.hdr_contrast, Video.HdrContrast, 2)
-    payload.enabled, payload.position = 1, position
-    return serialize_frame(root)
-
-
 def black_border(enabled: bool) -> bytes:
     root, payload = _display_setting(Video.DisplaySettingId.black_border, Video.BlackBorder, 1)
     payload.is_on = int(enabled)
-    return serialize_frame(root)
-
-
-def saturation(level: int) -> bytes:
-    root, payload = _display_setting(Video.DisplaySettingId.video_saturation, Video.Saturation, 1)
-    payload.level = level
-    return serialize_frame(root)
-
-
-def sensitivity(level: int) -> bytes:
-    root, payload = _display_setting(Video.DisplaySettingId.video_sensitivity, Video.Saturation, 1)
-    payload.level = level
-    return serialize_frame(root)
-
-
-def hdmi_input(port: int) -> bytes:
-    root, payload = _display_setting(Video.DisplaySettingId.hdmi_input, Video.HdmiInput, 1)
-    payload.port = port
-    return serialize_frame(root)
-
-
-def hdmi_box_light(enabled: bool, brightness: int, automatic: bool, selection: int) -> bytes:
-    root, payload = _frame(Video.CommandOp.hdmi_box_light, Video.HdmiBoxLight)
-    payload.enabled, payload.brightness = int(enabled), brightness
-    payload.manual, payload.selection = int(not automatic), selection
-    payload.tail = bytes(_BODY_SIZE - 4)
-    return serialize_frame(root)
-
-
-def colour_calibration(levels: tuple[int, ...]) -> bytes:
-    root, payload = _display_setting(Video.DisplaySettingId.colour_calibration, Video.ColourCalibration, len(levels))
-    payload.levels = list(levels)
-    return serialize_frame(root)
-
-
-def hdmi_blank_screen(enabled: bool, seconds: int) -> bytes:
-    root, payload = _display_setting(Video.DisplaySettingId.hdmi_blank_screen, Video.HdmiBlankScreen, 3)
-    payload.is_on, payload.seconds = int(enabled), seconds
-    return serialize_frame(root)
-
-
-def hdmi_mode(*, whole_screen: bool, level: int, sound_effects: bool, softness: int) -> bytes:
-    root = Hdmi()
-    root.mode = child(Hdmi.Selector, root)
-    root.mode.effect = 9 if whole_screen else 8
-    root.mode.saturation = level
-    root.mode.sound_effects = int(sound_effects)
-    root.mode.softness = softness
-    root.padding = bytes(_VIDEO_TAIL_SIZE)
     return serialize_frame(root)
 
 

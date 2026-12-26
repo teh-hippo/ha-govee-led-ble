@@ -7,7 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import EARLY_COMMANDS, STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
 from .music import ORIGINAL, early_selector, modern_reply, original_reply
-from .video import DEFAULTS, VIDEO, WHITE_BALANCE_GAINS
+from .video import video, white_balance
 
 identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
 connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL))
@@ -104,13 +104,10 @@ def _describe_video(
     )
     yield spec.video(
         ("movie", "game"),
-        contract=VIDEO,
-        defaults=DEFAULTS,
-        white_balance_gains=WHITE_BALANCE_GAINS,
+        video(offers_brightness=inline),
         sound=expanded,
         edges=via.edge_levels(preserve_pair=True) if edges else None,
         brightness=whole,
-        inline_brightness=inline,
-        white_balance=balance and not original,
+        white_balance=white_balance(adjustable=balance and not original),
         blank_screen=via.blank_screen(10, 120) if edges else None,
     )

@@ -7,10 +7,18 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h66a0.video import PictureStyle
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing, Read
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, BlankScreen, Query, VideoIntent, frames
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    BlackBorder,
+    BlankScreen,
+    Query,
+    VideoIntent,
+    check_video,
+    frames,
+)
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Speaks, frame
@@ -139,3 +147,17 @@ async def test_blank_screen_read_reports_the_lamp_policy_after_an_ack(hass, lamp
         assert device.state.field("blank_screen").observed == (True, setting.policy)
     finally:
         await device.release()
+
+
+def test_profiles_keep_source_and_style_independent() -> None:
+    model = SPEAKS.model
+    for mode in ("movie", "game"):
+        template = video_template(model, mode)
+        assert compile_content(model, template).intent == VideoIntent(mode)
+        for style in PictureStyle:
+            authored = {**template, "capture_mode": style.name.lower()}
+            assert compile_content(model, authored).intent == VideoIntent(mode, capture=style)
+    with pytest.raises(ValueError, match="does not support that capture area"):
+        check_video(model, VideoIntent("movie", whole_screen=True))
+    with pytest.raises(ValueError, match="invalid picture style"):
+        check_video(model, VideoIntent("movie", capture=99))

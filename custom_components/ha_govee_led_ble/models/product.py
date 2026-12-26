@@ -47,6 +47,8 @@ from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .static_colour import StaticColour
 from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, SectionColour, StandardStatus
 from .versions import ReportedVersion, Version, parse
+from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
+from .video import Video as VideoOptions
 from .video_routes import bind_video
 from .vocab import (
     ACK,
@@ -56,12 +58,9 @@ from .vocab import (
     STANDARD_CONFIRM,
     VIDEO_MODE_SETTINGS,
     VIDEO_SETTING_READS,
-    BlankScreenPolicy,
-    BlankScreenTimerChoices,
     Control,
     ControlSpec,
     DreamView,
-    EnclosureLight,
     Evidence,
     LayeredPreset,
     MusicMode,
@@ -75,14 +74,9 @@ from .vocab import (
     SensorSpec,
     StandardCommands,
     SwitchSpec,
-    VideoContract,
-    VideoLayout,
     VideoSetting,
-    VideoSettings,
-    WhiteBalanceGains,
 )
 from .vocab import Music as MusicOptions
-from .vocab import Video as VideoOptions
 
 
 @dataclass(frozen=True, slots=True)
@@ -302,26 +296,14 @@ class Music:
 @dataclass(frozen=True, slots=True)
 class Video:
     modes: tuple[str, ...]
-    layout: VideoLayout = VideoLayout.STANDARD
-    edit: Operation | None = None
-    hdmi: bool = False
-    regions: int | None = None
-    blank_screen: BlankScreenPolicy | None = None
+    contract: VideoContract
+    blank_screen: BlankScreenControl | None = None
     border: bool = False
     brightness: bool = False
-    blank_screen_timers: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
-    calibration: bool = False
-    contract: VideoContract | None = None  # a model's own reading and writing of the video mode
-    contrast: bool = False
-    defaults: VideoSettings = field(default_factory=VideoSettings)
+    controls: tuple[VideoControl, ...] = ()
     edges: Operation | None = None
-    enclosure: EnclosureLight | None = None
-    inline_brightness: bool = False
-    saturation: bool = False
-    sensitivity: bool = False
     sound: bool = False
-    white_balance: bool = False
-    white_balance_gains: tuple[WhiteBalanceGains, ...] = ()  # none: the lamp takes the position itself
+    white_balance: WhiteBalance | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -448,9 +430,7 @@ class Operations(SceneRoutes):
 
     bar_switch = PartSwitch("part_switch", writer=parts.combined, combined=True)
 
-    @staticmethod
-    def blank_screen(low_brightness: int, same_tone: int, *, detection: int = 2) -> BlankScreenPolicy:
-        return BlankScreenPolicy(detection, low_brightness, same_tone)
+    blank_screen = staticmethod(timed_blank_screen)
 
     brightness_mode = Operation("brightness_mode")
     calibrate_white_balance = Operation("calibrate_white_balance")
@@ -465,8 +445,6 @@ class Operations(SceneRoutes):
     early_music = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
-    edit_fresh_video = Operation("edit_fresh_video")
-    enclosure_light = EnclosureLight
     fill_sections = Operation("fill_sections")
     fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
     gradient = Operation("gradient")
@@ -1225,13 +1203,12 @@ class Resolved:
             and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.PARTS)
             and not any(register.read is read for register in self.write_only_registers)
         )
-        video = (
-            tuple(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video.registers)
-            if self.video is not None
-            else ()
-        )
-        if self.video is not None and self.video.hdmi_hdr:
-            video += (Read.VIDEO_SATURATION,)
+        video: tuple[Read, ...] = ()
+        if self.video is not None:
+            video = (
+                *(control.read for control in (*self.video.controls, *self.video.contract.apart)),
+                *(read for setting, read in VIDEO_SETTING_READS.items() if setting in self.video.registers),
+            )
         dreamview = tuple(
             read
             for read in DREAMVIEW_READS
@@ -1300,10 +1277,12 @@ class Resolved:
         return Read.RELATIVE_BRIGHTNESS if self.video is not None and self.video.preserve_edge_pair else ACK
 
     @property
-    def video_settings(self) -> frozenset[VideoSetting]:
+    def video_settings(self) -> frozenset[str]:
         if self.video is None:
             return frozenset()
         sound = {VideoSetting.SOUND_EFFECTS} if self.video.sound_effects else set()
-        brightness = {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.mode_brightness else set()
-        settings = VIDEO_MODE_SETTINGS | sound | brightness | self.video.registers
-        return settings - {VideoSetting.WHITE_BALANCE} if self.video.white_balance_read_only else settings
+        brightness = {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.contract.offers_brightness else set()
+        own = {control.read.value for control in self.video.controls}
+        settings = VIDEO_MODE_SETTINGS | sound | brightness | self.video.registers | own
+        balance = self.video.white_balance
+        return settings - {VideoSetting.WHITE_BALANCE} if balance and not balance.adjustable else settings

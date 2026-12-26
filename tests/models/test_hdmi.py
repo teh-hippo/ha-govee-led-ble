@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing, Read
@@ -104,12 +105,12 @@ async def test_hdmi_apply_checks_separate_saturation_after_identity(device, lamp
 @pytest.mark.parametrize("box", [False, True])
 async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matching, box) -> None:
     if box:
-        request = intents.HdmiSetting(Read.HDMI_BOX_LIGHT, (True, 50, False, 9))
+        request = intents.VideoRegister(Read.HDMI_BOX_LIGHT, (True, 50, False, 9))
         query = frame(0xAA, 7, 8)
         write = frame(0x33, 0xB6, 1, 50, 1, 9)
         lamp.box_light = bytes([1, 50, int(matching), 9])
     else:
-        request = intents.HdmiSetting(Read.COLOUR_CALIBRATION, (10, 20, 30))
+        request = intents.VideoRegister(Read.COLOUR_CALIBRATION, (10, 20, 30))
         query = frame(0xAA, 0xA9, 5)
         write = frame(0x33, 0xA9, 5, 3, 10, 20, 30)
         lamp.hdmi[5] = bytes([10, 20, 30 if matching else 31, 99])
@@ -145,8 +146,8 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     else:
         with pytest.raises(ValueError, match="cannot read"):
             intents.frames(model, query)
-        with pytest.raises(ValueError, match="unsupported HDMI"):
-            intents.frames(model, intents.HdmiSetting(Read.VIDEO_SATURATION, 50))
+        with pytest.raises(ValueError, match="does not support video"):
+            intents.frames(model, intents.VideoRegister(Read.VIDEO_SATURATION, 50))
     assert [message for step in steps for message in intents.frames(model, step)] == expected
     reply = status.decode(model, frame(0xAA, 5, 0, 0, 9, 72, 1, 2, 36))
     assert isinstance(reply, status.Reply)
@@ -159,23 +160,23 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
     assert isinstance(separate, status.Reply)
     assert separate.fields.get("video_saturation") == (47 if hdr else None)
     levels = (10, 20, 30, 40) if hdr else (10, 20, 30)
-    assert intents.frames(model, intents.HdmiSetting(Read.COLOUR_CALIBRATION, levels)) == [
+    assert intents.frames(model, intents.VideoRegister(Read.COLOUR_CALIBRATION, levels)) == [
         frame(0x33, 0xA9, 5, len(levels), *levels)
     ]
-    with pytest.raises(ValueError, match="invalid HDMI"):
-        intents.frames(model, intents.HdmiSetting(Read.COLOUR_CALIBRATION, levels[:3] if hdr else (*levels, 40)))
+    with pytest.raises(ValueError, match="invalid video"):
+        intents.frames(model, intents.VideoRegister(Read.COLOUR_CALIBRATION, levels[:3] if hdr else (*levels, 40)))
 
 
 @pytest.mark.parametrize(
     "intent",
     [
-        intents.VideoIntent("movie", inline_zones=(1, 2, 3, 4)),
+        intents.VideoIntent("movie", zones=(1, 2, 3, 4)),
         intents.VideoIntent("movie", saturation=101),
         intents.VideoIntent("movie", sound_effects=1),
         intents.VideoIntent("movie", softness=101),
         intents.VideoIntent("movie", softness=0),
         intents.VideoIntent("movie", saturation=0),
-        intents.HdmiSetting(Read.HDMI_INPUT, 5),
+        intents.VideoRegister(Read.HDMI_INPUT, 5),
         intents.BlankScreen(True, BlankScreenPolicy(1, 60, 30)),
     ],
 )
@@ -225,3 +226,26 @@ def test_hdmi_profile_settings_and_readback() -> None:
         reply = status.decode(model, frame(0xAA, 0xA9, *response))
         assert isinstance(reply, status.Reply)
         assert reply.fields == fields
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"box_enabled": True}, "needs all its settings"),
+        ({"calibration_red": 80}, "no video setting calibration_red"),
+        ({"blank_screen": None, "blank_screen_duration_seconds": 10}, "delay needs blank_screen"),
+        (
+            {
+                "blank_screen": True,
+                "blank_screen_detection": 1,
+                "blank_screen_low_brightness_duration_seconds": 5,
+                "blank_screen_same_tone_duration_seconds": 60,
+            },
+            "single delay",
+        ),
+    ],
+)
+def test_hdmi_rejects_incomplete_or_camera_only_settings(changes, reason) -> None:
+    model = MODELS[LAMP_SKU].resolve(protocol="1/1")
+    with pytest.raises(EffectError, match=reason):
+        compile_content(model, {**video_template(model, "movie"), **changes})

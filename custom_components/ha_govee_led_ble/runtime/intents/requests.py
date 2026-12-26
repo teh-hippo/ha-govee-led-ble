@@ -8,16 +8,15 @@ from ...models.appearance import SourceEdit
 from ...models.editing import OwnBody
 from ...models.geometry import SceneGroupLayout
 from ...models.product import Resolved
+from ...models.video import VideoRequest
 from ...models.vocab import (
     BlankScreenPolicy,
     EffectKind,
     LayeredReply,
-    PictureStyle,
     Read,
     Register,
     VideoSetting,
     VideoSettings,
-    VideoSubmode,
 )
 from ...protocol.converters import PERCENT_MAX, Rgb
 from ...protocol.frame import guard
@@ -145,20 +144,11 @@ class MusicIntent:
 
 
 @dataclass(frozen=True)
-class VideoIntent:
+class VideoIntent(VideoRequest):
     """A setting left None keeps the current value where applicable."""
 
-    mode: str
-    whole_screen: bool | int | None = None
-    saturation: int | None = None
-    sound_effects: bool | None = None
-    softness: int | None = None
-    brightness: int | None = None
     settings: tuple[VideoSettingIntent, ...] = ()
-    submode: VideoSubmode | None = None
-    inline_zones: tuple[int | None, int | None, int | None, int | None] | None = None
-    picture_style: PictureStyle | None = None
-    mode_saturation: int | None = None  # HDR lamps repeat this byte; their saturation is a separate setting
+    carried: tuple[tuple[str, object], ...] = ()  # further reported fields the command repeats
     # Fields repeated from the lamp rather than asked for.
     reported: frozenset[str] = field(default=frozenset(), compare=False)
 
@@ -206,8 +196,8 @@ class EdgeBrightness:
         assert m.video is not None
         if m.video.inline_zones:
             raise ValueError("inline video brightness requires a fresh mode reply")
-        if len(self.levels) != len(m.video.brightness_zones):
-            raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.brightness_zones)}")
+        if len(self.levels) != len(m.video.zones):
+            raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.zones)}")
         if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in self.levels):
             raise ValueError("relative brightness needs one percentage per edge")
         if m.edge_evidence is Read.RELATIVE_BRIGHTNESS and retained is None:
@@ -229,23 +219,20 @@ class WholeRelativeBrightness:
 
 
 @dataclass(frozen=True)
-class HdrContrast:
-    position: int
-
-
-@dataclass(frozen=True)
 class BlackBorder:
     enabled: bool
 
 
 @dataclass(frozen=True)
-class HdmiSetting:
+class VideoRegister:
+    """A setting that only some lamps have, by the read that shows it."""
+
     read: Read
     value: int | tuple[int, ...]
 
 
 type VideoSettingIntent = (
-    WhiteBalance | EdgeBrightness | WholeRelativeBrightness | BlankScreen | BlackBorder | HdrContrast | HdmiSetting
+    WhiteBalance | EdgeBrightness | WholeRelativeBrightness | BlankScreen | BlackBorder | VideoRegister
 )
 
 
@@ -438,8 +425,7 @@ type Intent = (
     | EdgeBrightness
     | BlankScreen
     | BlackBorder
-    | HdmiSetting
-    | HdrContrast
+    | VideoRegister
     | WholeRelativeBrightness
     | SetRegister
     | SetLightCount

@@ -1,0 +1,380 @@
+"""What a lamp supplies for its video mode and the settings beside it, with tools that several lamps use."""
+
+from abc import ABC, abstractmethod
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from typing import Any, ClassVar, Protocol, cast
+
+from ..protocol.converters import PERCENT_MAX
+from ..protocol.writers import standard_commands, video_settings
+from .status import Read
+from .vocab import (
+    ACK,
+    GAME,
+    MOVIE,
+    VIDEO_START,
+    BlankScreenPolicy,
+    BlankScreenTimerChoices,
+    Evidence,
+    VideoMode,
+    VideoSetting,
+    VideoSettings,
+    WhiteBalanceGains,
+)
+
+VIDEO_ZONES = ("left", "top", "right", "bottom")
+_PERCENT = (1, PERCENT_MAX)
+
+
+@dataclass(frozen=True)
+class VideoRequest:
+    """What a video mode is asked to change; a setting left None is not."""
+
+    mode: str
+    whole_screen: bool | int | None = None
+    saturation: int | None = None
+    sound_effects: bool | None = None
+    softness: int | None = None
+    brightness: int | None = None
+    capture: object | None = None  # one of the lamp's own capture choices
+    zones: tuple[int | None, ...] | None = None  # levels its mode command carries
+
+
+class RepeatedSettings(Protocol):
+    """Everything a lamp's mode command repeats, in the lamp's own shape."""
+
+    @property
+    def sound_effects(self) -> bool: ...
+
+
+class FreshVideo(ABC):
+    """For a command that repeats every setting: an edit starts from the mode the lamp reports now."""
+
+    takes_zones: ClassVar[bool] = False  # its mode command carries the zone levels
+
+    @abstractmethod
+    def read(self, source: int, fields: Mapping[str, object]) -> Any | None:
+        """The settings a command may repeat from a reply, if it is usable."""
+
+    @abstractmethod
+    def first(self, source: int) -> Any:
+        """What the mode starts with when the lamp has not shown its settings."""
+
+    def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> Any | None:
+        """What a request for the mode alone starts from while another mode runs."""
+        return self.first(source)
+
+    @abstractmethod
+    def check(self, asked: VideoRequest) -> None:
+        """Refuse what this lamp's mode command cannot carry."""
+
+    @abstractmethod
+    def edit(self, source: int, asked: VideoRequest, current: Any | None) -> Any:
+        """The settings to send, or ValueError when an omitted one is unknown."""
+
+    @abstractmethod
+    def compose(self, source: int, settings: Any) -> bytes: ...
+
+    @abstractmethod
+    def fields(self, settings: Any) -> Mapping[str, object]:
+        """What the reply must show afterwards."""
+
+
+@dataclass(frozen=True)
+class Captures:
+    """The picture areas or styles a lamp offers in place of a full or part screen."""
+
+    choices: tuple[tuple[str, object], ...]
+    title: str = "Capture region"
+    label: str = "Capture mode"
+    partial: bool = False
+
+
+@dataclass(frozen=True)
+class VideoNumber:
+    key: str
+    label: str
+    default: int
+    minimum: int
+    maximum: int
+
+    @property
+    def control(self) -> dict[str, Any]:
+        return {"kind": "number", "min": self.minimum, "max": self.maximum, "default": self.default}
+
+    def accepts(self, value: object) -> bool:
+        return type(value) is int and self.minimum <= value <= self.maximum
+
+
+@dataclass(frozen=True)
+class VideoSwitch:
+    key: str
+    label: str
+    default: bool = False
+
+    @property
+    def control(self) -> dict[str, Any]:
+        return {"kind": "switch", "default": self.default}
+
+    def accepts(self, value: object) -> bool:
+        return type(value) is bool
+
+
+@dataclass(frozen=True)
+class VideoControl:
+    """A display register a lamp adds to its profiles.  Its value is one setting, or a tuple in field order."""
+
+    read: Read
+    label: str
+    fields: tuple[VideoNumber | VideoSwitch, ...]
+    encode: Callable[[Any], bytes]
+    partial: bool = False  # a profile may leave it alone
+
+    def accepts(self, value: object) -> bool:
+        values = value if isinstance(value, tuple) else (value,)
+        return len(values) == len(self.fields) and all(
+            item.accepts(given) for item, given in zip(self.fields, values, strict=True)
+        )
+
+
+@dataclass(frozen=True)
+class VideoContract:
+    """How a lamp reads its video mode, writes it, and which values a user may ask for."""
+
+    observe: Callable[[Any], Mapping[str, object]]  # its schema's video reply to fields
+    compose: Callable[[int, VideoSettings, Mapping[str, object]], bytes] | None = None
+    fresh: FreshVideo | None = None
+    captures: Captures | None = None
+    authoring: VideoSettings = field(default_factory=VideoSettings)  # what Studio starts from
+    saturation: tuple[int, int] = _PERCENT
+    softness: tuple[int, int] = _PERCENT
+    brightness: tuple[int, int] = _PERCENT
+    offers_brightness: bool = False  # the mode command carries an editable whole-strip level
+    confirms: tuple[str, ...] = ()  # settings the mode reply must match
+    carried: tuple[str, ...] = ()  # further reported fields the command repeats
+    apart: tuple[VideoControl, ...] = ()  # settings kept in a register of their own, named by its field
+
+    @property
+    def moved(self) -> dict[str, Read]:
+        return {item.key: control.read for control in self.apart for item in control.fields}
+
+
+class WhiteBalance(ABC):
+    """A lamp's cool-to-warm calibration scale."""
+
+    setting: ClassVar[str]  # the display setting that holds it
+    evidence: ClassVar[Evidence] = ACK
+    adjustable: bool = True
+
+    @property
+    @abstractmethod
+    def positions(self) -> range: ...
+
+    @property
+    @abstractmethod
+    def control(self) -> dict[str, Any]: ...
+
+    @abstractmethod
+    def encode(self, position: int) -> bytes: ...
+
+    @abstractmethod
+    def observe(self, payload: Any) -> int | None: ...
+
+
+@dataclass(frozen=True)
+class WhiteBalanceSteps(WhiteBalance):
+    """Positions the lamp keeps as red and blue gains."""
+
+    setting: ClassVar[str] = "white_balance"
+    gains: tuple[WhiteBalanceGains, ...]
+    adjustable: bool = True
+
+    @property
+    def positions(self) -> range:
+        return range(1, len(self.gains) + 1)
+
+    @property
+    def control(self) -> dict[str, Any]:
+        return {"default": (len(self.gains) + 1) // 2, "endpoints": ["Cool", "Warm"]}
+
+    def encode(self, position: int) -> bytes:
+        return video_settings.white_balance(*self.gains[position - 1])
+
+    def observe(self, payload: Any) -> int | None:
+        """Gains the lamp chose itself, or off its scale, have no position."""
+        gains = (payload.current.red, payload.current.blue)
+        return self.gains.index(gains) + 1 if payload.current.manual and gains in self.gains else None
+
+
+@dataclass(frozen=True)
+class WhiteBalanceScale(WhiteBalance):
+    """A position the lamp takes and reports itself."""
+
+    setting: ClassVar[str] = "white_balance_position"
+    evidence: ClassVar[Evidence] = Read.WHITE_BALANCE
+
+    @property
+    def positions(self) -> range:
+        return video_settings.WHITE_BALANCE_POSITIONS
+
+    @property
+    def control(self) -> dict[str, Any]:
+        return {"default": None}
+
+    def encode(self, position: int) -> bytes:
+        return video_settings.white_balance_position(position)
+
+    def observe(self, payload: Any) -> int | None:
+        return payload.position if payload.position in self.positions else None
+
+
+def _timed_blank_screen(enabled: bool, policy: BlankScreenPolicy) -> bytes:
+    return video_settings.blank_screen(
+        enabled, policy.detection, policy.low_brightness_seconds, policy.same_tone_seconds
+    )
+
+
+@dataclass(frozen=True)
+class BlankScreenControl:
+    policy: BlankScreenPolicy  # sent when a profile names none
+    timers: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
+    delay: VideoNumber | None = None  # one delay in place of a detection and its timers
+    encode: Callable[[bool, BlankScreenPolicy], bytes] = _timed_blank_screen
+    evidence: Evidence = ACK
+
+
+def timed_blank_screen(
+    low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices | None = None
+) -> BlankScreenControl:
+    """A blank screen is one tone by default, after a delay for each detection."""
+    policy = BlankScreenPolicy(int(video_settings.Video.BlankScreenDetection.same_tone), low_brightness, same_tone)
+    return BlankScreenControl(policy, timers or BlankScreenTimerChoices())
+
+
+@dataclass(frozen=True)
+class Video:
+    """The video settings one resolved lamp offers."""
+
+    modes: tuple[VideoMode, ...]
+    contract: VideoContract
+    white_balance: WhiteBalance | None = None
+    zones: tuple[str, ...] = VIDEO_ZONES  # relative-brightness zones in wire order
+    blank_screen: BlankScreenControl | None = None
+    sound_effects: bool = False
+    registers: frozenset[VideoSetting] = frozenset()
+    controls: tuple[VideoControl, ...] = ()
+    preserve_edge_pair: bool = False
+
+    @property
+    def fresh(self) -> FreshVideo | None:
+        return self.contract.fresh
+
+    @property
+    def inline_zones(self) -> bool:
+        return self.fresh is not None and self.fresh.takes_zones
+
+
+@dataclass(frozen=True)
+class PictureSettings:
+    capture: object
+    saturation: int
+    sound_effects: bool
+    softness: int
+
+
+@dataclass(frozen=True)
+class PictureVideo(FreshVideo):
+    """A mode command that repeats one capture setting, saturation and sound."""
+
+    capture: str  # the request field that names it
+    reported: str  # the reply field that shows it
+    start: object
+    writer: Callable[[int, PictureSettings], bytes]
+    remembers: bool = False  # returning to video resumes the settings the lamp last showed
+
+    def _usable(self, *values: object) -> PictureSettings | None:
+        capture, saturation, sound_effects, softness = values
+        if type(capture) is not type(self.start) or type(sound_effects) is not bool:
+            return None
+        low, high = _PERCENT
+        if any(type(value) is not int or not low <= value <= high for value in (saturation, softness)):
+            return None
+        return PictureSettings(capture, cast(int, saturation), sound_effects, cast(int, softness))
+
+    def read(self, source: int, fields: Mapping[str, object]) -> PictureSettings | None:
+        if source not in {MOVIE.source, GAME.source}:
+            return None
+        return self._usable(*(fields.get(key) for key in (self.reported, "saturation", "sound_effects", "softness")))
+
+    def first(self, source: int) -> PictureSettings:
+        return PictureSettings(self.start, VIDEO_START, False, VIDEO_START)
+
+    def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> PictureSettings:
+        return last if self.remembers and last is not None and same_lamp else self.first(source)
+
+    def check(self, asked: VideoRequest) -> None:
+        other = {"whole_screen", "capture"} - {self.capture}
+        if asked.zones is not None or any(getattr(asked, name) is not None for name in other):
+            raise ValueError("this video layout does not support that capture area or inline-zone field")
+        capture = getattr(asked, self.capture)
+        if capture is not None and type(capture) is not type(self.start):
+            raise ValueError("invalid picture style")
+
+    def edit(self, source: int, asked: VideoRequest, current: PictureSettings | None) -> PictureSettings:
+        given = {
+            "capture": getattr(asked, self.capture),
+            "saturation": asked.saturation,
+            "sound_effects": asked.sound_effects,
+            "softness": asked.softness,
+        }
+        given = {name: value for name, value in given.items() if value is not None}
+        if current is not None:
+            return replace(current, **given)
+        if len(given) < len(PictureSettings.__dataclass_fields__):
+            raise ValueError("partial video settings need a fresh usable current mode")
+        return PictureSettings(**given)
+
+    def compose(self, source: int, settings: PictureSettings) -> bytes:
+        return self.writer(source, settings)
+
+    def fields(self, settings: PictureSettings) -> Mapping[str, object]:
+        return {
+            self.reported: settings.capture,
+            "saturation": settings.saturation,
+            "sound_effects": settings.sound_effects,
+            "softness": settings.softness,
+        }
+
+
+def observe_picture(reply: Any) -> dict[str, object]:
+    """The settings every picture reply shares."""
+    return {
+        "saturation": min(PERCENT_MAX, max(1, int(reply.saturation))),
+        "sound_effects": reply.sound_effects == 1,
+        "softness": int(reply.softness),
+    }
+
+
+def _observe_region(reply: Any) -> Mapping[str, object]:
+    return {
+        **observe_picture(reply),
+        "capture_raw": int(reply.capture_region),
+        "whole_screen": bool(reply.whole_screen),
+    }
+
+
+def _region(source: int, settings: PictureSettings) -> bytes:
+    return standard_commands.picture_capture_video_selector(
+        source,
+        whole_screen=bool(settings.capture),
+        saturation=settings.saturation,
+        sound_effects=settings.sound_effects,
+        softness=settings.softness,
+    )
+
+
+# Movie or Game, with a separate full or part capture region.
+CAPTURE_REGION_VIDEO = VideoContract(
+    observe=_observe_region,
+    fresh=PictureVideo("whole_screen", "whole_screen", False, _region, remembers=True),
+)

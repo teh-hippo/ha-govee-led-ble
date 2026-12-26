@@ -4,11 +4,11 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, VideoLayout, on_pages, or_as_tint, send_sections
+from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
 from .music import music
 from .presets import TEMPLATES, layers
-from .video import BLANK_SCREEN_TIMERS
+from .video import BLANK_SCREEN_TIMERS, CONTRAST, OWN, VIDEO
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1", "2/1"), optional=("wifi_firmware", "wifi_hardware")
@@ -33,15 +33,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
-        VideoLayout.FOUR_STYLE,
-        edit=via.edit_fresh_video,
+        VIDEO,
         sound=True,
         edges=via.edge_levels(preserve_pair=True),
-        blank_screen=via.blank_screen(10, 300),
-        blank_screen_timers=BLANK_SCREEN_TIMERS,
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS),
         border=True,
-        contrast=True,
+        controls=(CONTRAST,),
     )
+    yield OWN
     yield spec.sync(via.module, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)

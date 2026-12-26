@@ -1,5 +1,106 @@
-"""Blank screen delays the backlight offers."""
+"""The H66A0's video mode, which takes a picture style, and its own display settings."""
 
+from collections.abc import Mapping
+from enum import IntEnum
+from functools import partial
+from typing import TYPE_CHECKING, Any
+
+from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.writers import standard_queries
+from ..own_protocol import OwnProtocol
+from ..status import Read
+from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
 from ..vocab import BlankScreenTimerChoices
 
+if TYPE_CHECKING:
+    from ..product import Resolved
+
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(low_brightness=(*range(10, 60), *range(60, 301, 60)))
+_CONTRAST_POSITIONS = range(1, 5)
+_MODE_TAIL = 10  # zero bytes after the mode's settings
+_SETTING_SIZE = 15  # a display setting's value and its padding
+
+
+class PictureStyle(IntEnum):
+    SOLID = 9
+    VIVID = 8
+    SMOOTH = 10
+    DELICATE = 11
+
+
+def _observe(reply: Any) -> Mapping[str, object]:
+    return {
+        **observe_picture(reply),
+        "picture_style": PictureStyle(reply.picture_style),
+        "capture_raw": int(reply.raw_picture_style),
+    }
+
+
+def _command(opcode: str) -> tuple[Any, Any]:
+    wire = schema_root("h66a0")
+    root = wire.Write()
+    root.header = schema_root("framing").Prefix.command
+    root.body = child(wire.CommandWrite, root)
+    root.body.opcode = wire.CommandOp[opcode]
+    return root, wire
+
+
+def compose(source: int, settings: PictureSettings) -> bytes:
+    root, wire = _command("multi")
+    multi = root.body.body = child(wire.Multi, root.body)
+    multi.sub = schema_root("standard_commands").MultiSub.video
+    video = multi.sub_body = child(wire.FourStyleVideoSelector, multi)
+    video.source = schema_root("selectors").VideoSource(source)
+    video.picture_style = settings.capture
+    video.saturation = settings.saturation
+    video.sound_effects = int(settings.sound_effects)
+    video.softness = settings.softness
+    video.unknown_tail = bytes(_MODE_TAIL)
+    return serialize_frame(root)
+
+
+VIDEO = VideoContract(
+    observe=_observe,
+    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, compose),
+    captures=Captures(
+        tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
+    ),
+)
+
+
+def _write_contrast(position: int) -> bytes:
+    root, wire = _command("display_setting")
+    setting = root.body.body = child(wire.DisplaySetting, root.body)
+    setting.setting = schema_root("video_settings").DisplaySettingId.hdr_contrast
+    setting.len = 2
+    contrast = setting.payload = child(wire.HdrContrast, setting)
+    contrast.enabled, contrast.position = 1, position
+    setting.zeros = [0] * (_SETTING_SIZE - setting.len)
+    return serialize_frame(root)
+
+
+CONTRAST = VideoControl(
+    Read.HDR_CONTRAST,
+    "HDR contrast",
+    (
+        VideoNumber(
+            "hdr_contrast", "HDR contrast", _CONTRAST_POSITIONS[0], _CONTRAST_POSITIONS[0], _CONTRAST_POSITIONS[-1]
+        ),
+    ),
+    _write_contrast,
+    partial=True,
+)
+
+
+def _display_setting(_model: Resolved, reply: Any) -> Mapping[Any, object]:
+    if getattr(reply.setting, "name", None) != Read.HDR_CONTRAST:
+        return {}
+    contrast = reply.payload
+    shown = contrast.enabled and contrast.position in _CONTRAST_POSITIONS
+    return {Read.HDR_CONTRAST.value: contrast.position if shown else None}
+
+
+OWN = OwnProtocol(
+    queries={Read.HDR_CONTRAST: partial(standard_queries.query, "display_setting", setting="hdr_contrast")},
+    replies={"display_setting": _display_setting},
+)

@@ -13,13 +13,13 @@ from kaitaistruct import KaitaiStructError
 from ..models.appearance import SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
+from ..models.video import FreshVideo
 from ..models.vocab import (
     ACK,
     Clock,
     ConnectRead,
     Control,
     Evidence,
-    InlineVideoState,
     LowBlueLightSpec,
     Read,
     Register,
@@ -61,15 +61,16 @@ __all__ = [
 _CONFIRMATION_ATTEMPTS = 2
 
 
-def _reported_picture(model: Resolved, fields: Mapping[FieldKey, object]) -> intents.PictureSettings | None:
-    video = model.video
+def _video_shown(fields: Mapping[FieldKey, object]) -> bool:
     mode = fields.get("mode")
-    if video is None or not isinstance(mode, tuple) or mode[1] not in {item.source for item in video.modes}:
-        return None
-    capture = fields.get(f"video_{video.picture_field}")
-    return intents.picture_video_settings(
-        capture, *(fields.get(f"video_{name}") for name in intents.PICTURE_PARAMETERS)
-    )
+    return isinstance(mode, tuple) and mode[0] == "video"
+
+
+def _shown_video(fresh: FreshVideo, fields: Mapping[FieldKey, object]) -> object | None:
+    mode = fields["mode"]
+    assert isinstance(mode, tuple)
+    named = {str(key).removeprefix("video_"): value for key, value in fields.items()}
+    return fresh.read(mode[1], named)
 
 
 class _PollYieldError(Exception):
@@ -101,8 +102,7 @@ class Commands:
         self._lock = asyncio.Lock()
         self._latest: dict[Hashable, int] = {}
         self._low_blue_level: int | None = None
-        self._inline_video_identity: tuple[object, ...] | None = None
-        self._picture_cache: tuple[tuple[object, ...], intents.PictureSettings] | None = None
+        self._last_video: tuple[tuple[object, ...], object | None] | None = None  # what fresh video last showed
         self._recovery: asyncio.Task[None] | None = None
         self._next_state_poll = self._next_segment_poll = 0.0
         self._full_refresh_requested = False
@@ -118,16 +118,9 @@ class Commands:
         if isinstance(event, Reply):
             if type(level := event.fields.get("low_blue_light_level")) is int:
                 self._low_blue_level = level
-            if isinstance(observed := event.fields.get("video_inline"), InlineVideoState) and event.fields.get(
-                "mode"
-            ) == ("video", observed.source):
-                self._inline_video_identity = self.identity.video_observation_key()
-            if "video_capture_raw" in event.fields:
-                model = self.identity.current
-                video = model.video
-                if video and video.retain_picture:
-                    picture = _reported_picture(model, event.fields)
-                    self._picture_cache = (self.identity.video_observation_key(), picture) if picture else None
+            video = self.identity.current.video
+            if video and video.fresh and _video_shown(event.fields):
+                self._last_video = (self.identity.video_observation_key(), _shown_video(video.fresh, event.fields))
         return self._exchange.observe(event)
 
     def reset(self) -> None:
@@ -188,12 +181,9 @@ class Commands:
     ) -> bool:
         if not isinstance(intent, Query) and owner is None:
             self.owner = None
-        if (
-            isinstance(intent, intents.VideoIntent)
-            and self.identity.current.video is not None
-            and self.identity.current.video.fresh_mode
-        ):
-            return await self._submit_inline_video(intent, owner, when, still_current, submission)
+        video = self.identity.current.video
+        if isinstance(intent, intents.VideoIntent) and video is not None and video.fresh:
+            return await self._submit_fresh_video(intent, owner, when, still_current, submission)
         mode, m = self.state.value("mode"), self.identity.current
         intent = intents.complete(intent, self.state.reported, self.saved, model=m)
         steps = [] if (deferred := policy.build_under_lock(m, intent)) else self._built(m, intent)
@@ -297,12 +287,12 @@ class Commands:
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""
         m = self.identity.current
-        if isinstance(intent, intents.VideoIntent) and m.video is not None and m.video.fresh_mode:
-            self._inline_steps(m, intent)
+        if isinstance(intent, intents.VideoIntent) and m.video is not None and m.video.fresh:
+            self._beside_video(m, intent)
             return
         self._built(m, intents.complete(intent, self.state.reported, self.saved, model=m))
 
-    def _inline_steps(
+    def _beside_video(
         self, m: Resolved, intent: intents.VideoIntent
     ) -> tuple[list[operations.Operation], dict[FieldKey, object]]:
         steps = [
@@ -312,68 +302,33 @@ class Commands:
         ]
         return steps, {key: value for op in steps for key, value in operations.requested_fields(m, op.intent).items()}
 
-    async def _read_inline_video(
+    async def _read_fresh_video(
         self, intent: intents.VideoIntent, submission: CompiledSubmission | None
-    ) -> InlineVideoState | intents.PictureSettings | None:
-        fresh = await self.read([Query(Read.COLOUR_MODE)], once=True)
-        observed = fresh.get("video_inline")
-        mode = fresh.get("mode")
-        if isinstance(observed, InlineVideoState) and mode == ("video", observed.source):
-            return observed
+    ) -> object | None:
+        """The settings this edit may repeat; None when it must bring them all."""
+        fields = await self.read([Query(Read.COLOUR_MODE)], once=True)
         m = self.identity.current
-        if (
-            m.video is not None
-            and not m.video.inline_zones
-            and m.video.fresh_mode
-            and isinstance(mode, tuple)
-            and mode[0] == "video"
-        ):
-            return _reported_picture(m, fresh)
-        match mode:
+        fresh = intents.fresh_video(m)
+        if _video_shown(fields):
+            return _shown_video(fresh, fields)
+        match fields.get("mode"):
             case ("static" | Start.SCENE | Start.DIY | "music", _):
                 if intent != intents.VideoIntent(intent.mode):
                     return None
-                if m.video is not None and m.video.inline_zones:
-                    if submission is not None:
-                        return None
-                    if self._inline_video_identity is not None:
-                        previous = self.state.field("video_inline").observed
-                        if self._inline_video_identity != self.identity.video_observation_key() or not isinstance(
-                            previous, InlineVideoState
-                        ):
-                            raise ValueError("inline video needs a fresh complete video reply after an identity change")
-                        return previous
-                if self._picture_cache is not None:
-                    key, picture = self._picture_cache
-                    if key == self.identity.video_observation_key():
-                        return picture
-                    self._picture_cache = None
-                return intents.initial_video(m, intent)
+                key, last = self._last_video or (None, None)
+                return fresh.enter(
+                    intents.video_source(m, intent.mode),
+                    last,
+                    same_lamp=key == self.identity.video_observation_key(),
+                    draft=submission is not None,
+                )
         raise ValueError("video needs a fresh complete video reply or a recognised non-video mode")
 
-    async def _confirm_inline_video(self, values: Mapping[FieldKey, object]) -> bool:
+    async def _confirm_fresh_video(self, values: Mapping[FieldKey, object]) -> bool:
         fresh = await self.read([Query(Read.COLOUR_MODE)], once=True)
         return all(fresh.get(key) == value for key, value in values.items())
 
-    def _video_target(
-        self, m: Resolved, intent: intents.VideoIntent, observed: InlineVideoState | intents.PictureSettings | None
-    ) -> tuple[list[bytes], dict[FieldKey, object]]:
-        if m.video is not None and m.video.inline_zones:
-            if isinstance(observed, intents.PictureSettings):
-                raise ValueError("video layout changed while connecting; retry")
-            target, frames, _remaining = intents.inline_video(m, intent, observed)
-            return frames, {"mode": ("video", target.source), "video_inline": target.as_read}
-        if isinstance(observed, InlineVideoState):
-            raise ValueError("video layout changed while connecting; retry")
-        picture, frames, _remaining = intents.picture_capture_video(m, intent, observed)
-        assert m.video is not None
-        return frames, {
-            "mode": ("video", intents.video_source(m, intent.mode)),
-            f"video_{m.video.picture_field}": picture.capture,
-            **{f"video_{name}": getattr(picture, name) for name in intents.PICTURE_PARAMETERS},
-        }
-
-    def _rebuild_inline_steps(
+    def _rebuild_beside_video(
         self, m: Resolved, steps: list[operations.Operation], values: Mapping[FieldKey, object]
     ) -> list[operations.Operation]:
         rebuilt = self._build_steps(m, (op.intent for op in steps))
@@ -381,16 +336,16 @@ class Commands:
             raise ValueError("video setting identity changed while connecting; retry")
         return rebuilt
 
-    async def _inline_model(self, submission: CompiledSubmission | None) -> Resolved:
+    async def _fresh_video_model(self, submission: CompiledSubmission | None) -> Resolved:
         await self._read_identity()
         if self.identity.missing:
-            raise ValueError("inline video identity is incomplete")
+            raise ValueError("video identity is incomplete")
         m = self.identity.current
         if submission is not None:
             submission.check(m)
         return m
 
-    async def _submit_inline_video(
+    async def _submit_fresh_video(
         self,
         intent: intents.VideoIntent,
         owner: object,
@@ -401,14 +356,14 @@ class Commands:
         m = self.identity.current
         requested_mode = intents.leaves(m, intent)
         if requested_mode is None:
-            raise ValueError("inline video mode is not available")
-        extra_steps, extra_values = self._inline_steps(m, intent)
+            raise ValueError("video mode is not available")
+        extra_steps, extra_values = self._beside_video(m, intent)
         token = self.state.next_generation()
         generations = self.state.request({"mode": requested_mode, **extra_values}, generation=token)
         attempted = False
         extras_started = False
         succeeded = False
-        key = operations.inline_control(intent)
+        key = operations.fresh_video_control(intent)
         self._latest[key] = token
         try:
             async with self._lock:
@@ -416,12 +371,11 @@ class Commands:
                     return False
                 self.owner = owner
                 async with self.link.session():
-                    m = await self._inline_model(submission)
-                    observed = await self._read_inline_video(intent, submission)
-                    frames, values = self._video_target(m, intent, observed)
-                    if requested_mode != values["mode"]:
-                        raise ValueError("video mode changed while connecting; retry")
-                    extra_steps = self._rebuild_inline_steps(m, extra_steps, extra_values)
+                    m = await self._fresh_video_model(submission)
+                    current = await self._read_fresh_video(intent, submission)
+                    frames, shown = intents.edit_video(m, intent, current)
+                    values: dict[FieldKey, object] = {"mode": requested_mode, **shown}
+                    extra_steps = self._rebuild_beside_video(m, extra_steps, extra_values)
                     guard = when if still_current is None else still_current
                     if self._latest.get(key) != token or (guard is not None and not guard()):
                         return False
@@ -439,7 +393,7 @@ class Commands:
                     if any(isinstance(event, Ack) and not event.ok for event in events):
                         self.state.withdraw(generations)
                         raise RejectedError(f"{m.sku} refused video")
-                    if not await self._confirm_inline_video(values):
+                    if not await self._confirm_fresh_video(values):
                         return False
                     self.state.confirm({key: generations[key] for key in values})
                     extras_started = True
@@ -483,8 +437,8 @@ class Commands:
         deferred: bool,
         selector_when: Callable[[], bool] | None,
     ) -> tuple[Intent, list[operations.Operation]]:
-        if (new or deferred) and isinstance(intent, intents.VideoIntent) and m.video is not None and m.video.fresh_mode:
-            raise ValueError("inline video identity changed while connecting; retry")
+        if (new or deferred) and isinstance(intent, intents.VideoIntent) and m.video is not None and m.video.fresh:
+            raise ValueError("video identity changed while connecting; retry")
         if (
             isinstance(intent, intents.MusicIntent)
             and intent.sensitivity_only

@@ -2,6 +2,7 @@ meta:
   id: h605c
   title: Govee H605C BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values

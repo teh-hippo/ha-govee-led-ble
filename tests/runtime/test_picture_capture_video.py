@@ -11,13 +11,9 @@ from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    Pacing,
-    PictureStyle,
-    VideoLayout,
-)
+from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, PictureVideo
+from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
-from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlankScreen, EdgeBrightness, VideoIntent, check_video
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
@@ -29,13 +25,16 @@ from tests.lamps.colour import SECTIONED
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
+# Entering video starts from first-use values, not from the picture shown last.
+assert isinstance(CAPTURE_REGION_VIDEO.fresh, PictureVideo)
+_FORGETFUL = replace(CAPTURE_REGION_VIDEO, fresh=replace(CAPTURE_REGION_VIDEO.fresh, remembers=False))
 
-def _picture(unit, spec, via, read, *, layout, settings=False):
+
+def _picture(unit, spec, via, read, *, settings=False):
     yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
-        layout,
-        edit=via.edit_fresh_video,
+        _FORGETFUL,
         sound=True,
         edges=via.edge_levels if settings else None,
         blank_screen=via.blank_screen(10, 120) if settings else None,
@@ -43,47 +42,26 @@ def _picture(unit, spec, via, read, *, layout, settings=False):
     yield spec.reports(read.mode, read.video)
 
 
-def _product(layout, *, settings=False):
+def _product(*, settings=False):
     return paced(
-        replace(PARTS, sku="HPICTURE", describe=partial(_picture, layout=layout, settings=settings)),
+        replace(PARTS, sku="HPICTURE", describe=partial(_picture, settings=settings)),
         Pacing(reply=0.05, read=0.05),
     )
 
 
-MODEL = _product(VideoLayout.PICTURE_CAPTURE).resolve()
+MODEL = _product().resolve()
 SPEAKS = Speaks(MODEL, "HPICTURE_EEFF", b"1.00.01", b"3.05.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 0, 8, 35, 1, 2, 25])
 
 
-def test_picture_capture_refuses_inline_or_invalid_retained_settings(lamp) -> None:
-    intent = VideoIntent("game")
-    with pytest.raises(ValueError, match="inline video"):
-        intents.inline_video(MODEL, intent, None)
-    with pytest.raises(ValueError, match="between 1 and 100"):
-        intents.picture_capture_video(MODEL, intent, intents.PictureSettings(True, 101, False, 25))
-
-
 FULL = VideoIntent("game", whole_screen=True, saturation=40, sound_effects=False, softness=60)
 
 
-def test_four_style_profiles_keep_source_and_style_independent(lamp) -> None:
-    assert MODEL.video is not None
-    model = _product(VideoLayout.FOUR_STYLE).resolve()
-    for mode in ("movie", "game"):
-        template = video_template(model, mode)
-        assert compile_content(model, template).intent == VideoIntent(mode)
-        for style in PictureStyle:
-            authored = {**template, "capture_mode": style.name.lower()}
-            assert compile_content(model, authored).intent == VideoIntent(mode, picture_style=style)
-    with pytest.raises(ValueError, match="Boolean capture"):
-        check_video(model, FULL)
-    with pytest.raises(ValueError, match="invalid picture style"):
-        check_video(model, VideoIntent("movie", picture_style=99))
-    with pytest.raises(ValueError, match="does not support picture style"):
-        check_video(MODEL, VideoIntent("movie", picture_style=next(iter(PictureStyle))))
-    with pytest.raises(ValueError, match="inline-zone"):
-        check_video(MODEL, VideoIntent("movie", inline_zones=(10, 20, 30, 40)))
+def test_picture_video_refuses_fields_from_other_lamps(lamp) -> None:
+    for fields in ({"capture": object()}, {"zones": (10, 20, 30, 40)}):
+        with pytest.raises(ValueError, match="does not support that capture area or inline-zone"):
+            check_video(MODEL, VideoIntent("movie", **fields))
 
 
 @pytest.fixture
@@ -181,7 +159,7 @@ async def test_missing_fresh_mode_reply_prevents_even_complete_write(device, lam
 
 @pytest.mark.parametrize("mode", ["movie", "game"])
 def test_fresh_template_only_includes_authored_registers(model, lamp, mode) -> None:
-    model = _product(model.video.layout, settings=True).resolve()
+    model = _product(settings=True).resolve()
     template = video_template(model, mode)
     assert compile_content(model, template).intent == VideoIntent(mode)
     edits = {"relative_brightness": {"left": 20, "top": 30, "right": 40, "bottom": 50}, "blank_screen": False}

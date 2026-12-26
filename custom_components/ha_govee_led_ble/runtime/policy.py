@@ -12,8 +12,6 @@ from .intents import Intent
 def build_under_lock(model: Resolved, intent: Intent) -> bool:
     if uses_scene_groups(intent):
         return True
-    if model.video and model.video.hdmi and isinstance(intent, intents.HdmiSetting | intents.VideoIntent):
-        return True
     if isinstance(
         intent,
         intents.CalibrateWhiteBalance

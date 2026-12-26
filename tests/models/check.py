@@ -42,7 +42,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Start,
     SwitchSpec,
     Transfer,
-    VideoLayout,
     VideoSetting,
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
@@ -227,7 +226,7 @@ def _templates(model: Resolved) -> list[str]:
             if cap is None or isinstance(cap, EffectKind) or cap in model.capabilities:
                 steps = (
                     intents.check_video(model, compiled.intent)
-                    if isinstance(compiled.intent, intents.VideoIntent) and model.video and model.video.fresh_mode
+                    if isinstance(compiled.intent, intents.VideoIntent) and model.video and model.video.fresh
                     else intents.steps(model, compiled.intent)
                 )
                 for step in steps:
@@ -322,15 +321,15 @@ def _music_targets(model: Resolved) -> list[str]:
     return errors
 
 
-def _video(model: Resolved, settings: frozenset[VideoSetting]) -> list[str]:
+def _video(model: Resolved, settings: frozenset[str]) -> list[str]:
     """What a video setting needs from the model, and Studio's controls agreeing with it."""
     video = model.video
     if video is None:
         return []
     errors = []
-    if VideoSetting.WHITE_BALANCE in settings and not video.white_balance:
+    if VideoSetting.WHITE_BALANCE in settings and not (video.white_balance and video.white_balance.positions):
         errors.append("white balance needs its positions")
-    if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.brightness_zones:
+    if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.zones:
         errors.append("relative brightness needs its brightness zones")
     if VideoSetting.BLANK_SCREEN in settings and video.blank_screen is None:
         errors.append("blank screen needs a default policy")
@@ -485,13 +484,15 @@ def _section_source(model: Resolved) -> list[str]:
 
 def _video_layout(model: Resolved) -> list[str]:
     video = model.video
-    if video is None or video.layout is VideoLayout.STANDARD:
+    if video is None:
         return []
     errors = []
-    if video.inline_zones or video.three_submodes:
-        errors.append("picture/capture video cannot also use inline video")
+    if (video.contract.compose is None) == (video.fresh is None):
+        errors.append("video is written either from complete settings or from the mode the lamp shows")
+    if video.fresh is None:
+        return errors
     if Read.COLOUR_MODE not in model.reads or any(mode.source not in (0, 1) for mode in video.modes):
-        errors.append("picture/capture video requires movie/game sources and a mode read")
+        errors.append("fresh video requires movie/game sources and a mode read")
     return errors
 
 

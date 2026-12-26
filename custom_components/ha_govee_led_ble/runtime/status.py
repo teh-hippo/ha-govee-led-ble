@@ -1,7 +1,7 @@
 """Decode notifications with the model's own schema into normalised fields, and key replies to writes."""
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from kaitaistruct import KaitaiStructError
@@ -13,23 +13,13 @@ from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
 from ..models.vocab import (
     ACK,
-    HDR_POSITIONS,
-    INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
-    EnclosureLight,
     Geometry,
-    InlineVideoState,
-    PictureStyle,
     Read,
     SectionLayout,
     Start,
-    VideoLayout,
-    VideoSettings,
-    VideoSubmode,
-    WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol.converters import PERCENT_MAX
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -215,11 +205,6 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
         case _ if (switches := model.status.part_status.replies.get(domain, _no_switches)(model, data)) is not None:
             return Reply((Read.PARTS.value, 0), dict(switches))
-        case Read.HARDWARE if model.video and model.video.enclosure and hasattr(data, "box_light"):
-            return Reply(
-                (Read.HDMI_BOX_LIGHT.value, 0),
-                {Read.HDMI_BOX_LIGHT.value: _box_light(data.box_light, model.video.enclosure)},
-            )
         case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
             if (payload := getattr(data, "version_bytes", None)) is not None:
                 text = _version_text(payload)
@@ -283,18 +268,12 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case _ if domain.startswith(Read.DREAMVIEW):
             return Reply((domain, 0), _dreamview_fields(domain, data))
         case Read.RELATIVE_BRIGHTNESS if model.video is not None:
-            edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(model.video.brightness_zones)])}
+            edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(model.video.zones)])}
             if model.video.preserve_edge_pair:
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
                 edge_fields["edge_count"] = getattr(data, "num_edges", len(data.edges))
             return Reply((domain, 0), edge_fields)
     return Reply((domain, 0))
-
-
-def _box_light(box: Any, enclosure: EnclosureLight) -> tuple[bool, int, bool, int]:
-    automatic = box.manual == 0
-    selection = box.selection if automatic or box.selection in enclosure.selections else enclosure.fallback
-    return box.enabled == 1, max(enclosure.brightness.start, box.brightness), automatic, selection
 
 
 def _version_text(reported: bytes) -> str:
@@ -357,13 +336,6 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         return dict(packed_switches(model, body.body))
     if report == Read.BRIGHTNESS:
         return {"brightness": model.status.brightness_reply(body.body.value)}
-    if (
-        report == "detail"
-        and getattr(body.body.kind, "name", None) == "hdmi_input"
-        and model.video
-        and model.video.hdmi
-    ):
-        return {Read.HDMI_INPUT.value: body.body.body.port, "hdmi_connected": body.body.body.connected}
     if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
         status = body.body.body
         if hasattr(status, "part_0"):
@@ -413,8 +385,6 @@ def _first(width: int, group: int) -> int:
 
 
 CAMERA_UNKNOWN = "unknown"
-_HDMI_WHOLE_SCREEN = 9
-_VIDEO_SUBMODES = frozenset(VideoSubmode)
 _MODE_NAMES = {
     "legacy_static": "static",
     "early_static": "static",
@@ -497,98 +467,28 @@ def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
     body = data.mode_body
     if model.video is None or getattr(data.mode, "name", None) != "video" or isinstance(body, bytes):
         return {}
-    if model.video.contract is not None:
-        return {f"video_{name}": value for name, value in model.video.contract.observe(body).items()}
-    if model.video.hdmi:
-        hdmi: dict[FieldKey, object] = {
-            "video_whole_screen": body.effect >= _HDMI_WHOLE_SCREEN,
-            "video_sound_effects": body.sound_effects == 1,
-            "video_softness": body.softness,
-        }
-        # An HDR lamp keeps saturation in a register of its own, but still expects this byte back unchanged.
-        hdmi["video_mode_saturation" if model.video.hdmi_hdr else "video_saturation"] = body.saturation
-        return hdmi
-    if model.video.layout is not VideoLayout.STANDARD:
-        fields: dict[FieldKey, object] = {
-            "video_saturation": min(PERCENT_MAX, max(1, int(body.saturation))),
-            "video_sound_effects": body.sound_effects == 1,
-            "video_softness": int(body.softness),
-        }
-        if model.video.layout is VideoLayout.FOUR_STYLE:
-            fields["video_picture_style"] = PictureStyle(body.picture_style)
-            fields["video_capture_raw"] = int(body.raw_picture_style)
-            return fields
-        fields["video_capture_raw"] = int(body.capture_region)
-        fields["video_whole_screen"] = bool(body.whole_screen)
-        return fields
-    if model.video.inline_zones:
-        if not hasattr(body, "zones"):
-            return {}
-        zones = tuple(body.zones)
-        if len(zones) != len(INLINE_VIDEO_ZONES):
-            return {}
-        return {
-            "video_inline": InlineVideoState(
-                VideoSubmode(body.submode) if body.submode in _VIDEO_SUBMODES else body.submode,
-                int(body.source),
-                body.saturation,
-                body.sound_effects == 1,
-                body.softness,
-                (zones[0], zones[1], zones[2], zones[3]),
-            ).as_read
-        }
-    return {f"video_{name}": type(default)(getattr(body, name)) for name, default in asdict(VideoSettings()).items()}
+    return {f"video_{name}": value for name, value in model.video.contract.observe(body).items()}
 
 
 def _display_setting(model: Resolved, data: Any) -> dict[FieldKey, object]:
     payload, name = data.payload, getattr(data.setting, "name", None)
-    scale = model.video.white_balance if model.video is not None else ()
-    if model.video and model.video.hdmi:
-        if name == "hdmi_blank_screen":
-            return {Read.BLANK_SCREEN.value: (payload.is_on == 1, BlankScreenPolicy(1, payload.seconds, 0))}
-        if name == Read.HDMI_INPUT:
-            return {name: payload.port, "hdmi_connected": payload.connected}
-        if name == Read.HDR_CALIBRATION:
-            return {
-                Read.VIDEO_SATURATION.value: payload.saturation,
-                Read.COLOUR_CALIBRATION.value: tuple(payload.levels),
-            }
-        if name == Read.COLOUR_CALIBRATION:
-            count = 4 if model.video.hdmi_hdr else 3
-            return {name: tuple(payload.levels[:count])} if len(payload.levels) in {count, 4} else {}
-    if name in model.reads:
-        match name:
-            case Read.WHITE_BALANCE_CALIBRATED:
-                return {name: payload.calibrated == 1}
-            case Read.HDR_CONTRAST:
-                return {name: payload.position if payload.enabled and payload.position in HDR_POSITIONS else None}
-            case Read.BLACK_BORDER:
-                return {name: payload.is_on == 1}
-            case Read.WHOLE_RELATIVE_BRIGHTNESS:
-                return {name: payload.level}
-            case Read.VIDEO_SENSITIVITY | Read.VIDEO_SATURATION if model.video and model.video.hdmi:
-                return {name: payload.level}
-    if (
-        name == "white_balance_position"
-        and scale is WhiteBalanceScale.DIRECT_POSITION
-        and Read.WHITE_BALANCE in model.reads
-    ):
-        assert model.video is not None
-        return {
-            Read.WHITE_BALANCE.value: payload.position
-            if payload.position in model.video.white_balance_positions
-            else None
-        }
-    if name == Read.BLANK_SCREEN:
-        low_brightness, same_tone = BlankScreenDetection.low_brightness, BlankScreenDetection.same_tone
-        detection = low_brightness if payload.detection == low_brightness else same_tone
-        policy = BlankScreenPolicy(int(detection), payload.low_brightness_seconds, payload.same_tone_seconds)
-        return {name: (payload.is_on == 1, policy)}
-    if name == Read.WHITE_BALANCE and model.video is not None and isinstance(scale, tuple):
-        # Gains the lamp chose itself, or off the model's scale, have no position.
-        current = payload.current
-        gains = (current.red, current.blue)
-        return {name: scale.index(gains) + 1 if current.manual and gains in scale else None}
+    balance = model.video.white_balance if model.video is not None else None
+    if balance is not None and name == balance.setting:
+        return {Read.WHITE_BALANCE.value: balance.observe(payload)}
+    if name not in model.reads:
+        return {}
+    match name:
+        case Read.WHITE_BALANCE_CALIBRATED:
+            return {name: payload.calibrated == 1}
+        case Read.BLACK_BORDER:
+            return {name: payload.is_on == 1}
+        case Read.WHOLE_RELATIVE_BRIGHTNESS:
+            return {name: payload.level}
+        case Read.BLANK_SCREEN:
+            low_brightness, same_tone = BlankScreenDetection.low_brightness, BlankScreenDetection.same_tone
+            detection = low_brightness if payload.detection == low_brightness else same_tone
+            policy = BlankScreenPolicy(int(detection), payload.low_brightness_seconds, payload.same_tone_seconds)
+            return {name: (payload.is_on == 1, policy)}
     return {}
 
 
@@ -628,9 +528,8 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
             light_status = domain == Read.HARDWARE and getattr(query.body, "light_status", False)
             if domain in model.status.part_status.replies and (domain != Read.HARDWARE or light_status):
                 domain = Read.PARTS.value
-            elif light_status and model.video and model.video.hdmi:
-                domain = Read.HDMI_BOX_LIGHT.value
-            key = (domain, int(getattr(query.body, "group", getattr(query.body, "setting", 0))))
+            selected = "selector" if domain == Read.HARDWARE and light_status else "setting"
+            key = (domain, int(getattr(query.body, "group", getattr(query.body, selected, 0))))
         else:
             opcode = write.body.opcode
             selector = write.body.body.setting if opcode.name == "dreamview_module" else None

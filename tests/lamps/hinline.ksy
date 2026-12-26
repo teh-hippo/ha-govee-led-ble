@@ -13,6 +13,37 @@ meta:
     - /protocol/blocks/selectors
     - /protocol/blocks/video_settings
 types:
+  inline_zone_video_selector:
+    doc: >
+      Video mode with a submode and four zone levels. An edit repeats the submode and zones it does not change as the
+      lamp reported them, so neither carries a limit here.
+    seq:
+      - id: submode
+        type: u1
+      - id: source
+        type: u1
+        enum: selectors::video_source
+        valid:
+          any-of: [selectors::video_source::movie, selectors::video_source::game]
+      - id: saturation
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: sound_effects
+        type: u1
+        valid:
+          max: 1
+      - id: softness
+        type: u1
+      - id: reserved
+        contents: [0]
+      - id: zones
+        type: u1
+        repeat: expr
+        repeat-expr: 4
+      - id: padding
+        contents: [0, 0, 0, 0, 0, 0]
   write:
     seq:
       - id: header
@@ -45,7 +76,7 @@ types:
         valid: standard_commands::multi_sub::video
       - id: sub_body
         size: 16
-        type: selectors::inline_zone_video_selector
+        type: inline_zone_video_selector
   query:
     seq:
       - id: domain

@@ -28,16 +28,21 @@ from custom_components.ha_govee_led_ble.models.music import (
 )
 from custom_components.ha_govee_led_ble.models.music_effects import GRAFFITI, SPRAWL, capped_piano_keys, fountain
 from custom_components.ha_govee_led_ble.models.product import Menus, Operations, Product, Resolved, Specification
+from custom_components.ha_govee_led_ble.models.video import (
+    CAPTURE_REGION_VIDEO,
+    VideoControl,
+    VideoNumber,
+    WhiteBalanceScale,
+)
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankScreenPolicy,
     CountedPaletteMusic,
     EffectKind,
     Music,
+    Read,
     SectionLayout,
     Transfer,
-    VideoLayout,
     VideoSetting,
-    WhiteBalanceScale,
     counted_palette,
     day_and_night_by_speed,
     rgbic_layers,
@@ -47,17 +52,18 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     BlankScreen,
-    HdrContrast,
     MusicIntent,
     PaletteDiy,
     SegmentColour,
     VideoIntent,
+    VideoRegister,
     WhiteBalance,
     complete,
     frames,
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
+from tests.fake_lamp import frame
 from tests.lamps import HRGBIC
 from tests.lamps.colour import SECTIONED
 from tests.lamps.music import strip_music
@@ -118,21 +124,32 @@ FIXED_CODE = 7
 ADVANCED = "template:native-diy:501"
 
 
+_CONTRAST = VideoControl(
+    Read.HDR_CONTRAST,
+    "HDR contrast",
+    (VideoNumber("hdr_contrast", "HDR contrast", 1, 1, 4),),
+    lambda position: frame(0x33, 0xA9, 0x11, 2, 1, position),
+    partial=True,
+)
+
+
 def test_hdr_positions_are_optional_and_independent_of_saturation() -> None:
     assert BORDER_VIDEO.video is not None
-    model = _video_model(BORDER_VIDEO, contrast=True, border=False, blank_screen=None)
+    model = _video_model(BORDER_VIDEO, controls=(_CONTRAST,), border=False, blank_screen=None)
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
     for position in range(1, 5):
         intent = compile_content(model, {**template, "hdr_contrast": position}).intent
-        assert isinstance(intent, VideoIntent) and intent.settings == (HdrContrast(position),)
+        assert isinstance(intent, VideoIntent) and intent.settings == (VideoRegister(Read.HDR_CONTRAST, position),)
         assert frames(model, intent.settings[0])[0][:6] == bytes([0x33, 0xA9, 0x11, 2, 1, position])
     for invalid in (False, 0, 5, 50):
         with pytest.raises(EffectError, match="hdr_contrast"):
             compile_content(model, {**template, "hdr_contrast": invalid})
     omitted = compile_content(model, template).intent
     assert isinstance(omitted, VideoIntent)
-    assert not complete(omitted, lambda _: None, lambda _: VideoIntent("movie", settings=(HdrContrast(2),))).settings
+    assert not complete(
+        omitted, lambda _: None, lambda _: VideoIntent("movie", settings=(VideoRegister(Read.HDR_CONTRAST, 2),))
+    ).settings
 
 
 def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() -> None:
@@ -162,7 +179,7 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
         yield spec.light(power=via.power)
         yield spec.video(
             ("movie", "game"),
-            VideoLayout.PICTURE_CAPTURE,
+            CAPTURE_REGION_VIDEO,
             border=unit.wifi_firmware.at_least("1.00.11"),
         )
         yield spec.reports(read.mode, read.video)
@@ -208,7 +225,7 @@ def test_direct_white_balance_uses_one_scale_without_gains_or_an_assumed_positio
         for model in (DIRECT_VIDEO, VIDEO_MODEL):
             assert complete(intent, lambda _key: None, default, model=model).settings == ()
     assert DIRECT_VIDEO.video is not None
-    assert DIRECT_VIDEO.video.white_balance is WhiteBalanceScale.DIRECT_POSITION
+    assert isinstance(DIRECT_VIDEO.video.white_balance, WhiteBalanceScale)
 
 
 @pytest.mark.parametrize("code", [0x4A, 0x71])
@@ -387,7 +404,7 @@ def test_video_template_omits_settings_without_runtime_registers() -> None:
         pytest.param({"white_balance_position": 21}, "white_balance_position", id="off-the-scale"),
         pytest.param({"relative_brightness": {"left": 100}}, "top", id="missing-edge"),
         ({"relative_brightness": [100]}, "each zone"),
-        ({"capture_mode": "smooth"}, "no three-value"),
+        ({"capture_mode": "smooth"}, "no video capture mode"),
         pytest.param({"blank_screen": None, "blank_screen_detection": 1}, "needs blank_screen", id="orphan-policy"),
         pytest.param({"sound_effects": 1}, "true or false", id="not-a-flag"),
     ],
@@ -395,43 +412,6 @@ def test_video_template_omits_settings_without_runtime_registers() -> None:
 def test_a_video_profile_outside_the_model_is_refused(change: dict[str, object], refusal: str) -> None:
     with pytest.raises(EffectError, match=refusal):
         compile_content(VIDEO_MODEL, {**MOVIE, **change})
-
-
-@pytest.mark.parametrize(
-    ("changes", "reason"),
-    [
-        ({"box_enabled": True}, "all four settings"),
-        ({"calibration_red": 80}, "requires HDR"),
-        ({"blank_screen": None, "blank_screen_duration_seconds": 10}, "delay needs blank_screen"),
-        (
-            {
-                "blank_screen": True,
-                "blank_screen_detection": 1,
-                "blank_screen_low_brightness_duration_seconds": 5,
-                "blank_screen_same_tone_duration_seconds": 60,
-            },
-            "single delay",
-        ),
-    ],
-)
-def test_hdmi_rejects_incomplete_or_camera_only_settings(changes, reason) -> None:
-    assert VIDEO_MODEL.video is not None
-    model = _video_model(VIDEO_MODEL, hdmi=True)
-    with pytest.raises(EffectError, match=reason):
-        compile_content(model, {**MOVIE, **changes})
-
-
-def test_inline_profile_cannot_replay_unavailable_capture_mode_or_changed_zones(monkeypatch) -> None:
-    assert VIDEO_MODEL.video is not None
-    model = _video_model(VIDEO_MODEL, regions=2)
-    assert model.video is not None
-    monkeypatch.setitem(vars(model), "video", replace(model.video, brightness_zones=("left", "right")))
-    with pytest.raises(EffectError, match="does not support video capture"):
-        compile_content(model, {**MOVIE, "capture_mode": "smooth"})
-    with pytest.raises(EffectError, match="unknown zone"):
-        compile_content(model, {**MOVIE, "relative_brightness": {"centre": 100}})
-    with pytest.raises(EffectError, match="four zones"):
-        compile_content(model, {**MOVIE, "relative_brightness": {"left": 10, "right": 30}})
 
 
 def test_a_video_profile_keeps_its_own_blank_screen_policy() -> None:

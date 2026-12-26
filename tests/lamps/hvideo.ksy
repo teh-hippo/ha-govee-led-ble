@@ -21,6 +21,37 @@ meta:
     - /protocol/blocks/effect_bodies
 doc: A test-only lamp with video, camera and grouped-light controls.
 types:
+  video_selector:
+    doc: >
+      The lamp follows the picture its camera sees. The same body is read back while the
+      mode runs; the uninterpreted suffix stays opaque.
+    seq:
+      - id: whole_screen
+        type: u1
+        valid:
+          max: 1
+      - id: source
+        type: u1
+        enum: selectors::video_source
+      - id: saturation
+        type: u1
+        valid:
+          max: 100
+      - id: sound_effects
+        type: u1
+        valid:
+          max: 1
+      - id: softness
+        type: u1
+        valid:
+          max: 100
+      - id: brightness
+        doc: A brightness for the whole strip in video mode; lamps that do not offer it keep what they report.
+        type: u1
+        valid:
+          max: 100
+      - id: unknown_tail
+        size-eos: true
   write:
     seq:
       - id: header
@@ -121,7 +152,7 @@ types:
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::video': selectors::video_selector
+            'standard_commands::multi_sub::video': video_selector
             'standard_commands::multi_sub::scene': selectors::scene_activate
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector

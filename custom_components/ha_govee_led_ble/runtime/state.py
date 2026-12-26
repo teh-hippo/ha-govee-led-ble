@@ -7,7 +7,7 @@ from itertools import count
 from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
 from ..models.static_colour import WHITE_WITHOUT_TEMPERATURE
-from ..models.vocab import Capability, Read, SectionColour, WhiteBalanceScale
+from ..models.vocab import Capability, Read, SectionColour
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb, temperature_tint
 from .status import (
     COLOUR_FALLBACK,
@@ -144,11 +144,11 @@ class DeviceState:
             return True
         if key == Read.RELATIVE_BRIGHTNESS:
             return self._model().edge_evidence == key
-        return key in (Read.HDR_CONTRAST, Read.WHOLE_RELATIVE_BRIGHTNESS) or (
-            key == Read.WHITE_BALANCE
-            and (video := self._model().video) is not None
-            and video.white_balance is WhiteBalanceScale.DIRECT_POSITION
-        )
+        if (video := self._model().video) is None:
+            return False
+        if key == Read.WHITE_BALANCE:
+            return video.white_balance is not None and video.white_balance.evidence == key
+        return key == Read.WHOLE_RELATIVE_BRIGHTNESS or any(control.read == key for control in video.controls)
 
     def revise_appearance(self, keys: Iterable[FieldKey]) -> None:
         if any(key == "mode" or (isinstance(key, tuple) and key[0] == "colour") for key in keys):
@@ -383,12 +383,7 @@ class DeviceState:
                 bool(required) and all(k in evidence and self.matches(k, v, evidence[k]) for k, v in required.items())
             )
             if not item.confirmed:
-                matches = (
-                    key != "video_inline"
-                    and not mode_colour
-                    and complete
-                    and self.matches(key, item.requested, evidence[key])
-                )
+                matches = not mode_colour and complete and self.matches(key, item.requested, evidence[key])
                 if not item.pending:
                     item.confirmed = matches
                 elif item.pending_match is not None:

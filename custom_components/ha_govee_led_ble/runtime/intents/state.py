@@ -14,7 +14,6 @@ from ...models.vocab import (
     Read,
     Register,
     Start,
-    WhiteBalanceScale,
     native_body_kind,
 )
 from ...protocol.converters import PaletteTemperature
@@ -40,8 +39,6 @@ from .requests import (
     DreamviewSound,
     DreamviewSwitch,
     EdgeBrightness,
-    HdmiSetting,
-    HdrContrast,
     InitialiseProjector,
     Intent,
     LayeredEffect,
@@ -68,12 +65,13 @@ from .requests import (
     SwapParts,
     Uploaded,
     VideoIntent,
+    VideoRegister,
     WhiteBalance,
     WhiteSource,
     WholeRelativeBrightness,
 )
 from .scene_groups import resumed_groups
-from .video import _blank_policy, video_source
+from .video import blank_screen, video_source
 
 CAPABILITIES = {
     Power: Capability.POWER,
@@ -89,10 +87,9 @@ CAPABILITIES = {
     WhiteBalance: Capability.VIDEO,
     EdgeBrightness: Capability.VIDEO,
     BlankScreen: Capability.VIDEO,
-    HdrContrast: Capability.VIDEO,
     WholeRelativeBrightness: Capability.VIDEO,
     BlackBorder: Capability.VIDEO,
-    HdmiSetting: Capability.VIDEO,
+    VideoRegister: Capability.VIDEO,
 }
 
 
@@ -162,7 +159,7 @@ def resumed(
             slug = next((each.slug for each in m.video.modes if each.source == source), None)
             if slug is None:
                 return None
-            return VideoIntent(slug) if m.video.fresh_mode else complete(VideoIntent(slug), reported, model=m)
+            return VideoIntent(slug) if m.video.fresh else complete(VideoIntent(slug), reported, model=m)
     return None
 
 
@@ -278,20 +275,14 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return m.edge_evidence
     if isinstance(intent, WholeRelativeBrightness):
         return Read.WHOLE_RELATIVE_BRIGHTNESS
-    if isinstance(intent, HdrContrast):
-        return Read.HDR_CONTRAST
     if isinstance(intent, BlackBorder):
         return Read.BLACK_BORDER
-    if isinstance(intent, HdmiSetting):
+    if isinstance(intent, VideoRegister):
         return intent.read
-    if isinstance(intent, BlankScreen) and m.video and m.video.hdmi:
-        return Read.BLANK_SCREEN
-    if (
-        isinstance(intent, WhiteBalance)
-        and m.video is not None
-        and m.video.white_balance is WhiteBalanceScale.DIRECT_POSITION
-    ):
-        return Read.WHITE_BALANCE
+    if isinstance(intent, BlankScreen):
+        return blank_screen(m).evidence
+    if isinstance(intent, WhiteBalance) and m.video is not None and m.video.white_balance is not None:
+        return m.video.white_balance.evidence
     if isinstance(intent, SetLightCount):
         return Read.PHYSICAL_IC_COUNT
     if isinstance(intent, WhiteSource | RippleSpeed):
@@ -300,9 +291,7 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return ACK
     if isinstance(intent, PartPower) and Read.PARTS in m.reads:
         return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
-    if isinstance(
-        intent, (PartPower, SwapParts, WhiteBalance, BlankScreen, SetLogo, SetLowBlueLight, *DREAMVIEW_INTENTS)
-    ):
+    if isinstance(intent, (PartPower, SwapParts, SetLogo, SetLowBlueLight, *DREAMVIEW_INTENTS)):
         return ACK
     if isinstance(intent, PutBack):  # the mode reply shows the effect left
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None
@@ -331,17 +320,24 @@ def complete[I: Intent](
     match intent:
         case VideoIntent():
             video = model.video if model is not None else None
+            if video is not None and video.fresh:
+                return replace(
+                    intent, settings=tuple(complete(setting, reported, model=model) for setting in intent.settings)
+                )
+            apart = video.contract.moved if video else {}
             kept = {
                 name: reported(f"video_{name}")
                 for name in VIDEO_MODE_FIELDS
-                if getattr(intent, name) is None
-                and (video is None or not (video.fresh_mode or (video.hdmi_hdr and name == "saturation")))
+                if getattr(intent, name) is None and name not in apart
             }
-            if video is not None and video.hdmi_hdr and intent.mode_saturation is None:
-                kept["mode_saturation"] = reported("video_mode_saturation")
+            carried = tuple(
+                (name, value)
+                for name in (video.contract.carried if video else ())
+                if (value := reported(f"video_{name}")) is not None
+            )
             settings = tuple(complete(setting, reported, model=model) for setting in intent.settings)
             repeated = intent.reported | {name for name, value in kept.items() if value is not None}
-            return replace(intent, **kept, settings=settings, reported=repeated)  # type: ignore[arg-type]
+            return replace(intent, **kept, settings=settings, carried=carried, reported=repeated)  # type: ignore[arg-type]
         case Scene(_key, speed, None) if isinstance(default := saved(intent), Scene):
             return replace(intent, speed=default.speed if speed is None else speed, body=default.body)
         case MusicIntent() if isinstance(default := saved(intent), MusicIntent):
@@ -384,14 +380,16 @@ def steps(m: Resolved, intent: Intent) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
     if isinstance(intent, PutBack):
         return tuple(restore(m, intent.snapshot.appearance))
-    if isinstance(intent, VideoIntent) and m.video and m.video.hdmi_hdr and intent.saturation is not None:
-        return (
-            replace(intent, settings=(), saturation=None),
-            HdmiSetting(Read.VIDEO_SATURATION, intent.saturation),
-            *intent.settings,
+    if isinstance(intent, VideoIntent):
+        apart = {
+            item.key: control.read for control in (m.video.contract.apart if m.video else ()) for item in control.fields
+        }
+        moved = (
+            VideoRegister(read, getattr(intent, name))
+            for name, read in apart.items()
+            if name not in intent.reported and getattr(intent, name) is not None
         )
-    if isinstance(intent, VideoIntent) and intent.settings:
-        return (replace(intent, settings=()), *intent.settings)
+        return (replace(intent, settings=(), **dict.fromkeys(apart)), *moved, *intent.settings)  # type: ignore[arg-type]
     return (intent,)
 
 
@@ -399,11 +397,9 @@ def setting_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
     match intent:
         case VideoIntent():
             values = {key: value for setting in intent.settings for key, value in setting_fields(m, setting).items()}
-            if m.video and m.video.mode_brightness and intent.brightness is not None:
-                values["video_brightness"] = intent.brightness
-            if m.video and m.video.hdmi:
-                for name in ("whole_screen", "softness", "sound_effects", "saturation"):
-                    if (value := getattr(intent, name)) is not None and not (name == "saturation" and m.video.hdmi_hdr):
+            if m.video:
+                for name in m.video.contract.confirms:
+                    if name not in m.video.contract.moved and (value := getattr(intent, name)) is not None:
                         values[f"video_{name}"] = value
             return values
         case WhiteBalance(position):
@@ -411,14 +407,12 @@ def setting_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
         case EdgeBrightness(levels):
             return {Read.RELATIVE_BRIGHTNESS.value: levels}
         case BlankScreen(enabled, policy):
-            return {Read.BLANK_SCREEN.value: (enabled, policy or _blank_policy(m))}
+            return {Read.BLANK_SCREEN.value: (enabled, policy or blank_screen(m).policy)}
         case WholeRelativeBrightness(level):
             return {Read.WHOLE_RELATIVE_BRIGHTNESS.value: level}
-        case HdrContrast(position):
-            return {Read.HDR_CONTRAST.value: position}
         case BlackBorder(enabled):
             return {Read.BLACK_BORDER.value: enabled}
-        case HdmiSetting(read, value):
+        case VideoRegister(read, value):
             return {read.value: value}
         case DreamviewSwitch(enabled):
             return {Read.DREAMVIEW.value: enabled}

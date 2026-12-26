@@ -40,27 +40,27 @@ def video_template(model: Resolved, slug: str) -> dict[str, Any]:
     mode = next((candidate for candidate in video.modes if candidate.slug == slug), None)
     if mode is None:
         raise KeyError(f"{model.sku} has no video template {slug}")
-    defaults = video.authoring_defaults
-    settings = {setting.value for setting in model.video_settings}
+    defaults = video.contract.authoring
+    settings = {str(setting) for setting in model.video_settings}
     return {
         "kind": "video",
         "mode": mode.slug,
         **(
             {"capture_mode": None}
-            if video.capture_modes
-            else {"full_screen": None if video.fresh_mode else defaults.whole_screen}
+            if video.contract.captures
+            else {"full_screen": None if video.fresh else defaults.whole_screen}
         ),
-        "saturation": None if video.fresh_mode else defaults.saturation,
-        "sound_effects": None if video.fresh_mode else defaults.sound_effects,
-        "sound_effects_softness": None if video.fresh_mode else defaults.softness,
+        "saturation": None if video.fresh else defaults.saturation,
+        "sound_effects": None if video.fresh else defaults.sound_effects,
+        "sound_effects_softness": None if video.fresh else defaults.softness,
         "white_balance_position": None,
         "relative_brightness": (
-            dict.fromkeys(video.brightness_zones, _DEFAULT_PERCENT)
-            if "relative_brightness" in settings and not video.fresh_mode
+            dict.fromkeys(video.zones, _DEFAULT_PERCENT)
+            if "relative_brightness" in settings and not video.fresh
             else None
         ),
-        "blank_screen": False if "blank_screen" in settings and not video.fresh_mode else None,
-        **({"hdr_contrast": None} if "hdr_contrast" in settings else {}),
+        "blank_screen": False if "blank_screen" in settings and not video.fresh else None,
+        **{item.key: None for control in video.controls if control.partial for item in control.fields},
         **({"whole_relative_brightness": None} if "whole_relative_brightness" in settings else {}),
         **({"black_border": None} if "black_border" in settings else {}),
     }

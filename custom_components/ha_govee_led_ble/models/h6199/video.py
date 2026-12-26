@@ -5,7 +5,8 @@ from typing import Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
-from ..vocab import VideoContract, VideoSettings, WhiteBalanceGains
+from ..video import VideoContract, WhiteBalanceSteps
+from ..vocab import VideoSettings, WhiteBalanceGains
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -20,7 +21,7 @@ def _observe(reply: Any) -> Mapping[str, object]:
     }
 
 
-def _compose(source: int, settings: VideoSettings) -> bytes:
+def _compose(source: int, settings: VideoSettings, _carried: Mapping[str, object]) -> bytes:
     wire = schema_root("h6199")
     commands = schema_root("standard_commands")
     root = wire.Write()
@@ -39,15 +40,17 @@ def _compose(source: int, settings: VideoSettings) -> bytes:
     return serialize_frame(root)
 
 
-VIDEO = VideoContract(
-    observe=_observe,
-    compose=_compose,
-    saturation=(1, PERCENT_MAX),
-    softness=(1, PERCENT_MAX),
-    brightness=(1, PERCENT_MAX),
-)
-DEFAULTS = VideoSettings(whole_screen=True)
-WHITE_BALANCE_GAINS = tuple(
+def video(*, offers_brightness: bool) -> VideoContract:
+    return VideoContract(
+        observe=_observe,
+        compose=_compose,
+        authoring=VideoSettings(whole_screen=True),
+        offers_brightness=offers_brightness,
+        confirms=("brightness",) if offers_brightness else (),
+    )
+
+
+_GAINS = tuple(
     WhiteBalanceGains(red, blue)
     for red, blue in (
         (7, 10),
@@ -72,3 +75,7 @@ WHITE_BALANCE_GAINS = tuple(
         (21, 5),
     )
 )
+
+
+def white_balance(*, adjustable: bool) -> WhiteBalanceSteps:
+    return WhiteBalanceSteps(_GAINS, adjustable)

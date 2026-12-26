@@ -39,8 +39,6 @@ from .requests import DreamviewSaturation as DreamviewSaturation
 from .requests import DreamviewSound as DreamviewSound
 from .requests import DreamviewSwitch as DreamviewSwitch
 from .requests import EdgeBrightness as EdgeBrightness
-from .requests import HdmiSetting as HdmiSetting
-from .requests import HdrContrast as HdrContrast
 from .requests import InitialiseProjector as InitialiseProjector
 from .requests import Intent as Intent
 from .requests import LayeredEffect as LayeredEffect
@@ -69,6 +67,7 @@ from .requests import Snapshot as Snapshot
 from .requests import SwapParts as SwapParts
 from .requests import Uploaded as Uploaded
 from .requests import VideoIntent as VideoIntent
+from .requests import VideoRegister as VideoRegister
 from .requests import VideoSettingIntent as VideoSettingIntent
 from .requests import WhiteBalance as WhiteBalance
 from .requests import WhiteSource as WhiteSource
@@ -87,14 +86,10 @@ from .state import resumed as resumed
 from .state import setting_fields as setting_fields
 from .state import steps as steps
 from .state import unsaved as unsaved
-from .video import PICTURE_PARAMETERS as PICTURE_PARAMETERS
-from .video import PictureSettings as PictureSettings
-from .video import _hdmi_mode, _hdmi_setting, _video, _video_setting
+from .video import _video, _video_setting
 from .video import check_video as check_video
-from .video import initial_video as initial_video
-from .video import inline_video as inline_video
-from .video import picture_capture_video as picture_capture_video
-from .video import picture_video_settings as picture_video_settings
+from .video import edit_video as edit_video
+from .video import fresh_video as fresh_video
 from .video import video_source as video_source
 
 
@@ -136,10 +131,8 @@ def _build(m: Resolved, intent: Intent) -> list[bytes]:
         case MusicIntent():
             return _music_frames(m, intent)
         case VideoIntent():
-            return _hdmi_mode(m, intent) if m.video and m.video.hdmi else [_video(m, intent)]
-        case HdmiSetting():
-            return [_hdmi_setting(m, intent)]
-        case WhiteBalance() | BlankScreen() | BlackBorder() | HdrContrast() | WholeRelativeBrightness():
+            return [_video(m, intent)]
+        case WhiteBalance() | BlankScreen() | BlackBorder() | VideoRegister() | WholeRelativeBrightness():
             return [_video_setting(m, intent)]
         case AuthoredUpload():
             return _authored(m, intent)

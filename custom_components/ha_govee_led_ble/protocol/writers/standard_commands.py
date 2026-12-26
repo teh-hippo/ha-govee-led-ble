@@ -228,33 +228,6 @@ def rhythm_flag_music_selector(
     return serialize_frame(root)
 
 
-def video_selector(
-    source: int, *, whole_screen: bool, saturation: int, sound_effects: bool, softness: int, brightness: int
-) -> bytes:
-    root, body = _multi(Cmd.MultiSub.video, Selectors.VideoSelector)
-    body.whole_screen = int(whole_screen)
-    body.source = Selectors.VideoSource(source)
-    body.saturation = saturation
-    body.sound_effects = int(sound_effects)
-    body.softness = softness
-    body.brightness = brightness
-    body.unknown_tail = bytes(_VIDEO_TAIL)
-    return serialize_frame(root)
-
-
-def inline_zone_video_selector(
-    source: int, *, submode: int, saturation: int, sound_effects: bool, softness: int, zones: tuple[int, int, int, int]
-) -> bytes:
-    root, body = _multi(Cmd.MultiSub.video, Selectors.InlineZoneVideoSelector)
-    body.submode = submode
-    body.source = Selectors.VideoSource(source)
-    body.saturation = saturation
-    body.sound_effects = int(sound_effects)
-    body.softness = softness
-    body.zones = list(zones)
-    return serialize_frame(root)
-
-
 def picture_capture_video_selector(
     source: int, *, whole_screen: bool, saturation: int, sound_effects: bool, softness: int
 ) -> bytes:
@@ -271,17 +244,4 @@ def picture_capture_video_selector(
 def diy_selector(code: int) -> bytes:
     root, body = _multi(Cmd.MultiSub.diy, Selectors.DiySelector)
     body.code = code
-    return serialize_frame(root)
-
-
-def four_style_video_selector(
-    source: int, *, picture_style: int, saturation: int, sound_effects: bool, softness: int
-) -> bytes:
-    root, body = _multi(Cmd.MultiSub.video, Selectors.FourStyleVideoSelector)
-    body.source = Selectors.VideoSource(source)
-    body.picture_style = picture_style
-    body.saturation = saturation
-    body.sound_effects = int(sound_effects)
-    body.softness = softness
-    body.unknown_tail = bytes(_VIDEO_TAIL)
     return serialize_frame(root)

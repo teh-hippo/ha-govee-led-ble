@@ -1,14 +1,13 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import KW_ONLY, dataclass, field, replace
-from enum import IntEnum, StrEnum
+from dataclasses import KW_ONLY, dataclass, replace
+from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Literal, NamedTuple, Protocol
+from typing import Literal, NamedTuple, Protocol
 
 from ..protocol.advertisement import ProtocolId
 from ..protocol.converters import (
-    PERCENT_MAX,
     RGB_WHITE,
     BarMask,
     KelvinRange,
@@ -20,7 +19,6 @@ from ..protocol.writers import (
     parts,
     standard_commands,
     standard_queries,
-    video_settings,
 )
 from ..protocol.writers import light_count as _light_count
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
@@ -169,13 +167,6 @@ EARLY_COMMANDS = early_commands
 COLOUR_SEGMENTS = standard_queries.colour_segments
 
 
-HDMI_INPUTS = range(1, 5)
-HDMI_BLANK_DELAYS = range(15, 301)  # seconds
-HDR_POSITIONS = range(
-    int(video_settings.Video.HdrPositionLimit.minimum), int(video_settings.Video.HdrPositionLimit.maximum) + 1
-)
-
-
 class VideoSetting(StrEnum):
     """What a video profile may set besides its mode; values are Studio's control names."""
 
@@ -185,13 +176,8 @@ class VideoSetting(StrEnum):
     WHITE_BALANCE = "white_balance"
     RELATIVE_BRIGHTNESS = "relative_brightness"
     BLANK_SCREEN = "blank_screen"
-    HDR_CONTRAST = "hdr_contrast"
     WHOLE_RELATIVE_BRIGHTNESS = "whole_relative_brightness"
     BLACK_BORDER = "black_border"
-    HDMI_INPUT = "hdmi_input"
-    HDMI_BOX_LIGHT = "hdmi_box_light"
-    VIDEO_SENSITIVITY = "video_sensitivity"
-    COLOUR_CALIBRATION = "colour_calibration"
 
 
 # Every video lamp takes these in its mode command; the rest depend on identity.
@@ -460,26 +446,15 @@ DISPLAY_SETTING_READS = frozenset(
     {
         Read.WHITE_BALANCE,
         Read.BLANK_SCREEN,
-        Read.HDR_CONTRAST,
         Read.BLACK_BORDER,
-        Read.HDMI_INPUT,
-        Read.VIDEO_SENSITIVITY,
-        Read.COLOUR_CALIBRATION,
-        Read.VIDEO_SATURATION,
-        Read.HDR_CALIBRATION,
         Read.WHITE_BALANCE_CALIBRATED,
         Read.WHOLE_RELATIVE_BRIGHTNESS,
     }
 )
 VIDEO_SETTING_READS = {
-    VideoSetting.HDMI_INPUT: Read.HDMI_INPUT,
-    VideoSetting.HDMI_BOX_LIGHT: Read.HDMI_BOX_LIGHT,
-    VideoSetting.VIDEO_SENSITIVITY: Read.VIDEO_SENSITIVITY,
-    VideoSetting.COLOUR_CALIBRATION: Read.COLOUR_CALIBRATION,
     VideoSetting.WHITE_BALANCE: Read.WHITE_BALANCE,
     VideoSetting.RELATIVE_BRIGHTNESS: Read.RELATIVE_BRIGHTNESS,
     VideoSetting.BLANK_SCREEN: Read.BLANK_SCREEN,
-    VideoSetting.HDR_CONTRAST: Read.HDR_CONTRAST,
     VideoSetting.WHOLE_RELATIVE_BRIGHTNESS: Read.WHOLE_RELATIVE_BRIGHTNESS,
     VideoSetting.BLACK_BORDER: Read.BLACK_BORDER,
 }
@@ -562,7 +537,7 @@ MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie)
 GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game)
 
 
-_VIDEO_START = 50  # the reference's saturation, softness and brightness before a lamp reports its own
+VIDEO_START = 50  # the reference's saturation, softness and brightness before a lamp reports its own
 
 
 @dataclass(frozen=True)
@@ -570,73 +545,10 @@ class VideoSettings:
     """What a video mode command carries besides its source: the reference's values until the lamp reports its own."""
 
     whole_screen: bool | int = False  # a number only where the lamp reported something other than 0 or 1
-    saturation: int = _VIDEO_START
+    saturation: int = VIDEO_START
     sound_effects: bool = False
-    softness: int = _VIDEO_START
-    brightness: int = _VIDEO_START
-
-
-@dataclass(frozen=True)
-class VideoContract:
-    """How a model reads its video mode, writes it, and which values a user may ask for."""
-
-    observe: Callable[[Any], Mapping[str, object]]  # its schema's video reply to `VideoSettings` fields
-    compose: Callable[[int, VideoSettings], bytes]  # a source and complete settings to a command frame
-    saturation: tuple[int, int]
-    softness: tuple[int, int]
-    brightness: tuple[int, int]
-
-
-class VideoSubmode(IntEnum):
-    """Raw inline-video submode; its labels depend on the resolved layout."""
-
-    ZERO = 0
-    ONE = 1
-    TWO = 2
-
-
-class VideoLayout(StrEnum):
-    STANDARD = "standard"
-    PICTURE_CAPTURE = "picture_capture"
-    FOUR_STYLE = "four_style"
-
-
-class PictureStyle(IntEnum):
-    SOLID = 9
-    VIVID = 8
-    SMOOTH = 10
-    DELICATE = 11
-
-
-INLINE_VIDEO_ZONES = ("left", "top", "right", "bottom")
-
-
-@dataclass(frozen=True)
-class InlineVideoState:
-    """A complete video-mode reply in the inline four-zone layout."""
-
-    submode: VideoSubmode
-    source: int
-    saturation: int
-    sound_effects: bool
-    softness: int
-    zones: tuple[int, int, int, int]
-
-    @property
-    def as_read(self) -> InlineVideoState:
-        """How the reference reads these values back: the top softness it sends comes back one lower."""
-        return replace(
-            self,
-            saturation=min(PERCENT_MAX, max(1, self.saturation)),
-            softness=min(PERCENT_MAX - 1, max(0, self.softness)),
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class EnclosureLight:
-    brightness: range
-    selections: range
-    fallback: int
+    softness: int = VIDEO_START
+    brightness: int = VIDEO_START
 
 
 @dataclass(frozen=True)
@@ -660,67 +572,6 @@ class WhiteBalanceGains(NamedTuple):
 
     red: int
     blue: int
-
-
-class WhiteBalanceScale(StrEnum):
-    DIRECT_POSITION = "direct_position"
-
-
-@dataclass(frozen=True)
-class Video:
-    modes: tuple[VideoMode, ...]
-    contract: VideoContract | None = None
-    defaults: VideoSettings = VideoSettings()
-    authoring_defaults: VideoSettings = VideoSettings()
-    white_balance: tuple[WhiteBalanceGains, ...] | WhiteBalanceScale = ()
-    white_balance_read_only: bool = False
-    brightness_zones: tuple[str, ...] = ()  # relative-brightness zones in wire order; count and names vary by model
-    blank_screen: BlankScreenPolicy | None = None  # the policy sent when a profile names none
-    sound_effects: bool = False
-    registers: frozenset[VideoSetting] = frozenset()  # white balance, relative brightness, blank screen
-    preserve_edge_pair: bool = False
-    inline_zones: bool = False  # four brightness values travel in the mode selector, not 0xae
-    fresh_mode: bool = False
-    retain_picture: bool = False
-    mode_brightness: bool = False  # editable whole-strip level in the standard mode selector
-    hdmi: bool = False
-    enclosure: EnclosureLight | None = None
-    hdmi_hdr: bool = False
-    three_submodes: bool = False  # the resolved inline layout offers value 2 as well as 0 and 1
-    layout: VideoLayout = VideoLayout.STANDARD
-    blank_screen_timer_choices: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
-
-    @property
-    def saturation_bounds(self) -> tuple[int, int]:
-        if self.contract is not None:
-            return self.contract.saturation
-        return (1, PERCENT_MAX)
-
-    @property
-    def softness_bounds(self) -> tuple[int, int]:
-        if self.contract is not None:
-            return self.contract.softness
-        return (1, PERCENT_MAX)
-
-    @property
-    def picture_field(self) -> str:
-        return "picture_style" if self.layout is VideoLayout.FOUR_STYLE else "whole_screen"
-
-    @property
-    def capture_modes(self) -> Mapping[str, VideoSubmode | PictureStyle]:
-        if self.layout is VideoLayout.FOUR_STYLE:
-            return {style.name.lower(): style for style in PictureStyle}
-        if self.inline_zones:
-            if self.three_submodes:
-                return {"smooth": VideoSubmode.TWO, "vivid": VideoSubmode.ZERO, "solid": VideoSubmode.ONE}
-            return {"part": VideoSubmode.ZERO, "all": VideoSubmode.ONE}
-        return {}
-
-    @property
-    def white_balance_positions(self) -> range:
-        if self.white_balance is WhiteBalanceScale.DIRECT_POSITION:
-            return video_settings.WHITE_BALANCE_POSITIONS
-        return range(1, len(self.white_balance) + 1)
 
 
 @dataclass(frozen=True)
@@ -759,7 +610,6 @@ __all__ = [
     "GREEN",
     "IDENTITY_READS",
     "INDIVIDUAL_SWITCHES",
-    "INLINE_VIDEO_ZONES",
     "INSTALLATION_DIAGRAMS",
     "MASKED_MUSIC_MODES",
     "MOVIE",
@@ -804,7 +654,6 @@ __all__ = [
     "Evidence",
     "FloorMusicCode",
     "Geometry",
-    "InlineVideoState",
     "KelvinRange",
     "LayeredAreaSpec",
     "LayeredMovementSpec",
@@ -846,12 +695,8 @@ __all__ = [
     "StaticColour",
     "SwitchSpec",
     "Transfer",
-    "Video",
-    "VideoContract",
-    "VideoLayout",
     "VideoSetting",
     "VideoSettings",
-    "VideoSubmode",
     "WhiteBalanceGains",
     "Writers",
     "brightness_block",

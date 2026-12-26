@@ -16,12 +16,12 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
     EARLY_COMMANDS,
     STANDARD_MUSIC_MODES,
     EarlyMusicCode,
     MusicMode,
-    VideoLayout,
 )
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
@@ -38,6 +38,8 @@ def _scene_menu() -> SceneMenu:
 
 _SCENES = _scene_menu()
 _CAMERA = choices.camera()
+assert isinstance(_CAMERA.white_balance, WhiteBalanceSteps)
+_WHITE_BALANCE = replace(_CAMERA.white_balance, adjustable=True)
 _IDENTITY = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
 
 _ORIGINAL_MUSIC = (
@@ -108,12 +110,10 @@ def describe(
     )
     yield spec.video(
         ("movie", "game"),
-        contract=_CAMERA.contract,
-        defaults=_CAMERA.defaults,
-        white_balance_gains=_CAMERA.white_balance_gains if balance else (),
+        _CAMERA.contract,
         sound=expanded,
         edges=via.edge_levels if edges else None,
-        white_balance=balance,
+        white_balance=_WHITE_BALANCE if balance else None,
         blank_screen=via.blank_screen(10, 120) if edges else None,
     )
     yield spec.sync(via.controller, max_members=5, same_brightness=fw.at_least("1.09.00") and hw.at_least("3.02.01"))
@@ -131,10 +131,10 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     yield spec.sections(15, rgb=SECTIONED, brightness=via.relative_level)
     yield spec.video(
         ("movie", "game"),
-        VideoLayout.PICTURE_CAPTURE,
+        _CAMERA.contract,
         border=border,
         blank_screen=via.blank_screen(10, 120) if border else None,
-        white_balance=not border,
+        white_balance=None if border else WhiteBalanceScale(),
     )
     yield spec.reports(read.mode, read.sections(4), read.video)
 

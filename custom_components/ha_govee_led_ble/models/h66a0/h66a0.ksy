@@ -585,8 +585,8 @@ types:
       - id: position
         type: u1
         valid:
-          min: video_settings::hdr_position_limit::minimum.to_i
-          max: video_settings::hdr_position_limit::maximum.to_i
+          min: 1
+          max: 4
   blank_screen:
     doc: Whether a blank screen turns the strip off, how blank is detected, and each detection's delay.
     seq:
