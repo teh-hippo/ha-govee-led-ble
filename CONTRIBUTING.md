@@ -79,6 +79,10 @@ controllers or when a [release hold](docs/release-candidates.md#release-holds) r
 Group models that follow the same path; check selection and exceptions separately.
 For new models, check the [implementation scope](docs/models.md#approval-boundaries).
 
+For every shared file a change touches, list the lamps that use it and show each one's bytes and state are unchanged
+or intentionally changed.  Reject a shared value, list or condition that a lamp could state, and a declaration that
+only lets a lamp pick from shared options.  The reviewer derives the expected result from the evidence, not the diff.
+
 ## From a local change to a release candidate
 
 Keep changes local unless the operator requests another stage.

@@ -56,6 +56,8 @@ Compare reachable behaviour with the [model contracts](../../../docs/model-contr
 For a confirmed fault, check the other IDs, firmware ranges and models that make the same choice.
 Fix it in the lamp's folder.  If that seems to need a shared edit, say why the lamp cannot supply the difference and
 name every lamp affected; the [sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model) decide.
+A shared menu, version gate, scale or timing that lamps borrow is a lamp choice in the wrong place.  When it is wrong
+for one lamp, copy it into each borrowing lamp's folder and correct only the lamps the evidence covers.
 Report shared code that branches on a kind or option to work out lamp behaviour, even where today's result is right.
 Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
 Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).

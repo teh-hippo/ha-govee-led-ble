@@ -13,8 +13,10 @@ Flag unrelated problems without expanding the task.
 Correct behaviour to match the evidence.  Do not add migration or keep wrong behaviour for old installations.
 After confirming a fault, check every identity and model that makes the same choice before calling it fixed.
 
-Shared code does the same job for every lamp that uses it and never asks what kind of lamp it is.
-If one lamp differs, change that lamp's folder.  Before committing a shared change, follow the
+Shared code is machinery: it does the same job for every lamp and takes each lamp's choices as values, lists or
+small functions.  It never holds a lamp's choice, even one that several lamps repeat today.
+If one lamp differs, change that lamp's folder.  If its declaration only offers shared options, let it take the
+lamp's own value or function instead of adding another option.  Before committing a shared change, follow the
 [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
 
 Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
