@@ -192,8 +192,6 @@ types:
             0x14: static_indicator
             0x15: static_reply
     instances:
-      remapped_only:
-        value: selector == 0x02 or selector == 0x03 or selector == 0x0d or selector == 0x0e or selector == 0x14
       mode:
         value: >-
           selector == 0x02 or selector == 0x0b or selector == 0x0d or selector == 0x15 ? standard_status::colour_mode::static :

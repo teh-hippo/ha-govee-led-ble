@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import FLOOR_LAMP_PALETTE
+from ..vocab import FLOOR_LAMP_PALETTE, StaticColour, on_pages, or_as_tint, send_sections
 from .colour import static_colour
 
 identity = product_identity(protocols=("1/1", "2/1"))
@@ -21,7 +21,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 66
 
     yield spec.layout(lights=lights)
-    colour = via.rgb if levels else via.rgb.using(static_colour)
+    colour = StaticColour(send_sections if levels else static_colour, on_pages, or_as_tint)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
     yield spec.settings(via.gradual)

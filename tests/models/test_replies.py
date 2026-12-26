@@ -459,9 +459,8 @@ def test_standalone_static_observations(sku: str) -> None:
             if isinstance(event, Reply) and isinstance(mode := event.fields.get("mode"), tuple) and mode[0] == "static":
                 observed.append(selector)
         explicit = (0x02, 0x0D, 0x14, 0x15)
-        assert tuple(observed) == (
-            explicit if model.status.remapped_mode or sku in (*_STRIP_PAGE, *_BULB_PAGE) else expected
-        )
+        later = sku in _REMAPPED_STRIPS and not model.status.unused_modes
+        assert tuple(observed) == (explicit if later or sku in (*_STRIP_PAGE, *_BULB_PAGE) else expected)
 
 
 @pytest.mark.parametrize(
@@ -629,7 +628,7 @@ def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> N
 @pytest.mark.parametrize("sku", [*_STRIP_PAGE, *_BULB_PAGE, *_REMAPPED_STRIPS])
 def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> None:
     for model in MODELS[sku].variants:
-        if sku in _REMAPPED_STRIPS and not model.status.remapped_mode:
+        if sku in _REMAPPED_STRIPS and model.status.unused_modes:
             continue
         for selector in (0x03, 0x0C, 0x0E, 0x11, 0x13):
             packet = frame(0xAA, 5, selector, 7, 50)
@@ -880,7 +879,7 @@ def test_mode_reply_identities(sku: str) -> None:
     else:
         (selectors,) = (tags for tags, skus in _STATIC_REPLIES.items() if sku in skus)
         for tag in selectors:
-            fallback = tag == 0x0B and (model.status.remapped_mode or sku in (*_STRIP_PAGE, *_BULB_PAGE))
+            fallback = tag == 0x0B and sku in (*_REMAPPED_STRIPS, *_STRIP_PAGE, *_BULB_PAGE)
             check(bytes((tag, 17, 34, 51, 0, 0, 0, 0)), "colour_fallback" if fallback else "static")
     if sku in (*_ORIGINAL_STRIPS, "H6182"):
         check(bytes.fromhex("03 01 25 11 22 33"), "music", 1)

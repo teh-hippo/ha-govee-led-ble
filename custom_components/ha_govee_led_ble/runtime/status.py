@@ -8,6 +8,8 @@ from kaitaistruct import KaitaiStructError
 
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
+from ..models.static_colour import StaticColour
+from ..models.static_colour import rgb as _rgb
 from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
@@ -29,7 +31,7 @@ from ..models.vocab import (
     WhiteBalanceScale,
     part_mask_bits,
 )
-from ..protocol.converters import PERCENT_MAX, temperature_tint
+from ..protocol.converters import PERCENT_MAX
 from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -53,7 +55,6 @@ from .unexpected import MODE_REPLY, explain, without_mode_record
 type FieldKey = str | tuple[str, int]
 type AckKey = tuple[str, int, int] | tuple[str, int, int, int]
 type ReplyKey = tuple[str, int | str] | AckKey
-WHITE_WITHOUT_TEMPERATURE = object()
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 SCENE_ASSIGNMENTS = "scene_assignments"
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
@@ -444,10 +445,6 @@ _MODE_NAMES = {
 }
 
 
-def _rgb(colour: Any) -> tuple[int, int, int]:
-    return colour.red, colour.green, colour.blue
-
-
 def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
     # A number the shared list does not name, or one it names but this lamp's schema does not describe.
     if (name := getattr(mode, "name", None)) is None or isinstance(body, bytes):
@@ -468,7 +465,7 @@ def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
 
 
 def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
-    if not model.status.remapped_mode and getattr(data, "remapped_only", False):
+    if getattr(data, "selector", data.mode) in model.status.unused_modes:
         return _unknown_mode()
     inline = model.status.inline_music
     mode, body = data.mode, data.mode_body
@@ -482,11 +479,6 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
             {"mode": ("music", code)},
             inline_music=detail,
         )
-    if model.status.remapped_mode:
-        try:
-            body = getattr(body, "modern", body)
-        except KaitaiStructError, EOFError:
-            return _unknown_mode()
     if getattr(mode, "name", None) == Read.SCENE_GROUPS:
         if isinstance(body, bytes):
             return _unknown_mode()
@@ -494,37 +486,21 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
             (Read.COLOUR_MODE.value, 0),
             {"mode": (Read.SCENE_GROUPS.value, body.composite_id), SCENE_ASSIGNMENTS: tuple(body.codes)},
         )
-    if (layout := model.status.mode_colour_layout) is not None and getattr(mode, "name", None) == "whole_static":
+    if model.static_colour and _is_static(mode, body):
         try:
-            body = getattr(body, layout.value)
+            reply = _static_reply(model.static_colour, data)
         except KaitaiStructError, EOFError:
             return _unknown_mode()
-        if getattr(data, "colour_only", False):
-            return Reply(
-                (Read.COLOUR_MODE.value, 0), {"mode": UNKNOWN_MODE}, display_only=_whole_colour(model, mode, body)
-            )
+        if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
+            return replace(reply, fields={**reply.fields, Read.GRADUAL.value: int(body.gradual == 1)})
+        return reply
     reported = _mode(model, mode, body)
-    # These readers parse the colour but fall back to the colour page without confirming the mode.
-    standard = schema_root("standard_status")
-    if (
-        mode == standard.ColourMode.early_static
-        and isinstance(body, standard.StripStaticReply | standard.SignedKelvinReply)
-    ) or (model.status.remapped_mode and data.selector == standard.ColourMode.early_static.value):
-        reported = (COLOUR_FALLBACK, reported[1])
     fields: dict[FieldKey, object] = {"mode": reported, **_video_settings(model, data)}
     if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
         fields[Read.GRADUAL.value] = int(body.gradual == 1)
     if hasattr(body, "unknown_retained"):
         fields["music_retained"] = body.unknown_retained
         fields["music_colour"] = _rgb(body.rgb) if body.has_rgb else None
-    if model.status.mode_colour:
-        fields.update(_whole_colour(model, mode, body))
-        if reported == ("static", None) and getattr(mode, "name", None) == "big_endian_static":
-            fields["colour", 1] = None
-    if model.status.pair_kelvin:
-        fields.update(_pair_colour(data))
-    if model.status.kelvin_bars:
-        fields.update(_bar_kelvin(model, data))
     detail = _music_observation(
         body, inline_all=model.status.inline_all_music_colours and getattr(mode, "name", None) == "rhythm_flag_music"
     )
@@ -578,50 +554,19 @@ def _inline_music(inline: InlineMusic, body: Any) -> tuple[int, InlineMusicObser
     return code, InlineMusicObservation(sensitivity, _rgb(fixed.rgb) if fixed.enabled else None, style=style)
 
 
-def _whole_colour(model: Resolved, mode: Any, body: Any) -> dict[FieldKey, object]:
-    """A negative temperature selects companion RGB where present, otherwise direct RGB.
-    A flagged companion instead identifies a temperature on the model's table."""
+def _is_static(mode: Any, body: Any) -> bool:
     name = getattr(mode, "name", None)
-    if _MODE_NAMES.get(str(name), name) != "static" or model.segments != 1:
-        return {}
-    if (kelvin := getattr(body, "kelvin", 0)) < 0 and hasattr(body, "companion"):
-        return {("colour", 1): _rgb(body.companion)}
-    if kelvin > 0:
-        return {("colour", 1): int(kelvin)}
-    if getattr(body, "white_without_temperature", False):
-        return {("colour", 1): WHITE_WITHOUT_TEMPERATURE}
-    if getattr(body, "is_kelvin", 0):
-        table = model.status.companion_kelvin
-        found = table.kelvin_of(_rgb(body.companion)) if table is not None else None
-        return {} if found is None else {("colour", 1): found}
-    return {} if (rgb := getattr(body, "rgb", None)) is None else {("colour", 1): _rgb(rgb)}
+    return not isinstance(body, bytes) and _MODE_NAMES.get(str(name), name) == "static"
 
 
-def _pair_colour(data: Any) -> dict[FieldKey, object]:
-    if getattr(data.mode, "name", None) not in ("whole_static", "static"):
-        return {}
-    sources = data.mode_body.legacy.sources
-    fields: dict[FieldKey, object] = {}
-    for n, source in enumerate(sources, 1):
-        kelvin = int(source.kelvin)
-        if not kelvin:
-            fields["colour", n] = _rgb(source.rgb)
-        else:
-            fields["colour", n] = kelvin if temperature_tint(kelvin) is not None else None
-    return fields
-
-
-def _bar_kelvin(model: Resolved, data: Any) -> dict[FieldKey, object]:
-    mode = getattr(data.mode, "name", None)
-    if mode not in ("static", "whole_static"):
-        return {}
-    body = getattr(data.mode_body, "modern", data.mode_body)
-    values = (body.left_kelvin, body.right_kelvin)
-    fields: dict[FieldKey, object] = {("bar_kelvin", n): value for n, value in enumerate(values, 1)}
-    for segments, value in zip(model.status.kelvin_bars, values, strict=True):
-        if value > 0:
-            fields.update((("colour", segment), value) for segment in segments)
-    return fields
+def _static_reply(colour: StaticColour, data: Any) -> Reply:
+    """What the lamp says its steady-colour reply means."""
+    key = (Read.COLOUR_MODE.value, 0)
+    found = colour.read(data)
+    if found.shown_only:
+        return Reply(key, {"mode": UNKNOWN_MODE}, display_only=found.fields)
+    fields = {"mode": ("static" if found.confirms_mode else COLOUR_FALLBACK, found.kelvin), **found.fields}
+    return Reply(key, fields)
 
 
 def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
@@ -784,7 +729,9 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
-            return {"mode": _mode(model, body.mode, body.mode_body), **_whole_colour(model, body.mode, body.mode_body)}
+            if model.static_colour and _is_static(body.mode, body.mode_body):
+                return dict(_static_reply(model.static_colour, body).fields)
+            return {"mode": _mode(model, body.mode, body.mode_body)}
         case Read.SEGMENTS:
             return _segment_fields(model, body) if Read.SEGMENTS in model.reads else {}
         case Read.PARTS:

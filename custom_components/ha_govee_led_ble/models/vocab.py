@@ -100,6 +100,26 @@ from .music import (
     rgbic_music,
 )
 from .scenes import RGBIC_LOCAL_SCENES, Scenes
+from .static_colour import (
+    StaticColour,
+    exactly,
+    flagged,
+    on_pages,
+    on_pages_unless_early,
+    or_as_tint,
+    send_masked_sections,
+    send_sections,
+    send_three_per_bulb,
+    send_whole,
+    send_whole_early,
+    send_whole_tinted,
+    signed,
+    swatch_as_white,
+    swatch_with_temperature,
+    white_by_bar,
+    whole,
+    whole_unless_early,
+)
 from .status import (
     COUNT_READS,
     IDENTITY_READS,
@@ -111,7 +131,6 @@ from .status import (
     Read,
     Reread,
     SectionColour,
-    WholeColourLayout,
 )
 
 NATIVE_BODIES = native_bodies
@@ -466,7 +485,6 @@ class Writers:
 
     power: Callable[[bool], bytes] = standard_commands.power
     brightness: Callable[[int], bytes] = standard_commands.brightness
-    static_colour: Callable[[Rgb, int, Rgb, int], bytes] = standard_commands.static_colour
     static_brightness: Callable[[int, int], bytes] = standard_commands.static_brightness
     gradual: Callable[[int], bytes] = standard_commands.gradual
     music_selector: Callable[..., bytes] = standard_commands.music_selector
@@ -486,8 +504,6 @@ class StandardCommands:
     writers: Writers = Writers()
     boolean_power_on: bool = False
     kelvin_direct_rgb: Rgb = RGB_WHITE
-    swatch_kelvin: Callable[[Rgb], int | None] | None = None
-    bulb_colours: bool = False  # a segment takes three colours, top first, as well as one
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
     kelvin_groups: tuple[tuple[int, ...], ...] = ()
 
@@ -783,6 +799,7 @@ __all__ = [
     "SensorSpec",
     "StandardCommands",
     "Start",
+    "StaticColour",
     "SwitchSpec",
     "Transfer",
     "Video",
@@ -792,12 +809,28 @@ __all__ = [
     "VideoSettings",
     "VideoSubmode",
     "WhiteBalanceGains",
-    "WholeColourLayout",
     "Writers",
     "brightness_block",
     "bulb_spin_layers",
+    "exactly",
+    "flagged",
     "native_body_kind",
+    "on_pages",
+    "on_pages_unless_early",
+    "or_as_tint",
     "preset_layer",
     "replace",
     "rgbic_music",
+    "send_masked_sections",
+    "send_sections",
+    "send_three_per_bulb",
+    "send_whole",
+    "send_whole_early",
+    "send_whole_tinted",
+    "signed",
+    "swatch_as_white",
+    "swatch_with_temperature",
+    "white_by_bar",
+    "whole",
+    "whole_unless_early",
 ]

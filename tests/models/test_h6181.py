@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
@@ -23,7 +24,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Scene,
     frames,
 )
-from custom_components.ha_govee_led_ble.runtime.status import WHITE_WITHOUT_TEMPERATURE, Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, lamp_for
 from tests.studio_client import saved, ws

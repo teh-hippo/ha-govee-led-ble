@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
+from tests.lamps.colour import SECTIONED
 
 
 def test_binding_video_does_not_prevent_resolving_another_controller() -> None:
@@ -29,7 +30,7 @@ def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports
         and unit.wifi_firmware.at_least("1.01.00")
         and unit.protocol == "2/1"
     ):
-        yield spec.sections(4, rgb=via.rgb)
+        yield spec.sections(4, rgb=SECTIONED)
 
 
 def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
@@ -53,7 +54,7 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
     installation = via.light_count(1, 20, nominal=20)
     yield spec.layout(lights=installation.lights)
     yield spec.light(power=via.power, brightness=via.percent)
-    yield spec.sections(installation.lights, rgb=via.rgb)
+    yield spec.sections(installation.lights, rgb=SECTIONED)
 
 
 def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unused_id() -> None:

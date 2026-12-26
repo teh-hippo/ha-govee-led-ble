@@ -25,12 +25,13 @@ from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
 from tests.lamps import PARTS
+from tests.lamps.colour import SECTIONED
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
 
 def _picture(unit, spec, via, read, *, layout, settings=False):
-    yield spec.light(power=via.power, rgb=via.rgb, white=via.kelvin(2000, 9000))
+    yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
         layout,

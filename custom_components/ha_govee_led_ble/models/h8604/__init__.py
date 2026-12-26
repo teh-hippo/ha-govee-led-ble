@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import VideoSettings
+from ..vocab import StaticColour, VideoSettings, on_pages, or_as_tint, send_sections
 from .music import selector
 
 identity = product_identity(
@@ -13,13 +13,14 @@ identity = product_identity(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    colour = StaticColour(send_sections, on_pages, or_as_tint)
     hdr = unit.wifi_firmware.at_least("2.02.11") and unit.wifi_hardware.one_of("2.01.11")
     white = via.kelvin(2000, 9000)
     lights = read.installed_lights(nominal=90, physical_limit=32767)
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(14, rgb=via.rgb, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(14, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual, via.power_return_state)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)

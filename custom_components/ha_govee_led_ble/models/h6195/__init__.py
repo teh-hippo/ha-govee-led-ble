@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
-from ..vocab import WHOLE_BASIC_PALETTE
+from ..vocab import WHOLE_BASIC_PALETTE, StaticColour, or_as_tint, send_whole, signed, swatch_with_temperature
 from .identity import Policy
 
 identity = product_identity(query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, policy=Policy)
@@ -32,7 +32,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if advertised_v2 else via.scaled(6, 254),
-        rgb=via.swatch_or_rgb(repeat_tint=unit.advertised) if unit.listed else via.whole_colour,
+        rgb=swatch_with_temperature(white.kelvin, repeat_tint=unit.advertised, read=signed, agrees=or_as_tint)
+        if unit.listed
+        else StaticColour(send_whole, signed, or_as_tint),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
@@ -50,6 +52,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.signed_kelvin,
         read.picker_music(unit) if advertised_v2 else read.style_and_sensitivity if palettes else read.styled_music,
     )

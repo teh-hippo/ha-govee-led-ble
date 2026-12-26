@@ -4,13 +4,25 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
-from ..vocab import EARLY_STRIP_PALETTE
+from ..status import ColourMode, Connection, Pacing
+from ..vocab import (
+    EARLY_STRIP_PALETTE,
+    StaticColour,
+    flagged,
+    on_pages,
+    on_pages_unless_early,
+    or_as_tint,
+    send_masked_sections,
+    send_sections,
+    send_whole_early,
+)
 
 identity = product_identity(
     protocols=("1/1", "1/2", "2/1", "2/2", "3/1"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
 )
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12, identity_interval=0.12))
+# Tags that only the later controller uses.
+_LATER_MODES = frozenset({ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static})
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -23,7 +35,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     layers = shared_reader and (later or fw.at_least("1.04.00"))
     upload = via.strip_palette_upload if later else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
-    colour = via.rgb if shared_reader and fw.at_least("1.06.00") else via.masked_rgb if segmented else via.early_colour
+    if shared_reader or segmented:
+        reads = on_pages_unless_early if shared_reader else on_pages
+        colour = StaticColour(
+            send_sections if shared_reader and fw.at_least("1.06.00") else send_masked_sections,
+            reads,
+            or_as_tint,
+        )
+    else:
+        colour = StaticColour(send_whole_early, flagged, or_as_tint)
     lights = 50
 
     yield spec.layout(lights=lights)
@@ -68,8 +88,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
         yield spec.design(unit.menu.layer_presets, via.workshop_then_start)
-    if not shared_reader:
-        report = read.sections(4, colour_only=True) if segmented else read.flagged_colour
-    else:
+    yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
+    if not shared_reader and segmented:
+        yield spec.reports(read.sections(4, colour_only=True))
+    elif shared_reader:
         report = read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
-    yield spec.reports(read.strip_mode(shared_reader), report)
+        yield spec.reports(report)

@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.status import Connection
 from tests.lamps.bulk import BULK
+from tests.lamps.colour import SECTIONED
 from tests.lamps.early import HEARLY
 from tests.lamps.native import ACCUMULATION, NATIVE
 from tests.lamps.pages import HPAGES
@@ -41,8 +42,8 @@ _load_schemas()
 def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2000, 9000)
     yield spec.layout(lights=15)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(15, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
     yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15), via.upload_then_start)

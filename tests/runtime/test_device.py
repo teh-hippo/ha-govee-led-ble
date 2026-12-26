@@ -21,6 +21,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.product import Sections, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.static_colour import send_sections, white_by_bar
 from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
     ConnectRead,
@@ -69,6 +70,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.runtime.trace import Trace
 from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, frame, lamp_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
+from tests.lamps.colour import SECTIONED
 from tests.runtime.products import paced, pair
 
 
@@ -87,8 +89,9 @@ SLOW = paced(MODEL, Pacing(reply=0.05, read=0.1))
 def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
     bars = spec.parts(panel=tuple(range(1, 6)), ring=tuple(range(6, 11)))
     white = via.kelvin(2700, 6500)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(10, rgb=via.rgb, white=white, brightness=via.relative_level)
+    colour = white_by_bar(send_sections, bars.members) if kelvin else SECTIONED
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(10, rgb=colour, white=white, brightness=via.relative_level)
     for name, index in (("panel", 0), ("ring", 4)):
         yield spec.part(
             name,
@@ -100,7 +103,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
             white=white,
         )
     yield spec.actions(via.swap_bars)
-    yield spec.reports(read.mode, read.switch_mask, read.sections(3, white_by=bars if kelvin else None))
+    yield spec.reports(read.mode, read.switch_mask, read.sections(3))
 
 
 COMBINED_PARTS = paced(replace(PARTS, describe=_combined), Pacing(reply=0.02, read=0.02))
@@ -125,9 +128,9 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         yield spec.settings(installation)
     yield spec.layout(lights=lights)
     white = via.kelvin(2700, 6500)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(
-        14 if fixed else lights.groups(2, limit=10), rgb=via.rgb, white=white, brightness=via.relative_level
+        14 if fixed else lights.groups(2, limit=10), rgb=SECTIONED, white=white, brightness=via.relative_level
     )
     yield spec.reports(read.mode, read.sections(3))
 
@@ -1741,11 +1744,11 @@ async def test_latest_request_wins(device, lamp) -> None:
     assert (item.requested, item.observed, item.confirmed) == (40, 40, True)
 
 
-@pytest.mark.parametrize("lamp", [sku for sku in MODELS if lamp_for(sku).model.status.kelvin_bars], indirect=True)
+@pytest.mark.parametrize("lamp", [sku for sku in MODELS if lamp_for(sku).model.white_bars], indirect=True)
 @pytest.mark.parametrize("same_target", [False, True])
 async def test_queued_bar_kelvin_coalesces_only_with_matching_rgb_target(hass, lamp, same_target) -> None:
     model = lamp.speaks.model
-    bar = model.status.kelvin_bars[0]
+    bar = model.white_bars[0]
     device = Device(hass, ADDRESS, model.product)
     try:
         await device.refresh()

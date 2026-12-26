@@ -4,13 +4,28 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
-from ..vocab import EARLY_STRIP_FOUR_COLOURS, EARLY_STRIP_PALETTE
+from ..status import ColourMode, Connection, Pacing
+from ..vocab import (
+    EARLY_STRIP_FOUR_COLOURS,
+    EARLY_STRIP_PALETTE,
+    StaticColour,
+    flagged,
+    on_pages_unless_early,
+    or_as_tint,
+    send_masked_sections,
+    send_sections,
+    send_whole_early,
+    whole_unless_early,
+)
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2", "10/3"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
 )
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
+# Tags that only the later controller uses.
+_LATER_MODES = frozenset(
+    {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -25,7 +40,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = (ten and segmented) or extended
     upload = via.strip_palette_upload if ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
-    colour = via.rgb if levels else via.masked_rgb if segmented else via.early_colour
+    colour = StaticColour(
+        send_sections if levels else send_masked_sections if segmented else send_whole_early,
+        on_pages_unless_early if segmented else whole_unless_early if shared_reader else flagged,
+        or_as_tint,
+    )
     lights = 50
 
     yield spec.layout(lights=lights)
@@ -76,7 +95,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.design(
             unit.menu.layer_presets(recipe="normal" if pair == "1/1" else "rgbic"), via.workshop_then_start
         )
-    report = read.colour_if_present if shared_reader else read.flagged_colour
     if segmented:
-        report = read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels)
-    yield spec.reports(read.strip_mode(shared_reader), report)
+        yield spec.reports(read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))
+    yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))

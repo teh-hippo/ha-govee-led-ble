@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..vocab import StaticColour, or_as_tint, send_whole_tinted, whole
 from .drawing import DRAWING
 from .music import EXTENDED_MUSIC, MUSIC
 from .scenes import SCENES
@@ -15,7 +16,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000)
 
     yield spec.layout(lights=520)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.repeat_tint, white=white)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent,
+        rgb=StaticColour(send_whole_tinted, whole, or_as_tint),
+        white=white,
+    )
     yield spec.settings(via.curtain_direction("right", "left"))
 
     yield spec.scenes(unit.menu.scenes, SCENES)
@@ -29,4 +35,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start("a3"),
     )
 
-    yield spec.reports(read.mode, read.colour_if_present)
+    yield spec.reports(read.mode)

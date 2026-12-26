@@ -30,12 +30,13 @@ from .models.appearance import LightSource, SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
+from .models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from .models.vocab import Capability, EffectKind, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import UNKNOWN_MODE, WHITE_WITHOUT_TEMPERATURE, is_static_mode
+from .runtime.status import UNKNOWN_MODE, is_static_mode
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind

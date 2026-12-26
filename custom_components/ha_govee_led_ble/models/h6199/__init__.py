@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import EARLY_COMMANDS
+from ..vocab import EARLY_COMMANDS, StaticColour, on_pages, or_as_tint, send_sections
 from .music import ORIGINAL, early_selector
 from .video import DEFAULTS, VIDEO, WHITE_BALANCE_GAINS
 
@@ -30,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     )
     white = via.kelvin(2000, 9000)
-    colour = via.rgb.using(EARLY_COMMANDS.static_colour) if original else via.rgb
+    colour = StaticColour(EARLY_COMMANDS.static_colour if original else send_sections, on_pages, or_as_tint)
 
     yield spec.light(
         power=via.power,

@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
 from tests.lamps import choices
+from tests.lamps.colour import SECTIONED, WHOLE
 
 
 def _scene_menu() -> SceneMenu:
@@ -44,12 +45,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.ack),
-        rgb=via.whole_colour if whole else via.rgb if split else None,
+        rgb=WHOLE if whole else SECTIONED if split else None,
         white=white if whole or split else None,
     )
     if not whole:
         yield spec.sections(
-            13, rgb=via.rgb if split else None, white=part_white, brightness=via.relative_level if levels else None
+            13, rgb=SECTIONED if split else None, white=part_white, brightness=via.relative_level if levels else None
         )
     yield spec.part(
         "panel",

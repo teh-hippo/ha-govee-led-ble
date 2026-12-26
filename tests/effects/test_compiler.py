@@ -59,6 +59,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
 from tests.lamps import HRGBIC
+from tests.lamps.colour import SECTIONED
 
 
 def _music_product(
@@ -72,10 +73,10 @@ def _music_product(
 ) -> Product:
     def describe(unit, spec, via, read):
         selected = newer if newer is not None and unit.firmware.at_least(threshold) else music
-        yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
+        yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
-        yield spec.sections(sections, rgb=via.rgb)
+        yield spec.sections(sections, rgb=SECTIONED)
         yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
         counted = selected.body_format == "counted_palette"
         start = via.counted_palette if counted else via.paired_music if sku == "HPAIR" else via.music

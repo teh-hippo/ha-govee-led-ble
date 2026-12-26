@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import VideoLayout
+from ..vocab import StaticColour, VideoLayout, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
 from .music import MUSIC
 from .presets import TEMPLATES
@@ -17,14 +17,15 @@ grouped_templates = TEMPLATES
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    colour = StaticColour(send_sections, on_pages, or_as_tint)
     wifi = unit.wifi_firmware
     calibrate = unit.wifi_hardware.one_of("6.01.00") and wifi.below("1.00.22")
     white = via.kelvin(2700, 6500)
     lights = read.installed_lights(nominal=90)
 
     yield spec.layout(lights=lights)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(14, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.sections(14, rgb=colour, white=white, brightness=via.relative_level)
     yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
     if calibrate:
         yield spec.actions(via.calibrate_white_balance)

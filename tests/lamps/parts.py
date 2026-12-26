@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.status import Connection, Read
+from tests.lamps.colour import SECTIONED
 
 
 def describe(
@@ -28,8 +29,8 @@ def describe(
     early: bool = False,
 ) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(15, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
     yield spec.settings(via.early_gradual if early else via.gradual)
     yield spec.reports(read.mode, read.sections(3))
     if later and not unit.firmware.at_least("1.01.00"):

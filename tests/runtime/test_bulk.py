@@ -25,15 +25,17 @@ from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Query
 from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.fake_lamp import ADDRESS, Domain, Speaks, bulk_frames, frame
 from tests.lamps import BULK
+from tests.lamps.colour import SECTIONED, WHOLE
 
 
 def _gradual(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, strict: bool = False, sections: int = 15
 ) -> Iterator[Declaration]:
+    colour = WHOLE if sections == 1 else SECTIONED
     yield spec.light(
-        power=via.power, brightness=via.percent(confirm=read.brightness if strict else read.mode), rgb=via.rgb
+        power=via.power, brightness=via.percent(confirm=read.brightness if strict else read.mode), rgb=colour
     )
-    yield spec.sections(sections, rgb=via.rgb, brightness=via.relative_level)
+    yield spec.sections(sections, rgb=colour, brightness=via.relative_level)
     yield spec.settings(via.gradual)
     yield spec.reports(read.mode, read.sections(3, combined=True))
 

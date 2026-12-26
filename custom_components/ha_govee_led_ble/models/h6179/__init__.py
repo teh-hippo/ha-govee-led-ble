@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import WHOLE_BASIC_PALETTE
+from ..vocab import WHOLE_BASIC_PALETTE, or_as_tint, signed, swatch_with_temperature
 
 identity = product_identity(
     protocols=("1/1", "10/1", "10/2"),
@@ -22,7 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
-        rgb=via.swatch_or_rgb(repeat_tint=True),
+        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint),
         white=white,
     )
     if pair == "1/1":
@@ -40,6 +40,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
-    yield spec.reports(
-        read.mode, read.signed_kelvin, read.picker_music(unit) if type_ten else read.styled_music(capped=True)
-    )
+    yield spec.reports(read.mode, read.picker_music(unit) if type_ten else read.styled_music(capped=True))

@@ -6,16 +6,17 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.vocab import (
-    Read,
-    WholeColourLayout,
-)
+from custom_components.ha_govee_led_ble.models.static_colour import Read as ColourReader
+from custom_components.ha_govee_led_ble.models.static_colour import StaticColour, flagged, or_as_tint, signed, whole
+from custom_components.ha_govee_led_ble.models.status import ColourMode
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import (
     COMMAND_PREFIX,
     EARLY_UPLOAD_COMMAND,
     EARLY_UPLOAD_PREFIX,
     QUERY_PREFIX,
 )
+from custom_components.ha_govee_led_ble.protocol.writers import whole_colour
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
 from custom_components.ha_govee_led_ble.runtime import status
@@ -37,16 +38,9 @@ from tests.lamps import HPAGES, HVIDEO, NATIVE
 from tests.runtime.products import pair
 
 
-def _bulb(unit, spec, via, read, *, layout=None):
-    yield spec.light(rgb=via.rgb, white=via.kelvin(2000, 9000))
-    yield spec.reports(
-        read.mode,
-        {
-            None: read.colour_if_present,
-            WholeColourLayout.SIGNED_KELVIN: read.signed_kelvin,
-            WholeColourLayout.FLAGGED: read.flagged_colour,
-        }[layout],
-    )
+def _bulb(unit, spec, via, read, *, layout=whole):
+    yield spec.light(rgb=StaticColour(whole_colour.static_colour, layout, or_as_tint), white=via.kelvin(2000, 9000))
+    yield spec.reports(read.mode)
 
 
 MODEL = replace(HPAGES, describe=_bulb).resolve()
@@ -137,17 +131,17 @@ def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, exp
 @pytest.mark.parametrize(
     ("layout", "payload", "number", "colour"),
     [
-        (None, "11223301ffeede00", None, None),
-        (WholeColourLayout.FLAGGED, "11223302ffeede00", None, (17, 34, 51)),
-        (WholeColourLayout.FLAGGED, "11223301ffeede00", None, 5500),
-        (WholeColourLayout.FLAGGED, "ffffff0100000000", None, None),
-        (WholeColourLayout.SIGNED_KELVIN, "1122330000ffeede", 0, (17, 34, 51)),
-        (WholeColourLayout.SIGNED_KELVIN, "11223301ffffeede", 511, 511),
-        (WholeColourLayout.SIGNED_KELVIN, "112233fff0ffeede", -16, (255, 238, 222)),
+        (whole, "11223301ffeede00", None, None),
+        (flagged, "11223302ffeede00", None, (17, 34, 51)),
+        (flagged, "11223301ffeede00", None, 5500),
+        (flagged, "ffffff0100000000", None, None),
+        (signed, "1122330000ffeede", 0, (17, 34, 51)),
+        (signed, "11223301ffffeede", 511, 511),
+        (signed, "112233fff0ffeede", -16, (255, 238, 222)),
     ],
 )
 def test_whole_colour_reply_layout_is_independent_of_tag(
-    tag: int, layout: WholeColourLayout | None, payload: str, number: int | None, colour: object
+    tag: int, layout: ColourReader, payload: str, number: int | None, colour: object
 ) -> None:
     bulb = replace(HPAGES, sku="HWHOLE", describe=partial(_bulb, layout=layout)).resolve()
     reply = decode(bulb, frame(QUERY_PREFIX, Query.Domain.colour_mode, tag, bytes.fromhex(payload)))
@@ -159,9 +153,9 @@ def test_whole_colour_reply_layout_is_independent_of_tag(
 
 
 def test_kelvin_marked_companion_alias_decodes_as_kelvin(monkeypatch) -> None:
-    bulb = replace(HPAGES, describe=partial(_bulb, layout=WholeColourLayout.FLAGGED)).resolve()
+    bulb = replace(HPAGES, describe=partial(_bulb, layout=flagged)).resolve()
     mode = SimpleNamespace(
-        mode=SimpleNamespace(name="whole_static"),
+        mode=ColourMode.whole_static,
         mode_body=SimpleNamespace(
             flagged=SimpleNamespace(kelvin=0, is_kelvin=1, companion=SimpleNamespace(red=255, green=209, blue=163)),
         ),

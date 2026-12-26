@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from tests.lamps import HRGBIC, choices
+from tests.lamps.colour import SECTIONED
 
 
 def _forest_menu() -> SceneMenu:
@@ -35,8 +36,8 @@ _ACCUMULATION = choices.editor("accumulation")
 def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2000, 9000)
     yield spec.layout(lights=15)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb, white=white)
-    yield spec.sections(15, rgb=via.rgb, white=white, brightness=via.relative_level)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
     yield spec.scenes(
         _FOREST, via.select_or_upload if unit.firmware.at_least("1.06.00") else via.layered_scenes(versioned=False)
     )
@@ -48,20 +49,20 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
     yield spec.music(_COMPACT_MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 
 def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
     yield spec.music(_COUNTED_MUSIC, via.counted_palette, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 
 def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=15)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
     yield spec.music(
         unit.menu.rgbic(count_sets_speed=True, energetic_companion=True, companion_sensitivity_only=True),
         via.music,
@@ -71,7 +72,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
 
 
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=via.rgb)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
     yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254))
     yield spec.reports(read.mode)
 

@@ -41,6 +41,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     Video,
 )
+from custom_components.ha_govee_led_ble.models.static_colour import flagged, whole_unless_early
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
@@ -70,7 +71,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoSetting,
     VideoSubmode,
     WhiteBalanceScale,
-    WholeColourLayout,
     part_mask_bits,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
@@ -125,7 +125,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     picture_capture_video,
 )
 from custom_components.ha_govee_led_ble.studio import projection
-from tests.fake_lamp import bulk_frames, frame
+from tests.fake_lamp import bulk_frames, frame, mode_colours
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
 lazy from tests.models.check import check
 
@@ -1509,9 +1509,10 @@ def test_counted_layer_upload_starts_with_its_format_scene_code() -> None:
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
     for resolved in model.variants:
-        if not resolved.status.mode_colour or Read.BULK_STATUS in resolved.reads:
+        if mode_colours(resolved) != {1} or Read.BULK_STATUS in resolved.reads:
             continue
-        if resolved.status.remapped_mode:
+        assert resolved.static_colour is not None
+        if resolved.sku == "H6127" and resolved.static_colour.read is whole_unless_early:
             for raw, kelvin in (("01 0f a0", 4000), ("01 ff ff", None), ("01 00 00", None)):
                 data = bytes.fromhex(f"aa 05 0d {raw}").ljust(19, b"\0")
                 reply = status.decode(resolved, data + bytes((xor_checksum(data),)))
@@ -1519,7 +1520,7 @@ def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
             continue
         kelvin_body = (
             "ffffff01ffd5a1000000000000000000"
-            if resolved.status.mode_colour_layout is WholeColourLayout.FLAGGED
+            if resolved.static_colour.read is flagged
             else "ffffff0fa0ffd5a10000000000000000"
         )
         for body, expected in (

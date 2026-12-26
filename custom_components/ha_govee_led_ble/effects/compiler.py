@@ -798,7 +798,7 @@ def _segment_colour(model: Resolved, value: object, scale: int) -> Rgb | intents
 
     if not isinstance(value, Sequence) or not value or not isinstance(value[0], Sequence):
         return scaled(value)
-    if not model.commands.bulb_colours:
+    if not model.settable_colour.write_bulbs:
         raise EffectError(f"{model.sku} takes one colour for each segment")
     if len(value) != _BULB_COLOURS:
         raise EffectError(f"a bulb needs one colour or {_BULB_COLOURS}")

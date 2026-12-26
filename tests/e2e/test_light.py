@@ -38,6 +38,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, frame
+from tests.lamps.colour import SECTIONED
 from tests.lamps.editors import STUDIO as MODEL
 
 LAMP_SKU = MODEL.sku
@@ -428,7 +429,7 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(
     hass, setup_entry, lamp, dim, rgb, sections, mode
 ) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-        yield spec.light(power=via.power, brightness=via.percent if dim else None, rgb=via.rgb if rgb else None)
+        yield spec.light(power=via.power, brightness=via.percent if dim else None, rgb=SECTIONED if rgb else None)
         if sections:
             yield spec.layout(lights=15)
             yield spec.sections(15, brightness=via.relative_level)

@@ -4,8 +4,9 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection
-from .colour import static_colour, written_kelvin
+from ..status import Clock, Connection, Read
+from ..vocab import send_sections, white_by_bar
+from .colour import BARS
 from .effects import PALETTE
 from .music import early_selector, music
 
@@ -22,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else spec.parts(left_bar=(1,), right_bar=(2,))
     )
     white = via.kelvin(2200, 6500)
-    rgb = via.rgb if split else via.rgb.using(static_colour)
+    rgb = white_by_bar(send_sections, bars.members) if split else BARS
 
     yield spec.light(
         power=via.power,
@@ -34,9 +35,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.bar_switch(left_bar=0, right_bar=4), rgb=via.fill_sections, brightness=via.part_level, white=white
     )
     if split:
-        yield spec.sections(12, rgb=via.rgb, brightness=via.relative_level, white=white.together(bars))
+        yield spec.sections(12, rgb=rgb, brightness=via.relative_level, white=white.together(bars))
     else:
-        yield spec.sections(2, rgb=rgb, white=white)
+        yield spec.sections(2, rgb=rgb, white=white, confirm=Read.COLOUR_MODE)
     yield spec.actions(via.swap_bars)
     if unit.firmware.at_least("1.01.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
@@ -55,6 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.switch_mask,
-        read.sections(4, white_by=bars, replay_levels_through=100) if split else read.paired_colour(written_kelvin),
         read.mode,
     )
+    if split:
+        yield spec.reports(read.sections(4, replay_levels_through=100))
