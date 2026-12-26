@@ -104,6 +104,9 @@ def appearance_query() -> bytes:
 _COLOUR_FLOW_PATTERN = 4  # colour flow, not steady: the single blue colour makes it look still
 
 
+FIRST_BRIGHTNESS = 100
+
+
 def initialise(*, expanded: bool = False) -> list[bytes]:
     root = Wire()
     appearance = child(Wire.Appearance, root, expanded)
@@ -125,7 +128,7 @@ def initialise(*, expanded: bool = False) -> list[bytes]:
     return [
         standard_commands.power(True),
         parts.enable(PROJECTION, True),
-        standard_commands.brightness(100),
+        standard_commands.brightness(FIRST_BRIGHTNESS),
         *activate(serialize(appearance, 22 if expanded else 15)),
     ]
 

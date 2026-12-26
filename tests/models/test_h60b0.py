@@ -161,7 +161,7 @@ def test_independent_readback_and_restore() -> None:
     assert state.field(("level", 9)).confirmed
     baseline = state.baseline
     assert baseline is not None
-    with pytest.raises(ValueError, match="missing white source"):
+    with pytest.raises(ValueError, match="missing white_level"):
         intents.restore(MODEL, {key: value for key, value in baseline.items() if key != ("white_level", 3)})
     with pytest.raises(ValueError, match="either temperature or level"):
         intents.WhiteSource(kelvin=3000, level=50)

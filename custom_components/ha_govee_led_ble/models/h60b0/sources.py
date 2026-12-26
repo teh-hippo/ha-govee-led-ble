@@ -186,7 +186,11 @@ PARTS = PartStatus(
     combined={_SWITCHES: _switches},
     refuses=_two_at_most,
     remembers_appearance=True,
-    put_back=(("white_kelvin", 3), ("white_level", 3), ("ripple_speed", 1)),
+    put_back={
+        ("white_kelvin", 3): ("WhiteSource", "kelvin"),
+        ("white_level", 3): ("WhiteSource", "level"),
+        ("ripple_speed", 1): ("RippleSpeed", "speed"),
+    },
     lowest_section_level=1,
 )
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)

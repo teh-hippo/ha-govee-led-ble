@@ -174,7 +174,9 @@ def _low_blue_light(m: Resolved, enabled: bool, level: int | None) -> bytes:
 
 
 def combined_query(m: Resolved, read: Read) -> bool:
-    if m.status.bulk_connect or m.status.part_status.combined_only:
+    if whole := m.own.queries.get(Read.BULK_STATUS):
+        return m.own.queries.get(read) is whole
+    if m.status.bulk_connect:
         return read is Read.BULK_STATUS or (read in m.status.bulk and read in m.status.bulk_connect)
     return bool(m.status.bulk) and (
         read in {Read.COLOUR_MODE, Read.BULK_STATUS} or (Read.GRADUAL in m.status.bulk and read in m.status.bulk)
@@ -188,21 +190,12 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
         return query
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
-    if (own := m.product.connection.bulk_query) and (read is Read.BULK_STATUS or read in m.status.bulk_connect):
+    if own := m.own.queries.get(read):
         return own()
     if combined_query(m, read):
         if m.status.bulk_connect:
             return bulk_status.query(m.status.bulk_connect)
-        if m.status.part_status.combined_only:
-            return bulk_status.query(
-                m.status.part_status.combined_name if r is Read.PARTS else r.value for r in m.bulk_domains
-            )
         return bulk_status.query(r.value for r in m.bulk_domains)
-    if m.status.part_status.combined_only:
-        if read is Read.PARTS:
-            return bulk_status.query((m.status.part_status.combined_name,))
-        if read is Read.SEGMENTS:
-            return m.status.queries.segments(1)
     if read in m.status.bulk:
         return bulk_status.query((read.value,))
     queries = m.status.queries

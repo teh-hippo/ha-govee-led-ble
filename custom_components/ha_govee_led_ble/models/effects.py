@@ -62,6 +62,7 @@ class EffectRoute:
     upload_destination: bool = field(default=False, kw_only=True)
     positions: int | None = field(default=None, kw_only=True)  # the bulbs a group's mask covers
     upload_reply: LayeredReply = field(default="status", kw_only=True)
+    confirm_start: bool = field(default=False, kw_only=True)
     before_write_interval: float | None = field(default=None, kw_only=True)
     editor: Editor | None = field(default=None, kw_only=True)
 

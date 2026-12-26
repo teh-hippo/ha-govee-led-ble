@@ -91,10 +91,10 @@ class Connection:
     retained_palette: bool = False
     power_refresh: Callable[[bool], tuple[Read, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
-    bulk_query: Callable[[], bytes] | None = None  # None: ask for each `bulk_connect` record
     optional_reads: tuple[Read, ...] = ()
     part_poll: Clock | None = None
     bulk_partial: bool = False
+    fresh_only: frozenset[Read] = frozenset()  # settings an earlier reading says nothing about
     unreported_sections: int = 0  # sections to read when the light count reply does not give their number
 
 
@@ -181,12 +181,12 @@ class PartStatus:
     combined: Mapping[str, _PartFields] = field(default_factory=dict)  # the same within the combined reply
     connect: tuple[ConnectRead, ...] = ()  # after the section pages
     bulk: frozenset[Read] = frozenset()
-    combined_name: str = "parts"  # the combined record that carries the switches
-    combined_only: bool = False  # settings, sections and switches come only in a combined reply without the mode
     individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
     refuses: Callable[[Sequence[bool], bool], str | None] | None = None  # why not, given the switches and the request
     remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
-    put_back: tuple[tuple[str, int], ...] = ()  # further values a put-back needs
+    put_back: Mapping[tuple[str, int], tuple[str, str]] = field(
+        default_factory=dict
+    )  # more fields, each with its request
     lowest_section_level: int = 0
 
 

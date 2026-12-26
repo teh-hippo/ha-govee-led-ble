@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests import ADDRESS
 from tests.pytest_lock import acquire_checkout_lock
 lazy from tests.fake_lamp import FakeClient, Lamp, Speaks, lamp_for
+lazy from tests.models.simulated import SIMULATED
 
 _CHECKOUT_LOCK_KEY = "govee_checkout_lock"
 QUICK_READ = 0.01  # seconds
@@ -64,7 +65,7 @@ def lamp(hass, enable_bluetooth, request):
     speaks = selected if isinstance(selected, Speaks) else lamp_for(sku)
     info = BluetoothServiceInfo(speaks.name, ADDRESS, -60, speaks.advertised, {}, [], "local")
     inject_bluetooth_service_info(hass, info)
-    lamp = Lamp(speaks)
+    lamp = SIMULATED.get(speaks.model.sku, Lamp)(speaks)
     FakeClient.lamp = lamp
     with (
         patch.dict(MODELS, {speaks.model.sku: speaks.model.product}),
