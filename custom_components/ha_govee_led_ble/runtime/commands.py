@@ -126,21 +126,19 @@ class Commands:
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply."""
-        self.state.fields.pop(Read.PROJECTOR_APPEARANCE.value, None)
+        self.state.fields.pop(Read.APPEARANCE.value, None)
         self._exchange.reset()
         self._finish_outputs(success=False)
         self._session_sections = None
 
     @property
     def read_sections(self) -> int | None:
-        if default := self.model.connection.unreported_sections:
-            if self._output_reply:
-                if self._output_reply.read_sections:
-                    return self._output_reply.read_sections
-            elif self._session_sections is not None:
-                return self._session_sections
-            return default
-        return None
+        """How many sections to read, where the light count reply says so."""
+        if (sections := self.model.connection.sections_to_read) is None:
+            return None
+        if self._output_reply:
+            return self._output_reply.read_sections or sections.otherwise
+        return sections.otherwise if self._session_sections is None else self._session_sections
 
     async def submit(
         self,
@@ -479,7 +477,7 @@ class Commands:
                 step = replace(step, retained=retained)
             if isinstance(step, SourceEdit):
                 if m.appearance is None:
-                    raise ValueError("independent edits require projector readback")
+                    raise ValueError("independent edits require a stored appearance")
                 built.append(operations.Operation(step))
             elif isinstance(step, intents.SetRegister) and (setting := m.setting(step.register)) and setting.prepare:
                 intents.check_register(m, step)
@@ -579,11 +577,12 @@ class Commands:
         return True
 
     def _finish_outputs(self, *, success: bool, calibration: bool = False) -> None:
-        if not self._output_reply or not (pair := self._output_reply.output_counts):
+        if not self._output_reply:
             return
+        counted = self._output_reply.fields.get(Read.PHYSICAL_IC_COUNT.value)
         if success:
             self._session_sections = None if calibration else self.read_sections
-        if not success or (not sum(pair) and self._previous_total is not None):
+        if not success or (not counted and self._previous_total is not None):
             self.identity.physical_ic_count = self._previous_total
         self._output_reply = None
 
@@ -892,18 +891,18 @@ class Commands:
         return confirmed
 
     async def _edit_appearance(self, m: Resolved, intent: SourceEdit) -> None:
-        queries = [Query(read) for read in (Read.POWER, Read.PARTS, Read.COLOUR_MODE, Read.PROJECTOR_APPEARANCE)]
-        fresh = await self.read(queries, once=True)
-        current = fresh.get(Read.PROJECTOR_APPEARANCE.value)
-        required = {**intents.lit(m), "mode": ("appearance", None)}
-        if not isinstance(current, bytes) or not required.items() <= fresh.items() or self.identity.current is not m:
-            raise UnansweredError("a live projector appearance is required for editing")
         assert m.appearance is not None
+        queries = [Query(read) for read in (*m.appearance.reads, Read.APPEARANCE)]
+        fresh = await self.read(queries, once=True)
+        current = fresh.get(Read.APPEARANCE.value)
+        required = m.appearance.editable
+        if not isinstance(current, bytes) or not required.items() <= fresh.items() or self.identity.current is not m:
+            raise UnansweredError("a live appearance is required for editing")
         changed = m.appearance.edit(current, intent)
         frames = guard(m.schema, m.appearance.activate(changed), m.transfers)
         await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
         observed = await self.read(queries, once=True)
-        if not required.items() <= observed.items() or observed.get(Read.PROJECTOR_APPEARANCE.value) != changed:
+        if not required.items() <= observed.items() or observed.get(Read.APPEARANCE.value) != changed:
             raise UnansweredError("the lamp did not confirm the source edit")
 
     async def _run_action(self, m: Resolved, intent: intents.RunAction, op: operations.Operation) -> None:
@@ -1147,7 +1146,7 @@ class Commands:
     ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
         if op.confirm_start:
-            self.state.fields.pop(Read.PROJECTOR_APPEARANCE.value, None)
+            self.state.fields.pop(Read.APPEARANCE.value, None)
             generation = self.link.generation
             events = await self._exchange.send(
                 frames[:-1], m.pacing.reply, keys=op.keys[:-1], ack_each=ack_each, upload_reply=op.upload_reply
@@ -1264,7 +1263,7 @@ class Commands:
                     self._yield_poll()
                 await self._exchange.missed_read(query.read)
             if isinstance(event, Reply):
-                if event.output_counts:
+                if event.read_sections is not None:
                     if self._output_reply is None:
                         self._previous_total = previous_total
                     self._output_reply = event

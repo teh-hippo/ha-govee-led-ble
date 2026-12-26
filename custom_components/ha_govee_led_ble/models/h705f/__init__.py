@@ -6,6 +6,7 @@ from .. import outdoor_lights
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from .brightness import BRIGHTNESS_MODE
 from .groups import GROUPS, OWN
 
 identity = product_identity(
@@ -27,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(4, limit=56, round_up=False), rgb=colour, brightness=via.relative_level)
-    yield spec.settings(via.gradual, via.power_return, via.brightness_mode("fixed", "smart"))
+    yield spec.settings(via.gradual, via.power_return, BRIGHTNESS_MODE)
     if groups:
         yield GROUPS
         yield OWN

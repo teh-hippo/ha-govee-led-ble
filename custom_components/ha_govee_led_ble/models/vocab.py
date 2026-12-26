@@ -156,7 +156,6 @@ from .status import (
     PolledRead,
     Read,
     Reread,
-    SectionColour,
 )
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
@@ -345,22 +344,8 @@ CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
             (("previous", 0), ("on", 1), ("off", _POWER_ON_OFF)),
             visible_default=False,
         ),
-        Control.BRIGHTNESS_MODE: SelectSpec(Register.BRIGHTNESS_MODE, (("fixed", 1), ("smart", 2))),
         Control.GRADUAL: SwitchSpec(Register.GRADUAL),
-        Control.TOUCH_KEY: SwitchSpec(Register.TOUCH_KEY),
-        Control.BLUETOOTH_SPEAKER: SwitchSpec(Register.BLUETOOTH_SPEAKER),
-        Control.SPEAKER_PAIRING: SwitchSpec(Register.SPEAKER_PAIRING, visible_default=False),
-        Control.PAIRING_SOUND: SwitchSpec(Register.PAIRING_SOUND, visible_default=False),
-        Control.PAIRING_EFFECT: SwitchSpec(Register.PAIRING_EFFECT, visible_default=False),
-        Control.ENERGY_SAVING: SwitchSpec(Register.ENERGY_SAVING),
-        Control.INDICATOR_LIGHT: SwitchSpec(Register.INDICATOR_LIGHT, visible_default=False),
-        Control.TOUCH_WAKE: SwitchSpec(Register.TOUCH_WAKE, visible_default=False),
         Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
-        Control.CURTAIN_DIRECTION: SelectSpec(
-            Register.CURTAIN_DIRECTION,
-            (("right", 0), ("left", 1)),
-            enabled_default=False,
-        ),
         Control.STRIP_DIRECTION: SelectSpec(
             Register.STRIP_DIRECTION,
             (("clockwise", 0), ("anticlockwise", 1)),
@@ -639,7 +624,6 @@ __all__ = [
     "Register",
     "Reread",
     "Scenes",
-    "SectionColour",
     "SectionLayout",
     "SelectSpec",
     "SensorSpec",

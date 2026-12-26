@@ -40,9 +40,9 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   reference asks it.
   When one request bootstraps identity and state together, `StandardStatus.bulk_connect` gives the extra selectors in
   wire order. The connection requires the BLE version pair from that reply; set `IdentityPolicy.reads` to `()`.
-  For fixed requests, list the extra records consumed by the model.  `section_chunk` records form a single
-  palette in reply order, not individually addressed `SEGMENTS` pages.  They do not replace standalone page
-  queries for confirmation.
+  For fixed requests, list the extra records consumed by the model.  Where one value is spread over several
+  records, the lamp's `OwnProtocol.gathered` puts it together.  It does not replace standalone page queries for
+  confirmation.
 - **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock, and `reread_on`,
   the events after which the connect reads are made again. Both are `STANDARD_POLLED` and today's events unless the
   evidence says otherwise; they are separate from the connect reads, and a value may be in either or both.
@@ -52,9 +52,9 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   `StaticColour.white_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours.
 - **Section colour:** `StandardStatus.section_colour` describes how a positive mode temperature interacts with
-  standalone section pages.  `PAGE` uses page RGB.  `REFILL` shows the mode tint until each page arrives.
-  `TINT` keeps showing the tint over page RGB.  `RETAIN` keeps the combined palette for that temperature while
-  accepting new levels.  Without a matching palette, use the reported Kelvin, not stale page RGB.
+  standalone section pages.  Without one, pages are always right.  `REFILL` shows the mode tint until each page arrives.
+  `TINT` keeps showing the tint over page RGB.  A lamp that does neither supplies its own function.  Without a matching
+  palette, use the reported Kelvin, not stale page RGB.
   A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a tint.
   When the lamp leaves a positive temperature for static RGB, wait for fresh colours on sections whose RGB
   was hidden by that temperature before restoring the palette.

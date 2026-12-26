@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, or_as_tint, send_whole_tinted, whole
+from .direction import CURTAIN_DIRECTION
 from .drawing import DRAWING
 from .music import EXTENDED_MUSIC, MUSIC
 from .scenes import SCENES
@@ -22,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=StaticColour(send_whole_tinted, whole, or_as_tint),
         white=white,
     )
-    yield spec.settings(via.curtain_direction("right", "left"))
+    yield spec.settings(CURTAIN_DIRECTION)
 
     yield spec.scenes(unit.menu.scenes, SCENES)
     yield spec.music(

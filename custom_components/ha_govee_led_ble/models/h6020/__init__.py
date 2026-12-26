@@ -10,7 +10,7 @@ from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
-from .status import DISCONNECT_SPEAKER, OWN_PROTOCOL, SWITCHES
+from .status import DISCONNECT_SPEAKER, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
@@ -50,4 +50,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))
 
     yield spec.paged_presets(limit=9)
-    yield spec.reports(read.mode, read.sections(3, colour=read.retain), read.external_music)
+    yield spec.reports(read.mode, read.sections(3, colour=KEPT_PALETTE), read.external_music)

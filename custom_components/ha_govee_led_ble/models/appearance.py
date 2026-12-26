@@ -2,6 +2,9 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Any
+
+from .status import Read
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,8 @@ class LightSource:
 @dataclass(frozen=True, slots=True)
 class Appearance:
     sources: tuple[LightSource, ...]
+    editable: Mapping[Any, object]  # what the lamp must report for an edit
+    reads: tuple[Read, ...]  # these say so
     query: Callable[[], bytes]
     observe: Callable[[bytes], Mapping[str, object]]
     edit: Callable[[bytes, SourceEdit], bytes]

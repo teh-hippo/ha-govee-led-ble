@@ -34,7 +34,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     NumberSpec,
     Read,
     Register,
-    SectionColour,
     SectionLayout,
     SelectSpec,
     SensorSpec,
@@ -421,7 +420,7 @@ def _bar_colour_settings(model: Resolved) -> list[str]:
     if len(declared) > 1:
         errors.append("the light and its sections must declare the same steady colour")
     colours = mode_colours(model)
-    if model.status.section_colour is not SectionColour.PAGE and (
+    if model.status.section_colour is not None and (
         not {Read.COLOUR_MODE, Read.SEGMENTS} <= model.reads or colours or model.white_bars
     ):
         errors.append("section colour reconciliation needs a mode and section pages without another colour source")

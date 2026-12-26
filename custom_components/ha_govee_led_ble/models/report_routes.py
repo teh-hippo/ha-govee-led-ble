@@ -14,7 +14,6 @@ from .status import (
     PolledRead,
     Queries,
     Read,
-    SectionColour,
     StandardStatus,
     connection_reads,
 )
@@ -65,7 +64,7 @@ def _schedule(
         reads = ()
     reads = (*reads, *parts.connect)
     if model.appearance:
-        reads = (*reads, ConnectRead(Read.PROJECTOR_APPEARANCE, optional=True))
+        reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     brightness = model.light.brightness
     omitted: set[Read] = set()
@@ -127,7 +126,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         reported_kelvin=model.kelvin,
         unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
         scene_field=str(mode.get("scene_field", "scene_id")),
-        section_colour=pages.colour if pages else SectionColour.PAGE,
+        section_colour=pages.colour if pages else None,
         part_status=parts,
         part_mask_reply="switch_mask" in reports,
         queries=_queries(model, colour_only=bool(pages and pages.colour_only)),

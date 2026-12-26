@@ -141,7 +141,7 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
     queries = m.status.queries
     if read is Read.POWER:
         return queries.power()
-    if read is Read.PROJECTOR_APPEARANCE and m.appearance:
+    if read is Read.APPEARANCE and m.appearance:
         return m.appearance.query()
     if read is Read.PARTS and (part_query := m.status.part_status.query):
         return part_query()
