@@ -38,7 +38,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.parts(top=(9,), side=tuple(range(1, 9))).controls(
         power=via.part_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.set_section_levels
     )
-    yield spec.part("bottom", 3, power=via.part_switch, brightness=via.set_section_levels, white=white)
+    yield spec.part(
+        "bottom",
+        3,
+        power=via.part_switch,
+        brightness=via.set_section_levels,
+        white=white,
+        level_setting="white_level",
+        white_setting="white_kelvin",
+    )
     yield spec.sections(
         9,
         rgb=colour,

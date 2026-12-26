@@ -8,7 +8,7 @@ from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, own_templates
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
-from ..models.video import VideoControl
+from ..models.video import PICTURE_RANGE, VideoControl
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
     Capability,
@@ -16,9 +16,9 @@ from ..models.vocab import (
     OwnPaletteFamily,
     VideoSetting,
 )
+from ..protocol.converters import PERCENT_MAX
 from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
-_DEFAULT_PERCENT = 100
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
     VideoSetting.SOUND_EFFECTS,
@@ -124,7 +124,7 @@ def _painted(model: Resolved) -> dict[str, Any] | None:
             "brightness": model.paint.default_brightness,
         },
         "speed_min": 0,
-        "speed_max": route.speed_max,
+        "speed_max": PERCENT_MAX,
         "brightness_min": 0,
         "brightness_max": 100,
     }
@@ -132,9 +132,6 @@ def _painted(model: Resolved) -> dict[str, Any] | None:
 
 def _palette(model: Resolved) -> dict[str, Any] | None:
     kinds = {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED}
-    routes = [
-        model.effects[kind] for kind in (EffectKind.PALETTE, EffectKind.PALETTE_COMBINED) if kind in model.effects
-    ]
     if not kinds.intersection(model.effects) or model.palette is None:
         return None
     return {
@@ -149,17 +146,13 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
             else {}
         ),
         "speed_min": 0,
-        "speed_max": max((route.speed_max for route in routes), default=100),
+        "speed_max": PERCENT_MAX,
     }
 
 
 def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]:
     if model.palette is None:
         return []
-    speed_max = min(
-        (route.speed_max for kind, route in model.effects.items() if kind is EffectKind.PALETTE),
-        default=100,
-    )
     return [
         {
             "id": family.key,
@@ -169,7 +162,7 @@ def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]
             "rate": "sensitivity" if family.key == "music" else "speed",
             "rate_min": family.fixed_speed or model.palette.minimum_speed(family),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
-            "rate_max": family.fixed_speed or speed_max,
+            "rate_max": family.fixed_speed or PERCENT_MAX,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **({"secondary_default": list(family.secondary_default)} if family.secondary_default else {}),
             "multi_rate_min": model.palette.combined_speed_min,
@@ -364,8 +357,8 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
                 "control": {
                     "kind": "number",
                     "default": defaults.softness,
-                    "min": video.contract.softness[0],
-                    "max": video.contract.softness[1],
+                    "min": PICTURE_RANGE[0],
+                    "max": PICTURE_RANGE[1],
                 },
             },
             partial=video.fresh is not None,
@@ -373,7 +366,7 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
     if setting is VideoSetting.WHOLE_RELATIVE_BRIGHTNESS:
         return scalar(
             "Whole-strip brightness",
-            number(setting.value, "Whole-strip brightness", 50, 1, _DEFAULT_PERCENT),
+            number(setting.value, "Whole-strip brightness", 50, 1, PERCENT_MAX),
             partial=True,
         )
     if setting is VideoSetting.BLACK_BORDER:
@@ -411,7 +404,7 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
     if setting is VideoSetting.SATURATION:
         return scalar(
             "Saturation",
-            number(setting.value, "Saturation", defaults.saturation, *video.contract.saturation),
+            number(setting.value, "Saturation", defaults.saturation, *PICTURE_RANGE),
             partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHITE_BALANCE:
@@ -441,7 +434,7 @@ def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
         "key": "relative_brightness",
         "zones": list(video.zones),
         "min": 1,
-        "max": _DEFAULT_PERCENT,
-        "default": _DEFAULT_PERCENT,
+        "max": PERCENT_MAX,
+        "default": PERCENT_MAX,
         **({"partial": True} if video.inline_zones else {}),
     }

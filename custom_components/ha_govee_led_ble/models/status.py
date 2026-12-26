@@ -144,12 +144,6 @@ class PolledRead:
     clock: Clock
 
 
-class Reread(StrEnum):
-    """An event after which a held connection reads the connect reads again (identity aside) and the settings."""
-
-    POWER_CHANGED_OUTSIDE = "power_changed_outside"  # a poll or a report shows power changed without a command
-
-
 STANDARD_POLLED = (
     PolledRead(Read.POWER, Clock.EVERY_POLL),
     PolledRead(Read.BRIGHTNESS, Clock.STATE),
@@ -207,7 +201,6 @@ class StandardStatus:
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
-    reread_on: frozenset[Reread] = frozenset({Reread.POWER_CHANGED_OUTSIDE})
     # What the lamp's combined reply can carry beyond power, brightness and mode. Empty: no combined reply.
     bulk: frozenset[Read] = frozenset()
     bulk_connect: BulkReads = ()

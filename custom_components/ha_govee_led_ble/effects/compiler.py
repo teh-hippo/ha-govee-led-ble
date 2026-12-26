@@ -8,7 +8,7 @@ from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
 from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
-from ..models.video import BlankScreenControl, Video, VideoNumber
+from ..models.video import PICTURE_RANGE, BlankScreenControl, Video, VideoNumber
 from ..models.vocab import (
     BlankScreenPolicy,
     BlankScreenTimerChoices,
@@ -168,7 +168,7 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
                 if option.code == content.get("family"):
                     low = model.palette.minimum_speed(option)
                     break
-        speed = integer(content, "speed", low, route.speed_max)
+        speed = integer(content, "speed", low, PERCENT_MAX)
         if uploaded is EffectKind.PAINTED:
             return _paint(content, model, speed, code)
         return _palette(content, model, speed, code)
@@ -463,11 +463,11 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
     if (capture := content.get("capture_mode")) is not None:
         given["capture"] = _capture_mode(model, video, capture)
     if content.get("saturation") is not None:
-        given["saturation"] = integer(content, "saturation", *video.contract.saturation)
+        given["saturation"] = integer(content, "saturation", *PICTURE_RANGE)
     if content.get("sound_effects") is not None:
         given["sound_effects"] = _flag(content, "sound_effects")
     if content.get("sound_effects_softness") is not None:
-        given["softness"] = integer(content, "sound_effects_softness", *video.contract.softness)
+        given["softness"] = integer(content, "sound_effects_softness", *PICTURE_RANGE)
     zones = _video_zones(video, content.get("relative_brightness"))
     blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
     policy = _video_blank_policy(content, video.blank_screen)

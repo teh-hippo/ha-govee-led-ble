@@ -602,9 +602,8 @@ class GoveePartLight(GoveeEntity, LightEntity):
         part = self._part
         level = [("level", n) for n in part.segments] if Capability.SEGMENT_BRIGHTNESS in part.capabilities else []
         lamp = ["brightness"] if Capability.BRIGHTNESS in part.capabilities else []
-        if not part.segments and Capability.COLOUR_TEMP in part.capabilities:
-            return ["power", ("part", part.enable), ("white_level", part.enable), ("white_kelvin", part.enable)]
-        return ["power", ("part", part.enable), *(("colour", n) for n in part.segments), *level, *lamp]
+        own = [(name, part.enable) for name in (part.level_setting, part.white_setting) if name]
+        return ["power", ("part", part.enable), *own, *(("colour", n) for n in part.segments), *level, *lamp]
 
     @property
     def assumed_state(self) -> bool:
@@ -619,9 +618,11 @@ class GoveePartLight(GoveeEntity, LightEntity):
         return power and enabled
 
     def _uniform(self, kind: str) -> object:
-        if not self._part.segments:
-            return self._value(("white_kelvin" if kind == "colour" else "white_level", self._part.enable))
-        values = [self._value((kind, n)) for n in self._part.segments]
+        part = self._part
+        if not part.segments:
+            own = part.white_setting if kind == "colour" else part.level_setting
+            return self._value((own, part.enable)) if own else None
+        values = [self._value((kind, n)) for n in part.segments]
         return values[0] if values.count(values[0]) == len(values) else None
 
     @property
@@ -678,17 +679,17 @@ class GoveePartLight(GoveeEntity, LightEntity):
         elif ATTR_COLOR_TEMP_KELVIN in kwargs:
             kelvin = self._write_kelvin.from_display(kwargs[ATTR_COLOR_TEMP_KELVIN])
             colour = (
-                intents.SegmentColourTemp(segments, kelvin)
-                if segments
-                else intents.SetOwn("white_kelvin", {"value": kelvin})
+                intents.SetOwn(part.white_setting, {"value": kelvin})
+                if part.white_setting
+                else intents.SegmentColourTemp(segments, kelvin)
             )
         level: Intent | None = None
         if ATTR_BRIGHTNESS in kwargs:
             percent = max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS])))
             whole = Capability.BRIGHTNESS in part.capabilities
             level = intents.Brightness(percent) if whole else intents.SegmentBrightness(segments, percent)
-            if not segments and not whole:
-                level = intents.SetOwn("white_level", {"value": percent})
+            if part.level_setting:
+                level = intents.SetOwn(part.level_setting, {"value": percent})
         await self._submit_segments(power, enable, colour, level)
 
     async def async_turn_off(self, **kwargs: Any) -> None:

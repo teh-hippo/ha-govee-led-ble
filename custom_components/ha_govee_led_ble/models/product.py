@@ -212,6 +212,8 @@ class Part:
     enable: int
     segments: tuple[int, ...]
     controls: PartControls
+    level_setting: str | None = None  # the lamp's own settings that hold the part's level and white, where it has
+    white_setting: str | None = None  # no sections; each also names the field that reports it
 
     @property
     def capabilities(self) -> frozenset[Capability]:
@@ -607,8 +609,11 @@ class Specification:
         brightness: Operation | None = None,
         rgb: Operation | None = None,
         white: White | None = None,
+        level_setting: str | None = None,
+        white_setting: str | None = None,
     ) -> Part:
-        return Part(name, index, sections, PartControls(power, brightness, rgb, white))
+        controls = PartControls(power, brightness, rgb, white)
+        return Part(name, index, sections, controls, level_setting, white_setting)
 
     @staticmethod
     def parts(**members: tuple[int, ...]) -> Parts:

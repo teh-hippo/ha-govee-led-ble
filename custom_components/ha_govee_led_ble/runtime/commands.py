@@ -22,7 +22,6 @@ from ..models.vocab import (
     Evidence,
     Read,
     Register,
-    Reread,
     Start,
     part_mask_bits,
 )
@@ -741,11 +740,8 @@ class Commands:
 
     def power_changed_outside(self) -> None:
         """Schedule the model's external power recovery at the next poll."""
-        m = self.identity.current
-        refresh = m.product.connection.power_refresh
-        self._power_refresh_requested = Reread.POWER_CHANGED_OUTSIDE in m.status.reread_on and (
-            refresh is None or bool(refresh(self.state.field("power").observed is True))
-        )
+        refresh = self.identity.current.product.connection.power_refresh
+        self._power_refresh_requested = refresh is None or bool(refresh(self.state.field("power").observed is True))
 
     def _due(self) -> list[Query]:
         """What the model polls whose clock has come round: power on every poll by default; brightness and mode, then
@@ -791,10 +787,10 @@ class Commands:
             self.power_changed_outside()
         return self._power_refresh_requested
 
-    def _power_changed(self, before: object, after: object) -> bool:
+    @staticmethod
+    def _power_changed(before: object, after: object) -> bool:
         """Whether fresh replies show power changed outside the integration, where the model reads everything again."""
-        changed = before is not None and after is not None and after != before
-        return changed and Reread.POWER_CHANGED_OUTSIDE in self.identity.current.status.reread_on
+        return before is not None and after is not None and after != before
 
     def cancel(self) -> None:
         if self._recovery is not None:

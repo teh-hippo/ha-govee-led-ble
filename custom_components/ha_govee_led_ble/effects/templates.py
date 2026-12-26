@@ -20,7 +20,7 @@ def music_template(model: Resolved, slug: str) -> dict[str, Any]:
     content: dict[str, Any] = {
         "kind": "music",
         "mode": mode.slug,
-        "sensitivity": model.music.sensitivity_max if mode.default_sensitivity is None else mode.default_sensitivity,
+        "sensitivity": model.music.sensitivity_max,
         "colour": None if mode.default_colour is None else list(mode.default_colour),
         "calm": None,
         "parameters": {

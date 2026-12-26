@@ -17,6 +17,8 @@ from ...protocol.writers import (
     bulk_status,
     dreamview,
     dreamview_module,
+    light_count,
+    standard_commands,
     standard_queries,
 )
 from .requests import (
@@ -50,7 +52,7 @@ from .requests import (
 
 def cancel_light_count(m: Resolved) -> bytes:
     """Build the guarded cancel frame that exits cuttable-strip calibration mode."""
-    return guard(m.schema, [m.commands.writers.light_count_cancel()], m.transfers)[0]
+    return guard(m.schema, [light_count.direct_cancel()], m.transfers)[0]
 
 
 def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
@@ -69,7 +71,11 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case SegmentColour(groups):
             return [_segment_colour(m, segments, colour) for segments, colour in groups]
         case SegmentBrightness(segments, percent):
-            return [write.static_brightness(percent, segment_mask_lsb(brightness_segments(m, segments), m.segments))]
+            return [
+                standard_commands.static_brightness(
+                    percent, segment_mask_lsb(brightness_segments(m, segments), m.segments)
+                )
+            ]
         case SegmentColourTemp(segments, kelvin, companion):
             return [_kelvin(m, segments, kelvin, companion)]
         case PartPower(key, on, mask):
@@ -92,7 +98,7 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             capacity = m.light_capacity
             if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
                 raise ValueError(f"light count must be between 1 and {capacity}")
-            return m.commands.writers.light_count(count)
+            return light_count.direct_calibration(count)
         case SetOwn():
             return own_setting(m, intent).write(m, intent.values)
     raise ValueError(f"unknown intent {intent!r}")
