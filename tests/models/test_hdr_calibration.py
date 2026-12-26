@@ -7,7 +7,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime.intents import RunAction, frames
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, frame, lamp_for
@@ -33,15 +32,15 @@ async def test_calibration_reads_the_values_the_lamp_chose(hass, setup_entry, la
     await call(hass, _button(hass), "press", domain="button")
 
     assert lamp.written[mark:] == [START, RESULT]
-    assert device.state.reported(Read.VIDEO_SATURATION.value) == 73
-    assert device.state.reported(Read.COLOUR_CALIBRATION.value) == (10, 20, 30, 40)
+    assert device.state.reported("video_saturation") == 73
+    assert device.state.reported("colour_calibration") == (10, 20, 30, 40)
 
 
 @pytest.mark.parametrize("lamp", [HDR], indirect=True)
 @pytest.mark.parametrize("answer", [None, 1], ids=["unanswered", "refused"])
 async def test_failed_calibration_is_reported(hass, setup_entry, lamp, monkeypatch, answer) -> None:
     device = (await setup_entry("H8604")).runtime_data.device
-    before = device.state.reported(Read.COLOUR_CALIBRATION.value)
+    before = device.state.reported("colour_calibration")
     handle = lamp.handle
 
     def write(client, packet):
@@ -54,7 +53,7 @@ async def test_failed_calibration_is_reported(hass, setup_entry, lamp, monkeypat
     with pytest.raises(HomeAssistantError):
         await call(hass, _button(hass), "press", domain="button")
     assert RESULT not in lamp.written
-    assert device.state.reported(Read.COLOUR_CALIBRATION.value) == before
+    assert device.state.reported("colour_calibration") == before
 
 
 @pytest.mark.parametrize("lamp", [STANDARD], indirect=True)

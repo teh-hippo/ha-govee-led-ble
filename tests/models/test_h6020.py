@@ -6,6 +6,7 @@ import pytest
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.ha_govee_led_ble.models.h6020.status import SWITCHES
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, xor_checksum
@@ -19,11 +20,11 @@ from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, bulk_frames
 MODEL = MODELS["H6020"]
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
 _SPEAKER_AND_ENERGY = {
-    Control.BLUETOOTH_SPEAKER,
-    Control.SPEAKER_PAIRING,
-    Control.PAIRING_SOUND,
-    Control.PAIRING_EFFECT,
-    Control.ENERGY_SAVING,
+    "bluetooth_speaker",
+    "speaker_pairing",
+    "pairing_sound",
+    "pairing_effect",
+    "energy_saving",
 }
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
 
@@ -129,18 +130,18 @@ def test_no_touch_key_without_protocol_three(identity: str | None) -> None:
     assert "touch_key" not in reply.fields
     assert reply.fields["power"] is True
     with pytest.raises(ValueError, match="no touch key"):
-        intents.frames(model, intents.SetRegister(Register.TOUCH_KEY, 1))
+        intents.frames(model, intents.SetRegister("touch_key", 1))
 
 
 @pytest.mark.parametrize(("value", "flags"), [(0, "7f"), (1, "80")])
 def test_touch_key_confirmation(value: int, flags: str) -> None:
     model = MODEL.resolve(protocol="1/3")
-    assert Read.TOUCH_KEY in model.setting_reads
+    assert "touch_key" in model.setting_reads
     assert intents.frames(model, intents.Query(Read.COLOUR_MODE)) == [_frame("aa 05 01")]
-    write = intents.SetRegister(Register.TOUCH_KEY, value)
+    write = intents.SetRegister("touch_key", value)
     assert intents.frames(model, write) == [_frame(f"33 30 0a {value:02x}")]
-    assert intents.evidence(model, write) is Read.TOUCH_KEY
-    assert intents.frames(model, intents.Query(Read.TOUCH_KEY)) == [_frame(_GROUP)]
+    assert intents.evidence(model, write) == "touch_key"
+    assert intents.frames(model, intents.Query("touch_key")) == [_frame(_GROUP)]
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
     speaker = dict.fromkeys(_SPEAKER_OFF, 1)
@@ -249,28 +250,28 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
 @pytest.mark.parametrize(
     ("register", "number", "flags"),
     [
-        (Register.SPEAKER_PAIRING, 2, "00400000"),
-        (Register.PAIRING_SOUND, 3, "00100000"),
-        (Register.PAIRING_EFFECT, 4, "00200000"),
-        (Register.BLUETOOTH_SPEAKER, 6, "00800000"),
-        (Register.ENERGY_SAVING, 7, "00040000"),
-        (Register.INDICATOR_LIGHT, 8, "00020000"),
-        (Register.TOUCH_WAKE, 11, "00000040"),
+        ("speaker_pairing", 2, "00400000"),
+        ("pairing_sound", 3, "00100000"),
+        ("pairing_effect", 4, "00200000"),
+        ("bluetooth_speaker", 6, "00800000"),
+        ("energy_saving", 7, "00040000"),
+        ("indicator_light", 8, "00020000"),
+        ("touch_wake", 11, "00000040"),
     ],
 )
 def test_speaker_and_energy_switches(register: Register, number: int, flags: str) -> None:
     model = MODEL.resolve(firmware="1.00.39", protocol="1/1")
     assert intents.frames(model, intents.SetRegister(register, 0)) == [_frame(f"33 30 {number:02x} 00")]
-    assert intents.evidence(model, intents.SetRegister(register, 0)) is Read.TOUCH_KEY
+    assert intents.evidence(model, intents.SetRegister(register, 0)) == "touch_key"
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 {flags}"))
     assert isinstance(reply, Reply)
-    switches = {name: value for name, value in reply.fields.items() if name in set(Register)}
-    assert switches == {str(item): int(item is register) for item in model.registers if item is not Register.GRADUAL}
+    switches = {name: value for name, value in reply.fields.items() if name in SWITCHES}
+    assert switches == {str(item): int(item == register) for item in model.registers if item != Register.GRADUAL}
 
 
 def test_switching_the_speaker_on_also_starts_pairing() -> None:
     model = MODEL.resolve(protocol="1/1")
-    assert intents.frames(model, intents.SetRegister(Register.BLUETOOTH_SPEAKER, 1)) == [
+    assert intents.frames(model, intents.SetRegister("bluetooth_speaker", 1)) == [
         _frame("33 30 06 01"),
         _frame("33 30 02 01"),
     ]
@@ -281,14 +282,14 @@ def test_switching_the_speaker_on_also_starts_pairing() -> None:
     [
         (None, set()),
         ("1.00.24", set()),
-        ("1.00.25", {Control.INDICATOR_LIGHT}),
-        ("1.00.38", {Control.INDICATOR_LIGHT}),
-        ("1.00.39", {Control.INDICATOR_LIGHT, Control.TOUCH_WAKE}),
+        ("1.00.25", {"indicator_light"}),
+        ("1.00.38", {"indicator_light"}),
+        ("1.00.39", {"indicator_light", "touch_wake"}),
     ],
 )
 def test_later_switches_need_their_firmware(firmware: str | None, offered: set[Control]) -> None:
     controls = MODEL.resolve(firmware=firmware, protocol="1/1").controls
-    assert controls & {Control.INDICATOR_LIGHT, Control.TOUCH_WAKE} == offered
+    assert controls & {"indicator_light", "touch_wake"} == offered
 
 
 def test_speaker_report_updates_both_switches() -> None:

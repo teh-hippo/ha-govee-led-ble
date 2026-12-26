@@ -20,13 +20,13 @@ def _settings_queries(sku: str) -> set[bytes]:
     needed = {
         frame[1]
         for step in model.connect_reads
-        if step.read is not Read.SEGMENTS
+        if step.read != Read.SEGMENTS
         for frame in frames(model, Query(step.read))
     }
     return {
         frame
         for step in model.recovery_settings
-        if step.read is not Read.GRADUAL
+        if step.read != Read.GRADUAL
         for frame in frames(model, Query(step.read))
         if frame[0] == QUERY_PREFIX and frame[1] not in needed
     }

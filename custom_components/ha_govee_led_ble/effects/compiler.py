@@ -117,13 +117,12 @@ def content_route(model: Resolved, content: Mapping[str, Any]) -> EffectRoute | 
     kind = content.get("kind")
     if not isinstance(kind, str):
         return None
-    if kind in EffectKind and kind not in NATIVE_KINDS:
-        return model.effects.get(EffectKind(kind))
-    if kind in NATIVE_KINDS:
-        family_id = content.get("family")
-        family = model.native_families.get(family_id) if isinstance(family_id, int) else None
-        if family is not None and family.body.value == kind and content.get("template") is None:
-            return model.effects.get(family.body)
+    if kind not in NATIVE_KINDS:
+        return model.effects.get(kind)
+    family_id = content.get("family")
+    family = model.native_families.get(family_id) if isinstance(family_id, int) else None
+    if family is not None and family.body == kind and content.get("template") is None:
+        return model.effects.get(kind)
     return None
 
 
@@ -146,7 +145,7 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
         design = route.editor.encode(content)
         if isinstance(design, NativeDesign):
             return intents.NativeEffect(design.body, code, design.family, spatial=True)
-        return intents.AuthoredUpload(EffectKind(kind), code, design)
+        return intents.AuthoredUpload(kind, code, design)
     uploaded = {
         PAINTED_KIND: EffectKind.PAINTED,
         PALETTE_KIND: EffectKind.PALETTE,

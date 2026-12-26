@@ -58,7 +58,7 @@ def test_scene_start_and_mode_readback(fw, pair, key, selector, upload) -> None:
     assert packets[-1] == frame(0x33, 5, 4, payload)
     uploads = [p for p in packets if p[0] == 0xA3]
     assert bool(uploads) is upload
-    assert model.evidence(Capability.SCENE) is Read.COLOUR_MODE
+    assert model.evidence(Capability.SCENE) == Read.COLOUR_MODE
     observed = decode(model, frame(0xAA, 5, 4, payload))
     assert isinstance(observed, Reply) and observed.fields["mode"] == ("scene", selector)
 

@@ -156,7 +156,7 @@ def test_independent_video_limits(firmware: str, wifi: str, zones: bool, third: 
     model = MODELS["H605C"].resolve(firmware=firmware, hardware="3.02.01", protocol="1/1", wifi_firmware=wifi)
     assert model.video is not None
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video.registers) is zones
-    assert any(step.read is Read.RELATIVE_BRIGHTNESS and step.optional for step in model.recovery_settings) is zones
+    assert any(step.read == Read.RELATIVE_BRIGHTNESS and step.optional for step in model.recovery_settings) is zones
     assert (model.video.contract.captures is THREE_MODES) is third
 
 

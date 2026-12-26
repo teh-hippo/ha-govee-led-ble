@@ -111,7 +111,7 @@ def test_a_profile_cannot_ask_for_an_unlit_edge(sku: str) -> None:
         compile_content(model, content)
 
 
-@pytest.mark.parametrize("read", [Read.VIDEO_SENSITIVITY, Read.VIDEO_SATURATION])
+@pytest.mark.parametrize("read", ["video_sensitivity", "video_saturation"])
 @pytest.mark.parametrize("value", [0, 101])
 def test_hdmi_levels_are_limited_where_they_are_asked_for(read: Read, value: int) -> None:
     with pytest.raises(ValueError, match="invalid video"):
@@ -121,7 +121,7 @@ def test_hdmi_levels_are_limited_where_they_are_asked_for(read: Read, value: int
 @pytest.mark.parametrize("box", [(True, 101, True, 3), (True, 50, True, 11), (True, 50, False, 0)])
 def test_hdmi_box_light_is_limited_where_it_is_asked_for(box: tuple[bool, int, bool, int]) -> None:
     with pytest.raises(ValueError, match="invalid video"):
-        intents.frames(_h8604(), intents.VideoRegister(Read.HDMI_BOX_LIGHT, box))
+        intents.frames(_h8604(), intents.VideoRegister("hdmi_box_light", box))
 
 
 def test_reported_video_sound_goes_back_where_the_lamp_does_not_offer_it() -> None:

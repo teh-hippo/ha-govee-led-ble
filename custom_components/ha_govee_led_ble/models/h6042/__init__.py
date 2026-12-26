@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection, Read, ReadName
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
 from .music import MUSIC
@@ -13,7 +13,7 @@ from .own import OWN
 identity = product_identity(protocols=("1/1", "2/1"))
 
 
-def _shown(_on: bool) -> tuple[Read, ...]:
+def _shown(_on: bool) -> tuple[ReadName, ...]:
     return Read.COLOUR_MODE, Read.BRIGHTNESS, Read.SEGMENTS
 
 

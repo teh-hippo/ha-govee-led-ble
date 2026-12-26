@@ -5,7 +5,7 @@ from typing import Any
 
 from ...models.product import Resolved
 from ...models.video import PICTURE_RANGE, BlankScreenControl, FreshVideo, VideoControl
-from ...models.vocab import Capability, Read, VideoSetting, VideoSettings
+from ...models.vocab import Capability, ReadName, VideoSetting, VideoSettings
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from ...protocol.writers import video_settings
@@ -55,9 +55,9 @@ def _video_setting(m: Resolved, intent: VideoSettingIntent) -> bytes:
     raise ValueError(f"unknown video setting {intent!r}")
 
 
-def _control(m: Resolved, read: Read) -> VideoControl:
+def _control(m: Resolved, read: ReadName) -> VideoControl:
     offered = (*m.video.controls, *m.video.contract.apart) if m.video is not None else ()
-    control = next((item for item in offered if item.read is read), None)
+    control = next((item for item in offered if item.read == read), None)
     if control is None:
         raise ValueError(f"{m.sku} with this firmware does not support video {read}")
     return control

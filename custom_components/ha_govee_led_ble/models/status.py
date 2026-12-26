@@ -17,7 +17,7 @@ ColourMode = schema_root("standard_status").ColourMode
 
 
 class Read(StrEnum):
-    """Readable status, named as the reply field it fills."""
+    """Readable status that shared code names, each named as the reply field it fills."""
 
     POWER = "power"
     BRIGHTNESS = "brightness"
@@ -32,33 +32,20 @@ class Read(StrEnum):
     SEGMENTS = "segments"
     BULK_STATUS = "bulk_status"
     LAMP_PRESETS = "lamp_presets"
-    TOUCH_KEY = "touch_key"
     APPEARANCE = "appearance"
     PARTS = "parts"
     SCENE_GROUPS = "scene_groups"
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
-    BRIGHTNESS_MODE = "brightness_mode"
     STRIP_DIRECTION = "strip_direction"
-    CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
-    WHITE_BALANCE_CALIBRATED = "white_balance_calibrated"
     CAMERA_STATUS = "camera_status"
     GRADUAL = "gradual"
     CURRENT_LIMIT = "current_limit"
-    LOW_BLUE_LIGHT = "low_blue_light"
-    LOGO = "logo"
     WHITE_BALANCE = "white_balance"
     BLANK_SCREEN = "blank_screen"
-    HDR_CONTRAST = "hdr_contrast"
     WHOLE_RELATIVE_BRIGHTNESS = "whole_relative_brightness"
     BLACK_BORDER = "black_border"
     RELATIVE_BRIGHTNESS = "relative_brightness"
-    HDMI_INPUT = "hdmi_input"
-    HDMI_BOX_LIGHT = "hdmi_box_light"
-    VIDEO_SENSITIVITY = "video_sensitivity"
-    COLOUR_CALIBRATION = "colour_calibration"
-    VIDEO_SATURATION = "video_saturation"
-    HDR_CALIBRATION = "hdr_calibration"  # what the last HDR calibration chose
     DREAMVIEW = "dreamview"
     DREAMVIEW_SATURATION = "dreamview_saturation"
     DREAMVIEW_SAMPLE = "dreamview_sample"
@@ -68,6 +55,7 @@ class Read(StrEnum):
     DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
 
 
+type ReadName = str  # a `Read`, or a name of the lamp's own
 type BulkReads = tuple[str, ...]  # `Read`s and the lamp's own record names
 
 
@@ -98,12 +86,12 @@ class Pacing:
 class Connection:
     pacing: Pacing = Pacing()
     retained_palette: bool = False
-    power_refresh: Callable[[bool], tuple[Read, ...]] | None = None  # reads after the lamp was switched; None: all
+    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
-    optional_reads: tuple[Read, ...] = ()
+    optional_reads: tuple[ReadName, ...] = ()
     part_poll: Clock | None = None
     bulk_partial: bool = False
-    fresh_only: frozenset[Read] = frozenset()  # settings an earlier reading says nothing about
+    fresh_only: frozenset[ReadName] = frozenset()  # settings an earlier reading says nothing about
     sections_to_read: SectionsToRead | None = None  # None: all that the lamp has
 
 
@@ -117,7 +105,7 @@ class ConnectRead:
     is answered, and the device is ready after the last one; an optional one is asked once, as the reference goes on
     without it."""
 
-    read: Read
+    read: ReadName
     optional: bool = False
     reply_interval: float | None = None  # wait for the opcode, not a usable identity value; repeat while connected
 
@@ -140,7 +128,7 @@ class Clock(StrEnum):
 class PolledRead:
     """A value kept up to date on a held connection by asking for it again."""
 
-    read: Read
+    read: ReadName
     clock: Clock
 
 
@@ -174,7 +162,7 @@ class PartStatus:
     replies: Mapping[str, _PartFields] = field(default_factory=dict)  # by the domain that carries the switches
     combined: Mapping[str, _PartFields] = field(default_factory=dict)  # the same within the combined reply
     connect: tuple[ConnectRead, ...] = ()  # after the section pages
-    bulk: frozenset[Read] = frozenset()
+    bulk: frozenset[ReadName] = frozenset()
     individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
     refuses: Callable[[Sequence[bool], bool], str | None] | None = None  # why not, given the switches and the request
     remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
@@ -202,7 +190,7 @@ class StandardStatus:
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
     # What the lamp's combined reply can carry beyond power, brightness and mode. Empty: no combined reply.
-    bulk: frozenset[Read] = frozenset()
+    bulk: frozenset[ReadName] = frozenset()
     bulk_connect: BulkReads = ()
     bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
     retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
@@ -215,7 +203,7 @@ class StandardStatus:
     queries: Queries = Queries()
 
     @property
-    def reads(self) -> frozenset[Read]:
+    def reads(self) -> frozenset[ReadName]:
         return frozenset(step.read for step in self.connect) | frozenset(step.read for step in self.polled)
 
     @property

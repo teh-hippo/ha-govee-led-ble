@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections import defaultdict
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from enum import IntEnum
@@ -1346,7 +1347,7 @@ def test_h6125_missing_protocol_is_not_early(
 ) -> None:
     model = registry.MODELS["H6125"].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
     assert frames(model, SetRegister(Register.GRADUAL, 1))[0][:3] == bytes([0x33, gradual, 1])
-    assert any(step.read is Read.GRADUAL for step in model.recovery_settings) is (protocol is not None)
+    assert any(step.read == Read.GRADUAL for step in model.recovery_settings) is (protocol is not None)
     assert frames(model, Query(Read.SEGMENTS, 1))[0][1] == sections
 
 
@@ -1375,7 +1376,7 @@ def test_h6117_gradual_follows_colour_screen(firmware: str, hardware: str) -> No
         enabled = firmware == "1.03.18" or hardware == "1.00.02"
         assert (Control.GRADUAL in model.controls) is enabled
         assert (Read.GRADUAL in model.setting_reads) is enabled
-        assert any(step.read is Read.GRADUAL for step in model.recovery_settings) is (hardware == "1.00.02")
+        assert any(step.read == Read.GRADUAL for step in model.recovery_settings) is (hardware == "1.00.02")
         if enabled:
             assert frames(model, Query(Read.GRADUAL))[0][:2] == bytes.fromhex("aa a3")
             assert frames(model, SetRegister(Register.GRADUAL, 1))[0][:3] == bytes.fromhex("33 a3 01")
@@ -1510,7 +1511,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
     representative = resolved_all[0]
     readable = frozenset().union(*(resolved.reads for resolved in resolved_all))
     own = {
-        frame for m in resolved_all for read in m.reads for frame in frames(m, Query(read, group=read is Read.SEGMENTS))
+        frame for m in resolved_all for read in m.reads for frame in frames(m, Query(read, group=read == Read.SEGMENTS))
     }
     for read in set(Read) - readable:
         for request in _requests()[read] - own:  # one request can serve two reads
@@ -1587,7 +1588,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
 
 def test_only_hdmi_box_models_take_enclosure_writes() -> None:
     for model in MODELS:
-        if not any(Read.HDMI_BOX_LIGHT in resolved.reads for resolved in model.variants):
+        if not any("hdmi_box_light" in resolved.reads for resolved in model.variants):
             with pytest.raises(RefusedFrameError):
                 guard(model.schema, [BOX.encode((True, 50, False, 1))])
 
@@ -1620,8 +1621,8 @@ def _used_query_domains(resolved_all: tuple[Resolved, ...]) -> set[str]:
     domains: set[str] = set()
     for m in resolved_all:
         for read in m.reads:
-            frame = frames(m, Query(read, group=1 if read is Read.SEGMENTS else 0))[0]
-            if frame[0] == QUERY_PREFIX and not (read is Read.LAMP_PRESETS and frame[1] not in by_code):
+            frame = frames(m, Query(read, group=1 if read == Read.SEGMENTS else 0))[0]
+            if frame[0] == QUERY_PREFIX and not (read == Read.LAMP_PRESETS and frame[1] not in by_code):
                 domains.add(by_code[frame[1]])  # a lamp may number its preset list its own way
     return domains
 
@@ -1662,7 +1663,7 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
                 ops.add(frames(m, SetRegister(register, min(m.register_values(register))))[0][1])
         if Control.LIGHT_COUNT in m.controls:
             ops.add(frames(m, SetLightCount(1))[0][1])
-        if Control.LOGO in m.controls:
+        if "logo" in m.controls:
             ops.add(frames(m, SetOwn("logo", {"colour": None, "brightness": None}))[0][1])
         ops.update(frame[1] for action in m.actions for frame in action.frames() if frame[0] == COMMAND_PREFIX)
         if m.scene_groups_enabled:
@@ -1715,14 +1716,14 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
 
 
 @cache
-def _requests() -> Mapping[Read, frozenset[bytes]]:
+def _requests() -> Mapping[str, frozenset[bytes]]:
     """Every way a lamp asks for each read."""
-    found: dict[Read, set[bytes]] = {read: set() for read in Read}
+    found: defaultdict[str, set[bytes]] = defaultdict(set)
     found[Read.BULK_STATUS].add(bulk_status.query())
     for model in MODELS:
         for resolved in model.variants:
             for read in resolved.reads:
-                found[read] |= {*frames(resolved, Query(read, group=int(read is Read.SEGMENTS)))}
+                found[read] |= {*frames(resolved, Query(read, group=int(read == Read.SEGMENTS)))}
     return {read: frozenset(sent) for read, sent in found.items()}
 
 
@@ -1784,13 +1785,13 @@ def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values
 
 def test_h705f_brightness_mode_round_trips_as_its_own_register() -> None:
     model = registry.MODELS["H705F"].resolve(protocol="1/1")
-    assert Read.BRIGHTNESS_MODE in model.setting_reads
-    query = frames(model, Query(Read.BRIGHTNESS_MODE))
+    assert "brightness_mode" in model.setting_reads
+    query = frames(model, Query("brightness_mode"))
     assert query == [frame(0xAA, 0x45)]
     assert status.reply_keys(model, query) == [("brightness_mode", 0)]
 
     for value in (1, 2):
-        select = SetRegister(Register.BRIGHTNESS_MODE, value)
+        select = SetRegister("brightness_mode", value)
         assert frames(model, select) == [frame(0x33, 0x45, value)]
         assert evidence(model, select) == ACK
         assert status.decode(model, frame(0xAA, 0x45, value)) == status.Reply(
@@ -1801,9 +1802,9 @@ def test_h705f_brightness_mode_round_trips_as_its_own_register() -> None:
     assert status.decode(model, frame(0x33, 0x45, 1)) == status.Ack((ACK, 0x33, 0x45), False)
     assert status.decode(PARTS.resolve(), frame(0xAA, 0x45, 1)) == status.Reply(("brightness_mode", 0))
     with pytest.raises(ValueError, match="has no brightness mode"):
-        frames(PARTS.resolve(), SetRegister(Register.BRIGHTNESS_MODE, 1))
+        frames(PARTS.resolve(), SetRegister("brightness_mode", 1))
     with pytest.raises(ValueError, match="does not accept 0"):
-        frames(model, SetRegister(Register.BRIGHTNESS_MODE, 0))
+        frames(model, SetRegister("brightness_mode", 0))
 
     unknown = status.decode(model, frame(0xAA, 0x45, 0xFF))
     assert unknown == status.Reply(("brightness_mode", 0), {"brightness_mode": 0xFF})

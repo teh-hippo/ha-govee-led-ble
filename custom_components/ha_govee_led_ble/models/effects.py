@@ -22,23 +22,23 @@ class NativePreset:
 
 
 class EffectKind(StrEnum):
-    """An effect the lamp takes as an upload."""
+    """An uploaded effect that shared code names."""
 
     NATIVE_DIY = "native_diy"
     NATIVE_PAINT = "native_paint"
     ACCUMULATION = "accumulation"
     DUAL_SECTION = "dual_section"
-    SOURCE_FADE = "source_fade"
     SPATIAL = "spatial"
     PROJECTION = "projection"
     DRAWING = "drawing"
     GROUPED = "grouped"
-    SECTION_FADE = "section_fade"
-    RIPPLE_COMPOSE = "ripple_compose"
     PAINTED = "painted"  # a colour for each segment
     PALETTE = "palette"  # one palette DIY effect
     PALETTE_COMBINED = "palette_combined"  # several palette DIY effects at once
     LAYERED = "layered"  # authored layers
+
+
+type EffectName = str  # an `EffectKind`, or a name of the lamp's own
 
 
 class Start(StrEnum):
@@ -75,7 +75,7 @@ class EffectRoute:
 class NativeFamily:
     """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
 
-    body: EffectKind  # the body's format
+    body: EffectName  # the body's format
     transfer: Transfer
     subtype: int  # the upload subtype the body travels under
     read: Callable[[Any, Mapping[str, Any]], OwnBody] | None = None  # saved content to its body
@@ -93,10 +93,6 @@ class NativeFamily:
 
     def to_catalogue(self, body: bytes) -> bytes:
         return _CATALOGUE_MARKER + body if self.marked else body
-
-
-def native_body_kind(body: OwnBody) -> EffectKind:
-    return EffectKind(body.kind)
 
 
 DIY_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.DIY)

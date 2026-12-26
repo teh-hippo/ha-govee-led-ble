@@ -16,6 +16,7 @@ from ..models.vocab import (
     COUNT_READS,
     LayeredReply,
     Read,
+    ReadName,
 )
 from ..protocol.transport import (
     BULK_PREFIX,
@@ -175,8 +176,8 @@ class Exchange:
         finally:
             self._retire(key, waiter)
 
-    async def wait_for_identity_reply(self, read: Read, frame: bytes, interval: float) -> None:
-        key = (read.value, 0)
+    async def wait_for_identity_reply(self, read: ReadName, frame: bytes, interval: float) -> None:
+        key = (read, 0)
         async with self.waiting(key, interval) as waiter:
             while not waiter.done() and self.link.connected:
                 await self.link.write(frame)
@@ -187,7 +188,7 @@ class Exchange:
                 raise UnansweredError(f"disconnected waiting for {read}")
             self._misses = 0
 
-    async def missed_read(self, read: Read) -> None:
+    async def missed_read(self, read: ReadName) -> None:
         if self._miss_generation != self.link.generation:
             self._miss_generation = self.link.generation
             self._misses = 0

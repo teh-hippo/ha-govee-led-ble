@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from .status import Read
+from .status import ReadName
 
 if TYPE_CHECKING:
     from .product import Resolved
@@ -27,7 +27,7 @@ class OwnSetting:
 
     write: Callable[[Resolved, Mapping[str, Any]], list[bytes]]
     shows: Callable[[Resolved, Mapping[str, Any]], Mapping[Any, object]]  # what replies then report
-    confirm: Read | None = None  # None: the lamp accepting it
+    confirm: ReadName | None = None  # None: the lamp accepting it
     recall: Recall | None = None
     spec: ControlSpec | None = None  # its control, where the setting shares a control's name
 
@@ -43,6 +43,6 @@ class OwnProtocol:
     settings: Mapping[str, OwnSetting] = field(default_factory=dict)
     sensors: Mapping[str, SensorSpec] = field(default_factory=dict)
     commands: Mapping[str, Callable[[Resolved, Any], list[bytes]]] = field(default_factory=dict)
-    queries: Mapping[Read, Callable[[], bytes]] = field(default_factory=dict)
+    queries: Mapping[ReadName, Callable[[], bytes]] = field(default_factory=dict)
     replies: Mapping[str, Callable[[Resolved, Any], Mapping[Any, object]]] = field(default_factory=dict)
     gathered: Callable[[Resolved, Sequence[Any]], Mapping[Any, object]] | None = None

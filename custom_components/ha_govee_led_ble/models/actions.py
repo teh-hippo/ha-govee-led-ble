@@ -4,14 +4,14 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .status import Read
+from .status import Read, ReadName
 
 
 @dataclass(frozen=True, slots=True)
 class Action:
     name: str
     write: Callable[[], bytes | list[bytes]]
-    then: tuple[Read, ...] = ()  # read back once it is done, where the lamp reports it
+    then: tuple[ReadName, ...] = ()  # read back once it is done, where the lamp reports it
     shows: Mapping[str | tuple[str, int], object] = field(default_factory=dict)  # what those reads must report
     finished: Callable[[Any], bool] | None = None  # whether a report ends one that takes a while
     rearranges: bool = False  # the appearance known before no longer holds

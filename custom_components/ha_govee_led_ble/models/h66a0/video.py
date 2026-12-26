@@ -10,7 +10,6 @@ from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import standard_queries, video_settings
 from ..actions import Action
 from ..own_protocol import OwnProtocol
-from ..status import Read
 from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
 from ..vocab import BlankScreenTimerChoices, SensorSpec
 
@@ -82,7 +81,7 @@ def _write_contrast(position: int) -> bytes:
 
 
 CONTRAST = VideoControl(
-    Read.HDR_CONTRAST,
+    "hdr_contrast",
     "HDR contrast",
     (
         VideoNumber(
@@ -96,17 +95,17 @@ CONTRAST = VideoControl(
 
 def _display_setting(model: Resolved, reply: Any) -> Mapping[Any, object]:
     setting = getattr(reply.setting, "name", None)
-    if setting == Read.WHITE_BALANCE_CALIBRATED and setting in model.reads:
+    if setting == "white_balance_calibrated" and setting in model.reads:
         return {setting: reply.payload.calibrated == 1}
-    if setting != Read.HDR_CONTRAST:
+    if setting != "hdr_contrast":
         return {}
     contrast = reply.payload
     shown = contrast.enabled and contrast.position in _CONTRAST_POSITIONS
-    return {Read.HDR_CONTRAST.value: contrast.position if shown else None}
+    return {"hdr_contrast": contrast.position if shown else None}
 
 
 OWN = OwnProtocol(
-    queries={Read.HDR_CONTRAST: partial(standard_queries.query, "display_setting", setting="hdr_contrast")},
+    queries={"hdr_contrast": partial(standard_queries.query, "display_setting", setting="hdr_contrast")},
     replies={"display_setting": _display_setting},
 )
 
@@ -119,13 +118,13 @@ OWN_WITH_CALIBRATION = replace(
     OWN,
     queries={
         **OWN.queries,
-        Read.WHITE_BALANCE_CALIBRATED: partial(
+        "white_balance_calibrated": partial(
             standard_queries.query, "display_setting", setting="white_balance_calibrated"
         ),
     },
     sensors={
         "white_balance_calibrated": SensorSpec(
-            Read.WHITE_BALANCE_CALIBRATED, ("calibrated", "not_calibrated"), state=_calibration
+            "white_balance_calibrated", ("calibrated", "not_calibrated"), state=_calibration
         )
     },
 )

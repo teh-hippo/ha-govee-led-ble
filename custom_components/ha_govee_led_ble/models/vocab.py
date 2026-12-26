@@ -53,12 +53,12 @@ from .authoring import (
 from .capabilities import Capability
 from .effects import (
     EffectKind,
+    EffectName,
     EffectRoute,
     NativeEffects,
     NativeFamily,
     NativePreset,
     Start,
-    native_body_kind,
 )
 from .geometry import Geometry, SectionLayout
 from .identity import ProtocolConflictError
@@ -154,6 +154,7 @@ from .status import (
     Pacing,
     PolledRead,
     Read,
+    ReadName,
 )
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
@@ -179,98 +180,62 @@ VIDEO_MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATUR
 
 
 class Register(StrEnum):
-    """A setting the lamp keeps until told otherwise: one value, written and read back by the same code."""
+    """A one-value setting that shared code names."""
 
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
-    BRIGHTNESS_MODE = "brightness_mode"
     GRADUAL = "gradual"  # colours blend between sections
-    TOUCH_KEY = "touch_key"
-    BLUETOOTH_SPEAKER = "bluetooth_speaker"
-    SPEAKER_PAIRING = "speaker_pairing"
-    PAIRING_SOUND = "pairing_sound"
-    PAIRING_EFFECT = "pairing_effect"
-    ENERGY_SAVING = "energy_saving"
-    INDICATOR_LIGHT = "indicator_light"
-    TOUCH_WAKE = "touch_wake"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
-    CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
     CONFIGURED_STRINGS = "configured_strings"
-    PROJECTOR_PAIRING = "projector_pairing"
-    PAIRING_PROMPT = "pairing_prompt"
-    QUIET_START = "quiet_start"
-    LOCAL_SOUND_ENABLED = "local_sound_enabled"
-    DREAMVIEW_LASER = "dreamview_laser"
-    LOCAL_SOUND = "local_sound"
-    LOCAL_SOUND_PLAYBACK = "local_sound_playback"
-    LOCAL_VOLUME = "local_volume"
 
 
 class Control(StrEnum):
-    """An approved configuration or diagnostic control; values are entity translation keys and unique-ID suffixes."""
+    """A configuration or diagnostic control that shared code names."""
 
     POWER_ON_BEHAVIOUR = "power_on_behaviour"
-    BRIGHTNESS_MODE = "brightness_mode"
     GRADUAL = "gradual"
-    TOUCH_KEY = "touch_key"
-    BLUETOOTH_SPEAKER = "bluetooth_speaker"
-    SPEAKER_PAIRING = "speaker_pairing"
-    PAIRING_SOUND = "pairing_sound"
-    PAIRING_EFFECT = "pairing_effect"
-    ENERGY_SAVING = "energy_saving"
-    INDICATOR_LIGHT = "indicator_light"
-    TOUCH_WAKE = "touch_wake"
     CURRENT_LIMIT = "current_limit"
     STRIP_DIRECTION = "strip_direction"
-    CURTAIN_DIRECTION = "curtain_direction"
     CAMERA_POSITION = "camera_position"
-    WHITE_BALANCE_CALIBRATED = "white_balance_calibrated"
-    GRADIENT = "gradient"
     CAMERA_STATUS = "camera_status"
     LIGHT_COUNT = "light_count"
     CONFIGURED_STRINGS = "configured_strings"
-    LOW_BLUE_LIGHT = "low_blue_light"
-    LOGO = "logo"
-    PROJECTOR_PAIRING = "projector_pairing"
-    PAIRING_PROMPT = "pairing_prompt"
-    QUIET_START = "quiet_start"
-    LOCAL_SOUND_ENABLED = "local_sound_enabled"
-    DREAMVIEW_LASER = "dreamview_laser"
-    LOCAL_SOUND = "local_sound"
-    LOCAL_SOUND_PLAYBACK = "local_sound_playback"
-    LOCAL_VOLUME = "local_volume"
+
+
+type RegisterName = str  # a setting the lamp keeps, written and read back by the same code
+type ControlName = str  # an entity's translation key and unique-ID suffix
 
 
 @dataclass(frozen=True)
 class SwitchSpec:
-    register: Register
+    register: RegisterName
     visible_default: bool = True
-    reported_in: Read | None = None  # None: the reply of the same name
+    reported_in: ReadName | None = None  # None: the reply of the same name
     registered_as: str | None = None  # the entity's lasting ID, where it is not the control's name
 
     @property
-    def read(self) -> Read:
-        return self.reported_in or Read(self.register.value)
+    def read(self) -> ReadName:
+        return self.reported_in or self.register
 
 
 @dataclass(frozen=True)
 class SelectSpec:
-    register: Register
+    register: RegisterName
     options: tuple[tuple[str, int], ...]
     _: KW_ONLY
     visible_default: bool = True
     enabled_default: bool = True
-    reported_in: Read | None = None  # None: the reply of the same name
+    reported_in: ReadName | None = None  # None: the reply of the same name
 
     @property
-    def read(self) -> Read:
-        return self.reported_in or Read(self.register.value)
+    def read(self) -> ReadName:
+        return self.reported_in or self.register
 
 
 @dataclass(frozen=True)
 class SensorSpec:
-    read: Read
+    read: ReadName
     options: tuple[str, ...]
     state: Callable[[object], str | None] | None = None  # the option a value stands for, where it is not one itself
     attributes: Callable[[object], Mapping[str, object] | None] | None = None
@@ -278,11 +243,11 @@ class SensorSpec:
 
 @dataclass(frozen=True)
 class NumberSpec:
-    read: Read
+    read: ReadName
     _: KW_ONLY
     visible_default: bool = True
     enabled_default: bool = False
-    register: Register | None = None
+    register: RegisterName | None = None
     bounds: tuple[int, int] | None = None
 
 
@@ -290,7 +255,7 @@ class NumberSpec:
 class LevelSwitchSpec:
     """A switch and its level, in one setting that takes `enabled` and `level`."""
 
-    read: Read
+    read: ReadName
     enabled_field: str
     level_field: str
     bounds: tuple[int, int]
@@ -306,7 +271,7 @@ INSTALLATION_DIAGRAMS = SelectSpec(
     enabled_default=False,
 )
 
-CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
+CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
     {
         Control.POWER_ON_BEHAVIOUR: SelectSpec(
             Register.POWER_ON_BEHAVIOUR,
@@ -361,10 +326,10 @@ VIDEO_SETTING_READS = {
 
 ACK: Literal["ack"] = "ack"
 # What confirms a capability: an acknowledged write (write-only capabilities), or a fresh reply to a read.
-type Evidence = Literal["ack"] | Read
+type Evidence = Literal["ack"] | ReadName
 
 # How a standard lamp confirms each capability; a model names only where it differs.
-STANDARD_CONFIRM: Mapping[Capability | EffectKind, Evidence] = MappingProxyType(
+STANDARD_CONFIRM: Mapping[Capability, Evidence] = MappingProxyType(
     {
         Capability.POWER: Read.POWER,
         Capability.BRIGHTNESS: Read.BRIGHTNESS,
@@ -377,7 +342,6 @@ STANDARD_CONFIRM: Mapping[Capability | EffectKind, Evidence] = MappingProxyType(
         Capability.SCENE: Read.COLOUR_MODE,
         Capability.MUSIC: Read.COLOUR_MODE,
         Capability.VIDEO: Read.COLOUR_MODE,
-        **dict.fromkeys(EffectKind, Read.COLOUR_MODE),
     }
 )
 
@@ -535,11 +499,13 @@ __all__ = [
     "Clock",
     "ConnectRead",
     "Control",
+    "ControlName",
     "ControlSpec",
     "CountedPaletteMusic",
     "DreamView",
     "EarlyMusicCode",
     "EffectKind",
+    "EffectName",
     "EffectRoute",
     "Evidence",
     "FloorMusicCode",
@@ -572,7 +538,9 @@ __all__ = [
     "QuantitySelection",
     "RandomSelection",
     "Read",
+    "ReadName",
     "Register",
+    "RegisterName",
     "Scenes",
     "SectionLayout",
     "SelectSpec",
@@ -599,7 +567,6 @@ __all__ = [
     "flagged",
     "fountain",
     "hopping",
-    "native_body_kind",
     "normal_layers",
     "on_pages",
     "on_pages_unless_early",

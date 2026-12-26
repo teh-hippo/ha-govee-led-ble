@@ -8,12 +8,15 @@ from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, own_templates
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
-from ..models.video import PICTURE_RANGE, VideoControl
+from ..models.video import PICTURE_RANGE, Video, VideoControl
 from ..models.vocab import (
     DEFAULT_BLANK_LAYER,
     Capability,
     EffectKind,
+    EffectName,
     OwnPaletteFamily,
+    PaletteFamily,
+    PaletteSpec,
     VideoSetting,
 )
 from ..protocol.converters import PERCENT_MAX
@@ -38,7 +41,7 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         if route.editor is not None:
             authored.update(route.editor.studio())
     for preset in model.native_presets:
-        if (offered := preset.body.studio()) is not None and EffectKind(preset.body.kind) in model.effects:
+        if (offered := preset.body.studio()) is not None and preset.body.kind in model.effects:
             authored.setdefault(f"{preset.body.kind}s", []).append(
                 {
                     "id": native_template_id(model, preset),
@@ -47,7 +50,11 @@ def catalogue(model: Resolved) -> dict[str, Any]:
                     "content": native_content(preset.body, preset.family),
                 }
             )
-    custom_kinds = [kind.value for kind in EffectKind if kind in model.effects and _editable(model, kind, authored)]
+    custom_kinds = [
+        str(kind)
+        for kind in dict.fromkeys((*EffectKind, *model.effects))
+        if kind in model.effects and _editable(model, kind, authored)
+    ]
     if Capability.SEGMENT_RGB in model.capabilities and model.segments > 0:
         custom_kinds.append(STATIC_RGB_KIND)
     if groups is not None:
@@ -65,7 +72,7 @@ def catalogue(model: Resolved) -> dict[str, Any]:
     }
 
 
-def _editable(model: Resolved, kind: EffectKind, authored: dict[str, Any]) -> bool:
+def _editable(model: Resolved, kind: EffectName, authored: dict[str, Any]) -> bool:
     """Whether Studio can edit the kind from blank, rather than only from one of the lamp's templates."""
     editor = model.effects[kind].editor
     return bool(editor.studio()) if editor else kind not in NATIVE_KINDS or f"{kind}s" in authored
@@ -135,13 +142,18 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
     if not kinds.intersection(model.effects) or model.palette is None:
         return None
     return {
-        "effects": _effects(model),
+        "effects": _effects(model.palette, model.palette.families),
         "default_palette": [list(colour) for colour in model.palette.default_colours],
         "palette_min": min(family.palette_min for family in model.palette.families),
         "palette_max": max((family.palette_max for family in model.palette.families), default=MUSIC_PALETTE_MAX),
         "multi_max": model.palette.combined_max,
         **(
-            {"sections": {"names": list(model.palette.combined_names), "effects": _effects(model, sections=True)}}
+            {
+                "sections": {
+                    "names": list(model.palette.combined_names),
+                    "effects": _effects(model.palette, model.palette.combined_families),
+                }
+            }
             if model.palette.combined_names
             else {}
         ),
@@ -150,9 +162,7 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
     }
 
 
-def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]:
-    if model.palette is None:
-        return []
+def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[dict[str, Any]]:
     return [
         {
             "id": family.key,
@@ -160,12 +170,12 @@ def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]
             "family": family.code,
             "category": "single_layer",
             "rate": "sensitivity" if family.key == "music" else "speed",
-            "rate_min": family.fixed_speed or model.palette.minimum_speed(family),
+            "rate_min": family.fixed_speed or palette.minimum_speed(family),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or PERCENT_MAX,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **({"secondary_default": list(family.secondary_default)} if family.secondary_default else {}),
-            "multi_rate_min": model.palette.combined_speed_min,
+            "multi_rate_min": palette.combined_speed_min,
             "supports_multi": family.supports_multi,
             "palette_max": family.palette_max,
             "palette_min": family.palette_min,
@@ -179,7 +189,7 @@ def _effects(model: Resolved, *, sections: bool = False) -> list[dict[str, Any]]
                 for style in family.substyles
             ],
         }
-        for family in (model.palette.combined_families if sections else model.palette.families)
+        for family in families
     ]
 
 
@@ -204,44 +214,39 @@ def _music(model: Resolved) -> dict[str, Any] | None:
         return None
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.music.modes],
-        "settings": _music_settings(model),
+        "settings": {mode.slug: _music_settings(mode) for mode in model.music.modes},
         "sensitivity_min": model.music.sensitivity_max if model.music.keeps_sensitivity else 0,
         "sensitivity_max": model.music.sensitivity_max,
     }
 
 
-def _music_settings(model: Resolved) -> dict[str, Any]:
-    if model.music is None:
-        return {}
+def _music_settings(mode: MusicMode) -> dict[str, Any]:
     return {
-        mode.slug: {
-            "available": True,
-            "colour": "specified" in mode.colour_modes,
-            **({"colour_default": list(mode.default_colour)} if mode.default_colour else {}),
-            **({"colour_fixed": True} if mode.colour_modes == ("specified",) else {}),
-            **(
-                {"colour_targets": [{"id": key, "label": key.replace("_", " ").title()} for key in mode.colour_targets]}
-                if mode.colour_targets
-                else {}
-            ),
-            "palette_size": len(mode.preset.palette) if mode.preset else 0,
-            **(
-                {
-                    "part_palettes": {
-                        part: {choice.slug: _music_palette(choice) for choice in choices if choice.code != NO_MUSIC}
-                        for part, choices in mode.parts.items()
-                    }
+        "available": True,
+        "colour": "specified" in mode.colour_modes,
+        **({"colour_default": list(mode.default_colour)} if mode.default_colour else {}),
+        **({"colour_fixed": True} if mode.colour_modes == ("specified",) else {}),
+        **(
+            {"colour_targets": [{"id": key, "label": key.replace("_", " ").title()} for key in mode.colour_targets]}
+            if mode.colour_targets
+            else {}
+        ),
+        "palette_size": len(mode.preset.palette) if mode.preset else 0,
+        **(
+            {
+                "part_palettes": {
+                    part: {choice.slug: _music_palette(choice) for choice in choices if choice.code != NO_MUSIC}
+                    for part, choices in mode.parts.items()
                 }
-                if mode.parts
-                else {}
-            ),
-            **({"palette": _music_palette(mode)} if mode.preset else {}),
-            "style": mode.supports_calm,
-            "calm_default": mode.default_calm,
-            "parameters": {key: _music_parameter(spec) for key, spec in mode.parameters.items()},
-            "evidence": "model music preset",
-        }
-        for mode in model.music.modes
+            }
+            if mode.parts
+            else {}
+        ),
+        **({"palette": _music_palette(mode)} if mode.preset else {}),
+        "style": mode.supports_calm,
+        "calm_default": mode.default_calm,
+        "parameters": {key: _music_parameter(spec) for key, spec in mode.parameters.items()},
+        "evidence": "model music preset",
     }
 
 
@@ -270,7 +275,7 @@ def _video(model: Resolved) -> dict[str, Any] | None:
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.video.modes],
         "settings": [
-            *(_video_setting(model, setting) for setting in video_settings(model)),
+            *(_video_setting(model.video, setting) for setting in video_settings(model)),
             *(_own_video_setting(control) for control in model.video.controls),
         ],
     }
@@ -278,7 +283,7 @@ def _video(model: Resolved) -> dict[str, Any] | None:
 
 def _own_video_setting(control: VideoControl) -> dict[str, Any]:
     return {
-        "id": control.read.value,
+        "id": control.read,
         "label": control.label,
         "kind": "scalar",
         "fields": [
@@ -290,10 +295,7 @@ def _own_video_setting(control: VideoControl) -> dict[str, Any]:
     }
 
 
-def _video_setting(model: Resolved, setting: VideoSetting) -> dict[str, Any]:
-    video = model.video
-    if video is None:
-        raise ValueError("video settings need a video specification")
+def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
     defaults = video.contract.authoring
 
     def scalar(

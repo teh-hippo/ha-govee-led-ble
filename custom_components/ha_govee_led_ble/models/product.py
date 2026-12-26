@@ -34,6 +34,7 @@ from .effects import (
     FIXED_WORKSHOP_ROUTE,
     WORKSHOP_ROUTE,
     EffectKind,
+    EffectName,
     EffectRoute,
     Start,
 )
@@ -51,7 +52,7 @@ from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .section_colour import SectionColour
 from .static_colour import StaticColour
-from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, StandardStatus
+from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, ReadName, StandardStatus
 from .versions import ReportedVersion, Version, parse
 from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
@@ -65,6 +66,7 @@ from .vocab import (
     VIDEO_MODE_SETTINGS,
     VIDEO_SETTING_READS,
     Control,
+    ControlName,
     ControlSpec,
     DreamView,
     Evidence,
@@ -76,6 +78,7 @@ from .vocab import (
     PaintSpec,
     PaletteSpec,
     Register,
+    RegisterName,
     SelectSpec,
     StandardCommands,
     SwitchSpec,
@@ -93,9 +96,6 @@ class Operation:
 
     def __call__(self, *args: object, **options: object) -> Self:
         return replace(self, arguments=args, options=MappingProxyType(options))
-
-    def using(self, writer: Callable[..., Any]) -> Self:
-        return replace(self, writer=writer)
 
     def together(self, *groups: object) -> Self:
         return replace(self, options=MappingProxyType({**self.options, "groups": groups}))
@@ -119,7 +119,7 @@ class Setting(Operation):
     shows: Callable[[int], Mapping[Any, object]] | None = None  # what replies then report; None: only its own value
     # What a write needs the lamp to report first, and the command built from that.  It refuses by raising
     # `ValueError`, and answers None where the reply is not enough.
-    asks: Read | None = None
+    asks: ReadName | None = None
     prepare: Callable[[int, Mapping[Any, object]], Prepared | None] | None = None
     trusts_ack: bool = False  # confirmed by the lamp accepting it, though it can be read
     ack_each: bool = False  # each frame waits for the one before it to be acknowledged
@@ -284,7 +284,7 @@ class Design:
     apply: Upload
 
     @property
-    def kinds(self) -> tuple[EffectKind, ...]:
+    def kinds(self) -> tuple[EffectName, ...]:
         match self.editor.name:
             case "paint":
                 return (EffectKind.PAINTED,)
@@ -295,7 +295,7 @@ class Design:
             case "layers":
                 return (EffectKind.LAYERED,)
             case name:
-                return (EffectKind(name),)
+                return (name,)
 
     @property
     def route(self) -> EffectRoute:
@@ -537,10 +537,7 @@ class Menus:
 
     palettes = Menu("palettes")
     projection = Menu("projection")
-    ripple_compose = Menu("ripple_compose")
     scenes: SceneMenu
-    section_fade = Menu("section_fade")
-    source_fade = Menu("source_fade")
     spatial = Menu("spatial")
 
 
@@ -639,7 +636,7 @@ class Unit:
     wifi_firmware: ReportedVersion
     wifi_hardware: ReportedVersion
     menu: Menus
-    _dependencies: set[Read] | None = field(default=None, compare=False, repr=False)
+    _dependencies: set[ReadName] | None = field(default=None, compare=False, repr=False)
 
     @property
     def protocol(self) -> str | None:
@@ -672,18 +669,18 @@ class Product:
     layer_templates: LayerTemplates | None = None
 
     @cached_property
-    def controls(self) -> frozenset[Control]:
+    def controls(self) -> frozenset[ControlName]:
         return frozenset(control for variant in self.variants for control in variant.controls)
 
-    def control_specs[T: ControlSpec](self, kind: type[T]) -> Iterator[tuple[Control, T]]:
-        for control in Control:
+    def control_specs[T: ControlSpec](self, kind: type[T]) -> Iterator[tuple[ControlName, T]]:
+        for control in dict.fromkeys((*Control, *(name for each in self.variants for name in each.listed_controls))):
             for variant in self.variants:
                 if control in variant.controls and isinstance(spec := variant.control_spec(control), kind):
                     yield control, spec
                     break
 
     @cached_property
-    def required_reads(self) -> frozenset[Read]:
+    def required_reads(self) -> frozenset[ReadName]:
         reads = {step.read for step in self.identity.reads if not step.optional and step.reply_interval is None}
         reads.update(self._inventory[1])
         if self.identity.require_listed_protocol_id:
@@ -713,10 +710,10 @@ class Product:
         return self._inventory[0]
 
     @cached_property
-    def _inventory(self) -> tuple[tuple[Resolved, ...], frozenset[Read]]:
+    def _inventory(self) -> tuple[tuple[Resolved, ...], frozenset[ReadName]]:
         """Collect possible menus before setup, including predicates hidden behind earlier conditions."""
         found: list[Resolved] = []
-        dependencies: set[Read] = set()
+        dependencies: set[ReadName] = set()
         protocols: list[str | None] = [str(pair) for pair in sorted(self.identity.protocol_ids)]
         if self.identity.accepts_original:
             protocols.append(None)
@@ -979,8 +976,8 @@ class Resolved:
         return tuple(item for item in self.declarations if isinstance(item, Design))
 
     @cached_property
-    def effects(self) -> Mapping[EffectKind, EffectRoute]:
-        routes: dict[EffectKind, EffectRoute] = {}
+    def effects(self) -> Mapping[EffectName, EffectRoute]:
+        routes: dict[EffectName, EffectRoute] = {}
         for design in self.designs:
             for kind in design.kinds:
                 if kind in routes:
@@ -1032,26 +1029,31 @@ class Resolved:
         return next((item for item in self.actions if item.name == name), None)
 
     @property
-    def controls(self) -> frozenset[Control]:
-        controls = set[Control]()
+    def controls(self) -> frozenset[ControlName]:
+        controls = set[ControlName]()
         for route in self.settings:
             if isinstance(route, Installation):
                 controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
                 continue
-            controls.add(Control(route.name))
-        controls.update(Control(name) for name, setting in self.own.settings.items() if setting.spec)
-        controls.update(map(Control, self.own.sensors))
+            controls.add(route.name)
+        controls.update(name for name, setting in self.own.settings.items() if setting.spec)
+        controls.update(self.own.sensors)
         if Reports.camera_status in self.reports:
             controls.add(Control.CAMERA_STATUS)
         return frozenset(controls)
 
     @property
-    def write_only_registers(self) -> frozenset[Register]:
-        return frozenset(
-            Register(route.name) for route in self.setting_operations if route.options.get("readable") is False
-        )
+    def listed_controls(self) -> tuple[ControlName, ...]:
+        """The controls in reading order: the shared ones, then the lamp's own as it lists them."""
+        routes = (route.name for route in self.setting_operations)
+        names = dict.fromkeys((*Control, *routes, *self.own.settings, *self.own.sensors))
+        return tuple(name for name in names if name in self.controls)
 
-    def trusts_ack(self, register: Register) -> bool:
+    @property
+    def write_only_registers(self) -> frozenset[RegisterName]:
+        return frozenset(route.name for route in self.setting_operations if route.options.get("readable") is False)
+
+    def trusts_ack(self, register: RegisterName) -> bool:
         setting = self.setting(register)
         return register in self.write_only_registers or (setting is not None and setting.trusts_ack)
 
@@ -1067,27 +1069,27 @@ class Resolved:
     def declared_part_status(self) -> PartStatus:
         return self._one(PartStatus) or PartStatus()
 
-    def register_writer(self, register: Register) -> Callable[..., bytes | list[bytes]] | None:
+    def register_writer(self, register: RegisterName) -> Callable[..., bytes | list[bytes]] | None:
         """The lamp's own command for a setting."""
-        if register is Register.CONFIGURED_STRINGS and any(isinstance(route, Installation) for route in self.settings):
+        if register == Register.CONFIGURED_STRINGS and any(isinstance(route, Installation) for route in self.settings):
             return standard_commands.configured_strings
         return setting.writer if (setting := self.setting(register)) else None
 
-    def setting(self, register: Register) -> Setting | None:
+    def setting(self, register: RegisterName) -> Setting | None:
         for route in self.setting_operations:
-            if getattr(self.control_spec(Control(route.name)), "register", None) is register:
+            if getattr(self.control_spec(route.name), "register", None) == register:
                 return (
                     route if isinstance(route, Setting) else Setting(route.name, route.arguments, writer=route.writer)
                 )
         return None
 
-    def register_read(self, register: Register) -> Read | None:
+    def register_read(self, register: RegisterName) -> ReadName | None:
         """The reply that reports a setting the lamp offers."""
         specs = (self.control_spec(control) for control in self.controls)
-        return next((spec.read for spec in specs if getattr(spec, "register", None) is register), None)
+        return next((spec.read for spec in specs if getattr(spec, "register", None) == register), None)
 
     @property
-    def registers(self) -> frozenset[Register]:
+    def registers(self) -> frozenset[RegisterName]:
         """The registers something on the lamp writes."""
         return frozenset(
             spec.register
@@ -1096,27 +1098,27 @@ class Resolved:
             and spec.register is not None
         )
 
-    def control_spec(self, control: Control) -> ControlSpec:
-        if (own := self.own.settings.get(control.value)) and own.spec:
+    def control_spec(self, control: ControlName) -> ControlSpec:
+        if (own := self.own.settings.get(control)) and own.spec:
             return own.spec
-        if sensor := self.own.sensors.get(control.value):
+        if sensor := self.own.sensors.get(control):
             return sensor
-        if control is Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
+        if control == Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
-        route = next((each for each in self.setting_operations if each.name == control.value), None)
+        route = next((each for each in self.setting_operations if each.name == control), None)
         spec = (route.spec if isinstance(route, Setting) else None) or CONTROL_SPECS[control]
         if route is None or not route.arguments or not isinstance(spec, SelectSpec):
             return spec
         wires = dict(spec.options)
         return replace(spec, options=tuple((str(name), wires[str(name)]) for name in route.arguments))
 
-    def register_values(self, register: Register) -> frozenset[int]:
+    def register_values(self, register: RegisterName) -> frozenset[int]:
         values: set[int] = set()
         for control in self.controls:
             spec = self.control_spec(control)
-            if isinstance(spec, NumberSpec) and spec.register is register and spec.bounds:
+            if isinstance(spec, NumberSpec) and spec.register == register and spec.bounds:
                 values.update(range(spec.bounds[0], spec.bounds[1] + 1))
-            if isinstance(spec, SwitchSpec | SelectSpec) and spec.register is register:
+            if isinstance(spec, SwitchSpec | SelectSpec) and spec.register == register:
                 values.update((0, 1) if isinstance(spec, SwitchSpec) else (wire for _, wire in spec.options))
         return frozenset(values)
 
@@ -1140,7 +1142,7 @@ class Resolved:
             {Transfer.BYTE_INDEX, *effects, *(family.transfer for family in self.native_families.values())}
         )
 
-    def evidence(self, capability: Capability | EffectKind) -> Evidence | None:
+    def evidence(self, capability: Capability | EffectName) -> Evidence | None:
         """What confirms a capability. A section write trusts its ACK where the section pages are not read."""
         if capability is Capability.RGB and self.light.confirm_rgb:
             return self.light.confirm_rgb
@@ -1158,21 +1160,22 @@ class Resolved:
                 return ACK
             if source == Reports.mode:
                 return Read.COLOUR_MODE
+        if not isinstance(capability, Capability):
+            return Read.COLOUR_MODE
         found = STANDARD_CONFIRM.get(capability)
         if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
             return ACK
         return found
 
     @property
-    def setting_reads(self) -> tuple[Read, ...]:
+    def setting_reads(self) -> tuple[ReadName, ...]:
         controls = tuple(
             read
-            for control in Control
-            if control in self.controls
-            and (read := self.control_spec(control).read) not in (*IDENTITY_READS, Read.PARTS)
-            and not any(self.register_read(register) is read for register in self.write_only_registers)
+            for control in self.listed_controls
+            if (read := self.control_spec(control).read) not in (*IDENTITY_READS, Read.PARTS)
+            and not any(self.register_read(register) == read for register in self.write_only_registers)
         )
-        video: tuple[Read, ...] = ()
+        video: tuple[ReadName, ...] = ()
         if self.video is not None:
             video = (
                 *(control.read for control in (*self.video.controls, *self.video.contract.apart)),
@@ -1187,7 +1190,7 @@ class Resolved:
                 not self.dreamview.music_group
                 or read not in {Read.DREAMVIEW_SATURATION, Read.DREAMVIEW_SAMPLE, Read.DREAMVIEW_SOUND}
             )
-            and (read is not Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview.same_brightness)
+            and (read != Read.DREAMVIEW_SAME_BRIGHTNESS or self.dreamview.same_brightness)
         )
         parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
         return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
@@ -1198,9 +1201,9 @@ class Resolved:
             route.name == "gradual" and route.options.get("recover") is False for route in self.setting_operations
         )
         return tuple(
-            ConnectRead(read, optional=read is not Read.GRADUAL or not self.status.requires_blending)
+            ConnectRead(read, optional=read != Read.GRADUAL or not self.status.requires_blending)
             for read in self.setting_reads
-            if read is not Read.GRADUAL or not skip_gradual
+            if read != Read.GRADUAL or not skip_gradual
         )
 
     @property
@@ -1209,12 +1212,12 @@ class Resolved:
         return self.identity.reads + self.status.connect
 
     @property
-    def asked_once(self) -> frozenset[Read]:
+    def asked_once(self) -> frozenset[ReadName]:
         """The reads the lamp may leave unanswered."""
         return frozenset(step.read for step in (*self.connect_reads, *self.recovery_settings) if step.optional)
 
     @property
-    def reads(self) -> frozenset[Read]:
+    def reads(self) -> frozenset[ReadName]:
         bulk = {Read.BULK_STATUS, *self.bulk_domains} if self.status.bulk or self.status.bulk_connect else set()
         if self.device_presets:
             bulk.add(Read.LAMP_PRESETS)
@@ -1224,9 +1227,9 @@ class Resolved:
         return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
 
     @property
-    def bulk_domains(self) -> tuple[Read, ...]:
+    def bulk_domains(self) -> tuple[ReadName, ...]:
         """What the combined read asks for on this identity, in the reference's order."""
-        settings = tuple(read for read in self.setting_reads if read in self.status.bulk and read is not Read.GRADUAL)
+        settings = tuple(read for read in self.setting_reads if read in self.status.bulk and read != Read.GRADUAL)
         segments = (Read.SEGMENTS,) if Read.SEGMENTS in self.status.bulk else ()
         gradual = (Read.GRADUAL,) if Read.GRADUAL in self.setting_reads and Read.GRADUAL in self.status.bulk else ()
         return (*settings, *segments, *gradual)
@@ -1241,7 +1244,7 @@ class Resolved:
             return frozenset()
         sound = {VideoSetting.SOUND_EFFECTS} if self.video.sound_effects else set()
         brightness = {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.contract.offers_brightness else set()
-        own = {control.read.value for control in self.video.controls}
+        own = {control.read for control in self.video.controls}
         settings = VIDEO_MODE_SETTINGS | sound | brightness | self.video.registers | own
         balance = self.video.white_balance
         return settings - {VideoSetting.WHITE_BALANCE} if balance and not balance.adjustable else settings

@@ -9,7 +9,6 @@ from custom_components.ha_govee_led_ble.models.appearance import SourceEdit
 from custom_components.ha_govee_led_ble.models.h6093 import projector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -79,7 +78,7 @@ def test_unknown_identity_cannot_replace_appearance(protocol: str | None) -> Non
 def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) -> None:
     model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
     for value in (0, 1):
-        assert frames(model, SetRegister(Register.PROJECTOR_PAIRING, value)) == [frame(0x33, 0x30, 2, value)]
+        assert frames(model, SetRegister("projector_pairing", value)) == [frame(0x33, 0x30, 2, value)]
     settings = {
         16: "projector_pairing",
         8: "pairing_prompt",
@@ -95,7 +94,7 @@ def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) 
         if name == "dreamview_laser" and protocol != "2/1":
             assert name not in status.fields
             with pytest.raises(ValueError, match="dreamview laser"):
-                frames(model, SetRegister(Register.DREAMVIEW_LASER, 1))
+                frames(model, SetRegister("dreamview_laser", 1))
         else:
             assert status.fields[name] == 1
         assert status.fields["part", 1] is False
@@ -216,7 +215,7 @@ async def test_playback_refuses_invalid_fresh_track(lamp, setup_entry, track, pl
     lamp.track = track
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="local sound playback depends on"):
-        await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, playing))
+        await entry.runtime_data.submit(SetRegister("local_sound_playback", playing))
     assert frame(0xAA, 0x34) in lamp.written
     assert not any(packet.startswith(b"\x33\x31") for packet in lamp.written)
 
@@ -227,7 +226,7 @@ async def test_manual_track_requires_fresh_speaker_status(lamp, setup_entry) -> 
     lamp.drop[0x34] = 1
     lamp.written.clear()
     with pytest.raises(UnansweredError):
-        await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND, 2))
+        await entry.runtime_data.submit(SetRegister("local_sound", 2))
     assert frame(0xAA, 0x34) in lamp.written
     assert not any(packet[0] == 0x33 for packet in lamp.written)
 
@@ -237,11 +236,11 @@ async def test_speaker_blocks_manual_track_and_resume_but_not_pause(lamp, setup_
     entry = await setup_entry(LAMP_SKU)
     lamp.bluetooth_speaker = True
     lamp.written.clear()
-    for intent in (SetRegister(Register.LOCAL_SOUND, 2), SetRegister(Register.LOCAL_SOUND_PLAYBACK, 1)):
+    for intent in (SetRegister("local_sound", 2), SetRegister("local_sound_playback", 1)):
         with pytest.raises(RejectedError, match="speaker"):
             await entry.runtime_data.submit(intent)
     assert not any(packet.startswith(b"\x33\x31") for packet in lamp.written)
-    assert await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, 0))
+    assert await entry.runtime_data.submit(SetRegister("local_sound_playback", 0))
     assert frame(0x33, 0x31, 0, 9) in lamp.written
 
 
@@ -258,7 +257,7 @@ async def test_unanswered_sound_enable_does_not_start_track(lamp, setup_entry, m
     monkeypatch.setattr(lamp, "handle", drop_enable)
     lamp.written.clear()
     with pytest.raises(UnansweredError):
-        await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND_ENABLED, 1))
+        await entry.runtime_data.submit(SetRegister("local_sound_enabled", 1))
     assert [packet for packet in lamp.written if packet[0] == 0x33] == [frame(0x33, 0x30, 6, 1)]
 
 
@@ -267,7 +266,7 @@ async def test_sound_enable_starts_first_track_only_when_enabling(lamp, setup_en
     entry = await setup_entry(LAMP_SKU)
     lamp.written.clear()
     for enabled in (1, 0):
-        assert await entry.runtime_data.submit(SetRegister(Register.LOCAL_SOUND_ENABLED, enabled))
+        assert await entry.runtime_data.submit(SetRegister("local_sound_enabled", enabled))
     assert [packet for packet in lamp.written if packet[0] == 0x33] == [
         frame(0x33, 0x30, 6, 1),
         frame(0x33, 0x31, 1, 1),
@@ -283,21 +282,21 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
     await entry.runtime_data.device.release()
     await entry.runtime_data.async_refresh()
     assert float(hass.states.get(volume).state) == 255
-    for register, value in ((Register.LOCAL_VOLUME, 101), (Register.LOCAL_SOUND, 254)):
+    for register, value in (("local_volume", 101), ("local_sound", 254)):
         with pytest.raises(ValueError, match="does not accept"):
             frames(entry.runtime_data.resolved, SetRegister(register, value))
-    for register, value in ((Register.LOCAL_VOLUME, 100), (Register.LOCAL_SOUND, 18), (Register.QUIET_START, 1)):
+    for register, value in (("local_volume", 100), ("local_sound", 18), ("quiet_start", 1)):
         assert await submit(SetRegister(register, value))
     assert float(hass.states.get(volume).state) == 100
     assert lamp.track == 18 and lamp.playing and lamp.volume == 100
     lamp.track = 254
-    assert await submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, 0))
+    assert await submit(SetRegister("local_sound_playback", 0))
     assert frame(0x33, 0x31, 0, 254) in lamp.written
     assert not lamp.playing and not lamp.power
-    assert await submit(SetRegister(Register.LOCAL_SOUND_PLAYBACK, 1))
+    assert await submit(SetRegister("local_sound_playback", 1))
     assert frame(0x33, 0x31, 1, 254) in lamp.written
     lamp.ignore_writes = True
-    assert not await submit(SetRegister(Register.LOCAL_SOUND, 2))
+    assert not await submit(SetRegister("local_sound", 2))
 
 
 @pytest.mark.parametrize("subtype", [12, 88])

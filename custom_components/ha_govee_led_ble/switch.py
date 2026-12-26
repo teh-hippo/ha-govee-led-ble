@@ -12,7 +12,7 @@ from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
 from .models.product import Part
-from .models.vocab import Control, LevelSwitchSpec, SwitchSpec
+from .models.vocab import ControlName, LevelSwitchSpec, SwitchSpec
 from .runtime.intents import PartPower, SetOwn, SetRegister
 
 PARALLEL_UPDATES = 0
@@ -37,13 +37,13 @@ async def async_setup_entry(
 class GoveeSwitch(GoveeEntity, SwitchEntity):
     _attr_entity_category = EntityCategory.CONFIG
 
-    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: SwitchSpec) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: SwitchSpec) -> None:
         super().__init__(coordinator)
         self._control = control
         self._register = spec.register
-        self._attr_translation_key = control.value
+        self._attr_translation_key = control
         self._attr_entity_registry_visible_default = spec.visible_default
-        self._attr_unique_id = f"{self.addr}_{spec.registered_as or control.value}"
+        self._attr_unique_id = f"{self.addr}_{spec.registered_as or control}"
 
     @property
     def available(self) -> bool:
@@ -57,7 +57,7 @@ class GoveeSwitch(GoveeEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool | None:
-        value = self._value(self._register.value)
+        value = self._value(self._register)
         return bool(value) if isinstance(value, int) else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
@@ -97,11 +97,11 @@ class GoveeLevelSwitch(GoveeEntity, SwitchEntity):
 
     _attr_entity_category = EntityCategory.CONFIG
 
-    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: LevelSwitchSpec) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: LevelSwitchSpec) -> None:
         super().__init__(coordinator)
         self._control, self._spec = control, spec
-        self._attr_translation_key = control.value
-        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_translation_key = control
+        self._attr_unique_id = f"{self.addr}_{control}"
 
     @property
     def available(self) -> bool:
@@ -113,7 +113,7 @@ class GoveeLevelSwitch(GoveeEntity, SwitchEntity):
         return value if isinstance(value, bool) else None
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._submit(SetOwn(self._control.value, {"enabled": True}))
+        await self._submit(SetOwn(self._control, {"enabled": True}))
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._submit(SetOwn(self._control.value, {"enabled": False}))
+        await self._submit(SetOwn(self._control, {"enabled": False}))

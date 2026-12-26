@@ -10,6 +10,7 @@ from ..models.vocab import (
     Evidence,
     LayeredReply,
     Read,
+    ReadName,
 )
 from . import intents, status
 from .intents import Intent, Query
@@ -98,7 +99,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {("part", intents.lamp_part(m, key).enable): on}
         case intents.SetRegister(register, value):
             setting = m.setting(register)
-            return {register.value: value, **(setting.shows(value) if setting and setting.shows else {})}
+            return {register: value, **(setting.shows(value) if setting and setting.shows else {})}
         case intents.SetLightCount(count):
             return {Read.PHYSICAL_IC_COUNT.value: count}
         case intents.VideoIntent() if m.video is not None:
@@ -183,9 +184,9 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     return (type(intent),)
 
 
-def required_fields(m: Resolved, read: Read) -> frozenset[FieldKey]:
+def required_fields(m: Resolved, read: ReadName) -> frozenset[FieldKey]:
     """What a combined read must carry to count as answered."""
-    if read is Read.PARTS and read in m.own.queries:
+    if read == Read.PARTS and read in m.own.queries:
         return frozenset(("part", part.enable) for part in m.parts)
     if m.status.bulk_connect or m.status.bulk_partial or not intents.combined_query(m, read):
         return frozenset()

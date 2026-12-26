@@ -222,7 +222,7 @@ def test_bottom_confirmation_requires_detail_not_flags() -> None:
     state = DeviceState(lambda: MODEL, False)
     intent = intents.SetOwn("white_kelvin", {"value": 5000})
     assert intents.frames(MODEL, intent) == [_frame("33 05 2c 03 01 1388")]
-    assert intents.evidence(MODEL, intent) is Read.PARTS
+    assert intents.evidence(MODEL, intent) == Read.PARTS
     query = intents.frames(MODEL, intents.Query(Read.PARTS))
     assert query == [_frame("aa 42")]
     assert reply_keys(MODEL, query) == [("parts", 0)]

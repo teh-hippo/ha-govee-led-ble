@@ -12,7 +12,7 @@ from ..part_status import packed_switches
 from ..product import Setting
 from ..section_colour import SectionColour, WhiteReport
 from ..status import Read
-from ..vocab import Register, SwitchSpec
+from ..vocab import SwitchSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -44,7 +44,7 @@ SWITCHES = {
     name: Setting(
         name,
         writer=partial(_switch, numbers),
-        spec=SwitchSpec(Register(name), visible_default=name not in _HIDDEN, reported_in=Read.TOUCH_KEY),
+        spec=SwitchSpec(name, visible_default=name not in _HIDDEN, reported_in="touch_key"),
     )
     for name, numbers in {
         "bluetooth_speaker": (6, 2),
@@ -103,7 +103,7 @@ KEPT_PALETTE = SectionColour(_keep_palette)
 
 
 OWN_PROTOCOL = OwnProtocol(
-    queries=dict.fromkeys((Read.BULK_STATUS, Read.TOUCH_KEY), combined_query),
+    queries=dict.fromkeys((Read.BULK_STATUS, "touch_key"), combined_query),
     replies={"touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)}, "detail": _speaker},
     gathered=_palette,
 )

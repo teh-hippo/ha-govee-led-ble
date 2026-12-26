@@ -114,7 +114,7 @@ def _level(key: str, label: str) -> VideoNumber:
 
 
 BOX = VideoControl(
-    Read.HDMI_BOX_LIGHT,
+    "hdmi_box_light",
     "Box light",
     (
         VideoSwitch("box_enabled", "Box light"),
@@ -124,9 +124,9 @@ BOX = VideoControl(
     ),
     _box_light,
 )
-_INPUT = VideoControl(Read.HDMI_INPUT, "HDMI input", (VideoNumber("hdmi_input", "Input", 1, 1, 4),), _input)
+_INPUT = VideoControl("hdmi_input", "HDMI input", (VideoNumber("hdmi_input", "Input", 1, 1, 4),), _input)
 _SENSITIVITY = VideoControl(
-    Read.VIDEO_SENSITIVITY, "Sensitivity", (_level("video_sensitivity", "Sensitivity"),), _sensitivity
+    "video_sensitivity", "Sensitivity", (_level("video_sensitivity", "Sensitivity"),), _sensitivity
 )
 _STANDARD_COLOURS = ("yellow", "blue", "purple")
 
@@ -135,7 +135,7 @@ def controls(*, hdr: bool) -> tuple[VideoControl, ...]:
     """HDR adds a red calibration."""
     colours = (*_STANDARD_COLOURS, "red") if hdr else _STANDARD_COLOURS
     levels = tuple(_level(f"calibration_{colour}", colour.title()) for colour in colours)
-    return BOX, _INPUT, _SENSITIVITY, VideoControl(Read.COLOUR_CALIBRATION, "Colour calibration", levels, _calibration)
+    return BOX, _INPUT, _SENSITIVITY, VideoControl("colour_calibration", "Colour calibration", levels, _calibration)
 
 
 _VIDEO = VideoContract(
@@ -148,7 +148,7 @@ _HDR_VIDEO = replace(
     _VIDEO,
     observe=_observe_hdr,
     carried=(_KEPT_SATURATION,),
-    apart=(VideoControl(Read.VIDEO_SATURATION, "Saturation", (_level("saturation", "Saturation"),), _saturation),),
+    apart=(VideoControl("video_saturation", "Saturation", (_level("saturation", "Saturation"),), _saturation),),
 )
 
 
@@ -166,24 +166,24 @@ BLANK_SCREEN = BlankScreenControl(
 
 def _display_setting(model: Resolved, reply: Any) -> Mapping[Any, object]:
     payload, name = reply.payload, getattr(reply.setting, "name", None)
-    hdr = Read.VIDEO_SATURATION in model.reads
+    hdr = "video_saturation" in model.reads
     match name:
         case "hdmi_blank_screen":
             return {Read.BLANK_SCREEN.value: (payload.is_on == 1, BlankScreenPolicy(_ONE_DELAY, payload.seconds, 0))}
-        case Read.HDMI_INPUT:
+        case "hdmi_input":
             return {name: payload.port, "hdmi_connected": payload.connected}
-        case Read.HDR_CALIBRATION:
+        case "hdr_calibration":
             return {
-                Read.VIDEO_SATURATION.value: payload.saturation,
-                Read.COLOUR_CALIBRATION.value: tuple(payload.levels),
+                "video_saturation": payload.saturation,
+                "colour_calibration": tuple(payload.levels),
             }
-        case Read.COLOUR_CALIBRATION:
+        case "colour_calibration":
             whole = len(_STANDARD_COLOURS) + 1
             count = whole if hdr else len(_STANDARD_COLOURS)
             return {name: tuple(payload.levels[:count])} if len(payload.levels) in {count, whole} else {}
-        case Read.VIDEO_SENSITIVITY:
+        case "video_sensitivity":
             return {name: payload.level}
-        case Read.VIDEO_SATURATION if hdr:
+        case "video_saturation" if hdr:
             return {name: payload.level}
     return {}
 
@@ -194,13 +194,13 @@ def _hardware(_model: Resolved, reply: Any) -> Mapping[Any, object]:
     box = reply.box_light
     automatic = box.manual == 0
     colour = box.selection if automatic or box.selection in _BOX_COLOURS else _FALLBACK_COLOUR
-    return {Read.HDMI_BOX_LIGHT.value: (box.enabled == 1, max(1, box.brightness), automatic, colour)}
+    return {"hdmi_box_light": (box.enabled == 1, max(1, box.brightness), automatic, colour)}
 
 
 def _detail(_model: Resolved, report: Any) -> Mapping[Any, object]:
-    if getattr(report.kind, "name", None) != Read.HDMI_INPUT:
+    if getattr(report.kind, "name", None) != "hdmi_input":
         return {}
-    return {Read.HDMI_INPUT.value: report.body.port, "hdmi_connected": report.body.connected}
+    return {"hdmi_input": report.body.port, "hdmi_connected": report.body.connected}
 
 
 def _ask(setting: str) -> partial[bytes]:
@@ -209,22 +209,20 @@ def _ask(setting: str) -> partial[bytes]:
 
 OWN = OwnProtocol(
     queries={
-        Read.HDMI_BOX_LIGHT: parts.device_info,
+        "hdmi_box_light": parts.device_info,
         Read.BLANK_SCREEN: _ask("hdmi_blank_screen"),
         **{
-            read: _ask(read.value)
+            read: _ask(read)
             for read in (
-                Read.HDMI_INPUT,
-                Read.VIDEO_SENSITIVITY,
-                Read.COLOUR_CALIBRATION,
-                Read.VIDEO_SATURATION,
-                Read.HDR_CALIBRATION,
+                "hdmi_input",
+                "video_sensitivity",
+                "colour_calibration",
+                "video_saturation",
+                "hdr_calibration",
             )
         },
     },
     replies={Read.HARDWARE.value: _hardware, "display_setting": _display_setting, "detail": _detail},
 )
 
-CALIBRATE_HDR = Action(
-    "calibrate_hdr", partial(video_settings.calibrate, "hdr_calibration"), then=(Read.HDR_CALIBRATION,)
-)
+CALIBRATE_HDR = Action("calibrate_hdr", partial(video_settings.calibrate, "hdr_calibration"), then=("hdr_calibration",))

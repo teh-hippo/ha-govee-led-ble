@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
-from .models.vocab import Control, LevelSwitchSpec, NumberSpec
+from .models.vocab import ControlName, LevelSwitchSpec, NumberSpec
 from .runtime.intents import SetLightCount, SetOwn, SetRegister
 
 PARALLEL_UPDATES = 0
@@ -38,15 +38,15 @@ class GoveeNumber(GoveeEntity, NumberEntity):
     _attr_native_step = 1.0
     _attr_native_unit_of_measurement = None
 
-    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: NumberSpec) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: NumberSpec) -> None:
         super().__init__(coordinator)
         self._control = control
         self._register = spec.register
         self._bounds = spec.bounds
         if spec.bounds:
             self._attr_native_min_value = float(spec.bounds[0])
-        self._attr_translation_key = control.value
-        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_translation_key = control
+        self._attr_unique_id = f"{self.addr}_{control}"
         self._attr_entity_registry_visible_default = spec.visible_default
         self._attr_entity_registry_enabled_default = spec.enabled_default
 
@@ -68,7 +68,7 @@ class GoveeNumber(GoveeEntity, NumberEntity):
         if self._register is None:  # the count in use, which an odd reply does not change to what it said
             count = self.coordinator.device.identity.physical_ic_count
             return float(count) if count is not None else None
-        value = self._value(self._register.value)
+        value = self._value(self._register)
         return float(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
     async def async_set_native_value(self, value: float) -> None:
@@ -83,11 +83,11 @@ class GoveeSwitchLevel(GoveeEntity, NumberEntity):
     _attr_native_step = 1.0
     _attr_native_unit_of_measurement = None
 
-    def __init__(self, coordinator: GoveeCoordinator, control: Control, spec: LevelSwitchSpec) -> None:
+    def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: LevelSwitchSpec) -> None:
         super().__init__(coordinator)
         self._control, self._spec = control, spec
-        self._attr_translation_key = control.value
-        self._attr_unique_id = f"{self.addr}_{control.value}"
+        self._attr_translation_key = control
+        self._attr_unique_id = f"{self.addr}_{control}"
         self._attr_native_min_value, self._attr_native_max_value = map(float, spec.bounds)
 
     @property
@@ -100,4 +100,4 @@ class GoveeSwitchLevel(GoveeEntity, NumberEntity):
         return float(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
     async def async_set_native_value(self, value: float) -> None:
-        await self._submit(SetOwn(self._control.value, {"enabled": True, "level": round(value)}))
+        await self._submit(SetOwn(self._control, {"enabled": True, "level": round(value)}))

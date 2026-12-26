@@ -6,7 +6,7 @@ from typing import Any
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..product import Prepared, Setting
 from ..status import Read
-from ..vocab import NumberSpec, Register, SelectSpec, SwitchSpec
+from ..vocab import NumberSpec, SelectSpec, SwitchSpec
 from .projector import setting
 
 _WIRE = schema_root("h6093")
@@ -82,7 +82,7 @@ SOUNDS = (
         "local_sound",
         writer=_play,
         spec=SelectSpec(
-            Register.LOCAL_SOUND,
+            "local_sound",
             tuple((name, code) for code, name in enumerate(_TRACKS, _FIRST)),
             reported_in=Read.PARTS,
         ),
@@ -93,19 +93,19 @@ SOUNDS = (
     Setting(
         "local_sound_enabled",
         writer=_enable,
-        spec=SwitchSpec(Register.LOCAL_SOUND_ENABLED, reported_in=Read.PARTS),
+        spec=SwitchSpec("local_sound_enabled", reported_in=Read.PARTS),
         shows=lambda enabled: _playing(_FIRST) if enabled else {},
         ack_each=True,
     ),
     Setting(
         "local_sound_playback",
-        spec=SwitchSpec(Register.LOCAL_SOUND_PLAYBACK, reported_in=Read.PARTS),
+        spec=SwitchSpec("local_sound_playback", reported_in=Read.PARTS),
         asks=Read.PARTS,
         prepare=_pause_or_resume,
     ),
     Setting(
         "local_volume",
         writer=_volume,
-        spec=NumberSpec(Read.PARTS, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=(0, 100)),
+        spec=NumberSpec(Read.PARTS, enabled_default=True, register="local_volume", bounds=(0, 100)),
     ),
 )

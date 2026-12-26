@@ -90,12 +90,12 @@ def test_hdr_and_border_have_independent_unconditional_grants(identity) -> None:
     assert frames(model, BlackBorder(False)) == [frame(0x33, 0xA9, 0x0B, 1, 0)]
     for read, selector, payload, expected in (
         (Read.BLACK_BORDER, 0x0B, [1], True),
-        (Read.HDR_CONTRAST, 0x11, [1, 3], 3),
-        (Read.HDR_CONTRAST, 0x11, [0, 3], None),
+        ("hdr_contrast", 0x11, [1, 3], 3),
+        ("hdr_contrast", 0x11, [0, 3], None),
     ):
         assert frames(model, Query(read)) == [frame(0xAA, 0xA9, selector)]
         event = decode(model, frame(0xAA, 0xA9, selector, 0, *payload))
-        assert isinstance(event, Reply) and event.fields == {read.value: expected}
+        assert isinstance(event, Reply) and event.fields == {read: expected}
 
 
 @pytest.mark.parametrize(

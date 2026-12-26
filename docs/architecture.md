@@ -300,7 +300,8 @@ setup read it. While the entry is loaded, rule and protocol-ID changes reload th
 the resolved geometry in place without dropping a held connection.
 Use `Product.variants` for model-wide discovery.  A feature in that union need not work on this lamp.
 Use `Resolved` for entity availability, Studio's device catalogue, validation and transmission.
-Keep `Capability` for light operations, `Control` for settings and `EffectKind` for effect routes.
+`Capability` names light operations.  `Control`, `Register`, `Read` and `EffectKind` list only the names shared code uses;
+a lamp names its own settings, readings and effects in its folder.
 Seeing a reply is not by itself a grant to edit or send the corresponding effect.
 
 Diagnostics and the setup retry message name the missing value and its source. The protocol
@@ -320,12 +321,6 @@ The shared binder combines what the lamp declared.  It does not infer behaviour 
 `Product.variants` samples protocol IDs and version boundaries, including checks discovered inside earlier branches.
 It merges equal declarations, not equivalent controller histories.  Compare the
 [operation inventories](evidence.md#compare-operation-inventories) to distinguish reused behaviour from unverified overlap.
-
-Palette admission keeps three decisions separate: hardware selects the family roster and fixed or gated policy,
-firmware supplies admission for gated families, and protocol selects the existing single and combined routes.
-When binding the declarations, model building may remove an unsupported opted-in combined route.
-It never adds a route or inherits a transfer; the [palette data contract](model-contracts.md#model-structure-and-reusable-features)
-owns the sentinel, admission set and validation bounds.
 
 Identity predicates include:
 
@@ -422,10 +417,10 @@ optional features; wrappers keep the classification of a failure (connection fai
 
 **Settings** (as the reference has them). A setting is a lamp value
 that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
-a query, reply and write in the model's `.ksy`, a `Read` named after the reply field, and an intent. The rules say which
+a query, reply and write in the model's `.ksy`, a reading named after the reply field, and an intent. The rules say which
 settings an identity has (`Resolved.setting_reads`).
 
-A one-value setting is a `Register` (gradual, strip direction, camera position), written with `SetRegister` and
+A one-value setting (gradual, strip direction, camera position) is a register, written with `SetRegister` and
 read back by its own query. A register is independent of how it is shown: H6199's camera gradient select and a
 strip's gradual switch (`Resolved.controls`) both write the gradual register, and neither brings the other. A
 register's entity exists while any identity of the model shows it, and is unavailable on one that does not.
@@ -463,7 +458,7 @@ A tint calculated from Kelvin is not a reported RGB value and cannot confirm an 
 
 **Static baseline** is owned by `DeviceState` with three sources: an
 observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
-runs (`retained_palette_readback` capability). A disconnect keeps it: the reads after a new connection correct it,
+runs (`Connection.retained_palette`). A disconnect keeps it: the reads after a new connection correct it,
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
 and reload. It holds only what this identity can be told: section colours where it takes them,
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
