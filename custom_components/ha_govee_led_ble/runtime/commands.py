@@ -1166,8 +1166,6 @@ class Commands:
             on_ack, before_write = before_write, None
         setting = m.setting(intent.register) if isinstance(intent, intents.SetRegister) else None
         guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
-        kind = intents.effect_kind(intent)
-        route = m.effects.get(kind) if kind is not None else None
         events = await self._exchange.send(
             frames,
             m.pacing.reply,
@@ -1176,7 +1174,7 @@ class Commands:
             on_ack=on_ack,
             before_write=before_write,
             upload_reply=op.upload_reply,
-            before_write_interval=route.before_write_interval if route else None,
+            before_write_interval=intents.before_write_interval(m, intent),
             geometry=m.geometry if guard_layout else None,
         )
         if guard_layout and self.identity.current.geometry != m.geometry:

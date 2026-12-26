@@ -19,6 +19,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
+from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Sections, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import send_sections, white_by_bar
@@ -1431,6 +1432,30 @@ async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypat
         (BYTE_INDEX_UPLOAD_PREFIX, "upload"),
         (COMMAND_PREFIX, "activation"),
     ]
+
+
+async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, monkeypatch) -> None:
+    def music_interval(unit, spec, via, read):
+        for item in MODEL.describe(unit, spec, via, read):
+            yield replace(item, before_write_interval=0.02) if isinstance(item, MusicDeclaration) else item
+
+    device = Device(hass, ADDRESS, replace(FAST, describe=music_interval))
+    await device.refresh()
+    handle, sent = lamp.handle, []
+
+    def timed(client, data: bytes) -> None:
+        if data[0] != QUERY_PREFIX:
+            sent.append(monotonic())
+        handle(client, data)
+
+    monkeypatch.setattr(lamp, "handle", timed)
+    try:
+        submitted = monotonic()
+        await device.submit(MusicIntent("separation", power_on=False))
+    finally:
+        await device.release()
+    assert len(sent) > 2
+    assert all(after - before >= 0.02 for before, after in pairwise([submitted, *sent]))
 
 
 @pytest.mark.parametrize("fragment", [0, 1, 255])

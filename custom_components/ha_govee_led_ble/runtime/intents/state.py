@@ -112,6 +112,15 @@ def effect_kind(intent: Intent) -> EffectName | None:
     return None
 
 
+def before_write_interval(m: Resolved, intent: Intent) -> float | None:
+    """Seconds the lamp needs before each write of this request; None: its pacing decides."""
+    if isinstance(intent, MusicIntent):
+        return m.music_spec.before_write_interval if m.music_spec else None
+    kind = effect_kind(intent)
+    route = m.effects.get(kind) if kind is not None else None
+    return route.before_write_interval if route else None
+
+
 def leaves(m: Resolved, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:

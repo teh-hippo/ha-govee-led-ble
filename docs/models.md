@@ -132,6 +132,7 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 |---|---|
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
 | Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
+| Wait before each write of a music request | `spec.music(..., before_write_interval=seconds)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
 | Setting with several values | `OwnProtocol(settings=...)`, sent as `SetOwn` |
 | Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |
