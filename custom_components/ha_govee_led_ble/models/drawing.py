@@ -38,13 +38,13 @@ def _colour(value: object) -> Rgb:
     return rgb(value, "drawing colour")
 
 
-def _pixels(value: object, canvas: Canvas, target: str) -> tuple[Rgb | None, ...]:
+def _pixels(value: object, canvas: Canvas, covers: tuple[int, int] | None) -> tuple[Rgb | None, ...]:
     if not isinstance(value, list) or len(value) != canvas.width * canvas.height:
         raise EffectError("drawing pixel count does not match the canvas")
     pixels = tuple(None if item is None else _colour(item) for item in value)
     if not any(pixels):
         raise EffectError("each drawing layer needs a painted cell")
-    if (target == "lamp" and any(pixels[-canvas.width :])) or (target == "base" and any(pixels[: -canvas.width])):
+    if covers and any(pixels[: covers[0]] + pixels[covers[1] :]):
         raise EffectError("painted cell outside drawing target")
     return pixels
 
@@ -55,6 +55,7 @@ class Drawing:
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
     duration: tuple[int, int]  # default and longest
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
+    targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
     speed: int = 50
     slowest: int = 1  # the least speed the editor offers
     still: bool = False  # a layer at speed zero holds still
@@ -92,6 +93,7 @@ class Drawing:
                 "modes": list(self.modes),
                 "roles": dict(self.mixed),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
+                "targets": {target: list(covers) for target, covers in self.targets.items()},
                 "single_actions": sorted(self.single_actions),
                 "ordered": [list(pair) for pair in self.ordered],
                 "content": {
@@ -125,7 +127,7 @@ class Drawing:
             integer(raw, "speed", self.canvas.speed_min, 100),
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
-            _pixels(raw["pixels"], self.canvas, target),
+            _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
         )
 
     def encode(self, content: Mapping[str, Any]) -> bytes:

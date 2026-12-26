@@ -146,6 +146,7 @@ class PaletteSpec:
     combined_speed_min: int = 0
     default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
     combined_families: tuple[PaletteFamily, ...] = ()  # offered when effects are combined; none: the same ones
+    combined_names: tuple[str, ...] = ()  # the part each combined effect plays on, where that is what they are for
     combined_max: int = 4
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
     templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID

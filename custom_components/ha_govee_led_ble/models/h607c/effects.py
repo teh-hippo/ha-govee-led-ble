@@ -176,6 +176,7 @@ PALETTE = PaletteSpec(
     families=_WHOLE,
     combined_speed_min=1,
     combined_families=_COMBINED,
+    combined_names=("Pole", "Base"),
     combined_max=_SECTIONS,
     encode=_encode,
     own_subtype=Subtype.section_palette,

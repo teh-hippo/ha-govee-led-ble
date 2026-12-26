@@ -121,8 +121,8 @@ export function blankCustomEffect(
   }
   const palette = catalogue.palette;
   if (!palette) throw new Error("The device catalogue has no palette effect capability.");
-  if (kind === "palette_combined" && palette.section_effects?.length) {
-    const first = palette.section_effects[0];
+  if (kind === "palette_combined" && palette.sections?.effects.length) {
+    const first = palette.sections.effects[0];
     const effects = Array.from({ length: palette.multi_max }, () => ({
       family: first.family, variant: first.variations[0].variant, speed: 50, palette: defaultPalette(catalogue),
     }));

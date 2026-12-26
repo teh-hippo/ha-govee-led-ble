@@ -352,7 +352,7 @@ class DrawingEditor extends LitElement {
       ${targets.length > 1 ? this.choices("Target", target, targets, target => {
         const next = retarget(this.layer, target, this.catalogue);
         if (!next) {
-          this.targetWarning = `Erase the painted cells on the ${target === "base" ? "lamp" : "base"} before changing the target to ${target}.`;
+          this.targetWarning = `Erase the painted cells outside the ${target} before changing the target to it.`;
           return;
         }
         this.targetWarning = "";
