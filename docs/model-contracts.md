@@ -49,10 +49,10 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 - **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
   write-only values or where a read costs too much (one comment says why). Segment colour temperature is confirmed
   by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
-  `StandardStatus.kelvin_bars` names two groups of sections, read the mode first:
+  `StaticColour.white_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours.
 - **Section colour:** `StandardStatus.section_colour` describes how a positive mode temperature interacts with
-  standalone section pages.  `PAGE` uses page RGB.  `PREFILL` shows the mode tint until each page arrives.
+  standalone section pages.  `PAGE` uses page RGB.  `REFILL` shows the mode tint until each page arrives.
   `TINT` keeps showing the tint over page RGB.  `RETAIN` keeps the combined palette for that temperature while
   accepting new levels.  Without a matching palette, use the reported Kelvin, not stale page RGB.
   A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a tint.
@@ -129,8 +129,8 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 For each resolved identity, declare communication per operation rather than assigning a single mode to the lamp.
 `commands.writers` selects how to send.  `status` selects connection reads, polling, queries and observation
 layouts, including `part_mask_reply` and `inline_music`.  `confirm` names the evidence required for each
-capability or effect.  `status.brightness_reply` converts observed levels; `status.companion_kelvin` selects
-the table for flagged colour observations.  `status.reported_kelvin` interprets colours for confirmation,
+capability or effect.  `status.brightness_reply` converts observed levels; `StaticColour.read` interprets
+steady-colour replies.  `status.reported_kelvin` interprets colours for confirmation,
 display and restart.  Keep those decisions independent of the command range and writer.
 `commands.kelvin_groups` selects which sections change together, not which sections a reply describes.
 Acknowledgement does not imply a matching status value.  Check each direction separately
@@ -148,17 +148,14 @@ against its schema, including reports the lamp sends without a request.
   `PLAIN_MUSIC` uses selector `01`, with RGB only for Spectrum and Rolling and no fixed-colour flag.
   `MASKED_MUSIC` uses selector `11`, with a style byte only for mode `17`, then a fixed-colour flag and optional RGB.
   Neither writer establishes a corresponding receive selector; follow the [reply evidence](evidence.md#writes-and-replies).
-- **Paired static colour:** `read.paired_colour` names a two-section identity whose mode reply carries one RGB and
-  Kelvin record per section, and takes the lamp's rule for the whites it stores as a temperature. Give the reply an
-  `ambiguous_reply` when the same selector has a different layout on another identity. It preserves both
-  interpretations; the resolved identity chooses one. The lamp supplies its own colour writer. Confirm each declared
-  segment RGB and segment colour temperature capability through `Read.COLOUR_MODE`, even when segment pages are not
-  read. Paired mode colours and per-bar Kelvin currently require standalone mode replies, not bulk reads.
-- **Whole-light colour replies:** when tags `02` and `0d` can both carry either colour layout, map both to
-  a sized `whole_colour::ambiguous_reply` as `whole_static` and select `status.mode_colour_layout` by identity.
-  This requires standalone `Read.COLOUR_MODE` and `mode_colour`. `FLAGGED` looks up the companion RGB only when
-  the flag is 1; an unknown companion yields no colour. `SIGNED_KELVIN` uses a positive temperature, direct RGB
-  for zero and companion RGB for a negative value.  This describes decoding only, not restoration eligibility.
+- **Steady colour:** each lamp declares a `StaticColour`.  `write` builds the command, `read` turns a reply into a
+  `Reading` and `agrees` decides whether a reported colour satisfies the request.  None of them has a default.
+  Give the reply an `ambiguous_reply` when the same selector has a different layout on another identity: it
+  preserves both interpretations and the lamp's reader chooses one.  A reader that returns each section's colour
+  needs the lamp's own writer and confirmation through `Read.COLOUR_MODE`.  Signed, flagged and per-bar readers need
+  standalone mode replies, not combined ones.  Decoding a colour does not establish that it can be restored.
+- **Modes a controller does not use:** when one schema serves an older and a newer controller, the older one names the
+  tags it does not use in `read.mode(unused=...)`.
 - **Upload acknowledgement:** migrated models wait for the final upload acknowledgement before sending the start
   command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
   before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
@@ -187,8 +184,7 @@ against its schema, including reports the lamp sends without a request.
   whose slugs and composed codes must be unique. Classic colour overrides remain limited to generated inline-colour
   modes; fixed modes accept code overrides only. Selectors declared in `Music.modes` also override recipe selectors,
   with an explicit `mode_overrides` code taking precedence and a colour-only override retaining the inferred code.
-  A declaration duplicating a recipe mode must otherwise match it,
-  and unchanged standard modes must be the shared `STANDARD_MUSIC_MODES` objects. `MusicMode.palette_range` gives a
+  A declaration duplicating a recipe mode must otherwise match it. `MusicMode.palette_range` gives a
   companion mode's editable colour limits;
   its preset, runtime, effects compiler and Studio all use them. A mode's slug names the effect independently of a
   selector that another model may use for a differently named effect.
@@ -206,9 +202,8 @@ against its schema, including reports the lamp sends without a request.
   Resolved families retain their original gated policy through dataclass copies and repeated identity builds;
   equally displayed fixed and gated families remain distinct because their future admission differs.
   Targeted edits are independent requests, not an automatic multi-colour transaction.
-- **Shared pieces come from `vocab`** (`STANDARD_CONFIRM`, `STANDARD_MUSIC_MODES`, `MUSIC_PALETTE`); never copy them.
-  Share a [common rule](architecture.md#what-is-common-and-what-belongs-to-a-model), not coincidentally equal values.
-  Two models can reuse a pattern without sharing a menu or catalogue.
+- **Shared tools come from `vocab`.**  The [sharing rules](architecture.md#what-is-common-and-what-belongs-to-a-model)
+  decide what belongs there.  Values that merely match are not shared: repeat them in each lamp.
 
 ## Scenes, installation and palettes
 

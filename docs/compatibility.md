@@ -360,7 +360,7 @@ declared `scene_builtin`.  Additional distinct persistent kinds before profile f
 **Exact** counts distinct `(name, scene_id, effect_id)` triples in the
 [release catalogues](https://github.com/teh-hippo/ha-govee-led-ble/tree/v7.41.0/custom_components/ha_govee_led_ble/scene_catalogues)
 also present as `(base_label, *scene.template)` in [scene entries](../custom_components/ha_govee_led_ble/effect_names.py)
-across the union of [model outcomes](../custom_components/ha_govee_led_ble/models/rules.py), with scenes enabled.
+across the union of [model outcomes](../custom_components/ha_govee_led_ble/models/product.py), with scenes enabled.
 Duplicates by name can have different IDs.  A match proves neither unique selection nor saved playback;
 a miss can mean relabelling or different template IDs, not necessarily a lost scene.
 
