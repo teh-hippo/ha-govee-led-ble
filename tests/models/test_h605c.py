@@ -219,6 +219,18 @@ async def test_cold_movie_entry_uses_non_adjustable_zone_defaults(lamp, setup_en
     [replace(lamp_for("H605C"), firmware=b"1.00.11", wifi=(b"1.00.08", b"1.03.30"))],
     indirect=True,
 )
+async def test_top_softness_is_sent_and_confirmed(lamp, setup_entry) -> None:
+    lamp.mode = bytes.fromhex("000001250118000020354a")
+    entry = await setup_entry("H605C")
+    assert await entry.runtime_data.device.submit(VideoIntent("movie", softness=100))
+    assert lamp.mode[5] == 100
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H605C"), firmware=b"1.00.11", wifi=(b"1.00.08", b"1.03.30"))],
+    indirect=True,
+)
 async def test_movie_preserves_edges_and_confirms_scalar_separately(lamp, setup_entry) -> None:
     lamp.mode = bytes.fromhex("000001250118000020354a")
     entry = await setup_entry("H605C")

@@ -363,7 +363,7 @@ class Commands:
             if isinstance(observed, intents.PictureSettings):
                 raise ValueError("video layout changed while connecting; retry")
             target, frames, _remaining = intents.inline_video(m, intent, observed)
-            return frames, {"mode": ("video", target.source), "video_inline": target}
+            return frames, {"mode": ("video", target.source), "video_inline": target.as_read}
         if isinstance(observed, InlineVideoState):
             raise ValueError("video layout changed while connecting; retry")
         picture, frames, _remaining = intents.picture_capture_video(m, intent, observed)

@@ -607,11 +607,11 @@ def _video_settings(model: Resolved, data: Any) -> dict[FieldKey, object]:
             "video_inline": InlineVideoState(
                 VideoSubmode(body.submode) if body.submode in _VIDEO_SUBMODES else body.submode,
                 int(body.source),
-                min(PERCENT_MAX, max(1, body.saturation)),
+                body.saturation,
                 body.sound_effects == 1,
-                min(99, max(0, body.softness)),
+                body.softness,
                 (zones[0], zones[1], zones[2], zones[3]),
-            )
+            ).as_read
         }
     return {f"video_{name}": type(default)(getattr(body, name)) for name, default in asdict(VideoSettings()).items()}
 
