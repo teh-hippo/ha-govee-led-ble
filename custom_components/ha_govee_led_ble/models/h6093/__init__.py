@@ -9,6 +9,7 @@ from ..vocab import StaticColour, or_as_tint, send_whole, whole
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
+from .sounds import SOUNDS
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"))
 connection = Connection(part_poll=Clock.EVERY_POLL)
@@ -34,12 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     elif known:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
     yield spec.scenes(unit.menu.scenes, via.own_scene(projector.scene, speeds=projector.speeds, confirm_start=True))
-    yield spec.sounds(
-        volume=(0, 100),
-        play=projector.playback,
-        set_volume=projector.volume,
-        enable=projector.enable_sound,
-    )
+    yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),
         via.upload_then_start("a3", require=read.prefix_status, confirm_start=True),

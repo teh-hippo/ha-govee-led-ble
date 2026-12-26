@@ -481,8 +481,8 @@ class Commands:
                 if m.appearance is None:
                     raise ValueError("independent edits require projector readback")
                 built.append(operations.Operation(step))
-            elif isinstance(step, intents.SetRegister) and step.register is Register.LOCAL_SOUND_PLAYBACK:
-                intents.frames(m, replace(step, track=1))
+            elif isinstance(step, intents.SetRegister) and (setting := m.setting(step.register)) and setting.prepare:
+                intents.check_register(m, step)
                 built.append(operations.Operation(step))
             elif isinstance(step, intents.PartPower) and m.commands.writers.part_mask is not None:
                 part_mask_bits(m.parts)
@@ -1100,25 +1100,16 @@ class Commands:
     async def _prepare_step(
         self, m: Resolved, intent: Intent, frames: list[bytes], values: Mapping[FieldKey, object]
     ) -> tuple[list[bytes], Mapping[FieldKey, object]]:
-        if isinstance(intent, intents.SetRegister) and intent.register in {
-            Register.LOCAL_SOUND,
-            Register.LOCAL_SOUND_PLAYBACK,
-        }:
-            fresh = await self.read([Query(Read.PARTS)], once=True)
-            if intent.value:
-                if "bluetooth_speaker" not in fresh:
-                    raise UnansweredError("no current Bluetooth speaker status")
-                if fresh["bluetooth_speaker"]:
-                    raise RejectedError("Bluetooth speaker playback is active")
-            if intent.register is Register.LOCAL_SOUND:
-                return frames, values
-            selected = fresh.get("local_sound")
-            if type(selected) is not int or selected in (0, 0xFF):
-                raise UnansweredError("no valid current projector track")
-            playback = {**values, "local_sound": selected}
-            if intent.value:
-                playback["local_sound_enabled"] = 1
-            return intents.frames(m, replace(intent, track=selected)), playback
+        if isinstance(intent, intents.SetRegister) and (setting := m.setting(intent.register)) and setting.prepare:
+            assert setting.asks is not None
+            fresh = await self.read([Query(setting.asks)], once=True)
+            try:
+                prepared = setting.prepare(intent.value, fresh)
+            except ValueError as err:
+                raise RejectedError(str(err)) from err
+            if prepared is None:
+                raise UnansweredError(f"the lamp did not report what {setting.name.replace('_', ' ')} depends on")
+            return guard(m.schema, prepared.frames), {**values, **prepared.shows}
         if isinstance(intent, intents.EdgeBrightness) and not frames:
             (query,) = intents.frames(m, Query(Read.RELATIVE_BRIGHTNESS))
             reply, retained = await self._read_retained_edges(m, query)
@@ -1176,7 +1167,7 @@ class Commands:
             return [*events, *activation]
         if on_ack is None and intents.evidence(m, intent) == ACK:
             on_ack, before_write = before_write, None
-        enable_sound = isinstance(intent, intents.SetRegister) and intent.register is Register.LOCAL_SOUND_ENABLED
+        setting = m.setting(intent.register) if isinstance(intent, intents.SetRegister) else None
         guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
         kind = intents.effect_kind(intent)
         route = m.effects.get(kind) if kind is not None else None
@@ -1184,7 +1175,7 @@ class Commands:
             frames,
             m.pacing.reply,
             keys=op.keys,
-            ack_each=ack_each or enable_sound,
+            ack_each=ack_each or (setting is not None and setting.ack_each),
             on_ack=on_ack,
             before_write=before_write,
             upload_reply=op.upload_reply,

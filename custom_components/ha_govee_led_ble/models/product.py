@@ -106,9 +106,21 @@ class PartSwitch(Operation):
 
 
 @dataclass(frozen=True, slots=True)
+class Prepared:
+    frames: list[bytes]
+    shows: Mapping[Any, object]
+
+
+@dataclass(frozen=True, slots=True)
 class Setting(Operation):
     query: Callable[[], bytes] | None = None  # None: the read shares the setting's name
     spec: ControlSpec | None = None  # None: the usual control for this setting
+    shows: Callable[[int], Mapping[Any, object]] | None = None  # what replies then report; None: only its own value
+    # What a write needs the lamp to report first, and the command built from that.  It refuses by raising
+    # `ValueError`, and answers None where the reply is not enough.
+    asks: Read | None = None
+    prepare: Callable[[int, Mapping[Any, object]], Prepared | None] | None = None
+    ack_each: bool = False  # each frame waits for the one before it to be acknowledged
 
 
 @dataclass(frozen=True, slots=True)
@@ -309,14 +321,6 @@ class Video:
     edges: Operation | None = None
     sound: bool = False
     white_balance: WhiteBalance | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class Sounds:
-    volume: tuple[int, int]
-    play: Callable[[int, int], bytes]
-    set_volume: Callable[[int], bytes]
-    enable: Callable[[int], bytes]
 
 
 @dataclass(frozen=True, slots=True)
@@ -567,7 +571,6 @@ type Declaration = (
     | Scenes
     | Music
     | Video
-    | Sounds
     | Sync
     | DevicePresets
     | Appearance
@@ -586,7 +589,6 @@ class Specification:
     music = Music
     scenes = staticmethod(bind_scenes)
     sections = Sections
-    sounds = Sounds
     sync = Sync
     video = Video
 
@@ -1001,10 +1003,6 @@ class Resolved:
         return self._one(Sync)
 
     @property
-    def sounds(self) -> Sounds | None:
-        return self._one(Sounds)
-
-    @property
     def device_presets(self) -> DevicePresets | None:
         return self._one(DevicePresets)
 
@@ -1039,10 +1037,6 @@ class Resolved:
                 controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
                 continue
             controls.add(Control(route.name))
-        if self.sounds:
-            controls.update(
-                (Control.LOCAL_SOUND, Control.LOCAL_SOUND_ENABLED, Control.LOCAL_SOUND_PLAYBACK, Control.LOCAL_VOLUME)
-            )
         if "SetLogo" in self.own.commands:
             controls.add(Control.LOGO)
         if "SetLowBlueLight" in self.own.commands:
@@ -1073,18 +1067,16 @@ class Resolved:
 
     def register_writer(self, register: Register) -> Callable[..., bytes | list[bytes]] | None:
         """The lamp's own command for a setting."""
-        if sounds := self.sounds:
-            own = {Register.LOCAL_VOLUME: sounds.set_volume, Register.LOCAL_SOUND_ENABLED: sounds.enable}
-            if register is Register.LOCAL_SOUND:
-                return lambda track: sounds.play(track, 1)
-            if register in own:
-                return own[register]
-        for route in self.settings:
-            if isinstance(route, Installation):
-                if register is Register.CONFIGURED_STRINGS:
-                    return standard_commands.configured_strings
-            elif getattr(self.control_spec(Control(route.name)), "register", None) is register:
-                return route.writer
+        if register is Register.CONFIGURED_STRINGS and any(isinstance(route, Installation) for route in self.settings):
+            return standard_commands.configured_strings
+        return setting.writer if (setting := self.setting(register)) else None
+
+    def setting(self, register: Register) -> Setting | None:
+        for route in self.setting_operations:
+            if getattr(self.control_spec(Control(route.name)), "register", None) is register:
+                return (
+                    route if isinstance(route, Setting) else Setting(route.name, route.arguments, writer=route.writer)
+                )
         return None
 
     @property
@@ -1098,8 +1090,6 @@ class Resolved:
         )
 
     def control_spec(self, control: Control) -> ControlSpec:
-        if control is Control.LOCAL_VOLUME and (sounds := self.sounds):
-            return NumberSpec(Read.PARTS, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=sounds.volume)
         if control is Control.LOGO:
             for report in self.reports:
                 if report.name == "logo_mode":
@@ -1172,7 +1162,7 @@ class Resolved:
             read
             for control in Control
             if control in self.controls
-            and (read := CONTROL_SPECS[control].read) not in (*IDENTITY_READS, Read.PARTS)
+            and (read := self.control_spec(control).read) not in (*IDENTITY_READS, Read.PARTS)
             and not any(register.read is read for register in self.write_only_registers)
         )
         video: tuple[Read, ...] = ()

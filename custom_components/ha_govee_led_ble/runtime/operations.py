@@ -10,7 +10,6 @@ from ..models.vocab import (
     Evidence,
     LayeredReply,
     Read,
-    Register,
 )
 from . import intents, status
 from .intents import Intent, Query
@@ -102,10 +101,8 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
         case intents.PartPower(key, on):
             return {("part", intents.lamp_part(m, key).enable): on}
         case intents.SetRegister(register, value):
-            if register is Register.LOCAL_SOUND or (register is Register.LOCAL_SOUND_ENABLED and value):
-                track = value if register is Register.LOCAL_SOUND else intents.first_sound(m)
-                return {"local_sound": track, "local_sound_playback": 1, "local_sound_enabled": 1}
-            return {register.value: value}
+            setting = m.setting(register)
+            return {register.value: value, **(setting.shows(value) if setting and setting.shows else {})}
         case intents.SetLightCount(count):
             return {Read.PHYSICAL_IC_COUNT.value: count}
         case intents.SetLogo(colour, brightness):

@@ -6,8 +6,8 @@ from ...protocol.frame import guard
 from .controls import _device_frames, _dreamview
 from .controls import brightness_segments as brightness_segments
 from .controls import cancel_light_count as cancel_light_count
+from .controls import check_register as check_register
 from .controls import combined_query as combined_query
-from .controls import first_sound as first_sound
 from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
 from .controls import lit as lit

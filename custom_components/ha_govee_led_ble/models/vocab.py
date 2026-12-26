@@ -340,44 +340,6 @@ INSTALLATION_DIAGRAMS = SelectSpec(
 
 CONTROL_SPECS: Mapping[Control, ControlSpec] = MappingProxyType(
     {
-        Control.PROJECTOR_PAIRING: SwitchSpec(Register.PROJECTOR_PAIRING, visible_default=False),
-        Control.PAIRING_PROMPT: SwitchSpec(Register.PAIRING_PROMPT),
-        Control.QUIET_START: SwitchSpec(Register.QUIET_START),
-        Control.LOCAL_SOUND_ENABLED: SwitchSpec(Register.LOCAL_SOUND_ENABLED),
-        Control.DREAMVIEW_LASER: SwitchSpec(Register.DREAMVIEW_LASER),
-        Control.LOCAL_SOUND_PLAYBACK: SwitchSpec(Register.LOCAL_SOUND_PLAYBACK),
-        Control.LOCAL_VOLUME: NumberSpec(
-            Read.PARTS, enabled_default=True, register=Register.LOCAL_VOLUME, bounds=(0, 100)
-        ),
-        Control.LOCAL_SOUND: SelectSpec(
-            Register.LOCAL_SOUND,
-            tuple(
-                (name, code)
-                for code, name in enumerate(
-                    (
-                        "deep_water",
-                        "night_sky",
-                        "lullaby",
-                        "woodland_birds",
-                        "summer_insects",
-                        "light_rain",
-                        "running_water",
-                        "ocean_surf",
-                        "fire",
-                        "rain_drops",
-                        "bird_calls",
-                        "waterside_breeze",
-                        "wind",
-                        "calm",
-                        "upbeat",
-                        "night_music",
-                        "clock",
-                        "train",
-                    ),
-                    1,
-                )
-            ),
-        ),
         Control.POWER_ON_BEHAVIOUR: SelectSpec(
             Register.POWER_ON_BEHAVIOUR,
             (("previous", 0), ("on", 1), ("off", _POWER_ON_OFF)),

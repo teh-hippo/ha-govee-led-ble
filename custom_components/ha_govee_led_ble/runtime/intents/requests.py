@@ -284,7 +284,6 @@ DREAMVIEW_INTENTS = (
 class SetRegister:
     register: Register
     value: int
-    track: int | None = None
 
 
 @dataclass(frozen=True)
