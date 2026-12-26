@@ -8,6 +8,7 @@ from ..vocab import (
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    counted_palette,
     fountain,
     hopping,
     replace,
@@ -27,36 +28,32 @@ _LIVE = (
     MusicMode("spectrum", MusicCode.spectrum),
     MusicMode("rolling", MusicCode.rolling),
 )
-_OWN = (
-    MusicMode("splash", _WIRE.CameraMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-    MusicMode("spring", _WIRE.CameraMode.spring, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
+_OWN = counted_palette(
+    MusicMode("splash", _WIRE.CameraMode.splash, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode("spring", _WIRE.CameraMode.spring, MusicPreset(MUSIC_PALETTE, {})),
     MusicMode(
         "painting",
         _WIRE.CameraMode.painting,
         MusicPreset(MUSIC_PALETTE, {"colour_change": _CHANGE.multi}),
         parameters={"colour_change": MusicParameterSpec.choice(_CHANGE.multi, _CHANGE.single, _CHANGE.multi)},
-        counted_palette=True,
     ),
     MusicMode(
         "beat",
         _WIRE.CameraMode.beat,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.BeatDirection.clockwise}),
         parameters={"direction": MusicParameterSpec.choice(_WIRE.BeatDirection.clockwise)},
-        counted_palette=True,
     ),
     MusicMode(
         "windmill",
         _WIRE.CameraMode.windmill,
         MusicPreset(MUSIC_PALETTE, {}),
         palette_range=(2, 8),
-        counted_palette=True,
     ),
     MusicMode(
         "flowing_light",
         _WIRE.CameraMode.flowing_light,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.right}),
         parameters={"direction": MusicParameterSpec.choice(_WIRE.FlowDirection.right)},
-        counted_palette=True,
     ),
 )
 

@@ -5,12 +5,12 @@ from typing import TYPE_CHECKING, cast
 
 from ..protocol.converters import brightness_percent
 from ..protocol.writers import standard_queries
+from .music_replies import described_music
 from .part_status import INDIVIDUAL_SWITCHES
 from .status import (
     SEGMENT_READS,
     STANDARD_POLLED,
     ConnectRead,
-    InlineMusic,
     PartStatus,
     PolledRead,
     Queries,
@@ -22,14 +22,6 @@ from .status import (
 
 if TYPE_CHECKING:
     from .product import Resolved
-
-_MUSIC = {
-    "single_music": InlineMusic.SINGLE,
-    "styled_music": InlineMusic.STYLED,
-    "style_and_sensitivity": InlineMusic.STYLED_SENSITIVITY,
-    "picker_music": InlineMusic.STANDARD_PALETTE,
-    "device_style": InlineMusic.DEVICE_STYLE,
-}
 
 
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
@@ -97,7 +89,7 @@ def _schedule(
 
 
 def bind_reports(model: Resolved) -> StandardStatus:
-    from .product import SectionReport  # noqa: PLC0415 - product imports the report binder.
+    from .product import MusicReport, SectionReport  # noqa: PLC0415 - product imports the report binder.
 
     reports = {source.name: source for source in model.reports}
     if len(reports) != len(model.reports):
@@ -106,10 +98,10 @@ def bind_reports(model: Resolved) -> StandardStatus:
     pages = reports.get("sections")
     if pages is not None and not isinstance(pages, SectionReport):
         raise TypeError("Expected a section report")
+    music = reports.get("music")
+    if music is not None and not isinstance(music, MusicReport):
+        raise TypeError("Expected a music report")
     parts = INDIVIDUAL_SWITCHES if "indexed_switches" in reports else model.declared_part_status
-    inline = next((_MUSIC[name] for name in reports if name in _MUSIC), None)
-    if inline is InlineMusic.STYLED and reports["styled_music"].options.get("capped"):
-        inline = InlineMusic.STYLED_CAPPED
     names = set(reports)
     bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
     reads, polled, combined_mode = _schedule(model, names, parts, bulk)
@@ -120,6 +112,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
     light = model.light
     mode = reports["mode"].options if "mode" in reports else {}
     return StandardStatus(
+        read_music=music.read if music else described_music,
         brightness_reply=light.brightness.decode if light.brightness else brightness_percent,
         segment_group_size=pages.size if pages else None,
         minimum_page_lights=pages.minimum_lights if pages else None,
@@ -135,10 +128,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
         reported_kelvin=model.kelvin,
         unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
         scene_field=str(mode.get("scene_field", "scene_id")),
-        reuse_music_colour=bool(model.music_spec and model.music_spec.start.options.get("keeps_setting")),
-        inline_music=inline,
-        inline_all_music_colours="external_music" in reports
-        and bool(reports["external_music"].options.get("inline_all")),
         section_colour=pages.colour if pages else SectionColour.PAGE,
         part_status=parts,
         part_mask_reply="switch_mask" in reports,

@@ -5,7 +5,21 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
-from ..vocab import WHOLE_BASIC_PALETTE, StaticColour, or_as_tint, send_whole, signed, swatch_with_temperature
+from ..vocab import (
+    BLOOM,
+    DYNAMIC_AND_SOFT,
+    SHINY,
+    WHOLE_BASIC_PALETTE,
+    StaticColour,
+    or_as_tint,
+    send_whole,
+    signed,
+    style_and_sensitivity,
+    style_by_code,
+    style_by_flag,
+    styled_music,
+    swatch_with_temperature,
+)
 from .identity import Policy
 
 identity = product_identity(query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, policy=Policy)
@@ -43,14 +57,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    if advertised_v2:
+        reply = style_by_code if palettes else style_by_flag
+    else:
+        reply = style_and_sensitivity if palettes else styled_music
     yield spec.music(
-        unit.menu.dynamic_and_soft(palettes=True) if palettes else unit.menu.dynamic_and_soft,
+        (*DYNAMIC_AND_SOFT, BLOOM, SHINY) if palettes else DYNAMIC_AND_SOFT,
         via.music if advertised_v2 else via.styled_music,
         sensitivity=(0, 99),
+        confirm=read.ack if reply is style_by_flag else None,
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
     yield spec.reports(
         read.mode,
-        read.picker_music(unit) if advertised_v2 else read.style_and_sensitivity if palettes else read.styled_music,
+        read.music(reply),
     )

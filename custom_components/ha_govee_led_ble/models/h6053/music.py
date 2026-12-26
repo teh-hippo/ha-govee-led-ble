@@ -10,11 +10,10 @@ from ..vocab import (
     MUSIC_PALETTE,
     RED,
     BarMask,
-    Music,
     MusicCode,
     MusicMode,
-    MusicModeOverride,
     MusicPreset,
+    replace,
 )
 
 _WIRE = schema_root("h6053")
@@ -30,8 +29,6 @@ _BASE_MODES = (
     MusicMode("spray", MusicCode.spray, colour_targets=_TARGETS),
 )
 
-_EARLY_CODES = {mode.name: MusicModeOverride(code=mode) for mode in _EARLY}
-
 _EXTENDED_MODES = (
     *_BASE_MODES,
     MusicMode("beat", MusicCode.beat_palette, MusicPreset((RED, GREEN, BLUE), {}), palette_range=(2, 8)),
@@ -41,8 +38,12 @@ _EXTENDED_MODES = (
 )
 
 
-def music(*, extended: bool, early: bool) -> Music:
-    return Music(modes=_EXTENDED_MODES if extended else _BASE_MODES, mode_overrides=_EARLY_CODES if early else {})
+def music(*, extended: bool, early: bool) -> tuple[MusicMode, ...]:
+    modes = _EXTENDED_MODES if extended else _BASE_MODES
+    if not early:
+        return modes
+    codes = {mode.name: mode for mode in _EARLY}
+    return tuple(replace(mode, code=codes.get(mode.slug, mode.code)) for mode in modes)
 
 
 def early_selector(

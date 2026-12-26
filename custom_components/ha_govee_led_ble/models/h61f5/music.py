@@ -1,40 +1,48 @@
-"""Music modes beyond the standard strip set."""
+"""The strip's music effects, for its light count."""
 
 from ...protocol.frame import schema_root
 from ..vocab import (
+    BLOOM,
     MUSIC_PALETTE,
-    Music,
+    SHINY,
+    STANDARD_MUSIC_MODES,
+    MusicCode,
     MusicMode,
-    MusicModeOverride,
     MusicPreset,
-    Recipe,
-    RgbicMusicOptions,
+    counted_palette,
+    fountain,
+    hopping,
+    scaled_day_and_night,
+    scaled_piano_keys,
+    sensitivity_alone,
+    separation,
 )
 
-_WIRE = schema_root("h61f5")
+_CODE = schema_root("h61f5").StripMode
+_PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
-MUSIC = Music(
-    modes=(
-        MusicMode("splash", _WIRE.StripMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-        MusicMode("orbit", _WIRE.StripMode.orbit, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-        MusicMode("ripple", _WIRE.StripMode.ripple, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-        MusicMode(
-            "spring",
-            _WIRE.StripMode.spring,
-            MusicPreset(MUSIC_PALETTE, {}),
-            counted_palette=True,
-            palette_range=(2, 8),
-        ),
-        MusicMode(
-            "meteor",
-            _WIRE.StripMode.meteor,
-            MusicPreset(MUSIC_PALETTE, {}),
-            counted_palette=True,
-            palette_range=(4, 8),
-        ),
-    ),
-    recipe=Recipe.RGBIC,
-    mode_overrides={"energetic": MusicModeOverride(colour_modes=("auto", "specified"), default_colour_mode="auto")},
-    rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True),
-    companion_sensitivity_only=True,
+_OWN = counted_palette(
+    MusicMode("splash", _CODE.splash, _PALETTE),
+    MusicMode("orbit", _CODE.orbit, _PALETTE),
+    MusicMode("ripple", _CODE.ripple, _PALETTE),
+    MusicMode("spring", _CODE.spring, _PALETTE, palette_range=(2, 8)),
+    MusicMode("meteor", _CODE.meteor, _PALETTE, palette_range=(4, 8)),
 )
+
+
+def music(lights: int) -> tuple[MusicMode, ...]:
+    _energetic, *inline = STANDARD_MUSIC_MODES
+    return (
+        MusicMode("energetic", MusicCode.energetic),
+        *inline,
+        *sensitivity_alone(
+            separation(lights),
+            hopping(lights),
+            scaled_piano_keys(lights),
+            fountain(lights, fewest_pieces=1),
+            scaled_day_and_night(lights),
+            BLOOM,
+            SHINY,
+        ),
+        *_OWN,
+    )

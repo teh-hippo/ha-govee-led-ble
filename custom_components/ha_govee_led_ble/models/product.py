@@ -9,7 +9,14 @@ from typing import Any, Literal
 
 from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
-from ..protocol.writers import early_commands, standard_commands
+from ..protocol.writers import (
+    early_commands,
+    masked_music,
+    paired_music,
+    plain_music,
+    standard_commands,
+    whole_music,
+)
 from .appearance import Appearance
 from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
@@ -29,7 +36,8 @@ from .grouped_layers import GroupedTemplates
 from .identity import IdentityPolicy
 from .lamp_presets import DevicePresets
 from .light_routes import bind_commands
-from .music_routes import bind_music
+from .music import bind_music
+from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
@@ -276,9 +284,11 @@ class Design:
 
 @dataclass(frozen=True, slots=True)
 class Music:
-    programmes: Menu | MusicOptions | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
-    start: Operation
+    programmes: tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
+    start: Callable[..., bytes] | None = None  # None: every effect brings its own
     sensitivity: tuple[int, int] | None = None
+    confirm: Observation | None = None  # None: the mode reply
+    keeps_sensitivity: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,6 +363,12 @@ class SectionReport(Observation):
     replay_levels_through: int | None = None
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MusicReport(Observation):
+    name: str = "music"
+    read: ReadMusic
+
+
 @dataclass(frozen=True, slots=True)
 class Reports:
     physical: int | None
@@ -369,18 +385,10 @@ class Reports:
     indexed_switches = Observation("indexed_switches")
     logo_mode = Observation("logo_mode")
     mode = Observation("mode")
-    palette_music = Observation("picker_music")
-    device_style = Observation("device_style")
 
     @staticmethod
-    def picker_music(unit: Unit) -> Observation:
-        return Reports.palette_music if unit.picker_palettes else Reports.device_style
-
-    @staticmethod
-    def original_music(firmware: ReportedVersion) -> Observation:
-        if firmware.at_least("1.07.00"):
-            return Reports.style_and_sensitivity
-        return Reports.styled_music if firmware.at_least("1.03.00") else Reports.single_music
+    def music(reader: ReadMusic) -> MusicReport:
+        return MusicReport(read=reader)
 
     power = Observation("power")
     prefix_status = Observation("prefix_status")
@@ -407,10 +415,7 @@ class Reports:
             replay_levels_through=replay_levels_through,
         )
 
-    single_music = Observation("single_music")
     static_mode = Observation("static_mode")
-    style_and_sensitivity = Observation("style_and_sensitivity")
-    styled_music = Observation("styled_music")
     switch_mask = Observation("switch_mask")
     video = Observation("video")
 
@@ -445,13 +450,12 @@ class Operations(SceneRoutes):
     calibrate_hdr = Operation("calibrate_hdr")
     camera_position = Operation("camera_position")
     controller = Operation("controller")
-    counted_palette = Operation("counted_palette")
     current_limit = Operation("current_limit")
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
     disconnect_speaker = Operation("disconnect_speaker")
     early_gradual = Operation("early_gradual")
-    early_music = Operation("early_music")
+    early_music = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     edit_fresh_video = Operation("edit_fresh_video")
@@ -475,33 +479,32 @@ class Operations(SceneRoutes):
     ) -> White:
         return White(KelvinRange(low, high, display=display, palette_aliases=palette_aliases), direct_rgb)
 
-    masked_music = Operation("masked_music")
+    masked_music = staticmethod(masked_music.music_selector)
     module = Operation("module")
-    music = Operation("music")
-    paired_music = Operation("paired_music")
+    music = staticmethod(standard_commands.music_selector)
+    paired_music = staticmethod(paired_music.music)
     part_level = Operation("part_level")
     part_switch = Operation("part_switch")
     percent = Brightness()
-    plain_music = Operation("plain_music")
+    plain_music = staticmethod(plain_music.music_selector)
     power = staticmethod(standard_commands.power)
     power_return = Operation("power_return")
     power_return_state = Operation("power_return_state")
     refresh_installation = Operation("refresh_installation")
     relative_level = Operation("relative_level")
-    rhythm_flag = Operation("rhythm_flag")
+    rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
     @staticmethod
     def scaled(low: int, high: int) -> Brightness:
         return Brightness(BrightnessRegister(low, high))
 
-    scaled_music = Operation("scaled_music")
     scene_groups = Operation("scene_groups")
     set_logo = Operation("set_logo")
     set_low_blue_light = Operation("set_low_blue_light")
     set_section_levels = Operation("set_section_levels")
-    single_music = Operation("single_music")
+    single_music = staticmethod(whole_music.single_music_selector)
     strip_direction = Operation("strip_direction")
-    styled_music = Operation("styled_music")
+    styled_music = staticmethod(whole_music.music_selector)
     swap_bars = Operation("swap_bars")
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
@@ -528,21 +531,12 @@ class Menus:
     accumulation = Menu("accumulation")
     drawing = Menu("drawing")
     dual_section = Menu("dual_section")
-    dynamic = Menu("dynamic")
-    dynamic_and_soft = Menu("dynamic_and_soft")
-    floor_programmes = Menu("floor_programmes")
     grouped = Menu("grouped")
     grouped_meteors_layers = Menu("grouped_meteors_layers")
     layer_presets = Menu("layer_presets")
     native_diy = Menu("native_diy")
     native_paint = Menu("native_paint")
     normal_layers = Menu("normal_layers")
-
-    @staticmethod
-    def original_music(firmware: ReportedVersion, *, single: str = "dynamic") -> Menu:
-        if firmware.at_least("1.07.00"):
-            return Menus.dynamic_and_soft(palettes=True)
-        return Menus.dynamic_and_soft if firmware.at_least("1.03.00") else Menus.dynamic(single=single)
 
     @staticmethod
     def paint(lights: Lights | int, choices: PaintSpec = PHYSICAL_IC_PAINT) -> Menu:
@@ -553,7 +547,6 @@ class Menus:
 
     palettes = Menu("palettes")
     projection = Menu("projection")
-    rgbic = Menu("rgbic")
     rgbic_layers = Menu("rgbic_layers")
     ripple_compose = Menu("ripple_compose")
     scenes: SceneMenu
@@ -561,7 +554,6 @@ class Menus:
     source_fade = Menu("source_fade")
     spatial = Menu("spatial")
     stock_layers = Menu("stock_layers")
-    strip_programmes = Menu("strip_programmes")
 
 
 @dataclass(frozen=True, slots=True)
@@ -679,10 +671,6 @@ class Unit:
             self.hardware.in_half_open_range(low, high)
             for low, high in (("2.01.00", "2.02.00"), ("3.00.00", "3.04.00"), ("3.05.00", "4.00.00"))
         )
-
-    @property
-    def picker_music(self) -> Menu:
-        return self.menu.dynamic_and_soft(palettes=True) if self.picker_palettes else self.menu.dynamic_and_soft
 
 
 @dataclass(frozen=True)
@@ -1233,7 +1221,7 @@ class Resolved:
             self.sections and self.sections.confirm
         ):
             return self.sections.confirm
-        if capability is Capability.MUSIC and Reports.device_style in self.reports:
+        if capability is Capability.MUSIC and self.music_spec and self.music_spec.confirm == Reports.ack:
             return ACK
         if capability is Capability.BRIGHTNESS and self.light.brightness and self.light.brightness.confirm:
             source = self.light.brightness.confirm

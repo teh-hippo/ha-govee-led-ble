@@ -7,6 +7,9 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Pacing
 from ..vocab import (
     EARLY_STRIP_PALETTE,
+    MASKED_MUSIC_MODES,
+    PLAIN_MUSIC_MODES,
+    STANDARD_MUSIC_MODES,
     StaticColour,
     flagged,
     on_pages,
@@ -16,6 +19,7 @@ from ..vocab import (
     send_sections,
     send_whole_early,
 )
+from .music import uploaded_effects
 
 identity = product_identity(
     protocols=("1/1", "1/2", "2/1", "2/2", "3/1"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
@@ -73,8 +77,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
+    inline = (
+        MASKED_MUSIC_MODES
+        if shared_reader and early
+        else (STANDARD_MUSIC_MODES if shared_reader and later else PLAIN_MUSIC_MODES)
+    )
     yield spec.music(
-        unit.menu.strip_programmes(uploaded=uploaded_music),
+        (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.masked_music if shared_reader and early else via.music if shared_reader and later else via.plain_music,
         sensitivity=(0, 99),
     )

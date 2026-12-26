@@ -3,17 +3,19 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import IntEnum
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-from ..protocol.writers import counted_palette_music
-from ..protocol.writers.counted_palette_music import CountedPaletteMusic
+from ..protocol.writers import effect_bodies
 from ..protocol.writers.early_commands import Early
 from ..protocol.writers.masked_music import Music as MaskedMusic
 from ..protocol.writers.plain_music import Music as PlainMusic
 from ..protocol.writers.standard_commands import Selectors
-from .geometry import Recipe
+
+if TYPE_CHECKING:
+    from .product import Resolved
 
 MusicCode = Selectors.MusicMode
+FloorMusicCode = Selectors.RhythmFlagMusicMode
 EarlyMusicCode = Early.MusicMode
 
 type Rgb = tuple[int, int, int]
@@ -82,7 +84,7 @@ class MusicMode:
     slug: str
     code: int
     preset: MusicPreset | None = None
-    default_sensitivity: int | None = None  # None: Music.sensitivity
+    default_sensitivity: int | None = None  # None: the lamp's highest
     colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
     default_colour_mode: Literal["auto", "specified"] | None = "auto"
     default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for
@@ -93,7 +95,8 @@ class MusicMode:
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
     palette_range: tuple[int, int] = (1, MUSIC_PALETTE_MAX)
     colour_targets: Mapping[str, int] = field(default_factory=dict)
-    counted_palette: bool = False
+    upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = effect_bodies.music_body
+    starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] | None = None  # None: the lamp's start command
     parts: Mapping[str, tuple[MusicMode, ...]] = field(default_factory=dict)  # what each part can play in this mode
 
     def __post_init__(self) -> None:
@@ -161,6 +164,7 @@ MASKED_MUSIC_MODES = (
     MusicMode("spectrum", MaskedMusic.MusicMode.spectrum),
     MusicMode("rolling", MaskedMusic.MusicMode.rolling),
 )
+DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (MusicMode("dynamic", MusicCode.dynamic), MusicMode("soft", MusicCode.soft))
 STANDARD_MUSIC_MODES = (
     MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
@@ -170,141 +174,48 @@ STANDARD_MUSIC_MODES = (
 
 
 @dataclass(frozen=True)
-class MusicModeOverride:
-    code: int | None = None
-    colour_modes: tuple[Literal["auto", "specified"], ...] | None = None
-    default_colour_mode: Literal["auto", "specified"] | None = None
+class Music:
+    """The effects a lamp plays at its light count."""
+
+    modes: tuple[MusicMode, ...]
+    sensitivity_max: int = 99
+    keeps_sensitivity: bool = False  # the lamp never takes a new one, so starting an effect repeats what it reported
 
     def __post_init__(self) -> None:
-        if self.default_colour_mode is not None and (
-            self.colour_modes is None or self.default_colour_mode not in self.colour_modes
-        ):
-            raise ValueError("the default music colour mode must be among its colour modes")
+        count = len(self.modes)
+        if len({mode.slug for mode in self.modes}) != count or len({mode.code for mode in self.modes}) != count:
+            raise ValueError("music slugs and codes must be unique")
 
-
-@dataclass(frozen=True)
-class RgbicMusicOptions:
-    scaled_piano: bool = False
-    scaled_day_and_night: bool = False
-    count_sets_speed: bool = False
-    zero_fountain_pieces: bool = False
-    include_shiny: bool = True
-    soft_start: bool = False
-    energetic_companion: bool = False
-
-
-@dataclass(frozen=True)
-class Music:
-    modes: tuple[MusicMode, ...] = ()
-    recipe: Recipe | None = None
-    scaled: Callable[[MusicMode, int], MusicMode] | None = None  # a mode for the installed light count
-    sensitivity_max: int = 99
-    sensitivity_default: int | None = None  # what a mode starts with when none is asked for; None: the maximum
-    rgbic: RgbicMusicOptions = field(default_factory=RgbicMusicOptions)
-    mode_overrides: Mapping[str, MusicModeOverride] = field(default_factory=dict)
-    body_format: Literal["standard", "counted_palette"] = "standard"
-    write_body: Callable[..., list[bytes]] = counted_palette_music.music_body  # for counted palettes
-    companion_sensitivity_only: bool = False
-    sensitivity_only_modes: tuple[str, ...] = ()
+    def mode(self, slug: str) -> MusicMode | None:
+        return next((mode for mode in self.modes if mode.slug == slug), None)
 
     def has_preset(self, slug: str) -> bool:
-        return any(mode.slug == slug and mode.preset is not None for mode in self.modes)
+        return (mode := self.mode(slug)) is not None and mode.preset is not None
 
     def can_update_sensitivity(self, slug: str) -> bool:
-        return self.format_for(slug) != "standard" or any(
-            mode.slug == slug and mode.sensitivity_alone for mode in self.modes
-        )
-
-    def __post_init__(self) -> None:
-        for mode in self.modes:
-            if not (mode.counted_palette or self.body_format == "counted_palette"):
-                continue
-            if mode.colour_modes or mode.default_colour_mode is not None or mode.supports_calm:
-                raise ValueError(f"counted-palette music selector {mode.slug} supports only mode and sensitivity")
-            if mode.preset is None and (mode.parameters or mode.palette_range != (1, MUSIC_PALETTE_MAX)):
-                raise ValueError(f"counted-palette music mode {mode.slug} needs a preset for body settings")
-            if mode.preset is None:
-                continue
-            for name, value in mode.preset.settings.items():
-                channels = value if isinstance(value, tuple) else (value,)
-                if (isinstance(value, tuple) and len(value) != _RGB_CHANNELS) or not all(
-                    isinstance(channel, int) and 0 <= channel <= _CHANNEL_MAX for channel in channels
-                ):
-                    raise ValueError(f"counted-palette music preset field {name} must be a byte or RGB colour")
-            for name, spec in mode.parameters.items():
-                if (
-                    name not in mode.preset.settings
-                    or spec.allow_none
-                    or (spec.kind == "number" and not 0 <= spec.minimum <= spec.maximum <= _CHANNEL_MAX)
-                    or (spec.kind == "select" and not spec.wire_values)
-                ):
-                    raise ValueError(f"counted-palette music parameter {name} needs a writable preset field")
-                check_music_parameters(mode.slug, mode.parameters, {name: spec.default})
-                default = (
-                    spec.wire_values[spec.options.index(str(spec.default))] if spec.kind == "select" else spec.default
-                )
-                if mode.preset.settings[name] != default:
-                    raise ValueError(f"counted-palette music parameter {name} must match its preset default")
-
-    def format_for(self, slug: str) -> Literal["standard", "counted_palette"]:
-        return (
-            "counted_palette"
-            if any(mode.slug == slug and mode.counted_palette for mode in self.modes)
-            else self.body_format
-        )
-
-    @property
-    def sensitivity(self) -> int:
-        return self.sensitivity_max if self.sensitivity_default is None else self.sensitivity_default
+        return (mode := self.mode(slug)) is not None and mode.sensitivity_alone
 
     def effective_sensitivity(self, requested: int | None) -> int:
         if requested is None:
-            requested = self.sensitivity
+            return self.sensitivity_max
         if requested < 0:
             raise ValueError("music sensitivity is outside model limits")
         return min(requested, self.sensitivity_max)
 
 
-RGB_MUSIC = Music(modes=(MusicMode("dynamic", MusicCode.dynamic), MusicMode("soft", MusicCode.soft)))
-_ENERGETIC_COLOUR = MusicModeOverride(colour_modes=("auto", "specified"), default_colour_mode="auto")
-PANEL_MUSIC = Music(
-    modes=(
-        MusicMode("splash", CountedPaletteMusic.PanelMode.splash, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-        MusicMode("orbit", CountedPaletteMusic.PanelMode.orbit, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-        MusicMode("ripple", CountedPaletteMusic.PanelMode.ripple, MusicPreset(MUSIC_PALETTE, {}), counted_palette=True),
-        MusicMode(
-            "spring",
-            CountedPaletteMusic.PanelMode.spring,
-            MusicPreset(MUSIC_PALETTE, {}),
-            counted_palette=True,
-            palette_range=(2, 8),
-        ),
-        MusicMode(
-            "meteor",
-            CountedPaletteMusic.PanelMode.meteor,
-            MusicPreset(MUSIC_PALETTE, {}),
-            counted_palette=True,
-            palette_range=(4, 8),
-        ),
-    ),
-    recipe=Recipe.RGBIC,
-    mode_overrides={
-        "energetic": _ENERGETIC_COLOUR,
-        "piano_keys": MusicModeOverride(code=MusicCode.piano_keys_alternate),
-    },
-    rgbic=RgbicMusicOptions(scaled_piano=True, scaled_day_and_night=True, zero_fountain_pieces=True),
-)
-
-FLOOR_LAMP_MUSIC = Music(
-    modes=(
-        MusicMode("energetic", Selectors.RhythmFlagMusicMode.energetic),
-        MusicMode("rhythm", Selectors.RhythmFlagMusicMode.rhythm, supports_calm=True),
-        MusicMode("bounce", Selectors.RhythmFlagMusicMode.bounce),
-        MusicMode("hopping", Selectors.RhythmFlagMusicMode.hopping),
-        MusicMode("beat", Selectors.RhythmFlagMusicMode.beat),
-        MusicMode("spray", Selectors.RhythmFlagMusicMode.spray),
-    )
-)
+def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
+    """The lamp's effects for the installed light count."""
+    spec = model.music_spec
+    if spec is None:
+        return None
+    modes = spec.programmes
+    if not isinstance(modes, tuple):
+        lights = lights or model.lights
+        modes = modes(lights) if lights else ()
+    if spec.start is None and any(mode.starts is None for mode in modes):
+        raise ValueError("music needs a start command")
+    limits = {} if spec.sensitivity is None else {"sensitivity_max": spec.sensitivity[1]}
+    return Music(modes, keeps_sensitivity=spec.keeps_sensitivity, **limits)
 
 
 def check_music_palette(mode: MusicMode, palette: Sequence[object]) -> None:

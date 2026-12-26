@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from ...protocol.frame import schema_root
 from ..music import music_for_parts
-from ..vocab import MUSIC_PALETTE, NO_COLOUR, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _CODE = schema_root("h607c").PoleMode
 
@@ -86,10 +86,7 @@ _BASE = (
     _NONE,
 )
 
-MUSIC = Music(
-    body_format="counted_palette",
-    modes=(
-        music_for_parts("paired", _CODE.paired, {"pole": _POLE, "base": _BASE}, pole="hopping", base="rhythm"),
-        *_MODES,
-    ),
+MUSIC = counted_palette(
+    music_for_parts("paired", _CODE.paired, {"pole": _POLE, "base": _BASE}, pole="hopping", base="rhythm"),
+    *_MODES,
 )

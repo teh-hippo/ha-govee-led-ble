@@ -27,7 +27,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, SCENES)
     yield spec.music(
         EXTENDED_MUSIC if unit.firmware.at_least("1.00.23") else MUSIC,
-        via.counted_palette,
         sensitivity=(0, 99),
     )
     yield spec.design(

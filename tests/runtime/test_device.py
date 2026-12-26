@@ -25,13 +25,12 @@ from custom_components.ha_govee_led_ble.models.static_colour import send_section
 from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
     ConnectRead,
+    Music,
     Pacing,
     QuantitySelection,
     Read,
-    Recipe,
     Register,
     VideoSetting,
-    rgbic_music,
 )
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BULK_PREFIX,
@@ -71,6 +70,7 @@ from custom_components.ha_govee_led_ble.runtime.trace import Trace
 from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, frame, lamp_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.music import strip_music
 from tests.runtime.products import paced, pair
 
 
@@ -120,7 +120,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     if fixed:
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
-        yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))
+        yield spec.music(strip_music, via.music, sensitivity=(0, 99))
         yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
     else:
         installation = via.light_count(1, capacity, nominal=capacity)
@@ -2142,7 +2142,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
             assert await device.submit(Query(Read.PHYSICAL_IC_COUNT))
             current = device.identity.current
             assert (current.segments, current.lights) == (14, count)
-            assert current.music == replace(rgbic_music(count), recipe=Recipe.RGBIC)
+            assert current.music == Music(strip_music(count))
             assert current.layered_presets[3].layers[0].selection == QuantitySelection(count // 5, continuous=True)
 
         lamp.versions[Domain.firmware] = b"0.99.00"

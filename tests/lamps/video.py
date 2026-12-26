@@ -16,7 +16,13 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
-from custom_components.ha_govee_led_ble.models.vocab import EARLY_COMMANDS, VideoLayout
+from custom_components.ha_govee_led_ble.models.vocab import (
+    EARLY_COMMANDS,
+    STANDARD_MUSIC_MODES,
+    EarlyMusicCode,
+    MusicMode,
+    VideoLayout,
+)
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
 
@@ -31,9 +37,15 @@ def _scene_menu() -> SceneMenu:
 
 
 _SCENES = _scene_menu()
-_ORIGINAL_MUSIC = choices.music("early_music", "spectrum", own_command=True)
 _CAMERA = choices.camera()
 _IDENTITY = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
+
+_ORIGINAL_MUSIC = (
+    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
+    MusicMode("rhythm", EarlyMusicCode.rhythm, supports_calm=True),
+    MusicMode("spectrum", EarlyMusicCode.spectrum),
+    MusicMode("rolling", EarlyMusicCode.rolling),
+)
 
 
 def describe(
@@ -80,8 +92,8 @@ def describe(
     else:
         yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
-        _ORIGINAL_MUSIC.programmes if original else unit.menu.strip_programmes,
-        _ORIGINAL_MUSIC.start if original else via.music,
+        _ORIGINAL_MUSIC if original else STANDARD_MUSIC_MODES,
+        via.early_music if original else via.music,
         sensitivity=(0, 99 if original else 100),
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware

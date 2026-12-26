@@ -329,8 +329,8 @@ def complete[I: Intent](
         isinstance(intent, MusicIntent)
         and intent.colour is None
         and model is not None
-        and model.status.reuse_music_colour
         and model.music is not None
+        and model.music.keeps_sensitivity
         and any(mode.slug == intent.mode and "specified" in mode.colour_modes for mode in model.music.modes)
         and isinstance(colour := reported("music_colour"), tuple)
     ):

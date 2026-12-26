@@ -2,7 +2,7 @@
 
 from ...protocol.frame import schema_root
 from ..music import music_for_parts
-from ..vocab import MUSIC_PALETTE, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ..vocab import MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h60b0")
 
@@ -45,10 +45,7 @@ _TOP = (*(mode for mode in _MODES if mode.slug in {"bloom", "rhythm", "shiny"}),
 
 _SIDE = (*_MODES, MusicMode("whirlwind", _CODE.whirlwind, _PALETTE), _NONE)
 
-MUSIC = Music(
-    body_format="counted_palette",
-    modes=(
-        *_MODES,
-        music_for_parts("combined", _CODE.combined, {"top": _TOP, "side": _SIDE}, top="bloom", side="stippling"),
-    ),
+MUSIC = counted_palette(
+    *_MODES,
+    music_for_parts("combined", _CODE.combined, {"top": _TOP, "side": _SIDE}, top="bloom", side="stippling"),
 )

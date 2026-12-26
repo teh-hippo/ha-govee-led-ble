@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import EXTENDED_PALETTE, PALETTE
+from .music import extended_music, music
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(retained_palette=True)
@@ -23,11 +24,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual, via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    extra = ("sprawl", "graffiti") if unit.firmware.at_least("1.00.09") else ()
-    sensitivity_only = ("separation", "hopping", "piano_keys", "fountain", "day_and_night", "bloom", "shiny", *extra)
     yield spec.music(
-        unit.menu.rgbic(extra=extra, energetic_companion=True, sensitivity_only=sensitivity_only),
-        via.scaled_music,
+        extended_music if unit.firmware.at_least("1.00.09") else music,
+        via.music,
         sensitivity=(0, 99),
     )
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)

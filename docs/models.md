@@ -131,13 +131,14 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 | The lamp has its own | Declare |
 |---|---|
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
-| Music, setting or speaker command | `via.<operation>.using(writer)` |
+| Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
+| Setting or speaker command | `via.<operation>.using(writer)` |
 | Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |
 | Way of reporting or confirming its part switches | `PartStatus(...)` |
 | Scene upload | A `SceneRoute` with `native_upload` |
 | Effect editor | `unit.menu.<editor>(editor=Editor(...))` |
 | Palette effect with its own settings or body | An `OwnPaletteFamily` |
-| Music upload | `Music(write_body=...)` |
+| Music upload | `MusicMode(upload=...)` |
 | Effect format, also used by its scenes | An `OwnBody` and its family's `read` |
 
 An editor also sends Studio its choices, ranges and labels.  Studio draws what it receives.

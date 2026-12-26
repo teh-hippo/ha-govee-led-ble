@@ -34,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
+    yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
     yield spec.design(unit.menu.grouped(NATIVE, positions=BULBS), via.upload_then_start("a4"))
     if unit.protocol in ("1/2", "1/3"):

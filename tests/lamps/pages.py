@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Read
 from tests.lamps.colour import SECTIONED
+from tests.lamps.music import strip_music
 
 
 def _scene_menu() -> SceneMenu:
@@ -52,7 +53,7 @@ def describe(
     )
     yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
     yield spec.scenes(_SCENES, via.layered_scenes(versioned=versioned))
-    yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))
+    yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15), via.upload_then_start)
     yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)

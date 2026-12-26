@@ -5,8 +5,17 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import FLOOR_LAMP_PALETTE, StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import (
+    FLOOR_LAMP_PALETTE,
+    StaticColour,
+    described_music,
+    every_colour_inline,
+    on_pages,
+    or_as_tint,
+    send_sections,
+)
 from .colour import static_colour
+from .music import MUSIC, extended_music
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(retained_palette=True)
@@ -30,7 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
     )
-    yield spec.music(unit.menu.floor_programmes(extended=extended), via.rhythm_flag, sensitivity=(0, 99))
+    yield spec.music(extended_music if extended else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(FLOOR_LAMP_PALETTE, combined=True), via.upload_then_start)
     if levels:
@@ -39,6 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.external_music(inline_all=not extended),
+        read.external_music,
+        read.music(described_music if extended else every_colour_inline),
         read.sections(3, colour=read.tint, colour_only=not levels),
     )

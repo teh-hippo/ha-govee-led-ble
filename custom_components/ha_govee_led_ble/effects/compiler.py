@@ -6,8 +6,7 @@ from typing import Any
 
 from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
-from ..models.music import MusicMode, check_music_palette, check_music_parameters
-from ..models.music_routes import bind_music
+from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
 from ..models.vocab import (
     HDMI_BLANK_DELAYS,

@@ -14,10 +14,7 @@ from ...models.vocab import (
     MusicPreset,
 )
 from ...protocol.converters import Rgb
-from ...protocol.writers import (
-    counted_palette_music,
-    effect_bodies,
-)
+from ...protocol.writers import counted_palette_music
 from .requests import MusicIntent
 
 
@@ -55,48 +52,34 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
         intent.palette,
         dict(intent.parameters),
     )
-    assert m.music is not None
-    target_mask = _music_colour_target(m, intent.mode, intent.colour_target, colour)
-    body_format = m.music.format_for(intent.mode)
-    sensitivity_selector = body_format != "standard"
+    target_mask = _music_colour_target(mode, intent.colour_target, colour)
     if target_mask is not None and intent.sensitivity_only:
         raise ValueError("this music selector cannot target a fixed colour")
-    if sensitivity_selector:
-        settings = preset.settings if preset else {}
-        own = m.music.body_format == body_format
-        selector = (m.commands.writers.music_selector if own else counted_palette_music.selector)(mode, value, settings)
-        if intent.sensitivity_only:
-            return [selector]
-        writer = m.music.write_body
+    if intent.sensitivity_only and not mode.sensitivity_alone:
+        raise ValueError("this music format has no sensitivity-only selector")
+    if mode.starts is not None:
+        selector = mode.starts(mode.code, value, preset.settings if preset else {})
     else:
-        if intent.sensitivity_only:
-            if m.music.can_update_sensitivity(intent.mode):
-                if m.music_spec and m.music_spec.start.name == "rhythm_flag":
-                    return [m.commands.writers.music_selector(mode, value)]
-                return [counted_palette_music.selector(mode, value)]
-            raise ValueError("this music format has no sensitivity-only selector")
+        assert m.music is not None
         options = {"mask": target_mask} if target_mask is not None else {}
-        if m.status.reuse_music_colour:
-            value = intent.retained
-        selector = m.commands.writers.music_selector(mode, value, calm=calm, colour=colour, **options)
-        writer = effect_bodies.music_body
-    programme = next(option for option in m.music.modes if option.slug == intent.mode)
-    if preset and programme.parts:
-        upload = _part_music(programme, preset.settings, intent.palette, dict(intent.part_palettes))
+        level = intent.retained if m.music.keeps_sensitivity else value
+        selector = m.commands.writers.music_selector(mode.code, level, calm=calm, colour=colour, **options)
+    if intent.sensitivity_only:
+        return [selector]
+    if preset and mode.parts:
+        upload = _part_music(mode, preset.settings, intent.palette, dict(intent.part_palettes))
     elif intent.part_palettes:
         raise ValueError("part palettes require music with separate parts")
     else:
-        upload = writer(mode, preset.palette, preset.settings) if preset else []
+        upload = mode.upload(mode.code, preset.palette, preset.settings) if preset else []
     return [*([m.commands.writers.power(True)] if intent.power_on else []), *upload, selector]
 
 
-def _music_colour_target(m: Resolved, slug: str, target: str | None, colour: Rgb | None) -> int | None:
+def _music_colour_target(mode: MusicMode, target: str | None, colour: Rgb | None) -> int | None:
     if target is None:
         return None
-    assert m.music is not None
-    mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
-    if mode is None or target not in mode.colour_targets:
-        raise ValueError(f"{m.sku} music mode {slug} has no colour target {target!r}")
+    if target not in mode.colour_targets:
+        raise ValueError(f"music mode {mode.slug} has no colour target {target!r}")
     if colour is None:
         raise ValueError("a music colour target needs a fixed colour")
     return mode.colour_targets[target]
@@ -111,18 +94,15 @@ def _music(
     auto_colour: bool,
     palette: tuple[Rgb, ...] | None,
     parameters: Mapping[str, Any],
-) -> tuple[int, int, MusicPreset | None, bool, Rgb | None]:
-    """The mode's code, the sensitivity to send and its preset."""
+) -> tuple[MusicMode, int, MusicPreset | None, bool, Rgb | None]:
+    """The mode, the sensitivity to send and its edited preset."""
     assert m.music is not None
-    mode = next((mode for mode in m.music.modes if mode.slug == slug), None)
+    mode = m.music.mode(slug)
     if mode is None:
         raise ValueError(f"{m.sku} does not support music mode {slug}")
     sensitivity = m.music.effective_sensitivity(sensitivity)
     if calm is not None and not mode.supports_calm:
         raise ValueError(f"music mode {slug} has no calm style")
-    body_format = m.music.format_for(slug)
-    if calm is not None and body_format != "standard":
-        raise ValueError("music styles must use mode parameters")
     if calm is None and mode.default_calm:
         calm = True
     if colour is None and not auto_colour:
@@ -140,4 +120,4 @@ def _music(
         for name, value in checked.items():
             settings |= mode.parameters[name].settings(name, value)
         preset = MusicPreset(palette or preset.palette, settings)
-    return mode.code, sensitivity, preset, calm is True, colour
+    return mode, sensitivity, preset, calm is True, colour

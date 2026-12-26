@@ -6,11 +6,17 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Read
 from ..vocab import (
+    BLOOM,
+    DYNAMIC_AND_SOFT,
+    SHINY,
     WHOLE_BASIC_PALETTE,
     flagged,
     or_as_tint,
     send_whole_early,
     signed,
+    single_music,
+    style_by_code,
+    style_by_flag,
     swatch_as_white,
     swatch_with_temperature,
 )
@@ -46,14 +52,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 16), via.select_scene)
-    yield spec.music(
-        unit.picker_music if type_two else unit.menu.dynamic,
-        via.music if type_two else via.single_music,
-        sensitivity=(0, 99),
-    )
+    if type_two and unit.picker_palettes:
+        music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
+    elif type_two:
+        music, start, reply = DYNAMIC_AND_SOFT, via.music, style_by_flag
+    else:
+        music, start, reply = DYNAMIC_AND_SOFT[:1], via.single_music, single_music
+    yield spec.music(music, start, sensitivity=(0, 99), confirm=read.ack if reply is style_by_flag else None)
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
     yield spec.reports(
         read.mode,
-        read.picker_music(unit) if type_two else read.single_music,
+        read.music(reply),
     )

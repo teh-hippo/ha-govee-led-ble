@@ -11,10 +11,10 @@ from ..vocab import (
     MUSIC_PALETTE,
     NO_COLOUR,
     RED,
-    Music,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    counted_palette,
 )
 
 _WIRE = schema_root("h7046")
@@ -49,41 +49,38 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
     return music_body(code, palette, {}, leading=settings)
 
 
-MUSIC = Music(
-    write_body=_write_body,
-    body_format="counted_palette",
-    modes=(
-        MusicMode("cover", _WIRE.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),
-        _vertical("flowing_light"),
-        _switched("color_painting", "scatter"),
-        MusicMode("fire", _WIRE.ModeCode.fire, MusicPreset(MUSIC_PALETTE, {})),
-        _switched("light_waves", "sync"),
-        _vertical("smudge"),
-        _switched("rhythm", "soft"),
-        MusicMode("sway", _WIRE.ModeCode.sway, MusicPreset(MUSIC_PALETTE, {})),
-        MusicMode(
-            "hopping",
-            _WIRE.ModeCode.hopping,
-            MusicPreset(MUSIC_PALETTE, {"background": NO_COLOUR}),
-            palette_range=(4, 8),
-            parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
-        ),
-        MusicMode(
-            "flow",
-            _WIRE.ModeCode.flow,
-            MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.forward, "groups": 2}),
-            parameters={
-                "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
-                "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3),
-            },
-        ),
-        MusicMode(
-            "separation",
-            _WIRE.ModeCode.separation,
-            MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.SeparationDirection.spread}),
-            palette_range=(2, 8),
-            parameters={"direction": MusicParameterSpec.choice(_WIRE.SeparationDirection.spread)},
-        ),
-        MusicMode("luminous", _WIRE.ModeCode.luminous, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)),
+MUSIC = counted_palette(
+    MusicMode("cover", _WIRE.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),
+    _vertical("flowing_light"),
+    _switched("color_painting", "scatter"),
+    MusicMode("fire", _WIRE.ModeCode.fire, MusicPreset(MUSIC_PALETTE, {})),
+    _switched("light_waves", "sync"),
+    _vertical("smudge"),
+    _switched("rhythm", "soft"),
+    MusicMode("sway", _WIRE.ModeCode.sway, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "hopping",
+        _WIRE.ModeCode.hopping,
+        MusicPreset(MUSIC_PALETTE, {"background": NO_COLOUR}),
+        palette_range=(4, 8),
+        parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
     ),
+    MusicMode(
+        "flow",
+        _WIRE.ModeCode.flow,
+        MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.forward, "groups": 2}),
+        parameters={
+            "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
+            "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3),
+        },
+    ),
+    MusicMode(
+        "separation",
+        _WIRE.ModeCode.separation,
+        MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.SeparationDirection.spread}),
+        palette_range=(2, 8),
+        parameters={"direction": MusicParameterSpec.choice(_WIRE.SeparationDirection.spread)},
+    ),
+    MusicMode("luminous", _WIRE.ModeCode.luminous, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)),
+    upload=_write_body,
 )

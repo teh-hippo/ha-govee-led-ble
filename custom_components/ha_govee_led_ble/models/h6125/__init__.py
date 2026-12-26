@@ -5,8 +5,17 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Read
-from ..vocab import StaticColour, on_pages, on_pages_unless_early, or_as_tint, send_masked_sections, send_sections
-from .music import original
+from ..vocab import (
+    MASKED_MUSIC_MODES,
+    STANDARD_MUSIC_MODES,
+    StaticColour,
+    on_pages,
+    on_pages_unless_early,
+    or_as_tint,
+    send_masked_sections,
+    send_sections,
+)
+from .music import ORIGINAL, uploaded_effects
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2", "10/3"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
@@ -73,10 +82,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    modern = standard or pair == "10/3" or (early and segmented)
+    shared = standard or pair == "10/3"
+    masked = early and segmented
+    inline = STANDARD_MUSIC_MODES if shared else MASKED_MUSIC_MODES if masked else ORIGINAL
     yield spec.music(
-        unit.menu.strip_programmes(uploaded=uploaded_music) if modern else original(uploaded=uploaded_music),
-        via.music if standard or pair == "10/3" else via.masked_music if early and segmented else via.early_music,
+        (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
+        via.music if shared else via.masked_music if masked else via.early_music,
         sensitivity=(0, 99),
     )
     yield spec.design(unit.menu.palettes(combined=True), upload)

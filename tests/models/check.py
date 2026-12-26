@@ -2,7 +2,6 @@
 
 import json
 from dataclasses import replace
-from inspect import isfunction
 from math import isfinite
 from pathlib import Path
 from typing import Any
@@ -35,7 +34,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     LowBlueLightSpec,
     NumberSpec,
     Read,
-    Recipe,
     Register,
     SectionColour,
     SectionLayout,
@@ -45,7 +43,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Transfer,
     VideoLayout,
     VideoSetting,
-    rgbic_music,
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.frame import schema_root
@@ -124,22 +121,6 @@ def _recipes(model: Resolved) -> list[str]:
             errors.append("section layout needs a positive nominal light count")
     if model.geometry.fit_layered and lights is not None and not has_lights:
         errors.append("fit_layered needs a positive light count")
-    if model.music is not None and (model.music.recipe is not None or model.music.scaled is not None):
-        if not has_lights:
-            errors.append("music recipe needs a positive light count")
-        if model.music.recipe is Recipe.RGBIC and isinstance(lights, int) and has_lights:
-            recipe_modes = {mode.slug: mode for mode in rgbic_music(lights, model.music.rgbic).modes}
-            modes = model.music.modes
-            for mode in modes:
-                if (expected := recipe_modes.get(mode.slug)) is None:
-                    continue
-                override = model.music.mode_overrides.get(mode.slug)
-                if override and override.colour_modes is not None:
-                    expected = replace(
-                        expected, colour_modes=override.colour_modes, default_colour_mode=override.default_colour_mode
-                    )
-                if replace(mode, code=expected.code, sensitivity_alone=False) != expected:
-                    errors.append(f"music mode {mode.slug} differs from its recipe and declared overrides")
     if model.layered_recipe is not None and not has_lights:
         errors.append("layered recipe needs a positive light count")
     return errors
@@ -148,17 +129,20 @@ def _recipes(model: Resolved) -> list[str]:
 def _listed_music(model: Resolved) -> list[str]:
     """Every effect a lamp lists must work for any light count, at each end of what it lets someone change."""
     spec = model.music_spec
-    if spec is None or not isfunction(spec.programmes):
+    if spec is None:
         return []
     errors: list[str] = []
-    for lights in sorted({model.lights or 1, *_MUSIC_LIGHTS}):
+    menu = spec.programmes
+    if not isinstance(menu, tuple) and not model.lights:
+        errors.append("music for a light count needs a positive light count")
+    for lights in {model.lights or 1} if isinstance(menu, tuple) else sorted({model.lights or 1, *_MUSIC_LIGHTS}):
         at_count = replace(
             model,
             declarations=tuple(
                 replace(item, count=lights) if isinstance(item, Lights) else item for item in model.declarations
             ),
         )
-        modes = spec.programmes(lights)
+        modes = menu if isinstance(menu, tuple) else menu(lights)
         for name, values in (("slugs", [mode.slug for mode in modes]), ("codes", [mode.code for mode in modes])):
             if len(set(values)) != len(values):
                 errors.append(f"music {name} repeat at {lights} lights")
@@ -741,8 +725,7 @@ def _identity(model: Product) -> list[str]:
         isinstance(raw.geometry.sections, SectionLayout)
         or raw.geometry.fit_layered
         or raw.layered_recipe is not None
-        or (raw.music is not None and (raw.music.recipe is not None or raw.music.scaled is not None))
-        or (raw.music_spec is not None and isfunction(raw.music_spec.programmes))
+        or (raw.music_spec is not None and not isinstance(raw.music_spec.programmes, tuple))
         or (raw.paint is not None and raw.paint.addressing == "lights")
         for raw in variants
     ):

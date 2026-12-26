@@ -201,7 +201,7 @@ def scene_group_layout(groups: Sequence[tuple[int, bool]]) -> bytes:
     return serialize_frame(root)
 
 
-def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, /, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
     root, body = _multi(Cmd.MultiSub.music, Selectors.MusicSelector)
     body.mode_id = Selectors.MusicMode(mode_id)
     body.sensitivity = sensitivity

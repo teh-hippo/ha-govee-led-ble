@@ -13,7 +13,6 @@ from kaitaistruct import KaitaiStructError
 from ..models.appearance import SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
-from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
     Clock,
@@ -1102,11 +1101,7 @@ class Commands:
         self.state.start_evidence(generations)
         if isinstance(intent, intents.Brightness) and intents.evidence(m, intent) == ACK:
             self.state.acknowledged_brightness = intent.percent
-        if (
-            isinstance(intent, intents.MusicIntent)
-            and m.status.inline_music is InlineMusic.DEVICE_STYLE
-            and intents.evidence(m, intent) == ACK
-        ):
+        if isinstance(intent, intents.MusicIntent) and intents.evidence(m, intent) == ACK:
             mode = intents.leaves(m, intent)
             assert m.music is not None and mode is not None
             self.state.accepted_music = MusicSelection(

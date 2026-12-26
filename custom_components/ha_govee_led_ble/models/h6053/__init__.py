@@ -45,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
         music(extended=not unit.listed or unit.firmware.at_least("1.08.00"), early=early),
-        via.paired_music.using(early_selector) if early else via.paired_music,
+        early_selector if early else via.paired_music,
         sensitivity=(0, 99),
     )
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)

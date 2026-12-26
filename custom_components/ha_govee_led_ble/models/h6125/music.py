@@ -1,8 +1,18 @@
-"""Music modes on the original controller."""
+"""Music modes on the original controller, and the effects that later firmware takes an upload for."""
 
-from ..vocab import EarlyMusicCode, Music, MusicMode, Recipe
+from ..vocab import (
+    BLOOM,
+    SHINY,
+    EarlyMusicCode,
+    MusicMode,
+    capped_day_and_night,
+    capped_piano_keys,
+    fountain,
+    hopping,
+    separation,
+)
 
-_ORIGINAL = (
+ORIGINAL = (
     MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", EarlyMusicCode.rhythm_without_style),
     MusicMode("spectrum", EarlyMusicCode.spectrum),
@@ -10,5 +20,13 @@ _ORIGINAL = (
 )
 
 
-def original(*, uploaded: bool) -> Music:
-    return Music(modes=_ORIGINAL, recipe=Recipe.RGBIC if uploaded else None)
+def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
+    return (
+        separation(lights),
+        hopping(lights),
+        capped_piano_keys(lights),
+        fountain(lights, fewest_pieces=1),
+        capped_day_and_night(lights),
+        BLOOM,
+        SHINY,
+    )
