@@ -5,8 +5,16 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
-from ..vocab import StaticColour, on_pages_unless_early, or_as_tint, send_masked_sections, send_sections
-from .music import short_energetic_selector
+from ..vocab import (
+    MASKED_MUSIC_MODES,
+    STANDARD_MUSIC_MODES,
+    StaticColour,
+    on_pages_unless_early,
+    or_as_tint,
+    send_masked_sections,
+    send_sections,
+)
+from .music import short_energetic_selector, uploaded_effects
 
 identity = product_identity(protocols=("1/1", "1/2", "2/1"), listed_only=True)
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
@@ -37,9 +45,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     uploaded_music = (early and fw.at_least("1.07.00") and unit.first_board) or (
         pair == "2/1" and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")
     )
+    inline = MASKED_MUSIC_MODES if early else STANDARD_MUSIC_MODES
     yield spec.music(
-        unit.menu.strip_programmes(uploaded=uploaded_music),
-        via.masked_music.using(short_energetic_selector) if early else via.music,
+        (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
+        short_energetic_selector if early else via.music,
         sensitivity=(0, 99),
     )
     yield spec.design(unit.menu.palettes(combined=True), upload)

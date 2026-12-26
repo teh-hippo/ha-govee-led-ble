@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from itertools import count
 
+from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
 from ..models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from ..models.vocab import Capability, Read, SectionColour, WhiteBalanceScale
@@ -12,7 +13,6 @@ from .status import (
     COLOUR_FALLBACK,
     SCENE_ASSIGNMENTS,
     FieldKey,
-    InlineMusicObservation,
     is_static_mode,
 )
 

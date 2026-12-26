@@ -1,22 +1,21 @@
-"""Tools that build one uploaded strip effect each, for a light count.  A lamp lists the ones it plays."""
+"""Tools that build one uploaded effect each.  A lamp lists the ones it plays."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from ..protocol.writers.standard_commands import Selectors
+from ..protocol.writers import counted_palette_music
+from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from .music import (
-    FLOOR_LAMP_MUSIC,
     MUSIC_PALETTE,
+    MUSIC_PALETTE_MAX,
     NO_COLOUR,
     RED,
-    STANDARD_MUSIC_MODES,
-    Music,
     MusicCode,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
     Rgb,
-    RgbicMusicOptions,
+    check_music_parameters,
 )
 
 LONG_STRIP_LIGHTS = 30
@@ -25,8 +24,12 @@ _CAPPED_PIANO_KEYS = 15
 _CAPPED_PIECES = 7
 _LONG_PIANO_KEYS_MIN = 9
 _PIECE_SPEED_MAX = 50
+_CHANNEL_MAX = 0xFF
+_RGB_CHANNELS = 3
 
-
+ENERGETIC_WITH_PALETTE = MusicMode(
+    "energetic", MusicCode.energetic, MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
+)
 BLOOM = MusicMode(
     "bloom",
     MusicCode.bloom,
@@ -249,72 +252,45 @@ def day_and_night_by_speed(lights: int) -> MusicMode:
     return _day_and_night(pieces, speed=min(pieces, fastest), fastest=fastest)
 
 
-_DEFAULT_OPTIONS = RgbicMusicOptions()
+def panel_effect(slug: str, *, fewest_colours: int = 1) -> MusicMode:
+    code = CountedPaletteMusic.PanelMode[slug]
+    return MusicMode(slug, code, MusicPreset(MUSIC_PALETTE, {}), palette_range=(fewest_colours, MUSIC_PALETTE_MAX))
 
 
-def rgbic_music(lights: int, options: RgbicMusicOptions = _DEFAULT_OPTIONS) -> Music:
-    """The unified strip screen's effects, for lamps that do not list their own."""
-    energetic, *inline = STANDARD_MUSIC_MODES
-    if options.energetic_companion:
-        energetic = replace(
-            energetic, preset=MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
-        )
-    if options.count_sets_speed:
-        day_and_night = day_and_night_by_speed(lights)
-    else:
-        day_and_night = (scaled_day_and_night if options.scaled_day_and_night else capped_day_and_night)(lights)
-    modes = (
-        energetic,
-        *inline,
-        separation(lights),
-        hopping(lights),
-        (scaled_piano_keys if options.scaled_piano else capped_piano_keys)(lights),
-        fountain(lights, fewest_pieces=int(not options.zero_fountain_pieces)),
-        day_and_night,
-        BLOOM,
-        *((SHINY,) if options.include_shiny else ()),
-    )
-    return Music(
-        modes=tuple(replace(mode, default_calm=options.soft_start and mode.supports_calm) for mode in modes),
-        rgbic=options,
-    )
+def _check_byte_settings(mode: MusicMode) -> None:
+    if mode.colour_modes or mode.default_colour_mode is not None or mode.supports_calm:
+        raise ValueError(f"counted-palette music selector {mode.slug} supports only mode and sensitivity")
+    if mode.preset is None:
+        if mode.parameters or mode.palette_range != (1, MUSIC_PALETTE_MAX):
+            raise ValueError(f"counted-palette music mode {mode.slug} needs a preset for body settings")
+        return
+    for name, value in mode.preset.settings.items():
+        channels = value if isinstance(value, tuple) else (value,)
+        if (isinstance(value, tuple) and len(value) != _RGB_CHANNELS) or not all(
+            isinstance(channel, int) and 0 <= channel <= _CHANNEL_MAX for channel in channels
+        ):
+            raise ValueError(f"counted-palette music preset field {name} must be a byte or RGB colour")
+    for name, spec in mode.parameters.items():
+        if (
+            name not in mode.preset.settings
+            or spec.allow_none
+            or (spec.kind == "number" and not 0 <= spec.minimum <= spec.maximum <= _CHANNEL_MAX)
+            or (spec.kind == "select" and not spec.wire_values)
+        ):
+            raise ValueError(f"counted-palette music parameter {name} needs a writable preset field")
+        check_music_parameters(mode.slug, mode.parameters, {name: spec.default})
+        if mode.preset.settings[name] != spec.settings(name, spec.default)[name]:
+            raise ValueError(f"counted-palette music parameter {name} must match its preset default")
 
 
-RGBIC_SLUGS: frozenset[str] = frozenset(mode.slug for mode in rgbic_music(1).modes)
-
-
-def floor_lamp_music_with_presets(lights: int) -> Music:
-    gradient = SeparationGradient(lights)
-    energetic, *others = FLOOR_LAMP_MUSIC.modes
-    return Music(
-        modes=(
-            replace(energetic, default_colour=RED),
-            *others,
-            MusicMode(
-                "skittles", Selectors.RhythmFlagMusicMode.skittles, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
-            ),
-            MusicMode("torch", Selectors.RhythmFlagMusicMode.torch, MusicPreset(MUSIC_PALETTE, {})),
-            MusicMode(
-                "candy_crush",
-                Selectors.RhythmFlagMusicMode.candy_crush,
-                MusicPreset(MUSIC_PALETTE, {}),
-                palette_range=(3, 8),
-            ),
-            MusicMode(
-                "fusion", Selectors.RhythmFlagMusicMode.fusion, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8)
-            ),
-            MusicMode(
-                "shiny", Selectors.RhythmFlagMusicMode.shiny, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)
-            ),
-            MusicMode(
-                "separation",
-                Selectors.RhythmFlagMusicMode.separation,
-                MusicPreset(MUSIC_PALETTE, {"point": 2, **gradient(False)}),
-                parameters={
-                    "point": MusicParameterSpec("number", 2, 1, 3),
-                    "gradient": MusicParameterSpec("switch", False, writes=gradient),
-                },
-                palette_range=(2, 8),
-            ),
-        )
-    )
+def counted_palette(
+    *modes: MusicMode,
+    upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = (
+        counted_palette_music.music_body
+    ),
+    starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] = counted_palette_music.selector,
+) -> tuple[MusicMode, ...]:
+    """Effects whose upload counts its colours, and whose start command holds only a code and a sensitivity."""
+    for mode in modes:
+        _check_byte_settings(mode)
+    return tuple(replace(mode, upload=upload, starts=starts, sensitivity_alone=True) for mode in modes)

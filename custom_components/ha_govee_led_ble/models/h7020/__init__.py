@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
 from .effects import LAYERS, PALETTE
 
 identity = product_identity(query="configured_strings", protocols=("1/1", "2/1"))
@@ -26,7 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return(switch=True))
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.strip_programmes, via.music, sensitivity=(0, 99))
+    yield spec.music(STANDARD_MUSIC_MODES, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.stock_layers(LAYERS, resize=False), via.workshop_then_start)
 

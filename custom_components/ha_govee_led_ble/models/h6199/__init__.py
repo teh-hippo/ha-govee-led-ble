@@ -5,8 +5,8 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import EARLY_COMMANDS, StaticColour, on_pages, or_as_tint, send_sections
-from .music import ORIGINAL, early_selector
+from ..vocab import EARLY_COMMANDS, STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
+from .music import ORIGINAL, early_selector, modern_reply, original_reply
 from .video import DEFAULTS, VIDEO, WHITE_BALANCE_GAINS
 
 identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
@@ -51,8 +51,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
-        ORIGINAL if original else unit.menu.strip_programmes,
-        via.early_music.using(early_selector) if original else via.music,
+        ORIGINAL if original else STANDARD_MUSIC_MODES,
+        early_selector if original else via.music,
         sensitivity=(0, 99),
     )
     yield from _describe_video(unit, spec, via, read, original, expanded)
@@ -64,7 +64,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if expanded:
         yield spec.design(unit.menu.stock_layers, via.workshop_then_start)
     yield spec.reports(
-        read.mode, read.camera_status, read.sections(4, colour=read.tint, colour_only=original), read.video
+        read.mode,
+        read.camera_status,
+        read.sections(4, colour=read.tint, colour_only=original),
+        read.video,
+        read.music(original_reply if original else modern_reply),
     )
 
 

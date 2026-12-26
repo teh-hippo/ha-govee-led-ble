@@ -6,7 +6,16 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers.effect_bodies import Subtype
-from ..vocab import BLUE, GREEN, MUSIC_PALETTE, MUSIC_PALETTE_MAX, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ..vocab import (
+    BLUE,
+    GREEN,
+    MUSIC_PALETTE,
+    MUSIC_PALETTE_MAX,
+    MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
+    counted_palette,
+)
 
 _Wire = schema_root("h6020")
 _CODE = _Wire.MusicMode
@@ -101,30 +110,24 @@ _SHARED = (
     _mode("windmill", 3, parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)}, direction=_CLOCKWISE),
 )
 
-EARLY_MUSIC = Music(
-    body_format="counted_palette",
-    write_body=_write_body,
-    modes=(
-        *_SHARED,
-        _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
-        _mode("rhythm", style=1),
-    ),
+EARLY_MUSIC = counted_palette(
+    *_SHARED,
+    _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
+    _mode("rhythm", style=1),
+    upload=_write_body,
 )
-MUSIC = Music(
-    body_format="counted_palette",
-    write_body=_write_body,
-    modes=(
-        *_SHARED,
-        _mode(
-            "dandelion",
-            2,
-            parameters={**_DANDELION, **_base(BLUE)},
-            direction=_RISING,
-            colourful_effect=1,
-            base_colour=BLUE,
-            relative_brightness=20,
-        ),
-        _mode("beat_a", style=0),
-        _mode("beat_b", style=1),
+MUSIC = counted_palette(
+    *_SHARED,
+    _mode(
+        "dandelion",
+        2,
+        parameters={**_DANDELION, **_base(BLUE)},
+        direction=_RISING,
+        colourful_effect=1,
+        base_colour=BLUE,
+        relative_brightness=20,
     ),
+    _mode("beat_a", style=0),
+    _mode("beat_b", style=1),
+    upload=_write_body,
 )

@@ -5,7 +5,23 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
-from ..vocab import WHOLE_BASIC_PALETTE, StaticColour, flagged, or_as_tint, send_whole_early, send_whole_tinted, signed
+from ..vocab import (
+    BLOOM,
+    DYNAMIC_AND_SOFT,
+    SHINY,
+    WHOLE_BASIC_PALETTE,
+    StaticColour,
+    flagged,
+    or_as_tint,
+    send_whole_early,
+    send_whole_tinted,
+    signed,
+    single_music,
+    style_and_sensitivity,
+    style_by_code,
+    style_by_flag,
+    styled_music,
+)
 
 identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), original_below="10/1")
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
@@ -31,14 +47,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
-    yield spec.music(
-        unit.picker_music if type_ten else unit.menu.original_music(fw),
-        via.music if type_ten else via.styled_music if fw.at_least("1.03.00") else via.single_music,
-        sensitivity=(0, 99),
-    )
+    if type_ten and unit.picker_palettes:
+        music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
+    elif type_ten:
+        music, start, reply = DYNAMIC_AND_SOFT, via.music, style_by_flag
+    elif fw.at_least("1.07.00"):
+        music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.styled_music, style_and_sensitivity
+    elif fw.at_least("1.03.00"):
+        music, start, reply = DYNAMIC_AND_SOFT, via.styled_music, styled_music
+    else:
+        music, start, reply = DYNAMIC_AND_SOFT[:1], via.single_music, single_music
+    yield spec.music(music, start, sensitivity=(0, 99), confirm=read.ack if reply is style_by_flag else None)
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
     yield spec.reports(
         read.mode,
-        read.picker_music(unit) if type_ten else read.original_music(fw),
+        read.music(reply),
     )

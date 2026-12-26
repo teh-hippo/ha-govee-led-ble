@@ -4,7 +4,18 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import WHOLE_BASIC_PALETTE, or_as_tint, signed, swatch_with_temperature
+from ..vocab import (
+    BLOOM,
+    DYNAMIC_AND_SOFT,
+    SHINY,
+    WHOLE_BASIC_PALETTE,
+    or_as_tint,
+    signed,
+    style_by_code,
+    style_by_flag,
+    swatch_with_temperature,
+)
+from .music import capped_styled_music
 
 identity = product_identity(
     protocols=("1/1", "10/1", "10/2"),
@@ -33,11 +44,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 16), via.select_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
+    palettes = type_ten and unit.picker_palettes
     yield spec.music(
-        unit.picker_music if type_ten else unit.menu.dynamic_and_soft,
+        (*DYNAMIC_AND_SOFT, BLOOM, SHINY) if palettes else DYNAMIC_AND_SOFT,
         via.music if type_ten else via.styled_music,
         sensitivity=(0, 99),
+        confirm=read.ack if type_ten and not palettes else None,
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
-    yield spec.reports(read.mode, read.picker_music(unit) if type_ten else read.styled_music(capped=True))
+    yield spec.reports(
+        read.mode, read.music(style_by_code if palettes else style_by_flag if type_ten else capped_styled_music)
+    )

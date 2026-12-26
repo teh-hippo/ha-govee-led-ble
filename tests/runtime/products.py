@@ -5,6 +5,7 @@ from functools import partial
 from typing import Any
 
 from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.music_replies import style_by_flag
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.static_colour import (
     Reading,
@@ -15,11 +16,11 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
 )
 from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.protocol.converters import Rgb, shown_rgb, temperature_tint
-from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers import paired_music, standard_commands
 from tests.frames import frame
 from tests.lamps import choices
 
-_PAIR_MUSIC = choices.music("paired_music", "spray")
+_PAIR_MUSIC = choices.music("spray", start=paired_music.music)
 
 
 def _pair_colour(rgb: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
@@ -44,10 +45,11 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         _PAIR_MUSIC.programmes,
         _PAIR_MUSIC.start,
         sensitivity=(0, 99),
+        confirm=read.ack if music_only else None,
     )
     if music_only:
         yield spec.light()
-        yield spec.reports(read.device_style)
+        yield spec.reports(read.music(style_by_flag))
         return
     white = via.kelvin(2000, 9000)
     bars = spec.parts(left=(1, 2), right=(3, 4))

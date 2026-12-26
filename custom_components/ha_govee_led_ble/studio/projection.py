@@ -232,7 +232,7 @@ def _music(model: Resolved) -> dict[str, Any] | None:
     return {
         "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.music.modes],
         "settings": _music_settings(model),
-        "sensitivity_min": model.music.sensitivity_max if model.status.reuse_music_colour else 0,
+        "sensitivity_min": model.music.sensitivity_max if model.music.keeps_sensitivity else 0,
         "sensitivity_max": model.music.sensitivity_max,
     }
 

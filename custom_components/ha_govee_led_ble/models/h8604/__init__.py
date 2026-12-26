@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, VideoSettings, on_pages, or_as_tint, send_sections
+from ..vocab import STANDARD_MUSIC_MODES, StaticColour, VideoSettings, on_pages, or_as_tint, send_sections
 from .music import selector
 
 identity = product_identity(
@@ -24,7 +24,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual, via.power_return_state)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(unit.menu.strip_programmes, via.music.using(selector), sensitivity=(0, 99))
+    yield spec.music(STANDARD_MUSIC_MODES, selector, sensitivity=(0, 99))
     yield spec.video(
         ("movie",),
         hdmi=True,

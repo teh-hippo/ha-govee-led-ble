@@ -128,7 +128,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 For each resolved identity, declare communication per operation rather than assigning a single mode to the lamp.
 `commands.writers` selects how to send.  `status` selects connection reads, polling, queries and observation
-layouts, including `part_mask_reply` and `inline_music`.  `confirm` names the evidence required for each
+layouts, including `part_mask_reply` and `read_music`.  `confirm` names the evidence required for each
 capability or effect.  `status.brightness_reply` converts observed levels; `StaticColour.read` interprets
 steady-colour replies.  `status.reported_kelvin` interprets colours for confirmation,
 display and restart.  Keep those decisions independent of the command range and writer.
@@ -171,23 +171,14 @@ against its schema, including reports the lamp sends without a request.
 - **Geometry and recipes:** `Resolved.geometry` holds `Geometry(sections, lights, fit_layered, configured_strings)`, where
   `sections` is a fixed count or a `SectionLayout` resolved from the installed light count or configured strings times
   lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to
-  the resolved light count. Light-dependent music modes and
-  layered presets declare a closed `Recipe` (`Music(recipe=Recipe.RGBIC)`, `layered_recipe=Recipe.RGBIC`) rather than
-  pre-building factory values; `resolve()` builds them for the resolved light count alongside any fixed `music.modes`.
-  A lamp whose own modes follow the count sets `Music.scaled`, which returns each mode for the installed lights.
+  the resolved light count.  Layered presets that follow the light count declare a closed `Recipe`.
   Normal templates use the current count without free-form fitting.  Grouped seeds keep their saved geometry.
-- **Music variations:** `Music.rgbic.scaled_piano` selects the count-dependent piano key and speed behaviour, and
-  `scaled_day_and_night` selects its count, speed and speed limit. Add `count_sets_speed` when the lamp
-  offers one speed control ranged by its piece count.  The piece count stays at its installed-count default. `Music.mode_overrides` changes a selected mode's
-  code, without adding modes or requiring a recipe or physical light count. Membership and ordering remain in
-  `Music.modes`, so an independent rule can own the roster. Overrides must target the resolved fixed/generated roster,
-  whose slugs and composed codes must be unique. Classic colour overrides remain limited to generated inline-colour
-  modes; fixed modes accept code overrides only. Selectors declared in `Music.modes` also override recipe selectors,
-  with an explicit `mode_overrides` code taking precedence and a colour-only override retaining the inferred code.
-  A declaration duplicating a recipe mode must otherwise match it. `MusicMode.palette_range` gives a
-  companion mode's editable colour limits;
-  its preset, runtime, effects compiler and Studio all use them. A mode's slug names the effect independently of a
-  selector that another model may use for a differently named effect.
+- **Music effects:** each lamp lists its own, as a tuple or as a function of its installed light count.  Tools such as
+  `fountain(lights, fewest_pieces=...)` build common effects; a lamp picks one, changes it with `replace` or writes its own.
+  An effect carries its colours, limits, settings, `upload` and, where it differs from the lamp's, its `starts` command.
+  Slugs and codes must be unique.  A slug names the effect, not a selector another model may use for something else.
+- **Music replies:** `read.music(reader)` says what a music reply means.  Without it, the lamp's schema names the fields.
+  Set `confirm` on the music declaration when the reply cannot confirm the effect.
 - **Music colour targets:** `MusicMode.colour_targets` maps each evidenced single-light target to its selector mask.
   Declare it separately for each supported mode and identity, with a matching mask-capable music writer and schema.
   A missing target addresses the whole light; fixed colour is required for a selected target.
@@ -264,8 +255,7 @@ The lamp's schema orders the parts and owns their layouts.  Each part's length e
 `part_palettes` overrides `palette` by part name; without either, a part starts with its own mode's colours.
 At least one part must play an effect.  Sensitivity-only updates send just the selector.
 
-`Music.body_format` selects the body and selector dialect for the resolved identity.
-Set `MusicMode.counted_palette` when just that mode uses the counted-palette dialect.
+Wrap effects that use the counted-palette dialect in `counted_palette(...)`.
 Choose the generated mode from the matching schema.  The same number can mean different things on two lamps.
 The schema's mode switch selects the parameter record.  `scripts/schema_writers.py` exposes that switch and the
 named fields to the writer at generation time.  Changing keyword order must never change the bytes.

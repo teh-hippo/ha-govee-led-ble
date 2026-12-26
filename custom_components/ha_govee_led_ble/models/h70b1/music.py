@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body
-from ..vocab import BLUE, MUSIC_PALETTE, Music, MusicMode, MusicParameterSpec, MusicPreset
+from ..vocab import BLUE, MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h70b1")
 
@@ -78,5 +78,5 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
     return music_body(code, palette, settings)
 
 
-MUSIC = Music(body_format="counted_palette", modes=_MODES, write_body=_write_body)
-EXTENDED_MUSIC = Music(body_format="counted_palette", modes=_EXTENDED, write_body=_write_body)
+MUSIC = counted_palette(*_MODES, upload=_write_body)
+EXTENDED_MUSIC = counted_palette(*_EXTENDED, upload=_write_body)

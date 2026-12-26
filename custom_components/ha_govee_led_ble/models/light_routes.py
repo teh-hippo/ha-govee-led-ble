@@ -11,7 +11,6 @@ from ..protocol.writers import (
     parts,
     standard_commands,
 )
-from .music_routes import music_selector
 from .vocab import StandardCommands, Writers
 
 if TYPE_CHECKING:
@@ -27,7 +26,7 @@ def bind_commands(model: Resolved) -> StandardCommands:
         power=light.power or standard_commands.power,
         brightness=early_commands.brightness if register else standard_commands.brightness,
         gradual=standard_commands.gradual_early if gradual else standard_commands.gradual,
-        music_selector=music_selector(model),
+        music_selector=(spec.start if (spec := model.music_spec) else None) or standard_commands.music_selector,
         part_enable=parts.indexed_enable if "indexed_switch" in switches else parts.enable,
         part_mask=parts.combined if "bar_switch" in switches else None,
         swap_parts=parts.swap if any(action.name == "swap_bars" for action in model.actions) else None,

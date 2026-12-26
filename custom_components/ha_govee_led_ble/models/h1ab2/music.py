@@ -1,7 +1,39 @@
-"""Music modes whose palettes can hold a single colour."""
+"""The panel's music effects, for its light count."""
 
-from ..vocab import MUSIC_PALETTE_MAX, PANEL_MUSIC, replace
-
-MUSIC = replace(
-    PANEL_MUSIC, modes=tuple(replace(mode, palette_range=(1, MUSIC_PALETTE_MAX)) for mode in PANEL_MUSIC.modes)
+from ..vocab import (
+    BLOOM,
+    SHINY,
+    STANDARD_MUSIC_MODES,
+    MusicCode,
+    MusicMode,
+    counted_palette,
+    fountain,
+    hopping,
+    panel_effect,
+    replace,
+    scaled_day_and_night,
+    scaled_piano_keys,
+    separation,
 )
+
+
+def music(lights: int) -> tuple[MusicMode, ...]:
+    _energetic, *inline = STANDARD_MUSIC_MODES
+    return (
+        MusicMode("energetic", MusicCode.energetic),
+        *inline,
+        separation(lights),
+        hopping(lights),
+        replace(scaled_piano_keys(lights), code=MusicCode.piano_keys_alternate),
+        fountain(lights, fewest_pieces=0),
+        scaled_day_and_night(lights),
+        BLOOM,
+        SHINY,
+        *counted_palette(
+            panel_effect("splash"),
+            panel_effect("orbit"),
+            panel_effect("ripple"),
+            panel_effect("spring"),
+            panel_effect("meteor"),
+        ),
+    )

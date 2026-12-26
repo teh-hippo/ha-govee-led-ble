@@ -8,6 +8,9 @@ from ..status import ColourMode, Connection, Pacing
 from ..vocab import (
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
+    MASKED_MUSIC_MODES,
+    PLAIN_MUSIC_MODES,
+    STANDARD_MUSIC_MODES,
     StaticColour,
     flagged,
     on_pages_unless_early,
@@ -17,7 +20,7 @@ from ..vocab import (
     send_whole_early,
 )
 from .identity import Policy
-from .music import retained_selector
+from .music import music_reply, retained_selector, uploaded_effects
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2"),
@@ -89,12 +92,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    oldest_music = via.plain_music(keeps_setting=True).using(retained_selector)
+    inline = STANDARD_MUSIC_MODES if standard else MASKED_MUSIC_MODES if segmented else PLAIN_MUSIC_MODES
     yield spec.music(
-        unit.menu.strip_programmes(uploaded=uploaded_music),
-        via.music if standard else via.masked_music if segmented else oldest_music,
+        (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
+        via.music if standard else via.masked_music if segmented else retained_selector,
         sensitivity=(0, 99) if segmented else None,
+        keeps_sensitivity=not segmented,
     )
+    yield spec.reports(read.music(music_reply))
     palettes = (
         unit.menu.palettes(combined=True)
         if segmented

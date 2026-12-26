@@ -5,7 +5,16 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import FLOOR_LAMP_PALETTE, StaticColour, on_pages, or_as_tint, send_sections
+from ..vocab import (
+    FLOOR_LAMP_PALETTE,
+    StaticColour,
+    described_music,
+    every_colour_inline,
+    on_pages,
+    or_as_tint,
+    send_sections,
+)
+from .music import MUSIC, extended_music
 
 identity = product_identity(protocols=("1/1", "2/1"))
 connection = Connection(retained_palette=True, power_refresh="mode_and_pages")
@@ -30,7 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        unit.menu.floor_programmes(extended=extended, sensitivity_only=True),
+        extended_music if extended else MUSIC,
         via.rhythm_flag,
         sensitivity=(0, 99),
     )
@@ -39,5 +48,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
 
     yield spec.reports(
-        read.mode, read.external_music(inline_all=not extended), read.sections(4, colour=read.tint, combined=bulk)
+        read.mode,
+        read.external_music,
+        read.music(described_music if extended else every_colour_inline),
+        read.sections(4, colour=read.tint, combined=bulk),
     )

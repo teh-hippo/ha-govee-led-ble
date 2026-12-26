@@ -46,6 +46,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
     DISPLAY_SETTING_READS,
+    ENERGETIC_WITH_PALETTE,
     MUSIC_PALETTE,
     RGBIC_LOCAL_SCENES,
     STANDARD_PALETTE,
@@ -54,7 +55,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Control,
     EffectKind,
     InlineVideoState,
-    Music,
     MusicMode,
     MusicPreset,
     PictureStyle,
@@ -63,7 +63,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     Recipe,
     Register,
-    RgbicMusicOptions,
     Scenes,
     SectionLayout,
     Transfer,
@@ -127,10 +126,11 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame, mode_colours
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
+from tests.lamps.music import strip_music
 lazy from tests.models.check import check
 
 
-def _music_model(music: Music, lights: int = 15) -> Resolved:
+def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
     model = HRGBIC.resolve()
     return replace(
         model,
@@ -599,8 +599,7 @@ def test_models_found() -> None:
 
 
 def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> None:
-    music = Music(recipe=Recipe.RGBIC, rgbic=RgbicMusicOptions(energetic_companion=True))
-    model = _music_model(music)
+    model = _music_model((ENERGETIC_WITH_PALETTE,))
     intent = MusicIntent("energetic", power_on=False)
     selector = frames(HRGBIC.resolve(), intent)
     assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("33 05 13 05 63")
@@ -608,23 +607,6 @@ def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> No
     assert frames(model, intent) == fragment_byte_indexed(0x41, body) + selector
     edited = replace(intent, palette=((1, 2, 3),))
     assert frames(model, edited) == fragment_byte_indexed(0x41, bytes.fromhex("05 01 010203 01 00")) + selector
-
-
-def test_rgbic_music_recipe_preserves_declared_selector_codes() -> None:
-    resolved = _music_model(
-        Music(
-            recipe=Recipe.RGBIC,
-            modes=(
-                MusicMode("energetic", 0x10),
-                MusicMode("rhythm", 0x11),
-                MusicMode("spectrum", 0x12),
-                MusicMode("rolling", 0x13),
-            ),
-        ),
-    )
-    assert resolved.music is not None
-    assert [mode.code for mode in resolved.music.modes[:4]] == [0x10, 0x11, 0x12, 0x13]
-    assert next(mode for mode in resolved.music.modes if mode.slug == "piano_keys").preset is not None
 
 
 @pytest.mark.parametrize(
@@ -1098,9 +1080,7 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     assert bk_no_firmware.scenes is not None and not bk_no_firmware.scenes.uploads
     assert bk_no_firmware.scenes.selector_codes == RGBIC_LOCAL_SCENES
     assert not bk_no_firmware.layered_presets
-    assert telink_music.music is not None and telink_music.music.recipe is Recipe.RGBIC
-    assert current.music is not None and current.music.recipe is not None
-    assert bk.music is not None and bk.music.recipe is not None
+    assert all(model.music and model.music.has_preset("separation") for model in (telink_music, current, bk))
 
 
 def test_discovery_matchers_name_exactly_the_registered_models() -> None:
@@ -1799,7 +1779,7 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         0x34,
         MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 9, "speed": 35, "off_minimum": 1, "off_maximum": 10}),
     )
-    model = _music_model(Music(modes=(custom,)), 30)
+    model = _music_model((custom,), 30)
 
     sent = frames(model, MusicIntent(custom.slug, palette=tuple(reversed(MUSIC_PALETTE))))
 
@@ -1896,7 +1876,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
         yield spec.layout(lights=15)
         yield spec.light(power=via.power)
-        yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 80 if unit.firmware.at_least("2.00.00") else 99))
+        yield spec.music(strip_music, via.music, sensitivity=(0, 80 if unit.firmware.at_least("2.00.00") else 99))
 
     model = replace(HRGBIC, describe=describe)
     for version, maximum in (("1.99.99", 99), ("2.00.00", 80)):

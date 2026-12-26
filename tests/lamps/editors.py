@@ -14,8 +14,22 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from custom_components.ha_govee_led_ble.models.vocab import (
+    BLOOM,
+    ENERGETIC_WITH_PALETTE,
+    SHINY,
+    STANDARD_MUSIC_MODES,
+    MusicMode,
+    capped_piano_keys,
+    day_and_night_by_speed,
+    fountain,
+    hopping,
+    sensitivity_alone,
+    separation,
+)
 from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
+from tests.lamps.music import strip_music
 
 
 def _forest_menu() -> SceneMenu:
@@ -28,9 +42,26 @@ def _forest_menu() -> SceneMenu:
 
 
 _FOREST = _forest_menu()
-_COMPACT_MUSIC = choices.music("counted_palette", "meteor").programmes
-_COUNTED_MUSIC = choices.music("counted_palette", "combined").programmes
+_COMPACT_MUSIC = choices.music("meteor", start=None).programmes
+_COUNTED_MUSIC = choices.music("combined", start=None).programmes
 _ACCUMULATION = choices.editor("accumulation")
+
+
+def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
+    _energetic, *inline = STANDARD_MUSIC_MODES
+    return (
+        *sensitivity_alone(ENERGETIC_WITH_PALETTE),
+        *inline,
+        *sensitivity_alone(
+            separation(lights),
+            hopping(lights),
+            capped_piano_keys(lights),
+            fountain(lights, fewest_pieces=1),
+            day_and_night_by_speed(lights),
+            BLOOM,
+            SHINY,
+        ),
+    )
 
 
 def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -41,7 +72,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     yield spec.scenes(
         _FOREST, via.select_or_upload if unit.firmware.at_least("1.06.00") else via.layered_scenes(versioned=False)
     )
-    yield spec.music(unit.menu.rgbic, via.music, sensitivity=(0, 99))
+    yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15), via.upload_then_start(fixed=800))
     yield spec.design(unit.menu.rgbic_layers, via.workshop_then_start)
@@ -50,13 +81,13 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
-    yield spec.music(_COMPACT_MUSIC, via.counted_palette, sensitivity=(0, 99))
+    yield spec.music(_COMPACT_MUSIC, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 
 def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
-    yield spec.music(_COUNTED_MUSIC, via.counted_palette, sensitivity=(0, 99))
+    yield spec.music(_COUNTED_MUSIC, sensitivity=(0, 99))
     yield spec.reports(read.mode)
 
 
@@ -64,7 +95,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.layout(lights=15)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
     yield spec.music(
-        unit.menu.rgbic(count_sets_speed=True, energetic_companion=True, companion_sensitivity_only=True),
+        _music_by_speed,
         via.music,
         sensitivity=(0, 99),
     )

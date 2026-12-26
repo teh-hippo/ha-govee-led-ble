@@ -19,6 +19,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, lamp_for
+from tests.frames import frame
 
 MODEL = MODELS["H6179"]
 
@@ -239,3 +240,10 @@ def test_saved_palette_upload_and_activation_follow_the_controller(
             else ["a30001020400002503123456", "a3ff"]
         )
     assert sent == [_frame(payload) for payload in [*upload, "33050a0700"]]
+
+
+@pytest.mark.parametrize(("code", "sensitivity"), [(0, 99), (1, 99), (2, None)])
+def test_music_replies_cap_sensitivity_and_leave_other_effects_undescribed(code: int, sensitivity: int | None) -> None:
+    reply = decode(MODEL.resolve(protocol="1/1"), frame(0xAA, 5, 0x0E, code, 100))
+    assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", code)
+    assert (reply.inline_music and reply.inline_music.sensitivity) == sensitivity

@@ -6,6 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
 connection = Connection(retained_palette=True)
@@ -25,7 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.device_presets(limit=6)
-    yield spec.music(unit.menu.rgbic, via.scaled_music, sensitivity=(0, 99))
+    yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)

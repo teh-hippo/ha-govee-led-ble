@@ -3,11 +3,14 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.frame import schema_root
 from ..protocol.writers import standard_queries
+
+if TYPE_CHECKING:
+    from .music_replies import MusicReading
 
 ColourMode = schema_root("standard_status").ColourMode
 
@@ -165,17 +168,6 @@ class SectionColour(StrEnum):
     RETAIN = "retain"  # standalone pages update levels but keep established colours
 
 
-class InlineMusic(StrEnum):
-    """Settings available in a music observation, independent of playback commands."""
-
-    SINGLE = "single"
-    STYLED = "styled"
-    STYLED_CAPPED = "styled_capped"
-    STYLED_SENSITIVITY = "styled_sensitivity"
-    DEVICE_STYLE = "device_style"
-    STANDARD_PALETTE = "standard_palette"
-
-
 type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
 
 
@@ -205,6 +197,7 @@ _TEMPERATURE_TABLE = KelvinRange(1000, 10000)
 class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
+    read_music: Callable[[Any], MusicReading]
     brightness_reply: Callable[[int], int] = brightness_percent
     segment_group_size: int | None = None  # None: the lamp has no segment pages
     minimum_page_lights: int | None = None
@@ -225,9 +218,6 @@ class StandardStatus:
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     scene_field: str = "scene_id"  # where the lamp's schema puts the scene that its mode reply names
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
-    inline_music: InlineMusic | None = None
-    inline_all_music_colours: bool = False
-    reuse_music_colour: bool = False
     section_colour: SectionColour = SectionColour.PAGE
     part_status: PartStatus = PartStatus()
     part_mask_reply: bool = False

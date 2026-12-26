@@ -46,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_compose)
-    yield spec.music(MUSIC, via.counted_palette, sensitivity=(0, 99))
+    yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.module, max_members=5, same_brightness=True, music_group=True)
     if unit.protocol == "1/3":
         yield SECTION_FADES

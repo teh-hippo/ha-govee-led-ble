@@ -6,11 +6,11 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
+from ..models.music_replies import InlineMusicObservation, described_music
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
 from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
-from ..models.status import InlineMusic
 from ..models.vocab import (
     ACK,
     DEVICE_SWITCHES,
@@ -20,7 +20,6 @@ from ..models.vocab import (
     EnclosureLight,
     Geometry,
     InlineVideoState,
-    MusicCode,
     PictureStyle,
     Read,
     SectionLayout,
@@ -70,14 +69,6 @@ class Ack:
     key: AckKey
     ok: bool
     template_ok: bool | None = None
-
-
-@dataclass(frozen=True)
-class InlineMusicObservation:
-    sensitivity: int
-    colour: tuple[int, int, int] | None
-    complete: bool = True
-    style: int | None = 0
 
 
 @dataclass(frozen=True)
@@ -467,17 +458,11 @@ def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
 def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
     if getattr(data, "selector", data.mode) in model.status.unused_modes:
         return _unknown_mode()
-    inline = model.status.inline_music
     mode, body = data.mode, data.mode_body
-    if hasattr(type(body), "original_music"):
-        original = model.music_spec and model.music_spec.start.name == "early_music"
-        body = body.original_music if original else body.modern_music
-    if inline is not None and getattr(mode, "name", None) == "music" and not isinstance(body, bytes):
-        code, detail = _inline_music(inline, body)
+    if _names(mode, body, "music"):
+        music = model.status.read_music(data)
         return Reply(
-            (Read.COLOUR_MODE.value, 0),
-            {"mode": ("music", code)},
-            inline_music=detail,
+            (Read.COLOUR_MODE.value, 0), {"mode": ("music", music.mode), **music.fields}, inline_music=music.detail
         )
     if getattr(mode, "name", None) == Read.SCENE_GROUPS:
         if isinstance(body, bytes):
@@ -486,7 +471,7 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
             (Read.COLOUR_MODE.value, 0),
             {"mode": (Read.SCENE_GROUPS.value, body.composite_id), SCENE_ASSIGNMENTS: tuple(body.codes)},
         )
-    if model.static_colour and _is_static(mode, body):
+    if model.static_colour and _names(mode, body, "static"):
         try:
             reply = _static_reply(model.static_colour, data)
         except KaitaiStructError, EOFError:
@@ -498,65 +483,12 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
     fields: dict[FieldKey, object] = {"mode": reported, **_video_settings(model, data)}
     if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
         fields[Read.GRADUAL.value] = int(body.gradual == 1)
-    if hasattr(body, "unknown_retained"):
-        fields["music_retained"] = body.unknown_retained
-        fields["music_colour"] = _rgb(body.rgb) if body.has_rgb else None
-    detail = _music_observation(
-        body, inline_all=model.status.inline_all_music_colours and getattr(mode, "name", None) == "rhythm_flag_music"
-    )
-    return Reply((Read.COLOUR_MODE.value, 0), fields, inline_music=detail)
+    return Reply((Read.COLOUR_MODE.value, 0), fields)
 
 
-def _music_observation(body: Any, *, inline_all: bool = False) -> InlineMusicObservation | None:
-    if hasattr(body, "reported_sensitivity"):
-        style = getattr(body, "style", None)
-        return InlineMusicObservation(
-            body.reported_sensitivity, None, complete=False, style=None if style is None else int(style)
-        )
-    if getattr(body, "raw_sensitivity", None) is None or not any(
-        hasattr(body, name) for name in ("uploaded", "has_colour_flag", "colour_flag", "has_fixed_colour", "has_rgb")
-    ):
-        return None
-    colour = body.legacy_colour if inline_all and getattr(body, "uploaded", False) else body
-    rgb = getattr(colour, "rgb", None)
-    return InlineMusicObservation(
-        body.sensitivity,
-        _rgb(rgb) if rgb is not None else None,
-        complete=rgb is not None or getattr(colour, "has_fixed_colour", None) == 0,
-        style=getattr(body, "style", None),
-    )
-
-
-def _inline_music(inline: InlineMusic, body: Any) -> tuple[int, InlineMusicObservation | None]:
-    code = int(body.code_or_flag)
-    if inline is InlineMusic.SINGLE:
-        colour = _rgb(body.single_rgb) if code else None
-        return int(MusicCode.dynamic), InlineMusicObservation(body.sensitivity, colour)
-    if inline is InlineMusic.STYLED_SENSITIVITY and code == MusicCode.rhythm:
-        fixed = body.styled
-        return code, InlineMusicObservation(body.sensitivity, _rgb(fixed.rgb) if fixed.enabled else None)
-    if code in (MusicCode.bloom, MusicCode.shiny) and inline in (
-        InlineMusic.STYLED_SENSITIVITY,
-        InlineMusic.STANDARD_PALETTE,
-    ):
-        return code, InlineMusicObservation(body.sensitivity, None, complete=False)
-    if inline is InlineMusic.DEVICE_STYLE:
-        style = body.style
-        code = int(MusicCode.dynamic if style == 0 else MusicCode.soft)
-    else:
-        style = code if inline is InlineMusic.STANDARD_PALETTE else 0
-        if inline is not InlineMusic.STANDARD_PALETTE and code not in (MusicCode.dynamic, MusicCode.soft):
-            return code, None
-    if inline is InlineMusic.STYLED_SENSITIVITY:
-        return code, InlineMusicObservation(body.sensitivity, None, complete=False)
-    fixed = body.styled if inline in (InlineMusic.STYLED, InlineMusic.STYLED_CAPPED) else body.picker
-    sensitivity = min(body.sensitivity, 99) if inline is InlineMusic.STYLED_CAPPED else body.sensitivity
-    return code, InlineMusicObservation(sensitivity, _rgb(fixed.rgb) if fixed.enabled else None, style=style)
-
-
-def _is_static(mode: Any, body: Any) -> bool:
+def _names(mode: Any, body: Any, kind: str) -> bool:
     name = getattr(mode, "name", None)
-    return not isinstance(body, bytes) and _MODE_NAMES.get(str(name), name) == "static"
+    return not isinstance(body, bytes) and _MODE_NAMES.get(str(name), name) == kind
 
 
 def _static_reply(colour: StaticColour, data: Any) -> Reply:
@@ -729,7 +661,7 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
-            if model.static_colour and _is_static(body.mode, body.mode_body):
+            if model.static_colour and _names(body.mode, body.mode_body, "static"):
                 return dict(_static_reply(model.static_colour, body).fields)
             return {"mode": _mode(model, body.mode, body.mode_body)}
         case Read.SEGMENTS:
@@ -787,7 +719,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
                         identity[prefix + kind] = f"{major}.{minor:02d}.{patch:02d}"
         elif (detail := _bulk_fields(model, name, body)) is not None:
             if name == Read.COLOUR_MODE:
-                music = _music_observation(body.mode_body)
+                music = described_music(body).detail
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")
             fields.update(detail | _own_fields(model, name, body))

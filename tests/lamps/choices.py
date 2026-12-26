@@ -9,7 +9,6 @@ from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.product import Video as VideoSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Music
 
 
 def _shipped() -> Iterator[Resolved]:
@@ -27,15 +26,14 @@ def editor(name: str) -> Choices:
     )
 
 
-def music(start: str, mode: str, *, own_command: bool = False) -> MusicSpec:
+def music(mode: str, *, start: Callable[..., bytes] | None) -> MusicSpec:
     return next(
         spec
         for model in _shipped()
         if (spec := model.music_spec)
-        and spec.start.name == start
-        and (spec.start.writer is not None) is own_command
-        and isinstance(spec.programmes, Music)
-        and any(item.slug == mode for item in spec.programmes.modes)
+        and spec.start is start
+        and isinstance(spec.programmes, tuple)
+        and any(item.slug == mode for item in spec.programmes)
     )
 
 
