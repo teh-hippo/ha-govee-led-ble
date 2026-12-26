@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h605c import connection
 from custom_components.ha_govee_led_ble.models.h605c.video import InlineVideoState, VideoSubmode, video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -45,7 +46,8 @@ def _inline(unit, spec, via, read, *, three=True):
 
 
 def _product(**options):
-    return paced(replace(PARTS, sku="HINLINE", describe=partial(_inline, **options)), Pacing(reply=0.05, read=0.05))
+    described = replace(PARTS, sku="HINLINE", describe=partial(_inline, **options), connection=connection)
+    return paced(described, Pacing(reply=0.05, read=0.05))
 
 
 MODEL = _product().resolve()

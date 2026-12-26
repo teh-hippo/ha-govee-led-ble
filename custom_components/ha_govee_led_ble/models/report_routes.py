@@ -1,5 +1,6 @@
 """Connection reads and reply layouts selected by a product's observations."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
@@ -19,7 +20,7 @@ from .status import (
 )
 
 if TYPE_CHECKING:
-    from .product import Resolved
+    from .product import Observation, Resolved
 
 
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
@@ -45,17 +46,11 @@ def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> fro
 
 
 def _schedule(
-    model: Resolved, reports: set[str], parts: PartStatus, bulk: frozenset[Read]
+    model: Resolved, reports: Mapping[str, Observation], parts: PartStatus, bulk: frozenset[Read]
 ) -> tuple[tuple[ConnectRead, ...], tuple[PolledRead, ...], bool]:
     standalone = "sections" in reports and Read.SEGMENTS not in bulk
-    reads: tuple[ConnectRead, ...] = connection_reads
-    if "gradual" in reports:
-        reads = (
-            ConnectRead(Read.BRIGHTNESS),
-            ConnectRead(Read.GRADUAL, optional=True),
-            ConnectRead(Read.POWER),
-            ConnectRead(Read.COLOUR_MODE),
-        )
+    order = reports.get("on_connect")
+    reads = cast(tuple[ConnectRead, ...], order.arguments) if order else connection_reads
     if parts.individual or "switch_mask" in reports:
         reads = (*reads, ConnectRead(Read.PARTS))
     if standalone:
@@ -68,7 +63,7 @@ def _schedule(
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     brightness = model.light.brightness
     omitted: set[Read] = set()
-    if not reports.intersection({"mode", "static_mode", "scene"}):
+    if reports.keys().isdisjoint({"mode", "static_mode", "scene"}):
         omitted.add(Read.COLOUR_MODE)
     if brightness is None or (brightness.confirm and brightness.confirm.name == "ack"):
         omitted.add(Read.BRIGHTNESS)
@@ -100,9 +95,8 @@ def bind_reports(model: Resolved) -> StandardStatus:
     if music is not None and not isinstance(music, MusicReport):
         raise TypeError("Expected a music report")
     parts = model.declared_part_status
-    names = set(reports)
     bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
-    reads, polled, combined_mode = _schedule(model, names, parts, bulk)
+    reads, polled, combined_mode = _schedule(model, reports, parts, bulk)
     light = model.light
     mode = reports["mode"].options if "mode" in reports else {}
     return StandardStatus(
@@ -118,7 +112,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         bulk_partial=combined_mode or connection.bulk_partial,
         bulk_connect=connection.bulk_connect,
         retained_palette=connection.retained_palette,
-        reports_light_count=any(action.recounts for action in model.actions),
+        reports_light_count="light_count" in reports,
         reported_kelvin=model.kelvin,
         unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
         section_colour=pages.colour if pages else None,

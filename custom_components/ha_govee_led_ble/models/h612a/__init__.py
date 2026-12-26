@@ -31,4 +31,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.tint))
+    yield spec.reports(read.mode, read.sections(4, colour=read.tint), read.light_count)

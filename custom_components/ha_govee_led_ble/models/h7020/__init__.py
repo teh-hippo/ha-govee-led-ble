@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
 from .effects import LAYERS, PALETTE
 from .power import POWER_MEMORY
+from .status import ON_CONNECT
 
 identity = product_identity(query="configured_strings", protocols=("1/1", "2/1"))
 
@@ -31,4 +32,4 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.layers(LAYERS, resize=False), via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(3), read.gradual)
+    yield spec.reports(read.mode, read.sections(3), read.on_connect(*ON_CONNECT))

@@ -4,12 +4,15 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Read
 from ..vocab import BACKLIGHT_PALETTE, STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
 from .video import WHITE_BALANCE, video
 
 identity = product_identity(
     query="physical_ic_count", protocols=("1/1",), optional=("wifi_firmware", "wifi_hardware"), listed_only=True
 )
+# Its mode reply carries the zone levels too, so an earlier separate reading must not stand in for them.
+connection = Connection(fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

@@ -647,10 +647,8 @@ class Commands:
                 unanswered.append(read)
         for read in unanswered:
             # A held link does not reconnect to ask again, so ask once more now.
-            answer = await self.read([Query(read)], poll=poll) if self.link.hold else {}
-            if read is Read.RELATIVE_BRIGHTNESS and m.supplementary_zones and not answer:
-                item = self.state.field(read.value)
-                item.observed, item.stale = None, True
+            if self.link.hold:
+                await self.read([Query(read)], poll=poll)
 
     async def _command_identity(self, new: bool, intent: Intent) -> None:
         if new:

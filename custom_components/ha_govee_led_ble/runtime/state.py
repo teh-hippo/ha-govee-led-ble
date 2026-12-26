@@ -101,8 +101,6 @@ class DeviceState:
 
     def reported(self, key: FieldKey) -> object:
         """The value now, else what the lamp reported before Home Assistant restarted."""
-        if key == Read.RELATIVE_BRIGHTNESS and self._model().supplementary_zones:
-            return item.observed if (item := self.fields.get(key)) is not None and not item.stale else None
         if key in self._model().product.connection.fresh_only:
             item = self.field(key)
             return item.observed if not item.pending and item.confirmed and not item.stale else None
