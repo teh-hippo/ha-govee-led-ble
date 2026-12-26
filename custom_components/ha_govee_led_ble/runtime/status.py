@@ -13,7 +13,6 @@ from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
 from ..models.vocab import (
     ACK,
-    DEVICE_SWITCHES,
     HDR_POSITIONS,
     INLINE_VIDEO_ZONES,
     BlankScreenPolicy,
@@ -347,11 +346,6 @@ def _own_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, 
     return dict(own(model, body)) if own else {}
 
 
-def _device_switches(model: Resolved, status: Any) -> dict[FieldKey, object]:
-    values = {register: getattr(status, register.value, None) for register in model.registers & DEVICE_SWITCHES}
-    return {register.value: int(value) for register, value in values.items() if value is not None}
-
-
 def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
     if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
@@ -378,8 +372,6 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
         fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
         fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
         return fields
-    if report == "detail" and getattr(body.body.kind, "name", None) == "speaker_status":
-        return _device_switches(model, body.body.body)
     if report == "members" and model.dreamview is not None and model.dreamview.enabled:
         return {"dreamview_members": tuple(body.body.connected)}
     if (
@@ -694,17 +686,14 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
     identity: dict[str, str] = {}
     seen: set[tuple[int, int]] = set()
     chunks = bytearray()
-    switches: dict[FieldKey, object] = {}
+    corrected: dict[FieldKey, object] = {}
     music = None
     for record in _bulk_records(model, payload.records):
         name, body = getattr(record.domain, "name", None), record.body
         if name == "section_chunk":
             chunks.extend(body.payload)
             continue
-        if name == Read.TOUCH_KEY:
-            switches = dict(packed_switches(model, body))
-            fields.update(_device_switches(model, body))
-        elif name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
+        if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             if installed := _installed_lights(geometry, body.count, (name, 0)):
                 fields.update(installed.fields)
@@ -723,6 +712,8 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")
             fields.update(detail | _own_fields(model, name, body))
+        elif own := _own_fields(model, name, body):
+            corrected.update(own)
         else:
             continue
         position = body.group if name == Read.SEGMENTS else body.selector if name == "device_info" else 0
@@ -730,7 +721,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
         if key in seen:
             raise ValueError("duplicate bulk record")
         seen.add(key)
-    fields.update(switches)
+    fields.update(corrected)
     if chunks:
         try:
             packed = parse(schema_root(model.schema).PackedSections, bytes(chunks))

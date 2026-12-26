@@ -10,7 +10,7 @@ from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
-from .status import combined_query
+from .status import OWN_PROTOCOL, combined_query
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"), bulk_query=combined_query)
@@ -20,6 +20,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2700, 6500, palette_aliases=True)
     colour = swatch_as_white(send_sections, white.kelvin, read=on_pages, agrees=or_as_tint)
 
+    yield OWN_PROTOCOL
     yield spec.layout(lights=250)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     if unit.listed:

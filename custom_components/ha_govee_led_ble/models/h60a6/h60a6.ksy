@@ -195,7 +195,7 @@ types:
         type: u1
         enum: bulk_status::domain
         valid:
-          in-enum: true
+          any-of: [bulk_status::domain::power_on_behaviour, bulk_status::domain::parts, bulk_status::domain::segments]
         repeat: expr
         repeat-expr: num_domains
       - id: padding

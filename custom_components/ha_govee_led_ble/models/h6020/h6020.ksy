@@ -910,6 +910,14 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  touch_key_query:
+    seq:
+      - id: header
+        contents: [0xac]
+      - id: body
+        type: touch_key_query_body
+      - id: checksum
+        type: u1
   touch_key_query_body:
     seq:
       - id: command
