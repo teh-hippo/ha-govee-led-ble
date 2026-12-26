@@ -7,7 +7,6 @@ from ..models.appearance import SourceEdit
 from ..models.product import Resolved
 from ..models.vocab import (
     ACK,
-    EffectKind,
     Evidence,
     LayeredReply,
     Read,
@@ -28,14 +27,14 @@ class Operation:
 
     @classmethod
     def from_frames(cls, m: Resolved, intent: Intent, frames: list[bytes]) -> Operation:
-        projection = isinstance(intent, intents.AuthoredUpload) and intent.kind is EffectKind.PROJECTION
         reply: LayeredReply = "status"
-        if isinstance(intent, intents.AuthoredUpload):
-            reply = m.effects[intent.kind].upload_reply
+        authored = m.effects[intent.kind] if isinstance(intent, intents.AuthoredUpload) else None
+        if authored is not None:
+            reply = authored.upload_reply
         elif isinstance(intent, intents.LayeredEffect):
             reply = intent.reply
         activate = (
-            projection
+            (authored is not None and authored.confirm_start)
             or isinstance(intent, intents.InitialiseProjector | SourceEdit)
             or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.confirm_start)
         )
@@ -93,12 +92,12 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {("level", n): percent for n in intents.brightness_segments(m, segments)}
         case intents.SegmentColourTemp(segments, kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in intents.kelvin_segments(m, segments)}
-        case intents.RippleSpeed(speed):
-            return {("ripple_speed", 1): speed}
-        case intents.WhiteSource(kelvin, level):
-            if kelvin is not None:
-                return {("white_kelvin", 3): cmd.kelvin(kelvin)[0]}
-            return {("white_level", 3): level}
+        case intents.RippleSpeed() | intents.WhiteSource():
+            return {
+                key: cmd.kelvin(value)[0] if argument == "kelvin" else value
+                for key, (request, argument) in m.status.part_status.put_back.items()
+                if request == type(intent).__name__ and (value := getattr(intent, argument)) is not None
+            }
         case intents.PartPower(key, on):
             return {("part", intents.lamp_part(m, key).enable): on}
         case intents.SetRegister(register, value):
@@ -208,7 +207,7 @@ def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
 
 def required_fields(m: Resolved, read: Read) -> frozenset[FieldKey]:
     """What a combined read must carry to count as answered."""
-    if m.status.part_status.combined_only and read is Read.PARTS:
+    if read is Read.PARTS and read in m.own.queries:
         return frozenset(("part", part.enable) for part in m.parts)
     if m.status.bulk_connect or m.status.bulk_partial or not intents.combined_query(m, read):
         return frozenset()

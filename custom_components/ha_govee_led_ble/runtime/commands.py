@@ -492,7 +492,7 @@ class Commands:
         ):
             intent = replace(intent, sensitivity_only=False)
             deferred = True
-        if deferred or (new and isinstance(intent, intents.PutBack) and m.status.part_status.combined_only):
+        if deferred:
             steps = self._built(m, intent)
         elif new:
             steps = self._build_steps(m, [op.intent for op in steps])
@@ -654,8 +654,8 @@ class Commands:
             return
         if self.identity.current.scene_groups_enabled:
             await self._read_scene_layout(poll=poll)
-        if self.identity.current.status.part_status.combined_only:
-            self.state.field(Read.GRADUAL.value).stale = True
+        for setting in m.product.connection.fresh_only:
+            self.state.field(setting.value).stale = True
         fresh: dict[FieldKey, object] = {}
         if self.identity.current.status.bulk_connect and not bulk_read:
             fresh = await self.read([Query(Read.BULK_STATUS)], poll=poll)
@@ -894,10 +894,10 @@ class Commands:
             for op in steps:
                 step = op.intent
                 if isinstance(step, SourceEdit):
-                    await self._edit_projector(m, step)
+                    await self._edit_appearance(m, step)
                     continue
                 if isinstance(step, intents.InitialiseProjector):
-                    await self._initialise_projector(m, op)
+                    await self._initialise_appearance(m, op)
                     continue
                 # Don't confirm a value that a later step replaces.
                 keys = [key for key, value in operations.requested_fields(m, step).items() if values[key] == value]
@@ -936,7 +936,7 @@ class Commands:
             await self._read_scene_layout()
         return confirmed
 
-    async def _edit_projector(self, m: Resolved, intent: SourceEdit) -> None:
+    async def _edit_appearance(self, m: Resolved, intent: SourceEdit) -> None:
         queries = [Query(read) for read in (Read.POWER, Read.PARTS, Read.COLOUR_MODE, Read.PROJECTOR_APPEARANCE)]
         fresh = await self.read(queries, once=True)
         current = fresh.get(Read.PROJECTOR_APPEARANCE.value)
@@ -949,16 +949,20 @@ class Commands:
         await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
         observed = await self.read(queries, once=True)
         if not required.items() <= observed.items() or observed.get(Read.PROJECTOR_APPEARANCE.value) != changed:
-            raise UnansweredError("the projector did not confirm the source edit")
+            raise UnansweredError("the lamp did not confirm the source edit")
 
-    async def _initialise_projector(self, m: Resolved, op: operations.Operation) -> None:
+    async def _initialise_appearance(self, m: Resolved, op: operations.Operation) -> None:
         self.state.invalidate_appearance()
         await self._send_step(m, op, ack_each=True)
         queries = [Query(read) for read in (Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE)]
         fresh = await self.read(queries, once=True)
-        expected = {**intents.lit(m), "brightness": 100, "mode": ("appearance", None)}
+        action = m.action("initialise_projection")
+        assert action is not None
+        expected: dict[FieldKey, object] = {"mode": ("appearance", None)}
+        expected.update(intents.lit(m))
+        expected.update(action.options.items())
         if not expected.items() <= fresh.items():
-            raise UnansweredError("the projector did not confirm initialisation")
+            raise UnansweredError("the lamp did not confirm initialisation")
         if Read.PROJECTOR_APPEARANCE in m.reads:
             await self.read([Query(Read.PROJECTOR_APPEARANCE)], once=True)
 
@@ -1193,7 +1197,7 @@ class Commands:
                 frames[:-1], m.pacing.reply, keys=op.keys[:-1], ack_each=ack_each, upload_reply=op.upload_reply
             )
             if self.link.generation != generation or self.identity.current is not m:
-                raise UnansweredError("projector identity changed before activation")
+                raise UnansweredError("identity changed before activation")
             activation = await self._exchange.send(
                 frames[-1:],
                 m.pacing.reply,
@@ -1203,7 +1207,7 @@ class Commands:
                 before_write=before_write,
             )
             if not isinstance(activation[0], Ack):
-                raise UnansweredError("the projector did not acknowledge activation")
+                raise UnansweredError("the lamp did not acknowledge activation")
             return [*events, *activation]
         if not isinstance(intent, intents.SwapParts):
             if on_ack is None and intents.evidence(m, intent) == ACK:

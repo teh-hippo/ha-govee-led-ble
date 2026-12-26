@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..own_protocol import OwnProtocol
 from ..part_status import packed_switches
+from ..status import Read
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -30,5 +31,6 @@ def _speaker(m: Resolved, detail: Any) -> Mapping[Any, object]:
 
 
 OWN_PROTOCOL = OwnProtocol(
-    replies={"touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)}, "detail": _speaker}
+    queries=dict.fromkeys((Read.BULK_STATUS, Read.TOUCH_KEY), combined_query),
+    replies={"touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)}, "detail": _speaker},
 )

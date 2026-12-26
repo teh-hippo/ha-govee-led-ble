@@ -10,10 +10,10 @@ from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
-from .status import OWN_PROTOCOL, combined_query
+from .status import OWN_PROTOCOL
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
-connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"), bulk_query=combined_query)
+connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

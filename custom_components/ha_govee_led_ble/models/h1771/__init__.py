@@ -8,11 +8,11 @@ from ..status import Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import NATIVE
 from .music import MUSIC
-from .parts import PARTS
+from .parts import OWN_PROTOCOL, PARTS
 from .sections import KELVIN
 
 identity = product_identity(protocols=("1/1", "1/2"))
-connection = Connection(bulk_partial=True)
+connection = Connection(bulk_partial=True, fresh_only=frozenset({Read.GRADUAL}))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -39,4 +39,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start)
 
     yield PARTS
+    yield OWN_PROTOCOL
     yield spec.reports(read.mode, read.sections(4))

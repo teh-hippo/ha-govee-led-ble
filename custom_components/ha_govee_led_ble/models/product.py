@@ -246,6 +246,7 @@ class Upload:
         default: int | None = None,
         require: Observation | None = None,
         numbered: bool = False,  # the upload repeats the slot it is saved in
+        confirm_start: bool = False,
     ) -> Upload:
         if require is not None and require != Reports.prefix_status:
             raise ValueError(f"Unsupported upload confirmation: {require.name}")
@@ -257,6 +258,7 @@ class Upload:
                 default_code=default,
                 destination_range=self.route.destination_range if fixed is None else None,
                 upload_destination=numbered,
+                confirm_start=confirm_start,
                 upload_reply="prefix_status" if require is not None else self.route.upload_reply,
             )
         )
@@ -1320,8 +1322,6 @@ class Resolved:
         settings = tuple(read for read in self.setting_reads if read in self.status.bulk and read is not Read.GRADUAL)
         segments = (Read.SEGMENTS,) if Read.SEGMENTS in self.status.bulk else ()
         gradual = (Read.GRADUAL,) if Read.GRADUAL in self.setting_reads and Read.GRADUAL in self.status.bulk else ()
-        if self.status.part_status.combined_only:
-            return (*settings, *gradual, *segments)
         return (*settings, *segments, *gradual)
 
     @property

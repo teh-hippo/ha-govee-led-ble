@@ -19,6 +19,7 @@ from ...models.vocab import (
 )
 from ...protocol.converters import PaletteTemperature
 from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
+from . import requests
 from .effects import _start_code, _start_mode
 from .requests import (
     DREAMVIEW_INTENTS,
@@ -210,19 +211,14 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
         for value, segments in levels.items()
     ]
-    if not (keys := m.status.part_status.put_back):
+    if not (put_back := m.status.part_status.put_back):
         return out + _parts(m, baseline)
-    further = [(_FURTHER[key[0]], baseline.get(key)) for key in keys]
-    if any(not isinstance(value, int) for _intent, value in further):
-        raise ValueError("missing white source appearance")
-    return [*_parts(m, baseline), *(intent(value) for intent, value in further), *out]
-
-
-_FURTHER: Mapping[str, Callable[[Any], Intent]] = {
-    "white_kelvin": lambda value: WhiteSource(kelvin=value),
-    "white_level": lambda value: WhiteSource(level=value),
-    "ripple_speed": RippleSpeed,
-}
+    further: list[Intent] = []
+    for key, (request, argument) in put_back.items():
+        if not isinstance(value := baseline.get(key), int):
+            raise ValueError(f"missing {key[0]} to put back")
+        further.append(getattr(requests, request)(**{argument: value}))
+    return [*_parts(m, baseline), *further, *out]
 
 
 def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:

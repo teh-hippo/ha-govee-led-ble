@@ -102,16 +102,6 @@ HDR_CONTRAST = 0x11
 WHOLE_RELATIVE_BRIGHTNESS = 0x02
 AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
 # Each switch number's byte and bit in the packed device flags.
-_DEVICE_FLAGS = {
-    2: (1, 0x40),
-    3: (1, 0x10),
-    4: (1, 0x20),
-    6: (1, 0x80),
-    7: (1, 0x04),
-    8: (1, 0x02),
-    0x0A: (3, 0x80),
-    0x0B: (3, 0x40),
-}
 _VALUE_REGISTERS = (
     Domain.strip_direction,
     Domain.camera_position,
@@ -236,7 +226,7 @@ class Lamp:
     """Scriptable faults: delayed or dropped replies, ignored writes and failing GATT calls."""
 
     logo = bytes(5)
-    ripple_speed = 50
+    first_part = 0  # the number of its first part
     upload_ack_prefix = 0
     layered_reply_prefix: int | None = None
     missing_light_characteristic: str | None = None
@@ -248,14 +238,7 @@ class Lamp:
         self._write = schema_root(speaks.model.schema).Write
         self.three_colours = hasattr(schema_root(speaks.model.schema), "StaticGradient")
         self.lower_colours: dict[int, tuple[tuple[int, int, int], ...]] = {}
-        self.power, self.brightness, self.kelvin, self.bar_kelvin, self.white_kelvin, self.white_level = (
-            False,
-            100,
-            0,
-            [0] * len(speaks.model.white_bars),
-            6500,
-            80,
-        )
+        self.power, self.brightness, self.kelvin, self.bar_kelvin = False, 100, 0, [0] * len(speaks.model.white_bars)
         self.mode: bytes | None = None  # colour-mode reply body for scene or music; None while static
         self.projector_flags = self.track = self.volume = self.playing = 0
         self.bluetooth_speaker = False
@@ -468,14 +451,14 @@ class Lamp:
 
     def _handle_bulk(self, client: FakeClient, domains: list[int]) -> None:
         # The default includes base records for testing; their presence on hardware is not established.
-        records = {1: bytes([int(self.power)]), 4: bytes([self.brightness]), 5: self.mode or self._static_reply()}
+        records = {1: bytes([int(self.power)]), 4: bytes([self.brightness]), 5: self.mode or self.static_reply()}
         if self.bulk_mode_misses:
             records.pop(5)
             self.bulk_mode_misses -= 1
         extras = {int(Domain.gradual): bytes([self.camera[Domain.gradual]])} | self.bulk_settings
         if self.report_parts_in_bulk:
             extras[0x30] = bytes(self.parts)
-        if self.speaks.model.status.part_status.combined_only:
+        if "indexed_parts" in self.speaks.model.status.part_status.combined:
             flags = int(self.power) | sum(int(on) << (n + 1) for n, on in enumerate(self.parts))
             extras[0x36] = bytes([flags])
         if self.speaks.model.status.bulk_connect:
@@ -484,13 +467,7 @@ class Lamp:
             records[7] = b"\x10" + bytes(8) + firmware + hardware + bytes(2)
             if Domain.physical_ic_count in self.versions:
                 extras[int(Domain.physical_ic_count)] = self.versions[Domain.physical_ic_count]
-            if Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
-                device_flags = extras[0x42]
-                enabled = sum(0x40 >> index for index, on in enumerate(self.parts) if on)
-                switches = (device_flags[0] & ~0x60) | (enabled if self.power else 0)
-                extras[0x42] = bytes([switches]) + device_flags[1:]
-            elif "source_parts" in self.speaks.model.status.bulk_connect:
-                extras[0x42] = self._source_details()
+            extras[0x42] = self.device_details()
         records |= {int(domain): extras[int(domain)] for domain in domains if int(domain) in extras}
         pages = []
         if Domain.segments in (int(domain) for domain in domains):
@@ -546,25 +523,9 @@ class Lamp:
             elif count > len(self.segments):
                 self.segments = [*self.segments, *([(100, WHITE)] * (count - len(self.segments)))]
 
-    def _apply_source(self, body: Any) -> None:
-        if self.ignore_writes:
-            return
-        self.mode = None
-        if body.source == 3:
-            if body.operation == 2:
-                self.white_level = body.level
-            else:
-                self.white_kelvin = body.kelvin
-            return
-        if body.operation == 3:
-            self.ripple_speed = body.level
-            return
-        mask = 1 << 8 if body.source == 1 else body.mask
-        for index, (level, rgb) in enumerate(self.segments):
-            if mask & (1 << index):
-                self.segments[index] = (
-                    (body.level, rgb) if body.operation == 2 else (level, (body.rgb.red, body.rgb.green, body.rgb.blue))
-                )
+    def apply_source(self, body: Any) -> None:
+        """Only a lamp with separate sources takes this write."""
+        raise NotImplementedError
 
     def _apply_projector(self, command: Any) -> None:
         if _named(command.opcode) == "projection":
@@ -582,24 +543,11 @@ class Lamp:
         if _named(command.opcode) == "volume":
             self.volume = command.body.level
 
-    def _apply_register(self, command: Any, data: bytes) -> None:
-        if data[:3] in (b"\x33\x30\x00", b"\x33\x30\x01") and Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
-            if not self.power:
-                self.parts = [False, False]
-            self.parts[data[2]] = bool(data[3])
-            self.power = any(self.parts)
-        elif Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
-            flags = bytearray(self.bulk_settings[0x42])
-            index, mask = _DEVICE_FLAGS[data[2]]
-            flags[index] = flags[index] & ~mask | (mask if data[3] else 0)
-            self.bulk_settings[0x42] = bytes(flags)
-        else:
-            self.camera[int(command.opcode)] = command.body.value
+    def apply_register(self, command: Any, data: bytes) -> None:
+        self.camera[int(command.opcode)] = command.body.value
 
-    def _apply_power(self, on: bool) -> None:
+    def apply_power(self, on: bool) -> None:
         self.power = on
-        if Read.TOUCH_KEY in self.speaks.model.status.bulk_connect:
-            self.parts = [on] * 2
 
     def apply_command(self, command: Any, data: bytes) -> None:
         if command.opcode == Cmd.CommandOp.multi:
@@ -611,14 +559,13 @@ class Lamp:
             self._apply_projector(command)
             return
         if _named(command.opcode) in {"part_enable", "indexed_enable"}:
-            offset = int("source_parts" in self.speaks.model.status.part_status.replies)
-            self.parts[command.body.part - offset] = bool(command.body.enabled)
+            self.parts[command.body.part - self.first_part] = bool(command.body.enabled)
         elif _named(command.opcode) == "combined_enable":
             self.parts = [bool(command.body.mask & (1 << part.enable)) for part in self.speaks.model.parts]
         elif _named(command.opcode) == "swap":
             self.segments.reverse()
         elif int(command.opcode) in _VALUE_REGISTERS:
-            self._apply_register(command, data)
+            self.apply_register(command, data)
         elif command.opcode == Cmd.CommandOp.current_limit:
             self.current_limit = command.body.value
         elif command.opcode == Cmd.CommandOp.logo:
@@ -658,14 +605,14 @@ class Lamp:
                 domain, payload = _MODULE_QUERY_DOMAINS[payload[0]], payload[1:]
             self._store_dreamview(domain, payload)
         elif command.opcode == Cmd.CommandOp.power:
-            self._apply_power(bool(command.body.is_on))
+            self.apply_power(bool(command.body.is_on))
         elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
             body = command.body
             self.brightness = body.register if hasattr(body, "register") else body.percent
 
     def _apply_multi(self, multi: Any, data: bytes) -> None:
         if _named(multi.sub) == "source":
-            self._apply_source(multi.sub_body)
+            self.apply_source(multi.sub_body)
             return
         static = multi.sub_body if multi.sub == Cmd.MultiSub.static else None
         if static is not None and static.static_sub == Cmd.StaticSub.colour:
@@ -728,9 +675,7 @@ class Lamp:
         else:
             self.dreamview[domain] = payload[: _DREAMVIEW_BODY[domain]]
 
-    def _static_reply(self) -> bytes:
-        if "source_parts" in self.speaks.model.status.part_status.replies:
-            return b"\x2c"
+    def static_reply(self) -> bytes:
         if self.speaks.whole_colour:
             colour = bytes(self.segments[0][1])
             direct, companion = (bytes(WHITE), colour) if self.kelvin else (colour, bytes(3))
@@ -743,17 +688,14 @@ class Lamp:
             return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + b"".join(k.to_bytes(2) for k in self.bar_kelvin)
         return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)
 
-    def _source_details(self) -> bytes:
-        flags = int(self.power) << 7 | sum(0x40 >> i for i, enabled in enumerate(self.parts) if enabled)
-        return bytes([flags, 0, 0, self.ripple_speed]) + self.white_kelvin.to_bytes(2) + bytes([self.white_level])
+    def device_details(self) -> bytes:
+        return self.bulk_settings[0x42]
 
     def query_reply(self, domain: int, group: int) -> bytes | None:
         if domain == Domain.projection:
             flags = self.projector_flags | int(self.parts[0]) << 6
             speaker = self.playing << 7 | int(self.bluetooth_speaker) << 6
             return frame(QUERY_PREFIX, domain, flags, self.brightness, speaker, self.track, self.volume)
-        if domain == Domain.source_parts and ("source_parts" in self.speaks.model.status.part_status.replies):
-            return frame(QUERY_PREFIX, domain, self._source_details())
         if domain == Domain.indexed_parts and self.speaks.model.status.part_status.individual:
             return frame(QUERY_PREFIX, domain, bytes(self.parts))
         if domain == Domain.parts:
@@ -776,7 +718,7 @@ class Lamp:
         values = {
             Domain.power: bytes([self.power, *self.dreamview[Domain.dreamview]]),  # as a video lamp replied
             Domain.brightness: bytes([self.brightness]),
-            Domain.colour_mode: self.mode or self._static_reply(),
+            Domain.colour_mode: self.mode or self.static_reply(),
         }
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])

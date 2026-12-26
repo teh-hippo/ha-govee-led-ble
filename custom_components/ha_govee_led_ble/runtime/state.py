@@ -102,7 +102,7 @@ class DeviceState:
         """The value now, else what the lamp reported before Home Assistant restarted."""
         if key == Read.RELATIVE_BRIGHTNESS and self._model().supplementary_zones:
             return item.observed if (item := self.fields.get(key)) is not None and not item.stale else None
-        if key == Read.GRADUAL and self.requires_fresh_position(key):
+        if key in self._model().product.connection.fresh_only:
             item = self.field(key)
             return item.observed if not item.pending and item.confirmed and not item.stale else None
         value = self.value(key)
@@ -140,8 +140,8 @@ class DeviceState:
                 item.requested = self._baseline[key] = value
 
     def requires_fresh_position(self, key: object) -> bool:
-        if key == Read.GRADUAL:
-            return self._model().status.part_status.combined_only
+        if key in self._model().product.connection.fresh_only:
+            return True
         if key == Read.RELATIVE_BRIGHTNESS:
             return self._model().edge_evidence == key
         return key in (Read.HDR_CONTRAST, Read.WHOLE_RELATIVE_BRIGHTNESS) or (

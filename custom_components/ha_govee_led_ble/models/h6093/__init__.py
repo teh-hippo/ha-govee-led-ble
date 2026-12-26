@@ -29,7 +29,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(via.device_switch("dreamview_laser").using(projector.set_dreamview_laser))
     if known:
         yield spec.actions(
-            via.initialise_projection.using(projector.initialise if live else projector.initialise_split)
+            via.initialise_projection(brightness=projector.FIRST_BRIGHTNESS).using(
+                projector.initialise if live else projector.initialise_split
+            )
         )
     if live:
         yield projector.APPEARANCE
@@ -42,7 +44,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         set_volume=projector.volume,
         enable=projector.enable_sound,
     )
-    yield spec.design(unit.menu.projection(editor=PROJECTION), via.upload_then_start("a3", require=read.prefix_status))
+    yield spec.design(
+        unit.menu.projection(editor=PROJECTION),
+        via.upload_then_start("a3", require=read.prefix_status, confirm_start=True),
+    )
 
     yield PRESETS
     yield status.PARTS
