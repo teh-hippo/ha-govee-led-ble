@@ -1,13 +1,13 @@
 meta:
   id: dreamview
-  title: DreamView "33" commands, their queries and replies
+  title: DreamView "33" commands and their queries
   endian: le
 doc: |
   DreamView lets a camera lamp drive a group of member lamps it connects to itself.
   20-byte command frames; the final byte is the XOR of bytes 0 through 18. This root
   is the shape the writer builds; each SKU schema declares what it accepts. Queries
-  are the standard "aa" frame with the command as its domain; replies carry the
-  bodies below. Layouts come from the reference; bytes it does not read stay opaque.
+  are the standard "aa" frame with the command as its domain. Layouts come from the
+  reference; bytes it does not read stay opaque.
 seq:
   - id: header
     contents: [0x33]
@@ -93,21 +93,6 @@ types:
         type: u1
       - id: connected
         type: u1
-      - id: unknown_tail
-        size-eos: true
-  levels:
-    doc: Brightness by position; position 0 is the lamp itself, then each member in group order.
-    seq:
-      - id: level
-        type: u1
-        repeat: eos
-  connections:
-    doc: One byte per member slot, in group order; zero means not connected.
-    seq:
-      - id: connected
-        type: u1
-        repeat: expr
-        repeat-expr: 10
       - id: unknown_tail
         size-eos: true
   module_query:

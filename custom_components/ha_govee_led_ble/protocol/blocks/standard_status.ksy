@@ -3,8 +3,6 @@ meta:
   title: Standard "aa" status-reply bodies
   endian: le
   imports:
-    - power_on
-    - scene_groups
     - selectors
     - shared_values
 doc: |
@@ -17,23 +15,23 @@ enums:
     0x05: colour_mode
     0x06: firmware
     0x07: hardware
-    0x0e: current_limit  # current_limit_body
+    0x0e: current_limit
     0x0f: configured_strings
-    0x14: gradual_early  # flag_body, as gradual
-    0x20: wifi_hardware  # version_body
-    0x21: wifi_firmware  # version_body
-    0x30: strip_direction  # camera_controls bodies
+    0x14: gradual_early
+    0x20: wifi_hardware
+    0x21: wifi_firmware
+    0x30: strip_direction
     0x31: camera_position
     0x32: camera_status
     0x33: parts
     0x36: indexed_parts
     0x39: curtain_direction
     0x40: physical_ic_count
-    0x41: power_on_behaviour  # power_on::reply_body
+    0x41: power_on_behaviour
     0x42: source_parts
-    0x43: dreamview_members  # dreamview bodies
-    0x45: brightness_mode  # brightness_mode_body
-    0x48: scene_groups  # scene_groups::geometry
+    0x43: dreamview_members
+    0x45: brightness_mode
+    0x48: scene_groups
     0x50: dreamview_brightness
     0x51: dreamview_saturation
     0x52: dreamview_sample
@@ -377,19 +375,3 @@ types:
       - id: rgb
         type: shared_values::rgb
         if: has_fixed_colour != 0
-  diy_mode:
-    doc: The reference reads a signed number. Keep its unsigned wire identity for comparison with outgoing selectors.
-    seq:
-      - id: signed_code
-        type: s2le
-      - id: unknown_tail
-        size-eos: true
-    instances:
-      code:
-        value: signed_code & 0xffff
-  scene_mode:
-    seq:
-      - id: scene_id
-        type: u2le
-      - id: unknown_tail
-        size-eos: true
