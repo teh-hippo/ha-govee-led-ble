@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 
 from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.part_status import INDIVIDUAL_SWITCHES
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
@@ -65,7 +66,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(3)
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, sections=(index + 1,), power=via.indexed_switch)
-    yield spec.reports(read.indexed_switches)
+    yield INDIVIDUAL_SWITCHES
 
 
 PARTS = Product("HPART", product_identity(protocols=()), describe)

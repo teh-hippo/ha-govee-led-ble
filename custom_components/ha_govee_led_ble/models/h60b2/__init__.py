@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import StaticColour, every_colour_inline, on_pages, or_as_tint, send_sections
+from ..vocab import INDIVIDUAL_SWITCHES, StaticColour, every_colour_inline, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
 from .music import MUSIC
 
@@ -29,9 +29,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.module, max_members=10, same_brightness=True, music_group=True)
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
+    yield INDIVIDUAL_SWITCHES
     yield spec.reports(
         read.mode,
-        read.indexed_switches,
         read.external_music,
         read.music(every_colour_inline),
         read.sections(3, colour=read.tint, white_per_head=True),

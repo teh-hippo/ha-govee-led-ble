@@ -127,6 +127,7 @@ from .music_replies import (
     style_by_flag,
     styled_music,
 )
+from .part_status import INDIVIDUAL_SWITCHES
 from .scenes import RGBIC_LOCAL_SCENES, Scenes
 from .static_colour import (
     StaticColour,
@@ -757,6 +758,7 @@ __all__ = [
     "GREEN",
     "GROUPED_BODY_SUBTYPE",
     "IDENTITY_READS",
+    "INDIVIDUAL_SWITCHES",
     "INLINE_VIDEO_ZONES",
     "INSTALLATION_DIAGRAMS",
     "MASKED_MUSIC_MODES",

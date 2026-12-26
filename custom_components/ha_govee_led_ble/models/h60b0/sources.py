@@ -1,6 +1,6 @@
 """Separate writes for the side mask, top position and independent white source."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -169,17 +169,27 @@ def _switches(m: Resolved, data: Any) -> Mapping[Any, object]:
     return packed_switches(m, data.switches)
 
 
+def _keep_one_on(switches: Sequence[bool], on: bool) -> str | None:
+    return "Cannot turn off the last light source" if not on and switches.count(True) == 1 else None
+
+
+def _two_at_most(switches: Sequence[bool], on: bool) -> str | None:
+    if on and switches.count(False) == 1:
+        return "Cannot turn on a third light source"
+    return _keep_one_on(switches, on)
+
+
 _SWITCHES = "source_parts"
 PARTS = PartStatus(
     query=_switches_query,
     replies={_SWITCHES: _switches},
     combined={_SWITCHES: _switches},
-    keep_one_on=True,
+    refuses=_two_at_most,
     remembers_appearance=True,
     put_back=(("white_kelvin", 3), ("white_level", 3), ("ripple_speed", 1)),
     lowest_section_level=1,
 )
-PARTS_WITH_EXCHANGE = replace(PARTS, exchange_ends=True)
+PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)
 
 _RESTORE_ORDER = (3, 1, 2)  # the bottom before the top and side
 WHOLE_FADES = SourceCommands(partial(fade, sections=False), {"1:single:1": "whole", "1:1:1": "side"}, _RESTORE_ORDER)

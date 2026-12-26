@@ -210,20 +210,19 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
         for value, segments in levels.items()
     ]
-    if m.sources:
-        temperature = baseline.get(("white_kelvin", 3))
-        level = baseline.get(("white_level", 3))
-        speed = baseline.get(("ripple_speed", 1))
-        if not isinstance(temperature, int) or not isinstance(level, int) or not isinstance(speed, int):
-            raise ValueError("missing white source appearance")
-        return [
-            *_parts(m, baseline),
-            WhiteSource(kelvin=temperature),
-            WhiteSource(level=level),
-            RippleSpeed(speed),
-            *out,
-        ]
-    return out + _parts(m, baseline)
+    if not (keys := m.status.part_status.put_back):
+        return out + _parts(m, baseline)
+    further = [(_FURTHER[key[0]], baseline.get(key)) for key in keys]
+    if any(not isinstance(value, int) for _intent, value in further):
+        raise ValueError("missing white source appearance")
+    return [*_parts(m, baseline), *(intent(value) for intent, value in further), *out]
+
+
+_FURTHER: Mapping[str, Callable[[Any], Intent]] = {
+    "white_kelvin": lambda value: WhiteSource(kelvin=value),
+    "white_level": lambda value: WhiteSource(level=value),
+    "ripple_speed": RippleSpeed,
+}
 
 
 def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:

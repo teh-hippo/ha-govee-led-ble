@@ -75,7 +75,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   the entity's existing translation key; its segments are the lamp's numbers.
   A combined part writer uses `Part.enable` as a bit position and requires a standalone `Read.PARTS`: each write reads
   all part flags under the device lock, refuses unknown masks and confirms every flag afterwards.
-  `read.indexed_switches` uses `Part.enable` as an individual head index with
+  `INDIVIDUAL_SWITCHES` uses `Part.enable` as an individual head index with
   `parts.indexed_enable`, not a bit position.  Its optional standalone `Read.PARTS` reads three independent flags
   through `aa 36`; silence leaves them unknown.  A successful `33 36` opcode acknowledgement confirms only the
   addressed request's current generation, without a fresh read or an observed-state update.

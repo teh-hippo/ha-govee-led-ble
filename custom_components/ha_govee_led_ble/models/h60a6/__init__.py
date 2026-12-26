@@ -10,7 +10,13 @@ from .effects import NATIVE, PAINT
 from .spatial import SPATIAL
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3", "1/4"))
-connection = Connection(bulk_partial=True, power_refresh="mode_on")
+
+
+def _mode_when_on(on: bool) -> tuple[Read, ...]:
+    return (Read.COLOUR_MODE,) if on else ()
+
+
+connection = Connection(bulk_partial=True, power_refresh=_mode_when_on)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

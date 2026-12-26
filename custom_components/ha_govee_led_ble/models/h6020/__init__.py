@@ -5,14 +5,15 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import on_pages, or_as_tint, send_sections, swatch_as_white
+from ..vocab import INDIVIDUAL_SWITCHES, on_pages, or_as_tint, send_sections, swatch_as_white
 from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
+from .status import combined_query
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
-connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"))
+connection = Connection(bulk_connect=(Read.TOUCH_KEY, "section_chunk"), bulk_query=combined_query)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -24,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.listed:
         yield spec.part("top", 0, power=via.part_switch)
         yield spec.part("base", 1, power=via.part_switch)
-        yield spec.reports(read.indexed_switches)
+        yield INDIVIDUAL_SWITCHES
         yield spec.settings(
             via.device_switch("bluetooth_speaker", 6, then_on=2),
             via.device_switch("speaker_pairing", 2),
