@@ -61,7 +61,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if shared_reader and pair == "3/1":
         yield spec.settings(via.power_return(readable=False))
     if shared_reader and fw.at_least("1.04.00"):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(
+            unit.menu.scenes, via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(versioned=False)
+        )
     else:
         yield spec.scenes(
             unit.menu.scenes.only(

@@ -867,6 +867,12 @@ H6125_REFERENCE_DIFFERENCES = (
 H6117_REFERENCE_DIFFERENCES = (
     (H6117_UNLISTED_LABELS, ("boolean.gradual.",), "extra", H6117_UNLISTED_CONTROLLER),
     (
+        ("pact1.1-fw1.04.00-hw1.00.02", "pact1.1-fw1.05.99-hw1.00.02", "pact2.1-fw1.04.00-hw1.00.02"),
+        ("scene.awaken c", "scene.green reign"),
+        "refused",
+        "format-1 scenes require firmware 1.06.00; format-0 uploads start at 1.04.00 on these boards",
+    ),
+    (
         (
             "pact1.1-fw1.02.02-hw1.00.01",
             "pact1.1-fw1.02.03-hw1.00.01",

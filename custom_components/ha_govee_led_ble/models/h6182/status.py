@@ -1,0 +1,19 @@
+"""The remapped controller's unsolicited brightness report."""
+
+from typing import TYPE_CHECKING
+
+from ...protocol.frame import schema_root
+from ..own_protocol import OwnProtocol
+from ..status import Read
+
+if TYPE_CHECKING:
+    from ..product import Resolved
+
+_REPORT = schema_root("h6182").LampReportsBrightnessReply
+
+
+def _brightness_report(_model: Resolved, body: object) -> dict[str, int]:
+    return {"brightness": 1} if isinstance(body, _REPORT) and body.value == 0 else {}
+
+
+REMAPPED_REPORTS = OwnProtocol(replies={Read.BRIGHTNESS: _brightness_report})

@@ -1250,7 +1250,7 @@ types:
       - id: enabled
         type: u1
       - id: brightness
-        type: u1
+        type: s1
       - id: manual
         type: u1
       - id: selection
