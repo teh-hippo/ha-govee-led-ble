@@ -377,7 +377,7 @@ def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
         return UNKNOWN_MODE
     fields = {
         "static": "kelvin",
-        Start.SCENE: model.status.scene_field,
+        Start.SCENE: "scene_id",
         Start.DIY: "code",
         "music": "mode_id",
         "video": "source",

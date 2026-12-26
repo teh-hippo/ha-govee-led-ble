@@ -1,11 +1,12 @@
 """Catalogue scenes on this lamp."""
 
+from ...protocol.frame import schema_root
 from ...protocol.transport import Upload
-from ...protocol.writers.effect_bodies import EffectBodies, Subtype
+from ...protocol.writers.effect_bodies import Subtype
 from ..catalogue import SceneOperation
 from ..scenes import RGB_SCENE_OPERATIONS, SceneRoute
 
-CurtainMarker = EffectBodies.CurtainMarker
+CurtainMarker = schema_root("h70b1").CurtainMarker
 
 
 def upload(param: bytes) -> Upload:

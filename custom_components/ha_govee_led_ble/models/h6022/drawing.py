@@ -7,7 +7,7 @@ from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
 from ..drawing import Canvas, Drawing
 
-_Matrix = schema_root("matrix_layers")
+_WIRE = schema_root("h6022")
 _WORD = 2
 _HEADER = 1 + RGB_SIZE + 3  # discriminator, background, brightness, mode, count
 _RECORD = 1 + _WORD + 5 + _WORD + 4  # kind, data length, controls, duration, reserved
@@ -15,9 +15,9 @@ _ROTATION = (9, 10)
 
 
 def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
-    record = child(_Matrix.Layer, parent)
-    body = record.body = child(_Matrix.CoordinateLayer, record)
-    colour_groups(body, layer)
+    record = child(_WIRE.Layer, parent)
+    body = record.body = child(_WIRE.CoordinateLayer, record)
+    colour_groups(_WIRE, body, layer)
     body.speed, body.brightness, body.action = layer.speed, 100, layer.action
     body.show_type = int(parent.show_type == DrawingMode.mixed and layer.role == "frame")
     body.priority = ordinal if parent.show_type == DrawingMode.overlay else layer.priority
@@ -27,12 +27,12 @@ def _coordinate_layer(parent: Any, layer: Layer, ordinal: int) -> Any:
 
 
 def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
-    root = _Matrix()
+    root = _WIRE.MatrixLayersBody()
     root.background = rgb_node(root, background)
     root.background_brightness, root.show_type, root.num_layers = brightness, mode, len(layers)
     root.layers = [_coordinate_layer(root, layer, index) for index, layer in enumerate(layers, 1)]
     size = _HEADER - 1 + sum(_WORD + record.length for record in root.layers)
-    return bytes((_Matrix.Marker.upload,)) + serialize(root, size)
+    return bytes((_WIRE.MatrixMarker.upload,)) + serialize(root, size)
 
 
 DRAWING = Drawing(

@@ -214,7 +214,7 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      legacy_scene_id:
+      first_byte:
         pos: 0
         type: u1
   colour_reply:

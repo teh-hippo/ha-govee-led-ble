@@ -22,6 +22,7 @@ from ..vocab import (
 )
 from .identity import Policy
 from .music import music_reply, retained_selector, uploaded_effects
+from .scenes import EARLY_SCENES
 
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2"),
@@ -116,4 +117,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if segmented:
         yield spec.reports(read.mode, read.sections(3 if levels else 4, colour=read.tint, colour_only=not levels))
     else:
-        yield spec.reports(read.mode(unused=_LATER_MODES, scene_field="legacy_scene_id"))
+        yield EARLY_SCENES
+        yield spec.reports(read.mode(unused=_LATER_MODES))

@@ -2,6 +2,7 @@ meta:
   id: h6144
   title: Govee H6144 RGBIC Strip Lights
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values

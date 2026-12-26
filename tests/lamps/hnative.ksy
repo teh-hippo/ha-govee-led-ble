@@ -15,8 +15,6 @@ meta:
     - /protocol/blocks/power_on
     - /protocol/blocks/upload
     - /protocol/blocks/upload16
-    - /protocol/blocks/native_layers
-    - /protocol/blocks/point_layers
     - /protocol/blocks/effect_bodies
     - /protocol/blocks/whole_colour
     - /protocol/blocks/selectors
@@ -163,11 +161,7 @@ types:
         enum: effect_bodies::upload_subtype
         valid: effect_bodies::upload_subtype::native_layers
       - id: body
-        type: native_layers
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+        size-eos: true
   word_indexed_upload_body:
     seq:
       - id: header
@@ -177,7 +171,7 @@ types:
         enum: effect_bodies::upload_subtype
         valid: effect_bodies::upload_subtype::native_layers
       - id: body
-        type: point_layers
+        size-eos: true
   bulk_status_frame_reply:
     seq:
       - id: index

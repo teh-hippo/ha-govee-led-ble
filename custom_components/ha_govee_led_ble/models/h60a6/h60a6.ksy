@@ -2,6 +2,7 @@ meta:
   id: h60a6
   title: Govee H60A6 BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -13,8 +14,6 @@ meta:
     - ../../protocol/blocks/power_on
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/upload16
-    - ../../protocol/blocks/native_layers
-    - ../../protocol/blocks/point_layers
     - ../../protocol/blocks/effect_bodies
 doc: A ceiling light that combines white room lighting with multicolour effects.
 types:
@@ -378,22 +377,22 @@ types:
         doc: Number of bytes following this field, including the kind byte.
       - id: kind
         type: u1
-        enum: native_layers::layer_kind
+        enum: layer_kind
       - id: body
         size: length - 1
         type:
           switch-on: kind
           cases:
-            'native_layers::layer_kind::area_flow': area_flow
-            'native_layers::layer_kind::line_flow': line_flow
-            'native_layers::layer_kind::spread_gather': spread_gather
-            'native_layers::layer_kind::rotation': rotation
-            'native_layers::layer_kind::random_breathing': random_breathing
-            'native_layers::layer_kind::meteor': meteor
-            'native_layers::layer_kind::random_gradient': random_gradient
-            'native_layers::layer_kind::fade': single_parameter
-            'native_layers::layer_kind::breathing': single_parameter
-            'native_layers::layer_kind::flashing': single_parameter
+            'layer_kind::area_flow': area_flow
+            'layer_kind::line_flow': line_flow
+            'layer_kind::spread_gather': spread_gather
+            'layer_kind::rotation': rotation
+            'layer_kind::random_breathing': random_breathing
+            'layer_kind::meteor': meteor
+            'layer_kind::random_gradient': random_gradient
+            'layer_kind::fade': single_parameter
+            'layer_kind::breathing': single_parameter
+            'layer_kind::flashing': single_parameter
             _: unknown_body
   area_flow:
     seq:
@@ -586,13 +585,13 @@ types:
         doc: Number of bytes following this field, including the kind byte.
       - id: kind
         type: u1
-        enum: point_layers::layer_kind
+        enum: point_layer_kind
       - id: body
         size: length - 1
         type:
           switch-on: kind
           cases:
-            'point_layers::layer_kind::point_groups': point_groups
+            'point_layer_kind::point_groups': point_groups
             _: point_layers_unknown_body
   point_groups:
     seq:
@@ -604,7 +603,7 @@ types:
         size: len_data
       - id: action
         type: u1
-        enum: point_layers::action_code
+        enum: point_action
       - id: speed
         type: u1
       - id: brightness
@@ -930,6 +929,27 @@ types:
       - id: unknown_tail
         size-eos: true
 enums:
+  layer_kind:
+    1: area_flow
+    2: line_flow
+    3: spread_gather
+    4: rotation
+    5: random_breathing
+    6: meteor
+    7: random_gradient
+    8: fade
+    9: breathing
+    10: flashing
+  point_layer_kind:
+    3: point_groups
+  point_action:
+    1: action_1
+    2: action_2
+    3: action_3
+    4: action_4
+    5: action_5
+    6: action_6
+    7: action_7
   command_op:
     0x41: power_on_behaviour
     0x01: power

@@ -3,11 +3,11 @@
 from typing import Any
 
 from ...protocol.converters import Rgb
-from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
+from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ..drawing import Canvas, Drawing
 
-_OUTER_CAPACITY = int(SharedValues.RasterCapacity.outer)
+_OUTER_CAPACITY = int(schema_root("h6020").RasterCapacity.outer)
 _LAYERS = 10
 _STILL = 11
 _LAMP_ACTIONS = (_STILL, *range(9))

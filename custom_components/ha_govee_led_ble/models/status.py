@@ -217,7 +217,6 @@ class StandardStatus:
     retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
     reports_light_count: bool = False
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
-    scene_field: str = "scene_id"  # where the lamp's schema puts the scene that its mode reply names
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
     section_colour: SectionColour | None = None  # None: the section pages are always right
     part_status: PartStatus = PartStatus()
