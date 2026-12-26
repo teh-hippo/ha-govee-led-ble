@@ -7,8 +7,8 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
-from .logo import OWN
 from .music import MUSIC
+from .own import OWN
 
 identity = product_identity(protocols=("1/1", "2/1"))
 

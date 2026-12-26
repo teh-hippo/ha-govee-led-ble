@@ -162,4 +162,5 @@ PARTS = PartStatus(
     lowest_section_level=1,
     restore_order=(3, 1, 2),  # the bottom before the top and side
 )
+POWER_ONLY = PartStatus(combined={_SWITCHES: _switches})  # for a controller not listed here
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)

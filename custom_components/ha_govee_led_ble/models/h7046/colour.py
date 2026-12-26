@@ -1,9 +1,15 @@
 """Three colours down each bulb, top first."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ..own_protocol import OwnProtocol
+from ..static_colour import rgb
+
+if TYPE_CHECKING:
+    from ..product import Resolved
 
 _MASK_SIZE = 6
 
@@ -23,3 +29,15 @@ def three_per_bulb(colours: Sequence[Rgb], mask: int) -> bytes:
     body.mask = child(wire.SegmentMask, body)
     body.mask.bits = mask.to_bytes(_MASK_SIZE, "little")
     return serialize_frame(root)
+
+
+def _read_bulbs(m: Resolved, page: Any) -> Mapping[Any, object]:
+    """The three colours of each bulb that has more than one."""
+    fields: dict[Any, object] = {}
+    for n, record in enumerate(page.segments, (page.group - 1) * m.status.page_size + 1):
+        colours = (rgb(record.colour), *map(rgb, record.lower_colours))
+        fields["gradient", n] = colours if len(set(colours)) > 1 else None
+    return fields
+
+
+BULB_COLOURS = OwnProtocol(replies={"segments": _read_bulbs})

@@ -9,7 +9,7 @@ from ..vocab import StaticColour, on_pages, or_as_tint, send_whole
 from .effects import RIPPLE, SCENES, SECTION_FADES, SOURCE_FADES
 from .music import MUSIC
 from .presets import PRESETS
-from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE
+from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, POWER_ONLY
 
 identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
 connection = Connection(
@@ -20,6 +20,7 @@ connection = Connection(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     if not unit.listed:
         yield spec.light(power=via.power, brightness=via.percent)
+        yield POWER_ONLY
         return
     yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL

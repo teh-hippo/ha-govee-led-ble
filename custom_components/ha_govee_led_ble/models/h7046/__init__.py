@@ -6,7 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
-from .colour import three_per_bulb
+from .colour import BULB_COLOURS, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
 from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
@@ -43,4 +43,5 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.grouped(NATIVE, editor=groups), via.upload_then_start("a4"))
     if draws:
         yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"))
+    yield BULB_COLOURS
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55))
