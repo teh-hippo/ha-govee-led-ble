@@ -4,13 +4,19 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Read
 from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
 from .effects import PALETTE
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "2/1"))
-connection = Connection(retained_palette=True, power_refresh="mode_brightness_pages")
+
+
+def _shown(_on: bool) -> tuple[Read, ...]:
+    return Read.COLOUR_MODE, Read.BRIGHTNESS, Read.SEGMENTS
+
+
+connection = Connection(retained_palette=True, power_refresh=_shown)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

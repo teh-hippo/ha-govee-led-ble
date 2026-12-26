@@ -503,16 +503,13 @@ class Commands:
         return self._build_steps(m, intents.steps(m, intent))
 
     def _check_source(self, m: Resolved, intent: Intent) -> None:
-        if not isinstance(intent, intents.PartPower) or not m.status.part_status.keep_one_on:
+        refuses = m.status.part_status.refuses
+        if not isinstance(intent, intents.PartPower) or refuses is None:
             return
         # Pending requests overlay the target, so count the lamp's flags instead.
         flags = [self.state.field(("part", part.enable)).observed for part in m.parts]
-        if None in flags:
-            return
-        if not intent.on and flags.count(True) == 1:
-            raise ValueError("Cannot turn off the last light source")
-        if intent.on and flags.count(False) == 1 and not m.status.part_status.exchange_ends:
-            raise ValueError("Cannot turn on a third light source")
+        if None not in flags and (reason := refuses([bool(flag) for flag in flags], intent.on)):
+            raise ValueError(reason)
 
     def _build_steps(self, m: Resolved, every: Iterable[Intent]) -> list[operations.Operation]:
         built: list[operations.Operation] = []
@@ -645,17 +642,15 @@ class Commands:
         self._full_refresh_requested = False
         m = self.identity.current
         refresh = m.product.connection.power_refresh
-        if power_only and refresh != "full":
-            if refresh == "mode_on" and self.state.field("power").observed is not True:
-                return
-            queries = [Query(Read.COLOUR_MODE, standalone=True)]
-            if refresh == "mode_brightness_pages":
-                queries.append(Query(Read.BRIGHTNESS))
-                queries.extend(self._queries(m, Read.SEGMENTS))
-            elif refresh == "mode_and_pages":
-                pages = operations.segment_pages(m, range(1, m.segments + 1))
-                queries.extend(Query(Read.SEGMENTS, page, standalone=True) for page in pages)
-            await self.read(queries, poll=poll)
+        if power_only and refresh is not None:
+            pages = operations.segment_pages(m, range(1, m.segments + 1))
+            queries = [
+                Query(read, group, standalone=True)
+                for read in refresh(self.state.field("power").observed is True)
+                for group in (pages if read is Read.SEGMENTS else (0,))
+            ]
+            if queries:
+                await self.read(queries, poll=poll)
             return
         if self.identity.current.scene_groups_enabled:
             await self._read_scene_layout(poll=poll)
@@ -687,11 +682,7 @@ class Commands:
             read = step.read
             if (
                 (m.status.bulk_connect and read.value in m.status.bulk_connect)
-                or (
-                    combined
-                    and (m.status.bulk_partial or m.status.part_status.combined_only)
-                    and read in m.bulk_domains
-                )
+                or (combined and m.status.bulk_partial and read in m.bulk_domains)
                 or (read is Read.GRADUAL and read in m.status.bulk and read.value in fresh)
                 or (read is Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
             ):
@@ -797,8 +788,9 @@ class Commands:
     def power_changed_outside(self) -> None:
         """Schedule the model's external power recovery at the next poll."""
         m = self.identity.current
+        refresh = m.product.connection.power_refresh
         self._power_refresh_requested = Reread.POWER_CHANGED_OUTSIDE in m.status.reread_on and (
-            m.product.connection.power_refresh != "mode_on" or self.state.field("power").observed is True
+            refresh is None or bool(refresh(self.state.field("power").observed is True))
         )
 
     def _due(self) -> list[Query]:

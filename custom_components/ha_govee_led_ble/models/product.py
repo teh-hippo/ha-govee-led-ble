@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from functools import cached_property
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
@@ -13,8 +13,10 @@ from ..protocol.writers import (
     early_commands,
     masked_music,
     paired_music,
+    parts,
     plain_music,
     standard_commands,
+    standard_queries,
     whole_music,
 )
 from .appearance import Appearance
@@ -91,14 +93,24 @@ class Operation:
     options: Mapping[str, object] = field(default_factory=dict)
     writer: Callable[..., Any] | None = None  # the lamp's own command, where no shared writer fits
 
-    def __call__(self, *args: object, **options: object) -> Operation:
+    def __call__(self, *args: object, **options: object) -> Self:
         return replace(self, arguments=args, options=MappingProxyType(options))
 
-    def using(self, writer: Callable[..., Any]) -> Operation:
+    def using(self, writer: Callable[..., Any]) -> Self:
         return replace(self, writer=writer)
 
-    def together(self, *groups: object) -> Operation:
+    def together(self, *groups: object) -> Self:
         return replace(self, options=MappingProxyType({**self.options, "groups": groups}))
+
+
+@dataclass(frozen=True, slots=True)
+class PartSwitch(Operation):
+    combined: bool = False  # one command carries every part's switch
+
+
+@dataclass(frozen=True, slots=True)
+class Setting(Operation):
+    query: Callable[[], bytes] | None = None  # None: the read shares the setting's name
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,7 +188,7 @@ class Sections:
 
 @dataclass(frozen=True, slots=True)
 class PartControls:
-    power: Operation | None = None
+    power: PartSwitch | None = None
     brightness: Operation | None = None
     rgb: Operation | None = None
     white: White | None = None
@@ -197,7 +209,7 @@ class Part:
         if self.controls.white:
             found.add(Capability.COLOUR_TEMP)
         if level := self.controls.brightness:
-            whole = level.name == "part_level"
+            whole = bool(level.options.get("whole"))
             if whole:
                 found.add(Capability.BRIGHTNESS)
             if not whole or len(self.segments) > 1:
@@ -210,7 +222,7 @@ class Parts:
     members: Mapping[str, tuple[int, ...]]
 
     def controls(
-        self, *, power: Operation, brightness: Operation, rgb: Operation, white: White | None = None
+        self, *, power: PartSwitch, brightness: Operation, rgb: Operation, white: White | None = None
     ) -> tuple[Part, ...]:
         controls = PartControls(power, brightness, rgb, white)
         parts = []
@@ -382,7 +394,6 @@ class Reports:
     camera_status = Observation("camera_status")
     external_music = Observation("external_music")
     gradual = Observation("gradual")
-    indexed_switches = Observation("indexed_switches")
     logo_mode = Observation("logo_mode")
     mode = Observation("mode")
 
@@ -439,7 +450,7 @@ class Reports:
 class Operations(SceneRoutes):
     reports: Reports
 
-    bar_switch = Operation("bar_switch")
+    bar_switch = PartSwitch("part_switch", writer=parts.combined, combined=True)
 
     @staticmethod
     def blank_screen(low_brightness: int, same_tone: int, *, detection: int = 2) -> BlankScreenPolicy:
@@ -454,7 +465,7 @@ class Operations(SceneRoutes):
     curtain_direction = Operation("curtain_direction")
     device_switch = Operation("device_switch")
     disconnect_speaker = Operation("disconnect_speaker")
-    early_gradual = Operation("early_gradual")
+    early_gradual = Setting("gradual", writer=standard_commands.gradual_early, query=standard_queries.gradual_early)
     early_music = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
@@ -463,8 +474,8 @@ class Operations(SceneRoutes):
     fill_sections = Operation("fill_sections")
     fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
     gradient = Operation("gradient")
-    gradual = Operation("gradual")
-    indexed_switch = Operation("indexed_switch")
+    gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
+    indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
     initialise_projection = Operation("initialise_projection")
     installation_diagram = Operation("installation_diagram")
 
@@ -483,13 +494,13 @@ class Operations(SceneRoutes):
     module = Operation("module")
     music = staticmethod(standard_commands.music_selector)
     paired_music = staticmethod(paired_music.music)
-    part_level = Operation("part_level")
-    part_switch = Operation("part_switch")
+    part_level = Operation("part_level", options={"whole": True})
+    part_switch = PartSwitch("part_switch", writer=parts.enable)
     percent = Brightness()
     plain_music = staticmethod(plain_music.music_selector)
     power = staticmethod(standard_commands.power)
-    power_return = Operation("power_return")
-    power_return_state = Operation("power_return_state")
+    power_return = Setting("power_return", query=standard_queries.power_on_behaviour)
+    power_return_state = Setting("power_return", query=standard_queries.power_on_state)
     refresh_installation = Operation("refresh_installation")
     relative_level = Operation("relative_level")
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
@@ -505,7 +516,7 @@ class Operations(SceneRoutes):
     single_music = staticmethod(whole_music.single_music_selector)
     strip_direction = Operation("strip_direction")
     styled_music = staticmethod(whole_music.music_selector)
-    swap_bars = Operation("swap_bars")
+    swap_bars = Operation("swap_bars", writer=parts.swap)
     upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
@@ -618,7 +629,7 @@ class Specification:
         index: int,
         *,
         sections: tuple[int, ...] = (),
-        power: Operation,
+        power: PartSwitch,
         brightness: Operation | None = None,
         rgb: Operation | None = None,
         white: White | None = None,
@@ -1059,10 +1070,8 @@ class Resolved:
                 controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
                 continue
             match route.name:
-                case "power_return" | "power_return_state":
+                case "power_return":
                     controls.add(Control.POWER_ON_BEHAVIOUR)
-                case "early_gradual":
-                    controls.add(Control.GRADUAL)
                 case "installation_diagram":
                     controls.add(Control.STRIP_DIRECTION)
                 case "device_switch":

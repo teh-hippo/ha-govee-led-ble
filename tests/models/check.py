@@ -638,7 +638,7 @@ def parts(model: Resolved) -> list[str]:
         if len(set(values)) != len(values):
             errors.append(f"part {what} must be unique")
     lamp = set(range(1, model.segments + 1))
-    if model.status.part_status.keep_one_on:
+    if ("white_kelvin", 3) in model.status.part_status.put_back:
         bounds = [p.controls.white.kelvin.display_bounds for p in model.parts if p.key == "bottom" and p.controls.white]
         if len(bounds) != 1 or bounds[0][0] > bounds[0][1]:
             errors.append("source detail replies need ordered Kelvin bounds")

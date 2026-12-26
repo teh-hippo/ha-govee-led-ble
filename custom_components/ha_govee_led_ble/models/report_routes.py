@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, cast
 from ..protocol.converters import brightness_percent
 from ..protocol.writers import standard_queries
 from .music_replies import described_music
-from .part_status import INDIVIDUAL_SWITCHES
 from .status import (
     SEGMENT_READS,
     STANDARD_POLLED,
@@ -25,15 +24,15 @@ if TYPE_CHECKING:
 
 
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
-    settings = {route.name for route in model.setting_operations}
+    from .product import Setting  # noqa: PLC0415 - product imports the report binder.
+
+    own = {route.name: route.query for route in model.setting_operations if isinstance(route, Setting) and route.query}
     flagged = all(report.options.get("flagged", True) for report in model.reports if report.name == "mode")
     return Queries(
         colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
-        gradual=standard_queries.gradual_early if "early_gradual" in settings else standard_queries.gradual,
-        power_on_behaviour=standard_queries.power_on_state
-        if "power_return_state" in settings
-        else standard_queries.power_on_behaviour,
+        gradual=own.get("gradual", standard_queries.gradual),
+        power_on_behaviour=own.get("power_return", standard_queries.power_on_behaviour),
     )
 
 
@@ -101,7 +100,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
     music = reports.get("music")
     if music is not None and not isinstance(music, MusicReport):
         raise TypeError("Expected a music report")
-    parts = INDIVIDUAL_SWITCHES if "indexed_switches" in reports else model.declared_part_status
+    parts = model.declared_part_status
     names = set(reports)
     bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
     reads, polled, combined_mode = _schedule(model, names, parts, bulk)

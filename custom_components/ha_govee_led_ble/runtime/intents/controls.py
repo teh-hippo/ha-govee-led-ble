@@ -118,12 +118,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             return [(action.writer or standard_commands.disconnect_speaker)()]
         case SwapParts():
             return [_swap_parts(m)]
-        case Query(Read.COLOUR_MODE, standalone=True) if m.product.connection.power_refresh != "full":
+        case Query(Read.COLOUR_MODE, standalone=True):
             return [m.status.queries.colour_mode()]
-        case Query(Read.SEGMENTS, group, standalone=True) if m.product.connection.power_refresh == "mode_and_pages":
+        case Query(Read.SEGMENTS, group, standalone=True):
             return [m.status.queries.segments(group)]
-        case Query(standalone=True):
-            raise ValueError("Standalone power recovery is not available")
         case Query(read, group):
             return [_query(m, read, group)]
         case SetRegister():
@@ -190,8 +188,8 @@ def _query(m: Resolved, read: Read, group: int) -> bytes:
         return query
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
-    if Read.TOUCH_KEY in m.status.bulk_connect and read in {Read.TOUCH_KEY, Read.BULK_STATUS}:
-        return bulk_status.touch_key_query()
+    if (own := m.product.connection.bulk_query) and (read is Read.BULK_STATUS or read in m.status.bulk_connect):
+        return own()
     if combined_query(m, read):
         if m.status.bulk_connect:
             return bulk_status.query(m.status.bulk_connect)

@@ -7,7 +7,7 @@ import pytest
 from bleak.exc import BleakError
 
 from custom_components.ha_govee_led_ble.models.product import Observations
-from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, Read
+from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, PartStatus, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
@@ -57,7 +57,9 @@ def test_indexed_short_and_bad_checksum_frames_leave_no_state(prefix) -> None:
 
 
 def test_indexed_status_needs_explicit_dialect() -> None:
-    model = replace(RESOLVED, declarations=tuple(d for d in RESOLVED.declarations if not isinstance(d, Observations)))
+    model = replace(
+        RESOLVED, declarations=tuple(d for d in RESOLVED.declarations if not isinstance(d, Observations | PartStatus))
+    )
     event = decode(model, frame(0xAA, Domain.indexed_parts, 1, 0, 1))
     assert isinstance(event, Reply) and not event.fields
     ack = decode(RESOLVED, frame(0x33, Domain.indexed_parts, 0, 2, 255))

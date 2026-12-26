@@ -611,7 +611,7 @@ class Lamp:
             self._apply_projector(command)
             return
         if _named(command.opcode) in {"part_enable", "indexed_enable"}:
-            offset = int(self.speaks.model.status.part_status.keep_one_on)
+            offset = int("source_parts" in self.speaks.model.status.part_status.replies)
             self.parts[command.body.part - offset] = bool(command.body.enabled)
         elif _named(command.opcode) == "combined_enable":
             self.parts = [bool(command.body.mask & (1 << part.enable)) for part in self.speaks.model.parts]
@@ -729,7 +729,7 @@ class Lamp:
             self.dreamview[domain] = payload[: _DREAMVIEW_BODY[domain]]
 
     def _static_reply(self) -> bytes:
-        if self.speaks.model.status.part_status.keep_one_on:
+        if "source_parts" in self.speaks.model.status.part_status.replies:
             return b"\x2c"
         if self.speaks.whole_colour:
             colour = bytes(self.segments[0][1])
@@ -752,7 +752,7 @@ class Lamp:
             flags = self.projector_flags | int(self.parts[0]) << 6
             speaker = self.playing << 7 | int(self.bluetooth_speaker) << 6
             return frame(QUERY_PREFIX, domain, flags, self.brightness, speaker, self.track, self.volume)
-        if domain == Domain.source_parts and self.speaks.model.status.part_status.keep_one_on:
+        if domain == Domain.source_parts and ("source_parts" in self.speaks.model.status.part_status.replies):
             return frame(QUERY_PREFIX, domain, self._source_details())
         if domain == Domain.indexed_parts and self.speaks.model.status.part_status.individual:
             return frame(QUERY_PREFIX, domain, bytes(self.parts))

@@ -26,6 +26,7 @@ from custom_components.ha_govee_led_ble.models import catalogue, preset_list, re
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h6020.status import combined_query
 from custom_components.ha_govee_led_ble.models.h6093.projector import appearance_query
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
@@ -1737,7 +1738,7 @@ def _query(read: Read) -> bytes:
     if read is Read.HDMI_BOX_LIGHT:
         return parts.device_info()
     if read is Read.TOUCH_KEY:
-        return bulk_status.touch_key_query()
+        return combined_query()
     if read in {Read.BULK_STATUS, Read.PARTS}:
         return bulk_status.query(() if read is Read.BULK_STATUS else (read.value,))
     if read in DISPLAY_SETTING_READS:

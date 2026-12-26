@@ -214,6 +214,4 @@ def required_fields(m: Resolved, read: Read) -> frozenset[FieldKey]:
         return frozenset()
     segments = {("colour", n) for n in range(1, m.segments + 1)} if Read.SEGMENTS in m.status.bulk else set()
     gradual = {Read.GRADUAL.value} if Read.GRADUAL in m.bulk_domains else set()
-    if m.status.part_status.combined_only:
-        return frozenset({*segments, *(("part", part.enable) for part in m.parts)})
     return frozenset({"mode", *segments, *gradual})

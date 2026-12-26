@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Read
 from ..vocab import (
     FLOOR_LAMP_PALETTE,
     StaticColour,
@@ -17,7 +17,13 @@ from ..vocab import (
 from .music import MUSIC, extended_music
 
 identity = product_identity(protocols=("1/1", "2/1"))
-connection = Connection(retained_palette=True, power_refresh="mode_and_pages")
+
+
+def _mode_and_pages(_on: bool) -> tuple[Read, ...]:
+    return Read.COLOUR_MODE, Read.SEGMENTS
+
+
+connection = Connection(retained_palette=True, power_refresh=_mode_and_pages)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

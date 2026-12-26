@@ -1,6 +1,6 @@
 """Connection reads, polling and reply layouts."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Literal
@@ -89,8 +89,9 @@ class Pacing:
 class Connection:
     pacing: Pacing = Pacing()
     retained_palette: bool = False
-    power_refresh: Literal["full", "mode_on", "mode_and_pages", "mode_brightness_pages"] = "full"
+    power_refresh: Callable[[bool], tuple[Read, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
+    bulk_query: Callable[[], bytes] | None = None  # None: ask for each `bulk_connect` record
     optional_reads: tuple[Read, ...] = ()
     part_poll: Clock | None = None
     bulk_partial: bool = False
@@ -183,8 +184,7 @@ class PartStatus:
     combined_name: str = "parts"  # the combined record that carries the switches
     combined_only: bool = False  # settings, sections and switches come only in a combined reply without the mode
     individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
-    keep_one_on: bool = False
-    exchange_ends: bool = False  # turning on the last part that is off is allowed
+    refuses: Callable[[Sequence[bool], bool], str | None] | None = None  # why not, given the switches and the request
     remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
     put_back: tuple[tuple[str, int], ...] = ()  # further values a put-back needs
     lowest_section_level: int = 0
