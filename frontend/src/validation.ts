@@ -150,14 +150,19 @@ function decodePaintedCatalogue(value: unknown, name: string): NonNullable<Devic
   };
 }
 
+function decodePaletteSections(value: unknown, name: string): NonNullable<NonNullable<DeviceCatalogue["palette"]>["sections"]> {
+  const sections = record(value, name);
+  return {
+    names: array(sections.names, `${name}.names`).map((item, index) => string(item, `${name}.names[${index}]`)),
+    effects: array(sections.effects, `${name}.effects`).map((item, index) => decodeDiyEffectFamily(item, `${name}.effects[${index}]`)),
+  };
+}
+
 function decodePaletteCatalogue(value: unknown, name: string): NonNullable<DeviceCatalogue["palette"]> {
   const palette = record(value, name);
   return {
     effects: array(palette.effects, `${name}.effects`).map((item, index) => decodeDiyEffectFamily(item, `${name}.effects[${index}]`)),
-    ...(palette.section_effects === undefined ? {} : {
-      section_effects: array(palette.section_effects, `${name}.section_effects`).map((item, index) =>
-        decodeDiyEffectFamily(item, `${name}.section_effects[${index}]`)),
-    }),
+    ...(palette.sections === undefined ? {} : { sections: decodePaletteSections(palette.sections, `${name}.sections`) }),
     default_palette: array(palette.default_palette, `${name}.default_palette`).map((colour, index) =>
       rgb(colour, `${name}.default_palette[${index}]`)),
     palette_min: number(palette.palette_min, `${name}.palette_min`),

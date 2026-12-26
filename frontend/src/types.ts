@@ -94,7 +94,7 @@ export interface PaintedCatalogue {
 
 export interface PaletteCatalogue {
   effects: DiyEffectFamily[];
-  section_effects?: DiyEffectFamily[];
+  sections?: { names: string[]; effects: DiyEffectFamily[] };
   default_palette: RGB[];
   palette_min: number;
   palette_max: number;

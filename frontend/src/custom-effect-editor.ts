@@ -6,7 +6,7 @@ import "./palette-editor";
 import type { SliderControlChange } from "./slider-control";
 import "./slider-control";
 import { studioActionStyles, studioBaseStyles, studioCardStyles, studioFormStyles } from "./studio-styles";
-import type { DiyEffectFamily, EffectPair, ModelEffectCatalogue, PaletteCombinedContent, PaletteContent, RGB } from "./types";
+import type { DiyEffectFamily, EffectPair, ModelEffectCatalogue, PaletteCatalogue, PaletteCombinedContent, PaletteContent, RGB } from "./types";
 import { clonePalette } from "./ui-utils";
 
 const sequenceCardStyles = css`
@@ -111,8 +111,8 @@ export class GoveeCustomEffectEditor extends LitElement {
   }
   private renderPaletteContent() {
     if (!this.content || !this.catalogue) return nothing;
-    if (this.content.kind === "palette_combined" && this.catalogue.palette?.section_effects) {
-      return this.renderSections(this.content, this.catalogue.palette.section_effects);
+    if (this.content.kind === "palette_combined" && this.catalogue.palette?.sections) {
+      return this.renderSections(this.content, this.catalogue.palette.sections);
     }
     const rateLabel =
       this.content?.kind === "palette" &&
@@ -173,10 +173,10 @@ export class GoveeCustomEffectEditor extends LitElement {
     `;
   }
 
-  private renderSections(content: PaletteCombinedContent, effects: DiyEffectFamily[]) {
+  private renderSections(content: PaletteCombinedContent, { names, effects }: NonNullable<PaletteCatalogue["sections"]>) {
     const catalogue = { ...this.catalogue!, palette: { ...this.catalogue!.palette!, effects } };
     const sections = content.effects.map((pair, index) => {
-      const label = index === 0 ? "Pole" : "Base";
+      const label = names[index];
       const change = (next: EffectPair, interaction: LivePreviewInteraction = "committed") => {
         const updated = content.effects.map((current, n) => n === index ? next : current);
         this.emitContent({ ...content, effects: updated }, interaction);
@@ -204,22 +204,22 @@ export class GoveeCustomEffectEditor extends LitElement {
         </section>
       `;
     });
-    const hasBase = content.effects.length === 2;
-    if (!hasBase && (content.effects.length !== 1 || catalogue.palette.multi_max < 2)) return sections;
+    const both = content.effects.length === 2;
+    if (!both && (content.effects.length !== 1 || catalogue.palette.multi_max < 2)) return sections;
     return html`
       ${sections}
       <button type="button" ?disabled=${this.disabled} @click=${() => {
         if (this.disabled) return;
-        const [pole] = content.effects;
-        if (hasBase) {
-          this.emitContent({ ...content, effects: [pole] });
+        const [first] = content.effects;
+        if (both) {
+          this.emitContent({ ...content, effects: [first] });
           return;
         }
         const draft = blankCustomEffect("palette_combined", catalogue);
         if (draft.kind === "palette_combined" && draft.effects[1]) {
-          this.emitContent({ ...content, effects: [pole, draft.effects[1]] });
+          this.emitContent({ ...content, effects: [first, draft.effects[1]] });
         }
-      }}>${hasBase ? "Remove base" : "Add base"}</button>
+      }}>${both ? "Remove" : "Add"} ${names[1].toLowerCase()}</button>
     `;
   }
 
@@ -815,7 +815,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     interaction: LivePreviewInteraction = "committed",
   ): void {
     const catalogue = this.catalogue!.palette!;
-    const bounds = content.kind === "palette_combined" && catalogue.section_effects
+    const bounds = content.kind === "palette_combined" && catalogue.sections
       ? { min: catalogue.palette_min, max: catalogue.palette_max }
       : paletteBounds(catalogue, content.kind === "palette" ? [content] : content.effects);
     if (bounds.min > bounds.max) return;

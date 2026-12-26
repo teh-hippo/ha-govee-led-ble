@@ -47,7 +47,7 @@ test("paired palettes can drop and restore only the base", async ({ page }) => {
   await editor.evaluate(element => {
     const target = element as HTMLElementTagNameMap["govee-custom-effect-editor"];
     const catalogue = target.catalogue!;
-    catalogue.palette!.section_effects = catalogue.palette!.effects;
+    catalogue.palette!.sections = { names: ["Pole", "Base"], effects: catalogue.palette!.effects };
     catalogue.palette!.multi_max = 2;
     const content = target.content!;
     if (content.kind !== "palette_combined") throw new Error("Expected combined palette");

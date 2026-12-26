@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 MODELS_DIR = Path(__file__).parent
 _BYTE_MAX = 0xFF
-_NATIVE_SPEEDS = ("layer_speeds", "projector_speeds")
+_NATIVE_SPEEDS = "_speeds"  # ends the name of speeds only the lamp can apply
 
 
 class SceneType(IntEnum):
@@ -81,8 +81,12 @@ class Scene:
         return SceneOperation(self.scene_type)
 
 
+def _native_speeds(speed: dict[str, Any]) -> tuple[Any, ...]:
+    return tuple(option for name, options in speed.items() if name.endswith(_NATIVE_SPEEDS) for option in options)
+
+
 def speed_pages(speed: dict[str, Any]) -> tuple[SpeedPage, ...]:
-    if any(set(speed) == {"default_index", options} for options in _NATIVE_SPEEDS):
+    if "pages" not in speed and _native_speeds(speed):
         return ()
     if set(speed) != {"default_index", "pages"}:
         raise ValueError(f"unsupported scene speed shape {sorted(speed)}")
@@ -149,7 +153,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             speed_default=None if speed is None else speed["default" if ranged else "default_index"],
             speed_pages=() if speed is None or ranged else speed_pages(speed),
             speed_range=(speed["minimum"], speed["maximum"]) if ranged else None,
-            native_speeds=tuple(option for name in _NATIVE_SPEEDS for option in (speed or {}).get(name, ())),
+            native_speeds=_native_speeds(speed or {}),
         )
     return out
 

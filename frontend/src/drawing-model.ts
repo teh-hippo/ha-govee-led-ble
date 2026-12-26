@@ -3,7 +3,7 @@ import type { RGB } from "./types";
 export type Role = "overlay" | "frame" | "background" | "foreground";
 export interface DrawingLayer {
   role: Role;
-  target: "all" | "lamp" | "base";
+  target: string;
   action: number;
   speed: number;
   duration: number;
@@ -32,13 +32,14 @@ export interface DrawingCatalogue {
   cells: number | null;
   modes: Mode[];
   roles: Partial<Record<Role, number>>;
-  actions: Partial<Record<Target, number[]>>;
+  actions: Record<Target, number[]>;
+  targets: Record<Target, [first: number, end: number]>;
   single_actions: number[];
   ordered: [Mode, Role][];
   content: DrawingContent;
 }
 
-export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells">;
+export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells" | "targets">;
 
 export function ordered(catalogue: DrawingCatalogue, mode: Mode, role: Role) {
   return catalogue.ordered.some(pair => pair[0] === mode && pair[1] === role);
@@ -116,9 +117,10 @@ export function rowOffset(grid: Grid, row: number) {
   return (grid.width - rowWidth(grid, row)) / 2;
 }
 
-export function editable(target: Target, index: number, { width, height, cells }: Grid) {
+export function editable(target: Target, index: number, { width, height, cells, targets }: Grid) {
   if (index < 0 || index >= (cells ?? width * height)) return false;
-  return target === "all" || (target === "base") === (index >= width * (height - 1));
+  const covers = targets[target];
+  return !covers || (index >= covers[0] && index < covers[1]);
 }
 
 export function retarget(layer: DrawingLayer, target: Target, catalogue: DrawingCatalogue) {
@@ -169,7 +171,6 @@ function rgb(value: unknown) {
 
 const modes: readonly unknown[] = ["overlay", "animation", "mixed"];
 const roles: readonly unknown[] = ["overlay", "frame", "background", "foreground"];
-const targets: readonly unknown[] = ["all", "lamp", "base"];
 const actionMax = 11;
 const durationMax = 0xffff * 10;
 
@@ -183,7 +184,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
   let count: number | undefined;
   for (const layer of value.layers as unknown[]) {
     fields(layer, ["role", "target", "action", "speed", "duration", "priority", "pixels"]);
-    check(roles.includes(layer.role) && targets.includes(layer.target));
+    check(roles.includes(layer.role) && typeof layer.target === "string");
     integer(layer.action, 0, actionMax);
     integer(layer.speed, 0, 100);
     integer(layer.duration, 100, durationMax);
@@ -198,7 +199,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "modes", "roles",
-    "actions", "single_actions", "ordered", "content"]);
+    "actions", "targets", "single_actions", "ordered", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
   integer(value.speed_min, 0, 100);
@@ -211,9 +212,14 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(roles.includes(role));
     integer(limit, 1, 255);
   }
-  check(Object.hasOwn(value.actions, "all"));
+  check(Object.hasOwn(value.actions, "all") && typeof value.targets === "object" && value.targets !== null);
+  for (const covers of Object.values(value.targets) as unknown[]) {
+    check(Array.isArray(covers) && covers.length === 2);
+    integer(covers[0], 0, size - 1);
+    integer(covers[1], Number(covers[0]) + 1, size);
+  }
   for (const [target, choices] of [...Object.entries(value.actions), ["all", value.single_actions]] as [string, unknown][]) {
-    check(targets.includes(target) && Array.isArray(choices));
+    check(Array.isArray(choices) && (target === "all" || Object.hasOwn(value.targets as object, target)));
     for (const action of choices) integer(action, 0, actionMax);
   }
   check(Array.isArray(value.ordered) && value.ordered.every(pair =>

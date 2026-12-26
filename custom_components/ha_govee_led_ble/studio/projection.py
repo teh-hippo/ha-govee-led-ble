@@ -143,7 +143,11 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
         "palette_min": min(family.palette_min for family in model.palette.families),
         "palette_max": max((family.palette_max for family in model.palette.families), default=MUSIC_PALETTE_MAX),
         "multi_max": model.palette.combined_max,
-        **({"section_effects": _effects(model, sections=True)} if model.palette.combined_families else {}),
+        **(
+            {"sections": {"names": list(model.palette.combined_names), "effects": _effects(model, sections=True)}}
+            if model.palette.combined_names
+            else {}
+        ),
         "speed_min": 0,
         "speed_max": max((route.speed_max for route in routes), default=100),
     }

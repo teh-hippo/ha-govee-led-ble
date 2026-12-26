@@ -68,7 +68,7 @@ test("scene compositions are authored, saved and reopened in group order", async
 test("paired palette controls start with independent colours and accept a fixed-speed secondary palette", () => {
   const source = testCatalogue();
   const palette = source.palette!;
-  palette.section_effects = [palette.effects[0]];
+  palette.sections = { names: ["First", "Second"], effects: [palette.effects[0]] };
   palette.multi_max = 2;
   palette.effects = [{ ...palette.effects[0], family: 113, secondary: [2, 8], rate_min: 50, rate_max: 50 }];
   const catalogue = decodeModelEffectCatalogue(source);

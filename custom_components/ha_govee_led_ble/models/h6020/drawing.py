@@ -9,6 +9,8 @@ from ..drawing import Canvas, Drawing
 
 _OUTER_CAPACITY = int(schema_root("h6020").RasterCapacity.outer)
 _LAYERS = 10
+_WIDTH, _HEIGHT = 21, 11
+_BASE = _WIDTH * (_HEIGHT - 1)  # the base is the last row
 _STILL = 11
 _LAMP_ACTIONS = (_STILL, *range(9))
 _WORD = 2
@@ -54,10 +56,11 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 
 
 DRAWING = Drawing(
-    Canvas(21, 11, _LAYERS),
+    Canvas(_WIDTH, _HEIGHT, _LAYERS),
     _body,
     duration=(3000, 25000),
     slowest=0,
     actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
+    targets={"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)},
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
 ).editor
