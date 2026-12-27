@@ -48,7 +48,8 @@ H613B, H613C, H613D and H613E require a complete Bluetooth advertisement with co
 If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
 
 A lamp reporting a version that is not a number now finishes setup, reading it as 0.
-A lamp reporting 4096 or more lights keeps its current light count.
+H61E5, H61F5, H1A42, H1A43, H1AB2, H612A and H7046 keep their known light count when they report 0x1000 or more; other lamps read the count as reported.
+An upload's acknowledgement may arrive up to 3 s for every four packets after the first packet is written.
 A segment read accepts whichever page the lamp returns.
 A lamp following a day-sync schedule no longer raises an unexpected-message notice.
 
