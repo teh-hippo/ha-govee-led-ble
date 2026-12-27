@@ -411,6 +411,7 @@ class Reports:
     external_music = Observation("external_music")
     light_count = Observation("light_count")  # it says so itself when the count changes
     mode = Observation("mode")
+    nothing_unasked = Observation("nothing_unasked")  # the app ignores every report the lamp sends unasked
 
     @staticmethod
     def music(reader: ReadMusic) -> MusicReport:

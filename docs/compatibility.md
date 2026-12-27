@@ -516,6 +516,7 @@ H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03
 Earlier hardware skips the Gradual query during connection and recovery, even when firmware enables the switch.
 On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
 H612A reads every section after calibration without changing the logical segment count.
+Below firmware 1.03.01, H6102 ignores reports it sends unasked, as the app does, and reads its state only from replies.
 When H612A reports its first output count one byte late, it is read from the next byte, as the app does.
 Version 8 uses the configured model and `effect_categories`, not the entry title or `effect_families`.
 
