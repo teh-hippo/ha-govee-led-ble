@@ -214,7 +214,11 @@ def check_music_parameters(
             if not isinstance(value, bool):
                 raise ValueError(f"music parameter {name} must be true or false")
         elif spec.kind == "number":
-            if not isinstance(value, int) or isinstance(value, bool) or not spec.minimum <= value <= spec.maximum:
+            if (
+                not isinstance(value, int)
+                or isinstance(value, bool)
+                or not (value == spec.default or spec.minimum <= value <= spec.maximum)
+            ):
                 raise ValueError(f"music parameter {name} must be an integer from {spec.minimum} to {spec.maximum}")
         elif spec.kind == "select":
             if not isinstance(value, str) or value not in spec.options:
