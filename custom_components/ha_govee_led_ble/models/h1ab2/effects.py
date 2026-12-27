@@ -71,7 +71,7 @@ _REVERSE = replace(_SPIN.selected_movement, direction=1)
 
 PAINT = PaintSpec(
     addressing="lights",
-    background=(0, 0, 0),
+    background=(255, 255, 255),
     styles=(PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_CYCLE, PAINT_GRADIENT, PAINT_TWINKLE, PAINT_BREATHE),
     default_style="clockwise",
     speed=Slider(0, 100, 50),
