@@ -350,7 +350,7 @@ def test_scene_activation_keeps_music_code_separate(sku: str, music: bytes, expe
     assert (scene.code, scene.music_code) == (402, expected)
 
 
-@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H8604"])
+@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H6199", "H66A0", "H8604"])
 def test_backlight_scenes_offer_plain_palette_and_layered_operations_only(sku: str) -> None:
     scenes = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.10.00", hardware="1.00.02").scenes
     assert scenes is not None
@@ -363,15 +363,6 @@ def test_backlight_scenes_offer_plain_palette_and_layered_operations_only(sku: s
         assert scenes.accepts(CatalogueScene("Supported", 401, kind, b"", scene_format=scene_format))
     for kind in (SceneType.GRAFFITI, SceneType.NATIVE, SceneType.COMPOSE):
         assert not scenes.accepts(CatalogueScene("Unsupported", 401, kind, b""))
-
-
-@pytest.mark.parametrize("sku", ["H66A0", "H6199"])
-def test_video_scene_uploads_accept_layered_graffiti_and_native_operations(sku: str) -> None:
-    scenes = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.10.00", hardware="1.00.02").scenes
-    assert scenes is not None
-    assert scenes.accepts(CatalogueScene("Layered", 401, SceneType.LAYERED, b"", scene_format=1))
-    for kind in (SceneType.GRAFFITI, SceneType.NATIVE):
-        assert scenes.accepts(CatalogueScene("Supported", 401, kind, b""))
 
 
 @pytest.mark.parametrize("sku", ["H617A", "H617C", "H617E", "H617F", "H618A", "H619A"])
@@ -1633,10 +1624,10 @@ def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
             if resolved.static_colour.read is flagged or isinstance(resolved.static_colour.read, FlaggedOrLowest)
             else "ffffff0fa0ffd5a10000000000000000"
         )
-        for body, expected in (
-            ("11223300000000000000000000000000", (17, 34, 51)),
-            (kelvin_body, 4000),
-        ):
+        cases = [("11223300000000000000000000000000", (17, 34, 51)), (kelvin_body, 4000)]
+        if isinstance(resolved.static_colour.read, FlaggedOrLowest):
+            cases.append(("ffffff01010203000000000000000000", resolved.static_colour.read.whites.low))
+        for body, expected in cases:
             data = bytes.fromhex(f"aa050d{body}")
             reply = status.decode(resolved, data + bytes((xor_checksum(data),)))
             assert isinstance(reply, status.Reply) and reply.fields[("colour", 1)] == expected

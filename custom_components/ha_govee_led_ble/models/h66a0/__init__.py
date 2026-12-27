@@ -31,7 +31,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
     if calibrate:
         yield spec.actions(CALIBRATE_WHITE_BALANCE)
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=True))
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
