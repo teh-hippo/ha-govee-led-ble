@@ -342,6 +342,7 @@ H6020 sends matching white swatches with their colour temperature for both the w
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
 
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
+H6042, H6046, H6076 and H607C now offer layered effects.  H6053 offers them from firmware 1.01.00, and H6072 only with section dimming from firmware 1.01.00.
 
 H612A, H617A, H617C, H617E, H617F, H618A and H619A no longer pause between palette upload packets.
 On hardware 1.x they wait 120 ms before each Paint and layered effect write.
