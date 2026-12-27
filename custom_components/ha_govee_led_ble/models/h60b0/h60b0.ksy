@@ -903,7 +903,7 @@ types:
         type: u1
         enum: advanced_top
     seq:
-      - id: variant
+      - id: style
         contents: [0]
       - id: speed
         type: u1
