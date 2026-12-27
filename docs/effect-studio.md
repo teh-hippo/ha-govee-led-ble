@@ -202,3 +202,8 @@ Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect
 Flexing and Alternate move towards the middle or in and out around a point.  Layer and Fill move up, down, left, right, into a point or out of one.
 A point direction also sets the **Point Shape** and one of nine **Effect Center Point** positions.
 Flexing sets **Progressive Brightness**, Layer sets the **Color Block Length** and Fill sets **Circuit**.  Layer, Fill and Alternate offer a **Gradient Effect**.
+**Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Geometry**.
+Bouncing Ball sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans and Candy Crush a **Rectangle Size**.
+Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 1 to 15.
+Geometry draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
+Fireworks has no speed.  Bloom and Fireworks play on a dark background.

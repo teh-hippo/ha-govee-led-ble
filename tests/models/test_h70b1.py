@@ -91,6 +91,8 @@ def _uploaded(content: dict[str, Any]) -> bytes:
         ("Fire", {"family": 1, "variant": 3, "speed": 78, "direction": 1}),
         ("Alternate", {"family": 1, "variant": 4, "speed": 45, "frequency": 4, "trail": 2}),
         ("Lollipop", {"family": 6, "variant": 1, "speed": 50, "portions": 5}),
+        ("Greedy Snake", {"family": 3, "variant": 3, "speed": 50, "bean_quantity": 15}),
+        ("Candy Crush", {"family": 3, "variant": 4, "speed": 78, "rectangle_size": 0}),
     ],
 )
 def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, content) -> None:
@@ -113,7 +115,10 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
         ({"family": 2, "variant": 1}, "01 09"),
         ({"family": 2, "variant": 2, "direction": 5, "point": 0, "point_shape": 2}, "01 0e 02 00 19 01"),
         ({"family": 2, "variant": 3, "circuit": 0, "direction": 3, "gradient": 0}, "00 04 00"),
-        ({"family": 2, "variant": 4, "direction": 2}, "0b 00 0a 0d 01"),
+        ({"family": 2, "variant": 4, "middle_direction": 2}, "0b 00 0a 0d 01"),
+        ({"family": 3, "variant": 1}, "03 01"),
+        ({"family": 3, "variant": 2, "bloom_quantity": 4, "brightness": 15}, "01 01 04 00 00 00 00 0f"),
+        ({"family": 3, "variant": 6, "shapes": 2, "shape_2": 2, "radius_2": 6}, "02 00 03 02 06 01"),
     ],
 )
 def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
@@ -126,5 +131,10 @@ def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
 def test_flow_carries_the_point_its_direction_moves_around() -> None:
     body = _catalogue_body("Ripple")
     palette = [list(body[index : index + 3]) for index in range(11, len(body), 3)]
-    content = {"family": 2, "variant": 1, "speed": 9, "direction": 2, "point": 7, "palette": palette}
+    content = {"family": 2, "variant": 1, "speed": 9, "middle_direction": 2, "point": 7, "palette": palette}
     assert _uploaded(content)[: len(body) + 1] == b"\x54" + body
+
+
+def test_fireworks_has_no_speed_and_a_dark_background() -> None:
+    sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]]})
+    assert sent[1:13] == bytes.fromhex("09 00 03 05 00 00 00 01 01 02 03 00")

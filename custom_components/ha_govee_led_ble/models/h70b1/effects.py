@@ -12,7 +12,7 @@ from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h70b1")
 _RGB_SIZE = 3
-_HEAD_SIZE = 5  # effect length, effect, variant and speed
+_HEAD_SIZE = 4  # effect length, effect and variant
 _PALETTE_HEAD = 1
 _COLUMNS, _ROWS = 20, 26
 
@@ -47,6 +47,8 @@ class _Variant:
     options: str | None = None  # the field holding this variant's own settings
     options_type: Any = None
     settings: Mapping[str, _Setting] = field(default_factory=dict)
+    implied: Callable[[Any, Mapping[str, Any]], int] | None = None  # writes fields the settings imply, sized
+    timed: bool = True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,19 +78,20 @@ class _CurtainFamily(OwnPaletteFamily):
         root = _WIRE.CurtainEffect()
         root.effect = _WIRE.CurtainEffectType(self.code)
         body = root.settings = child(self.body_type, root)
-        body.variant, body.speed = self.variant_type(variant), speed
+        body.variant = self.variant_type(variant)
         written = 0
+        if chosen.timed:
+            body.speed = speed
+            written += 1
         if chosen.options is not None:
             options = child(chosen.options_type, body)
             setattr(body, chosen.options, options)
             for name, spec in chosen.settings.items():
-                value = integer(content, name, spec.low, spec.high) if name in content else spec.default
-                for attribute, wire in spec.fields(name, value).items():
+                for attribute, wire in spec.fields(name, _value(content, name, spec)).items():
                     setattr(options, attribute, wire)
                     written += 1
-            if "point" in chosen.settings and options.direction in _POINTED:
-                options.point = _point(options, content)
-                written += _POINT_SIZE
+            if chosen.implied is not None:
+                written += chosen.implied(options, content)
         body.palette = child(_WIRE.CurtainPalette, body)
         body.palette.num_colours = len(palette)
         body.palette.colours = [rgb_node(body.palette, colour) for colour in palette]
@@ -214,16 +217,19 @@ _POINT = _Setting("Effect Center Point", 4, 0, len(_POINT_NAMES) - 1, _POINT_NAM
 _POINT_SETTINGS = {"point_shape": _POINT_SHAPE, "point": _POINT}
 
 
-def _point(options: Any, content: Mapping[str, Any]) -> Any:
-    shape, index = (
-        integer(content, name, spec.low, spec.high) if name in content else spec.default
-        for name, spec in _POINT_SETTINGS.items()
-    )
-    point = child(_WIRE.DirectionPoint, options)
+def _value(content: Mapping[str, Any], name: str, spec: _Setting) -> int:
+    return integer(content, name, spec.low, spec.high) if name in content else spec.default
+
+
+def _point(options: Any, content: Mapping[str, Any]) -> int:
+    if options.direction not in _POINTED:
+        return 0
+    shape, index = (_value(content, name, spec) for name, spec in _POINT_SETTINGS.items())
+    point = options.point = child(_WIRE.DirectionPoint, options)
     point.shape = _WIRE.PointShape(shape)
     point.x = (0, _COLUMNS // 2, _COLUMNS - 1)[index % 3]
     point.y = (_ROWS - 1, _ROWS // 2, 0)[index // 3]
-    return point
+    return _POINT_SIZE
 
 
 _DIRECTION_NAMES = {
@@ -270,9 +276,10 @@ _FLOW = _CurtainFamily(
             _WIRE.Flexing,
             {
                 "progressive_brightness": _Setting("Progressive Brightness", 1, 0, 1, _ON_OFF),
-                "direction": _FLOWING,
+                "middle_direction": _FLOWING,
                 **_POINT_SETTINGS,
             },
+            _point,
         ),
         _Variant(
             _style(_WIRE.FlowVariant.layer, "Layer"),
@@ -284,6 +291,7 @@ _FLOW = _CurtainFamily(
                 **_POINT_SETTINGS,
                 "gradient": _GRADIENT,
             },
+            _point,
         ),
         _Variant(
             _style(_WIRE.FlowVariant.fill, "Fill"),
@@ -295,14 +303,109 @@ _FLOW = _CurtainFamily(
                 **_POINT_SETTINGS,
                 "gradient": _GRADIENT,
             },
+            _point,
         ),
         _Variant(
             _style(_WIRE.FlowVariant.alternate, "Alternate"),
             "alternate",
             _WIRE.Alternate,
-            {"direction": _FLOWING, **_POINT_SETTINGS, "gradient": _GRADIENT},
+            {"middle_direction": _FLOWING, **_POINT_SETTINGS, "gradient": _GRADIENT},
+            _point,
         ),
     ),
 )
 
-PALETTE = PaletteSpec(families=(_UNDULATE, _SPIN, _FLOW, _SMUDGE), own_subtype=Subtype.curtain_animation)
+
+def _dark(options: Any, _content: Mapping[str, Any]) -> int:
+    options.background = rgb_node(options, (0, 0, 0))
+    return _RGB_SIZE
+
+
+_GEOMETRY_SHAPE_SIZE = 2
+_SHAPE_COUNT = _Setting("Number of Shape", 1, 1, 3, wire=lambda value: {"num_shapes": value})
+_SHAPE_SETTINGS = {
+    f"{name}_{index}": spec
+    for index in range(1, _SHAPE_COUNT.high + 1)
+    for name, spec in (
+        ("shape", _Setting(f"Shape {index}", 0, 0, 2, ("Round", "Rectangle", "Rhomb"), lambda _: {})),
+        ("radius", _Setting(f"Shape {index} Radius", 3, 3, 6, wire=lambda _: {})),
+    )
+}
+
+
+def _shapes(options: Any, content: Mapping[str, Any]) -> int:
+    count = _value(content, "shapes", _SHAPE_COUNT)
+    options.shapes = []
+    for index in range(1, count + 1):
+        shape = child(_WIRE.GeometryShape, options)
+        shape.shape = _WIRE.PointShape(_value(content, f"shape_{index}", _SHAPE_SETTINGS[f"shape_{index}"]))
+        shape.radius = _value(content, f"radius_{index}", _SHAPE_SETTINGS[f"radius_{index}"])
+        options.shapes.append(shape)
+    return _GEOMETRY_SHAPE_SIZE * count
+
+
+_QUANTITY = "Quantity"
+
+_RANDOM = _CurtainFamily(
+    code=int(_WIRE.CurtainEffectType.random),
+    key="random",
+    label="Random",
+    supports_multi=False,
+    speed_default=50,
+    body_type=_WIRE.Random,
+    variant_type=_WIRE.RandomVariant,
+    variants=(
+        _Variant(
+            _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball"),
+            "bouncing_ball",
+            _WIRE.BouncingBall,
+            {"quantity": _Setting(_QUANTITY, 3, 1, 3), "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},
+        ),
+        _Variant(
+            _style(_WIRE.RandomVariant.bloom, "Bloom"),
+            "bloom",
+            _WIRE.Bloom,
+            {
+                "radius": _Setting("Radius", 1, 1, 5),
+                "bloom_all": _Setting("Bloom All", 1, 0, 1, _ON_OFF),
+                "bloom_quantity": _Setting(_QUANTITY, 1, 1, 10, wire=lambda value: {"quantity": value}),
+                "same_colour": _Setting("Colour", 0, 0, 1, ("Different color", "Same color")),
+                "brightness": _Setting("Brightness", 10, 1, 15),
+            },
+            _dark,
+        ),
+        _Variant(
+            _style(_WIRE.RandomVariant.greedy_snake, "Greedy Snake"),
+            "greedy_snake",
+            _WIRE.GreedySnake,
+            {"bean_quantity": _Setting(_QUANTITY, 1, 1, 15, wire=lambda value: {"quantity": value})},
+        ),
+        _Variant(
+            _style(_WIRE.RandomVariant.candy_crush, "Candy Crush"),
+            "candy_crush",
+            _WIRE.CandyCrush,
+            {
+                "rectangle_size": _Setting(
+                    "Rectangle Size",
+                    0,
+                    0,
+                    2,
+                    ("Small", "Medium", "Large"),
+                    _enum(_WIRE.RectangleSize, "rectangle_size"),
+                )
+            },
+        ),
+        _Variant(
+            _style(_WIRE.RandomVariant.fireworks, "Fireworks"), "fireworks", _WIRE.Fireworks, {}, _dark, timed=False
+        ),
+        _Variant(
+            _style(_WIRE.RandomVariant.geometry, "Geometry"),
+            "geometry",
+            _WIRE.Geometry,
+            {"shapes": _SHAPE_COUNT, **_SHAPE_SETTINGS, "solid": _Setting("Solid", 1, 0, 1, _ON_OFF)},
+            _shapes,
+        ),
+    ),
+)
+
+PALETTE = PaletteSpec(families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _SMUDGE), own_subtype=Subtype.curtain_animation)

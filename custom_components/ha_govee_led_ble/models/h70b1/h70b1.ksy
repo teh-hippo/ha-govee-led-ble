@@ -593,6 +593,7 @@ types:
             'curtain_effect_type::undulate': undulate
             'curtain_effect_type::spin': spin
             'curtain_effect_type::flow': flow
+            'curtain_effect_type::random': random
             'curtain_effect_type::smudge': smudge
   undulate:
     seq:
@@ -789,6 +790,123 @@ types:
         type: u1
       - id: y
         type: u1
+  random:
+    seq:
+      - id: variant
+        type: u1
+        enum: random_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        if: variant != random_variant::fireworks
+        valid:
+          max: 100
+      - id: bouncing_ball
+        type: bouncing_ball
+        if: variant == random_variant::bouncing_ball
+      - id: bloom
+        type: bloom
+        if: variant == random_variant::bloom
+      - id: greedy_snake
+        type: greedy_snake
+        if: variant == random_variant::greedy_snake
+      - id: candy_crush
+        type: candy_crush
+        if: variant == random_variant::candy_crush
+      - id: fireworks
+        type: fireworks
+        if: variant == random_variant::fireworks
+      - id: geometry
+        type: geometry
+        if: variant == random_variant::geometry
+      - id: palette
+        type: curtain_palette
+  bouncing_ball:
+    seq:
+      - id: quantity
+        type: u1
+        valid:
+          min: 1
+          max: 3
+      - id: trail
+        type: u1
+        valid:
+          max: 2
+  bloom:
+    seq:
+      - id: radius
+        type: u1
+        valid:
+          min: 1
+          max: 5
+      - id: bloom_all
+        type: u1
+        valid:
+          max: 1
+      - id: quantity
+        type: u1
+        valid:
+          min: 1
+          max: 10
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: background
+        type: shared_values::rgb
+        doc: Black leaves the curtain dark behind the blooms.
+      - id: brightness
+        type: u1
+        valid:
+          min: 1
+          max: 15
+  greedy_snake:
+    seq:
+      - id: quantity
+        type: u1
+        valid:
+          min: 1
+          max: 15
+  candy_crush:
+    seq:
+      - id: rectangle_size
+        type: u1
+        enum: rectangle_size
+        valid:
+          in-enum: true
+  fireworks:
+    seq:
+      - id: background
+        type: shared_values::rgb
+        doc: Black leaves the curtain dark behind the fireworks.
+  geometry:
+    seq:
+      - id: num_shapes
+        type: u1
+        valid:
+          min: 1
+          max: 3
+      - id: shapes
+        type: geometry_shape
+        repeat: expr
+        repeat-expr: num_shapes
+      - id: solid
+        type: u1
+        valid:
+          max: 1
+  geometry_shape:
+    seq:
+      - id: shape
+        type: u1
+        enum: point_shape
+        valid:
+          in-enum: true
+      - id: radius
+        type: u1
+        valid:
+          min: 3
+          max: 6
   smudge:
     seq:
       - id: variant
@@ -845,6 +963,17 @@ enums:
     2: layer
     3: fill
     4: alternate
+  random_variant:
+    1: bouncing_ball
+    2: bloom
+    3: greedy_snake
+    4: candy_crush
+    5: fireworks
+    6: geometry
+  rectangle_size:
+    0: small
+    1: medium
+    2: large
   effect_direction:
     1: up
     2: down
