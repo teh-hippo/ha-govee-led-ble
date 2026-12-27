@@ -155,6 +155,13 @@ def test_meteor_shower_spreads_colours_and_lights_over_its_layers() -> None:
     assert body[: len(expected)] == expected and not any(body[len(expected) :])
 
 
+def test_brilliant_keeps_its_random_range_unfitted() -> None:
+    model = _at("1.00.14")
+    _, body = next(uploads(frames(model, compile_content(model, layered_template(model, 21)).intent)))
+
+    assert bytes.fromhex("012000021e0a0001ff") in body
+
+
 @pytest.mark.parametrize(
     ("preset_id", "change", "message"),
     [
