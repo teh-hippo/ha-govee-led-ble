@@ -131,6 +131,8 @@ H66A0, H8604 and H607C can now set each DreamView member's brightness and connec
 H1771, H1AB2, H6020, H6053, H6072, H6076, H60B0, H60B2, H61E5, H61F5, H705F and H70C2 can now control an existing
 music DreamView group: switch it, set each member's brightness and connection, or use one brightness for them all.
 
+H7020, H7029, H705F and H70C2 can now set a white temperature on selected sections, as H7025 and H705A already do.
+
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
 
@@ -138,6 +140,7 @@ On H6097 and H6099, choosing **Game** or **Movie** for DreamView now selects tha
 Swap the choice in any automation that worked around it.
 
 H66A0 now has the **Strip direction** select, with the same four installation diagrams as H6099.
+H8604 now has the same **Strip direction** select.
 
 On H605C, H6097, H6099, H6199 and H66A0, recovery checks **Camera status** only in video mode.
 After a cold start in another mode the sensor can show `unknown` until the first report.
