@@ -10,6 +10,7 @@ from ..vocab import (
     fountain,
     hopping,
     scaled_piano_keys,
+    sensitivity_alone,
     separation,
 )
 
@@ -17,13 +18,15 @@ from ..vocab import (
 def music(lights: int) -> tuple[MusicMode, ...]:
     _energetic, *inline = STANDARD_MUSIC_MODES
     return (
-        ENERGETIC_WITH_PALETTE,
+        *sensitivity_alone(ENERGETIC_WITH_PALETTE),
         *inline,
-        separation(lights),
-        hopping(lights),
-        scaled_piano_keys(lights),
-        fountain(lights, fewest_pieces=1),
-        day_and_night_by_speed(lights),
-        BLOOM,
-        SHINY,
+        *sensitivity_alone(
+            separation(lights),
+            hopping(lights),
+            scaled_piano_keys(lights),
+            fountain(lights, fewest_pieces=0),
+            day_and_night_by_speed(lights),
+            BLOOM,
+            SHINY,
+        ),
     )

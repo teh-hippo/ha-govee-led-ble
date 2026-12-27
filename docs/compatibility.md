@@ -123,6 +123,8 @@ Authored effects start at DIY code 254 only after upload acknowledgement.
 
 H6097 and H6099 now restore the last reported picture settings when returning to Video, including after a reconnect
 with the same identity.  Reloading the integration clears those settings.
+H6099 now matches H6097 in music and white.  Changing only sensitivity sends the selector without resending the effect,
+and sections show the white tint while the lamp reports a colour temperature.
 
 H66A0, H8604 and H607C can now set each DreamView member's brightness and connection, for up to ten members.
 

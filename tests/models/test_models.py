@@ -774,6 +774,15 @@ def test_h6076_preset_sensitivity_skips_upload(protocol: str) -> None:
         assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
 
 
+@pytest.mark.parametrize("sku", ["H6097", "H6099"])
+def test_tv_backlight_sensitivity_skips_upload(sku: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.00.11")
+    for slug in ("energetic", "separation", "fountain", "shiny"):
+        full = MusicIntent(slug, 37, power_on=False)
+        packets = frames(model, full)
+        assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
+
+
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_h6072_legacy_whole_white_and_rgb_masks(protocol: str) -> None:
     model = resolve_for(registry.MODELS["H6072"], protocol=protocol, firmware="1.00.10", hardware="1.00.01")
