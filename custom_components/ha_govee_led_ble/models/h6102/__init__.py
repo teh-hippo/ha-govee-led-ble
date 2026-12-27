@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection, Pacing
+from ..status import ColourMode, Connection
 from ..vocab import (
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
@@ -37,7 +37,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+connection = Connection()
 # Tags that only firmware from 1.03.01 reports.
 _MODES_FROM_1_03_01 = frozenset(
     {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
@@ -46,6 +46,7 @@ _MODES_FROM_1_03_01 = frozenset(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
+    scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     protocol_1 = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
     ten = not unit.name_chosen and not protocol_1
@@ -79,7 +80,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if not segmented and fw.at_least("1.01.20") and hw.at_least("1.00.02"):
         yield spec.settings(via.current_limit)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
+        yield spec.scenes(
+            unit.menu.scenes, via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait)
+        )
     else:
         yield spec.scenes(
             unit.menu.scenes.only(

@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
+from ..status import Connection
 from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
@@ -19,11 +19,12 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+connection = Connection()
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     protocol_1 = pair in ("1/1", "1/2")
     levels = (
         fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
@@ -44,7 +45,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual)
     if fw.at_least("1.04.00") or pair == "1/2":
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload if levels else via.layered_scenes(any_scene_format=False)
+            unit.menu.scenes,
+            (via.select_or_upload if levels else via.layered_scenes(any_scene_format=False)).with_before_write_interval(
+                scene_wait
+            ),
         )
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)

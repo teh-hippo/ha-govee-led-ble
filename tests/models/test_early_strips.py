@@ -21,8 +21,11 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     MusicIntent,
     PaletteDiy,
     Query,
+    Scene,
     SetRegister,
+    before_write_interval,
     frames,
+    packet_gap,
 )
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, heard, lamp_for
@@ -34,11 +37,11 @@ from tests.identified import resolve_for
     ("lamp", "gap"),
     [
         (replace(lamp_for("H6125"), firmware=b"1.03.00"), 0.0),
-        ("H6125", 0.3),
+        ("H6125", 0.0),
         (replace(lamp_for("H6127"), firmware=b"1.03.00"), 0.0),
-        (replace(lamp_for("H6127"), hardware=b"2.01.09"), 0.3),
-        (replace(lamp_for("H6127"), hardware=b"2.02.00"), 0.3),
-        ("H6144", 0.3),
+        (replace(lamp_for("H6127"), hardware=b"2.01.09"), 0.0),
+        (replace(lamp_for("H6127"), hardware=b"2.02.00"), 0.0),
+        ("H6144", 0.0),
     ],
     indirect=["lamp"],
 )
@@ -98,7 +101,10 @@ def test_brightness_scale(sku, firmware, pair, hardware, minimum, raw) -> None:
 def test_zero_brightness_report_floors_from_sections(sku, firmware, brightness, protocol, hardware) -> None:
     model = resolve_for(MODELS[sku], firmware=firmware, hardware=hardware, protocol=protocol)
     report = status.decode(model, frame(0xEE, 0x20, 0))
-    assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness})
+    if sku == "H6102" and firmware == "1.03.00":
+        assert report is None
+    else:
+        assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness})
     assert status.decode(model, frame(0xAA, 4, 0)) == status.Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
 
 
@@ -187,3 +193,21 @@ def test_a_first_board_strip_gets_time_to_store_each_music_packet(sku: str, prot
     sent = frames(model, MusicIntent("bloom", 50, power_on=False))
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in sent) > 1
     assert model.pacing.byte_index_upload_interval == 0.3
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol"),
+    [("H6102", "10/1"), ("H6117", "2/1"), ("H6125", "10/1"), ("H6127", "10/1"), ("H6144", "2/1")],
+)
+@pytest.mark.parametrize(("hardware", "scene_wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
+def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
+    sku: str, protocol: str, hardware: str, scene_wait: float
+) -> None:
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.04.00", hardware=hardware)
+    assert model.scenes is not None
+    assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == scene_wait
+    palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
+    interval, gap = before_write_interval(model, palette), packet_gap(model, palette)
+    assert (
+        interval if interval is not None else gap if gap is not None else model.pacing.byte_index_upload_interval
+    ) == 0

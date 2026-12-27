@@ -34,13 +34,14 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1", "2/2", "3/1")
 name_chosen = True
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3, identity_interval=0.12))
+connection = Connection(pacing=Pacing(identity_interval=0.12))
 # Tags that only the shared reader reports.
 _SHARED_READER_MODES = frozenset({ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static})
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
+    scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     shared_reader = hw.at_least("1.00.02")
     segmented = shared_reader or fw.at_least("1.03.18")
     protocol_2_or_3 = pair in ("2/1", "2/2", "3/1")
@@ -69,7 +70,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if shared_reader and fw.at_least("1.04.00"):
         yield spec.scenes(
             unit.menu.scenes,
-            via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=False),
+            (
+                via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=False)
+            ).with_before_write_interval(scene_wait),
         )
     else:
         yield spec.scenes(

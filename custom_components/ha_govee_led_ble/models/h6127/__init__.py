@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection, Pacing
+from ..status import ColourMode, Connection
 from ..vocab import (
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
@@ -36,7 +36,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+connection = Connection()
 # Tags that only the section controller uses.
 _SECTION_CONTROLLER_MODES = frozenset(
     {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
@@ -45,6 +45,7 @@ _SECTION_CONTROLLER_MODES = frozenset(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
+    scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     one = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
     ten = not unit.name_chosen and not one
@@ -77,7 +78,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if pair == "10/3" or (segmented and not unit.name_chosen):
         yield spec.settings(via.early_gradual if one else via.gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
+        yield spec.scenes(
+            unit.menu.scenes, via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait)
+        )
     elif segmented:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     else:

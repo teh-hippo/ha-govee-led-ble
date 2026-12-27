@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection, Pacing, Read
+from ..status import ColourMode, Connection, Read
 from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
@@ -31,9 +31,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
-connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(byte_index_upload_interval=0.3)
-)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 # Tags that only the shared reader reports.
 _SHARED_READER_MODES = frozenset(
     {
@@ -48,6 +46,7 @@ _SHARED_READER_MODES = frozenset(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
+    scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     protocol_1 = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
     ten = not unit.name_chosen and not protocol_1
@@ -81,7 +80,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
 
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
+        yield spec.scenes(
+            unit.menu.scenes, via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait)
+        )
     elif standard:
         yield spec.scenes(unit.menu.scenes, via.select_scene)
     elif segmented:
