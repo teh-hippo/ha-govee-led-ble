@@ -289,6 +289,9 @@ test("fade drafts keep the direction, flow rate and gleam background", () => {
   expect(() => decodeEffectContent({ ...content, direction: 2 })).toThrow("fade direction");
   const top = { kind: "section_fade", target: "top_jump", speed: 50, direction: "turn_back", flow_rate: 10, palette: [[1, 2, 3]] };
   expect(decodeEffectContent(top)).toEqual(top);
+  const combined = { ...top, side: { target: "meteor", speed: 25, colourful: true, palette: [[1, 2, 3], [4, 5, 6]] } };
+  expect(decodeEffectContent(combined)).toEqual(combined);
+  expect(() => decodeEffectContent({ ...combined, side: { ...combined.side, colourful: 1 } })).toThrow("fade colourful");
 });
 
 test("two-section templates keep independent palettes and save a disabled section", () => {

@@ -51,7 +51,7 @@ export interface DeviceCatalogue {
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
   accumulations?: { id: string; label: string }[];
-  fades?: { id: string; label: string; target: string; palette_min: number; directions?: FadeDirection[] }[];
+  fades?: FadeTemplate[];
   dual_sections?: DualSectionPreset[];
   spatial?: SpatialContent[];
   spatial_controls?: Record<string, SpatialControls>;
@@ -196,9 +196,14 @@ export interface DualSectionContent {
   second: ColourSection | null;
 }
 export interface DualSectionPreset { id: string; label: string; speed_min: number; kelvin: [number, number]; content: DualSectionContent }
+export type FadeTemplate = {
+  id: string; label: string; target: string; palette_min: number;
+  directions?: FadeDirection[]; background?: RGB; colourful?: boolean; companions?: string[];
+};
 export const fadeDirections = ["clockwise", "anticlockwise", "turn_back"] as const;
 export type FadeDirection = typeof fadeDirections[number];
-export type FadeContent = { speed: number; palette: RGB[]; target: string; direction?: FadeDirection; background?: RGB; flow_rate?: number } & ({ kind: "source_fade" } | { kind: "section_fade" });
+export type FadePart = { speed: number; palette: RGB[]; target: string; direction?: FadeDirection; background?: RGB; flow_rate?: number; colourful?: boolean };
+export type FadeContent = FadePart & { side?: FadePart } & ({ kind: "source_fade" } | { kind: "section_fade" });
 
 export interface GroupedContent {
   kind: "grouped";

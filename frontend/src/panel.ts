@@ -51,7 +51,10 @@ import {
 } from "./studio-navigation";
 import type {
   AdvancedContent,
+  FadeContent,
   FadeDirection,
+  FadePart,
+  FadeTemplate,
   HomeAssistant,
   LibraryItem,
   LibrarySummary,
@@ -1009,21 +1012,16 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private renderNativePaletteEditor() {
     const content = this.content;
-    const fade = content.kind === "source_fade" || content.kind === "section_fade";
-    if (content.kind !== "accumulation" && !fade) return nothing;
-    const fadeItem = fade ? this.model.modelCatalogue?.fades?.find(item => item.target === content.target) : undefined;
+    if (content.kind === "source_fade" || content.kind === "section_fade") return this.renderFadeEditor(content);
+    if (content.kind !== "accumulation") return nothing;
     return html`
         ${this.renderEditorHeading()}
         <section class="card">
           <div class="parameter-stack">
-            ${fade ? html`<span class="parameter-label">Fade: ${content.target}</span>` : nothing}
             <div class="parameter-group">
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
-                .palette=${content.palette}
-                .minColours=${fade ? fadeItem?.palette_min ?? 1 : 1}
-                .maxColours=${8}
-                .disabled=${this.editorDisabled}
+                .palette=${content.palette} .minColours=${1} .maxColours=${8} .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
                   this.editor.customContentChanged({ ...content, palette: event.detail.palette }, event.detail.interaction)}
               ></govee-palette-editor>
@@ -1034,34 +1032,7 @@ export class GoveeLedEffectStudio extends LitElement {
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 this.editor.customContentChanged({ ...content, speed: event.detail.value }, event.detail.interaction)}
             ></govee-slider-control>
-            ${fade && content.flow_rate !== undefined ? html`<govee-slider-control
-              label="Flow rate" .value=${content.flow_rate} .minimum=${0} .maximum=${100}
-              .disabled=${this.editorDisabled}
-              @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
-                this.editor.customContentChanged({ ...content, flow_rate: event.detail.value }, event.detail.interaction)}
-            ></govee-slider-control>` : nothing}
-            ${fade && content.direction !== undefined ? html`<label class="field">
-              <span>Direction</span>
-              <select .value=${content.direction} ?disabled=${this.editorDisabled}
-                @change=${(event: Event) => this.editor.customContentChanged({
-                  ...content, direction: (event.target as HTMLSelectElement).value as FadeDirection,
-                })}>
-                ${(fadeItem?.directions ?? [content.direction]).map(direction =>
-                  html`<option value=${direction}>${fadeDirectionLabels[direction]}</option>`)}
-              </select>
-            </label>` : nothing}
-            ${fade && content.background !== undefined ? html`<div class="parameter-group">
-              <span class="parameter-label">Background</span>
-              <govee-colour-picker
-                .colour=${content.background}
-                .disabled=${this.editorDisabled}
-                @colour-changing=${(event: CustomEvent<{ colour: RGB }>) =>
-                  this.editor.customContentChanged({ ...content, background: event.detail.colour }, "changing")}
-                @colour-changed=${(event: CustomEvent<{ colour: RGB }>) =>
-                  this.editor.customContentChanged({ ...content, background: event.detail.colour }, "committed")}
-              ></govee-colour-picker>
-            </div>` : nothing}
-            ${content.kind === "accumulation" ? html`<label class="field">
+            <label class="field">
               <span>Direction</span>
               <select .value=${String(content.direction)} ?disabled=${this.editorDisabled}
                 @change=${(event: Event) => this.editor.customContentChanged({
@@ -1069,9 +1040,95 @@ export class GoveeLedEffectStudio extends LitElement {
                 })}>
                 ${[1, 2].map(direction => html`<option value=${direction}>Direction ${direction}</option>`)}
               </select>
-            </label>` : nothing}
+            </label>
           </div>
         </section>
+    `;
+  }
+
+  private renderFadeEditor(content: FadeContent) {
+    const fades = this.model.modelCatalogue?.fades ?? [];
+    const find = (target: string) => fades.find(item => item.target === target);
+    const main = find(content.target);
+    const side = content.side;
+    return html`
+        ${this.renderEditorHeading()}
+        <section class="card">
+          <div class="parameter-stack">
+            <span class="parameter-label">Fade: ${main?.label ?? content.target}</span>
+            ${this.renderFadeFields(content, main, (part, interaction) => this.editor.customContentChanged({ ...content, ...part }, interaction))}
+          </div>
+        </section>
+        ${side === undefined ? nothing : html`<section class="card">
+          <div class="parameter-stack">
+            <label class="field">
+              <span>With</span>
+              <select .value=${side.target} ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => {
+                  const target = (event.target as HTMLSelectElement).value;
+                  const item = find(target);
+                  this.editor.customContentChanged({ ...content, side: {
+                    target, speed: side.speed, palette: side.palette.slice(0, 8),
+                    ...(item?.directions ? { direction: item.directions[0] } : {}),
+                    ...(item?.background ? { background: item.background } : {}),
+                    ...(item?.colourful ? { colourful: false } : {}),
+                  } });
+                }}>
+                ${(main?.companions ?? [side.target]).map(target =>
+                  html`<option value=${target}>${find(target)?.label ?? target}</option>`)}
+              </select>
+            </label>
+            ${this.renderFadeFields(side, find(side.target), (part, interaction) =>
+              this.editor.customContentChanged({ ...content, side: { ...side, ...part } }, interaction))}
+          </div>
+        </section>`}
+    `;
+  }
+
+  private renderFadeFields(part: FadePart, item: FadeTemplate | undefined, change: (part: Partial<FadePart>, interaction: LivePreviewInteraction) => void) {
+    return html`
+            <div class="parameter-group">
+              <span class="parameter-label">Colours</span>
+              <govee-palette-editor
+                .palette=${part.palette} .minColours=${item?.palette_min ?? 1} .maxColours=${8} .disabled=${this.editorDisabled}
+                @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
+                  change({ palette: event.detail.palette }, event.detail.interaction)}
+              ></govee-palette-editor>
+            </div>
+            <govee-slider-control
+              label="Speed" .value=${part.speed} .minimum=${1} .maximum=${100}
+              .disabled=${this.editorDisabled}
+              @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
+                change({ speed: event.detail.value }, event.detail.interaction)}
+            ></govee-slider-control>
+            ${part.flow_rate === undefined ? nothing : html`<govee-slider-control
+              label="Flow rate" .value=${part.flow_rate} .minimum=${0} .maximum=${100}
+              .disabled=${this.editorDisabled}
+              @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
+                change({ flow_rate: event.detail.value }, event.detail.interaction)}
+            ></govee-slider-control>`}
+            ${part.direction === undefined ? nothing : html`<label class="field">
+              <span>Direction</span>
+              <select .value=${part.direction} ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => change({ direction: (event.target as HTMLSelectElement).value as FadeDirection }, "committed")}>
+                ${(item?.directions ?? [part.direction]).map(direction =>
+                  html`<option value=${direction}>${fadeDirectionLabels[direction]}</option>`)}
+              </select>
+            </label>`}
+            ${part.background === undefined ? nothing : html`<div class="parameter-group">
+              <span class="parameter-label">Background</span>
+              <govee-colour-picker
+                .colour=${part.background}
+                .disabled=${this.editorDisabled}
+                @colour-changing=${(event: CustomEvent<{ colour: RGB }>) => change({ background: event.detail.colour }, "changing")}
+                @colour-changed=${(event: CustomEvent<{ colour: RGB }>) => change({ background: event.detail.colour }, "committed")}
+              ></govee-colour-picker>
+            </div>`}
+            ${part.colourful === undefined ? nothing : html`<label class="field">
+              <span>Colourful</span>
+              <input type="checkbox" .checked=${part.colourful} ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => change({ colourful: (event.target as HTMLInputElement).checked }, "committed")}>
+            </label>`}
     `;
   }
 

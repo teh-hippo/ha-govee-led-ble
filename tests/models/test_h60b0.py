@@ -55,6 +55,16 @@ MODEL = _model(2)
         (2, {"kind": "source_fade", "target": "fade", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
         (3, {"kind": "section_fade", "target": "fade", "speed": 50, "palette": [[1, 2, 3]] * 9}, "2 to 8 colours"),
         (
+            3,
+            {"kind": "section_fade", "target": "fade", "speed": 50, "palette": [[1, 2, 3]] * 2, "side": {}},
+            "only a top effect",
+        ),
+        (
+            3,
+            {"kind": "section_fade", "target": "meteor", "speed": 50, "colourful": True, "palette": [[1, 2, 3]] * 2},
+            "colourful",
+        ),
+        (
             2,
             {"kind": "source_fade", "target": "cover", "speed": 50, "direction": "up", "palette": [[1, 2, 3]] * 2},
             "direction",
@@ -92,7 +102,7 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     ]
     basic = ["fade", "breathe", "twinkle", "rainbow", "graffiti", "flow", "alternate", "gleam", "cover", "colourful"]
     top = ["top_fade", "top_breathe", "top_rainbow", "top_twinkle", "top_jump"]
-    assert [fade["target"] for fade in fades] == ([*side, *top] if revision == 3 else [*basic, "side"])
+    assert [fade["target"] for fade in fades] == ([*side, *top, *top] if revision == 3 else [*basic, "side"])
     single = {"graffiti", "gleam", "diffuse", "top_jump"}
     assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
     for content in fades:
@@ -137,6 +147,17 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
             3,
             {"target": "top_jump", "speed": 40, "flow_rate": 10, "direction": "turn_back", "palette": [[255, 0, 0]]},
             "0e00 09 0a0301 06 28 01 ff0000 01 01 0101",
+        ),
+        (
+            3,
+            {
+                "target": "top_fade",
+                "speed": 50,
+                "flow_rate": 50,
+                "palette": [[1, 1, 1], [2, 2, 2]],
+                "side": {"target": "meteor", "speed": 25, "colourful": True, "palette": [[3, 3, 3], [4, 4, 4]]},
+            },
+            "1a00 0c 320101 02 32 02 010101 020202 0a 0d 19 01 02 030303 040404 0101",
         ),
     ],
 )

@@ -13,6 +13,7 @@ import type {
   EffectContent,
   EffectStudioModeOption,
   EffectUserState,
+  FadePart,
   LibraryItem,
   LibrarySnapshot,
   PreviewStatus,
@@ -120,6 +121,18 @@ export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue
   };
 }
 
+function fadePart(content: Record<string, unknown>): FadePart {
+  return {
+    speed: number(content.speed, "fade speed"),
+    palette: array(content.palette, "fade palette").map(colour => rgb(colour, "fade colour")),
+    target: string(content.target, "fade target"),
+    ...(content.direction === undefined ? {} : { direction: choice(content.direction, fadeDirections, "fade direction") }),
+    ...(content.background === undefined ? {} : { background: rgb(content.background, "fade background") }),
+    ...(content.flow_rate === undefined ? {} : { flow_rate: number(content.flow_rate, "fade flow rate") }),
+    ...(content.colourful === undefined ? {} : { colourful: boolean(content.colourful, "fade colourful") }),
+  };
+}
+
 function decodeFades(value: unknown, name: string) {
   return array(value, name).map((entry, index) => {
     const item = record(entry, `${name}[${index}]`);
@@ -128,6 +141,11 @@ function decodeFades(value: unknown, name: string) {
       target: string(item.target, "fade target"), palette_min: number(item.palette_min, "fade minimum colours"),
       ...(item.directions === undefined ? {} : {
         directions: array(item.directions, "fade directions").map(direction => choice(direction, fadeDirections, "fade direction")),
+      }),
+      ...(item.background === undefined ? {} : { background: rgb(item.background, "fade background") }),
+      ...(item.colourful === undefined ? {} : { colourful: boolean(item.colourful, "fade colourful") }),
+      ...(item.companions === undefined ? {} : {
+        companions: array(item.companions, "fade companions").map(target => string(target, "fade companion")),
       }),
     };
   });
@@ -724,14 +742,7 @@ export function decodeEffectContent(value: unknown): EffectContent {
   if (kind === "drawing") return decodeDrawing(content);
   if (kind === "scene_groups") return { kind, assignments: array(content.assignments, "scene group assignments").map(sceneRef) };
   if (kind === "source_fade" || kind === "section_fade") {
-    const speed = number(content.speed, "fade speed");
-    const palette = array(content.palette, "fade palette").map(colour => rgb(colour, "fade colour"));
-    return {
-      kind, speed, palette, target: string(content.target, "fade target"),
-      ...(content.direction === undefined ? {} : { direction: choice(content.direction, fadeDirections, "fade direction") }),
-      ...(content.flow_rate === undefined ? {} : { flow_rate: number(content.flow_rate, "fade flow rate") }),
-      ...(content.background === undefined ? {} : { background: rgb(content.background, "fade background") }),
-    };
+    return { kind, ...fadePart(content), ...(content.side === undefined ? {} : { side: fadePart(record(content.side, "fade side")) }) };
   }
   if (kind === "music") {
     const music = content as unknown as import("./types").MusicProfileContent;
