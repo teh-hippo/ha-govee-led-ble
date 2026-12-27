@@ -516,10 +516,11 @@ temporary start code or a number from a range, which the integration derives and
 reply that names a start code does not prove what content is there.
 
 `Resolved.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its
-`EffectRoute`: the upload format (`Transfer.BYTE_INDEX` or `Transfer.EARLY`), the selector that starts
+`EffectRoute`: the upload format (`Transfer.BYTE_INDEX`, `Transfer.BATCHED`, `Transfer.WORD_INDEX` or `Transfer.EARLY`), the selector that starts
 it (`Start.DIY` or `Start.SCENE`), and its start code or slot range. Rules vary the map like any setting. The frame
 guard lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music
-bodies on every lamp. A route needing another framing is added with the first model that needs it, never ahead of it.
+bodies on every lamp. `Transfer.BATCHED` sends a large body as numbered A3 uploads of at most 97 frames, each
+opening with the batch count, its number and check bytes every batch repeats. A route needing another framing is added with the first model that needs it, never ahead of it.
 
 **The device lists its Studio items.** The `device` command sends the resolved `catalogue` and `effect_categories`.
 The panel offers Video, Scenes, Effects, Canvas, Multi-Layered, Reactive and Advanced only where available.

@@ -1,7 +1,9 @@
 """BLE transport framing shared by commands and effect uploads."""
 
 import math
-from collections.abc import Iterator, Sequence
+import secrets
+import time
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -36,12 +38,18 @@ _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index
 BODY_SIZE = FRAME_SIZE - _FRAME_HEAD - 1  # what remains before the checksum
 _ENVELOPE_MARKER = load_generated_class("upload", "Upload").Header.marker[0]
 _ENVELOPE_HEAD = 2  # marker and frame count
+_BATCH_FRAMES = 97
+_BATCH_CHECK_SIZE = 8
+_BATCH_STAMP_SIZE = 6
+# The first frame holds four body bytes after the envelope, batch count, batch number and check bytes.
+_BATCH_SIZE = (_BATCH_FRAMES - 1) * BODY_SIZE + BODY_SIZE - _ENVELOPE_HEAD - 1 - 2 - _BATCH_CHECK_SIZE
 
 
 class Transfer(StrEnum):
     """How an upload's frames travel."""
 
     BYTE_INDEX = f"{BYTE_INDEX_UPLOAD_PREFIX:02x}"
+    BATCHED = f"{BYTE_INDEX_UPLOAD_PREFIX:02x} batched"  # A3 uploads, each carrying one numbered batch of the body
     WORD_INDEX = f"{WORD_INDEX_UPLOAD_PREFIX:02x}"
     EARLY = f"{EARLY_UPLOAD_PREFIX:02x}"
 
@@ -73,6 +81,20 @@ def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
     if trailing_terminator:
         packets.append(_byte_indexed_frame(FINAL_BYTE_INDEX, b""))
     return packets
+
+
+def fragment_batched(type_byte: int, body: bytes, stamp: int | None = None) -> list[bytes]:
+    """Split a large body into numbered batches of at most 97 frames, each its own A3 upload that opens with the
+    batch count, its number from 1 and eight check bytes every batch repeats: six of the time, then two of those."""
+    clock = (time.time_ns() // 1_000_000 if stamp is None else stamp) % (1 << (8 * _BATCH_STAMP_SIZE))
+    check = clock.to_bytes(_BATCH_STAMP_SIZE, "big")
+    check += bytes(secrets.choice(check) for _ in range(_BATCH_CHECK_SIZE - _BATCH_STAMP_SIZE))
+    batches = [body[index : index + _BATCH_SIZE] for index in range(0, len(body), _BATCH_SIZE)]
+    return [
+        frame
+        for number, batch in enumerate(batches, 1)
+        for frame in fragment_byte_indexed(type_byte, bytes([len(batches), number]) + check + batch)
+    ]
 
 
 def _early_frame(index: int, chunk: bytes = b"") -> bytes:
@@ -152,6 +174,13 @@ def fragment_word_indexed(type_byte: int, body: bytes) -> list[bytes]:
     return [packet + bytes([xor_checksum(packet)]) for packet in packets]
 
 
+FRAGMENTS: dict[Transfer, Callable[[int, bytes], list[bytes]]] = {
+    Transfer.BYTE_INDEX: fragment_byte_indexed,
+    Transfer.BATCHED: fragment_batched,
+    Transfer.WORD_INDEX: fragment_word_indexed,
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Upload:
     """One upload before it is split into frames, so it can also be stored inside another message."""
@@ -162,8 +191,7 @@ class Upload:
 
     @property
     def frames(self) -> list[bytes]:
-        fragment = fragment_word_indexed if self.transfer is Transfer.WORD_INDEX else fragment_byte_indexed
-        return fragment(self.subtype, self.body)
+        return FRAGMENTS[self.transfer](self.subtype, self.body)
 
 
 def word_indexed_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:

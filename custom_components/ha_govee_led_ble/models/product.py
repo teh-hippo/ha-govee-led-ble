@@ -482,6 +482,7 @@ class Operations(SceneRoutes):
 
     bar_switch = PartSwitch("part_switch", writer=parts.combined, combined=True)
 
+    batched_upload_then_start = Upload(replace(EDITOR_ROUTE, transfer=Transfer.BATCHED))
     blank_screen = staticmethod(timed_blank_screen)
 
     camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))

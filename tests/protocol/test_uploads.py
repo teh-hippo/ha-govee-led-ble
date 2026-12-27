@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError,
 from custom_components.ha_govee_led_ble.protocol.transport import (
     Transfer,
     early_uploads,
+    fragment_batched,
     fragment_byte_indexed,
     fragment_early,
     fragment_word_indexed,
@@ -161,6 +162,20 @@ def test_word_indexed_upload_round_trip_has_no_padding_and_a_short_terminator(si
     assert envelope[4:] == body
     assert sent[-1][1:3] == b"\xff\xff"
     assert len(sent[-1]) == (4 if size <= 12 else (size - 12 - 1) % 16 + 5)
+
+
+@pytest.mark.parametrize(("size", "frames"), [(4, [2]), (21, [2]), (22, [3]), (1636, [97]), (4908, [97] * 3)])
+def test_a_batched_upload_numbers_each_batch_and_repeats_its_check(size: int, frames: list[int]) -> None:
+    body = bytes(i % 251 for i in range(size))
+    sent = fragment_batched(0x5C, body, stamp=0x0102030405060708)
+    batches = list(uploads(sent))
+    assert [end for end, _ in batches] == [sum(frames[: index + 1]) - 1 for index in range(len(frames))]
+    heads = [envelope[2:5] for _, envelope in batches]
+    assert heads == [bytes([0x5C, len(frames), number]) for number in range(1, len(frames) + 1)]
+    checks = {envelope[5:13] for _, envelope in batches}
+    assert len(checks) == 1 and checks.pop()[:6] == bytes.fromhex("030405060708")
+    joined = b"".join(envelope[13:] for _, envelope in batches)
+    assert joined[:size] == body and not joined[size:].strip(b"\0")
 
 
 def test_word_indexed_upload_acknowledges_only_the_end_and_uses_the_subtype() -> None:

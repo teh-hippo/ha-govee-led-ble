@@ -13,14 +13,12 @@ from ...models.vocab import (
     NativeFamily,
     Start,
 )
-from ...protocol.transport import Transfer, Upload, fragment_byte_indexed, fragment_word_indexed
+from ...protocol.transport import FRAGMENTS, Transfer, Upload, fragment_byte_indexed
 from ...protocol.writers import (
     effect_bodies,
     standard_commands,
 )
 from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, Uploaded
-
-_FRAGMENTS = {Transfer.WORD_INDEX: fragment_word_indexed, Transfer.BYTE_INDEX: fragment_byte_indexed}
 
 
 def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
@@ -28,11 +26,11 @@ def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
     if (
         route.editor is None
         or (route.destination_range is None and route.fixed_code is None)
-        or route.transfer not in _FRAGMENTS
+        or route.transfer not in FRAGMENTS
     ):
         raise ValueError("unsupported authored upload")
     return [
-        *_FRAGMENTS[route.transfer](route.editor.subtype, intent.payload),
+        *FRAGMENTS[route.transfer](route.editor.subtype, intent.payload),
         _start(route, intent),
     ]
 
@@ -45,7 +43,7 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             if m.paint is not None and m.paint.body is not None:
                 painted = m.paint.body(effect, speed, level, background, groups)
                 return [
-                    *_FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
+                    *FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
                     _start(route, intent),
                 ]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
