@@ -1092,22 +1092,22 @@ def test_readme_support_matches_registered_models() -> None:
 
 
 @pytest.mark.parametrize(
-    ("firmware", "hardware", "pair", "levels"),
+    ("firmware", "hardware", "pair", "levels", "paint"),
     [
-        ("1.05.99", "1.00.01", ProtocolId(2, 1), False),
-        ("1.06.00", "1.00.00", ProtocolId(2, 1), False),
-        ("1.06.00", "1.00.01", ProtocolId(2, 1), True),
-        ("1.04.00", "2.01.00", ProtocolId(1, 1), True),
-        ("0.00.00", "2.01.00", ProtocolId(2, 1), False),
-        ("1.06.00", "0.00.00", ProtocolId(2, 1), False),
+        ("1.05.99", "1.00.01", ProtocolId(2, 1), False, True),
+        ("1.06.00", "1.00.00", ProtocolId(2, 1), False, True),
+        ("1.06.00", "1.00.01", ProtocolId(2, 1), True, True),
+        ("1.04.00", "2.01.00", ProtocolId(1, 1), True, True),
+        ("0.00.00", "2.01.00", ProtocolId(2, 1), False, False),
+        ("1.06.00", "0.00.00", ProtocolId(2, 1), False, True),
     ],
 )
-def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, pair, levels) -> None:
+def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, pair, levels, paint) -> None:
     model = resolve_for(registry.MODELS["H6144"], protocol=str(pair), firmware=firmware, hardware=hardware)
     assert (Capability.SEGMENT_BRIGHTNESS in model.capabilities) is levels
     assert model.status.page_size == (3 if levels else 4)
     assert (model.status.queries.segments is COLOUR_SEGMENTS) is not levels
-    assert (model.paint is not None) is levels
+    assert (model.paint is not None) is paint
 
 
 def test_h6144_colour_brightness_and_music_gates() -> None:
