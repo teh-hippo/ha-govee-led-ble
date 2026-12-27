@@ -9,7 +9,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
   The lamp holds at most 97 frames in a drawing.  Reduce the number of colours or layers in a longer drawing.
 - **H6020 and H6022:** Drawings are not interchangeable.  Studio previews frame order and timing, not motion effects.
   File import is unavailable.
-- **H6008:** Home Assistant cannot start music.
 - **H1A42:** Illumination and White Light are offered as in the reference, but an owner's lamp on
   firmware 1.01.07 refused both ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
