@@ -246,6 +246,7 @@ From firmware 1.03.01, a name-chosen H6125 offers no music or custom effects, an
 H6125 then waits 300 ms after each byte-index palette and scene upload packet and 100 ms after each Paint and layer upload packet.
 It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
 where it offers section brightness.
+From firmware 1.03.01, an unsolicited H6125 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 

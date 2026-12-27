@@ -26,6 +26,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .music import ORIGINAL, uploaded_effects
+from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
@@ -89,6 +90,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     if editors:
         yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights)
+    if segmented:
+        yield BRIGHTNESS_REPORTS_FLOOR_ZERO
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
     if shared_reader:
         yield spec.reports(
