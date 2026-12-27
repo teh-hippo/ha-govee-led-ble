@@ -6,7 +6,7 @@ from ..status import SectionsToRead
 
 
 def _on_both(count: Any) -> int:
-    return int(count.first_sections + count.second_sections)
+    return int(count.first_sections + count.second_sections) if count.in_order else 0
 
 
 SECTIONS_TO_READ = SectionsToRead(_on_both, otherwise=10)

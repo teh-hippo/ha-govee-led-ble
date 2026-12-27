@@ -918,11 +918,9 @@ types:
       - id: text_bytes
         size-eos: true
   physical_ic_count_reply:
-    doc: |
-      Lights and sections on each output.  A first count of 0x1000 or more means the
-      lamp sent it one byte late, so it is read again from byte 1.
+    doc: Lights and sections on each output.  A count of 0x1000 or more is out of order, so the reply counts nothing.
     seq:
-      - id: first_sent
+      - id: first_count
         type: s2be
       - id: first_sections
         type: s1
@@ -933,13 +931,10 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      first_shifted:
-        pos: 1
-        type: s2be
-      first_count:
-        value: 'first_sent < 0x1000 ? first_sent : first_shifted'
+      in_order:
+        value: first_count < 0x1000 and second_count < 0x1000
       count:
-        value: first_count + second_count
+        value: 'in_order ? first_count + second_count : 0'
   installed_light_count_reply:
     seq:
       - id: count
