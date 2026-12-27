@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 MusicCode = Selectors.MusicMode
 FloorMusicCode = Selectors.RhythmFlagMusicMode
-EarlyMusicCode = Early.MusicMode
+Mode0cMusicCode = Early.MusicMode
 
 type Rgb = tuple[int, int, int]
 

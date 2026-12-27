@@ -3,7 +3,7 @@
 from ...protocol.writers.masked_music import Music as MaskedMusic
 from ..vocab import (
     MUSIC_PALETTE,
-    EarlyMusicCode,
+    Mode0cMusicCode,
     MusicCode,
     MusicMode,
     MusicPreset,
@@ -62,24 +62,24 @@ MASKED_MUSIC = (
 )
 
 RHYTHM_WITHOUT_STYLE_MUSIC = (
-    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode("energetic", Mode0cMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
     MusicMode(
         "rhythm",
-        EarlyMusicCode.rhythm_without_style,
+        Mode0cMusicCode.rhythm_without_style,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
     ),
     MusicMode(
         "spectrum",
-        EarlyMusicCode.spectrum,
+        Mode0cMusicCode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
     ),
     MusicMode(
         "rolling",
-        EarlyMusicCode.rolling,
+        Mode0cMusicCode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,

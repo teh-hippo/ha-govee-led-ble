@@ -19,7 +19,7 @@ from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
     STANDARD_MUSIC_MODES,
-    EarlyMusicCode,
+    Mode0cMusicCode,
     MusicMode,
     Register,
     SelectSpec,
@@ -58,24 +58,24 @@ _PROTOCOLS = ("1/1", "2/1", "3/1", "4/1")
 _READS = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 
 _ORIGINAL_MUSIC = (
-    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode("energetic", Mode0cMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
     MusicMode(
         "rhythm",
-        EarlyMusicCode.rhythm,
+        Mode0cMusicCode.rhythm,
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
     ),
     MusicMode(
         "spectrum",
-        EarlyMusicCode.spectrum,
+        Mode0cMusicCode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
     ),
     MusicMode(
         "rolling",
-        EarlyMusicCode.rolling,
+        Mode0cMusicCode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
