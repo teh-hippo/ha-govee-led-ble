@@ -253,9 +253,9 @@ _UNDULATE = _CurtainFamily(
             "wave_crest",
             _WIRE.WaveCrest,
             {
-                "max_point": _Setting("Max Point", 10, 10, _ROWS),
-                "frequency": _FREQUENCY,
-                "same_colour": _SAME_COLOUR,
+                "max_point": _Setting("Max Point", _ROWS, 10, _ROWS),
+                "frequency": _Setting("Frequency", 3, 1, 4),
+                "same_colour": _Setting("Colour", 0, 0, 1, ("Different color", "Same color")),
             },
         ),
         _Variant(
