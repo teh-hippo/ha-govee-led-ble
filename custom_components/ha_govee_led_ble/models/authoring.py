@@ -259,14 +259,6 @@ EARLY_STRIP_FOUR_COLOURS = PaletteSpec(
     default_colours=MUSIC_PALETTE[:4],
 )
 
-# Backlights fix the rate of the Music effect.
-BACKLIGHT_PALETTE = replace(
-    STANDARD_PALETTE,
-    combined_speed_min=1,
-    families=tuple(
-        replace(family, fixed_speed=50) if family is PALETTE_MUSIC else family for family in STANDARD_PALETTE.families
-    ),
-)
 WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
 
 

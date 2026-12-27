@@ -1,0 +1,42 @@
+"""Palette effects for the backlight."""
+
+from ..vocab import PaletteFamily, PaletteSpec, PaletteSubstyle
+
+_WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
+
+_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
+
+_SECTIONS = (_WHOLE, PaletteSubstyle(1, "sections", "Sections"), _CYCLE)
+
+_DIRECTIONS = (
+    PaletteSubstyle(9, "clockwise", "Clockwise"),
+    PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+)
+
+_MARQUEE = (
+    PaletteSubstyle(3, "all", "Together"),
+    PaletteSubstyle(4, "gathered", "Gather"),
+    PaletteSubstyle(5, "dispersive", "Disperse"),
+)
+
+_MUSIC = (
+    PaletteSubstyle(8, "rhythm", "Rhythm"),
+    PaletteSubstyle(6, "spectrum", "Spectrum"),
+    PaletteSubstyle(7, "rolling", "Rolling"),
+)
+
+PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", _SECTIONS),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE)),
+        PaletteFamily(2, "blinking", "Blinking", _SECTIONS),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE),
+        PaletteFamily(8, "stream", "Stream", _DIRECTIONS),
+        PaletteFamily(9, "flow", "Flow", _DIRECTIONS),
+        PaletteFamily(
+            10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
+        ),
+        PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False, fixed_speed=50),
+    ),
+    combined_speed_min=1,
+)

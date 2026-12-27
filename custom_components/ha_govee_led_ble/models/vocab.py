@@ -27,7 +27,6 @@ from ..protocol.writers.effect_bodies import (
     Subtype,
 )
 from .authoring import (
-    BACKLIGHT_PALETTE,
     EARLY_STRIP_FOUR_COLOURS,
     EARLY_STRIP_PALETTE,
     FLOOR_LAMP_PALETTE,
@@ -420,7 +419,6 @@ class WhiteBalanceGains(NamedTuple):
 
 __all__ = [
     "ACK",
-    "BACKLIGHT_PALETTE",
     "BLOOM",
     "BLUE",
     "BULB_RIBBON",

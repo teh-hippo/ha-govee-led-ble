@@ -5,12 +5,12 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
-    BACKLIGHT_PALETTE,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
+from .effects import PALETTE
 from .music import music
 from .video import VIDEO, WHITE_BALANCE
 
@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         border=unit.wifi_firmware.at_least("1.00.11"),
     )
     yield spec.sync(via.movie_first_group, max_members=7, same_brightness=True)
-    yield spec.design(unit.menu.palettes(BACKLIGHT_PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
