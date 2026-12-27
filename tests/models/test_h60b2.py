@@ -29,7 +29,7 @@ LAMP = pytest.mark.parametrize("lamp", [DEFAULT], indirect=True)
 
 @LAMP
 @pytest.mark.parametrize("selector", [0x14, 0x15])
-async def test_temperature_keeps_head_colours_but_not_levels(hass, lamp, selector: int) -> None:
+async def test_temperature_report_fills_heads_with_its_tint_at_full_level(hass, lamp, selector: int) -> None:
     device = heard(Device(hass, ADDRESS, PRODUCT))
     lamp.segments = [(20, (1, 2, 3)), (40, (4, 5, 6)), (60, (7, 8, 9))]
     try:
@@ -42,7 +42,7 @@ async def test_temperature_keeps_head_colours_but_not_levels(hass, lamp, selecto
             for n, (level, rgb) in enumerate(lamp.segments, 1):
                 expected = (255, 213, 161) if kelvin else rgb
                 assert baseline["colour", n] == device.state.value(("colour", n)) == expected
-                assert baseline["level", n] == level
+                assert baseline["level", n] == device.state.value(("level", n)) == (100 if kelvin else level)
             if kelvin:
                 lamp.clients[-1].notify(frame(0xAA, 5, selector, 1, (4001).to_bytes(2)))
                 lamp.clients[-1].notify(frame(0xAA, Domain.segments, 1, bytes((10, 1, 2, 3)) * 3))
