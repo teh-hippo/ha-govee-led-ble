@@ -78,7 +78,7 @@ PALETTE = PaletteSpec(
 LAYERS = (
     LayeredPreset(
         15,
-        "Shine",
+        "Sparkle",
         "advanced",
         (
             preset_layer(
@@ -107,7 +107,7 @@ LAYERS = (
     ),
     LayeredPreset(
         16,
-        "Meteor Shower",
+        "Colorful meteor shower",
         "advanced",
         (
             _SHOWER,
@@ -137,8 +137,8 @@ LAYERS = (
 _FAMILIES = {948: NativeFamily(EffectKind.ACCUMULATION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, read=read)}
 
 _PRESETS = (
-    NativePreset(0, "Accumulation", 948, AccumulationBody(50, 1, False, MUSIC_PALETTE)),
-    NativePreset(1, "Accumulation Return", 948, AccumulationBody(50, 1, True, MUSIC_PALETTE)),
+    NativePreset(0, "Stacking1", 948, AccumulationBody(50, 1, False, MUSIC_PALETTE)),
+    NativePreset(1, "Stacking2", 948, AccumulationBody(50, 1, True, MUSIC_PALETTE)),
 )
 
 NATIVE = NativeEffects(_FAMILIES, _PRESETS)
