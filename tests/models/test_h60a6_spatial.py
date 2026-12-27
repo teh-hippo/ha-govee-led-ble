@@ -98,7 +98,8 @@ def test_background_colour() -> None:
         compile_content(MODEL, fade | {"background": [1, 2]}, diy_code=37)
 
 
-_PIXELS: list[Any] = [[255, 0, 0], [0, 255, 0], [255, 0, 0], *([None] * 141)]
+# One ring to a row: the centre, then the first ring from its first cell.
+_PIXELS: list[Any] = [[255, 0, 0], *([None] * 47), [0, 255, 0], [255, 0, 0], *([None] * 238)]
 
 
 def _content(mode: str = "overlay", *layers: dict[str, Any]) -> dict[str, Any]:
@@ -125,7 +126,7 @@ def test_carousel_orders_layers() -> None:
     )
 
 
-@pytest.mark.parametrize("changes", [{"action": 0}, {"action": 8}, {"pixels": [None, *_PIXELS[:132], [1, 2, 3]]}])
+@pytest.mark.parametrize("changes", [{"action": 0}, {"action": 8}, {"pixels": [*_PIXELS[:1], [1, 2, 3], *_PIXELS[2:]]}])
 def test_invalid_layers(changes: dict[str, Any]) -> None:
     with pytest.raises(EffectError):
         DRAWING.encode(_content("overlay", changes))

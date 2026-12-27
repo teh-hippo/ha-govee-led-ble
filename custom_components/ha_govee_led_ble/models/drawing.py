@@ -24,6 +24,14 @@ class Canvas:
     speed_min: int = 0
     max_upload_frames: int | None = None
     cells: int | None = None
+    rows: tuple[int, ...] = ()  # the cells on each row, centred, where rows differ in length
+
+    @property
+    def positions(self) -> tuple[int, ...]:
+        """The grid index of each cell, in cell order."""
+        if self.rows:
+            return tuple(row * self.width + column for row, count in enumerate(self.rows) for column in range(count))
+        return tuple(range(self.cells or self.width * self.height))
 
 
 def _fields(value: object, *keys: str) -> Mapping[str, Any]:
@@ -91,6 +99,7 @@ class Drawing:
                 "speed_min": self.slowest,
                 "still": self.still,
                 "cells": canvas.cells,
+                "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
                 "roles": dict(self.mixed),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
@@ -148,8 +157,9 @@ class Drawing:
         layers = tuple(self._layer(item, mode) for item in items)
         background = _colour(raw["background"])
         brightness = integer(raw, "brightness", 1, 100)
-        if canvas.cells and any(any(layer.pixels[canvas.cells :]) for layer in layers):
-            raise EffectError(f"this drawing has only {canvas.cells} cells")
+        outside = set(range(canvas.width * canvas.height)).difference(canvas.positions)
+        if any(layer.pixels[index] for layer in layers for index in outside):
+            raise EffectError(f"this drawing has only {len(canvas.positions)} cells")
         if (mode != "overlay" or len(layers) != 1) and any(layer.action in self.single_actions for layer in layers):
             raise EffectError("rotation requires one overlay")
         for role, maximum in capacity.items():

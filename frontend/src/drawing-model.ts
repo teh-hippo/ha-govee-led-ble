@@ -30,6 +30,7 @@ export interface DrawingCatalogue {
   speed_min: number;
   still: boolean;
   cells: number | null;
+  rows: number[] | null;
   modes: Mode[];
   roles: Partial<Record<Role, number>>;
   actions: Record<Target, number[]>;
@@ -40,7 +41,7 @@ export interface DrawingCatalogue {
   content: DrawingContent;
 }
 
-export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells" | "targets">;
+export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells" | "rows" | "targets">;
 
 export function ordered(catalogue: DrawingCatalogue, mode: Mode, role: Role) {
   return catalogue.ordered.some(pair => pair[0] === mode && pair[1] === role);
@@ -109,8 +110,9 @@ export function actions(target: Target, catalogue: DrawingCatalogue, singleOverl
   return singleOverlay ? choices : choices.filter(action => !catalogue.single_actions.includes(action));
 }
 
-/** The cells on this row; a canvas with fewer cells than its grid shortens its last row. */
-export function rowWidth({ width, height, cells }: Grid, row: number) {
+/** The cells on this row, centred; otherwise a canvas with fewer cells than its grid shortens its last row. */
+export function rowWidth({ width, height, cells, rows }: Grid, row: number) {
+  if (rows) return rows[row];
   return cells !== null && row === height - 1 ? cells - width * row : width;
 }
 
@@ -118,8 +120,9 @@ export function rowOffset(grid: Grid, row: number) {
   return (grid.width - rowWidth(grid, row)) / 2;
 }
 
-export function editable(target: Target, index: number, { width, height, cells, targets }: Grid) {
-  if (index < 0 || index >= (cells ?? width * height)) return false;
+export function editable(target: Target, index: number, grid: Grid) {
+  const { width, height, targets } = grid;
+  if (index < 0 || index >= width * height || index % width >= rowWidth(grid, Math.floor(index / width))) return false;
   const covers = targets[target];
   return !covers || (index >= covers[0] && index < covers[1]);
 }
@@ -199,14 +202,19 @@ export function decodeDrawing(value: unknown): DrawingContent {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "modes", "roles",
-    "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
+  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "rows", "modes",
+    "roles", "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
   integer(value.speed_min, 0, 100);
   check(typeof value.still === "boolean");
   const size = Number(value.width) * Number(value.height);
   if (value.cells !== null) integer(value.cells, 1, size);
+  if (value.rows !== null) {
+    check(Array.isArray(value.rows) && value.rows.length === value.height);
+    for (const row of value.rows) integer(row, 1, Number(value.width));
+    check(value.cells === null || value.rows.reduce((sum: number, row: number) => sum + row, 0) === value.cells);
+  }
   check(Array.isArray(value.modes) && value.modes.length > 0 && value.modes.every(mode => modes.includes(mode)));
   check(typeof value.roles === "object" && value.roles !== null && typeof value.actions === "object" && value.actions !== null);
   for (const [role, limit] of Object.entries(value.roles)) {

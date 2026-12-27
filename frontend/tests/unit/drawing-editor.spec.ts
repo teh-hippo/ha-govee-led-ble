@@ -126,3 +126,11 @@ it("keeps the lamp's own action names and refuses malformed ones", () => {
   expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { up: "Breathe" } })).toThrow();
   expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { 1: 2 } })).toThrow();
 });
+
+it("lays rows of different lengths out centred and paints only their cells", () => {
+  const catalogue = { ...bulb(drawing(4, 3)), width: 4, height: 3, cells: 7, rows: [1, 4, 2] };
+  expect(decodeDrawingCatalogue(catalogue).rows).toEqual([1, 4, 2]);
+  expect(() => decodeDrawingCatalogue({ ...catalogue, rows: [1, 4, 3] })).toThrow();
+  const pixels = paintLine(drawing(4, 3).layers[0], catalogue, 0, 9, [0, 0, 255]);
+  expect(pixels.flatMap((pixel, index) => pixel ? [index] : [])).toEqual([0, 6, 9]);
+});

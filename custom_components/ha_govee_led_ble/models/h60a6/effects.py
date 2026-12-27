@@ -185,26 +185,27 @@ _FAMILIES = {
 NATIVE = NativeEffects(_FAMILIES, _PRESETS)
 
 _ACTIONS = {style.code: style.label for style in PAINT.styles}
+_RINGS = (1, 12, 24, 36, 48, 12)  # centre outwards, one ring to a row
 
 
-def _groups(layer: Layer) -> tuple[bodies.PaintGroup, ...]:
+def _groups(canvas: Canvas, layer: Layer) -> tuple[bodies.PaintGroup, ...]:
     cells: dict[Rgb, list[int]] = {}
-    for index, colour in enumerate(layer.pixels):
-        if colour is not None:
-            cells.setdefault(colour, []).append(PAINT.wire_indices[index])
+    for cell, index in enumerate(canvas.positions):
+        if (colour := layer.pixels[index]) is not None:
+            cells.setdefault(colour, []).append(PAINT.wire_indices[cell])
     return tuple(bodies.PaintGroup(colour, tuple(indices)) for colour, indices in cells.items())
 
 
-def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
     painted = tuple(
-        bodies.PaintLayer(_groups(layer), layer.action, layer.speed, 100, priority, layer.duration)
+        bodies.PaintLayer(_groups(canvas, layer), layer.action, layer.speed, 100, priority, layer.duration)
         for priority, layer in enumerate(layers, 1)
     )
     return bodies.PaintBody(painted, background, brightness, int(mode)).encode()
 
 
 DRAWING = Drawing(
-    Canvas(12, 12, 5, cells=len(PAINT.wire_indices)),
+    Canvas(48, 6, 5, cells=len(PAINT.wire_indices), rows=_RINGS),
     _body,
     duration=(10000, 30000),
     actions={"all": tuple(_ACTIONS)},
