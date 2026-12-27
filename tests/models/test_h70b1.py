@@ -194,7 +194,7 @@ def _png(*colours: tuple[int, int, int]) -> str:
 
 
 def _gif_upload(*frames_in: tuple[str, int]) -> tuple[list[bytes], list[tuple[int, Image.Image]]]:
-    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="2/1")
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="1/1")
     content = {"kind": "gif", "frames": [{"image": image, "duration": duration} for image, duration in frames_in]}
     sent = frames(model, compile_content(model, content, diy_code=37).intent)
     batches = [envelope for _, envelope in uploads(sent)]
@@ -211,9 +211,9 @@ def _gif_upload(*frames_in: tuple[str, int]) -> tuple[list[bytes], list[tuple[in
     return sent, pictures
 
 
-def test_gif_import_is_offered_only_on_protocol_2_1() -> None:
-    offered = {protocol: resolve_for(MODELS["H70B1"], protocol=protocol).effects for protocol in ("1/1", "2/1")}
-    assert "gif" not in offered["1/1"] and "gif" in offered["2/1"]
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+def test_gif_import_is_offered_on_every_protocol(protocol) -> None:
+    assert "gif" in resolve_for(MODELS["H70B1"], protocol=protocol).effects
 
 
 def test_gif_frames_keep_their_pictures_and_timing() -> None:

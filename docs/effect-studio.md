@@ -194,7 +194,7 @@ On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or fra
 Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
 within a frame, not the time before the next frame.  Choose **Still** for no movement.
 **Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
-On curtains that report protocol 2/1, **Advanced → Import GIF** crops a GIF of up to 4 MB to the 20 × 26 grid and keeps its frame timing.
+On H70B1, **Advanced → Import GIF** crops a GIF of up to 4 MB to the 20 × 26 grid and keeps its frame timing.
 Frames shorter than 20 ms last 100 ms.
 **Zoom**, **Horizontal position** and **Vertical position** choose the part of the picture.  Saved effects keep the cropped frames, so choose the GIF again to change the crop.
 The curtain takes one upload of about 4.9 KB of pictures.

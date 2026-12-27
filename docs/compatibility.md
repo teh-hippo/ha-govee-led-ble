@@ -157,7 +157,7 @@ H70C2 Paint now always starts as number 800, as the lamp's own sketch control do
 H70C2 with firmware 1.00.10 or later can play its sound wave and clap games with the new `start_game` action, and start or stop a clap round with `start_game_round` and `stop_game_round`.
 H70B1 Studio now builds the curtain's own effects: Smudge, Spin, Undulate, Flow, Random, Stacking and Linearity, with their variants.
 H70B1 Rhythm offers Individual groups, each with its own area and colours.  Bloom and Fireworks offer a background colour.
-On protocol 2/1, H70B1 can import a GIF.  Studio fits as many frames as the curtain can hold, spread evenly through the GIF.
+H70B1 can import a GIF.  Studio fits as many frames as the curtain can hold, spread evenly through the GIF.
 
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
@@ -445,9 +445,6 @@ Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 2
 Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
 Paint lists its styles in each lamp's own order: Clockwise, Counterclockwise, Cycle, Gradient, Twinkle, Breathe.
 Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
-H1AB2 Paint starts on a white background, as the lamp's own Paint page does.
-H66A0 Paint speed runs from 1 to 100.  Saved H66A0 Paint designs with speed 0 no longer apply; set speed 1 or higher.
-H60A6 Paint offers a background brightness from 1 to 100.  Saved H60A6 Paint designs without it no longer apply; open and save them again.
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
