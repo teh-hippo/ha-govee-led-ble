@@ -1766,6 +1766,8 @@ export class GoveeLedEffectStudio extends LitElement {
               "brightness",
               content.brightness,
             )}
+            ${content.background_brightness === undefined ? nothing
+              : this.sliderField("Background brightness", "background_brightness", content.background_brightness)}
             ` : nothing}
           </div>
         </section>` : nothing}
@@ -2174,7 +2176,7 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private sliderField(
     label: string,
-    key: "speed" | "brightness",
+    key: "speed" | "brightness" | "background_brightness",
     value: number,
   ) {
     return html`

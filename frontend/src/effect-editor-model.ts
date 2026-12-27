@@ -114,6 +114,7 @@ export function blankCustomEffect(
       brightness: painted.defaults.brightness,
       segments: blankPaintedSegments(segmentCount),
       background: cloneRgb(painted.background),
+      ...(painted.defaults.background_brightness === undefined ? {} : { background_brightness: painted.defaults.background_brightness }),
       addressing: painted.addressing,
     };
   }

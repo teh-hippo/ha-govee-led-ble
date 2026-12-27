@@ -239,8 +239,8 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
             authored["painted"] = {
                 "kind": PAINTED_KIND,
                 "effect": model.paint.default_style,
-                "speed": model.paint.default_speed,
-                "brightness": model.paint.default_brightness,
+                "speed": model.paint.speed.start,
+                "brightness": model.paint.brightness.start,
                 "segments": [None] * capacity,
             }
     if model.palette is not None and EffectKind.PALETTE in model.effects:

@@ -290,6 +290,7 @@ class PaintDiy:
     speed: int
     brightness: int
     background: Rgb
+    background_brightness: int | None
     groups: tuple[tuple[Rgb, tuple[int, ...]], ...]
     code: int
 

@@ -87,11 +87,13 @@ export interface PaintedCatalogue {
   addressing: "segments" | "lights";
   background: RGB;
   effects: PaintedEffectTemplate[];
-  defaults: { effect: string; speed: number; brightness: number };
+  defaults: { effect: string; speed: number; brightness: number; background_brightness?: number };
   speed_min: number;
   speed_max: number;
   brightness_min: number;
   brightness_max: number;
+  background_brightness_min?: number;
+  background_brightness_max?: number;
 }
 
 export interface PaletteCatalogue {
@@ -136,6 +138,7 @@ export interface PaintedContent {
   brightness: number;
   segments: (RGB | null)[];
   background?: RGB;
+  background_brightness?: number;
   addressing?: "segments" | "lights";
 }
 export interface PaletteContent {

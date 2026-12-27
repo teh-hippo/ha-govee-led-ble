@@ -27,18 +27,34 @@ PAINT_GRADIENT = PaintStyle(19, "gradient", "Gradient")
 PAINT_BREATHE = PaintStyle(20, "breathe", "Breathe")
 
 
+@dataclass(frozen=True)
+class Slider:
+    low: int
+    high: int
+    start: int
+
+    def __post_init__(self) -> None:
+        if not self.low <= self.start <= self.high:
+            raise ValueError(f"slider start {self.start} is outside {self.low} to {self.high}")
+
+
 @dataclass(frozen=True, kw_only=True)
 class PaintSpec:
+    addressing: Literal["segments", "lights"]
+    background: Rgb
     styles: tuple[PaintStyle, ...]
-    brightness_bounds: tuple[int, int]
-    addressing: Literal["segments", "lights"] = "segments"
+    default_style: str
+    speed: Slider
+    brightness: Slider
+    # None when the lamp lights its background at a level it fixes itself.
+    background_brightness: Slider | None
     wire_indices: tuple[int, ...] = ()
-    background: Rgb = (0, 0, 0)
-    default_style: str = "clockwise"
-    default_speed: int = 50
-    default_brightness: int = 100
-    # The lamp's own upload: effect, speed, brightness, background, then each colour with its positions.
-    body: Callable[[int, int, int, Rgb, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None = None
+    # The lamp's own upload: effect, speed, brightness, background and its level, then each colour with its positions.
+    body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None = None
+
+    def __post_init__(self) -> None:
+        if self.default_style not in {style.key for style in self.styles}:
+            raise ValueError(f"default paint style {self.default_style!r} is not offered")
 
 
 @dataclass(frozen=True)

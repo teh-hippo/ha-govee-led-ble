@@ -1,14 +1,17 @@
-export interface GifCatalogue { width: number; height: number }
-export interface GifFrame { pixels: string; duration: number }
+/** The light's grid, and the bytes one upload holds for pictures, counting `frameHead` bytes more for each frame. */
+export interface GifCatalogue { width: number; height: number; budget: number; frameHead: number }
+/** A frame as the light stores it: a PNG in base64, and its milliseconds. */
+export interface GifFrame { image: string; duration: number }
 export interface GifContent { kind: "gif"; frames: GifFrame[] }
 export interface GifCrop { zoom: number; x: number; y: number }
 
 /** A decoded GIF: every frame composited to full RGBA at the GIF's size, with its delay in milliseconds. */
 export interface DecodedGif { width: number; height: number; frames: { rgba: Uint8ClampedArray; delay: number }[] }
 
-export const MAX_GIF_FRAMES = 500;
 export const MAX_GIF_BYTES = 4 * 1024 * 1024;
 export const DEFAULT_CROP: GifCrop = { zoom: 100, x: 50, y: 50 };
+const SHORTEST_DELAY = 20;
+const DEFAULT_DELAY = 100;
 
 class GifError extends Error {}
 
@@ -156,13 +159,13 @@ export function cropBox(gif: Pick<DecodedGif, "width" | "height">, catalogue: Gi
   return { left, top, width, height };
 }
 
-/** Each light's colour is the average of the picture it covers, with transparency shown as black. */
-export function cropFrames(gif: DecodedGif, catalogue: GifCatalogue, crop: GifCrop): GifContent {
+/** Each light's colour as RGB, the average of the picture it covers with transparency shown as black; quick frames last 100 ms. */
+export function cropFrames(gif: DecodedGif, catalogue: GifCatalogue, crop: GifCrop): { pixels: Uint8Array; delay: number }[] {
   const box = cropBox(gif, catalogue, crop);
   const cellWidth = box.width / catalogue.width;
   const cellHeight = box.height / catalogue.height;
-  const frames = gif.frames.map(({ rgba, delay }) => {
-    const pixels: string[] = [];
+  return gif.frames.map(({ rgba, delay }) => {
+    const pixels = new Uint8Array(catalogue.width * catalogue.height * 3);
     for (let row = 0; row < catalogue.height; row++) {
       for (let column = 0; column < catalogue.width; column++) {
         const x0 = box.left + column * cellWidth;
@@ -179,12 +182,83 @@ export function cropFrames(gif: DecodedGif, catalogue: GifCatalogue, crop: GifCr
             weight += share;
           }
         }
-        pixels.push(sum.map(total => Math.round(weight ? total / weight : 0).toString(16).padStart(2, "0")).join(""));
+        pixels.set(sum.map(total => Math.round(weight ? total / weight : 0)), (row * catalogue.width + column) * 3);
       }
     }
-    return { pixels: pixels.join(""), duration: delay };
+    return { pixels, delay: delay < SHORTEST_DELAY ? DEFAULT_DELAY : delay };
   });
-  return { kind: "gif", frames };
+}
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
+  let crc = index;
+  for (let bit = 0; bit < 8; bit++) crc = crc & 1 ? 0xedb88320 ^ (crc >>> 1) : crc >>> 1;
+  return crc;
+});
+
+function chunk(kind: string, body: Uint8Array): Uint8Array {
+  const out = new Uint8Array(body.length + 12);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, body.length);
+  out.set([...kind].map(character => character.charCodeAt(0)), 4);
+  out.set(body, 8);
+  let crc = 0xffffffff;
+  for (const byte of out.subarray(4, 8 + body.length)) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  view.setUint32(8 + body.length, (crc ^ 0xffffffff) >>> 0);
+  return out;
+}
+
+/** The picture as the light's drawing surface keeps it: RGB565, exported as an unfiltered 8-bit RGB PNG. */
+export async function pngFrame(pixels: Uint8Array, width: number): Promise<Uint8Array> {
+  const height = pixels.length / 3 / width;
+  const rows = new Uint8Array(height * (width * 3 + 1));
+  for (let row = 0; row < height; row++) {
+    for (let index = 0; index < width * 3; index++) {
+      const value = pixels[row * width * 3 + index];
+      rows[row * (width * 3 + 1) + 1 + index] = index % 3 === 1 ? (value >> 2 << 2) + (value >> 6) : (value >> 3 << 3) + (value >> 5);
+    }
+  }
+  const header = new Uint8Array(13);
+  new DataView(header.buffer).setUint32(0, width);
+  new DataView(header.buffer).setUint32(4, height);
+  header.set([8, 2, 0, 0, 0], 8);
+  const compressed = new Uint8Array(await new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+  const parts = [Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a), chunk("IHDR", header), chunk("IDAT", compressed), chunk("IEND", new Uint8Array())];
+  const png = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  parts.reduce((offset, part) => { png.set(part, offset); return offset + part.length; }, 0);
+  return png;
+}
+
+type Picture = { image: Uint8Array; duration: number };
+
+/** Spreads `count` frames evenly through the GIF, each lasting until the next, fewer while the pictures overflow one upload. */
+export function fitFrames(frames: Picture[], catalogue: Pick<GifCatalogue, "budget" | "frameHead">, count = frames.length): Picture[] {
+  const size = (frame: Picture) => frame.image.length + catalogue.frameHead;
+  if (count < 1) throw new GifError("A frame of this GIF is too detailed for the light.");
+  if (count === 1) return size(frames[0]) <= catalogue.budget ? frames.slice(0, 1) : fitFrames(frames, catalogue, 0);
+  const step = Math.floor(frames.length / (count - 1));
+  const spread = (count - 1) * step;
+  const lasting = (start: number, end: number) => frames.slice(start, end).reduce((total, frame) => total + frame.duration, 0);
+  const chosen: Picture[] = [];
+  let used = 0;
+  for (let start = 0; start < spread; start += step) {
+    used += size(frames[start]);
+    if (used > catalogue.budget) return fitFrames(frames, catalogue, chosen.length);
+    chosen.push({ image: frames[start].image, duration: lasting(start, start + step) });
+  }
+  const last = frames[frames.length - 1];
+  if (used + size(last) > catalogue.budget) return fitFrames(frames, catalogue, count - 1);
+  return [...chosen, { image: last.image, duration: lasting(spread, frames.length) }];
+}
+
+/** The crop of every frame as the light's pictures, keeping as many as fit in one upload. */
+export async function gifContent(gif: DecodedGif, catalogue: GifCatalogue, crop: GifCrop): Promise<GifContent> {
+  const pictures = await Promise.all(cropFrames(gif, catalogue, crop).map(async ({ pixels, delay }) => ({
+    image: await pngFrame(pixels, catalogue.width), duration: delay,
+  })));
+  return {
+    kind: "gif",
+    frames: fitFrames(pictures, catalogue).map(({ image, duration }) => ({ image: btoa(String.fromCharCode(...image)), duration })),
+  };
 }
 
 export function gifError(error: unknown): string {
@@ -197,19 +271,19 @@ export function decodeGifContent(value: Record<string, unknown>): GifContent {
   return {
     kind: "gif",
     frames: frames.map(frame => {
-      const { pixels, duration } = (frame ?? {}) as Record<string, unknown>;
-      if (typeof pixels !== "string" || !/^[0-9a-f]*$/i.test(pixels) || typeof duration !== "number" || !Number.isInteger(duration)) {
-        throw new Error("Each GIF frame needs hex pixels and a whole-number duration.");
+      const { image, duration } = (frame ?? {}) as Record<string, unknown>;
+      if (typeof image !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(image) || typeof duration !== "number" || !Number.isInteger(duration)) {
+        throw new Error("Each GIF frame needs a base64 image and a whole-number duration.");
       }
-      return { pixels, duration };
+      return { image, duration };
     }),
   };
 }
 
 export function decodeGifCatalogue(value: unknown): GifCatalogue {
-  const { width, height } = (value ?? {}) as Record<string, unknown>;
-  if (!Number.isInteger(width) || !Number.isInteger(height) || Number(width) < 1 || Number(height) < 1) {
-    throw new Error("The GIF catalogue needs a width and height.");
+  const { width, height, budget, frame_head: frameHead } = (value ?? {}) as Record<string, unknown>;
+  if (![width, height, budget].every(number => Number.isInteger(number) && Number(number) >= 1) || !Number.isInteger(frameHead) || Number(frameHead) < 0) {
+    throw new Error("The GIF catalogue needs a width, height, budget and frame head.");
   }
-  return { width: Number(width), height: Number(height) };
+  return { width: Number(width), height: Number(height), budget: Number(budget), frameHead: Number(frameHead) };
 }

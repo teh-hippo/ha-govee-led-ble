@@ -194,8 +194,8 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
                 authored["template:paint"] = {
                     "kind": PAINTED_KIND,
                     "effect": resolved.paint.default_style,
-                    "speed": resolved.paint.default_speed,
-                    "brightness": resolved.paint.default_brightness,
+                    "speed": resolved.paint.speed.start,
+                    "brightness": resolved.paint.brightness.start,
                     "segments": [None] * capacity,
                 }
                 if sku == "H6072":

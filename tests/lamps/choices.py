@@ -3,7 +3,16 @@
 from collections.abc import Callable, Iterator
 from typing import Any
 
-from custom_components.ha_govee_led_ble.models.authoring import PaintSpec
+from custom_components.ha_govee_led_ble.models.authoring import (
+    PAINT_BREATHE,
+    PAINT_CLOCKWISE,
+    PAINT_COUNTER_CLOCKWISE,
+    PAINT_CYCLE,
+    PAINT_GRADIENT,
+    PAINT_TWINKLE,
+    PaintSpec,
+    Slider,
+)
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
 from custom_components.ha_govee_led_ble.models.editing import Editor
 from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
@@ -29,13 +38,14 @@ def editor(name: str) -> Choices:
 
 
 def paint() -> PaintSpec:
-    return next(
-        spec
-        for model in _shipped()
-        for design in model.designs
-        if isinstance(spec := design.editor.choices, PaintSpec)
-        and spec.body is None
-        and spec.background == (255, 255, 255)
+    return PaintSpec(
+        addressing="lights",
+        background=(255, 255, 255),
+        styles=(PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_CYCLE, PAINT_GRADIENT, PAINT_TWINKLE, PAINT_BREATHE),
+        default_style="clockwise",
+        speed=Slider(0, 100, 50),
+        brightness=Slider(1, 100, 100),
+        background_brightness=None,
     )
 
 

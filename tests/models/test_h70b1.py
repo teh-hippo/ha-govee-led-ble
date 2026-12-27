@@ -12,12 +12,13 @@ import pytest
 from PIL import Image
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
+from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, content_document
 from custom_components.ha_govee_led_ble.models import h70b1
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h70b1.scenes import upload
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.protocol.writers.drawing import png
 from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, Scene, frames
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
@@ -188,13 +189,13 @@ def test_random_takes_a_background_colour_only_where_it_has_one(content, error) 
         _uploaded({"speed": 50, "palette": [[1, 2, 3]], "secondary": [[0, 0, 0]], **content})
 
 
-def _hex(*colours: tuple[int, int, int]) -> str:
-    return bytes(channel for colour in colours for channel in colour).hex()
+def _png(*colours: tuple[int, int, int]) -> str:
+    return base64.b64encode(png(list(colours), 20)).decode()
 
 
 def _gif_upload(*frames_in: tuple[str, int]) -> tuple[list[bytes], list[tuple[int, Image.Image]]]:
     model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="2/1")
-    content = {"kind": "gif", "frames": [{"pixels": pixels, "duration": duration} for pixels, duration in frames_in]}
+    content = {"kind": "gif", "frames": [{"image": image, "duration": duration} for image, duration in frames_in]}
     sent = frames(model, compile_content(model, content, diy_code=37).intent)
     batches = [envelope for _, envelope in uploads(sent)]
     assert {envelope[2] for envelope in batches} == {0x5C}
@@ -217,27 +218,45 @@ def test_gif_import_is_offered_only_on_protocol_2_1() -> None:
 
 def test_gif_frames_keep_their_pictures_and_timing() -> None:
     red, blue = (255, 0, 0), (0, 0, 255)
-    sent, pictures = _gif_upload((_hex(*[red] * 520), 300), (_hex(*[blue] * 520), 10), (_hex(blue, *[red] * 519), 50))
-    assert [duration for duration, _ in pictures] == [30, 10, 5]
+    sent, pictures = _gif_upload((_png(*[red] * 520), 300), (_png(*[blue] * 520), 10), (_png(blue, *[red] * 519), 50))
+    assert [duration for duration, _ in pictures] == [30, 1, 5]
     assert {pictures[0][1].getpixel((column, row)) for column in range(20) for row in range(26)} == {(255, 0, 0)}
     assert pictures[2][1].getpixel((0, 0)) == (0, 0, 255) and pictures[2][1].getpixel((1, 0)) == (255, 0, 0)
     assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
 
 
+def _noisy(count: int) -> list[str]:
+    return [_png(*(tuple(os.urandom(3)) for _ in range(520))) for _ in range(count)]
+
+
 def test_a_gif_too_large_for_the_curtain_keeps_evenly_spread_frames_for_its_whole_length() -> None:
-    noisy = [(os.urandom(520 * 3).hex(), 100) for _ in range(9)]
-    _, pictures = _gif_upload(*noisy)
+    _, pictures = _gif_upload(*((image, 100) for image in _noisy(9)))
     assert 1 < len(pictures) < 9
     assert sum(duration for duration, _ in pictures) == 90
+
+
+def test_the_most_frames_that_fit_one_upload_all_play_and_save_within_the_document_limit() -> None:
+    black = _png(*[(0, 0, 0)] * 520)
+    fitting = 4907 // (len(base64.b64decode(black)) + 4)
+    content = content_document({"kind": "gif", "frames": [{"image": black, "duration": 100}] * fitting})
+    assert len(_gif_upload(*((frame["image"], frame["duration"]) for frame in content["frames"]))[1]) == fitting
+    assert len(_gif_upload(*[(black, 100)] * (fitting + 1))[1]) < fitting + 1
+
+
+_RGB = base64.b64decode(_png(*[(0, 0, 0)] * 520))
+_GREY = _RGB.replace(_RGB[8:33], _RGB[8:24] + bytes([8, 0, 0, 0, 0]) + _RGB[29:33])
 
 
 @pytest.mark.parametrize(
     ("frames_in", "error"),
     [
-        ([], "1 to 500 frames"),
-        ([{"pixels": "00" * 3, "duration": 100}], "20 by 26 colours"),
-        ([{"pixels": "zz" * 1560, "duration": 100}], "20 by 26 colours"),
-        ([{"pixels": "00" * 1560}], "only pixels and duration"),
+        ([], "1 to 255 frames"),
+        ([{"image": _png(*[(0, 0, 0)] * 520), "duration": 100}] * 256, "1 to 255 frames"),
+        ([{"image": base64.b64encode(png([(0, 0, 0)] * 20, 20)).decode(), "duration": 100}], "20 by 26 RGB PNG"),
+        ([{"image": base64.b64encode(_GREY).decode(), "duration": 100}], "20 by 26 RGB PNG"),
+        ([{"image": "not a picture", "duration": 100}], "20 by 26 RGB PNG"),
+        ([{"image": base64.b64encode(_RGB[:-20]).decode(), "duration": 100}], "20 by 26 RGB PNG"),
+        ([{"image": _png(*[(0, 0, 0)] * 520)}], "only image and duration"),
     ],
 )
 def test_gif_import_refuses_frames_that_do_not_fit_the_curtain(frames_in, error) -> None:

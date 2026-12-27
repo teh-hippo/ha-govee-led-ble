@@ -11,7 +11,7 @@ class GifFixture extends LitElement {
   private content: GifContent = { kind: "gif", frames: [] };
 
   protected override render() {
-    return html`<section class="card">${renderGif(this.content, { width: 20, height: 26 }, false, content => {
+    return html`<section class="card">${renderGif(this.content, { width: 20, height: 26, budget: 4907, frameHead: 4 }, false, content => {
       this.content = content;
       this.requestUpdate();
     })}</section>`;

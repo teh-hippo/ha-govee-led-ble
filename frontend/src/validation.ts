@@ -163,6 +163,10 @@ function decodeTemplates(value: unknown, name: string) {
 function decodePaintedCatalogue(value: unknown, name: string): NonNullable<DeviceCatalogue["painted"]> {
   const painted = record(value, name);
   const defaults = record(painted.defaults, `${name}.defaults`);
+  const backgroundBrightness = painted.background_brightness_min === undefined ? {} : {
+    background_brightness_min: number(painted.background_brightness_min, `${name}.background_brightness_min`),
+    background_brightness_max: number(painted.background_brightness_max, `${name}.background_brightness_max`),
+  };
   return {
     count: number(painted.count, `${name}.count`),
     addressing: choice(painted.addressing, ["segments", "lights"], `${name}.addressing`),
@@ -175,11 +179,14 @@ function decodePaintedCatalogue(value: unknown, name: string): NonNullable<Devic
       effect: string(defaults.effect, `${name}.defaults.effect`),
       speed: number(defaults.speed, `${name}.defaults.speed`),
       brightness: number(defaults.brightness, `${name}.defaults.brightness`),
+      ...(painted.background_brightness_min === undefined ? {} :
+        { background_brightness: number(defaults.background_brightness, `${name}.defaults.background_brightness`) }),
     },
     speed_min: number(painted.speed_min, `${name}.speed_min`),
     speed_max: number(painted.speed_max, `${name}.speed_max`),
     brightness_min: number(painted.brightness_min, `${name}.brightness_min`),
     brightness_max: number(painted.brightness_max, `${name}.brightness_max`),
+    ...backgroundBrightness,
   };
 }
 

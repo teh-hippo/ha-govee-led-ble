@@ -156,10 +156,10 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
         if route is None:
             raise EffectError(f"{model.sku} cannot run {kind} effects")
         code = _diy_code(model, route, diy_code)
+        if uploaded is EffectKind.PAINTED:
+            return _paint(content, model, code)
         low = (
-            0
-            if uploaded is EffectKind.PAINTED
-            else (model.palette.basic_speed_min if uploaded is EffectKind.PALETTE else model.palette.combined_speed_min)
+            (model.palette.basic_speed_min if uploaded is EffectKind.PALETTE else model.palette.combined_speed_min)
             if model.palette is not None
             else 0
         )
@@ -169,8 +169,6 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
                     low = model.palette.minimum_speed(option)
                     break
         speed = integer(content, "speed", low, PERCENT_MAX)
-        if uploaded is EffectKind.PAINTED:
-            return _paint(content, model, speed, code)
         return _palette(content, model, speed, code)
     if kind in NATIVE_KINDS:
         return _native(model, content, diy_code)
@@ -193,14 +191,17 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
     raise EffectError(f"{kind} effects cannot be applied by this release")
 
 
-def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -> intents.PaintDiy:
+def _paint(content: Mapping[str, Any], model: Resolved, code: int) -> intents.PaintDiy:
     paint = model.paint
     if paint is None:
         raise EffectError(f"{model.sku} has no paint authoring specification")
     names = {style.key: style.code for style in paint.styles}
     if content.get("effect") not in names:
         raise EffectError(f"unknown painted effect {content.get('effect')!r}")
-    level = integer(content, "brightness", *paint.brightness_bounds)
+    speed = integer(content, "speed", paint.speed.low, paint.speed.high)
+    level = integer(content, "brightness", paint.brightness.low, paint.brightness.high)
+    lit = paint.background_brightness
+    background_level = None if lit is None else integer(content, "background_brightness", lit.low, lit.high)
     segments = content.get("segments")
     capacity = model.paint_count
     if not isinstance(segments, Sequence) or len(segments) != capacity:
@@ -221,6 +222,7 @@ def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -
         speed,
         level,
         background,
+        background_level,
         tuple((fill, tuple(indices)) for fill, indices in groups.items()),
         code,
     )

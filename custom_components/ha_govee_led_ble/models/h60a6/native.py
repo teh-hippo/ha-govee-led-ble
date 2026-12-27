@@ -54,7 +54,12 @@ def read_paint(model: Resolved, content: Mapping[str, Any]) -> bodies.PaintBody:
 
 
 def painted(
-    effect: int, speed: int, level: int, background: Rgb, groups: Sequence[tuple[Rgb, tuple[int, ...]]]
+    effect: int,
+    speed: int,
+    level: int,
+    background: Rgb,
+    _background_level: int | None,
+    groups: Sequence[tuple[Rgb, tuple[int, ...]]],
 ) -> bytes:
     """A painted design as the lamp's own point layer."""
     points = tuple(bodies.PaintGroup(fill, indices) for fill, indices in groups)

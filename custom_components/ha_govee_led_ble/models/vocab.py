@@ -51,6 +51,7 @@ from .authoring import (
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
+    Slider,
 )
 from .capabilities import Capability
 from .effects import (
@@ -522,6 +523,7 @@ __all__ = [
     "SelectSpec",
     "SensorSpec",
     "SeparationGradient",
+    "Slider",
     "StandardCommands",
     "Start",
     "StaticColour",

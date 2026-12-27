@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import {
-  cropFrames, decodeGif, DEFAULT_CROP, gifError, MAX_GIF_BYTES, MAX_GIF_FRAMES,
+  decodeGif, DEFAULT_CROP, gifContent, gifError, MAX_GIF_BYTES,
   type DecodedGif, type GifCatalogue, type GifContent, type GifCrop,
 } from "./gif-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
@@ -26,6 +26,7 @@ class GifEditor extends LitElement {
   @state() private shown = 0;
   private timer?: number;
   private emitted?: GifContent;
+  private request = 0;
 
   protected override willUpdate(changed: PropertyValues) {
     if (changed.has("content") && this.content !== this.emitted) {
@@ -40,7 +41,6 @@ class GifEditor extends LitElement {
   }
 
   protected override updated() {
-    this.draw();
     window.clearTimeout(this.timer);
     const frames = this.content.frames;
     if (frames.length > 1) {
@@ -53,7 +53,10 @@ class GifEditor extends LitElement {
     super.disconnectedCallback();
   }
 
-  private emit(content: GifContent, interaction?: LivePreviewInteraction) {
+  private async emit(source: DecodedGif, interaction?: LivePreviewInteraction) {
+    const request = ++this.request;
+    const content = await gifContent(source, this.catalogue, this.crop);
+    if (request !== this.request) return;
     this.emitted = content;
     this.change(content, interaction);
   }
@@ -69,14 +72,10 @@ class GifEditor extends LitElement {
     }
     try {
       const source = decodeGif(new Uint8Array(await file.arrayBuffer()));
-      if (source.frames.length > MAX_GIF_FRAMES) {
-        this.error = `Choose a GIF with at most ${MAX_GIF_FRAMES} frames.`;
-        return;
-      }
-      this.source = source;
       this.crop = DEFAULT_CROP;
+      await this.emit(source);
+      this.source = source;
       this.error = "";
-      this.emit(cropFrames(source, this.catalogue, this.crop));
     } catch (error) {
       this.error = gifError(error);
     }
@@ -85,22 +84,7 @@ class GifEditor extends LitElement {
   private recrop(field: keyof GifCrop, { value, interaction }: SliderControlChange) {
     if (!this.source) return;
     this.crop = { ...this.crop, [field]: value };
-    this.emit(cropFrames(this.source, this.catalogue, this.crop), interaction);
-  }
-
-  private draw() {
-    const canvas = this.renderRoot.querySelector("canvas");
-    const frame = this.content.frames[this.shown] ?? this.content.frames[0];
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
-    const { width, height } = this.catalogue;
-    const image = context.createImageData(width, height);
-    for (let index = 0; index < width * height; index++) {
-      const hex = frame?.pixels.slice(index * 6, index * 6 + 6) ?? "";
-      image.data.set(hex.length === 6 ? [0, 2, 4].map(start => parseInt(hex.slice(start, start + 2), 16)) : [0, 0, 0], index * 4);
-      image.data[index * 4 + 3] = 255;
-    }
-    context.putImageData(image, 0, 0);
+    this.emit(this.source, interaction).catch((error: unknown) => { this.error = gifError(error); });
   }
 
   private slider(field: keyof GifCrop, label: string, minimum: number) {
@@ -126,13 +110,13 @@ class GifEditor extends LitElement {
         ${this.slider("y", "Vertical position", 0)}
       </section>
       ${frames.length ? html`<section class="card">
-        <canvas width=${width} height=${height} aria-label="GIF preview" style="aspect-ratio: ${width} / ${height}"></canvas>
+        <img src="data:image/png;base64,${(frames[this.shown] ?? frames[0]).image}" alt="GIF preview" style="aspect-ratio: ${width} / ${height}">
       </section>` : nothing}`;
   }
 
   static override styles = [advancedEffectEditorStyles, css`
     :host { display: grid; gap: var(--studio-section-gap); }
-    canvas { display: block; width: min(100%, 260px); margin: 0 auto; image-rendering: pixelated; background: #000; }
+    img { display: block; width: min(100%, 260px); margin: 0 auto; image-rendering: pixelated; background: #000; }
     [role="alert"] { color: var(--studio-danger); }
   `];
 }

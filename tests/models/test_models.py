@@ -1974,7 +1974,7 @@ def test_saved_diy_requires_a_matching_editor_and_writer() -> None:
     with pytest.raises(ValueError, match="palette"):
         frames(without_editors, palette)
     with pytest.raises(ValueError, match="paint"):
-        frames(without_editors, PaintDiy(1, 50, 100, (0, 0, 0), (), 800))
+        frames(without_editors, PaintDiy(1, 50, 100, (0, 0, 0), None, (), 800))
 
 
 def test_music_palette_edit_keeps_unedited_companion_settings() -> None:

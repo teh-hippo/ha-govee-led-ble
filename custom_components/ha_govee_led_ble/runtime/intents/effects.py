@@ -38,10 +38,10 @@ def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
 def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[bytes]:
     """An uploaded effect through the lamp's route for its kind: its body, then what starts it."""
     match intent:
-        case PaintDiy(effect, speed, level, background, groups):
+        case PaintDiy(effect, speed, level, background, background_level, groups):
             route = m.effects[EffectKind.PAINTED]
             if m.paint is not None and m.paint.body is not None:
-                painted = m.paint.body(effect, speed, level, background, groups)
+                painted = m.paint.body(effect, speed, level, background, background_level, groups)
                 return [
                     *FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
                     _start(route, intent),

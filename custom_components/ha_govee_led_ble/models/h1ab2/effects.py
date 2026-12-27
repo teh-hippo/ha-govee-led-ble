@@ -33,6 +33,7 @@ from ..vocab import (
     PaletteSpec,
     QuantitySelection,
     RandomSelection,
+    Slider,
     Transfer,
     brightness_block,
     preset_layer,
@@ -70,8 +71,12 @@ _REVERSE = replace(_SPIN.selected_movement, direction=1)
 
 PAINT = PaintSpec(
     addressing="lights",
+    background=(0, 0, 0),
     styles=(PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_CYCLE, PAINT_GRADIENT, PAINT_TWINKLE, PAINT_BREATHE),
-    brightness_bounds=(1, 100),
+    default_style="clockwise",
+    speed=Slider(0, 100, 50),
+    brightness=Slider(1, 100, 100),
+    background_brightness=None,
 )
 
 PALETTE = PaletteSpec(

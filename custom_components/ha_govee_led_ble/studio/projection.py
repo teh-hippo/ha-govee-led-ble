@@ -120,21 +120,23 @@ def _painted(model: Resolved) -> dict[str, Any] | None:
     route = model.effects.get(EffectKind.PAINTED)
     if route is None or model.paint is None:
         return None
-    return {
+    paint = model.paint
+    painted: dict[str, Any] = {
         "count": model.paint_count,
-        "addressing": model.paint.addressing,
-        "background": list(model.paint.background),
-        "effects": [{"id": style.key, "label": style.label} for style in model.paint.styles],
-        "defaults": {
-            "effect": model.paint.default_style,
-            "speed": model.paint.default_speed,
-            "brightness": model.paint.default_brightness,
-        },
-        "speed_min": 0,
-        "speed_max": PERCENT_MAX,
-        "brightness_min": model.paint.brightness_bounds[0],
-        "brightness_max": model.paint.brightness_bounds[1],
+        "addressing": paint.addressing,
+        "background": list(paint.background),
+        "effects": [{"id": style.key, "label": style.label} for style in paint.styles],
+        "defaults": {"effect": paint.default_style, "speed": paint.speed.start, "brightness": paint.brightness.start},
+        "speed_min": paint.speed.low,
+        "speed_max": paint.speed.high,
+        "brightness_min": paint.brightness.low,
+        "brightness_max": paint.brightness.high,
     }
+    if paint.background_brightness is not None:
+        painted["defaults"]["background_brightness"] = paint.background_brightness.start
+        painted["background_brightness_min"] = paint.background_brightness.low
+        painted["background_brightness_max"] = paint.background_brightness.high
+    return painted
 
 
 def _palette(model: Resolved) -> dict[str, Any] | None:

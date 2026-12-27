@@ -12,6 +12,7 @@ from ..vocab import (
     NativePreset,
     PaintSpec,
     PaintStyle,
+    Slider,
     Transfer,
 )
 from . import bodies
@@ -136,7 +137,9 @@ PAINT = PaintSpec(
     body=painted,
     background=(255, 255, 255),
     default_style="flash",
-    brightness_bounds=(0, 100),
+    speed=Slider(0, 100, 50),
+    brightness=Slider(0, 100, 100),
+    background_brightness=None,
     styles=(
         PaintStyle(1, "flash", "Flash"),
         PaintStyle(2, "breathe", "Breathe"),
