@@ -109,6 +109,17 @@ FAILURES: tuple[Failure, ...] = (
     ),
     *(
         (
+            "H61E5",
+            "pact",
+            f"={prefix}{name}",
+            "differs",
+            "The reference uploads Energetic's palette and fixed colour first; master sent the selector alone.",
+        )
+        for prefix in ("", "geometry.ic1.", "geometry.ic30.")
+        for name in ("music.energetic", "music.energetic.sensitivity_50", "effect.music.template:music:energetic")
+    ),
+    *(
+        (
             "H6199",
             label,
             "music.rhythm",
