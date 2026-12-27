@@ -323,10 +323,11 @@ On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The
 
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
 
-H612A, H617A, H617C, H617E, H617F, H618A and H619A now wait 300 ms after each byte-index scene and palette upload packet, 100 ms after each Paint and layer upload packet,
-and 300 ms before each music write on hardware 1.x.
+H612A, H617A, H617C, H617E, H617F, H618A and H619A no longer pause between palette upload packets.
+On hardware 1.x they wait 120 ms before each Paint and layer template write and 300 ms before each music write.
+On hardware 1.x and 2.01 they wait 120 ms before each scene and authored layered effect write.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
-lamp expects.  Authored layered effects are sent with brightness algorithm 1.
+lamp expects.  Authored layered effects keep the brightness algorithm each layer was given.
 H1A42, H1A43, H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.00 on 1/1 and 1/2), H6102, H6125 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
 Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant 1 and 2,
 Colorful starry sky, Colorful meteor 1 and 2, Colorful meteor shower 1 and 2 and Sparkle.

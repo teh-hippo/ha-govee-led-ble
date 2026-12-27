@@ -309,6 +309,10 @@ class Upload:
         """Layers authored without a template travel with this brightness algorithm, whatever the content says."""
         return Upload(replace(self.route, authored_brightness_algorithm=algorithm))
 
+    def with_authored_before_write_interval(self, seconds: float) -> Upload:
+        """The lamp waits this long before each write of layers authored without a template."""
+        return Upload(replace(self.route, authored_before_write_interval=seconds))
+
 
 @dataclass(frozen=True, slots=True)
 class Design:
