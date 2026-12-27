@@ -161,6 +161,8 @@ options but cannot connect on an unknown pair or a missing ID.
 H605C, H6099 and H8604 section brightness now sets the whole side holding each chosen section: sections 1–3, 4–7, 8–10 or 11–14.
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
+H605C, H6097 and H6099 blank screen now uses a five-minute same-tone delay when the lamp's current delay is unknown.
+H605C on protocol 1/2 now leads a DreamView group of up to seven members with the module commands.
 
 On the H6125 name-chosen controller, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.
 From firmware 1.06.00 and hardware 1.00.03, this route also supports relative brightness.
