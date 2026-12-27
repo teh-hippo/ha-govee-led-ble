@@ -506,7 +506,8 @@ settings, segment count, light sources and zones, Kelvin range, and which effect
 Shared Python in `models/` says how to author for each kind a route declares: the named paint styles, palette style
 table and colour limits, and layer fields by name. They attach to the route automatically, and a model overrides single
 fields where the reference differs. Paint has no shared choice: each lamp declares its addressing, background, styles
-in order, starting style, speed and brightness sliders, and any background brightness slider. A model repeats nothing shared. There are no starter drafts: Studio offers what the
+in order, starting style, speed and brightness sliders, any background brightness slider, its wire positions and any
+upload of its own. A model repeats nothing shared. There are no starter drafts: Studio offers what the
 reference offers that lamp, nothing invented.
 
 **Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a

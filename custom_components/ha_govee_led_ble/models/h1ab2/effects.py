@@ -77,6 +77,8 @@ PAINT = PaintSpec(
     speed=Slider(0, 100, 50),
     brightness=Slider(1, 100, 100),
     background_brightness=None,
+    wire_indices=(),
+    body=None,
 )
 
 PALETTE = PaletteSpec(

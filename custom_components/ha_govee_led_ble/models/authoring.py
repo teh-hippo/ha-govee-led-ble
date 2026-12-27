@@ -48,9 +48,10 @@ class PaintSpec:
     brightness: Slider
     # None when the lamp lights its background at a level it fixes itself.
     background_brightness: Slider | None
-    wire_indices: tuple[int, ...] = ()
+    # Empty when each position is sent as its own index.
+    wire_indices: tuple[int, ...]
     # The lamp's own upload: effect, speed, brightness, background and its level, then each colour with its positions.
-    body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None = None
+    body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None
 
     def __post_init__(self) -> None:
         if self.default_style not in {style.key for style in self.styles}:
