@@ -499,6 +499,7 @@ H60A6 Graffiti drawings saved on v10.0.0-rc.1 to rc.5 use the old 144-pixel layo
 On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring calibration**, **Turn ring left** or **Turn ring right** until the ring lines up, then **Finish ring calibration** or **Cancel ring calibration**.
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
 On protocols 1/2 to 1/4, H60A6 refuses RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
+H60A6 offers no music.  The light has no music modes of its own; the app's music tab uses the phone's microphone.
 H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
 Saved designs keep their names and templates.  These names are now reserved for new saves.
 The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
