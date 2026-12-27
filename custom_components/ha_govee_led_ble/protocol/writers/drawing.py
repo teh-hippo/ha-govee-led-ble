@@ -21,6 +21,7 @@ class Layer:
     duration: int
     priority: int
     pixels: tuple[Rgb | None, ...]
+    brightness: int = 100
 
 
 def colour_groups(wire: Any, body: Any, layer: Layer) -> None:

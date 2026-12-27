@@ -9,6 +9,7 @@ export interface DrawingLayer {
   duration: number;
   priority: number;
   pixels: (RGB | null)[];
+  brightness?: number;
 }
 
 export interface DrawingContent {
@@ -29,6 +30,7 @@ export interface DrawingCatalogue {
   duration_max: number;
   speed_min: number;
   still: boolean;
+  layer_brightness: boolean;
   cells: number | null;
   rows: number[] | null;
   modes: Mode[];
@@ -187,7 +189,9 @@ export function decodeDrawing(value: unknown): DrawingContent {
   check(Array.isArray(value.layers) && value.layers.length > 0);
   let count: number | undefined;
   for (const layer of value.layers as unknown[]) {
-    fields(layer, ["role", "target", "action", "speed", "duration", "priority", "pixels"]);
+    const keys = ["role", "target", "action", "speed", "duration", "priority", "pixels"];
+    fields(layer, Object.hasOwn(layer as object, "brightness") ? [...keys, "brightness"] : keys);
+    if (Object.hasOwn(layer, "brightness")) integer(layer.brightness, 0, 100);
     check(roles.includes(layer.role) && typeof layer.target === "string");
     integer(layer.action, 0, actionMax);
     integer(layer.speed, 0, 100);
@@ -202,12 +206,12 @@ export function decodeDrawing(value: unknown): DrawingContent {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "rows", "modes",
-    "roles", "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
+  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "layer_brightness", "cells", "rows",
+    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
   integer(value.speed_min, 0, 100);
-  check(typeof value.still === "boolean");
+  check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean");
   const size = Number(value.width) * Number(value.height);
   if (value.cells !== null) integer(value.cells, 1, size);
   if (value.rows !== null) {
@@ -237,5 +241,6 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
   const content = decodeDrawing(value.content);
   check(content.layers[0].pixels.length === size);
+  check(content.layers.every(layer => Object.hasOwn(layer, "brightness") === value.layer_brightness));
   return { ...structuredClone(value), content } as unknown as DrawingCatalogue;
 }

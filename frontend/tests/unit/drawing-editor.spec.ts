@@ -127,6 +127,15 @@ it("keeps the lamp's own action names and refuses malformed ones", () => {
   expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { 1: 2 } })).toThrow();
 });
 
+it("requires each layer's brightness exactly where the lamp offers it", () => {
+  const plain = bulb(drawing(10, 6));
+  const content = { ...plain.content, layers: plain.content.layers.map(layer => ({ ...layer, brightness: 0 })) };
+  expect(decodeDrawingCatalogue({ ...plain, layer_brightness: true, content }).content.layers[0].brightness).toBe(0);
+  expect(() => decodeDrawingCatalogue({ ...plain, layer_brightness: true })).toThrow();
+  expect(() => decodeDrawingCatalogue({ ...plain, content })).toThrow();
+  expect(() => decodeDrawing({ ...content, layers: [{ ...content.layers[0], brightness: 101 }] })).toThrow();
+});
+
 it("lays rows of different lengths out centred and paints only their cells", () => {
   const catalogue = { ...bulb(drawing(4, 3)), width: 4, height: 3, cells: 7, rows: [1, 4, 2] };
   expect(decodeDrawingCatalogue(catalogue).rows).toEqual([1, 4, 2]);

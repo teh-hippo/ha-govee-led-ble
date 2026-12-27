@@ -198,7 +198,7 @@ def _groups(canvas: Canvas, layer: Layer) -> tuple[bodies.PaintGroup, ...]:
 
 def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
     painted = tuple(
-        bodies.PaintLayer(_groups(canvas, layer), layer.action, layer.speed, 100, priority, layer.duration)
+        bodies.PaintLayer(_groups(canvas, layer), layer.action, layer.speed, layer.brightness, priority, layer.duration)
         for priority, layer in enumerate(layers, 1)
     )
     return bodies.PaintBody(painted, background, brightness, int(mode)).encode()
@@ -211,5 +211,6 @@ DRAWING = Drawing(
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,
     slowest=0,
+    layer_brightness=True,
     modes=("overlay", "animation"),
 ).editor

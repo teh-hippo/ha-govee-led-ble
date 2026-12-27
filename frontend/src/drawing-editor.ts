@@ -345,7 +345,7 @@ class DrawingEditor extends LitElement {
   }
 
   private detail() {
-    const { target, role, priority, speed, action } = this.layer;
+    const { target, role, priority, speed, action, brightness } = this.layer;
     const still = this.catalogue.still && speed === 0;
     const shared = !Object.keys(this.catalogue.roles).length;
     const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
@@ -374,6 +374,7 @@ class DrawingEditor extends LitElement {
         </select>
       </label>
       ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.catalogue.speed_min)}
+      ${brightness === undefined ? nothing : this.slider("Layer Brightness", brightness, brightness => this.patch({ brightness }), 0)}
       ${role === "frame" ? this.timing() : nothing}
       ${mode === "mixed" && ordered(this.catalogue, mode, role)
         ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, this.catalogue.max_layers) : nothing}

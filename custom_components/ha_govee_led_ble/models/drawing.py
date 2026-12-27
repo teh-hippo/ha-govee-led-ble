@@ -68,6 +68,7 @@ class Drawing:
     speed: int = 50
     slowest: int = 1  # the least speed the editor offers
     still: bool = False  # a layer at speed zero holds still
+    layer_brightness: bool = False  # each layer has its own brightness, from 0
     modes: tuple[str, ...] = tuple(_MODES)
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
@@ -89,7 +90,7 @@ class Drawing:
             "duration": duration,
             "priority": 1,
             "pixels": [[255, 0, 0], *([None] * (canvas.width * canvas.height - 1))],
-        }
+        } | ({"brightness": 100} if self.layer_brightness else {})
         return {
             "drawing": {
                 "width": canvas.width,
@@ -98,6 +99,7 @@ class Drawing:
                 "duration_max": duration_max,
                 "speed_min": self.slowest,
                 "still": self.still,
+                "layer_brightness": self.layer_brightness,
                 "cells": canvas.cells,
                 "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
@@ -118,7 +120,8 @@ class Drawing:
         }
 
     def _layer(self, value: object, mode: str) -> Layer:
-        raw = _fields(value, "role", "target", "action", "speed", "duration", "priority", "pixels")
+        keys = ("role", "target", "action", "speed", "duration", "priority", "pixels")
+        raw = _fields(value, *keys, *(("brightness",) if self.layer_brightness else ()))
         role, target = raw["role"], raw["target"]
         roles = {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
         if role not in roles:
@@ -139,6 +142,7 @@ class Drawing:
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
             _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
+            integer(raw, "brightness", 0, 100) if self.layer_brightness else 100,
         )
 
     def encode(self, content: Mapping[str, Any]) -> bytes:

@@ -117,16 +117,18 @@ def test_one_layer_matches_paint() -> None:
     assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
 
 
-def test_carousel_orders_layers() -> None:
-    content = _content("animation", {"role": "frame"}, {"role": "frame", "action": 3, "duration": 900})
+def test_carousel_orders_layers_with_their_own_brightness() -> None:
+    content = _content("animation", {"role": "frame"}, {"role": "frame", "action": 3, "duration": 900, "brightness": 0})
     assert DRAWING.encode(content).hex() == (
         "20ffffff640102"
         "1c00030f0002000200ff0000847c010000ff007d01326401102700000000"
-        "1c00030f0002000200ff0000847c010000ff007d03326402840300000000"
+        "1c00030f0002000200ff0000847c010000ff007d03320002840300000000"
     )
 
 
-@pytest.mark.parametrize("changes", [{"action": 0}, {"action": 8}, {"pixels": [*_PIXELS[:1], [1, 2, 3], *_PIXELS[2:]]}])
+@pytest.mark.parametrize(
+    "changes", [{"action": 0}, {"action": 8}, {"brightness": 101}, {"pixels": [*_PIXELS[:1], [1, 2, 3], *_PIXELS[2:]]}]
+)
 def test_invalid_layers(changes: dict[str, Any]) -> None:
     with pytest.raises(EffectError):
         DRAWING.encode(_content("overlay", changes))
