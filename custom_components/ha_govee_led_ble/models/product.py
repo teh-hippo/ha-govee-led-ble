@@ -1031,7 +1031,7 @@ class Resolved:
     @property
     def colour_pieces(self) -> int:
         declared = self._one(ColourPieces)
-        return self.segments if declared is None else declared.count
+        return 15 if declared is None else declared.count
 
     @property
     def white_bars(self) -> tuple[tuple[int, ...], ...]:
