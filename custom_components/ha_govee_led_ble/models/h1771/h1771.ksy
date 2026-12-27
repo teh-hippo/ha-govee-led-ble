@@ -46,7 +46,6 @@ types:
         type:
           switch-on: opcode
           cases:
-            'command_op::gradual': flag_cmd
             'command_op::power': power_cmd
             'command_op::brightness': brightness_cmd
             'command_op::multi': multi
@@ -399,25 +398,27 @@ types:
       - id: num_domains
         type: u1
         valid:
-          max: capacity
+          any-of: [1, 4]
       - id: domains
+        type:
+          switch-on: num_domains
+          cases:
+            1: single_bulk_domain
+            4: settings_and_sections_domains
+      - id: padding
+        size: capacity - num_domains
+  single_bulk_domain:
+    seq:
+      - id: domain
         type: u1
         enum: bulk_status::domain
         valid:
-          in-enum: true
-        repeat: expr
-        repeat-expr: num_domains
-      - id: padding
-        size: capacity - num_domains
-  flag_cmd:
-    doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
+          any-of: [bulk_status::domain::power_on_behaviour, bulk_status::domain::indexed_parts]
+  settings_and_sections_domains:
+    doc: The app reads Gradual with the settings even though it keeps that switch off for this lamp.
     seq:
-      - id: value
-        type: u1
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: domains
+        contents: [0x41, 0x36, 0xa3, 0xa5]
   power_cmd:
     seq:
       - id: is_on
@@ -1095,4 +1096,3 @@ enums:
     0x36: indexed_enable
     0x41: power_on_behaviour
     0x60: dreamview_module
-    0xa3: gradual

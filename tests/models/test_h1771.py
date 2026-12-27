@@ -3,13 +3,11 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read, Register
+from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
-from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
 
 MODEL = resolve_for(MODELS["H1771"], protocol="1/2")
@@ -88,24 +86,3 @@ def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
     assert _frame("33 05 15 01 ff932c 0000 000000 0100") in writes
     assert _frame("33 05 15 01 ffffff 0898 ff932c 0200") in writes
     assert _frame("33 05 15 01 ffffff 2710 ccdbff 0400") in writes
-
-
-@pytest.mark.parametrize("lamp", ["H1771"], indirect=True)
-async def test_effect_off_leaves_gradual_unchanged(hass, lamp) -> None:
-    device = heard(Device(hass, ADDRESS, MODEL.product))
-    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
-    lamp.camera[Domain.gradual] = 1
-    await device.refresh()
-    assert [p for p in lamp.written if p[0] == 0xAC] == [_frame("ac 03 04 41 36 a3 a5")]
-    static = device.static_snapshot()
-    assert static is not None
-    assert device.state.reported("gradual") == 1
-    device.state.observe({"gradual": 0})
-    gradual = intents.SetRegister(Register.GRADUAL, 1)
-    assert gradual not in intents.steps(MODEL, intents.PutBack(static))
-    await device.release()
-    lamp.written.clear()
-    lamp.bulk_omissions.update({0xA3: 1, 0x41: 1})
-    await device.refresh()
-    assert [p for p in lamp.written if p[0] == 0xAC] == [_frame("ac 03 04 41 36 a3 a5")]
-    await device.release()

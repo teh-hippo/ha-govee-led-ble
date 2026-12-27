@@ -13,9 +13,7 @@ from .sections import KELVIN
 
 protocols = ("1/1", "1/2")
 name_chosen = False
-connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True, fresh_only=frozenset({Read.GRADUAL})
-)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -34,7 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
     )
     yield spec.sections(4, rgb=colour, white=white, brightness=via.set_section_levels)
-    yield spec.settings(via.gradual, via.power_return)
+    yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(MUSIC, sensitivity=(0, 99))
