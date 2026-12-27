@@ -14,12 +14,8 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ConnectRead, Read
+from ..status import Connection, ConnectRead, Read
 from ..vocab import (
-    BLOOM,
-    DYNAMIC_AND_SOFT,
-    SHINY,
-    WHOLE_BASIC_PALETTE,
     flagged,
     send_whole_early,
     signed,
@@ -30,10 +26,12 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
     white_swatch_sent_with_kelvin,
 )
+from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 from .status import BRIGHTNESS_REPORTS
 
 protocols = ("2/1",)
 name_chosen = True
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 name_chosen_reads = (ConnectRead(Read.FIRMWARE, optional=True), ConnectRead(Read.HARDWARE))
 
 
