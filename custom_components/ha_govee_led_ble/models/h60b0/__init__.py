@@ -15,7 +15,9 @@ protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
 connection = Connection(
-    bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, "source_parts", "source_mode"), part_poll=Clock.STATE
+    section_pages_report_static_appearance_in_any_mode=False,
+    bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, "source_parts", "source_mode"),
+    part_poll=Clock.STATE,
 )
 
 
