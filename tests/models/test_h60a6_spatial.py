@@ -42,20 +42,20 @@ def test_spatial_reuse_requires_exact_support() -> None:
     ("controls", "payload"),
     [
         (
-            {"variant": 1, "direction": 4},
+            {"template": 1, "direction": 4},
             "02010000ff0f 13000132ce00323204000000006464010101010203 130001329c00323204000000006464010101010203",
         ),
         (
-            {"variant": 3, "points": [1, 61], "count": 2, "colourful": False, "rebound": True},
+            {"template": 3, "points": [1, 61], "count": 2, "colourful": False, "rebound": True},
             "01010000ff0f 10000232090102013d646401000101010203",
         ),
-        ({"variant": 5, "count": 4, "rebound": False}, "01010000ff0f 0d0003320104066464010001010203"),
-        ({"variant": 8, "count": 12, "direction": 9}, "01010000ff0f 0a0004320968010101010203"),
-        ({"variant": 9, "count": 30}, "01010000ff05 080005321e0101010203"),
-        ({"variant": 13, "block_min": 3, "count": 7}, "01010000ff0f 08000732030701010203"),
-        ({"variant": 14}, "01010000ff0f 070008320101010203"),
+        ({"template": 5, "count": 4, "rebound": False}, "01010000ff0f 0d0003320104066464010001010203"),
+        ({"template": 8, "count": 12, "direction": 9}, "01010000ff0f 0a0004320968010101010203"),
+        ({"template": 9, "count": 30}, "01010000ff05 080005321e0101010203"),
+        ({"template": 13, "block_min": 3, "count": 7}, "01010000ff0f 08000732030701010203"),
+        ({"template": 14}, "01010000ff0f 070008320101010203"),
         (
-            {"variant": 12, "direction": 9, "count": 30, "trail": 6, "interval": 1},
+            {"template": 12, "direction": 9, "count": 30, "trail": 6, "interval": 1},
             "01010000ff05 0b000632091e060100 01010203",
         ),
     ],
@@ -65,7 +65,7 @@ def test_basic_records(controls: dict[str, Any], payload: str) -> None:
 
 
 def test_line_replay() -> None:
-    content = dict(_BASE, variant=2, count=5, colourful=True, rebound=False)
+    content = dict(_BASE, template=2, count=5, colourful=True, rebound=False)
     assert body(content).upload() == body(dict(content)).upload()
 
 
@@ -77,23 +77,23 @@ def test_line_replay() -> None:
         {"points": [10, 14]},
         {"colourful": 1},
         {"speed": True},
-        {"variant": 11},
-        {"variant": 7, "direction": 1},
-        {"variant": 13, "block_min": 3},
-        {"variant": 11, "direction": 8, "count": 5, "trail": 7, "interval": 5},
+        {"template": 11},
+        {"template": 7, "direction": 1},
+        {"template": 13, "block_min": 3},
+        {"template": 11, "direction": 8, "count": 5, "trail": 7, "interval": 5},
         {"palette": []},
     ],
 )
 def test_invalid_controls(changes: dict[str, Any]) -> None:
     with pytest.raises(EffectError):
-        body(dict(_BASE, variant=4, count=2, colourful=True, rebound=False) | changes)
+        body(dict(_BASE, template=4, count=2, colourful=True, rebound=False) | changes)
 
 
 def test_background_colour() -> None:
     fade = dict(_BASE, motion="fade", background=[9, 8, 7])
     sent = compile_content(MODEL, fade, diy_code=37)
     assert sent.signature == "diy:37"
-    assert body(fade | {"variant": 14}).upload()[2:8] == bytes.fromhex("0101 090807 0f")
+    assert body(fade | {"template": 14}).upload()[2:8] == bytes.fromhex("0101 090807 0f")
     with pytest.raises(EffectError):
         compile_content(MODEL, fade | {"background": [1, 2]}, diy_code=37)
 

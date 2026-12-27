@@ -42,8 +42,8 @@ _CONTROLS: dict[int, dict[str, Any]] = {
 def defaults() -> list[dict[str, Any]]:
     """Offer each direction once; scanning rebound is a separate control."""
     choices: list[dict[str, Any]] = []
-    for variant, controls in _CONTROLS.items():
-        if variant == 1:
+    for template, controls in _CONTROLS.items():
+        if template == 1:
             choices.extend(dict(controls, direction=value) for value in ("right", "up", "down", "left"))
         elif controls["motion"] == "scanning":
             if not any(choice["motion"] == "scanning" for choice in choices):
@@ -100,27 +100,27 @@ def controls() -> dict[str, dict[str, Any]]:
 
 def encode(content: Mapping[str, Any]) -> NativeDesign:
     direction = content.get("direction")
-    for variant, controls in _CONTROLS.items():
+    for template, controls in _CONTROLS.items():
         fields = controls.keys() | {"kind", "palette", "speed"}
         if content.keys() - {"background"} != fields or content["motion"] != controls["motion"]:
             continue
-        values = dict(content, variant=variant)
-        if variant == 1:
+        values = dict(content, template=template)
+        if template == 1:
             if direction not in _FLOW:
                 continue
             values["direction"] = _FLOW.index(direction) + 1
-        elif variant in (2, 3, 4) and direction != controls["direction"]:
+        elif template in (2, 3, 4) and direction != controls["direction"]:
             continue
-        elif variant in (7, 8):
+        elif template in (7, 8):
             if content["rebound"] is not controls["rebound"] or direction not in _SCAN:
                 continue
             angle = integer(content, "angle", 30, 360)
             if angle % 30:
                 raise EffectError("scan angle must be a multiple of 30 degrees")
             values.update(direction=_SCAN.index(direction) + 8, count=angle // 30)
-        elif variant in (9, 10) and content["synchronised"] is not controls["synchronised"]:
+        elif template in (9, 10) and content["synchronised"] is not controls["synchronised"]:
             continue
-        elif variant in (11, 12):
+        elif template in (11, 12):
             if content["style"] != controls["style"] or direction not in _SCAN:
                 continue
             values["direction"] = _SCAN.index(direction) + 8
@@ -157,8 +157,8 @@ def _points(content: Mapping[str, Any], count: int, seed: bytes) -> tuple[int, .
 
 
 def body(content: Mapping[str, Any]) -> native.DiyBody:
-    """Expand the selected variant, retaining its native background level."""
-    variant = integer(content, "variant", 1, 14)
+    """Expand the selected template, retaining its native background level."""
+    template = integer(content, "template", 1, 14)
     speed = integer(content, "speed", 0, 100)
     colours = content.get("palette")
     if not isinstance(colours, list) or not 1 <= len(colours) <= _MAX_COLOURS:
@@ -166,7 +166,7 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
     palette = tuple(rgb(colour, "palette") for colour in colours)
     background = rgb(content.get("background", _BACKGROUND), "background")
     layers: tuple[native.DiyLayer, ...]
-    match variant:
+    match template:
         case 1:
             direction = integer(content, "direction", 1, 4)
             x, y = _OFFSETS[direction]
@@ -181,7 +181,7 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
                 native.LineFlowLayer(
                     speed,
                     palette,
-                    variant + 6,
+                    template + 6,
                     1,
                     _points(content, count, seed),
                     colourful=_switch(content, "colourful"),
@@ -191,13 +191,13 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
         case 5 | 6:
             laps = integer(content, "count", 1, 5)
             layers = (
-                native.SpreadGatherLayer(speed, palette, 1, laps, 11 - variant, rebound=_switch(content, "rebound")),
+                native.SpreadGatherLayer(speed, palette, 1, laps, 11 - template, rebound=_switch(content, "rebound")),
             )
         case 7 | 8:
             angle = integer(content, "count", 1, 12) * 30
-            layers = (native.RotationLayer(speed, palette, integer(content, "direction", 8, 9), angle, variant - 7),)
+            layers = (native.RotationLayer(speed, palette, integer(content, "direction", 8, 9), angle, template - 7),)
         case 9 | 10:
-            layers = (native.RandomBreathingLayer(speed, palette, integer(content, "count", 1, 30), 10 - variant),)
+            layers = (native.RandomBreathingLayer(speed, palette, integer(content, "count", 1, 30), 10 - template),)
         case 13:
             upper = integer(content, "count", 1, 12)
             lower = integer(content, "block_min", 1, upper) if "block_min" in content else 1
@@ -213,12 +213,12 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
                     integer(content, "count", 1, 30),
                     integer(content, "trail", 2, 6),
                     integer(content, "interval", 1, 30),
-                    12 - variant,
+                    12 - template,
                 ),
             )
         case _:
-            raise EffectError("Unsupported ceiling variant")
-    return native.DiyBody(layers, (background,), 5 if variant in _DIM_BACKGROUND else 15)
+            raise EffectError("Unsupported ceiling template")
+    return native.DiyBody(layers, (background,), 5 if template in _DIM_BACKGROUND else 15)
 
 
 SPATIAL = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode)
