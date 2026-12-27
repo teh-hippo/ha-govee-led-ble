@@ -1,6 +1,6 @@
-"""Effects shared by the permanent outdoor lights."""
+"""H705A menus: music, palettes and layered presets."""
 
-from .vocab import (
+from ..vocab import (
     MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_FADE,

@@ -2,11 +2,11 @@
 
 from collections.abc import Iterator
 
-from .. import outdoor_lights
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .brightness import BRIGHTNESS_MODE
+from .effects import LAYERED_PRESETS, MUSIC, PALETTE
 from .groups import GROUPS, OWN
 
 protocols = ("1/1", "1/2", "2/1")
@@ -35,11 +35,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield GROUPS
         yield OWN
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(outdoor_lights.MUSIC, sensitivity=(0, 99))
+    yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.palettes(outdoor_lights.PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.layers(outdoor_lights.LAYERED_PRESETS), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.layers(LAYERED_PRESETS), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, minimum_lights=4))
 
