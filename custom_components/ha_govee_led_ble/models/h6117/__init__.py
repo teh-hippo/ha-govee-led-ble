@@ -30,7 +30,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1", "2/2", "3/1")
 name_chosen = True
-connection = Connection(pacing=Pacing(identity_interval=0.12))
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.12))
 # Tags that only the shared reader reports.
 _SHARED_READER_MODES = frozenset({ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static})
 

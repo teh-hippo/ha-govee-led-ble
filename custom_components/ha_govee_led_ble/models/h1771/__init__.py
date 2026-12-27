@@ -13,7 +13,9 @@ from .sections import KELVIN
 
 protocols = ("1/1", "1/2")
 name_chosen = False
-connection = Connection(bulk_partial=True, fresh_only=frozenset({Read.GRADUAL}))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True, fresh_only=frozenset({Read.GRADUAL})
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

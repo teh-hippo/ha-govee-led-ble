@@ -25,7 +25,10 @@ from .video import video, white_balance
 protocols = ("1/1", "2/1", "3/1", "4/1")
 name_chosen = False
 identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
-connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ConnectRead, Read
+from ..status import Connection, ConnectRead, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .brightness import BRIGHTNESS_MODE
 from .effects import LAYERED_PRESETS, MUSIC, PALETTE
@@ -12,6 +12,7 @@ from .groups import GROUPS, OWN
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 
 

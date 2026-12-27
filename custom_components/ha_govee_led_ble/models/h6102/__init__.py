@@ -39,7 +39,7 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
-connection = Connection()
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 # Tags that only firmware from 1.03.01 reports.
 _MODES_FROM_1_03_01 = frozenset(
     {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}

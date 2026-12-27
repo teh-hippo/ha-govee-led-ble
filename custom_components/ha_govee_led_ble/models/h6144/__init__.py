@@ -17,7 +17,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
-connection = Connection()
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
@@ -16,6 +17,7 @@ from .video import VIDEO, WHITE_BALANCE
 
 protocols = ("1/1", "2/1")
 name_chosen = False
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 identity_reads = connect_reads(query="physical_ic_count")
 
 

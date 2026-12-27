@@ -13,7 +13,7 @@ from .sounds import SOUNDS
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
-connection = Connection(part_poll=Clock.EVERY_POLL)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, part_poll=Clock.EVERY_POLL)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Read
+from ..status import Connection, Read
 from ..vocab import (
     colour_from_mode_reply_not_mode_0b,
     exactly,
@@ -14,6 +14,7 @@ from .effects import PALETTE
 
 protocols = ("1/1", "2/1")
 name_chosen = False
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
