@@ -19,7 +19,7 @@ from ..status import Connection, Pacing, Read
 from ..vocab import (
     ProtocolId,
     StaticColour,
-    flagged,
+    flagged_or_lowest,
     send_whole_early,
     send_whole_tinted,
     signed,
@@ -49,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.percent if listed else via.scaled(6, 254),
         rgb=StaticColour(send_whole_tinted, signed, white_or_its_reported_rgb)
         if listed
-        else StaticColour(send_whole_early, flagged, white_or_its_reported_rgb),
+        else StaticColour(send_whole_early, flagged_or_lowest(white.kelvin), white_or_its_reported_rgb),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
