@@ -6,7 +6,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 - **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.
   The lamp holds at most 97 frames in a drawing.  Reduce the number of colours or layers in a longer drawing.
-- **H6020:** Studio cannot import a picture or GIF into a drawing, as the app can.
 - **H1A42:** Illumination and White Light are offered as in the reference, but an owner's lamp on
   firmware 1.01.07 refused both ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
