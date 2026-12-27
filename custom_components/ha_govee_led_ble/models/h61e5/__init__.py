@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
-    yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
+    yield spec.design(unit.menu.layers(templates), via.upload_then_start_as_scene)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
 

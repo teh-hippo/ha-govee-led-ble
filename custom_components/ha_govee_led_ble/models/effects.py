@@ -100,8 +100,8 @@ class NativeFamily:
 DIY_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.DIY)
 EDITOR_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
 EARLY_EDITOR_ROUTE = replace(EDITOR_ROUTE, transfer=Transfer.EARLY)
-WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, default_code=402, upload_reply="prefix_status")
-FIXED_WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, fixed_code=402, upload_reply="prefix_status")
+SCENE_START_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, default_code=402, upload_reply="prefix_status")
+SCENE_402_START_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, fixed_code=402, upload_reply="prefix_status")
 
 
 @dataclass(frozen=True)

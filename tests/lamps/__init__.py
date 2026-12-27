@@ -49,7 +49,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
-    yield spec.design(unit.menu.layers(twinkles), via.workshop_then_start)
+    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.sections(3))
 
 

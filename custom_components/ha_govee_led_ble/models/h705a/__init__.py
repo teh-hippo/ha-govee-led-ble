@@ -42,7 +42,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     if lights.count is not None:
         yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
-    yield spec.design(unit.menu.layers(LAYERED_PRESETS), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.layers(LAYERED_PRESETS), via.upload_then_start_as_scene_402)
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
     yield spec.reports(read.mode, read.sections(4, minimum_lights=4), on_connect)

@@ -92,7 +92,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if offers_layers:
         layers_wait = 0.12 if unit.hardware_1x else 0.0
-        yield spec.design(unit.menu.layers, via.workshop_then_start.with_before_write_interval(layers_wait))
+        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(layers_wait))
     yield spec.reports(
         read.mode,
         read.camera_status,

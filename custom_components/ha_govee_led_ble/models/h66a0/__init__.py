@@ -48,7 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
-    yield spec.design(unit.menu.layers(layers), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.layers(layers), via.upload_then_start_as_scene_402)
 
     sections = read.sections(4, colour=read.steady_reply_fills_sections_white)
     yield spec.reports(read.mode, read.camera_status, sections, read.video)

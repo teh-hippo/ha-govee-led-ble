@@ -72,7 +72,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     paint = via.upload_then_start if levels else via.upload_then_start(fixed=800)
     yield spec.design(unit.menu.paint(lights, PAINT), paint.with_before_write_interval(wait_on_1x))
     if levels or fw.at_least("1.04.00") or pair == "1/2":
-        layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
+        layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers)

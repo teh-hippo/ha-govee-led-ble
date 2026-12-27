@@ -157,7 +157,7 @@ def _editors(
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if fw.at_least("1.04.00") or ten or pair == "1/2":
-        layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
+        layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers)

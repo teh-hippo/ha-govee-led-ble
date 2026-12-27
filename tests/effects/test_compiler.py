@@ -88,7 +88,7 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED)
-        yield spec.design(unit.menu.layers(twinkles), via.workshop_then_start)
+        yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
         yield spec.music(selected, via.paired_music if sku == "HPAIR" else via.music)
         yield spec.reports(read.mode)
 

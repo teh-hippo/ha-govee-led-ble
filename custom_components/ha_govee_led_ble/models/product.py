@@ -34,8 +34,8 @@ from .editing import Editor
 from .effects import (
     EARLY_EDITOR_ROUTE,
     EDITOR_ROUTE,
-    FIXED_WORKSHOP_ROUTE,
-    WORKSHOP_ROUTE,
+    SCENE_402_START_ROUTE,
+    SCENE_START_ROUTE,
     EffectKind,
     EffectName,
     EffectRoute,
@@ -493,7 +493,7 @@ class Operations(SceneRoutes):
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")
-    fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
+    upload_then_start_as_scene_402 = Upload(SCENE_402_START_ROUTE)
     gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
     indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
 
@@ -539,7 +539,7 @@ class Operations(SceneRoutes):
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
 
-    workshop_then_start = Upload(WORKSHOP_ROUTE)
+    upload_then_start_as_scene = Upload(SCENE_START_ROUTE)
 
     def strings(
         self, counts: Sequence[int], *, bulbs: int, nominal: int, physical_limit: int | None = None

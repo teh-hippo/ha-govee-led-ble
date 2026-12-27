@@ -36,7 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start("a3", fixed=800))
-    yield spec.design(unit.menu.layers, via.workshop_then_start)
+    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 
     yield PARTS
     yield PRESETS

@@ -53,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.actions(CALIBRATE_HDR)
     yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.workshop_then_start)
+    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 
     yield spec.reports(read.mode, read.sections(4), read.video)
 
