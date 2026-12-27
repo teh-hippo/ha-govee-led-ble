@@ -266,3 +266,11 @@ async def test_only_a_reply_counts_as_a_readback_mismatch(hass, setup_entry, lam
     trace = entry.runtime_data.device.link.trace.snapshot()
     mismatched = {event.get("command") for event in trace["events"] if event.get("reason") == "readback_mismatch"}
     assert ("Brightness" in mismatched) is not silent
+
+
+@pytest.mark.parametrize(("hardware", "uploads"), [("3.0.400", True), ("10.0.00", False)])
+def test_scene_uploads_read_the_board_from_the_shape_of_its_hardware(hardware, uploads) -> None:
+    model = resolve_for(MODEL, firmware="1.07.02", hardware=hardware, protocol="2/1")
+    assert model.scenes is not None
+    assert model.scenes.uploads is uploads
+    assert (VideoSetting.SOUND_EFFECTS in model.video_settings) is uploads
