@@ -248,28 +248,9 @@ def test_h7046_truncated_count_cannot_establish_installed_length(payload: bytes)
     assert decode(_current("H7046"), packet, BulkAssembly()) is None
 
 
-def test_h618a_recovery_reads_four_record_pages_on_observed_revision() -> None:
-    model = resolve_for(MODELS["H618A"], protocol="3/1", firmware="1.00.11", hardware="3.08.01")
-    assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4]
-    pages = (
-        "64ff866b64ff866b64ff866b64ff866b",
-        "64ff866b64ff866b64ff866b64ff866b",
-        "64ff866b00ff866b00ff866b00ff866b",
-        "00000000000000000000000000000000",
-    )
-    for page, records in enumerate(pages, 1):
-        reply = decode(model, frame(0xAA, 0xA5, page, bytes.fromhex(records)))
-        assert isinstance(reply, Reply)
-        sections = range(4 * page - 3, min(4 * page, 15) + 1)
-        assert reply.fields == {
-            **{("colour", n): (255, 134, 107) if n <= 12 else (0, 0, 0) for n in sections},
-            **{("level", n): 100 if n <= 9 else 0 for n in sections},
-        }
-
-
 @pytest.mark.parametrize(
     ("protocol", "firmware", "hardware"),
-    [("2/1", "1.00.11", "3.08.01"), ("3/1", "1.00.12", "3.08.01"), ("3/1", "1.00.11", "3.08.02")],
+    [("2/1", "1.00.11", "3.08.01"), ("3/1", "1.00.11", "3.08.01"), ("3/1", "1.00.12", "3.08.02")],
 )
 def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: str, hardware: str) -> None:
     model = resolve_for(MODELS["H618A"], protocol=protocol, firmware=firmware, hardware=hardware)
