@@ -397,19 +397,18 @@ async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, mo
 
 async def test_projector_catalogue_waits_before_activation_as_before_upload(lamp, setup_entry, monkeypatch) -> None:
     entry = await setup_entry(LAMP_SKU)
-    exchange = entry.runtime_data.device.commands._exchange
-    send = exchange.send
-    intervals: list[float | None] = []
-
-    async def spy(packets, *args, **kwargs):
-        if packets and (packets[0][0] == 0xA3 or packets[0].startswith(b"\x33\x05")):
-            intervals.append(kwargs.get("before_write_interval"))
-        return await send(packets, *args, **kwargs)
-
-    monkeypatch.setattr(intents, "before_write_interval", lambda m, intent: 0.01)
-    monkeypatch.setattr(exchange, "send", spy)
+    interval = 0.05
+    written: list[tuple[float, bytes]] = []
+    lamp.on_write = lambda packet: written.append((asyncio.get_running_loop().time(), packet))
+    monkeypatch.setattr(intents, "before_write_interval", lambda m, intent: interval)
     await entry.runtime_data.submit(Scene("emerald aurora"))
-    assert intervals == [0.01, 0.01]
+    gaps = [
+        ("activation" if packet[0] == 0x33 else "upload", now - written[index - 1][0])
+        for index, (now, packet) in enumerate(written)
+        if index and (packet[0] == 0xA3 or packet.startswith(b"\x33\x05"))
+    ]
+    assert {kind for kind, _ in gaps} == {"upload", "activation"}
+    assert all(gap >= interval for _, gap in gaps), gaps
 
 
 @pytest.mark.parametrize("response", [frame(0xA3, 0x58), frame(0xA3, 12)[:-1]])
