@@ -934,6 +934,7 @@ enums:
     0x14: big_endian_static
     0x15: static
     0x16: music_indicator
+    0xf0: day_sync
   command_op:
     0x01: power
     0x04: brightness
