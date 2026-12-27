@@ -17,10 +17,6 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
-    BLOOM,
-    DYNAMIC_AND_SOFT,
-    SHINY,
-    WHOLE_BASIC_PALETTE,
     ProtocolId,
     StaticColour,
     flagged,
@@ -34,10 +30,13 @@ from ..vocab import (
     styled_music,
     white_or_its_reported_rgb,
 )
+from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
 protocols = ("10/1", "10/2")
 name_chosen = True
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
