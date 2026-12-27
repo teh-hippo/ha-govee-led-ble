@@ -86,8 +86,8 @@ Name-chosen H6159 controllers now report numeric colour temperatures instead of 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
-H618A protocol 3/1 now reads four sections per page only on hardware 3.08.01 with firmware 1.00.11.
-Previously this applied to all hardware from 3.00.00.  Other revisions now use three sections per page.
+H618A now reads three sections per page on every protocol, firmware and hardware, as the app does.
+Previously protocol 3/1 on hardware 3.08.01 with firmware 1.00.11 read four.
 If sections appear shifted or missing after reconnecting, include both versions and the protocol ID in your report.
 H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195 and H619A recognise exact
 white swatches from 2000 to 9000 K.  Nearby RGB colours and pure RGB white remain ordinary colours.
