@@ -99,7 +99,11 @@ def _sections(root: Any, top: _Part | None, side: _Part | None) -> int:
     body = root.body = child(_WIRE.Sections, root)
     body.top = child(_WIRE.Ripple, body)
     body.side = child(_WIRE.SideZone, body)
-    if top is None:
+    if top is None and side is not None and side.colourful:
+        body.top.flow_speed, body.top.direction, body.top.enabled = 50, 1, 1
+        body.top.family = _WIRE.TopFamily.none
+        body.len_top = 4
+    elif top is None:
         assert side is not None
         body.top.flow_speed, body.top.direction, body.top.enabled = side.speed, 1, 0
         body.len_top = 3
@@ -213,7 +217,7 @@ def _part(content: Mapping[str, Any], kind: _Kind, targets: Mapping[str, str], *
         raise EffectError(f"direction must be one of {', '.join(directions)}")
     switch = content.get("colourful", False)
     if not isinstance(switch, bool) or (switch and not (colourful and target == "meteor")):
-        raise EffectError("only a combined side meteor can be colourful")
+        raise EffectError("only a section meteor can be colourful")
     return _Part(
         target,
         integer(content, "speed", 1, PERCENT_MAX),
@@ -244,7 +248,7 @@ def _encode_fade(content: Mapping[str, Any]) -> bytes:
 
 
 def _encode_section(content: Mapping[str, Any]) -> bytes:
-    main = _part(content, _SECTION, _SECTION.targets)
+    main = _part(content, _SECTION, _SECTION.targets, colourful=True)
     side = _companion(content, _SECTION, main)
     if main.target in _TOP:
         return _body(partial(_sections, top=main, side=side))
@@ -334,7 +338,7 @@ _SECTION = _Kind(
     "section_fade",
     {**_SIDE_TARGETS, **_TOP_TARGETS},
     _SIDE_TARGETS,
-    frozenset({"graffiti", "gleam", "diffuse", "top_jump"}),
+    frozenset({"graffiti", "gleam", "diffuse", "top_breathe", "top_twinkle", "top_jump"}),
     _PAIRS,
 )
 SOURCE_FADES = _fades(_SOURCE, _encode_fade)

@@ -61,7 +61,7 @@ MODEL = _model(2)
         ),
         (
             3,
-            {"kind": "section_fade", "target": "meteor", "speed": 50, "colourful": True, "palette": [[1, 2, 3]] * 2},
+            {"kind": "section_fade", "target": "fade", "speed": 50, "colourful": True, "palette": [[1, 2, 3]] * 2},
             "colourful",
         ),
         (
@@ -125,7 +125,7 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         [*side, *top, *top] if revision == 3 else [*basic, *advanced, *top, *top]
     )
     single = (
-        {"graffiti", "gleam", "diffuse", "top_jump"}
+        {"graffiti", "gleam", "diffuse", "top_breathe", "top_twinkle", "top_jump"}
         if revision == 3
         else {"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}
     )
@@ -179,6 +179,16 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
             3,
             {"target": "meteor", "speed": 25, "palette": [[1, 1, 1], [2, 2, 2]]},
             "1100 03 190100 0a 0d1900 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "meteor", "speed": 25, "colourful": True, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1200 04 32010101 0a 0d1901 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "top_twinkle", "speed": 50, "flow_rate": 50, "palette": [[1, 1, 1]]},
+            "1000 0b 320101 05 32 0f64 01 010101 01 01 0101",
         ),
         (
             3,

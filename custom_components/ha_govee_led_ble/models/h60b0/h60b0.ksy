@@ -994,7 +994,8 @@ types:
       - id: num_colours
         type: u1
         valid:
-          expr: '_ >= (_parent.family == top_family::jump ? 1 : 2) and _ <= 8'
+          expr: >-
+            _ >= (_parent.family == top_family::fade or _parent.family == top_family::rainbow ? 2 : 1) and _ <= 8
       - id: colours
         type: shared_values::rgb
         repeat: expr
