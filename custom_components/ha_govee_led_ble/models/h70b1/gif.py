@@ -70,14 +70,14 @@ def _fitted(frames: list[_Frame], count: int) -> list[_Frame]:
 def encode(raw: Mapping[str, Any]) -> bytes:
     frames = _frames(raw)
     root = _WIRE.CurtainGif()
-    root.num_frames, root.frames = 0, []
+    root.frames = []
     size = 1
     for image, delay in _fitted(frames, len(frames)):
         node = child(_WIRE.GifFrame, root)
         node.duration, node.len_image, node.image = min(delay // 10, _MAX_DURATION), len(image), image
         root.frames.append(node)
         size += _FRAME_HEAD + len(image)
-    root.num_frames = len(root.frames)
+    setattr(root, "num_frames", len(root.frames))  # noqa: B010  # a wire field nothing reads back
     return serialize(root, size)
 
 

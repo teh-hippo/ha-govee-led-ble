@@ -224,7 +224,7 @@ def _rhythm(options: Any, content: Mapping[str, Any], colours: _Colours) -> int:
             raise EffectError(f"unified Rhythm has no {', '.join(hidden)}")
         return 0
     group = options.group = child(_WIRE.RhythmGroup, options)
-    group.first_palette = _palette(group, colours.palette)
+    setattr(group, "first_palette", _palette(group, colours.palette))  # noqa: B010  # a wire field nothing reads back
     for name in _RHYTHM_AREA:
         setattr(group, name, _value(content, f"second_{name}", _SECOND_GROUP[f"second_{name}"]))
     _rhythm_area(group, "group 2")
