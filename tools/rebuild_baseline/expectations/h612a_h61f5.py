@@ -37,9 +37,9 @@ SECTIONS_WITH_LEVELS = (
 H61F5_SECTIONS = (
     "The reference rounds installed ICs up in groups of five.  Master capped 101 ICs at 20 instead of 21 segments."
 )
-DAY_AND_NIGHT_MIN_PIECE = (
-    "master refused day_and_night at one light because lights // 2 produced zero; the rebuild clamps piece_count to at "
-    "least one"
+DAY_AND_NIGHT_MIN_PIECE = "master refused day_and_night at one light; the reference sends a piece count of zero"
+ZERO_COUNT_AT_FEW_LIGHTS = (
+    "The reference sends zero pieces or keys where the light count rounds down to none; master sent one."
 )
 LISTED_PROTOCOL_ONLY = "The reference offers music and DIY only to a lamp reporting its listed protocol."
 FAILURES: tuple[Failure, ...] = (
@@ -192,6 +192,8 @@ FAILURES: tuple[Failure, ...] = (
     ("H619A", "fw1.06.00-hw1.00.01", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.06.00-hw1.00.01", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H612A", "pact", "geometry.ic1.music.day_and_night", "extra", DAY_AND_NIGHT_MIN_PIECE),
+    ("H612A", "pact", "geometry.ic1.music.fountain", "differs", ZERO_COUNT_AT_FEW_LIGHTS),
+    ("H612A", "pact", "geometry.ic1.music.piano_keys", "differs", ZERO_COUNT_AT_FEW_LIGHTS),
     ("H612A", "pact", "geometry.ic1.scene.awaken c", "differs", SCENE_AS_CATALOGUED),
     ("H612A", "pact", "geometry.ic1.scene.dracarys", "differs", SCENE_AS_CATALOGUED),
     ("H612A", "pact", "geometry.ic1.scene.green reign", "differs", SCENE_AS_CATALOGUED),

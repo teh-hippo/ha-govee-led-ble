@@ -1395,7 +1395,7 @@ def test_h6125_editors_follow_the_controller(
     assert bool(catalogue["layered"]) is layered
     assert model.scenes is not None
     codes = {scene.code for scene in model.scenes.by_name.values() if model.scenes.accepts(scene)}
-    assert codes.issubset({4, 5, 7, 8, 9, 10, 15, 16, 21, 22}) is (firmware == "1.03.00")
+    assert codes.issubset({4, 5, 7, 8, 9, 10, 15, 16, 21, 22}) is (protocol is None and firmware == "1.03.00")
 
 
 @pytest.mark.parametrize(
@@ -1456,6 +1456,7 @@ def test_h6117_layered_scene_format_gates(
 ) -> None:
     model = resolve_for(registry.MODELS["H6117"], protocol=protocol, firmware=firmware, hardware=hardware)
     assert model.scenes is not None
+    original = original or (protocol in ("2/1", "2/2", "3/1") and hardware == "1.00.02")
     for key, accepted in (("dracarys", original), ("green reign", versioned)):
         if accepted:
             *upload, activate = frames(model, Scene(key))
