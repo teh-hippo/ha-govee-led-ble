@@ -111,7 +111,7 @@ def _editors(
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     fw, hw = unit.firmware, unit.hardware
     uploaded_music = (
-        (not protocol_2_or_3 and fw.at_least("1.07.00"))
+        not protocol_2_or_3
         or (protocol_2_or_3 and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
         or (
             protocol_2_or_3

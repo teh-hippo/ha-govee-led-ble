@@ -285,6 +285,27 @@ def test_music_waits_only_where_its_first_board_page_does(
     assert model.music_spec is not None and model.music_spec.before_write_interval == wait
 
 
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "hardware", "uploaded"),
+    [
+        ("H6144", "1/1", "1.07.00", "1.00.00", True),
+        ("H6144", "1/1", "1.06.99", "1.00.00", False),
+        ("H6144", "1/1", "2.04.00", "2.01.00", False),
+        ("H6144", "2/1", "2.04.00", "2.01.00", True),
+        ("H6144", "2/1", "2.04.00", "2.0.100", False),
+        ("H6144", "2/1", "1.07.00", "1.00.01", False),
+        ("H6144", "2/1", "3.01.00", "3.01.00", False),
+        ("H6117", "1/1", "1.00.00", "1.00.02", True),
+        ("H6117", "1/1", "1.06.99", "2.01.00", True),
+    ],
+)
+def test_uploaded_music_follows_the_page_that_offers_it(
+    sku: str, protocol: str, firmware: str, hardware: str, uploaded: bool
+) -> None:
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
+    assert model.music is not None and model.music.has_preset("separation") is uploaded
+
+
 @pytest.mark.parametrize("sku", ["H6138", "H6159", "H6182"])
 def test_a_name_chosen_strip_before_1_03_offers_only_dynamic_music(sku: str) -> None:
     model = resolve_for(MODELS[sku], firmware="1.02.99", hardware="2.00.01")

@@ -25,6 +25,10 @@ H6117_EXPANDED_MUSIC = (
     "master granted companion music at firmware 1.07 on hardware 1.00.00; the reference's early RGBIC screen "
     "requires hardware 1.00.02 as well as firmware 1.07"
 )
+H6117_RGBIC_MUSIC = (
+    "master withheld companion music below firmware 1.07 on the RGBIC screen; the reference's music page for "
+    "that screen on 1/x offers it at any firmware"
+)
 H6117_UNLISTED_CONTROLLER = (
     "master refused an unlisted protocol or hardware controller; the reference chooses its screen by hardware "
     "and the rebuild resolves an unlisted protocol to its newest listed controller"
@@ -238,6 +242,28 @@ H6117_REFERENCE_DIFFERENCES = (
         ("brightness.0",),
         "extra",
         H6117_UNLISTED_CONTROLLER,
+    ),
+    (
+        (
+            "pact1.1-fw1.03.18-hw1.00.02",
+            "pact1.1-fw1.03.99-hw1.00.02",
+            "pact1.1-fw1.04.00-hw1.00.02",
+            "pact1.1-fw1.05.99-hw1.00.02",
+            "pact1.1-fw1.06.00-hw1.00.02",
+            "pact1.1-fw1.06.00-hw2.01.00",
+            "pact1.1-fw1.06.99-hw1.00.02",
+        ),
+        (
+            "music.bloom",
+            "music.day_and_night",
+            "music.fountain",
+            "music.hopping",
+            "music.piano_keys",
+            "music.separation",
+            "music.shiny",
+        ),
+        "extra",
+        H6117_RGBIC_MUSIC,
     ),
     (
         ("pact1.1-fw2.04.00-hw2.01.00",),
