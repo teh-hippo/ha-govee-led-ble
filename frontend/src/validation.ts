@@ -356,6 +356,9 @@ function decodeDiyEffectSetting(value: unknown, name: string): import("./types")
     ...(setting.options === undefined ? {} : {
       options: array(setting.options, `${name}.options`).map((option, index) => string(option, `${name}.options[${index}]`)),
     }),
+    ...(setting.variants === undefined ? {} : {
+      variants: array(setting.variants, `${name}.variants`).map((variant, index) => number(variant, `${name}.variants[${index}]`)),
+    }),
   };
 }
 

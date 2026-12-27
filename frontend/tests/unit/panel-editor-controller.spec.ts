@@ -130,6 +130,14 @@ test("family bounds survive decoding and intersect across selected effects", () 
   expect(blankCustomEffect("palette", catalogue, 1)).toMatchObject({ palette: [[1, 2, 3], [1, 2, 3]] });
 });
 
+test("a setting keeps the variations that have it through decoding", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  const direction = { name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], variants: [2] };
+  palette.effects = [{ ...palette.effects[0], family: 7, settings: [direction] }];
+  expect(decodeModelEffectCatalogue(source).palette!.effects[0].settings).toEqual([direction]);
+});
+
 function installFutureCatalogue(
   model: PanelModel,
   _model: string,
