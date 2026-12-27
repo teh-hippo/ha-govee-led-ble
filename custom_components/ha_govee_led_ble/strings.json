@@ -165,6 +165,14 @@
         "difficulty": {"name": "Difficulty", "description": "How hard the game is."}
       }
     },
+    "start_game_round": {
+      "name": "Start game round",
+      "description": "Start a five-minute round of the clap game's action display."
+    },
+    "stop_game_round": {
+      "name": "Stop game round",
+      "description": "End the clap game's current round early."
+    },
     "get_lamp_presets": {
       "name": "Get lamp presets",
       "description": "Read the presets stored on the lamp in their current order."
