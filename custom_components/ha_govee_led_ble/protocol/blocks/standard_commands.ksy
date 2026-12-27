@@ -32,6 +32,7 @@ seq:
         'command_op::configured_strings': configured_strings_cmd(24)
         'command_op::refresh_installation': empty_cmd
         'command_op::disconnect_speaker': empty_cmd
+        'command_op::forget_phone': empty_cmd
         'command_op::brightness_mode': flag_cmd
   - id: checksum
     type: u1
@@ -47,6 +48,7 @@ enums:
     0x31: camera_position
     0x39: curtain_direction
     0x37: disconnect_speaker
+    0x34: forget_phone  # disconnects the phone and drops its pairing
     0x7c: delete_preset
     0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw

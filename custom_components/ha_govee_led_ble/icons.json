@@ -97,6 +97,9 @@
       "disconnect_speaker": {
         "default": "mdi:bluetooth-off"
       },
+      "forget_phone": {
+        "default": "mdi:cellphone-remove"
+      },
       "refresh_installation": {
         "default": "mdi:refresh"
       },

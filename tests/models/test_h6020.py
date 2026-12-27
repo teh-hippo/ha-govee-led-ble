@@ -375,3 +375,13 @@ async def test_disconnect_speaker_works_while_a_phone_plays(hass, setup_entry, l
     lamp.clients[-1].notify(_frame("ee 30 02 01 00 00"))
     await hass.async_block_till_done()
     assert hass.states.get(button).state == STATE_UNAVAILABLE
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_forget_phone_works_while_a_phone_plays(hass, setup_entry, lamp) -> None:
+    lamp.bulk_settings[0x71] = bytes.fromhex("02000000")
+    await setup_entry(MODEL.sku)
+    button = "button.govee_h6020_forget_phone"
+    lamp.written.clear()
+    await call(hass, button, "press", domain="button")
+    assert _frame("33 34") in lamp.written

@@ -22,6 +22,9 @@ _SWITCH_PADDING = 15
 DISCONNECT_SPEAKER = Action(
     "disconnect_speaker", partial(standard_commands.signal, "disconnect_speaker"), while_reported="phone_connected"
 )
+FORGET_PHONE = Action(
+    "forget_phone", partial(standard_commands.signal, "forget_phone"), while_reported="phone_connected"
+)
 
 
 def _switch(numbers: tuple[int, ...], value: int) -> list[bytes]:

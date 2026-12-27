@@ -201,6 +201,7 @@ types:
             - standard_commands::command_op::strip_direction
             - standard_commands::command_op::delete_preset
             - standard_commands::command_op::disconnect_speaker
+            - standard_commands::command_op::forget_phone
             - standard_commands::command_op::dreamview_module
       - id: body
         size: 17
@@ -214,6 +215,7 @@ types:
             'standard_commands::command_op::strip_direction': switch_cmd
             'standard_commands::command_op::delete_preset': delete_preset
             'standard_commands::command_op::disconnect_speaker': zero_body
+            'standard_commands::command_op::forget_phone': zero_body
             'standard_commands::command_op::dreamview_module': music_group_command
   multi:
     seq:

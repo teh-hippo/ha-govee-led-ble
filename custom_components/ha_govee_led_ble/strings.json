@@ -564,6 +564,9 @@
       "disconnect_speaker": {
         "name": "Disconnect speaker"
       },
+      "forget_phone": {
+        "name": "Forget phone"
+      },
       "refresh_installation": {
         "name": "Refresh installation"
       },
