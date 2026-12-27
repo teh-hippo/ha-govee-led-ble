@@ -61,6 +61,18 @@ FAILURES: tuple[Failure, ...] = (
         for wifi in ("03", "04", "07")
         for prefix in ("", "geometry.ic29.", "geometry.ic30.", "geometry.ic60.")
     ),
+    *(
+        (
+            "H605C",
+            "pact",
+            f"={prefix}segment.brightness.first.{level}",
+            "differs",
+            "Master addressed section 1 alone (mask 01); the reference sets the first brightness side "
+            "as sections 1 through 3 (mask 07), independent of physical light count.",
+        )
+        for prefix in ("", "geometry.ic29.", "geometry.ic30.", "geometry.ic60.")
+        for level in (1, 100)
+    ),
     ("H6022", "unidentified", "rgb.", "differs", "Whole-lamp RGB uses selector 0x0d, not a 15-section mask."),
     ("H6022", "unidentified", "effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE),
     *(
