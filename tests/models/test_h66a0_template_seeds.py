@@ -94,5 +94,5 @@ def test_replay_pre_extraction_stored_layers() -> None:
     model = resolve_for(PRODUCT, firmware="1.06.10", hardware="1.00.05", protocol="1/1")
     packets = frames(model, compile_content(model, stored).intent)
     assert packets[-1] == standard_commands.scene_selector(503)
-    original = b"".join(packets[:-1]) + standard_commands.scene_selector(2002)
-    assert sha256(original).hexdigest() == "c4bcfbdeee23fc18bfd898e1d885f03390453fa21348ab5cc9ac4fbdc936d7ea"
+    stored_upload = b"".join(packets[:-1]) + standard_commands.scene_selector(2002)
+    assert sha256(stored_upload).hexdigest() == "c4bcfbdeee23fc18bfd898e1d885f03390453fa21348ab5cc9ac4fbdc936d7ea"
