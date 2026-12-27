@@ -131,6 +131,22 @@ def test_styled_music_reply_by_controller(pair, firmware, hardware, palette) -> 
     assert bloom.inline_music == (incomplete if palette else None)
 
 
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "pair", "gap"),
+    [
+        ("1.07.00", "1.00.01", (1, 1), 0.3),
+        ("1.07.00", "1.00.01", (1, 2), 0.3),
+        ("1.06.99", "1.00.01", (1, 1), 0.0),
+        ("1.07.00", "2.00.00", (1, 2), 0.0),
+        ("2.04.00", "2.01.00", (2, 1), 0.0),
+        ("2.03.99", "2.01.00", (2, 1), 0.0),
+    ],
+)
+def test_music_waits_before_each_write_only_on_the_name_listed_bloom_controller(firmware, hardware, pair, gap) -> None:
+    music = _strip(firmware, hardware, pair).music_spec
+    assert music is not None and music.before_write_interval == gap
+
+
 def test_observed_status() -> None:
     model = _strip("1.07.01", "1.00.01", (1, 1))
     for prefix, fields in (

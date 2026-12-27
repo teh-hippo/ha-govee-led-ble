@@ -64,6 +64,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.music if advertised_v2 else via.styled_music,
         sensitivity=(0, 99),
         confirm=read.ack if reply is style_by_flag else None,
+        before_write_interval=0.3 if palettes and not advertised_v2 else 0.0,
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
