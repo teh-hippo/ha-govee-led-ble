@@ -159,7 +159,7 @@ types:
   early_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::fixed)
+        type: palette_to_destination(effect_bodies::destination_policy::fixed)
   upload_body:
     seq:
       - id: header
@@ -374,7 +374,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_tail
         type: u2
         if: _parent.colour_stride == 5
   palette_diy:
@@ -392,7 +392,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: effect
         type: u1
       - id: speed
         type: u1
@@ -408,7 +408,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_effect
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -420,11 +420,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_effect:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: effect
         type: u1
   strike_diy:
     seq:
@@ -451,7 +451,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: effect
         type: u1
       - id: speed
         type: u1
@@ -605,7 +605,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  palette_to_destination:
     params:
       - id: allowed
         type: u1
