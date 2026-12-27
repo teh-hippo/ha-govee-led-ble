@@ -1350,7 +1350,7 @@ def test_only_matching_bars_report_a_fresh_temperature() -> None:
         ("H61F5", (2, 2), {"spring": 2, "meteor": 4, "splash": 1}),
         ("H1A42", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
         ("H1A43", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
-        ("H1AB2", (1, 1), {"splash": 1, "orbit": 1, "ripple": 1}),
+        ("H1AB2", (1, 1), {"spring": 1, "meteor": 1}),
         ("H6072", (2, 1), {"skittles": 2, "candy_crush": 3, "fusion": 2, "shiny": 4, "separation": 2, "torch": 1}),
         ("H6076", (2, 1), {"skittles": 2, "candy_crush": 3, "fusion": 2, "shiny": 4, "separation": 2, "torch": 1}),
         ("H70C2", (1, 1), {"sprawl": 2, "graffiti": 2}),
