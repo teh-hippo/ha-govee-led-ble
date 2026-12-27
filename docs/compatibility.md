@@ -293,6 +293,9 @@ H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade
 On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Anticlockwise or Turn back direction; the old Top fade template is replaced.
 Each top effect also has a template that plays a side effect at the same time, and only that combined side Meteor offers Colourful.
 Change saved fades that target `whole` on protocols 1/1 and 1/2, or `side` on protocol 1/3, to target `fade`.
+On protocols 1/1 and 1/2, H60B0 Studio now offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and direction,
+and each Basic effect on the side alone or alongside a top effect.
+Change saved fades that target `side` on protocols 1/1 and 1/2 to target `side_fade`.
 When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
 turn one source off before enabling a third.  Protocol 1/1 allows switching directly between top and bottom.
 H6046 now requests the current mode with selector `01` instead of `00`.

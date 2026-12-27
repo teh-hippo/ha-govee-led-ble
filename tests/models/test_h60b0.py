@@ -69,6 +69,24 @@ MODEL = _model(2)
             {"kind": "source_fade", "target": "cover", "speed": 50, "direction": "up", "palette": [[1, 2, 3]] * 2},
             "direction",
         ),
+        (
+            2,
+            {"kind": "source_fade", "target": "side_fade", "speed": 50, "palette": [[1, 2, 3]] * 2, "side": {}},
+            "only a top effect",
+        ),
+        (
+            1,
+            {
+                "kind": "source_fade",
+                "target": "top_fade",
+                "speed": 50,
+                "flow_rate": 50,
+                "palette": [[1, 2, 3]] * 2,
+                "side": {"target": "meteor", "speed": 50, "palette": [[1, 2, 3]] * 2},
+            },
+            "unsupported source fade target",
+        ),
+        (2, {"kind": "source_fade", "target": "top_rainbow", "speed": 50, "palette": [[1, 2, 3]]}, "2 to 8 colours"),
     ],
 )
 def test_source_effects_refuse_what_the_lamp_cannot_play(revision: int, content, error) -> None:
@@ -102,8 +120,15 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     ]
     basic = ["fade", "breathe", "twinkle", "rainbow", "graffiti", "flow", "alternate", "gleam", "cover", "colourful"]
     top = ["top_fade", "top_breathe", "top_rainbow", "top_twinkle", "top_jump"]
-    assert [fade["target"] for fade in fades] == ([*side, *top, *top] if revision == 3 else [*basic, "side"])
-    single = {"graffiti", "gleam", "diffuse", "top_jump"}
+    advanced = [f"side_{target}" for target in basic]
+    assert [fade["target"] for fade in fades] == (
+        [*side, *top, *top] if revision == 3 else [*basic, *advanced, *top, *top]
+    )
+    single = (
+        {"graffiti", "gleam", "diffuse", "top_jump"}
+        if revision == 3
+        else {"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}
+    )
     assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
     for content in fades:
         first = compile_content(model, content, diy_code=1)
@@ -126,6 +151,28 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
             1,
             {"target": "cover", "speed": 100, "direction": "anticlockwise", "palette": [[1, 1, 1], [2, 2, 2]]},
             "090264 02 010101 020202",
+        ),
+        (
+            2,
+            {"target": "side_fade", "speed": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "0d 0000 01 09 0032 02 010101 020202",
+        ),
+        (
+            1,
+            {"target": "top_jump", "speed": 40, "flow_rate": 50, "palette": [[255, 0, 0]]},
+            "0d 0c 08 0028 01 ff0000 01 32 0000",
+        ),
+        (
+            2,
+            {
+                "target": "top_breathe",
+                "speed": 40,
+                "flow_rate": 10,
+                "direction": "turn_back",
+                "palette": [[255, 0, 0]],
+                "side": {"target": "side_gleam", "speed": 9, "background": [1, 2, 3], "palette": [[4, 5, 6]]},
+            },
+            "0d 02 08 0028 01 ff0000 03 0a 08 0a 0009 01 010203 01 040506",
         ),
         (3, {"target": "gleam", "speed": 50, "palette": [[4, 5, 6]]}, "1100 03 320100 0a 0932 01010100 01 040506 0101"),
         (

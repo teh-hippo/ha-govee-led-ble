@@ -28,31 +28,28 @@ _BASIC = {
     "cover": 9,
     "colourful": 10,
 }
-_SINGLE_COLOUR = frozenset({"graffiti", "gleam", "diffuse", "top_jump"})
 _RANGES = {"breathe": (0, 100), "twinkle": (15, 100)}
 _SETTINGS = {"flow": 1, "cover": 1, "diffuse": 3, "meteor": 0}
 _DIRECTIONS = {"clockwise": 1, "anticlockwise": 2}
 _TOP_DIRECTIONS = {**_DIRECTIONS, "turn_back": 3}
 _TOP = ("top_fade", "top_breathe", "top_rainbow", "top_twinkle", "top_jump")
+_ADVANCED_TOP = _WIRE.AdvancedTop
 
 
-def _palette(parent: Any, speed: int, colours: tuple[Rgb, ...]) -> Any:
-    palette = child(_WIRE.Palette, parent)
-    palette.speed, palette.num_colours = speed, len(colours)
-    palette.colours = [rgb_node(palette, colour) for colour in colours]
-    return palette
+def _fill_basic(basic: Any, part: _Part, layout: int) -> int:
+    colours = part.colours
+    basic.direction = part.direction if layout == _BASIC["cover"] else 0
+    basic.speed, basic.num_colours = part.speed, len(colours)
+    if layout == _BASIC["gleam"]:
+        basic.num_background, basic.background = b"\x01", rgb_node(basic, part.background)
+    basic.colours = [rgb_node(basic, colour) for colour in colours]
+    return 3 + 3 * len(colours) + (4 if layout == _BASIC["gleam"] else 0)
 
 
 def _basic(root: Any, part: _Part) -> int:
-    effect, colours = part.target, part.colours
-    root.layout = _BASIC[effect]
-    basic = root.body = child(_WIRE.Basic, root)
-    basic.direction = part.direction if effect == "cover" else 0
-    basic.speed, basic.num_colours = part.speed, len(colours)
-    if effect == "gleam":
-        basic.num_background, basic.background = b"\x01", rgb_node(basic, part.background)
-    basic.colours = [rgb_node(basic, colour) for colour in colours]
-    return 4 + 3 * len(colours) + (4 if effect == "gleam" else 0)
+    root.layout = _BASIC[part.target]
+    root.body = child(_WIRE.Basic, root, root.layout)
+    return 1 + _fill_basic(root.body, part, root.layout)
 
 
 @dataclass(frozen=True)
@@ -119,14 +116,23 @@ def _sections(root: Any, top: _Part | None, side: _Part | None) -> int:
     return layout + 2
 
 
-def _whole(root: Any, part: _Part) -> int:
+def _advanced(root: Any, top: _Part | None, side: _Part | None) -> int:
     root.layout = 13
     body = root.body = child(_WIRE.Advanced, root)
-    size = 3 + 3 * len(part.colours)
-    body.len_side = size
-    whole = body.side = child(_WIRE.Whole, body)
-    whole.fade = _palette(whole, part.speed, part.colours)
-    return 5 + size
+    body.top_family = _ADVANCED_TOP[top.target.removeprefix("top_")] if top else _ADVANCED_TOP.none
+    body.side_family = _BASIC[side.target.removeprefix("side_")] if side else 0
+    body.len_top = body.len_side = 0
+    if top is not None:
+        effect = body.top = child(_WIRE.AdvancedTopEffect, body, body.top_family)
+        effect.speed, effect.num_colours = top.speed, len(top.colours)
+        effect.colours = [rgb_node(effect, colour) for colour in top.colours]
+        effect.direction, effect.flow_speed = top.direction, top.flow
+        body.len_top = 5 + 3 * len(top.colours)
+    if side is not None:
+        body.side = child(_WIRE.Basic, body, body.side_family)
+        body.len_side = _fill_basic(body.side, side, body.side_family)
+    size: int = 5 + body.len_top + body.len_side
+    return size
 
 
 def _body(fill: Callable[[Any], int]) -> bytes:
@@ -177,12 +183,28 @@ def _encode_ripple(content: Mapping[str, Any]) -> bytes:
     return _ripple(scene.param, scene.speed_pages, speed)
 
 
-def _part(content: Mapping[str, Any], targets: Mapping[str, str], *, colourful: bool = False) -> _Part:
+@dataclass(frozen=True)
+class _Kind:
+    name: str
+    targets: Mapping[str, str]
+    companions: Mapping[str, str]
+    single: frozenset[str]
+    combined: Mapping[str, str]
+
+    def least(self, target: str) -> int:
+        return 1 if target in self.single else 2
+
+
+def _base(target: str) -> str:
+    return target.removeprefix("side_")
+
+
+def _part(content: Mapping[str, Any], kind: _Kind, targets: Mapping[str, str], *, colourful: bool = False) -> _Part:
     target = content.get("target")
     if not isinstance(target, str) or target not in targets:
         raise EffectError("unsupported source fade target")
     palette = content.get("palette")
-    least = _least(target)
+    least = kind.least(target)
     if not isinstance(palette, list) or not least <= len(palette) <= _MAX_COLOURS:
         raise EffectError(f"{targets[target]} needs {least} to {_MAX_COLOURS} colours")
     directions = _TOP_DIRECTIONS if target in _TOP else _DIRECTIONS
@@ -203,32 +225,36 @@ def _part(content: Mapping[str, Any], targets: Mapping[str, str], *, colourful: 
     )
 
 
-def _encode_fade(content: Mapping[str, Any], targets: Mapping[str, str]) -> bytes:
-    part = _part(content, targets)
-    if part.target == "side":
-        return _body(partial(_whole, part=part))
-    return _body(partial(_basic, part=part))
-
-
-def _encode_section(content: Mapping[str, Any], targets: Mapping[str, str]) -> bytes:
-    main = _part(content, targets)
+def _companion(content: Mapping[str, Any], kind: _Kind, main: _Part) -> _Part | None:
     if "side" not in content:
-        top = main if main.target in _TOP else None
-        return _body(partial(_sections, top=top, side=None if top else main))
+        return None
     if main.target not in _TOP or not isinstance(content["side"], Mapping):
         raise EffectError("only a top effect can carry a side effect")
-    side = _part(content["side"], _SIDE_TARGETS, colourful=True)
-    return _body(partial(_sections, top=main, side=side))
+    return _part(content["side"], kind, kind.companions, colourful=kind is _SECTION)
 
 
-def _least(target: str) -> int:
-    return 1 if target in _SINGLE_COLOUR else 2
+def _encode_fade(content: Mapping[str, Any]) -> bytes:
+    main = _part(content, _SOURCE, _SOURCE.targets)
+    side = _companion(content, _SOURCE, main)
+    if main.target in _BASIC:
+        return _body(partial(_basic, part=main))
+    if main.target in _TOP:
+        return _body(partial(_advanced, top=main, side=side))
+    return _body(partial(_advanced, top=None, side=main))
+
+
+def _encode_section(content: Mapping[str, Any]) -> bytes:
+    main = _part(content, _SECTION, _SECTION.targets)
+    side = _companion(content, _SECTION, main)
+    if main.target in _TOP:
+        return _body(partial(_sections, top=main, side=side))
+    return _body(partial(_sections, top=None, side=main))
 
 
 def _directions(target: str) -> tuple[str, ...]:
     if target in _TOP:
         return tuple(_TOP_DIRECTIONS)
-    return tuple(_DIRECTIONS) if target == "cover" else ()
+    return tuple(_DIRECTIONS) if _base(target) == "cover" else ()
 
 
 def _template(kind: str, target: str) -> dict[str, Any]:
@@ -237,46 +263,44 @@ def _template(kind: str, target: str) -> dict[str, Any]:
         template["direction"] = "clockwise"
     if target in _TOP:
         template["flow_rate"] = 50
-    if target == "gleam":
+    if _base(target) == "gleam":
         template["background"] = [1, 1, 1]
     return template
 
 
-def _combined(target: str) -> dict[str, Any]:
-    side = _template("section_fade", "fade")
+def _combined(kind: _Kind, target: str) -> dict[str, Any]:
+    side = _template(kind.name, next(iter(kind.companions)))
     del side["kind"]
-    return {**_template("section_fade", target), "side": side}
+    return {**_template(kind.name, target), "side": side}
 
 
-def _item(template: str, label: str, target: str) -> dict[str, Any]:
-    item: dict[str, Any] = {"id": template, "label": label, "target": target, "palette_min": _least(target)}
+def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]:
+    item: dict[str, Any] = {"id": template, "label": label, "target": target, "palette_min": kind.least(target)}
     if _directions(target):
         item["directions"] = list(_directions(target))
-    if target == "gleam":
+    if _base(target) == "gleam":
         item["background"] = [1, 1, 1]
-    if target == "meteor":
+    if kind is _SECTION and target == "meteor":
         item["colourful"] = True
     if target in _TOP:
-        item["companions"] = list(_SIDE_TARGETS)
+        item["companions"] = list(kind.companions)
     return item
 
 
-def _fades(
-    kind: str, targets: Mapping[str, str], encode: Callable[..., bytes], combined: Mapping[str, str] | None = None
-) -> Editor:
-    ids = {target: f"template:h60b0:{kind}:{target}" for target in targets}
-    pairs = {target: f"template:h60b0:{kind}:{target}_with_side" for target in combined or {}}
+def _fades(kind: _Kind, encode: Callable[[Mapping[str, Any]], bytes]) -> Editor:
+    ids = {target: f"template:h60b0:{kind.name}:{target}" for target in kind.targets}
+    pairs = {target: f"template:h60b0:{kind.name}:{target}_with_side" for target in kind.combined}
     return Editor(
         lambda: {
             "fades": [
-                *(_item(ids[target], label, target) for target, label in targets.items()),
-                *(_item(pairs[target], label, target) for target, label in (combined or {}).items()),
+                *(_item(kind, ids[target], label, target) for target, label in kind.targets.items()),
+                *(_item(kind, pairs[target], label, target) for target, label in kind.combined.items()),
             ]
         },
-        partial(encode, targets=targets),
+        encode,
         templates={
-            **{ids[target]: _template(kind, target) for target in targets},
-            **{pairs[target]: _combined(target) for target in pairs},
+            **{ids[target]: _template(kind.name, target) for target in kind.targets},
+            **{pairs[target]: _combined(kind, target) for target in pairs},
         },
     )
 
@@ -296,14 +320,25 @@ _NAMES = {
     "meteor": "Meteor",
 }
 _SIDE_TARGETS = {key: f"Side {_NAMES[key].lower()}" for key in (*_BASIC, "diffuse", "meteor")}
+_ADVANCED_SIDE = {f"side_{key}": f"Side {_NAMES[key].lower()}" for key in _BASIC}
 _TOP_TARGETS = {key: f"Top {key.removeprefix('top_')}" for key in _TOP}
-SOURCE_FADES = _fades("source_fade", {**{key: _NAMES[key] for key in _BASIC}, "side": "Side fade"}, _encode_fade)
-SECTION_FADES = _fades(
+_PAIRS = {key: f"{label} and side" for key, label in _TOP_TARGETS.items()}
+_SOURCE = _Kind(
+    "source_fade",
+    {**{key: _NAMES[key] for key in _BASIC}, **_ADVANCED_SIDE, **_TOP_TARGETS},
+    _ADVANCED_SIDE,
+    frozenset({"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}),
+    _PAIRS,
+)
+_SECTION = _Kind(
     "section_fade",
     {**_SIDE_TARGETS, **_TOP_TARGETS},
-    _encode_section,
-    {key: f"{label} and side" for key, label in _TOP_TARGETS.items()},
+    _SIDE_TARGETS,
+    frozenset({"graffiti", "gleam", "diffuse", "top_jump"}),
+    _PAIRS,
 )
+SOURCE_FADES = _fades(_SOURCE, _encode_fade)
+SECTION_FADES = _fades(_SECTION, _encode_section)
 RIPPLE = Editor(
     dict,
     _encode_ripple,
