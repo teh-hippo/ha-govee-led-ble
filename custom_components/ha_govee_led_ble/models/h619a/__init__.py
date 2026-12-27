@@ -4,18 +4,20 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     colour_from_section_pages_not_mode_0b,
-    rgbic_layers_with_variants,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
 from .music import music
+from .templates import templates
 
 identity = product_identity(protocols=("2/1",))
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(byte_index_upload_interval=0.3)
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -37,9 +39,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes,
         via.layered_scenes(any_scene_format=unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.02")),
     )
-    yield spec.music(music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.layers(rgbic_layers_with_variants), via.workshop_then_start)
+    reports_listed_protocol = unit.listed
+    if reports_listed_protocol:
+        yield spec.music(music, via.music, sensitivity=(0, 99), before_write_interval=0.3 if unit.hardware_1x else 0.0)
+        yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))
+        layers = via.workshop_then_start.with_packet_gap(0.1).with_authored_brightness_algorithm(1)
+        yield spec.design(unit.menu.layers(templates), layers)
 
     yield spec.reports(read.mode, read.sections(3, colour=read.sections_show_white_rgb))

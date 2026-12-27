@@ -292,10 +292,12 @@ On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uplo
 
 H6053 bars advertising without a protocol ID now offer all eight music modes even below firmware 1.08.00.
 
-H617A offers music, palettes, Paint and layer templates only when it reports protocol 10/1.
-It now waits 300 ms after each scene and palette upload packet, 100 ms after each Paint and layer upload packet,
+H612A, H617A, H617C, H617E, H617F, H618A and H619A offer music, palettes, Paint and layer templates only when they
+report a protocol ID.
+They now wait 300 ms after each byte-index scene and palette upload packet, 100 ms after each Paint and layer upload packet,
 and 300 ms before each music write on hardware 1.x.
-Its 13 layer templates now appear under **Effects** with the lamp's own names and send the settings the lamp expects.
+Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
+lamp expects.  Authored layered effects are sent with brightness algorithm 1.
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
@@ -335,11 +337,12 @@ Paint sends direction codes rather than the catalogue IDs 57–62 used by `maste
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
-For H6102, H6117, H6125, H6127 (protocol 1/1 from firmware 1.04.00), H612A, H617A, H617C, H617E, H617F, H61E5 and H61F5, select an editor template by ID 20–32
+For H6102, H6117, H6125, H6127 (protocol 1/1 from firmware 1.04.00), H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5, select an editor template by ID 20–32
 where offered, not the historical generic template IDs 501–507.
 The latter are scene selectors for saved effects.  Variants in the same family share their selector,
 so readback confirms the family but cannot distinguish its variants.
-On H617A, saved designs that still refer to the old template IDs may need to be recreated.
+On H612A, H617A, H617C, H617E, H617F, H618A and H619A, saved designs that still refer to the old template IDs may need
+to be recreated.
 
 Before the first stable 10.x release, verify the upgrade paths below and independently assess every model
 against the relevant [regression cases](regression-cases.md).  For routine changes, review affected paths only.

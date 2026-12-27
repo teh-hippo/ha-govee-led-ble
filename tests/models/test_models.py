@@ -68,7 +68,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoSetting,
     part_mask_bits,
     rgbic_layers,
-    rgbic_layers_with_variants,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -930,7 +929,7 @@ def test_h6127_protocol_10_3_blends_on_the_modern_register() -> None:
 @pytest.mark.parametrize(
     "model",
     [
-        registry.MODELS["H619A"].resolve(protocol="1/1"),
+        registry.MODELS["H619A"].resolve(protocol="2/1"),
         registry.MODELS["H617A"].resolve(protocol="10/1", firmware="3.02.24", hardware="3.01.01"),
         registry.MODELS["H6199"].resolve(protocol="2/1", firmware="1.10.04", hardware="3.02.01"),
         registry.MODELS["H6072"].resolve(protocol="2/1", firmware="1.06.10", hardware="1.00.05"),
@@ -1234,7 +1233,7 @@ def test_model_is_consistent(model: Product) -> None:
         for p in MODELS
         for m in p.variants
         if p.sku != "H6127"  # its light count has no recorded upload
-        and any(design.editor.choices in (rgbic_layers, rgbic_layers_with_variants) for design in m.designs)
+        and any(design.editor.choices is rgbic_layers for design in m.designs)
     ],
     ids=lambda m: m.sku,
 )
@@ -1269,27 +1268,18 @@ def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(curre
     )
 
 
-@pytest.mark.parametrize("sku", ["H617C", "H617E", "H617F", "H619A"])
-def test_advanced_variants_keep_distinct_uploads_and_shared_selectors(sku: str) -> None:
-    model = registry.MODELS[sku].resolve(protocol="2/1" if sku == "H619A" else "10/1")
-    uploads = set()
-    selectors = []
-    for preset in model.layered_presets:
-        content = layered_template(model, preset.preset_id)
-        draft = frames(model, compile_content(model, content, draft=True).intent)
-        assert draft == frames(model, compile_content(model, content).intent)
-        selectors.append(int.from_bytes(draft[-1][3:5], "little"))
-        uploads.add(b"".join(draft[:-1]))
-    assert selectors == [501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507]
-    assert len(uploads) == len(selectors)
-    reverse = layered_template(model, model.layered_presets[4].preset_id)["layers"][0]
-    assert reverse["area"] == {"start_tenths": 9, "width_tenths": 2}
-    assert reverse["overall_movement"]["direction"] == 2
-    assert reverse["brightness_patterns"][0]["order"] == 0
+LAYER_TEMPLATES_20_TO_32 = [
+    *(("H612A", protocol) for protocol in ("1/1", "1/2", "2/1")),
+    *((sku, "10/1") for sku in ("H617A", "H617C", "H617E", "H617F")),
+    *(("H618A", protocol) for protocol in ("2/1", "3/1")),
+    ("H619A", "2/1"),
+]
 
 
-def test_h617a_templates_start_their_scene_and_another_while_edited() -> None:
-    model = registry.MODELS["H617A"].resolve(protocol="10/1")
+@pytest.mark.parametrize(("sku", "protocol"), LAYER_TEMPLATES_20_TO_32)
+def test_layer_templates_start_their_scene_and_another_while_edited(sku: str, protocol: str) -> None:
+    model = registry.MODELS[sku].resolve(protocol=protocol)
+    assert [preset.preset_id for preset in model.layered_presets] == list(range(20, 33))
     uploads, applied, editing = set(), set(), set()
     for preset in model.layered_presets:
         content = layered_template(model, preset.preset_id)
@@ -1303,8 +1293,9 @@ def test_h617a_templates_start_their_scene_and_another_while_edited() -> None:
     assert len(uploads) == len(model.layered_presets)
 
 
-def test_h617a_authored_layers_travel_with_brightness_algorithm_1_and_templates_keep_theirs() -> None:
-    model = registry.MODELS["H617A"].resolve(protocol="10/1")
+@pytest.mark.parametrize(("sku", "protocol"), LAYER_TEMPLATES_20_TO_32)
+def test_authored_layers_travel_with_brightness_algorithm_1_and_templates_keep_theirs(sku: str, protocol: str) -> None:
+    model = registry.MODELS[sku].resolve(protocol=protocol)
     template = layered_template(model, model.layered_presets[0].preset_id)
     layers = [{**layer, "brightness_algorithm": 3} for layer in template["layers"]]
     authored = compile_content(model, {"kind": template["kind"], "layers": layers}).intent

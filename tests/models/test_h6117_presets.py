@@ -61,17 +61,6 @@ def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: st
             assert upload[4][3:6] == bytes((2, 30, 10))  # Third layer: random selection.
 
 
-@pytest.mark.parametrize("sku", ["H617C", "H617E", "H617F"])
-def test_rgbic_templates_keep_the_scene_selector_after_saving(sku: str) -> None:
-    model = MODELS[sku].resolve(protocol="10/1", firmware="1.06.10", hardware="1.00.05")
-    for selector in range(501, 508):
-        content = layered_template(model, selector)
-        draft = compile_content(model, content, draft=True)
-        saved = compile_content(model, content)
-        assert draft.mode == saved.mode == ("scene", selector)
-        assert frames(model, draft.intent) == frames(model, saved.intent)
-
-
 @pytest.mark.parametrize(("variant", "widths"), [(28, (99, 1)), (29, (99, 1)), (30, (49, 49))])
 @pytest.mark.parametrize("draft", [False, True])
 def test_bloom_reapplies_saved_edits_at_the_current_light_count(

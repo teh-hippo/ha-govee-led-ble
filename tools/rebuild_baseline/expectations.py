@@ -1103,7 +1103,19 @@ _SECTION_WHITE_REFUSED = {
     **dict.fromkeys(("H617A", "H617C", "H617E", "H617F", "H618A", "H619A"), ("", ("",))),
 }
 KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
-    *(("H617A", "fw", prefix, "refused", LISTED_PROTOCOL_ONLY) for prefix in ("music.", "effect.music.")),
+    *(
+        (sku, label, prefix, "refused", LISTED_PROTOCOL_ONLY)
+        for sku, labels in {
+            **dict.fromkeys(("H617A", "H617C", "H617E", "H617F", "H619A"), ("fw",)),
+            "H618A": ("modern", "legacy", "fw"),
+        }.items()
+        for label in labels
+        for prefix in ("music.", "effect.music.", "effect.advanced.template:native-diy:501")
+    ),
+    *(
+        ("H618A", label, "effect.advanced.template:native-diy:501", "refused", NORMAL_TEMPLATES)
+        for label in ("pact3-hw3", "pact3.1-")
+    ),
     *(
         (sku, label, f"{prefix}segment.color_temp.", "refused", SECTION_WHITE)
         for sku, (label, prefixes) in _SECTION_WHITE_REFUSED.items()
@@ -2305,16 +2317,12 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ),
     *(
         (sku, "unidentified", f"={prefix}effect.music.template:music:energetic", "extra", UNLISTED_PROTOCOL)
-        for sku, prefixes in (
-            ("H612A", ("", "geometry.ic1.")),
-            ("H61E5", ("", "geometry.ic1.", "geometry.ic30.")),
-        )
+        for sku, prefixes in (("H61E5", ("", "geometry.ic1.", "geometry.ic30.")),)
         for prefix in prefixes
     ),
     ("H612A", "unidentified", "boolean.gradual.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "color_temp.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.color_temp.", "extra", UNLISTED_PROTOCOL),
-    ("H612A", "unidentified", "geometry.ic1.music.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.query.segments.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.rgb.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.scene.", "extra", UNLISTED_PROTOCOL),
@@ -2323,7 +2331,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H612A", "unidentified", "geometry.ic1.segment.color.first", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.segment.color.half", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "geometry.ic1.segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
-    ("H612A", "unidentified", "music.", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "power_on_behaviour.query", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "query.colour_mode", "extra", UNLISTED_PROTOCOL),
     ("H612A", "unidentified", "query.segments.", "extra", UNLISTED_PROTOCOL),
@@ -2403,7 +2410,6 @@ KNOWN_FAILURES: tuple[tuple[str, str, str, str, str], ...] = (
     ("H61E5", "unidentified", "segment.color.half", "extra", UNLISTED_PROTOCOL),
     ("H61E5", "unidentified", "segment.color.two_groups", "extra", UNLISTED_PROTOCOL),
     ("H617A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
-    ("H617A", "fw", "effect.advanced.template:native-diy:501", "refused", LISTED_PROTOCOL_ONLY),
     ("H618A", "", "scene.mother's day", "differs", SCENE_AS_CATALOGUED),
     ("H617E", "fw1.0", "scene.dreamland-b", "differs", SCENE_AS_CATALOGUED),
     *(

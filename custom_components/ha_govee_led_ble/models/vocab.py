@@ -62,7 +62,7 @@ from .effects import (
 )
 from .geometry import Geometry, SectionLayout
 from .identity import ProtocolConflictError
-from .layer_patterns import BULB_RIBBON, bulb_spin_layers, rgbic_layers_with_variants
+from .layer_patterns import BULB_RIBBON, bulb_spin_layers
 from .layered_presets import (
     DEFAULT_BLANK_LAYER,
     LayeredAreaSpec,
@@ -552,7 +552,6 @@ __all__ = [
     "preset_layer",
     "replace",
     "rgbic_layers",
-    "rgbic_layers_with_variants",
     "scaled_day_and_night",
     "scaled_piano_keys",
     "send_section_rgb",
