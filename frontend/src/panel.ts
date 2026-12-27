@@ -20,6 +20,7 @@ import {
   advancedEditorContent,
   effectOriginDescription,
   isAdvancedEditableContent,
+  paintedBackgroundBrightness,
 } from "./effect-editor-model";
 import type { EditorActionDescriptor } from "./editor-state";
 import { renderDualSections } from "./dual-section-editor";
@@ -1766,8 +1767,7 @@ export class GoveeLedEffectStudio extends LitElement {
               "brightness",
               content.brightness,
             )}
-            ${content.background_brightness === undefined ? nothing
-              : this.sliderField("Background brightness", "background_brightness", content.background_brightness)}
+            ${this.renderPaintedBackgroundBrightness(content)}
             ` : nothing}
           </div>
         </section>` : nothing}
@@ -2172,6 +2172,11 @@ export class GoveeLedEffectStudio extends LitElement {
         variation.value = this.content.effect;
       }
     }
+  }
+
+  private renderPaintedBackgroundBrightness(content: PaintedContent) {
+    const level = paintedBackgroundBrightness(content, this.model.editorCatalogue);
+    return level === undefined ? nothing : this.sliderField("Background brightness", "background_brightness", level);
   }
 
   private sliderField(

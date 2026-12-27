@@ -67,6 +67,12 @@ export function blankPainted(segmentCount = PAINTED_SEGMENT_COUNT): PaintedConte
   };
 }
 
+export function paintedBackgroundBrightness(content: PaintedContent, catalogue: DeviceCatalogue | undefined): number | undefined {
+  const painted = catalogue?.painted;
+  if (painted?.background_brightness_min === undefined) return undefined;
+  return content.background_brightness ?? painted.defaults.background_brightness;
+}
+
 export function blankPaintedSegments(segmentCount = PAINTED_SEGMENT_COUNT): PaintedSegmentDraft[] {
   return Array.from({ length: segmentCount }, () => null);
 }

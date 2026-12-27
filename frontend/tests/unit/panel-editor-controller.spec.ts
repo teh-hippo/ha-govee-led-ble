@@ -6,7 +6,9 @@ import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
-import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paletteBounds } from "../../src/effect-editor-model";
+import {
+  blankCustomEffect, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paintedBackgroundBrightness, paletteBounds,
+} from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
 import type { EffectContent, LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
@@ -958,4 +960,15 @@ test("music profile defaults come from the device catalogue", () => {
     kind: "music",
     sensitivity: 87,
   });
+});
+
+test("paint offers background brightness from the lamp's catalogue, even for designs saved without it", () => {
+  const catalogue = testCatalogue();
+  const saved = { ...painted() };
+  delete saved.background_brightness;
+  expect(paintedBackgroundBrightness(saved, catalogue)).toBeUndefined();
+  Object.assign(catalogue.painted!, { background_brightness_min: 1, background_brightness_max: 100 });
+  catalogue.painted!.defaults.background_brightness = 100;
+  expect(paintedBackgroundBrightness(saved, catalogue)).toBe(100);
+  expect(paintedBackgroundBrightness({ ...saved, background_brightness: 40 }, catalogue)).toBe(40);
 });
