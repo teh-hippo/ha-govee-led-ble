@@ -19,7 +19,9 @@ protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 # Its mode reply carries the zone levels too, so an earlier separate reading must not stand in for them.
-connection = Connection(fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS})
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
