@@ -20,6 +20,6 @@ _REST = (
 )
 
 PALETTE = PaletteSpec(
-    families=(_FADE, _BREATHE, _JUMPING, *_REST),
-    combined_speed_min=1,
+    families=(_FADE, _JUMPING, _BREATHE, *_REST),
+    basic_speed_min=0,
 )
