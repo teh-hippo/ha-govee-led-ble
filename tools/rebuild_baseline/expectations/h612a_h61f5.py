@@ -120,6 +120,16 @@ FAILURES: tuple[Failure, ...] = (
     ),
     *(
         (
+            "H61E5",
+            "pact",
+            f"={prefix}scene.sports",
+            "differs",
+            "The reference applies Sports' default catalogue speed, 255, on every send; master sent the embedded 252.",
+        )
+        for prefix in ("", "geometry.ic30.")
+    ),
+    *(
+        (
             "H6199",
             label,
             "music.rhythm",
