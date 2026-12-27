@@ -62,7 +62,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
     )
     if split:
-        yield spec.reports(read.sections(4, replay_levels_through=100))
+        yield spec.reports(read.sections(4))
 
 
 def identify(evidence: Advertised) -> Decision:

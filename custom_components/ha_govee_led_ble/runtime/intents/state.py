@@ -188,9 +188,6 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         elif isinstance(key, tuple) and (
             key[0] == "level" or (key[0] == "colour" and ("gradient", key[1]) not in baseline)
         ):
-            limit = m.status.replay_levels_through
-            if key[0] == "level" and limit is not None and not (isinstance(value, int) and 0 <= value <= limit):
-                continue
             (colours if key[0] == "colour" else levels)[value].append(key[1])
     out: list[Intent] = [
         SegmentColourTemp(tuple(colours.pop(colour)), colour.kelvin, colour.companion)

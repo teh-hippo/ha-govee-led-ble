@@ -187,7 +187,6 @@ class StandardStatus:
     brightness_reply: Callable[[int], int] = brightness_percent
     segment_group_size: int | None = None  # None: the lamp has no segment pages
     minimum_page_lights: int | None = None
-    replay_levels_through: int | None = None
     # Initial state after identity has been resolved.
     connect: tuple[ConnectRead, ...] = STANDARD_READS
     requires_blending: bool = True  # setup waits for the blending setting, where the lamp has one

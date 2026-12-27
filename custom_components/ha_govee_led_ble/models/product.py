@@ -394,7 +394,6 @@ class SectionReport(Observation):
     colour_only: bool = False
     combined: bool = False
     colour: SectionColour | None = None
-    replay_levels_through: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -438,7 +437,6 @@ class Reports:
         colour_only: bool = False,
         combined: bool = False,
         colour: SectionColour | None = None,
-        replay_levels_through: int | None = None,
     ) -> SectionReport:
         return SectionReport(
             size=size,
@@ -446,7 +444,6 @@ class Reports:
             colour_only=colour_only,
             combined=combined,
             colour=colour,
-            replay_levels_through=replay_levels_through,
         )
 
     static_mode = Observation("static_mode")

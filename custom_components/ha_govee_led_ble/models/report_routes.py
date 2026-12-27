@@ -105,7 +105,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
         brightness_reply=light.brightness.decode if light.brightness else brightness_percent,
         segment_group_size=pages.size if pages else None,
         minimum_page_lights=pages.minimum_lights if pages else None,
-        replay_levels_through=pages.replay_levels_through if pages else None,
         connect=reads,
         requires_blending=Read.GRADUAL not in connection.optional_reads,
         polled=polled,
