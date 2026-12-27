@@ -962,7 +962,7 @@ def test_rgb_palette_controller_and_saved_slot(sku, protocol, transport) -> None
         ("H6117", "1.06.00", "1.00.02"),
     ],
 )
-def test_name_chosen_controller_keeps_the_older_diy_list(sku: str, firmware: str, hardware: str) -> None:
+def test_name_chosen_controller_keeps_the_device_page_palettes(sku: str, firmware: str, hardware: str) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=None, firmware=firmware, hardware=hardware)
     assert not model.music
     for combined in (False, True):
@@ -1472,7 +1472,7 @@ def test_strip_catalogue_on_board_two(sku: str) -> None:
     ],
 )
 @pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
-def test_missing_protocol_on_goods_types_17_and_18_is_not_early(
+def test_missing_protocol_on_goods_types_17_and_18_skips_gradual_recovery(
     sku: str, protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int
 ) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)

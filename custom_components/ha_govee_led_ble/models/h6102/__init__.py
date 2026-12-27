@@ -56,7 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     standard = ten and segmented
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     levels = standard or extended
-    # From 1.03.01 music and custom effects follow the protocol ID; without one only the older DIY list remains.
+    # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
     white = via.kelvin(2000, 9000)
     colour = (
@@ -101,7 +101,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if own_editors:
         yield from _own_editors(unit, spec, via)
     elif unit.name_chosen:
-        yield _older_diy(unit, spec, via)
+        yield _palettes_without_protocol(unit, spec, via)
     else:
         yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
     if segmented:
@@ -125,8 +125,8 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations) -> Iterator[D
     yield spec.design(palettes, via.early_upload_then_start(numbered=True).with_before_write_interval(0.3))
 
 
-def _older_diy(unit: Unit, spec: Specification, via: Operations) -> Declaration:
-    """The device page's older DIY list, uploaded over A1 as on protocol 1/x."""
+def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations) -> Declaration:
+    """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     return spec.design(
         unit.menu.palettes(combined=True), via.early_upload_then_start.with_before_write_interval(upload_wait)
