@@ -55,7 +55,5 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             panel_effect("splash"),
             panel_effect("orbit"),
             panel_effect("ripple"),
-            panel_effect("spring"),
-            panel_effect("meteor"),
         ),
     )
