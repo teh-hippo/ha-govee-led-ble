@@ -116,6 +116,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         reported_kelvin=model.kelvin,
         unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
         section_colour=pages.colour if pages else None,
+        sections_shown=pages.shown if pages else None,
         part_status=parts,
         part_mask_reply="switch_mask" in reports,
         queries=_queries(model, colour_only=bool(pages and pages.colour_only)),

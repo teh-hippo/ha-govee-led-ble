@@ -63,7 +63,7 @@ from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
-from .section_colour import SectionColour
+from .section_colour import SectionColour, SectionsShown
 from .static_colour import StaticColour
 from .status import (
     IDENTITY_READS,
@@ -394,6 +394,7 @@ class SectionReport(Observation):
     colour_only: bool = False
     combined: bool = False
     colour: SectionColour | None = None
+    shown: SectionsShown | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -437,6 +438,7 @@ class Reports:
         colour_only: bool = False,
         combined: bool = False,
         colour: SectionColour | None = None,
+        shown: SectionsShown | None = None,
     ) -> SectionReport:
         return SectionReport(
             size=size,
@@ -444,6 +446,7 @@ class Reports:
             colour_only=colour_only,
             combined=combined,
             colour=colour,
+            shown=shown,
         )
 
     static_mode = Observation("static_mode")

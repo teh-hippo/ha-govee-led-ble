@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from ..protocol.converters import temperature_tint
 
 type SectionField = tuple[str, int]
+# What sections show other than their own reported colour, given every section's latest report.
+type SectionsShown = Callable[[Mapping[SectionField, object]], Mapping[SectionField, object]]
 
 
 @dataclass(frozen=True, slots=True)

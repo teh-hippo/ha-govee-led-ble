@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.frame import schema_root
 from ..protocol.writers import standard_queries
-from .section_colour import SectionColour
+from .section_colour import SectionColour, SectionsShown
 
 if TYPE_CHECKING:
     from .music_replies import MusicReading
@@ -202,6 +202,7 @@ class StandardStatus:
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
     section_colour: SectionColour | None = None  # None: the section pages are always right
+    sections_shown: SectionsShown | None = None  # None: each section shows the colour it last reported
     part_status: PartStatus = PartStatus()
     part_mask_reply: bool = False
     queries: Queries = Queries()

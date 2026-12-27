@@ -320,6 +320,24 @@ class DeviceState:
         )
         return dict(policy.show(white))
 
+    def _sections_shown(self, evidence: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
+        """What every section shows once this reply joins the latest reports of the others."""
+        shown_by = self._model().status.sections_shown
+        reported = {key for key in evidence if isinstance(key, tuple) and key[0] == "colour"}
+        if shown_by is None or not reported:
+            return {}
+        others = {
+            key: item
+            for key, item in self.fields.items()
+            if isinstance(key, tuple) and key[0] == "colour" and key not in reported
+        }
+        latest = {**{key: item.observed for key, item in others.items()}, **{key: evidence[key] for key in reported}}
+        shown: dict[FieldKey, object] = {key: value for key, value in shown_by(latest).items() if key in latest}
+        for key, item in others.items():
+            if key not in shown and item.rendered is not _USE_OBSERVED:
+                shown[key] = item.observed
+        return shown
+
     def observe(
         self,
         values: Mapping[FieldKey, object],
@@ -332,7 +350,7 @@ class DeviceState:
             return set()
         evidence = values
         model = self._model()
-        if rendered := self._display_overrides(evidence, source):
+        if rendered := {**self._display_overrides(evidence, source), **self._sections_shown(evidence)}:
             values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
         if (

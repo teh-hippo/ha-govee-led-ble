@@ -4,12 +4,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.converters import PERCENT_MAX, KelvinRange, Rgb, segment_mask_lsb, temperature_tint
+from ...protocol.converters import PERCENT_MAX, KelvinRange, Rgb, segment_mask_lsb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
 from ..part_status import packed_switches
-from ..static_colour import rgb, white_or_its_reported_rgb
 from ..status import PartStatus, Read
 
 if TYPE_CHECKING:
@@ -20,6 +19,8 @@ Light = _WIRE.Light
 Setting = _WIRE.SourceSetting
 _TOP, _BOTTOM = 1, 3
 _TINTS = KelvinRange(1000, 10000)
+_SIDE_SECTIONS = tuple(("colour", n) for n in range(1, 9))
+_TOP_SECTION = 9
 
 
 def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask: int = 0) -> bytes:
@@ -100,21 +101,19 @@ def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
     }
 
 
-def _section_whites(m: Resolved, data: Any) -> Mapping[Any, object]:
-    """A section showing a colour temperature reports that temperature's tint."""
-    sections = enumerate(data.segments, (data.group - 1) * m.status.page_size + 1)
-    return {
-        ("colour", n): kelvin
-        for n, record in sections
-        if n <= m.segments and (kelvin := _TINTS.kelvin_of(rgb(record.colour))) is not None
-    }
+def shown_sections(latest: Mapping[Any, object]) -> Mapping[Any, object]:
+    """The top shows a reported temperature tint as that temperature, and the side does when all its sections agree."""
+    shown: dict[Any, object] = {}
+    if (kelvin := _tint_kelvin(latest.get(("colour", _TOP_SECTION)))) is not None:
+        shown["colour", _TOP_SECTION] = kelvin
+    side = {latest.get(key) for key in _SIDE_SECTIONS}
+    if len(side) == 1 and (kelvin := _tint_kelvin(side.pop())) is not None:
+        shown.update(dict.fromkeys(_SIDE_SECTIONS, kelvin))
+    return shown
 
 
-def tint_or_white(requested: object, observed: object, table: KelvinRange) -> bool:
-    """A colour picked as RGB can be the tint a section reports as its temperature."""
-    if isinstance(requested, tuple) and isinstance(observed, int):
-        return temperature_tint(observed) == requested
-    return white_or_its_reported_rgb(requested, observed, table)
+def _tint_kelvin(colour: object) -> int | None:
+    return _TINTS.kelvin_of(colour) if isinstance(colour, tuple) else None
 
 
 def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
@@ -144,7 +143,6 @@ OWN_PROTOCOL = OwnProtocol(
     replies={
         "source_parts": lambda m, reply: _appearance(m, reply.appearance),
         "colour_mode": _mode_appearance,
-        Read.SEGMENTS: _section_whites,
     },
 )
 
