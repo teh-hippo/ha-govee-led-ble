@@ -91,7 +91,9 @@ class InlineVideo(FreshVideo):
             if len(given) < len(InlineVideoState.__dataclass_fields__) - len(("source", "zones")) or None in zones:
                 raise ValueError("inline video needs a fresh complete video reply for partial settings")
             return InlineVideoState(source=source, zones=cast(tuple[int, ...], zones), **given)
-        kept = tuple(old if new is None else new for old, new in zip(current.zones, zones, strict=True))
+        kept = tuple(
+            stored if requested is None else requested for stored, requested in zip(current.zones, zones, strict=True)
+        )
         return replace(current, source=source, zones=kept, **given)
 
     def compose(self, source: int, settings: InlineVideoState) -> bytes:
