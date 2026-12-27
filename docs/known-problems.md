@@ -21,7 +21,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
   Segment controls may not match the strip.
 - **H6125:** Before firmware 1.03.01 or when firmware is unknown, only protocol 10/3 reads back segment colours.
   Other controllers cannot recover a palette changed outside Home Assistant.
-- **H6046 and H6053:** When bar power states are ambiguous, both bars appear off and Home Assistant cannot switch one independently.
 
 ## Effect recovery
 

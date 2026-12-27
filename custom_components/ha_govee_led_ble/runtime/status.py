@@ -50,6 +50,8 @@ SCENE_ASSIGNMENTS = "scene_assignments"
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
 # A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
+# A daylight schedule the lamp follows: named, but nothing Home Assistant can show or start.
+DAY_SYNC: tuple[str, None] = ("day_sync", None)
 COLOUR_FALLBACK = "colour_fallback"
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 
@@ -243,7 +245,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:
             return Reply((domain, data.group), _segment_fields(model, data))
         case Read.PARTS if model.status.part_mask_reply:
-            return _parts_reply(model, data.mask, display_only=data.mask != data.wire_mask)
+            return _parts_reply(model, data.mask)
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(data.group_size, data.group))
             return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
@@ -294,7 +296,7 @@ def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:
     return fields
 
 
-def _parts_reply(model: Resolved, mask: int, *, display_only: bool) -> Reply:
+def _parts_reply(model: Resolved, mask: int) -> Reply:
     try:
         allowed = part_mask_bits(model.parts)
     except ValueError:
@@ -302,8 +304,6 @@ def _parts_reply(model: Resolved, mask: int, *, display_only: bool) -> Reply:
     fields: dict[FieldKey, object] = (
         {("part", part.enable): bool(mask & (1 << part.enable)) for part in model.parts} if not mask & ~allowed else {}
     )
-    if display_only:
-        return Reply(("parts", 0), display_only=fields)
     return Reply(("parts", 0), fields)
 
 
@@ -383,8 +383,10 @@ _MODE_NAMES = {
 
 
 def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
+    if (name := getattr(mode, "name", None)) == DAY_SYNC[0]:
+        return DAY_SYNC
     # A number the shared list does not name, or one it names but this lamp's schema does not describe.
-    if (name := getattr(mode, "name", None)) is None or isinstance(body, bytes):
+    if name is None or isinstance(body, bytes):
         return UNKNOWN_MODE
     fields = {
         "static": "kelvin",

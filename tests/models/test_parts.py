@@ -3,8 +3,8 @@
 from dataclasses import replace
 
 import pytest
-from homeassistant.const import STATE_ON
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
@@ -75,7 +75,7 @@ async def test_waking_one_bar_preserves_the_other_bars_fresh_state(hass, setup_e
 
 
 @BAR_LAMP
-async def test_unknown_bar_bits_refuse_a_change_despite_a_cached_mask(hass, setup_entry, lamp) -> None:
+async def test_unknown_bar_bits_read_as_both_bars_off(hass, setup_entry, lamp) -> None:
     product = lamp.speaks.model.product
     lamp.power = True
     await setup_loaded(setup_entry, product)
@@ -84,7 +84,7 @@ async def test_unknown_bar_bits_refuse_a_change_despite_a_cached_mask(hass, setu
     lamp.part_mask_override = 0x91
     lamp.written.clear()
 
-    with pytest.raises(HomeAssistantError):
-        await call(hass, right, "turn_off")
+    await call(hass, right, "turn_off")
     assert frame(QUERY_PREFIX, Domain.parts) in lamp.written
-    assert not [packet for packet in lamp.written if packet[0] != QUERY_PREFIX]
+    assert [packet[:3] for packet in lamp.written if packet[0] != QUERY_PREFIX] == [b"\x33\x33\x00"]
+    assert hass.states.get(right).state == STATE_OFF

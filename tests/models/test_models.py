@@ -415,10 +415,7 @@ def test_bar_part_flags_follow_the_reference(sku: str, firmware: str) -> None:
         reply = status.decode(model, packet)
         mask = wire_mask if wire_mask in (0x00, 0x01, 0x10, 0x11) else 0
         fields = {("part", 0): bool(mask & 0x01), ("part", 4): bool(mask & 0x10)}
-        if mask == wire_mask:
-            assert reply == status.Reply(("parts", 0), fields)
-        else:
-            assert reply == status.Reply(("parts", 0), display_only=fields)
+        assert reply == status.Reply(("parts", 0), fields)
         parsed = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size)
         assert parsed.body.body.wire_mask == wire_mask
 

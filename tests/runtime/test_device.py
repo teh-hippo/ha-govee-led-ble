@@ -245,14 +245,10 @@ async def test_combined_parts_read_fresh_and_serialise_competing_writes(hass, la
 
 
 @COMBINED_LAMP
-@pytest.mark.parametrize("unknown", [None, 0x80, 0x91])
-async def test_combined_parts_refuse_unknown_or_missing_fresh_mask(hass, lamp, unknown) -> None:
+async def test_combined_parts_refuse_a_missing_fresh_mask(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
-    if unknown is None:
-        lamp.drop[Domain.parts] = 1
-    else:
-        lamp.part_mask_override = unknown
+    lamp.drop[Domain.parts] = 1
     lamp.written.clear()
 
     with pytest.raises(TimeoutError):
@@ -261,6 +257,20 @@ async def test_combined_parts_refuse_unknown_or_missing_fresh_mask(hass, lamp, u
     assert device.state.field(("part", 0)).requested is None
     with pytest.raises(ValueError, match="fresh complete mask"):
         frames(resolve_for(COMBINED_PARTS), PartPower("panel", False))
+    await device.release()
+
+
+@COMBINED_LAMP
+@pytest.mark.parametrize("unknown", [0x80, 0x91])
+async def test_combined_parts_read_an_unknown_mask_as_all_off(hass, lamp, unknown) -> None:
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
+    await device.refresh()
+    lamp.part_mask_override = unknown
+    lamp.written.clear()
+
+    assert await device.submit(PartPower("ring", False))
+    assert [packet[:3] for packet in lamp.written if packet[:2] == b"\x33\x33"] == [b"\x33\x33\x00"]
+    assert [device.state.value(("part", n)) for n in (0, 4)] == [False, False]
     await device.release()
 
 
