@@ -1,8 +1,50 @@
 """Palette and layered effects for the bulb string."""
 
-from ..vocab import BULB_RIBBON, STANDARD_PALETTE, STRIP_NON_MUSIC_FAMILIES, LayeredPreset, bulb_spin_layers, replace
+from ..vocab import (
+    BLUE,
+    BULB_RIBBON,
+    GREEN,
+    RED,
+    LayeredPreset,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+    bulb_spin_layers,
+)
 
-PALETTE = replace(STANDARD_PALETTE, families=STRIP_NON_MUSIC_FAMILIES, combined_speed_min=1)
+_WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
+_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
+_SECTIONS = (_WHOLE, PaletteSubstyle(1, "sections", "Sections"), _CYCLE)
+_DIRECTIONS = (
+    PaletteSubstyle(9, "clockwise", "Clockwise"),
+    PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+)
+_MARQUEE = (
+    PaletteSubstyle(3, "all", "Together"),
+    PaletteSubstyle(4, "gathered", "Gather"),
+    PaletteSubstyle(5, "dispersive", "Disperse"),
+)
+
+PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", _SECTIONS),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE)),
+        PaletteFamily(2, "blinking", "Blinking", _SECTIONS),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE),
+        PaletteFamily(8, "stream", "Stream", _DIRECTIONS),
+        PaletteFamily(9, "flow", "Flow", _DIRECTIONS),
+        PaletteFamily(
+            10,
+            "chase",
+            "Chase",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=3,
+            supports_multi=False,
+            colours_default=(RED, GREEN, BLUE),
+        ),
+    ),
+    combined_speed_min=1,
+)
 LAYERS = (
     LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1), brightness_order=2), scene_code=510),
     LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3), brightness_order=2), scene_code=510),
