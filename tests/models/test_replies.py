@@ -1172,7 +1172,7 @@ async def test_bar_power_recovery_reads_mode_brightness_then_both_pages(setup_en
     assert [packet[2] for packet in lamp.written[-2:]] == [1, 2]
 
 
-@pytest.mark.parametrize("sku", ["H1A43", "H1AB2"])
+@pytest.mark.parametrize("sku", ["H1A42", "H1A43", "H1AB2", "H61E5", "H61F5", "H66A0"])
 def test_each_white_report_refills_sections_until_their_page_arrives(sku: str) -> None:
     model = _current(sku)
     state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)

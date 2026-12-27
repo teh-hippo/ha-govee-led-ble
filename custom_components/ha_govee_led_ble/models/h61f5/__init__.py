@@ -44,7 +44,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers(templates), via.fixed_workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4))
+    yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
 
 
 def identify(evidence: Advertised) -> Decision:
