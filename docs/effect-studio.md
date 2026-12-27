@@ -167,8 +167,7 @@ Later protocols do not report a complete appearance.  Selecting a local sound st
 
 ### Outdoor and curtain lights: H7025, H7046, H705F and H70B1
 
-On H7025, music modes start from defaults for the configured one or two strings of 15 bulbs.
-Piano Keys and Day and Night move faster on two strings.
+On H7025, music modes start from defaults for one string of 15 bulbs.
 **Flow** offers forward or reverse movement in one to three groups, and **Day and Night** offers one to three pieces.
 
 On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.

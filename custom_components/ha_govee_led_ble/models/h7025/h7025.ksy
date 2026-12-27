@@ -13,6 +13,7 @@ meta:
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/upload
+    - ../../protocol/blocks/bulk_status
 doc: A string of colour-changing outdoor bulbs for patios and gardens.
 enums:
   mode_code:
@@ -47,13 +48,46 @@ enums:
     0x05: multi
     0x41: power_on_behaviour
 types:
+  bulk_payload:
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: records
+        type: bulk_record(segment_count, group_size)
+        repeat: eos
+  bulk_record:
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: domain
+        type: u1
+        enum: bulk_status::domain
+      - id: length
+        type: u1
+      - id: body
+        size: length
+        type:
+          switch-on: domain
+          cases:
+            'bulk_status::domain::power': bulk_status_power_reply
+            'bulk_status::domain::brightness': bulk_status_brightness_reply
+            'bulk_status::domain::colour_mode': colour_mode
+            'bulk_status::domain::device_info': device_info_reply
+            'bulk_status::domain::power_on_behaviour': power_on_reply
+            'bulk_status::domain::segments': bulk_segments_reply(segment_count, group_size)
   write:
     seq:
       - id: header
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::bulk]
       - id: body
         size: 18
         type:
@@ -62,8 +96,17 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
+            'framing::prefix::bulk': combined_query
       - id: checksum
         type: u1
+  combined_query:
+    seq:
+      - id: command
+        contents: [0x03, 0x02]
+      - id: domains
+        contents: [0x41, 0xa5]
+      - id: padding
+        type: zero_body
   notify:
     params:
       - id: segment_count
@@ -75,7 +118,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::report, framing::prefix::bulk]
       - id: body
         size: 18
         type:
@@ -84,6 +127,7 @@ types:
             'framing::prefix::query': status_reply(segment_count, segment_group_size)
             'framing::prefix::report': lamp_reports_reply
             'framing::prefix::byte_index_upload': upload_ack
+            'framing::prefix::bulk': bulk_status_frame_reply
             _: ack_reply(header.to_i)
       - id: checksum
         type: u1
@@ -151,9 +195,6 @@ types:
             - standard_queries::domain::power
             - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
-            - standard_queries::domain::firmware
-            - standard_queries::domain::hardware
-            - standard_queries::domain::configured_strings
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::segments
       - id: body
@@ -162,8 +203,7 @@ types:
           switch-on: domain
           cases:
             'standard_queries::domain::colour_mode': colour_mode_query_body
-            'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::segments': segment_query_body(8)
+            'standard_queries::domain::segments': segment_query_body(4)
             _: zero_body
   status_reply:
     params:
@@ -180,9 +220,6 @@ types:
             - standard_status::domain::power
             - standard_status::domain::brightness
             - standard_status::domain::colour_mode
-            - standard_status::domain::firmware
-            - standard_status::domain::hardware
-            - standard_status::domain::configured_strings
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::segments
       - id: body
@@ -193,9 +230,6 @@ types:
             'standard_status::domain::power': power_reply
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode
-            'standard_status::domain::firmware': version_reply
-            'standard_status::domain::hardware': hardware_version_reply
-            'standard_status::domain::configured_strings': configured_strings_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
@@ -204,7 +238,7 @@ types:
         type: u1
         enum: standard_status::colour_mode
       - id: mode_body
-        size: 16
+        size-eos: true
         type:
           switch-on: mode
           cases:
@@ -340,14 +374,6 @@ types:
         enum: standard_queries::colour_request
         valid:
           in-enum: true
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
-  hardware_query_body:
-    seq:
-      - id: selector
-        contents: [0x03]
       - id: zeros
         type: u1
         valid: 0
@@ -782,20 +808,94 @@ types:
     instances:
       code:
         value: signed_code & 0xffff
-  version_reply:
+  bulk_status_frame_reply:
     seq:
-      - id: text_bytes
-        size-eos: true
-  hardware_version_reply:
+      - id: index
+        type: u1
+      - id: body
+        size: 17
+        type:
+          switch-on: index
+          cases:
+            0: first_frame_reply
+  first_frame_reply:
     seq:
-      - id: prefix
+      - id: frame_count
+        type: u2
+      - id: final_size
+        type: u1
+      - id: command
         contents: [0x03]
-      - id: text_bytes
-        size-eos: true
-  configured_strings_reply:
+      - id: discriminator
+        contents: [0x00]
+      - id: payload
+        size: 12
+  bulk_status_power_reply:
     seq:
-      - id: count
+      - id: is_on
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  bulk_status_brightness_reply:
+    seq:
+      - id: percent
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  device_info_reply:
+    seq:
+      - id: selector
+        type: u1
+        enum: bulk_status::device_info_kind
+      - id: detail
+        size-eos: true
+        type:
+          switch-on: selector
+          cases:
+            'bulk_status::device_info_kind::ble': ble_info_reply
+            'bulk_status::device_info_kind::wifi': wifi_info_reply
+  ble_info_reply:
+    seq:
+      - id: device_id
+        size: 8
+      - id: firmware
+        type: version_triplet_reply
+      - id: hardware
+        type: version_triplet_reply
+      - id: dsp
+        type: u2
+  version_triplet_reply:
+    seq:
+      - id: major
         type: s1
+      - id: minor
+        type: s1
+      - id: patch
+        type: s1
+  wifi_info_reply:
+    seq:
+      - id: mac
+        size: 6
+      - id: firmware
+        type: version_triplet_reply
+      - id: hardware
+        type: version_triplet_reply
+  bulk_segments_reply:
+    params:
+      - id: segment_count
+        type: u1
+      - id: group_size
+        type: u1
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+          max: (segment_count + group_size - 1) / group_size
+      - id: segments
+        type: segment_record_reply
+        repeat: expr
+        repeat-expr: 'group * group_size <= segment_count ? group_size : segment_count - (group - 1) * group_size'
       - id: unknown_tail
         size-eos: true
   power_on_reply:

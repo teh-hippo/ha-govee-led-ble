@@ -4,18 +4,20 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import PALETTE
 from .music import music
 
 protocols = ("1/1",)
 name_chosen = False
-identity_reads = connect_reads(query="configured_strings", optional=("hardware",))
+identity_reads = connect_reads(versions=())
+connection = Connection(bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
-    bulbs = read.strings((1, 2), bulbs=15, nominal=15)
+    bulbs = 15
     white = via.kelvin(2700, 6500)
 
     yield spec.layout(lights=bulbs)
