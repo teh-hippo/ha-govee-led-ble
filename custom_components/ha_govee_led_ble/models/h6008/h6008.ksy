@@ -378,7 +378,7 @@ types:
             - palette_family::blinking
             - palette_family::breathe
             - palette_family::combined
-      - id: variant
+      - id: style
         contents: [0]
       - id: speed
         type: u1
@@ -404,10 +404,10 @@ types:
         valid:
           expr: _ >= 2 and _ <= 8 and _ % 2 == 0
       - id: families
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: len_families / 2
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
@@ -418,7 +418,7 @@ types:
             - palette_family::jumping
             - palette_family::blinking
             - palette_family::breathe
-      - id: variant
+      - id: style
         contents: [0]
 enums:
   palette_family:
