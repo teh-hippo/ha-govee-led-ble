@@ -68,6 +68,7 @@ Studio no longer saves edits automatically.  Use Save to keep a draft and Apply 
 Turning Live off leaves the light and draft unchanged.
 Movie and Game share current Video settings instead of loading separate defaults on a source switch.
 A partial video change while another mode runs now starts from the last shown or first-use video settings instead of being refused.
+H66A0 starts a partial video change from another mode with the last video settings it showed.
 Use a saved profile to recall specific settings.
 
 The [v7.41.0 device table](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/README.md#device-support)
