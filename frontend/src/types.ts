@@ -552,7 +552,7 @@ export interface SceneDetail {
 }
 
 export interface PaintedEffectTemplate { id: string; label: string }
-export interface DiyEffectSetting { name: string; label: string; min: number; max: number; default: number; options?: string[] }
+export interface DiyEffectSetting { name: string; label: string; min: number; max: number; default: number; options?: string[]; variants?: number[] }
 export interface DiyEffectFamily {
   settings?: DiyEffectSetting[];
   rate_default?: number;

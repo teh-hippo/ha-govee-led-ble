@@ -147,6 +147,7 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::palette_scene': palette_scene
+            'effect_bodies::upload_subtype::curtain_animation': curtain_effect
             'effect_bodies::upload_subtype::music_body': curtain
   power_cmd:
     seq:
@@ -576,7 +577,70 @@ types:
         type: u1
       - id: duration
         type: u2
+  curtain_effect:
+    doc: An effect the curtain builds from its own settings.
+    seq:
+      - id: len_effect
+        type: u2
+      - id: effect
+        type: u1
+        enum: curtain_effect_type
+      - id: settings
+        size: len_effect - 1
+        type:
+          switch-on: effect
+          cases:
+            'curtain_effect_type::smudge': smudge
+  smudge:
+    seq:
+      - id: variant
+        type: u1
+        enum: smudge_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: colourful
+        type: u1
+        if: variant == smudge_variant::cover
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: cover_direction
+        if: variant == smudge_variant::cover
+        valid:
+          in-enum: true
+      - id: palette
+        type: curtain_palette
+  curtain_palette:
+    seq:
+      - id: num_colours
+        type: u1
+        valid:
+          min: 1
+          max: 8
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
 enums:
+  curtain_effect_type:
+    1: wave
+    2: flow
+    3: random
+    4: pile_up
+    5: linear
+    6: rotate
+    7: smudge
+  smudge_variant:
+    1: graffiti
+    2: cover
+  cover_direction:
+    1: up
+    2: down
   curtain_marker:
     0x18: picture
     0x19: animation

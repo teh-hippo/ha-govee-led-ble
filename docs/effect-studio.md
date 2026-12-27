@@ -194,3 +194,4 @@ On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or fra
 Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
 within a frame, not the time before the next frame.  Choose **Still** for no movement.
 **Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
+**Smudge** plays up to eight colours as **Graffiti** or **Cover**.  **Cover** also offers **Colorful** and an up or down **Direction**.

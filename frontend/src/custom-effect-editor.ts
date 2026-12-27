@@ -234,11 +234,15 @@ export class GoveeCustomEffectEditor extends LitElement {
     </label>`;
   }
 
+  private variantSettings(content: PaletteContent, variant: number) {
+    return (this.effectFamily(content)?.settings ?? []).filter(setting => setting.variants?.includes(variant) ?? true);
+  }
+
   private renderPaletteSettings(content: PaletteContent) {
     const values = content as unknown as Record<string, unknown>;
     const update = (name: string, value: number, interaction?: LivePreviewInteraction) =>
       this.emitContent({ ...content, [name]: value } as PaletteContent, interaction);
-    return (this.effectFamily(content)?.settings ?? []).map(setting => {
+    return this.variantSettings(content, content.variant).map(setting => {
       const value = typeof values[setting.name] === "number" ? values[setting.name] as number : setting.default;
       if (!setting.options) {
         return html`<govee-slider-control .label=${setting.label} .value=${value} .minimum=${setting.min} .maximum=${setting.max}
@@ -297,9 +301,12 @@ export class GoveeCustomEffectEditor extends LitElement {
             const variant = Number(
               (event.target as HTMLSelectElement).value,
             );
-            this.emitContent(
-              { ...content, variant },
-            );
+            const next: Record<string, unknown> = { ...content, variant };
+            const kept = new Set(this.variantSettings(content, variant).map(setting => setting.name));
+            for (const setting of this.effectFamily(content)?.settings ?? []) {
+              if (!kept.has(setting.name)) delete next[setting.name];
+            }
+            this.emitContent(next as unknown as PaletteContent);
           }}
         >
           ${knownVariation
