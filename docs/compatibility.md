@@ -73,7 +73,7 @@ Halloween-A/B/C/D, Party-A/B or Meditation [Life]/[Emotion].
 Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
 the background colour explicitly.
 
-H6195 on 1/1 below firmware 1.03.00 offers only the seven built-in scenes.  On 2/1 below 1.03.00 it offers every built-in scene without uploads.
+H6195 on 1/1 below firmware 1.03.00 offers only the seven built-in scenes.  On 2/1 below 1.03.00 it offers every catalogue scene and selects each by its code, without an upload.
 Protocol 1/2 supports scene uploads regardless of firmware.
 Advertised 2/1 uses percentage brightness and offers Bloom and Shiny from firmware 2.04.00 on hardware 2.01.x
 or 3.x except 3.04.x.

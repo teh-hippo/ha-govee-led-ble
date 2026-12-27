@@ -17,6 +17,7 @@ ALL_LAYERED_OPERATIONS = FORMAT_ZERO_LAYERED_OPERATIONS | {SceneOperation.LAYERE
 class SceneRoute:
     scene_formats: frozenset[int] = frozenset({0})  # scene formats the lamp accepts for type-2 catalogue scenes
     uploads: bool = True  # it takes scene uploads, which every other scene needs
+    selects_every_scene: bool = False  # without uploads, every catalogue scene is chosen by its code alone
     operations: frozenset[SceneOperation] | None = None
     native_upload: Callable[[bytes], Upload] | None = None
     native_speeds: Callable[[bytes, Any], bytes] | None = None  # takes the catalogue's own speed option
@@ -39,7 +40,7 @@ class Scenes(SceneRoute):
         return scenes(self.catalogue)
 
     def by_selector(self, scene: Scene) -> bool:
-        return scene.scene_type is SceneType.PLAIN or scene.code in self.selector_codes
+        return self.selects_every_scene or scene.scene_type is SceneType.PLAIN or scene.code in self.selector_codes
 
     def accepts_group(self, scene: Scene) -> bool:
         return (
@@ -53,7 +54,9 @@ class Scenes(SceneRoute):
 
     def accepts(self, scene: Scene) -> bool:
         if not self.uploads:
-            return scene.code in self.selector_codes if self.selector_codes else scene.scene_type is SceneType.PLAIN
+            if self.selector_codes:
+                return scene.code in self.selector_codes
+            return self.selects_every_scene or scene.scene_type is SceneType.PLAIN
         if self.operations is not None:
             return scene.operation in self.operations
         if scene.scene_type is SceneType.PLAIN:
@@ -74,6 +77,7 @@ class SceneMenu:
 
 class SceneRoutes:
     select_scene = SceneRoute(uploads=False)
+    select_any_scene = SceneRoute(uploads=False, selects_every_scene=True)
     select_or_upload = SceneRoute(scene_formats=frozenset({0, 1}))
     select_or_upload_palette = SceneRoute(operations=RGB_SCENE_OPERATIONS)
 
@@ -88,6 +92,7 @@ def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = 
         menu.codes or frozenset(local),
         scene_formats=route.scene_formats,
         uploads=route.uploads,
+        selects_every_scene=route.selects_every_scene,
         operations=route.operations,
         native_upload=route.native_upload,
         native_speeds=route.native_speeds,
