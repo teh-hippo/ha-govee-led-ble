@@ -207,3 +207,5 @@ Bouncing Ball sets up to three balls and a **Trail Effect**.  Greedy Snake sets 
 Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 1 to 15.
 Geometry draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
 Fireworks has no speed.  Bloom and Fireworks play on a dark background.
+**Stacking** plays as **Layer**, **Fill**, **Fade** or **Release** with the Layer directions, **Color Block Length** and **Gradient Effect**.
+Fade and Release also choose whether the blocks share a **Colour**.

@@ -594,6 +594,7 @@ types:
             'curtain_effect_type::spin': spin
             'curtain_effect_type::flow': flow
             'curtain_effect_type::random': random
+            'curtain_effect_type::stacking': stacking
             'curtain_effect_type::smudge': smudge
   undulate:
     seq:
@@ -907,6 +908,54 @@ types:
         valid:
           min: 3
           max: 6
+  stacking:
+    seq:
+      - id: variant
+        type: u1
+        enum: stacking_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: layer
+        type: layer
+        if: variant == stacking_variant::layer
+      - id: fill
+        type: layer
+        if: variant == stacking_variant::fill
+      - id: fade
+        type: fade
+        if: variant == stacking_variant::fade
+      - id: release
+        type: fade
+        if: variant == stacking_variant::release
+      - id: palette
+        type: curtain_palette
+  fade:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
   smudge:
     seq:
       - id: variant
@@ -970,6 +1019,11 @@ enums:
     4: candy_crush
     5: fireworks
     6: geometry
+  stacking_variant:
+    1: layer
+    2: fill
+    3: fade
+    4: release
   rectangle_size:
     0: small
     1: medium

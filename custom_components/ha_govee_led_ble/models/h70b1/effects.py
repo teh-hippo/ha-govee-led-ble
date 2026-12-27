@@ -110,6 +110,7 @@ def _enum(enum: Callable[[int], Any], name: str) -> Callable[[int], dict[str, An
 
 _UP_DOWN = ("Up", "Down")
 _TRAIL = ("Off", "Weak", "Strong")
+_SAME_COLOUR = _Setting("Colour", 0, 0, 1, ("Different color", "Same color"))
 _FREQUENCY = _Setting("Frequency", 1, 1, 4)
 _CENTRES = ("Top left", "Top right", "Centre", "Bottom left", "Bottom right")
 _CENTRE_POINTS = ((0, _ROWS - 1), (_COLUMNS - 1, _ROWS - 1), (_COLUMNS // 2, _ROWS // 2), (0, 0), (_COLUMNS - 1, 0))
@@ -159,7 +160,7 @@ _UNDULATE = _CurtainFamily(
             {
                 "max_point": _Setting("Max Point", 10, 10, _ROWS),
                 "frequency": _FREQUENCY,
-                "same_colour": _Setting("Colour", 0, 0, 1, ("Different color", "Same color")),
+                "same_colour": _SAME_COLOUR,
             },
         ),
         _Variant(
@@ -260,6 +261,8 @@ _FLOWING = _directions(_D.to_middle_vertically, _D.to_middle_horizontally, _D.ar
 _LAYERING = _directions(_D.up, _D.down, _D.left, _D.right, _D.into_point, _D.out_of_point)
 _ON_OFF = ("Off", "On")
 _GRADIENT = _Setting("Gradient Effect", 1, 0, 1, _ON_OFF)
+_BLOCK_LENGTH = _Setting("Color Block Length", 1, 1, 50)
+_LAYERED = {"block_length": _BLOCK_LENGTH, "direction": _LAYERING, **_POINT_SETTINGS, "gradient": _GRADIENT}
 
 _FLOW = _CurtainFamily(
     code=int(_WIRE.CurtainEffectType.flow),
@@ -285,12 +288,7 @@ _FLOW = _CurtainFamily(
             _style(_WIRE.FlowVariant.layer, "Layer"),
             "layer",
             _WIRE.Layer,
-            {
-                "block_length": _Setting("Color Block Length", 1, 1, 50),
-                "direction": _LAYERING,
-                **_POINT_SETTINGS,
-                "gradient": _GRADIENT,
-            },
+            _LAYERED,
             _point,
         ),
         _Variant(
@@ -369,7 +367,7 @@ _RANDOM = _CurtainFamily(
                 "radius": _Setting("Radius", 1, 1, 5),
                 "bloom_all": _Setting("Bloom All", 1, 0, 1, _ON_OFF),
                 "bloom_quantity": _Setting(_QUANTITY, 1, 1, 10, wire=lambda value: {"quantity": value}),
-                "same_colour": _Setting("Colour", 0, 0, 1, ("Different color", "Same color")),
+                "same_colour": _SAME_COLOUR,
                 "brightness": _Setting("Brightness", 10, 1, 15),
             },
             _dark,
@@ -408,4 +406,24 @@ _RANDOM = _CurtainFamily(
     ),
 )
 
-PALETTE = PaletteSpec(families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _SMUDGE), own_subtype=Subtype.curtain_animation)
+_FADING = {"block_length": _BLOCK_LENGTH, "same_colour": _SAME_COLOUR, **_LAYERED}
+
+_STACKING = _CurtainFamily(
+    code=int(_WIRE.CurtainEffectType.stacking),
+    key="stacking",
+    label="Stacking",
+    supports_multi=False,
+    speed_default=50,
+    body_type=_WIRE.Stacking,
+    variant_type=_WIRE.StackingVariant,
+    variants=(
+        _Variant(_style(_WIRE.StackingVariant.layer, "Layer"), "layer", _WIRE.Layer, _LAYERED, _point),
+        _Variant(_style(_WIRE.StackingVariant.fill, "Fill"), "fill", _WIRE.Layer, _LAYERED, _point),
+        _Variant(_style(_WIRE.StackingVariant.fade, "Fade"), "fade", _WIRE.Fade, _FADING, _point),
+        _Variant(_style(_WIRE.StackingVariant.release, "Release"), "release", _WIRE.Fade, _FADING, _point),
+    ),
+)
+
+PALETTE = PaletteSpec(
+    families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _STACKING, _SMUDGE), own_subtype=Subtype.curtain_animation
+)
