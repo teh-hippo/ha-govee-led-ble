@@ -68,35 +68,20 @@ Trace shared behaviour once and check which identities select it.
 
 ### Compare operation inventories
 
-Start with the reference, including actions **absent** from the checkout.  For a new model, do this before writing
-`describe`.  Record the SKU, identity predicate and provenance, action, target, starting state, selected controller,
-parameters, write sequence, replies, failures, expected visible result and evidence location/version.
+Start with the reference, including actions **absent** from the checkout.  For a new model, do this before writing `describe`.
+For each operation, record the identity that selects it, what is sent, what is read and where the evidence is.
 Keep an explicit exclusion when a neighbouring model takes a different route.
-An independent reader should derive expectations without seeing the proposed verdict.
 
-From the repository root, in the development environment:
-
-```sh
-python -m scripts.model_audit <SKU> --summary
-python -m scripts.model_audit <SKU>
-python -m scripts.model_audit <SKU> --compare "$private_claims"
-```
-
-Start with `--summary`: one row per operation with the variants that offer it.  Omit SKUs for the fleet.
-The inventory lists what we offer, not proof that it is right.  One row can hide many values,
-so compare each selectable value, setting and reply before closing it.
-Different identities can share a variant.  Check missing, unfamiliar and queried IDs separately.
+What we offer is not proof it is right; compare each selectable value, setting and reply.
 
 When the reference keeps one settings table for many models, compare that table with every model at once.
 A difference is a lead: the model may use another product type, or its page may replace that setting.
 Trace each feature of a page separately.  A page can replace one and share the rest.
 
-Record the compared example with each verdict.  Recheck a verdict when anything it depends on changes.
-`--compare` checks a private TSV of fingerprint, SKU, variant, operation, verdict and evidence key.
-A clean comparison means every row has a verdict, not that the verdicts are right.
+Record the compared example with each verdict.
 
 Before reversing a fix, find the case that motivated it and test both.
-If they still conflict, leave the behaviour unchanged and mark it unresolved.
+If they still conflict, follow the reference and record the case in the PR.
 When a shared reader calls a version service, check which implementation handles the model and which
 predicate returns first.  A firmware threshold in a fallback does not govern a route that returns earlier.
 

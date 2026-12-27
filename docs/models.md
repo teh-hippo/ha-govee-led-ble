@@ -25,10 +25,9 @@ is a new encoding; offering a distinct authoring operation the drawing model can
 | Moving a model's lists, defaults or presets into shared code | Ask first |
 | Adding an option, kind or branch to shared code because one lamp differs | [Let the lamp supply it](#what-only-one-lamp-does) instead |
 | Fixing a confirmed defect within the existing contract | Proceed |
-| A new decision about what to allow, confirm or restore | Ask first |
-| New control, register, intent or effect kind | Ask first |
+| New shared `Capability`, `Control`, `Register`, `Read` or `EffectKind` name | Gate review |
 | New geometry source, identity input or architectural responsibility | Ask first |
-| Change of scope or deliberate departure from the reference | Ask first |
+| Change of scope | Ask first |
 
 Ask about the change in behaviour, not the name or number of fields.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
@@ -101,8 +100,7 @@ not whether it needs approval. The [layer guide](architecture.md#2-layers) ident
 [sharing rules](architecture.md#what-is-common-and-what-belongs-to-a-model) and name shared code for what it does.
 No SKU appears in `protocol/`, `runtime/`, `effects/`, `studio/`, the HA layer or the panel.
 
-Before a shared change, say why the lamp cannot supply the difference, list the lamps that use the code and
-show the evidence for each.  Then run every test.
+Run every test after a shared change.
 Keep the change, its callers and focused tests in one coherent commit.
 A change inside one lamp's folder needs that lamp checked against the reference and its tests while you work.
 

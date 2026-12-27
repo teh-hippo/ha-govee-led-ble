@@ -153,12 +153,12 @@ against its schema, including reports the lamp sends without a request.
   preserves both interpretations and the lamp's reader chooses one.  A reader that returns each section's colour
   needs the lamp's own writer and confirmation through `Read.COLOUR_MODE`.  Signed, flagged and per-bar readers need
   standalone mode replies, not combined ones.  Decoding a colour does not establish that it can be restored.
-- **Modes a controller does not use:** when one schema serves an older and a newer controller, the older one names the
-  tags it does not use in `read.mode(unused=...)`.
-- **Upload acknowledgement:** migrated models wait for the final upload acknowledgement before sending the start
+- **Modes a controller does not use:** when one schema serves two controllers, a controller that never reports a tag names it
+  in `read.mode(unused=...)`.
+- **Upload acknowledgement:** models wait for the final upload acknowledgement before sending the start
   command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
   before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
-  Modern A3 strip palettes add no delay before upload frames or activation, regardless of hardware.
+  A3 strip palette uploads add no delay before upload frames or activation, regardless of hardware.
 
 ## Model structure and reusable features
 

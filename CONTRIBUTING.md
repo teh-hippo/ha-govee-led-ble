@@ -75,8 +75,7 @@ When agents share a checkout, one coordinates testing.
 Scale review to the risk of the change.  Trace affected callers and fix the cause.
 Review related changes together and revisit conclusions only when their assumptions change.
 
-Follow the [review standard](docs/review.md): gate reviews before shared changes, a model review after each model,
-and second reviews for new models, multi-controller behaviour changes and release holds.
+Follow the [review standard](docs/review.md).
 Group models that follow the same path; check selection and exceptions separately.
 For new models, check the [implementation scope](docs/models.md#approval-boundaries).
 

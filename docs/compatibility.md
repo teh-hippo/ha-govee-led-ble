@@ -351,7 +351,6 @@ to be recreated.
 
 Before the first stable 10.x release, verify the upgrade paths below and independently assess every model
 against the relevant [regression cases](regression-cases.md).  For routine changes, review affected paths only.
-Specific [release holds](release-candidates.md#release-holds) still apply to candidates.
 Include H60A6 identities without a protocol ID.  In particular, do not assume the following are compatible:
 
 - **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the

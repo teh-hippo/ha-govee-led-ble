@@ -15,14 +15,14 @@ After confirming a fault, check every identity and model that makes the same cho
 
 ## Models and shared code
 
-- Every reachable route matches the reference and is traced on both sides.  Never accept an untraced route; get help.
+- Every reachable route matches the reference and is traced on both sides.
+  An untraced route is unfinished: report the missing link; never mark it matching.
 - Anything offered that the reference lacks is a defect.
 - A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
-- Shared code is machinery.  It takes each lamp's choices as values, lists or small functions and never holds one,
-  even a choice several lamps repeat.  If a lamp differs, change its folder.
+- Shared code holds no lamp choice.  If a lamp differs, change its folder and follow the
+  [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
 - Models never talk to Home Assistant.
-- Every shared change passes a [gate review](docs/review.md) before commit; each model ends with a model review.
-- Follow the [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model) and [naming](docs/models.md#names).
+- Follow the [naming rules](docs/models.md#names) and the [review standard](docs/review.md).
 
 Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).

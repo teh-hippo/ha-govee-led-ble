@@ -58,7 +58,7 @@ The last three families exist so that a revision which changes only them (H605C 
 
 - Notification handling beyond the parser: expectation matching, state application, brightness wire-range decoding and acknowledgements are not covered.
 - Recovery and restoration sequences, multi-step coordinator transactions, retries, pacing and timing are not covered.
-- Legacy encryption and other session-dependent transforms are excluded; `wire` is the plaintext after the profile transform.
+- V1 and V2 encryption and other session-dependent transforms are excluded; `wire` is the plaintext after the profile transform.
 - The listed identities cover master's revision boundaries with representative values, not every value; hardware bands are sampled at each edge. Intents use fixed representative values, not every value; each record keeps the values it used.
 - A configured-versions identity (H6102) is captured as the coordinator's authorisation resolves it: the entered versions count only on the protocol IDs the profile lists.
 - Video gates are evaluated with every identity field confirmed; the camera-health refusal is not covered.

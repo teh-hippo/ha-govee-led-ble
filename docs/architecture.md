@@ -5,7 +5,7 @@
 **What this project is.** A bridge between Govee lights and Home Assistant.  The reference defines the protocol
 behaviour we aim to match.  Home Assistant is the authority on how a light is found, represented and
 controlled.  Match the reference's protocol and behaviour, not its interface.  A different Home Assistant
-control does not justify a different device outcome.  [Deviations require approval](models.md#approval-boundaries).
+control does not justify a different device outcome.  Device behaviour that differs from the reference is a defect.
 
 **What adding a model should take.** Its Kaitai records, a small typed Python declaration, and tests for whatever it
 does not share.  Bluetooth, Home Assistant entities and Studio are common code and need no change for an ordinary
@@ -53,8 +53,8 @@ Tests preserve independently established expectations; they do not establish dev
    A timer never confirms a write.
 5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
 6. Use [compatibility](compatibility.md) to assess upgrade impact, not to preserve incorrect behaviour
-   or add legacy handling to normal readers.  Only the temporary `migration/` setup bridge may convert
-   pre-9 profiles.  Remove it and its setup call together once the upgrade window closes.
+   or add legacy handling to normal readers.  Only the `migration/` setup bridge may convert
+   pre-9 profiles.
 
 ### What is common and what belongs to a model
 
@@ -341,9 +341,7 @@ Keep waits specific to the operation, such as identity reads or A3 uploads.
 
 **No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of older versions.
 
-**Deliberate deviations require approval.** A lamp accepting a command does not establish that the reference sends it.
-
-**Names say what a thing is**: "scene format 1", "segment read-back", never "modern" or "legacy".
+A lamp accepting a command does not establish that the reference sends it.
 
 **Kaitai.** Where layouts differ, the model's `.ksy` describes each one, and a rule chooses which applies, passed in
 as a parameter where a type takes one. Conversions Kaitai cannot describe, such as fitting an authored effect to the
@@ -587,7 +585,6 @@ parameters the compiler accepts.
   Availability then follows Bluetooth: a lamp HA can see stays available, and a command that cannot reach it
   reports its own error.  This differs from the reference's "disconnected" label on purpose, because HA sends no
   commands to an unavailable entity.
-- **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
 - **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
   device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
   connections; connect through `bleak-retry-connector` with a timeout of at least 10 s. A held connection keeps a
