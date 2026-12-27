@@ -4,8 +4,8 @@ import { property, state } from "lit/decorators.js";
 import {
   isKnownBrightnessOrder,
   KNOWN_BRIGHTNESS_ORDERS,
-  layerBrightness,
-  withLayerBrightness,
+  layerBrightnessType,
+  withLayerBrightnessType,
 } from "./advanced-effect-model";
 import {
   AdvancedEffectEditorController,
@@ -331,26 +331,24 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     );
     const pattern = layer.brightness_patterns[activeIndex];
     const knownOrder = isKnownBrightnessOrder(pattern.order);
-    const brightness = layerBrightness(layer);
+    const brightnessType = layerBrightnessType(layer);
     return html`
       <section class="card">
         <h3 class="section-title">Brightness</h3>
         <div class="parameter-stack">
-          ${(["algorithm", "type"] as const).map((key) => html`
-            <label class="field">
-              <span>Brightness ${key}</span>
-              <select aria-label=${`Brightness ${key}`} ?disabled=${this.disabled}
-                @change=${(event: Event) => this.updateLayer(withLayerBrightness(layer, {
-                  [key]: Number((event.target as HTMLSelectElement).value),
-                }))}>
-                ${brightness[key] > (key === "algorithm" ? 2 : 3)
-                  ? html`<option selected disabled>Unknown (${brightness[key]})</option>` : nothing}
-                ${(key === "algorithm" ? [0, 1, 2] : [0, 1, 2, 3]).map((value) => html`
-                  <option value=${value} .selected=${brightness[key] === value}>${value}</option>
-                `)}
-              </select>
-            </label>
-          `)}
+          <label class="field">
+            <span>Brightness type</span>
+            <select aria-label="Brightness type" ?disabled=${this.disabled}
+              @change=${(event: Event) => this.updateLayer(
+                withLayerBrightnessType(Number((event.target as HTMLSelectElement).value)),
+              )}>
+              ${brightnessType > 3
+                ? html`<option selected disabled>Unknown (${brightnessType})</option>` : nothing}
+              ${[0, 1, 2, 3].map((value) => html`
+                <option value=${value} .selected=${brightnessType === value}>${value}</option>
+              `)}
+            </select>
+          </label>
 
           <div class="patterns-section">
             <div class="subsection-heading">
