@@ -72,7 +72,8 @@ Halloween-A/B/C/D, Party-A/B or Meditation [Life]/[Emotion].
 Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
 the background colour explicitly.
 
-H6195 on 1/1 or 2/1 below firmware 1.03.00 offers only the seven built-in scenes.  Protocol 1/2 supports scene uploads regardless of firmware.
+H6195 on 1/1 below firmware 1.03.00 offers only the seven built-in scenes.  On 2/1 below 1.03.00 it offers every built-in scene without uploads.
+Protocol 1/2 supports scene uploads regardless of firmware.
 Advertised 2/1 uses percentage brightness and offers Bloom and Shiny from firmware 2.04.00 on hardware 2.01.x
 or 3.x except 3.04.x.
 
@@ -84,6 +85,7 @@ H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults 
 
 Name-chosen H6159 controllers now report numeric colour temperatures instead of showing the accompanying RGB colour.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
+Name-chosen H6181 controllers outside hardware 1.x now offer the built-in scenes.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
 H618A now reads three sections per page on every protocol, firmware and hardware, as the app does.
