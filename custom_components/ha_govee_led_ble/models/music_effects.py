@@ -132,8 +132,7 @@ def _piano_keys(lights: int, *, keys: int, speed: int) -> MusicMode:
     if lights >= LONG_STRIP_LIGHTS:
         limits = _LONG_PIANO_KEYS_MIN, (lights * 3 + 4) // 5
     else:
-        limits = max(1, (lights + 1) // 2), lights
-    keys = max(1, keys)
+        limits = min(keys, max(1, (lights + 1) // 2)), lights
     count = PianoKeyCount(piano_off_minimum(lights))
     return MusicMode(
         "piano_keys",
@@ -205,7 +204,7 @@ def _day_and_night(pieces: int, *, speed: int, fastest: int, **count: MusicParam
 
 def _segments(lights: int, pieces: int) -> MusicParameterSpec:
     most = _pieces_max(lights)
-    return MusicParameterSpec("number", min(pieces, most), 1, most, writes=_segment_count)
+    return MusicParameterSpec("number", min(pieces, most), min(pieces, 1), most, writes=_segment_count)
 
 
 def _scaled_pieces(lights: int) -> int:
@@ -218,7 +217,7 @@ def day_and_night_speed(lights: int) -> int:
 
 def capped_day_and_night(lights: int) -> MusicMode:
     """Long strips all start with the same number of pieces."""
-    pieces = _CAPPED_PIECES if lights >= LONG_STRIP_LIGHTS else max(1, lights // 2)
+    pieces = _CAPPED_PIECES if lights >= LONG_STRIP_LIGHTS else lights // 2
     return _day_and_night(pieces, speed=20, fastest=100, segment_count=_segments(lights, pieces))
 
 

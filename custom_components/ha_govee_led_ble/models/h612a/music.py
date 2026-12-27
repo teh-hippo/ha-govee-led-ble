@@ -22,7 +22,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
         separation(lights),
         hopping(lights),
         capped_piano_keys(lights),
-        fountain(lights, fewest_pieces=1),
+        fountain(lights, fewest_pieces=0),
         capped_day_and_night(lights),
         MusicMode(
             "bloom",
