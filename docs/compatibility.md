@@ -326,7 +326,7 @@ On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
 
 H612A, H617A, H617C, H617E, H617F, H618A and H619A no longer pause between palette upload packets.
-On hardware 1.x they wait 120 ms before each Paint and layer template write and 300 ms before each music write.
+On hardware 1.x they wait 120 ms before each Paint and layer template write.  Music no longer waits before each write.
 On hardware 1.x and 2.01 they wait 120 ms before each scene and authored layered effect write.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects keep the brightness algorithm each layer was given.
