@@ -6,13 +6,13 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import (
-    STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .effects import PALETTE
+from .music import MUSIC
 from .video import WHITE_BALANCE, video
 
 protocols = ("1/1", "1/2")
@@ -40,7 +40,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.camera_position("top", "bottom"), via.installation_diagram(1, 2, 3, 4), via.gradual)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(STANDARD_MUSIC_MODES, via.music, sensitivity=(0, 99))
+    yield spec.music(MUSIC, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
         video(three_modes=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),

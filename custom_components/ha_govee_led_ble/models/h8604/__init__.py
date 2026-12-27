@@ -5,14 +5,13 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
-    STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .effects import PALETTE
-from .music import selector
+from .music import MUSIC, selector
 from .video import BLANK_SCREEN, CALIBRATE_HDR, OWN, controls, video
 
 protocols = ("1/1", "2/1", "3/1")
@@ -36,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(STANDARD_MUSIC_MODES, selector, sensitivity=(0, 99))
+    yield spec.music(MUSIC, selector, sensitivity=(0, 99))
     yield spec.video(
         ("movie",),
         video(hdr=hdr),

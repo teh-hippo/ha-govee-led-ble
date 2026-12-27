@@ -1,7 +1,15 @@
-"""Music selection as the H8604 accepts it."""
+"""The H8604 music menu and selection as it accepts it."""
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ..vocab import MusicCode, MusicMode
+
+MUSIC = (
+    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
+    MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
+    MusicMode("spectrum", MusicCode.spectrum),
+    MusicMode("rolling", MusicCode.rolling),
+)
 
 
 def selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
