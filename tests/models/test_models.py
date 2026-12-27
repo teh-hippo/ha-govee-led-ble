@@ -1347,19 +1347,28 @@ def test_h6125_editors_follow_the_controller(
 
 
 @pytest.mark.parametrize(
-    ("protocol", "firmware", "editors", "painted", "layered"),
+    ("sku", "protocol", "firmware", "hardware", "editors", "painted", "layered"),
     [
-        ("10/2", "1.03.00", True, False, False),
-        ("10/2", "1.03.01", True, True, True),
-        (None, "1.03.00", True, False, False),
-        (None, "1.04.00", False, False, False),
+        *(
+            case
+            for sku in ("H6102", "H6127")
+            for case in (
+                (sku, "10/2", "1.03.00", "1.00.04", True, False, False),
+                (sku, "10/2", "1.03.01", "1.00.04", True, True, True),
+                (sku, None, "1.03.00", "1.00.04", True, False, False),
+                (sku, None, "1.04.00", "1.00.04", False, False, False),
+            )
+        ),
+        ("H6117", "2/1", "1.06.00", "1.00.01", True, False, False),
+        ("H6117", "2/1", "1.06.00", "1.00.02", True, True, True),
+        ("H6117", None, "1.06.00", "1.00.01", True, False, False),
+        ("H6117", None, "1.06.00", "1.00.02", False, False, False),
     ],
 )
-@pytest.mark.parametrize("sku", ["H6102", "H6127"])
 def test_editors_follow_the_controller(
-    sku: str, protocol: str | None, firmware: str, editors: bool, painted: bool, layered: bool
+    sku: str, protocol: str | None, firmware: str, hardware: str, editors: bool, painted: bool, layered: bool
 ) -> None:
-    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.04")
+    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     catalogue = projection.catalogue(model)
     assert bool(model.music) is editors
     assert bool(catalogue["palette"]) is editors

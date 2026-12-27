@@ -150,7 +150,7 @@ async def test_refused_normal_template_upload_does_not_start_the_scene(hass, lam
 
 def test_replay_pre_extraction_stored_layers() -> None:
     stored = json.loads((Path(__file__).parent / "fixtures" / "h6117_saved_layered.json").read_text())
-    model = resolve_for(MODEL, firmware="1.06.10", hardware="1.00.05", protocol="10/1")
+    model = resolve_for(MODEL, firmware="1.06.10", hardware="1.00.05", protocol="1/1")
     packets = frames(model, compile_content(model, stored).intent)
     assert packets[-1][:5] == bytes.fromhex("33 05 04 f7 01")
     original = b"".join(packets[:-1]) + bytes.fromhex("330504d2070000000000000000000000000000e7")
