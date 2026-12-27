@@ -15,7 +15,7 @@ from tests.identified import resolve_for
 _STANDARD = bytes.fromhex("07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff")
 _SOFT = bytes.fromhex("07 ff6464 ff7d0a ffff0a 1eff1e 0affff 050aff c814ff")
 _H607C_HOPPING = "01010119620103123a"
-_H60B0_HOPPING = "00000019620103 0204"
+_H60B0_HOPPING = "01010119620103 0204"
 _H607C_SHARED = {
     "touching": (0x73, _STANDARD, "01", 2),
     "rhythm": (0x72, _STANDARD, "000000", 2),
