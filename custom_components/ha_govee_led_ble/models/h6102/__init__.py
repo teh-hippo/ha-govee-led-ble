@@ -31,24 +31,24 @@ from ..vocab import (
 )
 from .identity import hardware as hardware
 from .music import music_reply, retained_selector, uploaded_effects
-from .scenes import EARLY_SCENES
+from .scenes import SCENES_BELOW_1_03_01
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
-# Tags that only the later controller uses.
-_LATER_MODES = frozenset(
+# Tags that only firmware from 1.03.01 reports.
+_MODES_FROM_1_03_01 = frozenset(
     {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
-    early = pair in ("1/1", "1/2")
+    protocol_1 = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
-    ten = not unit.name_chosen and not early
+    ten = not unit.name_chosen and not protocol_1
     standard = ten and segmented
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     levels = standard or extended
@@ -75,7 +75,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if segmented:
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
-        yield spec.settings(via.early_gradual if early else via.gradual)
+        yield spec.settings(via.early_gradual if protocol_1 else via.gradual)
     if fw.at_least("1.01.20") and hw.at_least("1.00.02"):
         yield spec.settings(via.current_limit)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
@@ -98,8 +98,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             read.mode, read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )
     else:
-        yield EARLY_SCENES
-        yield spec.reports(read.mode(unused=_LATER_MODES))
+        yield SCENES_BELOW_1_03_01
+        yield spec.reports(read.mode(unused=_MODES_FROM_1_03_01))
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations) -> Iterator[Declaration]:

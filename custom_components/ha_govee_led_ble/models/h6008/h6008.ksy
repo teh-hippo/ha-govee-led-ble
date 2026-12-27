@@ -363,7 +363,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: extra
+      - id: unknown_value
         type: u2
         if: _parent.colour_stride == 5
   palette_diy:

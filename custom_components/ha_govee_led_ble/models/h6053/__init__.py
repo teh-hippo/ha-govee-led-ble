@@ -8,7 +8,7 @@ from ..status import Clock, Connection, Read
 from ..vocab import send_section_rgb_and_kelvin, white_by_bar
 from .colour import BARS
 from .effects import PALETTE
-from .music import early_selector, music
+from .music import music, protocol_1_1_selector
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -17,7 +17,7 @@ connection = Connection(part_poll=Clock.EVERY_POLL)
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     split = unit.firmware.at_least("1.00.12") and unit.hardware.at_least("1.00.00")
-    early = unit.protocol == "1/1"
+    protocol_1_1 = unit.protocol == "1/1"
     bars = (
         spec.parts(left_bar=(1, 2, 3, 4, 5, 6), right_bar=(7, 8, 9, 10, 11, 12))
         if split
@@ -28,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(20, 254) if early else via.percent,
+        brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,
         rgb=rgb,
         white=white,
     )
@@ -45,14 +45,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
-        music(extended=unit.firmware.at_least("1.08.00"), early=early),
-        early_selector if early else via.paired_music,
+        music(extended=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
+        protocol_1_1_selector if protocol_1_1 else via.paired_music,
         sensitivity=(0, 99),
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.early_upload_then_start if early else via.upload_then_start,
+        via.early_upload_then_start if protocol_1_1 else via.upload_then_start,
     )
 
     yield spec.reports(

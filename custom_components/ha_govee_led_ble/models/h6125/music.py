@@ -1,4 +1,4 @@
-"""Music modes on the original controller, and the effects that later firmware takes an upload for."""
+"""Music modes whose rhythm carries no style, and the effects the lamp takes an upload for."""
 
 from ..vocab import (
     BLOOM,
@@ -12,7 +12,7 @@ from ..vocab import (
     separation,
 )
 
-ORIGINAL = (
+RHYTHM_WITHOUT_STYLE_MUSIC = (
     MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", EarlyMusicCode.rhythm_without_style),
     MusicMode("spectrum", EarlyMusicCode.spectrum),

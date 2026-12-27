@@ -12,8 +12,8 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .colour import original_colour
-from .music import ORIGINAL, early_selector, modern_reply, original_reply
+from .colour import send_shown_rgb_and_kelvin
+from .music import PROTOCOL_1_1_MUSIC, protocol_1_1_music_reply, reversed_rhythm_style_selector, styled_music_reply
 from .settings import GRADIENT, STRIP_DIRECTION
 from .video import video, white_balance
 
@@ -24,7 +24,7 @@ connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    original = unit.protocol == "1/1"
+    protocol_1_1 = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
     uploads_scenes_and_plays_video_sound = (
         unit.protocol in ("3/1", "4/1")
@@ -38,21 +38,21 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     white = via.kelvin(2000, 9000)
     colour = StaticColour(
-        original_colour if original else send_section_rgb_and_kelvin,
+        send_shown_rgb_and_kelvin if protocol_1_1 else send_section_rgb_and_kelvin,
         colour_from_section_pages,
         white_or_its_reported_rgb,
     )
 
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(20, 254) if original else via.percent,
+        brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,
         rgb=colour,
         white=white,
     )
     yield spec.sections(
         15,
         rgb=colour,
-        brightness=None if original else via.set_section_levels,
+        brightness=None if protocol_1_1 else via.set_section_levels,
     )
     wait_before_each_write = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.settings(via.camera_position("top", "bottom"), GRADIENT, STRIP_DIRECTION)
@@ -64,17 +64,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.select_scene.with_before_write_interval(wait_before_each_write),
         )
     yield spec.music(
-        ORIGINAL if original else STANDARD_MUSIC_MODES,
-        early_selector if original else via.music,
+        PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES,
+        reversed_rhythm_style_selector if protocol_1_1 else via.music,
         sensitivity=(0, 99),
     )
-    yield from _describe_video(unit, spec, via, read, original, uploads_scenes_and_plays_video_sound)
+    yield from _describe_video(unit, spec, via, read, protocol_1_1, uploads_scenes_and_plays_video_sound)
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.palettes(combined=True, video_only=True),
         via.early_upload_then_start
-        if original
+        if protocol_1_1
         else via.upload_then_start.with_before_write_interval(wait_before_each_write),
     )
     hardware_reported = hw.at_least("0.00.01")
@@ -86,9 +86,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.camera_status,
-        read.sections(4, colour=read.sections_show_white_rgb, colour_only=original),
+        read.sections(4, colour=read.sections_show_white_rgb, colour_only=protocol_1_1),
         read.video,
-        read.music(original_reply if original else modern_reply),
+        read.music(protocol_1_1_music_reply if protocol_1_1 else styled_music_reply),
     )
 
 
@@ -97,7 +97,7 @@ def _describe_video(
     spec: Specification,
     via: Operations,
     read: Reports,
-    original: bool,
+    protocol_1_1: bool,
     uploads_scenes_and_plays_video_sound: bool,
 ) -> Iterator[Declaration]:
     fw, hw = unit.firmware, unit.hardware
@@ -109,7 +109,7 @@ def _describe_video(
         and board.one_of("1.03.00")
     )
     inline = (
-        original
+        protocol_1_1
         and fw.at_least("1.07.01")
         and hw.at_least("1.00.01")
         and wifi.at_least("1.00.28")
@@ -133,7 +133,7 @@ def _describe_video(
         sound=uploads_scenes_and_plays_video_sound,
         edges=via.edge_levels(preserve_pair=True) if edges else None,
         brightness=whole,
-        white_balance=white_balance(adjustable=balance and not original),
+        white_balance=white_balance(adjustable=balance and not protocol_1_1),
         blank_screen=via.blank_screen(10, 120) if edges else None,
     )
 

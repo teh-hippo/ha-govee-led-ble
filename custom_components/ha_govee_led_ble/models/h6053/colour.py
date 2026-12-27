@@ -18,7 +18,7 @@ def written_kelvin(colour: Rgb) -> int | None:
 
 
 def static_colour(direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
-    root = _WIRE.EarlyColourFrame()
+    root = _WIRE.BarColourFrame()
     root.body = child(_WIRE.ColourWrite, root)
     root.body.mask = _BARS[mask]
     colour = shown_rgb(direct, kelvin, preview)
@@ -31,7 +31,7 @@ def static_colour(direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
 def read(data: Any) -> Reading:
     """The mode reply gives each bar a colour or a temperature."""
     colours: dict[Any, object] = {}
-    for n, source in enumerate(data.mode_body.legacy.sources, 1):
+    for n, source in enumerate(data.mode_body.bars.sources, 1):
         kelvin = int(source.kelvin)
         known = not kelvin or temperature_tint(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None

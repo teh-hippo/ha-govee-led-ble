@@ -1,4 +1,4 @@
-"""H6102 reports a hardware version only from a later firmware."""
+"""H6102 reports a hardware version only from firmware 1.01.20."""
 
 from ..versions import parse
 

@@ -184,7 +184,7 @@ types:
             0x04: scene_reply
             0x0a: diy_reply
             0x0b: static_reply
-            0x0c: early_music_reply
+            0x0c: mode_0c_music_reply
             0x0d: static_reply
             0x0e: standard_status::strip_music_reply
             0x11: standard_status::strip_music_reply
@@ -203,7 +203,7 @@ types:
     seq:
       - id: unknown_tail
         size-eos: true
-  early_music_reply:
+  mode_0c_music_reply:
     doc: Energetic and rhythm report only their sensitivity.
     seq:
       - id: mode_id
@@ -967,7 +967,7 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
-  modern_colour_reply:
+  flag_and_kelvin_reply:
     seq:
       - id: flag
         type: u1
@@ -979,7 +979,7 @@ types:
     instances:
       modern:
         pos: 0
-        type: modern_colour_reply
+        type: flag_and_kelvin_reply
     seq:
       - id: sub
         type: u1

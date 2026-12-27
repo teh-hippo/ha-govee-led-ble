@@ -420,7 +420,7 @@ def test_music_readback_preserves_known_fields_and_opaque_suffix(sku: str, prefi
     notify = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size)
     music = notify.body.body.mode_body
     if sku == "H6199":
-        music = music.original_music
+        music = music.protocol_1_1_music
 
     assert (music.rgb.red, music.rgb.green, music.rgb.blue) == (18, 52, 86)
     assert {name: getattr(music, name) for name in flags} == flags

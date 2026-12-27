@@ -15,7 +15,7 @@ from ..vocab import (
 from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
-from .music import EARLY_MUSIC, MUSIC
+from .music import MUSIC, MUSIC_BELOW_1_00_25
 from .status import DISCONNECT_SPEAKER, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
 protocols = ("1/1", "1/2", "1/3")
@@ -53,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.protocol == "1/3":
         yield spec.settings(SWITCHES["touch_key"])
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else EARLY_MUSIC, sensitivity=(0, 99))
+    yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4"))
     yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))

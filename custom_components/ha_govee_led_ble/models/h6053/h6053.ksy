@@ -392,16 +392,16 @@ types:
         value: '14 - (is_rhythm ? 1 : 0) - (is_base ? 1 : 0) - (is_base and fixed == 1 ? 4 : 0)'
       is_rhythm:
         value: >-
-          (selector == standard_commands::multi_sub::early_music.to_i and mode == early_mode::rhythm.to_i) or
+          (selector == standard_commands::multi_sub::early_music.to_i and mode == protocol_1_1_music_mode::rhythm.to_i) or
           (selector == standard_commands::multi_sub::music.to_i and mode == selectors::music_mode::rhythm.to_i)
       is_base:
         value: >-
           is_rhythm or (selector == standard_commands::multi_sub::early_music.to_i and
-            (mode == early_mode::energetic.to_i or mode == early_mode::impact.to_i or mode ==
-          early_mode::spray.to_i)) or
+            (mode == protocol_1_1_music_mode::energetic.to_i or mode == protocol_1_1_music_mode::impact.to_i or mode ==
+          protocol_1_1_music_mode::spray.to_i)) or
           (selector == standard_commands::multi_sub::music.to_i and
             (mode == selectors::music_mode::energetic.to_i or mode == selectors::music_mode::impact.to_i or mode == selectors::music_mode::spray.to_i))
-  early_colour_frame:
+  bar_colour_frame:
     seq:
       - id: header
         contents: [0x33, 0x05, 0x0d]
@@ -409,7 +409,7 @@ types:
         type: colour_write
       - id: checksum
         type: u1
-  early_music_frame:
+  protocol_1_1_music_frame:
     seq:
       - id: header
         contents: [0x33, 0x05, 0x0c]
@@ -953,7 +953,7 @@ types:
       - id: data
         size: 16
     instances:
-      legacy:
+      bars:
         pos: 0
         type: colour_reply
       modern:
@@ -1094,7 +1094,7 @@ types:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
-  early_mode:
+  protocol_1_1_music_mode:
     0: energetic
     5: rhythm
     6: impact

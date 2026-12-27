@@ -110,7 +110,7 @@ _SHARED = (
     _mode("windmill", 3, parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)}, direction=_CLOCKWISE),
 )
 
-EARLY_MUSIC = counted_palette(
+MUSIC_BELOW_1_00_25 = counted_palette(
     *_SHARED,
     _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
     _mode("rhythm", style=1),

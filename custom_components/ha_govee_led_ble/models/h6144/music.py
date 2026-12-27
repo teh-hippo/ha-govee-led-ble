@@ -1,4 +1,4 @@
-"""Music on the original controllers, whose Energetic mode carries no colour flag."""
+"""Music on protocols 1/1 and 1/2, whose Energetic mode carries no colour flag."""
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame

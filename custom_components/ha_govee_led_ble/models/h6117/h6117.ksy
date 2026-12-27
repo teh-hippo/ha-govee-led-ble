@@ -210,8 +210,8 @@ types:
         type: signed_kelvin_reply
       modern:
         pos: 0
-        type: modern_colour_reply
-  modern_colour_reply:
+        type: flag_and_kelvin_reply
+  flag_and_kelvin_reply:
     seq:
       - id: flag
         type: u1
@@ -1004,7 +1004,7 @@ types:
     instances:
       modern:
         pos: 0
-        type: modern_colour_reply
+        type: flag_and_kelvin_reply
     seq:
       - id: sub
         type: u1

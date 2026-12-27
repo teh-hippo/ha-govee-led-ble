@@ -148,8 +148,8 @@ types:
             'standard_commands::multi_sub::diy': diy_selector
             'standard_commands::multi_sub::music': music_selector
             'standard_commands::multi_sub::static': static_cmd
-            'standard_commands::multi_sub::early_static_colour': early_commands_static_colour
-            'standard_commands::multi_sub::early_music': early_commands_music_selector
+            'standard_commands::multi_sub::early_static_colour': shown_rgb_and_kelvin
+            'standard_commands::multi_sub::early_music': protocol_1_1_music_selector
   video_command:
     doc: >
       Every setting travels together, so an edit repeats the others as the lamp reported them. The fields repeated
@@ -478,7 +478,7 @@ types:
       - id: mask
         type: segment_mask
         size-eos: true
-  early_commands_static_colour:
+  shown_rgb_and_kelvin:
     instances:
       tail_size:
         value: 9
@@ -494,7 +494,7 @@ types:
           max: 0x7fff
       - id: unknown_tail
         size: tail_size
-  early_commands_music_selector:
+  protocol_1_1_music_selector:
     instances:
       tail_size:
         value: 'mode_id == early_commands::music_mode::energetic ? 14 : (mode_id == early_commands::music_mode::rhythm ? 9
@@ -1053,13 +1053,13 @@ types:
       - id: payload
         size-eos: true
     instances:
-      original_music:
+      protocol_1_1_music:
         pos: 0
-        type: early_commands_music_reply
-      modern_music:
+        type: protocol_1_1_music_reply
+      styled_music:
         pos: 0
         type: standard_status::styled_music_reply(false)
-  early_commands_music_reply:
+  protocol_1_1_music_reply:
     seq:
       - id: mode_id
         type: u1

@@ -82,7 +82,7 @@ types:
             'standard_commands::command_op::brightness': brightness_write
             'standard_commands::command_op::multi': multi
   brightness_write:
-    doc: A percentage, or a register from 20 to 254 on original Telink boards.
+    doc: A percentage, or a register from 20 to 254 on hardware 1.x Telink boards.
     seq:
       - id: value
         type: u1

@@ -1,4 +1,4 @@
-"""Music effects that this strip's later firmware takes an upload for."""
+"""Music effects that this strip takes an upload for."""
 
 from ..vocab import (
     BLOOM,

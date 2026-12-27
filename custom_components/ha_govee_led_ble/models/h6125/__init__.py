@@ -25,7 +25,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .music import ORIGINAL, uploaded_effects
+from .music import RHYTHM_WITHOUT_STYLE_MUSIC, uploaded_effects
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
@@ -34,8 +34,8 @@ name_chosen = True
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(byte_index_upload_interval=0.3)
 )
-# Tags that only the later controller uses.
-_LATER_MODES = frozenset(
+# Tags that only the shared reader reports.
+_SHARED_READER_MODES = frozenset(
     {
         ColourMode.legacy_static,
         ColourMode.single_music,
@@ -48,13 +48,13 @@ _LATER_MODES = frozenset(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
-    early = pair in ("1/1", "1/2")
+    protocol_1 = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
-    ten = not unit.name_chosen and not early
+    ten = not unit.name_chosen and not protocol_1
     standard = ten and segmented
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     shared_reader = segmented or pair == "10/3"
-    levels = ten or ((early or pair is None) and extended)
+    levels = ten or ((protocol_1 or pair is None) and extended)
     # From 1.03.01 the lamp's scenes, music and custom effects follow its protocol ID, and without one it has none.
     own_editors = not segmented
     editors = own_editors or not unit.name_chosen
@@ -92,7 +92,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
-    yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
+    yield spec.reports(read.mode if shared_reader else read.mode(unused=_SHARED_READER_MODES))
     if shared_reader:
         yield spec.reports(
             read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
@@ -104,11 +104,11 @@ def _editors(
 ) -> Iterator[Declaration]:
     """Music and custom effects, from the lamp's own editors below 1.03.01 or the protocol ID's from then on."""
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
-    early = pair in ("1/1", "1/2")
+    protocol_1 = pair in ("1/1", "1/2")
     standard = ten and not own
-    masked = early and not own
+    masked = protocol_1 and not own
     uploaded_music = (
-        (early and fw.at_least("1.07.00"))
+        (protocol_1 and fw.at_least("1.07.00"))
         or (ten and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
         or (
             ten
@@ -116,7 +116,7 @@ def _editors(
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    inline = STANDARD_MUSIC_MODES if standard else MASKED_MUSIC_MODES if masked else ORIGINAL
+    inline = STANDARD_MUSIC_MODES if standard else MASKED_MUSIC_MODES if masked else RHYTHM_WITHOUT_STYLE_MUSIC
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if standard else via.masked_music if masked else via.early_music,

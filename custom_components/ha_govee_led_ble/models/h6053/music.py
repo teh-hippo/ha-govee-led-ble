@@ -17,8 +17,8 @@ from ..vocab import (
 )
 
 _WIRE = schema_root("h6053")
-_EARLY = _WIRE.EarlyMode
-_EARLY_SELECTOR = Cmd.MultiSub.early_music
+_PROTOCOL_1_1_CODES = _WIRE.Protocol11MusicMode
+_PROTOCOL_1_1_SUB = Cmd.MultiSub.early_music
 
 _TARGETS = {target.name: target for target in BarMask}
 
@@ -38,18 +38,18 @@ _EXTENDED_MODES = (
 )
 
 
-def music(*, extended: bool, early: bool) -> tuple[MusicMode, ...]:
+def music(*, extended: bool, protocol_1_1: bool) -> tuple[MusicMode, ...]:
     modes = _EXTENDED_MODES if extended else _BASE_MODES
-    if not early:
+    if not protocol_1_1:
         return modes
-    codes = {mode.name: mode for mode in _EARLY}
+    codes = {mode.name: mode for mode in _PROTOCOL_1_1_CODES}
     return tuple(replace(mode, code=codes.get(mode.slug, mode.code)) for mode in modes)
 
 
-def early_selector(
+def protocol_1_1_selector(
     mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, mask: int = BarMask.both
 ) -> bytes:
-    root = _WIRE.EarlyMusicFrame()
-    root.body = child(_WIRE.MusicWrite, root, _EARLY_SELECTOR)
+    root = _WIRE.Protocol11MusicFrame()
+    root.body = child(_WIRE.MusicWrite, root, _PROTOCOL_1_1_SUB)
     paired_music.fill(root.body, mode_id, sensitivity, calm, colour, mask)
     return serialize_frame(root)

@@ -24,7 +24,7 @@ connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
-    early = pair in ("1/1", "1/2")
+    protocol_1 = pair in ("1/1", "1/2")
     levels = (
         fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
     ) or (fw.at_least("1.06.00") and hw.at_least("1.00.01") and hw.below("2.00.00"))
@@ -48,18 +48,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
-    uploaded_music = (early and fw.at_least("1.07.00") and unit.hardware_1x) or (
+    uploaded_music = (protocol_1 and fw.at_least("1.07.00") and unit.hardware_1x) or (
         pair == "2/1" and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")
     )
-    inline = MASKED_MUSIC_MODES if early else STANDARD_MUSIC_MODES
+    inline = MASKED_MUSIC_MODES if protocol_1 else STANDARD_MUSIC_MODES
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
-        short_energetic_selector if early else via.music,
+        short_energetic_selector if protocol_1 else via.music,
         sensitivity=(0, 99),
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
     )
     yield spec.design(
-        unit.menu.palettes(combined=True), via.early_upload_then_start if early else via.upload_then_start
+        unit.menu.palettes(combined=True), via.early_upload_then_start if protocol_1 else via.upload_then_start
     )
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))
