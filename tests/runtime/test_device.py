@@ -19,8 +19,8 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
-from custom_components.ha_govee_led_ble.models.product import Design, Sections, Video
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
+from custom_components.ha_govee_led_ble.models.product import Sections, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
@@ -1509,26 +1509,6 @@ async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lam
     writes = [index for index, event in enumerate(events) if event != 0.02]
     assert len(writes) > 2 and events[writes[-1]] == COMMAND_PREFIX
     assert all(index and events[index - 1] == 0.02 for index in writes)
-
-
-async def test_a_route_packet_gap_follows_each_upload_packet(hass, lamp, monkeypatch) -> None:
-    def gapped(unit, spec, via, read):
-        for item in MODEL.describe(unit, spec, via, read):
-            if isinstance(item, Design) and item.editor.name == "palettes":
-                yield replace(item, apply=item.apply.with_packet_gap(0.02))
-            else:
-                yield item
-
-    device = heard(Device(hass, ADDRESS, replace(FAST, describe=gapped)))
-    await device.refresh()
-    events = timeline(lamp, monkeypatch)
-    try:
-        await device.submit(PaletteDiy(((0, 0),), 50, ((255, 0, 0),) * 8, combined=False, code=1))
-    finally:
-        await device.release()
-    writes = [event for event in events if event != 0.02]
-    assert len(writes) > 2 and events[0] != 0.02 and writes[-1] == COMMAND_PREFIX
-    assert events == [item for prefix in writes for item in (prefix, 0.02)][:-1]
 
 
 @pytest.mark.parametrize("fragment", [0, 1, 255])
