@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import ConnectRead, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import LAYERS, PALETTE
 
@@ -25,7 +26,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.layers(LAYERS, resize=False), via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(3))
+    on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
+    yield spec.reports(read.mode, read.sections(3), on_connect)
 
 
 def identify(evidence: Advertised) -> Decision:
