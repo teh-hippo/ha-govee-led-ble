@@ -5,13 +5,12 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
-    STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .effects import LAYERS, PALETTE
+from .effects import LAYERS, MUSIC, PALETTE
 from .power import POWER_MEMORY
 from .status import ON_CONNECT
 
@@ -33,7 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(POWER_MEMORY)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(STANDARD_MUSIC_MODES, via.music, sensitivity=(0, 99))
+    yield spec.music(MUSIC, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.layers(LAYERS, resize=False), via.workshop_then_start)
 
