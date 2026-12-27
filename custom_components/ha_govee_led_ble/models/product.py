@@ -729,7 +729,7 @@ class Product:
     name_chosen: bool
     identify: Callable[[Advertised], Decision]
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
-    connection: Connection = field(default_factory=Connection)
+    connection: Connection
     layer_templates: LayerTemplates | None = None
     identity_reads: tuple[ConnectRead, ...] = VERSION_READS
     name_chosen_reads: tuple[ConnectRead, ...] | None = None

@@ -69,4 +69,9 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 PARTS = synthetic("HPART", describe)
-INDEXED_PARTS = synthetic("HINDEXED", _indexed, Connection(optional_reads=(Read.PARTS,)), reads=())
+INDEXED_PARTS = synthetic(
+    "HINDEXED",
+    _indexed,
+    Connection(section_pages_report_static_appearance_in_any_mode=False, optional_reads=(Read.PARTS,)),
+    reads=(),
+)

@@ -152,6 +152,6 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
 
 
 HVIDEO = synthetic("HVIDEO", describe, protocols=_PROTOCOLS, reads=_READS)
-_FAST = Connection(pacing=Pacing(reply=0.02, read=0.02))
+_FAST = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(reply=0.02, read=0.02))
 BORDER_VIDEO = synthetic("HVIDEO", partial(_picture, border=True), _FAST, protocols=_PROTOCOLS, reads=_READS)
 DIRECT_VIDEO = synthetic("HVIDEO", partial(_picture, border=False), _FAST, protocols=_PROTOCOLS, reads=_READS)

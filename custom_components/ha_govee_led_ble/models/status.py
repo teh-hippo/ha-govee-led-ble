@@ -84,10 +84,9 @@ class Pacing:
 
 @dataclass(frozen=True, slots=True)
 class Connection:
+    # Section and part fields set the static baseline in any mode.
+    section_pages_report_static_appearance_in_any_mode: bool
     pacing: Pacing = Pacing()
-    section_pages_report_static_appearance_in_any_mode: bool = (
-        False  # section and part fields set the static baseline in any mode
-    )
     power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()

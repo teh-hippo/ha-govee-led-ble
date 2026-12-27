@@ -6,7 +6,7 @@ from importlib import import_module
 
 from .identity import discovery_sku
 from .product import Product, reported_hardware
-from .status import VERSION_READS, Connection
+from .status import VERSION_READS
 
 
 def _models() -> dict[str, Product]:
@@ -21,7 +21,7 @@ def _models() -> dict[str, Product]:
                 name_chosen=package.name_chosen,
                 identify=package.identify,
                 describe=package.describe,
-                connection=getattr(package, "connection", Connection()),
+                connection=package.connection,
                 layer_templates=getattr(package, "layer_templates", None),
                 identity_reads=getattr(package, "identity_reads", VERSION_READS),
                 name_chosen_reads=getattr(package, "name_chosen_reads", None),

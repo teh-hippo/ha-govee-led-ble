@@ -73,7 +73,7 @@ def synthetic(
         name_chosen=False,
         identify=partial(listed_rules, protocols=protocols),
         describe=describe,
-        connection=connection or Connection(),
+        connection=connection or Connection(section_pages_report_static_appearance_in_any_mode=False),
         identity_reads=reads,
     )
 

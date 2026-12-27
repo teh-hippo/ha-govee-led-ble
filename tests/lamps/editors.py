@@ -109,9 +109,14 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.reports(read.mode)
 
 
-_LIVE = Connection(pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))
+_LIVE = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0),
+)
 COMPACT = replace(HRGBIC, sku="HZCOMPACT", describe=_compact, connection=_LIVE)
 COUNTED = replace(HRGBIC, describe=_counted, connection=_LIVE)
 STUDIO = replace(HRGBIC, describe=_studio)
 STANDARD = replace(HRGBIC, describe=_standard, connection=_LIVE)
-PRESET = replace(HRGBIC, describe=_accumulation, connection=Connection())
+PRESET = replace(
+    HRGBIC, describe=_accumulation, connection=Connection(section_pages_report_static_appearance_in_any_mode=False)
+)
