@@ -31,6 +31,9 @@ _SPEAKER_AND_ENERGY = {
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
 
 
+_SHIELDED = {"firmware": "1.00.39", "hardware": "3.06.02", "wifi_firmware": "1.02.21", "wifi_hardware": "1.05.04"}
+
+
 def _frame(text: str) -> bytes:
     payload = bytes.fromhex(text).ljust(19, b"\0")
     return payload + bytes([xor_checksum(payload)])
@@ -258,11 +261,12 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
         ("bluetooth_speaker", 6, "00800000"),
         ("energy_saving", 7, "00040000"),
         ("indicator_light", 8, "00020000"),
+        ("shield_mode", 9, "00010000"),
         ("touch_wake", 11, "00000040"),
     ],
 )
 def test_speaker_and_energy_switches(register: Register, number: int, flags: str) -> None:
-    model = resolve_for(MODEL, firmware="1.00.39", protocol="1/1")
+    model = resolve_for(MODEL, protocol="1/1", **_SHIELDED)
     assert intents.frames(model, intents.SetRegister(register, 0)) == [_frame(f"33 30 {number:02x} 00")]
     assert intents.evidence(model, intents.SetRegister(register, 0)) == "touch_key"
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 {flags}"))
@@ -292,6 +296,15 @@ def test_switching_the_speaker_on_also_starts_pairing() -> None:
 def test_later_switches_need_their_firmware(firmware: str | None, offered: set[Control]) -> None:
     controls = resolve_for(MODEL, firmware=firmware, protocol="1/1").controls
     assert controls & {"indicator_light", "touch_wake"} == offered
+
+
+@pytest.mark.parametrize(
+    ("version", "earlier"),
+    [("firmware", "1.00.35"), ("hardware", "3.06.01"), ("wifi_firmware", "1.02.20"), ("wifi_hardware", "1.05.03")],
+)
+def test_shield_mode_needs_every_version(version: str, earlier: str) -> None:
+    assert "shield_mode" in resolve_for(MODEL, protocol="1/1", **_SHIELDED).controls
+    assert "shield_mode" not in resolve_for(MODEL, protocol="1/1", **{**_SHIELDED, version: earlier}).controls
 
 
 def test_speaker_report_updates_both_switches() -> None:

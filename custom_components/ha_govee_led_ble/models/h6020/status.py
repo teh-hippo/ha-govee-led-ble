@@ -39,7 +39,15 @@ def _switch(numbers: tuple[int, ...], value: int) -> list[bytes]:
     return frames
 
 
-_HIDDEN = ("speaker_pairing", "pairing_sound", "pairing_effect", "silent_power_up", "indicator_light", "touch_wake")
+_HIDDEN = (
+    "speaker_pairing",
+    "pairing_sound",
+    "pairing_effect",
+    "silent_power_up",
+    "indicator_light",
+    "shield_mode",
+    "touch_wake",
+)
 SWITCHES = {
     name: Setting(
         name,
@@ -54,6 +62,7 @@ SWITCHES = {
         "silent_power_up": (5,),
         "energy_saving": (7,),
         "indicator_light": (8,),
+        "shield_mode": (9,),
         "touch_key": (10,),
         "touch_wake": (11,),
     }.items()

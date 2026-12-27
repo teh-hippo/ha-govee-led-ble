@@ -648,6 +648,9 @@
       "silent_power_up": {
         "name": "Silent power-up"
       },
+      "shield_mode": {
+        "name": "Shield mode"
+      },
       "touch_key": {
         "name": "Touch key"
       },

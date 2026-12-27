@@ -51,6 +51,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(SWITCHES["indicator_light"])
     if unit.firmware.at_least("1.00.39"):
         yield spec.settings(SWITCHES["touch_wake"])
+    if (
+        unit.wifi_firmware.at_least("1.02.21")
+        and unit.wifi_hardware.at_least("1.05.04")
+        and unit.firmware.at_least("1.00.36")
+        and unit.hardware.at_least("3.06.02")
+    ):
+        yield spec.settings(SWITCHES["shield_mode"])
     yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.sections(6, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)

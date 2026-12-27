@@ -170,6 +170,9 @@
       "silent_power_up": {
         "default": "mdi:volume-off"
       },
+      "shield_mode": {
+        "default": "mdi:shield-outline"
+      },
       "touch_key": {
         "default": "mdi:gesture-tap-button"
       },

@@ -872,7 +872,7 @@ types:
         doc: The switch number. 0 selects the light, 1 the base; the model names the others.
         type: u1
         valid:
-          any-of: [0, 1, 2, 3, 4, 5, 6, 7, 8, 0x0a, 0x0b]
+          any-of: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b]
       - id: value
         type: u1
         valid:
@@ -1203,6 +1203,8 @@ types:
         value: (speaker_flags & 0x04) != 0
       indicator_light:
         value: (speaker_flags & 0x02) != 0
+      shield_mode:
+        value: (speaker_flags & 0x01) != 0
       touch_key:
         value: (flags & 0x80) != 0
         if: _io.size >= 4
