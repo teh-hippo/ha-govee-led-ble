@@ -42,7 +42,7 @@ def _separation(lights: int) -> MusicMode:
     )
 
 
-def extended_music(lights: int) -> tuple[MusicMode, ...]:
+def music_with_uploaded_palettes(lights: int) -> tuple[MusicMode, ...]:
     energetic, *inline = MUSIC
     return (
         replace(energetic, default_colour=RED),

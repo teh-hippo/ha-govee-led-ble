@@ -16,7 +16,7 @@ from ..vocab import (
 from .colour import WHITE, static_colour
 from .effects import PALETTE
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
-from .music import MUSIC, extended_music
+from .music import MUSIC, music_with_uploaded_palettes
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -25,7 +25,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     levels = unit.firmware.at_least("1.00.11") and unit.hardware.at_least("1.00.01")
-    extended = (unit.protocol == "1/1" and unit.firmware.at_least("1.03.00")) or (
+    palette_music = (unit.protocol == "1/1" and unit.firmware.at_least("1.03.00")) or (
         unit.protocol == "2/1" and unit.firmware.at_least("2.02.00")
     )
     lights = 66
@@ -42,7 +42,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
     )
-    yield spec.music(extended_music if extended else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
+    yield spec.music(music_with_uploaded_palettes if palette_music else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     if levels:
@@ -53,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.external_music,
-        read.music(described_music if extended else every_colour_inline),
+        read.music(described_music if palette_music else every_colour_inline),
         read.sections(3, colour=read.sections_show_white_rgb, colour_only=not levels),
     )
 
