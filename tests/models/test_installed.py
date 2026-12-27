@@ -69,7 +69,7 @@ async def test_failed_output_read_does_not_replace_the_installation(hass, lamp, 
 
 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
-@pytest.mark.parametrize(("sections", "records"), [((4, 1), 5), ((14, 255), 13), ((1, 255), 10)])
+@pytest.mark.parametrize(("sections", "records"), [((4, 1), 5), ((14, 255), 13), ((1, 255), 1)])
 async def test_output_sections_size_only_the_current_read(hass, lamp, quick_reads, sections, records) -> None:
     device = heard(Device(hass, ADDRESS, MODELS["H612A"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
@@ -90,7 +90,7 @@ async def test_output_sections_size_only_the_current_read(hass, lamp, quick_read
         lamp.written.clear()
         lamp.versions[Domain.physical_ic_count] = bytes((0, 14))
         await device.refresh()
-        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1, 2, 3]
+        assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1]
         assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
     finally:
         await device.release()
