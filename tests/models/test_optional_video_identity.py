@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, RunAction, VideoIntent
-from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
 from tests.lamps import HVIDEO
 
 PACING = Pacing(reply=0.05, read=0.05)
@@ -79,7 +79,7 @@ async def test_camera_status_follows_fresh_mode_and_survives_reconnect(
 @pytest.mark.parametrize("raw", [8, 9, 10, 127, 128])
 async def test_partial_video_edit_uses_signed_capture_policy(hass, lamp, raw) -> None:
     model = lamp.speaks.model
-    device = Device(hass, ADDRESS, model.product)
+    device = heard(Device(hass, ADDRESS, model.product))
     expected = 9 if raw == 9 or (model.sku == "H6097" and raw in (10, 127)) else 8
     try:
         lamp.mode = bytes([0, 0, raw, 45, 1, 2, 28])
@@ -92,7 +92,7 @@ async def test_partial_video_edit_uses_signed_capture_policy(hass, lamp, raw) ->
 @pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)
 @pytest.mark.parametrize(("reconnect", "changed"), [(False, False), (True, False), (True, True)])
 async def test_picture_reentry_retains_settings_for_current_identity(hass, lamp, reconnect, changed) -> None:
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     lamp.mode = bytes([0, 0, 9, 45, 1, 2, 28])
     try:
         assert await device.submit(VideoIntent("movie", saturation=70))
@@ -109,7 +109,7 @@ async def test_picture_reentry_retains_settings_for_current_identity(hass, lamp,
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6099")], indirect=True)
 async def test_missing_optional_version_allows_picture_but_not_gated_register(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, replace(PICTURE, connection=replace(PICTURE.connection, pacing=PACING)))
+    device = heard(Device(hass, ADDRESS, replace(PICTURE, connection=replace(PICTURE.connection, pacing=PACING))))
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
     try:
         await device.submit(VideoIntent("movie"))
@@ -125,7 +125,7 @@ async def test_missing_optional_version_allows_picture_but_not_gated_register(ha
 @pytest.mark.parametrize("missing", [Domain.wifi_firmware, Domain.wifi_hardware])
 @pytest.mark.parametrize("malformed", [False, True])
 async def test_calibration_cannot_borrow_a_grant_from_the_previous_connection(hass, lamp, missing, malformed) -> None:
-    device = Device(hass, ADDRESS, CALIBRATION)
+    device = heard(Device(hass, ADDRESS, CALIBRATION))
     lamp.versions.update({Domain.wifi_firmware: b"1.00.21", Domain.wifi_hardware: b"6.01.00"})
     try:
         await device.refresh()
@@ -144,14 +144,14 @@ async def test_calibration_cannot_borrow_a_grant_from_the_previous_connection(ha
 
 @pytest.mark.parametrize("lamp", [lamp_for("HVIDEO")], indirect=True)
 async def test_queued_calibrations_each_wait_for_a_separate_completion(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, CALIBRATION)
+    device = heard(Device(hass, ADDRESS, CALIBRATION))
     lamp.versions.update({Domain.wifi_firmware: b"1.00.21", Domain.wifi_hardware: b"6.01.00"})
     await device.refresh()
     writes: asyncio.Queue[bytes] = asyncio.Queue()
     write = device.link.write
 
-    async def record(packet):
-        await write(packet)
+    async def record(packet, **kwargs):
+        await write(packet, **kwargs)
         if packet == START:
             writes.put_nowait(packet)
 

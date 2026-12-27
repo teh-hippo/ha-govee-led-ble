@@ -22,9 +22,10 @@ from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE, Domain
+from tests.identified import resolve_for
 from tests.lamps.editors import STUDIO
 
-MODEL = STUDIO.resolve(firmware="1.06.10")
+MODEL = resolve_for(STUDIO, firmware="1.06.10")
 assert MODEL.scenes is not None
 SCENE = next(iter(scenes(MODEL.scenes.catalogue).values())).label
 LAMP_SKU = MODEL.sku

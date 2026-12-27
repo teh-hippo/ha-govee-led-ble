@@ -11,7 +11,8 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Query, RunAction, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
@@ -63,7 +64,7 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
     ],
 )
 def test_independent_calibration_gates(ble, firmware, hardware, action, diagnostic) -> None:
-    model = PRODUCT.resolve(firmware=ble, hardware=ble, wifi_firmware=firmware, wifi_hardware=hardware)
+    model = resolve_for(PRODUCT, firmware=ble, hardware=ble, wifi_firmware=firmware, wifi_hardware=hardware)
     if action:
         assert frames(model, RunAction("calibrate_white_balance")) == [frame(0x33, 0xA9, 0x12)]
     else:
@@ -86,8 +87,8 @@ def test_independent_calibration_gates(ble, firmware, hardware, action, diagnost
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
 @pytest.mark.parametrize("result", ["complete", "disconnect", "timeout", "refused", "early"])
 async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, result) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
-    device.identity.observe_advertisement(frozenset({(1, 1)}))
+    device = heard(Device(hass, ADDRESS, PRODUCT))
+    device.identity.observe((1, 1))
     await device.refresh()
     assert device.state.value(DIAGNOSTIC) is None
     written = asyncio.Event()
@@ -137,8 +138,8 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
 async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
-    device.identity.observe_advertisement(frozenset({(1, 1)}))
+    device = heard(Device(hass, ADDRESS, PRODUCT))
+    device.identity.observe((1, 1))
     await device.refresh()
     handle = lamp.handle
     start = frame(0x33, 0xA9, 0x12)

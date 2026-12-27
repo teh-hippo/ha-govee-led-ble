@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
     BACKLIGHT_PALETTE,
@@ -15,9 +15,9 @@ from ..vocab import (
 from .music import selector
 from .video import BLANK_SCREEN, CALIBRATE_HDR, OWN, controls, video
 
-identity = product_identity(
-    query="physical_ic_count", protocols=("1/1", "2/1", "3/1"), optional=("wifi_firmware", "wifi_hardware")
-)
+protocols = ("1/1", "2/1", "3/1")
+name_chosen = False
+identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -51,3 +51,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4), read.video)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

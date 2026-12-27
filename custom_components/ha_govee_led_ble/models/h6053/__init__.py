@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
 from ..vocab import send_section_rgb_and_kelvin, white_by_bar
@@ -10,7 +10,8 @@ from .colour import BARS
 from .effects import PALETTE
 from .music import early_selector, music
 
-identity = product_identity(protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
 connection = Connection(part_poll=Clock.EVERY_POLL)
 
 
@@ -44,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
-        music(extended=not unit.listed or unit.firmware.at_least("1.08.00"), early=early),
+        music(extended=unit.firmware.at_least("1.08.00"), early=early),
         early_selector if early else via.paired_music,
         sensitivity=(0, 99),
     )
@@ -60,3 +61,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if split:
         yield spec.reports(read.sections(4, replay_levels_through=100))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

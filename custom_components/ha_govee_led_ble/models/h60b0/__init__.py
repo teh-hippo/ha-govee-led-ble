@@ -2,26 +2,24 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_whole, white_or_its_reported_rgb
 from .effects import RIPPLE, SCENES, SECTION_FADES, SOURCE_FADES
 from .music import MUSIC
 from .presets import PRESETS
-from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, POWER_ONLY
+from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE
 
-identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
+protocols = ("1/1", "1/2", "1/3")
+name_chosen = False
+identity_reads = connect_reads(versions=())
 connection = Connection(
     bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, "source_parts", "source_mode"), part_poll=Clock.STATE
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    if not unit.listed:
-        yield spec.light(power=via.power, brightness=via.percent)
-        yield POWER_ONLY
-        return
     yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
@@ -66,3 +64,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield PARTS_WITH_EXCHANGE if unit.protocol == "1/1" else PARTS
     yield PRESETS
     yield spec.reports(read.sections(4))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

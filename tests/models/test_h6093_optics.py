@@ -10,8 +10,9 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
-MODEL = MODELS["H6093"].resolve()
+MODEL = resolve_for(MODELS["H6093"])
 
 
 def test_projection_uses_supplied_slot_and_distinct_upload_verdict() -> None:

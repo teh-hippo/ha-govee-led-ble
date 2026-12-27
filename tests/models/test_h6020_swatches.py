@@ -4,11 +4,12 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, SegmentColour, frames
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from tests.frames import frame
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "1/3"])
 def test_section_swatches_keep_the_picked_companion_and_mask(protocol: str) -> None:
-    model = MODELS["H6020"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H6020"], protocol=protocol)
     warm = (255, 169, 87)
     outside = (255, 249, 253)
     whole = Colour(warm)

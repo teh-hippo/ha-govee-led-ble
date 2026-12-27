@@ -10,8 +10,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentColourTemp,
     frames,
 )
+from tests.identified import resolve_for
 
-EARLY = MODELS["H6053"].resolve(firmware="1.00.11", hardware="1.00.00", protocol="1/1")
+EARLY = resolve_for(MODELS["H6053"], firmware="1.00.11", hardware="1.00.00", protocol="1/1")
 
 
 @pytest.mark.parametrize(("segments", "mask"), [((1,), "01"), ((2,), "10"), ((1, 2), "11")])

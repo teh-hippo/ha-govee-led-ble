@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.advertisement import protocol_ids, read_advertisement
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId, protocol_id, read_advertisement
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     EncryptionError,
     EncryptionReason,
@@ -56,13 +56,19 @@ V1_POWER_ON_FRAME = bytes.fromhex("d7c94bb5254c7e1aabf9db93f0e760634bb000ff")
 
 
 def test_advertisement_bitfields_separate_encryption_and_protocol_id() -> None:
-    assert read_advertisement({0x8803: bytes.fromhex("ec00030100")}) == (frozenset({(3, 1)}), False)
-    assert read_advertisement({0x8843: bytes.fromhex("ec00030100")}) == (frozenset({(3, 1)}), True)
-    assert protocol_ids({0x8843: bytes.fromhex("ec00030100")}) == frozenset({(3, 1)})
-    assert read_advertisement({0x8840: bytes.fromhex("ec000301")}) == (frozenset(), True)
-    assert read_advertisement({0x8800: bytes.fromhex("ec000301")}) == (frozenset(), False)
-    assert read_advertisement({0x8843: b"\xec"}) == (frozenset(), None)
-    assert read_advertisement({}) == (frozenset(), None)
+    assert read_advertisement({0x8803: bytes.fromhex("ec00030100")}) == (ProtocolId(3, 1), False)
+    assert read_advertisement({0x8843: bytes.fromhex("ec00030100")}) == (ProtocolId(3, 1), True)
+    assert protocol_id({0x8843: bytes.fromhex("ec00030100")}) == ProtocolId(3, 1)
+    assert read_advertisement({0x8840: bytes.fromhex("ec000301")}) == (None, True)
+    assert read_advertisement({0x8800: bytes.fromhex("ec000301")}) == (None, False)
+    assert read_advertisement({0x8843: b"\xec"}) == (None, None)
+    assert read_advertisement({}) == (None, None)
+
+
+def test_first_protocol_id_record_wins() -> None:
+    records = {0x8803: bytes.fromhex("ec00020100"), 0x8813: bytes.fromhex("ec00030100")}
+    assert protocol_id(records) == ProtocolId(2, 1)
+    assert protocol_id({0x8800: bytes.fromhex("ec000301"), **records}) == ProtocolId(2, 1)
 
 
 @pytest.mark.parametrize(

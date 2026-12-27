@@ -2,12 +2,12 @@
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
@@ -111,8 +111,8 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
 
 
 _LIVE = Connection(pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))
-COMPACT = Product("HZCOMPACT", HRGBIC.identity, _compact, _LIVE)
-COUNTED = Product(HRGBIC.sku, HRGBIC.identity, _counted, _LIVE)
-STUDIO = Product(HRGBIC.sku, HRGBIC.identity, _studio, HRGBIC.connection)
-STANDARD = Product(HRGBIC.sku, HRGBIC.identity, _standard, _LIVE)
-PRESET = Product(HRGBIC.sku, HRGBIC.identity, _accumulation)
+COMPACT = replace(HRGBIC, sku="HZCOMPACT", describe=_compact, connection=_LIVE)
+COUNTED = replace(HRGBIC, describe=_counted, connection=_LIVE)
+STUDIO = replace(HRGBIC, describe=_studio)
+STANDARD = replace(HRGBIC, describe=_standard, connection=_LIVE)
+PRESET = replace(HRGBIC, describe=_accumulation, connection=Connection())

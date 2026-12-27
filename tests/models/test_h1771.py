@@ -9,9 +9,10 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, Domain
+from tests.fake_lamp import ADDRESS, Domain, heard
+from tests.identified import resolve_for
 
-MODEL = MODELS["H1771"].resolve(protocol="1/2")
+MODEL = resolve_for(MODELS["H1771"], protocol="1/2")
 
 
 def _frame(text: str) -> bytes:
@@ -44,7 +45,7 @@ def test_recover_mixed_palette_and_both_switches(selector: str, temperature: int
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2"])
 def test_only_switch_detail_updates_power_and_sources(protocol: str) -> None:
-    model = MODELS["H1771"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H1771"], protocol=protocol)
     for subtype in ("00", "ff"):
         other = decode(model, _frame(f"ee 30 {subtype} 95"))
         assert isinstance(other, Reply)
@@ -91,7 +92,7 @@ def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
 
 @pytest.mark.parametrize("lamp", ["H1771"], indirect=True)
 async def test_effect_off_leaves_gradual_unchanged(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL.product)
+    device = heard(Device(hass, ADDRESS, MODEL.product))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     lamp.camera[Domain.gradual] = 1
     await device.refresh()

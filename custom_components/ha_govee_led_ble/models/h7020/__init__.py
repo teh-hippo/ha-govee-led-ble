@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
     STANDARD_MUSIC_MODES,
@@ -15,7 +15,9 @@ from .effects import LAYERS, PALETTE
 from .power import POWER_MEMORY
 from .status import ON_CONNECT
 
-identity = product_identity(query="configured_strings", protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
+identity_reads = connect_reads(query="configured_strings")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -23,9 +25,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     installation = via.strings((1, 2), bulbs=15, nominal=15)
     bulbs = installation.lights
     yield spec.layout(lights=bulbs)
-    if not unit.listed:
-        yield spec.light(power=via.power, brightness=via.percent)
-        return
     yield spec.settings(installation)
     white = via.kelvin(2000, 9000)
 
@@ -39,3 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers(LAYERS, resize=False), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(3), read.on_connect(*ON_CONNECT))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

@@ -11,13 +11,14 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, Power, SegmentColour, frames
 from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H60B2"]
 
 
 def _lamp(firmware: str, hardware: str) -> Speaks:
-    model = PRODUCT.resolve(firmware=firmware, hardware=hardware, protocol="1/1")
+    model = resolve_for(PRODUCT, firmware=firmware, hardware=hardware, protocol="1/1")
     return Speaks(model, "synthetic", firmware.encode(), hardware.encode(), "segments", 3, music_reply_selector=0x0F)
 
 
@@ -29,7 +30,7 @@ LAMP = pytest.mark.parametrize("lamp", [DEFAULT], indirect=True)
 @LAMP
 @pytest.mark.parametrize("selector", [0x14, 0x15])
 async def test_temperature_keeps_head_colours_but_not_levels(hass, lamp, selector: int) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     lamp.segments = [(20, (1, 2, 3)), (40, (4, 5, 6)), (60, (7, 8, 9))]
     try:
         for kelvin in (4000, 0):
@@ -127,7 +128,7 @@ async def test_external_music_cannot_confirm_onboard_rhythm(hass, lamp) -> None:
     lamp.power = True
     lamp.mode = bytes.fromhex("16 4b 00 63")
     lamp.ignore_writes = True
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     try:
         await device.refresh()
         assert not await device.submit(MusicIntent("rhythm", sensitivity=99, power_on=False))
@@ -184,7 +185,7 @@ async def test_music_follows_lamp_on_setup_poll_and_reload(hass, setup_entry, la
 
 @LAMP
 async def test_indexed_first_and_last_head_and_master_switch(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     lamp.mode = bytes.fromhex("14 01 0c 80")
     lamp.power = False
     lamp.parts = [False] * 3
@@ -207,7 +208,7 @@ async def test_indexed_first_and_last_head_and_master_switch(hass, lamp) -> None
 
 @LAMP
 async def test_rejected_head_off_keeps_master_ack_over_older_observation(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     lamp.mode = bytes.fromhex("14 01 0c 80")
     lamp.power = False
     lamp.parts = [False] * 3
@@ -235,7 +236,7 @@ async def test_rejected_head_off_keeps_master_ack_over_older_observation(hass, l
 @LAMP
 @pytest.mark.parametrize("report_first", [True, False])
 async def test_master_ack_sets_all_heads_until_a_later_report(hass, lamp, monkeypatch, report_first) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     lamp.mode = bytes.fromhex("14 01 0c 80")
     await device.refresh()
     handle = lamp.handle
@@ -265,7 +266,7 @@ async def test_master_ack_sets_all_heads_until_a_later_report(hass, lamp, monkey
 )
 async def test_music_survives_reconnect(hass, lamp, body: str, onboard: int | None) -> None:
     lamp.mode = bytes.fromhex(body)
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     try:
         for _ in range(2):
             async with asyncio.timeout(5):
@@ -278,7 +279,7 @@ async def test_music_survives_reconnect(hass, lamp, body: str, onboard: int | No
 
 @LAMP
 async def test_hardware_read_blocks_on_silence_not_on_empty(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
+    device = heard(Device(hass, ADDRESS, PRODUCT))
     lamp.mode = bytes.fromhex("14 01 0c 80")
     lamp.drop[Domain.hardware] = 1
     for payload, expected in ((b"\0", None), (b"\x02 1.02.03\0tail", "1.02.03"), (b"\x03\0", "1.02.03")):

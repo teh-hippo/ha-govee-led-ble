@@ -21,12 +21,13 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, Speaks, frame
+from tests.fake_lamp import ADDRESS, Speaks, frame, heard
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
 SPEAKS = Speaks(
-    PRODUCT.resolve(), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
+    resolve_for(PRODUCT), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
 )
 
 
@@ -42,7 +43,7 @@ async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -
     key = field["key"]
     assert template[key] is None and "full_screen" not in template
     assert [option["label"] for option in field["control"]["options"]] == ["Solid", "Vivid", "Smooth", "Delicate"]
-    device = Device(hass, ADDRESS, product)
+    device = heard(Device(hass, ADDRESS, product))
     lamp.mode = bytes([0, 0, 255, 45, 1, 2, 28])
     try:
         assert await device.submit(compile_content(model, template).intent)
@@ -67,7 +68,7 @@ async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp)
     product = replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
-    device = Device(hass, ADDRESS, product)
+    device = heard(Device(hass, ADDRESS, product))
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
     try:
         for position in range(1, 5):
@@ -86,7 +87,7 @@ async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp)
 
 @pytest.mark.parametrize("identity", ["1/1", "2/1"])
 def test_hdr_and_border_have_independent_unconditional_grants(identity) -> None:
-    model = PRODUCT.resolve(protocol=identity)
+    model = resolve_for(PRODUCT, protocol=identity)
     assert frames(model, BlackBorder(False)) == [frame(0x33, 0xA9, 0x0B, 1, 0)]
     for read, selector, payload, expected in (
         (Read.BLACK_BORDER, 0x0B, [1], True),
@@ -134,8 +135,12 @@ def test_blank_screen_editor_and_data_readback(low, same, offered) -> None:
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_blank_screen_read_reports_the_lamp_policy_after_an_ack(hass, lamp) -> None:
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02))),
+        )
     )
     try:
         setting = BlankScreen(True, BlankScreenPolicy(2, 60, 1800))

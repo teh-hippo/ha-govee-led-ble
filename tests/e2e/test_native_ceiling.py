@@ -2,34 +2,29 @@
 
 import pytest
 from homeassistant.const import STATE_ON, STATE_UNKNOWN
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
-from custom_components.ha_govee_led_ble.models.vocab import Capability
-from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from custom_components.ha_govee_led_ble.studio import projection as studio
 from tests.fake_lamp import Speaks, frame
+from tests.identified import resolve_for
 from tests.lamps import NATIVE
 from tests.studio_client import live, ws
 
 ENTITY = "light.govee_hnative"
 NAME = "ihoment_NATIVE_EEFF"
-MODEL = NATIVE.resolve(firmware="1.00.41", hardware="1.04.03")
+MODEL = resolve_for(NATIVE, firmware="1.00.41", hardware="1.04.03")
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
 TEMPLATE = next(iter(studio.templates(MODEL).values()))
 
 
-def _lamp(code: int | None = None, firmware: str = "1.00.41") -> Speaks:
-    model = NATIVE.resolve(
-        firmware=firmware, hardware="1.04.03", protocol=f"1/{code}" if code else None, advertised=code is not None
-    )
-    advertised = {0x8803: bytes([0xEC, 0, 1, code])} if code is not None else {}
-    return Speaks(model, NAME, firmware.encode(), b"1.04.03", "segments", 4, advertised, native=True, part_count=2)
+def _lamp(code: int, firmware: str = "1.00.41") -> Speaks:
+    model = resolve_for(NATIVE, firmware=firmware, hardware="1.04.03", protocol=f"1/{code}")
+    return Speaks(model, NAME, firmware.encode(), b"1.04.03", "segments", 4, native=True, part_count=2)
 
 
-LAMP = pytest.mark.parametrize("lamp", [_lamp()], indirect=True)
+LAMP = pytest.mark.parametrize("lamp", [_lamp(3)], indirect=True)
 
 
 @LAMP
@@ -52,16 +47,8 @@ async def test_parts_start_unknown_and_keep_their_existing_registry_ids(hass, se
     assert lamp.segments[12][1] == (255, 255, 255)
 
 
-@pytest.mark.parametrize(
-    "lamp",
-    [
-        _lamp(firmware="1.00.42"),
-        _lamp(1),
-    ],
-    indirect=True,
-    ids=["no-colour", "whole-colour"],
-)
-async def test_native_live_with_limited_colour_support(hass, setup_entry, lamp, hass_ws_client) -> None:
+@pytest.mark.parametrize("lamp", [_lamp(1)], indirect=True)
+async def test_native_live_with_whole_colour_only(hass, setup_entry, lamp, hass_ws_client) -> None:
     lamp.power = True
     entry = await setup_entry(MODEL.sku, title="Govee NATIVE")
     assert entry.state.value == "loaded", entry.reason
@@ -69,13 +56,6 @@ async def test_native_live_with_limited_colour_support(hass, setup_entry, lamp, 
     assert (await live(client, entry, 1, TEMPLATE))["success"]
     await hass.async_block_till_done(wait_background_tasks=True)  # the Live write runs in the background
     assert lamp.mode is not None  # the effect stays on the lamp
-    if entry.runtime_data.resolved.capabilities & {Capability.RGB, Capability.COLOUR_TEMP}:
-        return
-    await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
-    mark = len(lamp.written)
-    with pytest.raises(ServiceValidationError):  # no colour to leave the effect with: nothing is sent, not even power
-        await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "effect": "off"}, blocking=True)
-    assert all(data[0] == QUERY_PREFIX for data in lamp.written[mark:])
 
 
 @LAMP

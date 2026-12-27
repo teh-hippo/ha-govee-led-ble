@@ -21,6 +21,7 @@ from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, lamp_for
+from tests.identified import resolve_for
 from tests.models import supports_static_restore
 
 UNLISTED_MODE = b"\x7b\x01"
@@ -32,7 +33,7 @@ UNLISTED_MODE = b"\x7b\x01"
     + [
         pytest.param(
             Speaks(
-                MODELS[sku].resolve(protocol="10/2", advertised=True, firmware="3.00.03", hardware="3.01.10"),
+                resolve_for(MODELS[sku], protocol="10/2", firmware="3.00.03", hardware="3.01.10"),
                 f"GBK_{sku}_EEFF",
                 b"3.00.03",
                 b"3.01.10",
@@ -120,8 +121,7 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
 async def test_registered_ceiling_controller_needs_no_fallback(hass, setup_entry, lamp, sections) -> None:
     entry = await setup_entry(lamp.speaks.model.sku)
     assert entry.runtime_data.resolved.segments == sections
-    assert not entry.runtime_data.unlisted_protocol_id
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
+    assert entry.runtime_data.device.identity.missing == []
 
 
 @pytest.mark.parametrize("lamp", ["H617A"], indirect=True)

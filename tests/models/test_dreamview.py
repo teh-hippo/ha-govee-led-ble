@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import Domain, frame, lamp_for
+from tests.identified import resolve_for
 
 VIDEO_LAMPS = [
     sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and group.commands.sample
@@ -69,7 +70,7 @@ def test_music_group_limits() -> None:
         if (group := model.dreamview) is not None and group.commands.sample is None and group.same_brightness
     }
     assert groups == MUSIC_GROUPS
-    assert all(MODELS["H6076"].resolve(protocol=protocol).dreamview for protocol in ("1/1", "2/1"))
+    assert all(resolve_for(MODELS["H6076"], protocol=protocol).dreamview for protocol in ("1/1", "2/1"))
 
 
 @pytest.mark.parametrize("lamp", MUSIC_GROUPS, indirect=True)

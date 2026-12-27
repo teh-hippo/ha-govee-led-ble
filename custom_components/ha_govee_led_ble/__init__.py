@@ -89,7 +89,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     entry.async_on_unload(lambda: _clear_unexpected(hass, entry))
     await async_update_panel(hass, studio=get_studio(hass) is not None)
     await coordinator.async_config_entry_first_refresh()
-    _flag_unlisted_protocol_id(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
     return True
@@ -113,7 +112,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> bo
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     ir.async_delete_issue(hass, DOMAIN, f"unsupported_model_{entry.entry_id}")
-    ir.async_delete_issue(hass, DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
     ir.async_delete_issue(hass, DOMAIN, f"unexpected_messages_{entry.entry_id}")
     if entry.unique_id is not None:
         hass.data.get(ENCRYPTION_LATCHES, {}).pop(entry.unique_id, None)
@@ -125,35 +123,6 @@ def _warm_entry(model: Product) -> None:
     schema_root(model.schema)
     catalogue.warm_scenes(model)
     _ = model.required_reads
-
-
-def _flag_unlisted_protocol_id(hass: HomeAssistant, entry: ConfigEntry, coordinator: GoveeCoordinator) -> None:
-    """A protocol ID the model does not list is our miss: ask for a report, pre-filled with what identifies the lamp."""
-    issue_id = f"unlisted_protocol_id_{entry.entry_id}"
-    identity, model = coordinator.device.identity, coordinator.model
-    if not coordinator.unlisted_protocol_id:
-        ir.async_delete_issue(hass, DOMAIN, issue_id)
-        return
-    facts = {
-        "model": model.sku,
-        "protocol_id": str(identity.protocol_id),
-        "using_protocol_id": str(identity.selection.effective),
-        "firmware": str(identity.firmware),
-        "hardware": str(identity.hardware),
-    }
-    title = f"{model.sku}: unlisted protocol ID {facts['protocol_id']}"
-    ir.async_create_issue(
-        hass,
-        DOMAIN,
-        issue_id,
-        config_entry_id=entry.entry_id,
-        is_persistent=True,
-        is_fixable=False,
-        severity=ir.IssueSeverity.WARNING,
-        translation_key="unlisted_protocol_id",
-        translation_placeholders=facts,
-        learn_more_url=_report_url(title, facts),
-    )
 
 
 def _report_url(title: str, facts: dict[str, str]) -> str:

@@ -40,7 +40,16 @@ from .effects import (
     Start,
 )
 from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayout
-from .identity import IdentityPolicy
+from .identity import (
+    Advertised,
+    AwaitAdvertisement,
+    Choice,
+    Decision,
+    IdentityUnresolvedError,
+    NameChosen,
+    ProtocolRules,
+    Rejected,
+)
 from .lamp_presets import DevicePresets
 from .layered_presets import LayerTemplates
 from .light_routes import bind_commands
@@ -53,7 +62,17 @@ from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from .section_colour import SectionColour
 from .static_colour import StaticColour
-from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, ReadName, StandardStatus
+from .status import (
+    IDENTITY_READS,
+    VERSION_READS,
+    Connection,
+    ConnectRead,
+    Pacing,
+    PartStatus,
+    Read,
+    ReadName,
+    StandardStatus,
+)
 from .versions import ReportedVersion, Version, parse
 from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
@@ -635,8 +654,6 @@ class Specification:
 class Unit:
     sku: str
     _protocol: str | None
-    advertised: bool
-    unlisted: bool
     firmware: ReportedVersion
     hardware: ReportedVersion
     wifi_firmware: ReportedVersion
@@ -645,14 +662,15 @@ class Unit:
     _dependencies: set[ReadName] | None = field(default=None, compare=False, repr=False)
 
     @property
-    def protocol(self) -> str | None:
-        if self._dependencies is not None:
-            self._dependencies.add(Read.PROTOCOL_ID)
+    def protocol(self) -> str:
+        """The registered ID whose rules the lamp runs; a name-chosen controller has none."""
+        if self._protocol is None:
+            raise AttributeError(f"{self.sku} runs its name-chosen controller and has no protocol rules")
         return self._protocol
 
     @property
-    def listed(self) -> bool:
-        return self.protocol is not None and not self.unlisted
+    def name_chosen(self) -> bool:
+        return self._protocol is None
 
     @property
     def hardware_1x(self) -> bool:
@@ -666,13 +684,48 @@ class Unit:
         )
 
 
+def reported_hardware(firmware: str | None, hardware: str | None) -> str | None:
+    return hardware
+
+
 @dataclass(frozen=True)
+class Identified:
+    """A product's decision on one set of advertisement evidence; only `Product.identified` makes one."""
+
+    product: Product
+    evidence: Advertised
+    decision: Decision
+
+    @property
+    def choice(self) -> Choice | None:
+        return self.decision if isinstance(self.decision, ProtocolRules | NameChosen) else None
+
+
+@dataclass(frozen=True, kw_only=True)
 class Product:
-    sku: str
-    identity: IdentityPolicy
+    sku: str = field(kw_only=False)
+    protocols: tuple[str, ...]
+    name_chosen: bool
+    identify: Callable[[Advertised], Decision]
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
     connection: Connection = field(default_factory=Connection)
     layer_templates: LayerTemplates | None = None
+    identity_reads: tuple[ConnectRead, ...] = VERSION_READS
+    name_chosen_reads: tuple[ConnectRead, ...] | None = None
+    hardware: Callable[[str | None, str | None], str | None] = reported_hardware
+
+    def __post_init__(self) -> None:
+        if not self.protocols:
+            raise ValueError(f"{self.sku} lists no protocol IDs")
+
+    def identified(self, evidence: Advertised) -> Identified:
+        return Identified(self, evidence, self.identify(evidence))
+
+    def reads_for(self, *, name_chosen: bool) -> tuple[ConnectRead, ...]:
+        """The identity reads on a new connection for the controller the lamp runs."""
+        if name_chosen and self.name_chosen_reads is not None:
+            return self.name_chosen_reads
+        return self.identity_reads
 
     @cached_property
     def controls(self) -> frozenset[ControlName]:
@@ -687,17 +740,16 @@ class Product:
 
     @cached_property
     def required_reads(self) -> frozenset[ReadName]:
-        reads = {step.read for step in self.identity.reads if not step.optional and step.reply_interval is None}
+        return self.required_reads_for(name_chosen=False)
+
+    def required_reads_for(self, *, name_chosen: bool) -> frozenset[ReadName]:
+        steps = self.reads_for(name_chosen=name_chosen)
+        reads = {step.read for step in steps if not step.optional and step.reply_interval is None}
         reads.update(self._inventory[1])
-        if self.identity.require_listed_protocol_id:
-            reads.add(Read.PROTOCOL_ID)
+        reads.difference_update(step.read for step in steps if step.optional)
         if Read.PHYSICAL_IC_COUNT in self.connection.bulk_connect:
             reads.add(Read.PHYSICAL_IC_COUNT)
         return frozenset(reads)
-
-    def awaits_protocol_id(self, name: str) -> bool:
-        """Whether this lamp's behaviour depends on an ID that its Bluetooth name does not already settle."""
-        return Read.PROTOCOL_ID in self.required_reads and not self.identity.name_settles_controller(name)
 
     @property
     def pacing(self) -> Pacing:
@@ -720,8 +772,8 @@ class Product:
         """Collect possible menus before setup, including predicates hidden behind earlier conditions."""
         found: list[Resolved] = []
         dependencies: set[ReadName] = set()
-        protocols: list[str | None] = [str(pair) for pair in sorted(self.identity.protocol_ids)]
-        if self.identity.accepts_original:
+        protocols: list[str | None] = list(self.protocols)
+        if self.name_chosen:
             protocols.append(None)
         for protocol in protocols:
             points: list[set[Version | None]] = [{None, (0, 0, 0)} for _ in range(4)]
@@ -735,31 +787,18 @@ class Product:
                     fw, hw, wifi_fw, wifi_hw = (
                         ReportedVersion(value, bounds) for value, bounds in zip(values, points, strict=True)
                     )
-                    for advertised in (
-                        (False, True) if protocol and self.identity.queries_protocol else (bool(protocol),)
-                    ):
-                        unit = Unit(
-                            self.sku,
-                            protocol,
-                            advertised,
-                            False,
-                            fw,
-                            hw,
-                            wifi_fw,
-                            wifi_hw,
-                            Menus(SceneMenu(self.folder)),
-                            dependencies,
-                        )
-                        variant = self._describe(unit, Reports(None, None), ())
-                        if variant not in found:
-                            found.append(variant)
+                    unit = Unit(
+                        self.sku, protocol, fw, hw, wifi_fw, wifi_hw, Menus(SceneMenu(self.folder)), dependencies
+                    )
+                    variant = self._describe(unit, Reports(None, None), ())
+                    if variant not in found:
+                        found.append(variant)
         return tuple(found), frozenset(dependencies)
 
     def resolve(
         self,
+        identified: Identified,
         *,
-        protocol: str | None = None,
-        advertised: bool = False,
         firmware: str | None = None,
         hardware: str | None = None,
         wifi_firmware: str | None = None,
@@ -770,16 +809,29 @@ class Product:
     ) -> Resolved:
         unit = Unit(
             self.sku,
-            protocol,
-            advertised,
-            protocol is not None and all(str(pair) != protocol for pair in self.identity.protocol_ids),
+            self._rules(identified),
             ReportedVersion(parse(firmware)),
-            ReportedVersion(parse(self.identity.hardware(firmware, hardware))),
+            ReportedVersion(parse(self.hardware(firmware, hardware))),
             ReportedVersion(parse(wifi_firmware)),
             ReportedVersion(parse(wifi_hardware)),
             Menus(SceneMenu(self.folder)),
         )
         return self._describe(unit, Reports(lights, configured_strings), scene_groups)
+
+    def _rules(self, identified: Identified) -> str | None:
+        """Admit only this product's own decision on the evidence it was made from."""
+        if identified.product is not self or self.identify(identified.evidence) != identified.decision:
+            raise IdentityUnresolvedError(f"{self.sku} did not make this decision")
+        match identified.decision:
+            case ProtocolRules(rules=rules) if rules in self.protocols:
+                return rules
+            case NameChosen() if self.name_chosen:
+                return None
+            case Rejected(reason=reason):
+                raise IdentityUnresolvedError(f"{self.sku}: {reason.described}")
+            case AwaitAdvertisement():
+                raise IdentityUnresolvedError(f"{self.sku}: no protocol ID advertised yet")
+        raise IdentityUnresolvedError(f"{self.sku} has no rules for {identified.decision}")
 
     def _describe(self, unit: Unit, reports: Reports, scene_groups: SceneGroupLayout) -> Resolved:
         declarations = self.describe(unit, Specification(), Operations(reports), reports)
@@ -794,8 +846,8 @@ class Resolved:
     scene_groups: SceneGroupLayout
 
     @property
-    def identity(self) -> IdentityPolicy:
-        return self.product.identity
+    def identity_reads(self) -> tuple[ConnectRead, ...]:
+        return self.product.reads_for(name_chosen=self.unit.name_chosen)
 
     @property
     def folder(self) -> str:
@@ -1192,7 +1244,7 @@ class Resolved:
     @property
     def connect_reads(self) -> tuple[ConnectRead, ...]:
         """Individual queries on connection, excluding the combined reply and settings."""
-        return self.identity.reads + self.status.connect
+        return self.identity_reads + self.status.connect
 
     @property
     def asked_once(self) -> frozenset[ReadName]:
@@ -1206,7 +1258,7 @@ class Resolved:
             bulk.add(Read.LAMP_PRESETS)
         bulk.update(read for action in self.actions if not action.rearranges for read in action.then)
         groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
-        identity = frozenset(step.read for step in self.identity.reads)
+        identity = frozenset(step.read for step in self.identity_reads)
         return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
 
     @property

@@ -25,8 +25,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, lamp_for
+from tests.fake_lamp import ADDRESS, heard, lamp_for
 from tests.frames import frame
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize(
@@ -40,7 +41,7 @@ from tests.frames import frame
 )
 async def test_modern_strip_palette_adds_no_delay_through_activation(hass, lamp) -> None:
     effect = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     writes: list[tuple[int, float]] = []
@@ -80,7 +81,7 @@ async def test_modern_strip_palette_adds_no_delay_through_activation(hass, lamp)
     ],
 )
 def test_brightness_scale(sku, firmware, pair, hardware, minimum, raw) -> None:
-    model = MODELS[sku].resolve(firmware=firmware, hardware=hardware, protocol=f"{pair[0]}/{pair[1]}")
+    model = resolve_for(MODELS[sku], firmware=firmware, hardware=hardware, protocol=f"{pair[0]}/{pair[1]}")
     assert frames(model, Query(Read.BRIGHTNESS)) == [frame(0xAA, 4)]
     assert frames(model, Brightness(1)) == [frame(0x33, 4, minimum)]
     assert frames(model, Brightness(50)) == [frame(0x33, 4, raw)]
@@ -91,7 +92,7 @@ def test_brightness_scale(sku, firmware, pair, hardware, minimum, raw) -> None:
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
 @pytest.mark.parametrize(("hardware", "raw"), [(None, 100), ("1.00.02", 254), ("2.01.00", 100)])
 def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
-    model = MODELS["H6117"].resolve(firmware="1.06.00", hardware=hardware, protocol=protocol)
+    model = resolve_for(MODELS["H6117"], firmware="1.06.00", hardware=hardware, protocol=protocol)
     assert frames(model, Brightness(100)) == [frame(0x33, 4, raw)]
     assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
 
@@ -99,7 +100,7 @@ def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
 @pytest.mark.parametrize("selector", [0x02, 0x0B, 0x0D, 0x15])
 @pytest.mark.parametrize("kelvin", [-1, 0, 4000])
 def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
-    model = MODELS["H6127"].resolve(firmware="1.03.00", hardware="1.00.04", protocol="10/3")
+    model = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     reply = status.decode(model, frame(0xAA, 5, selector, 0, kelvin.to_bytes(2, signed=True)))
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("colour_fallback" if selector == 0x0B else "static", kelvin)
@@ -107,7 +108,7 @@ def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
 
 
 def test_early_10_3_blending_keeps_one_section_with_standard_music_and_uploads() -> None:
-    model = MODELS["H6127"].resolve(firmware="1.03.00", hardware="1.00.04", protocol="10/3")
+    model = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     assert model.segments == 1
     assert frames(model, Query(Read.COLOUR_MODE)) == [frame(0xAA, 5, 1)]
     assert frames(model, MusicIntent("energetic", sensitivity=50, power_on=False)) == [
@@ -122,7 +123,7 @@ def test_early_10_3_blending_keeps_one_section_with_standard_music_and_uploads()
     assert frames(model, SetRegister(Register.GRADUAL, 1)) == [frame(0x33, 0xA3, 1)]
     assert status.decode(model, frame(0xAA, 0xA3, 1)) == status.Reply((Read.GRADUAL, 0), {"gradual": 1})
 
-    previous = MODELS["H6127"].resolve(firmware="1.03.00", hardware="2.01.00", protocol="10/2")
+    previous = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="2.01.00", protocol="10/2")
     assert Read.GRADUAL not in previous.setting_reads
     assert frames(previous, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]
 
@@ -140,7 +141,7 @@ def test_early_10_3_blending_keeps_one_section_with_standard_music_and_uploads()
 )
 @pytest.mark.parametrize("sku", ["H6125", "H6127"])
 def test_palette_upload_follows_the_protocol_before_sections(sku: str, protocol: str | None, prefix: int) -> None:
-    model = MODELS[sku].resolve(firmware="1.03.00", hardware="2.01.00", protocol=protocol)
+    model = resolve_for(MODELS[sku], firmware="1.03.00", hardware="2.01.00", protocol=protocol)
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
     assert frames(model, palette)[0][0] == prefix
 
@@ -171,7 +172,7 @@ async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp
     ],
 )
 def test_a_first_board_strip_gets_time_to_store_each_music_packet(sku: str, protocol: str | None) -> None:
-    model = MODELS[sku].resolve(firmware="1.07.00", hardware="1.00.01", protocol=protocol)
+    model = resolve_for(MODELS[sku], firmware="1.07.00", hardware="1.00.01", protocol=protocol)
     sent = frames(model, MusicIntent("bloom", 50, power_on=False))
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in sent) > 1
     assert model.pacing.byte_index_upload_interval == 0.3

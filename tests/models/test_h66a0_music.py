@@ -9,6 +9,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import fragment_byte_
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.frames import frame
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
@@ -18,7 +19,7 @@ _EDIT = ((1, 2, 3), (4, 5, 6))
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_fountain_sensitivity_selector_preserves_body(protocol) -> None:
-    model = PRODUCT.resolve(protocol=protocol)
+    model = resolve_for(PRODUCT, protocol=protocol)
     packets = frames(model, MusicIntent("fountain", 50, sensitivity_only=True))
     assert len(packets) == 1 and packets[0][:5] == bytes.fromhex("33 05 13 35 32")
     direction = MusicIntent("fountain", 50, parameters=(("direction", "clockwise"),))
@@ -26,13 +27,13 @@ def test_fountain_sensitivity_selector_preserves_body(protocol) -> None:
 
 
 def test_windmill_needs_two_colours() -> None:
-    model = PRODUCT.resolve()
+    model = resolve_for(PRODUCT)
     with pytest.raises(ValueError, match="2 to 8"):
         frames(model, MusicIntent("windmill", palette=(_EDIT[0],)))
 
 
 def test_three_light_fountain_edit_to_two_way_emits_zero_pieces(monkeypatch) -> None:
-    model = PRODUCT.resolve(lights=3)
+    model = resolve_for(PRODUCT, lights=3)
     assert model.music is not None
     fountain = next(mode for mode in model.music.modes if mode.slug == "fountain")
     assert fountain.preset is not None
@@ -55,7 +56,7 @@ def test_three_light_fountain_edit_to_two_way_emits_zero_pieces(monkeypatch) -> 
     ],
 )
 def test_companion_bytes(lights, slug, code, initial, edits, edited) -> None:
-    model = PRODUCT.resolve(lights=lights)
+    model = resolve_for(PRODUCT, lights=lights)
     for palette, parameters, body in [
         (None, (), _DEFAULT + initial),
         (_EDIT, edits, bytes.fromhex("02010203040506") + edited),
@@ -70,7 +71,7 @@ def test_companion_bytes(lights, slug, code, initial, edits, edited) -> None:
     [(1, 0, 0, 80), (3, 0, 1, 80), (29, 7, 9, 80), (30, 3, 5, 85), (60, 6, 10, 85), (None, 9, 15, 85)],
 )
 def test_fountain_direction_geometry(lights, two, one, speed) -> None:
-    model = PRODUCT.resolve(lights=lights)
+    model = resolve_for(PRODUCT, lights=lights)
     for direction, start, length, count in [
         (None, 1, 2, two),
         ("two_way", 1, 2, two),
@@ -86,7 +87,7 @@ def test_fountain_direction_geometry(lights, two, one, speed) -> None:
 
 @pytest.mark.parametrize(("calm", "style", "speed"), [(None, 1, 20), (True, 1, 20), (False, 0, 80)])
 def test_rhythm_and_bloom_start_soft(calm, style, speed) -> None:
-    model = PRODUCT.resolve()
+    model = resolve_for(PRODUCT)
     settings = catalogue(model)["music"]["settings"]
     assert all(settings[mode]["calm_default"] for mode in ("rhythm", "bloom"))
     rhythm = frames(model, MusicIntent("rhythm", 50, calm=calm, power_on=False))

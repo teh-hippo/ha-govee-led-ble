@@ -13,7 +13,8 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, PaletteDiy, Power, Scene
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from tests.fake_lamp import ADDRESS, Domain, frame
+from tests.fake_lamp import ADDRESS, Domain, frame, heard
+from tests.identified import resolve_for
 
 LAMP_SKU = "H6008"
 
@@ -22,7 +23,7 @@ LAMP_SKU = "H6008"
 async def device(hass, lamp, request):
     model = MODELS[LAMP_SKU]
     connection = replace(model.connection, pacing=replace(model.pacing, read=0.05))
-    device = Device(hass, ADDRESS, replace(model, connection=connection))
+    device = heard(Device(hass, ADDRESS, replace(model, connection=connection)))
     protocol = getattr(request, "param", 2)
     device.advertisement({0x8801: bytes((0xEC, 0, protocol, 1))}, lamp.speaks.name)
     yield device
@@ -63,7 +64,7 @@ async def test_bulb_leaves_scene_only_with_matching_static_readback(device, lamp
 
 
 def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
-    bulb = MODELS[LAMP_SKU].resolve()
+    bulb = resolve_for(MODELS[LAMP_SKU])
     assert bulb.light.rgb is not None
     light = replace(bulb.light, rgb=replace(bulb.light.rgb, write=send_section_rgb_and_kelvin))
     model = replace(bulb, declarations=tuple(light if item is bulb.light else item for item in bulb.declarations))

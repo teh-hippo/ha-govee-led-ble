@@ -8,12 +8,13 @@ from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Repl
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import bulk_frames
 from tests.frames import frame
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2"])
 @pytest.mark.parametrize(("raw", "expected"), [(50, 50), (255, 99)])
 def test_h1771_music_sensitivity_in_standalone_and_combined_status(protocol, raw, expected) -> None:
-    model = MODELS["H1771"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H1771"], protocol=protocol)
     for packet in (frame(0xAA, 5, 0x13, 4, raw), *bulk_frames(bytes([5, 3, 0x13, 4, raw]))):
         reply = decode(model, packet)
         assert isinstance(reply, Reply) and reply.inline_music is not None
@@ -23,7 +24,7 @@ def test_h1771_music_sensitivity_in_standalone_and_combined_status(protocol, raw
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_h6042_sensitivity_precedes_music_code(protocol) -> None:
-    model = MODELS["H6042"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H6042"], protocol=protocol)
     reply = decode(model, frame(0xAA, 5, 0x13, 100, 75, 1))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", 75)
     assert reply.inline_music is not None and reply.inline_music.sensitivity == 99
@@ -33,7 +34,7 @@ def test_h6042_sensitivity_precedes_music_code(protocol) -> None:
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
 def test_h607c_music_tail_does_not_change_live_ownership(protocol) -> None:
-    model = MODELS["H607C"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H607C"], protocol=protocol)
     state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     revisions = []
     for tail in (bytes(5), bytes([1, 1, 2, 3, 4])):
@@ -59,7 +60,7 @@ def test_h607c_music_tail_does_not_change_live_ownership(protocol) -> None:
     ],
 )
 def test_panel_music_readback_distinguishes_short_and_styled_replies(sku, protocol) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     for code in (50, 77, 78, 79, 80, 81):
         short = decode(model, frame(0xAA, 5, 0x13, code, 100, 1, 1, 2, 3))
         assert isinstance(short, Reply) and short.inline_music is not None
@@ -85,7 +86,7 @@ def test_panel_music_readback_distinguishes_short_and_styled_replies(sku, protoc
     ],
 )
 def test_music_colour_changes_without_a_programme_change(sku, code, prefix, style) -> None:
-    model = MODELS[sku].resolve(protocol="2/2" if sku == "H61F5" else "1/1")
+    model = resolve_for(MODELS[sku], protocol="2/2" if sku == "H61F5" else "1/1")
     state = DeviceState(lambda: model, False)
     for red in (10, 11):
         reply = decode(model, frame(0xAA, 5, 0x13, code, 120, *prefix, red, 22, 33))
@@ -108,7 +109,7 @@ def test_music_colour_changes_without_a_programme_change(sku, code, prefix, styl
     ],
 )
 def test_uploaded_music_ignores_colour_shaped_padding(sku, codes) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     for code in codes:
         reply = decode(model, frame(0xAA, 5, 0x13, code, 55, 1, 1, 2, 3, 4))
         assert isinstance(reply, Reply) and reply.inline_music is not None
@@ -120,12 +121,12 @@ def test_uploaded_music_ignores_colour_shaped_padding(sku, codes) -> None:
 @pytest.mark.parametrize("selector", [0x0C, 0x13])
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1", "4/1"])
 def test_camera_music_layout_depends_on_protocol_not_selector(protocol, selector) -> None:
-    model = MODELS["H6199"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H6199"], protocol=protocol)
     reply = decode(model, frame(0xAA, 5, selector, 4, 55, 2, 1, 11, 22, 33))
     assert isinstance(reply, Reply) and reply.inline_music is not None
-    original = protocol == "1/1"
-    assert reply.inline_music.style == (None if original else 2)
-    assert reply.inline_music.colour == ((1, 11, 22) if original else (11, 22, 33))
+    unstyled = protocol == "1/1"
+    assert reply.inline_music.style == (None if unstyled else 2)
+    assert reply.inline_music.colour == ((1, 11, 22) if unstyled else (11, 22, 33))
 
 
 @pytest.mark.parametrize("selector", [0x03, 0x0C, 0x0E, 0x11, 0x13])
@@ -139,7 +140,7 @@ def test_camera_music_layout_depends_on_protocol_not_selector(protocol, selector
     ],
 )
 def test_strip_music_always_reports_styled_settings(sku, protocol, selector) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     reply = decode(model, frame(0xAA, 5, selector, 4, 55, 2, 1, 11, 22, 33))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.inline_music.sensitivity == 55
@@ -161,7 +162,7 @@ def test_strip_music_always_reports_styled_settings(sku, protocol, selector) -> 
     ],
 )
 def test_early_and_later_strip_music_replies(sku, selector, body, style, colour) -> None:
-    reply = decode(MODELS[sku].resolve(protocol="1/1", firmware="1.08.00"), frame(0xAA, 5, selector, *body))
+    reply = decode(resolve_for(MODELS[sku], protocol="1/1", firmware="1.08.00"), frame(0xAA, 5, selector, *body))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", body[0])
     detail = reply.inline_music
     assert detail is not None
@@ -183,7 +184,7 @@ def test_early_and_later_strip_music_replies(sku, selector, body, style, colour)
     ],
 )
 def test_original_strip_music_replies(sku, selector, body, colour, complete) -> None:
-    reply = decode(MODELS[sku].resolve(protocol="1/1", firmware="1.02.00"), frame(0xAA, 5, selector, *body))
+    reply = decode(resolve_for(MODELS[sku], protocol="1/1", firmware="1.02.00"), frame(0xAA, 5, selector, *body))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", body[0])
     detail = reply.inline_music
     assert detail is not None and detail.style is None
@@ -192,14 +193,14 @@ def test_original_strip_music_replies(sku, selector, body, colour, complete) -> 
 
 def test_h605c_music_always_reports_its_style_and_colour() -> None:
     for code in (3, 5):
-        reply = decode(MODELS["H605C"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, code, 120, 1, 1, 11, 22, 33))
+        reply = decode(resolve_for(MODELS["H605C"], protocol="1/1"), frame(0xAA, 5, 0x13, code, 120, 1, 1, 11, 22, 33))
         assert isinstance(reply, Reply) and reply.inline_music is not None
         detail = reply.inline_music
         assert (detail.sensitivity, detail.style, detail.colour) == (99, 1, (11, 22, 33))
 
 
 def test_h60b0_music_reports_only_its_sensitivity() -> None:
-    reply = decode(MODELS["H60B0"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, 48, 120, 1, 1, 11, 22, 33))
+    reply = decode(resolve_for(MODELS["H60B0"], protocol="1/1"), frame(0xAA, 5, 0x13, 48, 120, 1, 1, 11, 22, 33))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     detail = reply.inline_music
     assert (detail.sensitivity, detail.style, detail.colour, detail.complete) == (99, None, None, False)
@@ -219,7 +220,7 @@ def test_h60b0_music_reports_only_its_sensitivity() -> None:
     ],
 )
 def test_bar_music_reports_its_settings_without_choosing_a_bar_colour(sku, selector, body, style, complete) -> None:
-    reply = decode(MODELS[sku].resolve(protocol="1/1"), frame(0xAA, 5, selector, *body))
+    reply = decode(resolve_for(MODELS[sku], protocol="1/1"), frame(0xAA, 5, selector, *body))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", body[0])
     detail = reply.inline_music
     assert detail is not None and detail.colour is None
@@ -227,14 +228,14 @@ def test_bar_music_reports_its_settings_without_choosing_a_bar_colour(sku, selec
 
 
 def test_hdmi_music_requires_an_exact_fixed_colour_flag() -> None:
-    reply = decode(MODELS["H8604"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, 5, 55, 2, 1, 2, 3, 4, 5))
+    reply = decode(resolve_for(MODELS["H8604"], protocol="1/1"), frame(0xAA, 5, 0x13, 5, 55, 2, 1, 2, 3, 4, 5))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.inline_music.colour is None
 
 
 @pytest.mark.parametrize("tail", [(), (55,), (55, 1, 12, 34)])
 def test_combined_chromatic_music_does_not_invent_missing_colour(tail) -> None:
-    model = MODELS["H7046"].resolve(protocol="1/1")
+    model = resolve_for(MODELS["H7046"], protocol="1/1")
     (packet,) = bulk_frames(bytes((5, 2 + len(tail), 0x13, 65, *tail)))
     reply = decode(model, packet)
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", 65)
@@ -247,7 +248,7 @@ def test_combined_chromatic_music_does_not_invent_missing_colour(tail) -> None:
 
 @pytest.mark.parametrize(("code", "raw", "expected"), [(3, 42, 42), (0x59, 100, 99), (0x8E, 255, 99)])
 def test_h7025_music_reports_sensitivity_without_palette(code, raw, expected) -> None:
-    model = MODELS["H7025"].resolve(protocol="1/1")
+    model = resolve_for(MODELS["H7025"], protocol="1/1")
     reply = decode(model, frame(0xAA, 5, 0x13, code, raw))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.fields["mode"] == ("music", code)
@@ -260,7 +261,7 @@ def test_h7025_music_reports_sensitivity_without_palette(code, raw, expected) ->
     [("H6097", "speed", 12, 12), ("H6099", "speed", 10, 7), ("H612A", "segment_count", 10, 10)],
 )
 def test_day_and_night_studio_controls(sku: str, control: str, maximum: int, default: int) -> None:
-    settings = catalogue(MODELS[sku].resolve(protocol="1/1"))["music"]["settings"]
+    settings = catalogue(resolve_for(MODELS[sku], protocol="1/1"))["music"]["settings"]
     parameters = settings["day_and_night"]["parameters"]
     assert ("segment_count" in parameters) is (control == "segment_count")
     speed = parameters[control]
@@ -280,7 +281,7 @@ def test_day_and_night_studio_controls(sku: str, control: str, maximum: int, def
     ],
 )
 def test_rhythm_flag_music_readback_ignores_write_limits(sku: str, body: tuple[int, ...]) -> None:
-    reply = decode(MODELS[sku].resolve(protocol="1/1"), frame(0xAA, 0x05, 0x0F, *body))
+    reply = decode(resolve_for(MODELS[sku], protocol="1/1"), frame(0xAA, 0x05, 0x0F, *body))
 
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("music", body[0])
@@ -288,7 +289,7 @@ def test_rhythm_flag_music_readback_ignores_write_limits(sku: str, body: tuple[i
 
 @pytest.mark.parametrize("sku", ["H6072", "H6076"])
 def test_same_floor_preset_invalidates_retained_settings_only_when_changed(sku: str) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     for sensitivity, changed in ((50, False), (51, True)):
         reply = decode(model, frame(0xAA, 5, 0x0F, 0x4D, sensitivity))
@@ -302,7 +303,7 @@ def test_same_floor_preset_invalidates_retained_settings_only_when_changed(sku: 
 
 @pytest.mark.parametrize("selector", [0x0F, 0x13])
 def test_combined_music_preserves_matching_detail_but_detects_sensitivity_changes(selector: int) -> None:
-    model = MODELS["H6076"].resolve(protocol="2/1")
+    model = resolve_for(MODELS["H6076"], protocol="2/1")
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     standalone = decode(model, frame(0xAA, 5, 0x0F, 4, 50, 1, 1, 12, 34, 56))
     assert isinstance(standalone, Reply)
@@ -330,7 +331,7 @@ def test_combined_music_preserves_matching_detail_but_detects_sensitivity_change
 
 @pytest.mark.parametrize("mode", [0x00, 0x0C, 0x0F, 0x47, 0x7E])
 def test_a_mode_the_lamp_does_not_have_is_reported_without_details(mode: int) -> None:
-    reply = decode(MODELS["H61F5"].resolve(protocol="2/2"), frame(0xAA, 0x05, mode, 0x04, 100, 1, 0))
+    reply = decode(resolve_for(MODELS["H61F5"], protocol="2/2"), frame(0xAA, 0x05, mode, 0x04, 100, 1, 0))
 
     assert isinstance(reply, Reply) and set(reply.fields) == {"mode"}
     reported = reply.fields["mode"]
@@ -342,34 +343,34 @@ def test_a_mode_the_lamp_does_not_have_is_reported_without_details(mode: int) ->
 
 
 def test_plain_music_readback_accepts_unknown_mode_and_reported_sensitivity() -> None:
-    reply = decode(MODELS["H6127"].resolve(protocol="1/1"), frame(0xAA, 0x05, 0x01, 7, 100))
+    reply = decode(resolve_for(MODELS["H6127"], protocol="1/1"), frame(0xAA, 0x05, 0x01, 7, 100))
 
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("music", 7)
 
 
 def test_early_music_readback_ignores_write_limits_and_unused_flags() -> None:
-    reply = decode(MODELS["H6199"].resolve(protocol="1/1"), frame(0xAA, 0x05, 0x0C, 5, 100, 2, 2, 1, 2, 3))
+    reply = decode(resolve_for(MODELS["H6199"], protocol="1/1"), frame(0xAA, 0x05, 0x0C, 5, 100, 2, 2, 1, 2, 3))
 
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("music", 5)
     assert reply.inline_music is not None and reply.inline_music.sensitivity == 99
     assert reply.inline_music.style == 2 and reply.inline_music.colour == (1, 2, 3)
 
-    short = decode(MODELS["H6199"].resolve(protocol="1/1"), frame(0xAA, 5, 0x13, 0, 42, 1, 1, 2, 3))
+    short = decode(resolve_for(MODELS["H6199"], protocol="1/1"), frame(0xAA, 5, 0x13, 0, 42, 1, 1, 2, 3))
     assert isinstance(short, Reply) and short.inline_music is not None
     assert not short.inline_music.complete and short.inline_music.colour is None
 
 
 @pytest.mark.parametrize(("firmware", "editable"), [("1.00.01", False), ("1.03.01", True)])
 def test_studio_offers_sensitivity_only_when_the_selector_sends_it(firmware: str, editable: bool) -> None:
-    model = MODELS["H6102"].resolve(firmware=firmware, hardware="1.00.00", protocol="1/1")
+    model = resolve_for(MODELS["H6102"], firmware=firmware, hardware="1.00.00", protocol="1/1")
     music = catalogue(model)["music"]
     assert (music["sensitivity_min"] < music["sensitivity_max"]) is editable
 
 
 def test_retained_colour_reuse_after_readback() -> None:
-    model = MODELS["H6102"].resolve(firmware="1.00.01", hardware="1.00.00", protocol="1/1")
+    model = resolve_for(MODELS["H6102"], firmware="1.00.01", hardware="1.00.00", protocol="1/1")
     reply = decode(model, frame(0xAA, 0x05, 0x01, 1, 9, 1, 2, 3))
     assert isinstance(reply, Reply)
     intent = intents.complete(intents.MusicIntent("rolling"), reply.fields.get, model=model)
@@ -377,7 +378,7 @@ def test_retained_colour_reuse_after_readback() -> None:
 
 
 def test_retained_music_readback_keeps_unknown_modes_and_retained_fields() -> None:
-    model = MODELS["H6102"].resolve(protocol="1/1")
+    model = resolve_for(MODELS["H6102"], protocol="1/1")
     reply = decode(model, frame(0xAA, 0x05, 0x01, 7, 50))
 
     assert isinstance(reply, Reply)
@@ -395,7 +396,7 @@ def test_retained_music_readback_keeps_unknown_modes_and_retained_fields() -> No
     ("sku", "protocol"), [("H6138", None), ("H6139", None), ("H613B", "65535/255"), ("H6159", None), ("H6195", "1/1")]
 )
 def test_styled_music_readback_accepts_out_of_range_fields(sku: str, protocol: str | None) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, firmware="1.06.10")
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.06.10")
     reply = decode(model, frame(0xAA, 0x05, 0x0E, 1, 100, 1, 10, 11, 12))
 
     assert isinstance(reply, Reply)
@@ -414,7 +415,7 @@ def test_styled_music_readback_accepts_out_of_range_fields(sku: str, protocol: s
     ],
 )
 def test_music_readback_preserves_known_fields_and_opaque_suffix(sku: str, prefix: str, flags: dict[str, int]) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     packet = frame(0xAA, 0x05, bytes.fromhex(f"{prefix} 12 34 56 78"))
     notify = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size)
     music = notify.body.body.mode_body
@@ -432,8 +433,6 @@ def test_music_readback_preserves_known_fields_and_opaque_suffix(sku: str, prefi
         ("H6072", "1/1", "1.02.99", (1, 2, 3)),
         ("H6072", "1/1", "1.03.00", None),
         ("H6072", "2/1", "2.02.00", None),
-        ("H6076", None, "1.02.00", (1, 2, 3)),
-        ("H6076", "1/2", "1.02.00", (1, 2, 3)),
         ("H6076", "1/1", "1.01.99", (1, 2, 3)),
         ("H6076", "1/1", "1.02.00", None),
         ("H6076", "2/1", "1.01.99", (1, 2, 3)),
@@ -442,7 +441,7 @@ def test_music_readback_preserves_known_fields_and_opaque_suffix(sku: str, prefi
     ],
 )
 def test_floor_standalone_colour_depends_on_reader(sku, pair, firmware, colour) -> None:
-    model = MODELS[sku].resolve(protocol=pair, firmware=firmware)
+    model = resolve_for(MODELS[sku], protocol=pair, firmware=firmware)
     reply = decode(model, frame(0xAA, 5, 0x0F, 77, 100, 1, 1, 2, 3))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.inline_music.colour == colour
@@ -460,15 +459,9 @@ def test_floor_standalone_colour_depends_on_reader(sku, pair, firmware, colour) 
     assert rhythm.inline_music.colour == (12, 34, 56)
 
 
-@pytest.mark.parametrize("protocol", [None, "1/2"])
-def test_h6076_firmware_alone_keeps_legacy_music_menu(protocol: str | None) -> None:
-    model = MODELS["H6076"].resolve(protocol=protocol, firmware="1.02.00")
-    assert set(catalogue(model)["music"]["settings"]) == {"energetic", "rhythm", "bounce", "hopping", "beat", "spray"}
-
-
 @pytest.mark.parametrize(("sku", "code"), [("H6097", 51), ("H6099", 77)])
 def test_music_flag_offsets_follow_the_reply_not_the_programme_menu(sku, code) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     reply = decode(model, frame(0xAA, 5, 0x13, code, 120, 1, 1, 2, 3, 4))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.inline_music.sensitivity == 99
@@ -478,7 +471,7 @@ def test_music_flag_offsets_follow_the_reply_not_the_programme_menu(sku, code) -
 @pytest.mark.parametrize("sku", ["H6072", "H6076", "H60B2"])
 @pytest.mark.parametrize("code", [50, 77, 78, 79, 80, 81])
 def test_uploaded_floor_music_has_no_inline_colour(sku: str, code: int) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     packet = frame(0xAA, 5, 15, code, 100, 1, 12, 34, 56)
     notify = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size)
     music = notify.body.body.mode_body
@@ -487,9 +480,9 @@ def test_uploaded_floor_music_has_no_inline_colour(sku: str, code: int) -> None:
     assert music.unknown_tail == packet[5:-1]
 
 
-@pytest.mark.parametrize("sku", ["H1A42", "H1A43", "H1AB2", "H61F5"])
-def test_energetic_takes_a_fixed_colour_on_splash_lamps(sku) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+@pytest.mark.parametrize(("sku", "protocol"), [("H1A42", "1/1"), ("H1A43", "1/1"), ("H1AB2", "1/1"), ("H61F5", "2/2")])
+def test_energetic_takes_a_fixed_colour_on_splash_lamps(sku, protocol) -> None:
+    model = resolve_for(MODELS[sku], protocol=protocol)
     assert catalogue(model)["music"]["settings"]["energetic"]["colour"]
     selected = intents.frames(model, intents.MusicIntent("energetic", 50, colour=(1, 2, 3), power_on=False))
     assert selected == [frame(0x33, 5, 0x13, 5, 50, 0, 1, 1, 2, 3)]

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
@@ -18,7 +18,8 @@ from .colour import WHITE, static_colour
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, extended_music
 
-identity = product_identity(protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
@@ -54,3 +55,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.music(described_music if extended else every_colour_inline),
         read.sections(3, colour=read.sections_show_white_rgb, colour_only=not levels),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

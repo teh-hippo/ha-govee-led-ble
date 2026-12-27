@@ -23,6 +23,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.conftest import call
 from tests.fake_lamp import frame, lamp_for
+from tests.identified import resolve_for
 
 LAMP_SKU = "H6093"
 PRODUCT = MODELS[LAMP_SKU]
@@ -30,7 +31,7 @@ PRODUCT = MODELS[LAMP_SKU]
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
 def test_main_power_projection_and_initialisation_are_separate(protocol: str) -> None:
-    model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
+    model = resolve_for(PRODUCT, protocol=protocol)
     assert frames(model, Power(True)) == [frame(0x33, 1, 1)]
     assert frames(model, PartPower("projection", True)) == [frame(0x33, 0x30, 1, 1)]
     assert frames(model, Query(Read.POWER)) == [frame(0xAA, 1)]
@@ -68,15 +69,9 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
             frames(model, Query(Read.APPEARANCE))
 
 
-@pytest.mark.parametrize("protocol", [None, "3/1"])
-def test_unknown_identity_cannot_replace_appearance(protocol: str | None) -> None:
-    with pytest.raises(ValueError, match="cannot initialise projector"):
-        frames(PRODUCT.resolve(protocol=protocol, advertised=protocol is not None), RunAction("initialise_projector"))
-
-
-@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "3/1", None])
-def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) -> None:
-    model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+def test_projector_settings_are_packed_and_laser_is_gated(protocol: str) -> None:
+    model = resolve_for(PRODUCT, protocol=protocol)
     for value in (0, 1):
         assert frames(model, SetRegister("projector_pairing", value)) == [frame(0x33, 0x30, 2, value)]
     settings = {
@@ -134,7 +129,7 @@ async def test_main_light_is_power_and_projection_shows_only_when_both_are_on(ha
 
 
 def test_projector_audio_reports_change_only_the_reported_fields() -> None:
-    model = PRODUCT.resolve(protocol="1/2", advertised=True)
+    model = resolve_for(PRODUCT, protocol="1/2")
     volume = decode(model, frame(0xEE, 0x31, 2, 0xFF, 5))
     assert isinstance(volume, Reply) and volume.fields == {"local_volume": -1}
     for selector in (1, 0xFF):
@@ -159,7 +154,7 @@ async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) 
     [
         replace(
             lamp_for(LAMP_SKU),
-            model=PRODUCT.resolve(protocol="1/1", advertised=True),
+            model=resolve_for(PRODUCT, protocol="1/1"),
             advertised={0x8803: bytes([0xEC, 0, 1, 1])},
         )
     ],
@@ -301,7 +296,7 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
 
 @pytest.mark.parametrize("subtype", [12, 88])
 def test_projector_upload_verdict_uses_subtype_status_byte(subtype: int) -> None:
-    model = PRODUCT.resolve(protocol="2/1", advertised=True)
+    model = resolve_for(PRODUCT, protocol="2/1")
     for status in (0, 1):
         packet = frame(0xA3, subtype, 1 - status, status)
         verdict = decode(model, packet)
@@ -311,7 +306,7 @@ def test_projector_upload_verdict_uses_subtype_status_byte(subtype: int) -> None
 
 
 def test_projector_scene_upload_strips_marker_before_selection() -> None:
-    model = PRODUCT.resolve(protocol="2/1", advertised=True)
+    model = resolve_for(PRODUCT, protocol="2/1")
     assert model.scenes is not None
     for name, scene in model.scenes.by_name.items():
         packets = frames(model, Scene(name))
@@ -425,7 +420,7 @@ async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, mon
 
 @pytest.mark.parametrize(("protocol", "offered"), [("1/1", False), ("1/2", True), ("2/1", True)])
 def test_later_controllers_disconnect_the_speaker(protocol: str, offered: bool) -> None:
-    model = PRODUCT.resolve(protocol=protocol)
+    model = resolve_for(PRODUCT, protocol=protocol)
     assert (model.action("disconnect_speaker") is not None) is offered
     if offered:
         assert frames(model, RunAction("disconnect_speaker")) == [frame(0x33, 0x33)]

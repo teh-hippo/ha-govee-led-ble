@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read, ReadName
 from ..vocab import (
@@ -16,7 +16,8 @@ from ..vocab import (
 )
 from .music import MUSIC, extended_music
 
-identity = product_identity(protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
 
 
 def _mode_and_pages(_on: bool) -> tuple[ReadName, ...]:
@@ -29,7 +30,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True,
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     bulk = unit.protocol == "2/1"
-    extended = unit.listed and unit.firmware.at_least("1.02.00")
+    extended = unit.firmware.at_least("1.02.00")
     white = via.kelvin(2700 if bulk else 2200, 6500)
     lights = 14
 
@@ -59,3 +60,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.music(described_music if extended else every_colour_inline),
         read.sections(4, colour=read.sections_show_white_rgb, combined=bulk),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

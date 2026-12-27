@@ -5,17 +5,16 @@ from collections.abc import Iterator
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.status import Connection
 from custom_components.ha_govee_led_ble.models.vocab import rgbic_layers
+from tests.identified import synthetic
 from tests.lamps.bulk import BULK
 from tests.lamps.colour import SECTIONED
 from tests.lamps.early import HEARLY
@@ -57,14 +56,11 @@ def _receiver(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.light(power=via.power)
 
 
-HRGBIC = Product(
-    "HRGBIC",
-    product_identity(protocols=("10/1",)),
-    _strip,
-    Connection(section_pages_report_static_appearance_in_any_mode=True),
+HRGBIC = synthetic(
+    "HRGBIC", _strip, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("10/1",)
 )
-HTRANSFER = Product("HTRANSFER", product_identity(protocols=(), versions=()), _receiver)
-EARLY_RECEIVER = Product("HVIDEO", product_identity(protocols=(), versions=()), _receiver)
+HTRANSFER = synthetic("HTRANSFER", _receiver, reads=())
+EARLY_RECEIVER = synthetic("HVIDEO", _receiver, reads=())
 SYNTHETIC_MODELS = {
     product.sku: product
     for product in (HRGBIC, HEARLY, HPAGES, PARTS, INDEXED_PARTS, BULK, NATIVE, ACCUMULATION, HVIDEO)

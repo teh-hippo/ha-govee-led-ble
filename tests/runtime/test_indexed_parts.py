@@ -12,7 +12,8 @@ from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode
-from tests.fake_lamp import ADDRESS, Domain, FakeClient, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, FakeClient, Speaks, frame, heard
+from tests.identified import resolve_for
 from tests.lamps import INDEXED_PARTS
 
 MODEL = replace(
@@ -21,7 +22,7 @@ MODEL = replace(
         INDEXED_PARTS.connection, pacing=Pacing(reply=0.02, read=0.02), optional_reads=(Read.POWER, Read.PARTS)
     ),
 )
-RESOLVED = MODEL.resolve()
+RESOLVED = resolve_for(MODEL)
 INDEXED_LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(RESOLVED, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
@@ -70,8 +71,8 @@ def test_indexed_status_needs_explicit_dialect() -> None:
 @INDEXED_LAMP
 async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty(hass, lamp) -> None:
     step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
-    model = replace(MODEL, identity=replace(MODEL.identity, reads=(step,)))
-    device = Device(hass, ADDRESS, model)
+    model = replace(MODEL, identity_reads=(step,))
+    device = heard(Device(hass, ADDRESS, model))
     lamp.drop[Domain.hardware] = MAX_CONSECUTIVE_MISSES + 1
     with pytest.raises(UnansweredError, match="hardware"):
         await device.refresh()
@@ -96,10 +97,12 @@ async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty
 @INDEXED_LAMP
 async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None:
     step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
-    device = Device(
-        hass,
-        ADDRESS,
-        replace(MODEL, identity=replace(MODEL.identity, reads=(step,))),
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(MODEL, identity_reads=(step,)),
+        )
     )
     attempts = 0
 
@@ -118,7 +121,7 @@ async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None
 
 @INDEXED_LAMP
 async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     lamp.parts = [True, False, True]
     lamp.drop[Domain.power] = 1
     await device.refresh()
@@ -126,7 +129,7 @@ async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(
     assert device.state.value("power") is None
     await device.release()
     lamp.drop[Domain.indexed_parts] = 1
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     assert [device.state.value(("part", n)) for n in range(3)] == [None, None, None]
     await device.release()
@@ -134,7 +137,7 @@ async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(
 
 @INDEXED_LAMP
 async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     lamp.drop[Domain.power] = 1
     await device.refresh()
     lamp.written.clear()
@@ -151,7 +154,7 @@ async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
 
 @INDEXED_LAMP
 async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     lamp.drop[Domain.power] = 1
     lamp.drop[Domain.indexed_parts] = 1
     await device.refresh()
@@ -166,7 +169,7 @@ async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
 @INDEXED_LAMP
 @pytest.mark.parametrize("report_first", [True, False])
 async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeypatch, report_first) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
 
     def respond(client, packet) -> None:
@@ -190,7 +193,7 @@ async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeyp
 async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_write(
     hass, lamp, monkeypatch, cancelled, next_key
 ) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     old_client = lamp.clients[-1]
     handle = lamp.handle
@@ -229,7 +232,7 @@ async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_w
 
 @INDEXED_LAMP
 async def test_indexed_competing_writes_keep_newer_generation_and_refusal(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     lamp.written.clear()
     handle = lamp.handle
@@ -262,7 +265,7 @@ async def test_indexed_competing_writes_keep_newer_generation_and_refusal(hass, 
 @INDEXED_LAMP
 @pytest.mark.parametrize("superseded", [False, True])
 async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, lamp, monkeypatch, superseded) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     lamp.written.clear()
     sent = asyncio.Event()
@@ -315,7 +318,7 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
 async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(hass, lamp, monkeypatch, phase) -> None:
     lamp.parts = [False, True, True]
     lamp.drop[Domain.power] = 1
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     lamp.written.clear()
     sent = asyncio.Event()
@@ -367,8 +370,8 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
 @INDEXED_LAMP
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lamp, monkeypatch, cancelled) -> None:
-    model = replace(MODEL, identity=replace(MODEL.identity, reads=VERSION_READS))
-    device = Device(hass, ADDRESS, model)
+    model = replace(MODEL, identity_reads=VERSION_READS)
+    device = heard(Device(hass, ADDRESS, model))
     device.state.observe({("part", 0): False})
     started = asyncio.Event()
     handle = lamp.handle

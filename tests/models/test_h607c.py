@@ -16,10 +16,11 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, FakeClient, frame
+from tests.fake_lamp import ADDRESS, FakeClient, frame, heard
+from tests.identified import resolve_for
 from tests.studio_client import live, ws
 
-MODEL = MODELS["H607C"].resolve(protocol="1/1")
+MODEL = resolve_for(MODELS["H607C"], protocol="1/1")
 PARTS = frame(0xAA, 7, 8)
 
 
@@ -152,7 +153,7 @@ def test_part_info_selector_distinguishes_switches_from_hardware() -> None:
 async def test_part_switch_is_settled_by_its_acknowledgement(
     hass, lamp, monkeypatch, acknowledged, quick_reads
 ) -> None:
-    device = Device(hass, ADDRESS, MODELS[MODEL.sku])
+    device = heard(Device(hass, ADDRESS, MODELS[MODEL.sku]))
     await device.refresh()
     assert PARTS in lamp.written
     lamp.written.clear()

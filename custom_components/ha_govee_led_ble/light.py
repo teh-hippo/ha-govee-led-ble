@@ -334,7 +334,11 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
                 )
             elif self.color_mode == ColorMode.RGB:
                 restored = _Restored(ColorMode.RGB, rgb_color=self.rgb_color, video=video)
-        if not self._effect_active and (colours := self.coordinator.device.state.confirmed_colours()):
+        if (
+            not self._effect_active
+            and self.coordinator.device.identity.unresolved() is None
+            and (colours := self.coordinator.device.state.confirmed_colours())
+        ):
             restored = _Restored(video=video, source_colours=colours)
         return restored if restored.as_dict() else None
 

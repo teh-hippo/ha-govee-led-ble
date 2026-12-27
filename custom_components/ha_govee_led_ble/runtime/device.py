@@ -14,7 +14,7 @@ from ..protocol.transport import BulkAssembly
 from . import status
 from .commands import Commands, CompiledSubmission
 from .encryption import EncryptionLatch
-from .identity import Identity, ProtocolConflictError
+from .identity import Identity, IdentityUnresolvedError
 from .intents import Intent, Snapshot
 from .link import Link
 from .state import DeviceState
@@ -52,7 +52,6 @@ class Device:
         self._reply_generation = -1
         self._identity_replies: dict[str, str] = {}
         self._field_revisions: dict[str, int] = {}
-        self.advertised_protocols: list[tuple[int, int]] = []
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None
         self.unexpected = UnexpectedMessages()
@@ -73,10 +72,8 @@ class Device:
         )
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes], name: str = "") -> None:
-        found, encrypted = read_advertisement(manufacturer_data)
-        if found:
-            self.advertised_protocols = sorted(found)
-        self.identity.observe_advertisement(found, name)
+        pair, encrypted = read_advertisement(manufacturer_data)
+        self.identity.observe(pair, name)
         self.link.observe_advertisement(encrypted=encrypted)
 
     def check(self, intent: Intent) -> None:
@@ -124,7 +121,7 @@ class Device:
         self.observation_revision += 1
         try:
             model = self.identity.current
-        except ProtocolConflictError:
+        except IdentityUnresolvedError:
             # Without chosen rules only a version or protocol ID reply can be read.
             reply = status.decode_schema_reply(self.model.schema, frame)
             if reply is None:

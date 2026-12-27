@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
@@ -14,7 +14,9 @@ from ..vocab import (
 )
 from .music import music
 
-identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2", "1/3"))
+protocols = ("1/1", "1/2", "1/3")
+name_chosen = False
+identity_reads = connect_reads(query="physical_ic_count")
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
@@ -36,3 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers(normal_layers), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

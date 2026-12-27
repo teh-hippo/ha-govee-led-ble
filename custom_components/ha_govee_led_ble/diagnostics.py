@@ -6,6 +6,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import GoveeConfigEntry
+from .runtime.identity import IdentityUnresolvedError
 
 REDACT_KEYS = {"address", "unique_id"}
 
@@ -24,9 +25,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
     if coordinator is None:
         return async_redact_data({"entry": summary, "coordinator": None}, REDACT_KEYS)
     device = coordinator.device
-    selection = None
     try:
-        selection = device.identity.selection
         resolved = device.identity.current
         features = {
             "capabilities": sorted(resolved.capabilities),
@@ -35,12 +34,13 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
             "reports": [report.name for report in resolved.reports],
         }
         baseline_known: bool | None = device.state.baseline is not None
-    except ValueError as err:  # two protocol IDs at once: the baseline's shape is unknown too
+    except IdentityUnresolvedError as err:  # no rules chosen: the baseline's shape is unknown too
         features, baseline_known = {"unresolved": [str(err)]}, None
     try:
         effect_categories: list[str] | None = sorted(coordinator.effect_categories)
     except RuntimeError:
         effect_categories = None
+    advertised = device.identity.advertised
     fields = {
         str(key): {
             "observed": item.observed,
@@ -55,11 +55,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
             "coordinator": {
                 "address": coordinator.address,
                 "model": coordinator.model.sku,
-                "protocol_ids": sorted(device.identity.protocol_ids),
-                "queried_protocol_id": device.identity.queried_protocol_id,
-                "selected_protocol_id": selection.reported if selection else None,
-                "effective_protocol_id": selection.effective if selection else None,
-                "advertised_protocols": device.advertised_protocols,
+                "advertised": {"name": advertised.name, "pair": advertised.pair, "settled": advertised.settled},
+                "decision": str(device.identity.decision),
                 "connection_evidence": device.connection_evidence(),
                 "unexpected": [
                     {"message": found.message, "reason": found.reason, "count": seen.count}
@@ -71,7 +68,6 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "wifi_firmware": device.identity.wifi_firmware,
                 "wifi_hardware": device.identity.wifi_hardware,
                 "missing": device.identity.missing,
-                "unlisted_protocol_id": coordinator.unlisted_protocol_id,
                 "features": features,
                 "connected": device.link.connected,
                 "hold": device.link.hold,

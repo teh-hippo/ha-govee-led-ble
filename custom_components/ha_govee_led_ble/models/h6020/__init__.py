@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
@@ -18,7 +18,9 @@ from .motion import MOTION
 from .music import EARLY_MUSIC, MUSIC
 from .status import DISCONNECT_SPEAKER, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
-identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
+protocols = ("1/1", "1/2", "1/3")
+name_chosen = False
+identity_reads = connect_reads(versions=())
 connection = Connection(bulk_connect=("touch_key", "section_chunk"))
 
 
@@ -31,22 +33,21 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield OWN_PROTOCOL
     yield spec.layout(lights=250)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    if unit.listed:
-        yield spec.part("top", 0, power=via.part_switch)
-        yield spec.part("base", 1, power=via.part_switch)
-        yield INDIVIDUAL_SWITCHES
-        yield spec.settings(
-            SWITCHES["bluetooth_speaker"],
-            SWITCHES["speaker_pairing"],
-            SWITCHES["pairing_sound"],
-            SWITCHES["pairing_effect"],
-            SWITCHES["energy_saving"],
-        )
-        if unit.firmware.at_least("1.00.25"):
-            yield spec.settings(SWITCHES["indicator_light"])
-        if unit.firmware.at_least("1.00.39"):
-            yield spec.settings(SWITCHES["touch_wake"])
-        yield spec.actions(DISCONNECT_SPEAKER)
+    yield spec.part("top", 0, power=via.part_switch)
+    yield spec.part("base", 1, power=via.part_switch)
+    yield INDIVIDUAL_SWITCHES
+    yield spec.settings(
+        SWITCHES["bluetooth_speaker"],
+        SWITCHES["speaker_pairing"],
+        SWITCHES["pairing_sound"],
+        SWITCHES["pairing_effect"],
+        SWITCHES["energy_saving"],
+    )
+    if unit.firmware.at_least("1.00.25"):
+        yield spec.settings(SWITCHES["indicator_light"])
+    if unit.firmware.at_least("1.00.39"):
+        yield spec.settings(SWITCHES["touch_wake"])
+    yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.sections(6, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":
@@ -59,3 +60,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.paged_presets(limit=9)
     yield spec.reports(read.mode, read.sections(3, colour=KEPT_PALETTE), read.external_music)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

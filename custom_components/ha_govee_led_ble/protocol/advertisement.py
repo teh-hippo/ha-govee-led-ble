@@ -29,17 +29,18 @@ def advertisements(manufacturer_data: Mapping[int, bytes]) -> list[Any]:
     return [parsed for parsed in found if parsed is not None and parsed.magic == MAGIC]
 
 
-def read_advertisement(manufacturer_data: Mapping[int, bytes]) -> tuple[frozenset[ProtocolId], bool | None]:
-    """Every (type, code) pair and whether any `88 ec` record sets the encryption flag (None without such a record)."""
+def read_advertisement(manufacturer_data: Mapping[int, bytes]) -> tuple[ProtocolId | None, bool | None]:
+    """The first (type, code) pair in manufacturer-data order and whether any `88 ec` record sets the encryption flag
+    (None without such a record). Broadcast version 0 carries no pair; later records never override the first."""
     records = advertisements(manufacturer_data)
-    ids = frozenset(
-        ProtocolId(parsed.protocol_type, parsed.protocol_code) for parsed in records if parsed.broadcast_version != 0
+    pair = next(
+        (ProtocolId(parsed.protocol_type, parsed.protocol_code) for parsed in records if parsed.broadcast_version != 0),
+        None,
     )
-    return ids, any(parsed.encrypted for parsed in records) if records else None
+    return pair, any(parsed.encrypted for parsed in records) if records else None
 
 
-def protocol_ids(manufacturer_data: Mapping[int, bytes]) -> frozenset[ProtocolId]:
-    """Every (type, code) pair in the manufacturer data; broadcast version 0 carries none."""
+def protocol_id(manufacturer_data: Mapping[int, bytes]) -> ProtocolId | None:
     return read_advertisement(manufacturer_data)[0]
 
 

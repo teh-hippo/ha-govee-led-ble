@@ -107,7 +107,6 @@ types:
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
-            - standard_queries::domain::segments
       - id: body
         size: 17
         type:
@@ -117,7 +116,6 @@ types:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::segments': segment_query_body(4)
   status_reply:
     params:
       - id: segment_count
@@ -323,21 +321,6 @@ types:
     seq:
       - id: selector
         contents: [0x03]
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
-  segment_query_body:
-    doc: Selects one of the model's segment reply groups.
-    params:
-      - id: group_count
-        type: u1
-    seq:
-      - id: group
-        type: u1
-        valid:
-          min: 1
-          max: group_count
       - id: zeros
         type: u1
         valid: 0

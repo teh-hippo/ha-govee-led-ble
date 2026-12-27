@@ -11,11 +11,12 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
 from tests.e2e.test_studio import compact_live_status
+from tests.identified import resolve_for
 from tests.studio_client import live
 
 
 def _at(firmware: str) -> Resolved:
-    return MODELS["H70C2"].resolve(firmware=firmware, hardware="1.00.00", protocol="1/1")
+    return resolve_for(MODELS["H70C2"], firmware=firmware, hardware="1.00.00", protocol="1/1")
 
 
 def test_extended_music_modes_start_at_firmware_1_00_09() -> None:

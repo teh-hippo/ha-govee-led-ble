@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import WHITE, Domain, Lamp, Speaks
+from tests.identified import resolve_for
 from tests.lamps.pages import HPAGES, describe
 
 ENTITY = "light.govee_hpages"
@@ -20,7 +21,7 @@ RED = (255, 0, 0)
 
 
 def _three_per_page(product: Product) -> Speaks:
-    model = product.resolve(protocol="2/1", firmware="1.06.00", hardware="1.00.02")
+    model = resolve_for(product, protocol="2/1", firmware="1.06.00", hardware="1.00.02")
     return Speaks(model, NAME, b"1.06.00", b"1.00.02", "segments", 3, {0x8803: bytes.fromhex("ec000201")})
 
 
@@ -28,23 +29,13 @@ def _three_per_page(product: Product) -> Speaks:
 THREE_PER_PAGE = _three_per_page(HPAGES)
 # As an owner's lamp reported itself (architecture §3.1, the labelled deviation).
 FOUR_PER_PAGE = Speaks(
-    HPAGES.resolve(protocol="3/1", firmware="1.00.11", hardware="3.08.01"),
+    resolve_for(HPAGES, protocol="3/1", firmware="1.00.11", hardware="3.08.01"),
     NAME,
     b"1.00.11",
     b"3.08.01",
     "segments",
     4,
     {0x8803: bytes.fromhex("ec000301")},
-)
-# An older lamp, read as every HPAGES is: broadcast version 0 carries no protocol ID.
-OLDER = Speaks(
-    HPAGES.resolve(firmware="1.05.00", hardware="1.00.01"),
-    NAME,
-    b"1.05.00",
-    b"1.00.01",
-    "segments",
-    3,
-    {0x8800: bytes.fromhex("ec000201")},
 )
 SCALED_MODEL = replace(HPAGES, describe=partial(describe, scaled=True))
 SCALED_LAMP = _three_per_page(SCALED_MODEL)
@@ -55,7 +46,6 @@ LAMPS = pytest.mark.parametrize(
     [
         pytest.param(THREE_PER_PAGE, id="three-per-page"),
         pytest.param(FOUR_PER_PAGE, id="four-per-page"),
-        pytest.param(OLDER, id="older"),
     ],
     indirect=True,
 )

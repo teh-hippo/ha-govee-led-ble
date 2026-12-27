@@ -11,7 +11,7 @@ from custom_components.ha_govee_led_ble.runtime import ble_connection as ble
 from custom_components.ha_govee_led_ble.runtime import link
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Power
-from tests.fake_lamp import ADDRESS, Domain
+from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.lamps import HRGBIC
 
 LAMP_SKU = HRGBIC.sku
@@ -19,7 +19,7 @@ LAMP_SKU = HRGBIC.sku
 
 @pytest.mark.parametrize("hold", [False, True])
 async def test_shutdown_retires_a_late_connection_without_subscribing(hass, lamp, hold) -> None:
-    device = Device(hass, ADDRESS, HRGBIC)
+    device = heard(Device(hass, ADDRESS, HRGBIC))
     establish = link.async_establish_ble_connection
 
     async def connect(*args, **kwargs):
@@ -39,7 +39,7 @@ async def test_shutdown_retires_a_late_connection_without_subscribing(hass, lamp
 
 
 async def test_shutdown_ends_a_pending_reply_and_blocks_queued_commands(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, HRGBIC)
+    device = heard(Device(hass, ADDRESS, HRGBIC))
     requested = asyncio.Event()
 
     def observe(data: bytes) -> None:

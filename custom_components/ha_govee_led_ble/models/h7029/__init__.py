@@ -2,21 +2,20 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import LAYERS, PALETTE
 
-identity = product_identity(query="configured_strings", protocols=("1/1",))
+protocols = ("1/1",)
+name_chosen = False
+identity_reads = connect_reads(query="configured_strings")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     bulbs = read.strings(range(1, 25), bulbs=1, nominal=8)
     yield spec.layout(lights=bulbs)
-    if not unit.listed:
-        yield spec.light(power=via.power, brightness=via.percent)
-        return
     white = via.kelvin(2000, 9000)
 
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
@@ -27,3 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers(LAYERS, resize=False), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(3))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

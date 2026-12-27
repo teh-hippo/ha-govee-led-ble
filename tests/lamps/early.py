@@ -4,11 +4,9 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
@@ -16,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection
 from custom_components.ha_govee_led_ble.models.vocab import rgbic_layers
+from tests.identified import synthetic
 from tests.lamps.colour import SECTIONED
 from tests.lamps.music import strip_music
 
@@ -51,9 +50,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode, read.sections(3))
 
 
-HEARLY = Product(
-    "HEARLY",
-    product_identity(protocols=("10/1",)),
-    describe,
-    Connection(section_pages_report_static_appearance_in_any_mode=True),
+HEARLY = synthetic(
+    "HEARLY", describe, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("10/1",)
 )

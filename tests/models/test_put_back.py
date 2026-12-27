@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from tests.frames import frame
+from tests.identified import resolve_for
 
 RED = (255, 0, 0)
 SHIPPED = tuple(MODELS)  # before a test registers its own lamps
@@ -41,7 +42,7 @@ def _with(sku: str, *, capability: Capability | None = None, setting: VideoSetti
 
 
 def _h8604() -> Resolved:
-    return MODELS["H8604"].resolve(protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11")
+    return resolve_for(MODELS["H8604"], protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11")
 
 
 def _fields(model: Resolved, *reply: int | bytes) -> Mapping[FieldKey, object]:

@@ -15,9 +15,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_ASSUMED_STATE, STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.core import Event, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed, mock_restore_cache_with_extra_data
@@ -25,7 +23,6 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
-from custom_components.ha_govee_led_ble.models.capabilities import Capability
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Lights,
@@ -35,6 +32,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, frame
@@ -274,15 +272,15 @@ async def test_an_advertisement_reaches_identity(hass, hass_client, setup_entry,
             hass, BluetoothServiceInfo(f"ihoment_{MODEL.sku}_EEFF", ADDRESS, -60, data, {}, [], "local")
         )
         await hass.async_block_till_done()
-        return (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["protocol_ids"]
+        return (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["advertised"]["pair"]
 
-    assert await advertise(0x8800) == []  # broadcast version 0 carries no protocol ID
-    assert await advertise(0x8803) == [[10, 1]]  # as Cupboard Skirt sends it: version 3, type 10 (u2be), code 1
+    assert await advertise(0x8800) == [10, 1]  # broadcast version 0 carries no protocol ID, so the last one holds
+    assert await advertise(0x8803) == [10, 1]  # as Cupboard Skirt sends it: version 3, type 10 (u2be), code 1
     inject_bluetooth_service_info(
         hass, BluetoothServiceInfo("GV6195ABCDEF00", ADDRESS, -60, {0x8803: bytes.fromhex("ec000201")}, {}, [], "local")
     )
     await hass.async_block_till_done()
-    assert entry.runtime_data.device.identity.protocol_ids == {(10, 1)}
+    assert entry.runtime_data.device.identity.protocol_id == (10, 1)
 
 
 async def _advertise(hass, data: dict[int, bytes]) -> None:
@@ -292,110 +290,30 @@ async def _advertise(hass, data: dict[int, bytes]) -> None:
     await hass.async_block_till_done()
 
 
-async def test_two_protocol_ids_at_once_keep_setup_waiting(hass, setup_entry, lamp) -> None:
-    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+async def test_the_first_protocol_id_in_an_advertisement_decides(hass, setup_entry, lamp) -> None:
+    await _advertise(hass, {0x8803: bytes.fromhex("ec000b01"), 0x8802: bytes.fromhex("ec000a01")})
     entry = await setup_entry(MODEL.sku)
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
-    assert "10/1 and 11/1 at once" in str(entry.reason)
+    assert "unsupported protocol ID" in str(entry.reason)
 
 
-async def test_an_unlisted_protocol_id_works_and_is_reported(hass, hass_client, setup_entry, lamp) -> None:
+async def test_an_unlisted_protocol_id_keeps_setup_waiting(hass, setup_entry, lamp) -> None:
     await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
     entry = await setup_entry(MODEL.sku)
 
-    assert entry.state is ConfigEntryState.LOADED
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
-    assert device is not None and device.model == MODEL.sku
-    coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
-    assert (coordinator["unlisted_protocol_id"], coordinator["missing"]) == (True, [])
-    assert coordinator["protocol_ids"] == [[11, 1]]
-    assert coordinator["selected_protocol_id"] == [11, 1]
-    assert coordinator["effective_protocol_id"] == [10, 1]
-    assert Capability.SCENE in coordinator["features"]["capabilities"]
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
-    assert issue is not None and issue.translation_placeholders is not None
-    assert issue.translation_placeholders["protocol_id"] == "11/1"
-    assert issue.is_persistent
-    assert issue.translation_placeholders["using_protocol_id"] == "10/1"
-    assert issue.learn_more_url is not None and "unlisted+protocol+ID+11%2F1" in issue.learn_more_url
-
-    await _advertise(hass, {0x8803: bytes.fromhex("ec000c01")})  # another unlisted ID: the same capabilities
-    await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}")
-    assert issue is not None and issue.translation_placeholders is not None
-    assert issue.translation_placeholders["protocol_id"] == "12/1"
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert "unsupported protocol ID" in str(entry.reason)
+    assert not lamp.written
 
     await _advertise(hass, {0x8803: bytes.fromhex("ec000a01")})
-    await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    assert entry.state is ConfigEntryState.LOADED
-    assert not entry.runtime_data.unlisted_protocol_id
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
-
-    await _advertise(hass, {0x8803: bytes.fromhex("ec000b01")})
-    await entry.runtime_data.async_refresh()
-    await hass.async_block_till_done()
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is not None
-    await hass.config_entries.async_remove(entry.entry_id)
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
-
-
-async def test_an_unknown_mode_is_reported_once_it_repeats(hass, hass_client, setup_entry, lamp) -> None:
-    entry = await setup_entry(MODEL.sku)
-    coordinator, issue_id = entry.runtime_data, f"unexpected_messages_{entry.entry_id}"
-
-    def issue() -> ir.IssueEntry | None:
-        return ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
-
-    async def reconnect() -> None:
-        await coordinator.device.link.release()
-        await coordinator.async_refresh()
-        await hass.async_block_till_done()
-
-    lamp.mode = b"\x7b\x01"
-    await reconnect()
-    assert issue() is None  # one connection could be one bad moment
-    await reconnect()
-    found = issue()
-    assert found is not None and found.translation_placeholders is not None and found.learn_more_url is not None
-    assert found.translation_placeholders["messages"] == "mode 0x7b"
-    assert "mode+0x7b" in found.learn_more_url
-    assert all(state.state != STATE_UNAVAILABLE for state in hass.states.async_all("light"))
-    diagnostics = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]["unexpected"]
-    assert [(item["message"], item["reason"]) for item in diagnostics] == [("mode 0x7b", "not described")]
-
-    coordinator.device.unexpected.clear({"mode 0x7b"})
-    coordinator.device.on_unexpected()
-    assert issue() is None  # a later version reads it
-    await reconnect()
-    await reconnect()
-    assert issue() is not None
-
     await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert issue() is None  # a fresh start counts again
-    coordinator = entry.runtime_data
-    await reconnect()
-    await reconnect()
-    assert issue() is not None
-
-    ir.async_ignore_issue(hass, DOMAIN, issue_id, True)
-    coordinator.device.unexpected.clear({"mode 0x7b"})
-    coordinator.device.on_unexpected()
-    assert issue() is not None  # ignoring it is remembered
-    lamp.mode = b"\x7c"
-    await reconnect()
-    await reconnect()
-    found = issue()
-    assert found is not None and found.translation_placeholders is not None and found.dismissed_version is not None
-    assert found.translation_placeholders["messages"] == "mode 0x7c"
-    await hass.config_entries.async_remove(entry.entry_id)
-    assert issue() is None
+    reloaded = hass.config_entries.async_get_entry(entry.entry_id)
+    assert reloaded is not None and reloaded.state is ConfigEntryState.LOADED
 
 
-async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:
+async def test_a_trailing_protocol_id_leaves_the_loaded_light_working(hass, setup_entry, hass_ws_client, lamp) -> None:
     entry = await setup_entry(MODEL.sku)
     await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
     client = await hass_ws_client(hass)
@@ -406,14 +324,16 @@ async def test_a_conflict_after_setup_leaves_the_loaded_light_working(hass, setu
     assert hass.states.get(ENTITY) is not None
 
 
-async def test_diagnostics_report_a_conflict_instead_of_failing(hass, setup_entry, hass_client, lamp) -> None:
+async def test_diagnostics_report_an_unsupported_protocol_id_instead_of_failing(
+    hass, setup_entry, hass_client, lamp
+) -> None:
     entry = await setup_entry(MODEL.sku)
-    await _advertise(hass, {0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+    entry.runtime_data.device.identity.observe(ProtocolId(11, 1))
 
     coordinator = (await get_diagnostics_for_config_entry(hass, hass_client, entry))["coordinator"]
 
-    assert "at once" in coordinator["features"]["unresolved"][0]
-    assert coordinator["baseline_known"] is None  # unknown while the lamp's identity is in conflict
+    assert coordinator["features"]["unresolved"] == [f"{MODEL.sku}: unsupported protocol ID"]
+    assert coordinator["baseline_known"] is None  # unknown while no rules are chosen
 
 
 @pytest.mark.parametrize(

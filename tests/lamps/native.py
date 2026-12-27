@@ -2,19 +2,19 @@
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
+from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED, WHOLE
 
@@ -36,7 +36,7 @@ _ACCUMULATION = choices.editor("accumulation")
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     levels = unit.protocol in ("1/2", "1/3")
-    split = levels or (not unit.listed and unit.firmware.one_of("1.00.41") and unit.hardware.one_of("1.04.03"))
+    split = levels or unit.protocol == "1/0"
     whole = unit.protocol == "1/1"
     white = via.kelvin(2700, 6500)
     part_white = white if split and unit.protocol != "1/2" else None
@@ -88,5 +88,5 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.reports(read.mode)
 
 
-NATIVE = Product("HNATIVE", product_identity(protocols=("1/1", "1/2", "1/3")), describe)
-ACCUMULATION = Product("HACCUMULATION", NATIVE.identity, _accumulation)
+NATIVE = synthetic("HNATIVE", describe, protocols=("1/1", "1/2", "1/3", "1/0"))
+ACCUMULATION = replace(NATIVE, sku="HACCUMULATION", describe=_accumulation)

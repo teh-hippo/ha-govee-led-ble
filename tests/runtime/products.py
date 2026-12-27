@@ -4,7 +4,6 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.music_replies import style_by_flag
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.static_colour import (
@@ -18,6 +17,7 @@ from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.protocol.converters import Rgb, shown_rgb, temperature_tint
 from custom_components.ha_govee_led_ble.protocol.writers import paired_music, standard_commands
 from tests.frames import frame
+from tests.identified import synthetic
 from tests.lamps import choices
 
 _PAIR_MUSIC = choices.music("spray", start=paired_music.music)
@@ -67,4 +67,4 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
 
 
 def pair(**options) -> Product:
-    return Product("HPAIR", product_identity(protocols=(), versions=()), partial(_pair, **options))
+    return synthetic("HPAIR", partial(_pair, **options), reads=())

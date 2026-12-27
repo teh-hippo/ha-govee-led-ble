@@ -43,14 +43,14 @@
       "no_connection_slots": "No Bluetooth connection slot was available.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "missing_protocol_id": "The light's Bluetooth protocol ID has not been received. Move an adapter or proxy closer and check that it is not set to passive scanning.",
-      "unsupported_protocol_id": "The light advertises an unsupported or conflicting Bluetooth protocol ID.",
+      "unsupported_protocol_id": "The light advertises an unsupported Bluetooth protocol ID.",
       "unknown": "Unexpected error while validating the device."
     },
     "abort": {
       "already_configured": "Device is already configured",
       "not_supported": "This device is not a supported Govee model",
       "missing_protocol_id": "The light's Bluetooth protocol ID has not been received. Move an adapter or proxy closer and check that it is not set to passive scanning.",
-      "unsupported_protocol_id": "The light advertises an unsupported or conflicting Bluetooth protocol ID.",
+      "unsupported_protocol_id": "The light advertises an unsupported Bluetooth protocol ID.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "already_in_progress": "This device is already being set up",
       "reconfigure_successful": "The device was reconfigured"
@@ -73,7 +73,7 @@
     "update_communication_failed": {
       "message": "Bluetooth communication with {model} failed."
     },
-    "protocol_conflict": {
+    "unresolved_identity": {
       "message": "{model}: {reason}."
     },
     "model_mismatch": {
@@ -139,10 +139,6 @@
     "unexpected_messages": {
       "title": "{name} did something unexpected",
       "description": "{name} sent something this integration does not understand: {messages}. The light still works, but what it shows in Home Assistant may be incomplete. This can happen when the light uses a mode that is not supported yet. Please use the link below to report it, and describe what the light was doing."
-    },
-    "unlisted_protocol_id": {
-      "title": "Unlisted protocol ID on {model}",
-      "description": "This {model} reports protocol {protocol_id} (firmware {firmware}, hardware {hardware}). The integration is using protocol {using_protocol_id} because this protocol ID is not listed for the model. Some controls may not work as expected. Please use the link below to report the device and describe what works and what doesn't."
     },
     "unsupported_model": {
       "title": "Unsupported Govee model",

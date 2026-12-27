@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
     BLOOM,
@@ -17,11 +17,8 @@ from ..vocab import (
 )
 from .music import capped_styled_music
 
-identity = product_identity(
-    protocols=("1/1", "10/1", "10/2"),
-    names_by_protocol={"1/1": ("ihoment_", "Govee_", "Minger_", "GV"), "10/1": ("GBK_",), "10/2": ("GBK_",)},
-    listed_only=True,
-)
+protocols = ("1/1", "10/1", "10/2")
+name_chosen = False
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -58,3 +55,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode, read.music(style_by_code if palettes else style_by_flag if type_ten else capped_styled_music)
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

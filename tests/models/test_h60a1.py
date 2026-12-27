@@ -12,14 +12,15 @@ from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import frame, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import apply_custom_effect, saved
 
-MODEL = MODELS["H60A1"].resolve()
+MODEL = resolve_for(MODELS["H60A1"])
 
 
-@pytest.mark.parametrize("protocol", [None, "1/1", "2/1", "2/2"])
-def test_startup_reads_panel_brightness(protocol: str | None) -> None:
-    model = MODELS["H60A1"].resolve(protocol=protocol, firmware="1.02.20", hardware="1.02.00")
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_startup_reads_panel_brightness(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol, firmware="1.02.20", hardware="1.02.00")
     assert Read.BRIGHTNESS in [step.read for step in model.status.connect]
     [query] = frames(model, Query(Read.BRIGHTNESS))
     assert query == frame(0xAA, 4)
@@ -68,7 +69,7 @@ def test_h60a1_palette_whole_label_music_and_chase_limit() -> None:
 
 NEWER_FIRMWARE = replace(
     lamp_for("H60A1"),
-    model=MODELS["H60A1"].resolve(firmware="1.02.35", hardware="1.04.03", protocol="2/2", advertised=True),
+    model=resolve_for(MODELS["H60A1"], firmware="1.02.35", hardware="1.04.03", protocol="2/2"),
     firmware=b"1.02.35",
     hardware=b"1.04.03",
     advertised={0x8803: bytes((0xEC, 0, 2, 2))},

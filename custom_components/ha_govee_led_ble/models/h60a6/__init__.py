@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read, ReadName
 from ..vocab import (
@@ -16,7 +16,8 @@ from ..vocab import (
 from .effects import NATIVE, PAINT
 from .spatial import SPATIAL
 
-identity = product_identity(protocols=("1/1", "1/2", "1/3", "1/4"))
+protocols = ("1/1", "1/2", "1/3", "1/4")
+name_chosen = False
 
 
 def _mode_when_on(on: bool) -> tuple[ReadName, ...]:
@@ -28,15 +29,12 @@ connection = Connection(bulk_partial=True, power_refresh=_mode_when_on)
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     pair = unit.protocol
-    qualified = not unit.listed and unit.firmware.one_of("1.00.41") and unit.hardware.one_of("1.04.03")
     levels = pair in ("1/2", "1/3", "1/4")
-    split = levels or qualified
-    coloured = split or pair == "1/1"
     white = via.kelvin(2700, 6500)
-    part_rgb = via.fill_sections if split else None
-    part_white = white if split and pair != "1/2" else None
+    part_rgb = via.fill_sections if levels else None
+    part_white = white if levels and pair != "1/2" else None
     one_colour = StaticColour(
-        send_whole, colour_from_section_pages if split else colour_from_mode_reply, white_or_its_reported_rgb
+        send_whole, colour_from_section_pages if levels else colour_from_mode_reply, white_or_its_reported_rgb
     )
     sections = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     lights = 133
@@ -45,27 +43,27 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.ack),
-        rgb=one_colour if pair == "1/1" else sections if coloured else None,
-        white=white if coloured else None,
+        rgb=one_colour if pair == "1/1" else sections,
+        white=white,
     )
     yield spec.part(
         "panel",
         0,
-        sections=(13,) if split else (),
+        sections=(13,) if levels else (),
         power=via.part_switch,
-        brightness=via.part_level if coloured else None,
+        brightness=via.part_level,
         rgb=part_rgb,
         white=part_white,
     )
     yield spec.part(
-        "ring", 1, sections=tuple(range(1, 13)) if split else (), power=via.part_switch, rgb=part_rgb, white=part_white
+        "ring", 1, sections=tuple(range(1, 13)) if levels else (), power=via.part_switch, rgb=part_rgb, white=part_white
     )
-    if split:
+    if levels:
         yield spec.sections(
             13,
             rgb=sections,
             white=white if pair != "1/2" else None,
-            brightness=via.set_section_levels if levels else None,
+            brightness=via.set_section_levels,
         )
     yield spec.settings(via.power_return)
 
@@ -77,7 +75,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))
     yield spec.reports(read.mode)
-    if split:
-        yield spec.reports(read.sections(4, combined=levels))
-    elif not coloured:
-        yield one_colour  # it reports a colour that it does not let anyone choose
+    if levels:
+        yield spec.reports(read.sections(4, combined=True))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

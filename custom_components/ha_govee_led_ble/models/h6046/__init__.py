@@ -2,14 +2,15 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
 from ..vocab import send_section_rgb_and_kelvin, white_by_bar
 from .effects import PALETTE
 from .music import MUSIC
 
-identity = product_identity(protocols=("1/1", "2/1", "2/2"))
+protocols = ("1/1", "2/1", "2/2")
+name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True, part_poll=Clock.EVERY_POLL)
 
 
@@ -37,3 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.switch_mask, read.sections(4, replay_levels_through=100), read.mode)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

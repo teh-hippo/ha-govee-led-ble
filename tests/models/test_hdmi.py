@@ -12,7 +12,8 @@ from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, P
 from custom_components.ha_govee_led_ble.runtime import intents, status
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, Domain, frame
+from tests.fake_lamp import ADDRESS, Domain, frame, heard
+from tests.identified import resolve_for
 
 LAMP_SKU = "H8604"
 
@@ -20,7 +21,7 @@ LAMP_SKU = "H8604"
 @pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099"])
 @pytest.mark.parametrize("variant", [6, 7, 8])
 def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, variant: int) -> None:
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     effects = {effect["family"]: effect for effect in catalogue(model)["palette"]["effects"]}
     assert effects[4]["rate_min"] == effects[4]["rate_max"] == 50
     assert (effects[0]["rate_min"], effects[0]["rate_max"]) == (1, 100)
@@ -33,7 +34,7 @@ def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, variant: int) 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1"])
 @pytest.mark.parametrize("kind", ["palette", "palette_combined"])
 def test_hdmi_palette_minimum_speed(protocol: str, kind: str) -> None:
-    model = MODELS[LAMP_SKU].resolve(protocol=protocol)
+    model = resolve_for(MODELS[LAMP_SKU], protocol=protocol)
     family = {"family": 0, "variant": 0}
     selection = family if kind == "palette" else {"effects": [family]}
     content = {"kind": kind, "palette": [[1, 2, 3]], **selection}
@@ -44,8 +45,8 @@ def test_hdmi_palette_minimum_speed(protocol: str, kind: str) -> None:
 
 @pytest.mark.parametrize("hdr", [False, True])
 def test_hdmi_studio_fields_compile_and_guard_box_and_calibration(hdr) -> None:
-    model = MODELS[LAMP_SKU].resolve(
-        protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11" if hdr else "2.01.12"
+    model = resolve_for(
+        MODELS[LAMP_SKU], protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11" if hdr else "2.01.12"
     )
     projection = catalogue(model)["video"]
     assert projection is not None
@@ -69,7 +70,7 @@ async def device(hass, lamp):
     model = replace(
         MODELS[LAMP_SKU], connection=replace(MODELS[LAMP_SKU].connection, pacing=Pacing(reply=0.05, read=0.05))
     )
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     lamp.ignore_writes = True
     yield device
     await device.release()
@@ -132,8 +133,8 @@ async def test_hdmi_register_apply_requires_matching_readback(device, lamp, matc
     ],
 )
 def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
-    model = MODELS[LAMP_SKU].resolve(
-        protocol=f"{protocol[0]}/{protocol[1]}", wifi_firmware=firmware, wifi_hardware=hardware
+    model = resolve_for(
+        MODELS[LAMP_SKU], protocol=f"{protocol[0]}/{protocol[1]}", wifi_firmware=firmware, wifi_hardware=hardware
     )
     mode = intents.VideoIntent("movie", whole_screen=False, saturation=50, sound_effects=True, softness=100)
     steps = intents.steps(model, mode)
@@ -182,11 +183,11 @@ def test_hdmi_saturation_route(protocol, firmware, hardware, hdr) -> None:
 )
 def test_hdmi_refuses_profile_fields_from_other_video_layouts(intent) -> None:
     with pytest.raises(ValueError, match=r"HDMI|video"):
-        intents.frames(MODELS[LAMP_SKU].resolve(protocol="1/1"), intent)
+        intents.frames(resolve_for(MODELS[LAMP_SKU], protocol="1/1"), intent)
 
 
 def test_hdmi_profile_settings_and_readback() -> None:
-    model = MODELS[LAMP_SKU].resolve(protocol="1/1")
+    model = resolve_for(MODELS[LAMP_SKU], protocol="1/1")
     profile = compile_content(
         model,
         {
@@ -246,6 +247,6 @@ def test_hdmi_profile_settings_and_readback() -> None:
     ],
 )
 def test_hdmi_rejects_incomplete_or_camera_only_settings(changes, reason) -> None:
-    model = MODELS[LAMP_SKU].resolve(protocol="1/1")
+    model = resolve_for(MODELS[LAMP_SKU], protocol="1/1")
     with pytest.raises(EffectError, match=reason):
         compile_content(model, {**video_template(model, "movie"), **changes})

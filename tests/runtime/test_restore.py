@@ -16,14 +16,15 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import InlineMusicObservation
+from tests.identified import resolve_for
 from tests.lamps import HVIDEO as VIDEO_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
 
 RED = (255, 0, 0)
-WHOLE = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/1")
-SECTIONS = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03")
-LEVELS = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/2")
-EARLY = VIDEO_MODEL.resolve(firmware="1.05.00", hardware="1.00.05", protocol="1/1")
+WHOLE = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/1")
+SECTIONS = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/0")
+LEVELS = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/2")
+EARLY = resolve_for(VIDEO_MODEL, firmware="1.05.00", hardware="1.00.05", protocol="1/1")
 
 
 def _state(model: Resolved) -> DeviceState:
@@ -125,7 +126,7 @@ def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identi
     state.observe(mode)
     assert current_detail() is None
     state.observe(mode, observed)
-    model = CEILING_MODEL.resolve(firmware="1.00.42", hardware="1.04.03")
+    model = resolve_for(CEILING_MODEL, firmware="1.00.42", hardware="1.04.03")
     assert current_detail() is None
     assert not state.mode_current
     state.observe(mode)

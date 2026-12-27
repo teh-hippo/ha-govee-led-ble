@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read, ReadName
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
@@ -10,7 +10,8 @@ from .effects import PALETTE
 from .music import MUSIC
 from .own import OWN
 
-identity = product_identity(protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
 
 
 def _shown(_on: bool) -> tuple[ReadName, ...]:
@@ -35,3 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

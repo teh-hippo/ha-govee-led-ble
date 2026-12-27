@@ -104,7 +104,6 @@ types:
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
-            - standard_queries::domain::protocol_id
       - id: body
         size: 17
         type:
@@ -115,7 +114,6 @@ types:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::protocol_id': zero_body
   status_reply:
     seq:
       - id: domain

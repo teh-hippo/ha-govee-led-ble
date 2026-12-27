@@ -1,15 +1,19 @@
+from dataclasses import replace
+
 import pytest
 from homeassistant.components import bluetooth
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.identity import AwaitAdvertisement, ProtocolRules
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
+from custom_components.ha_govee_led_ble.runtime.identity import Identity, IdentityUnresolvedError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     ColourTemp,
@@ -18,8 +22,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, lamp_for
+from tests.fake_lamp import ADDRESS, heard, lamp_for
 from tests.frames import frame
+from tests.identified import resolve_for
 
 MODEL = MODELS["H6179"]
 
@@ -28,14 +33,15 @@ def _lamp(
     name: str, protocol: tuple[int, int] | None = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
 ) -> Resolved:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol} if protocol is not None else ()), f"{name}H6179_1234")
+    identity.observe(protocol and ProtocolId(*protocol), f"{name}H6179_1234")
+    identity.settle()
     identity.update({"firmware": firmware, "hardware": hardware})
     assert not identity.missing
     return identity.current
 
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6179")], indirect=True)
-@pytest.mark.parametrize(("prefix", "pair"), [("GBK", (1, 1)), ("ihoment", (10, 1)), ("Govee", (10, 3))])
+@pytest.mark.parametrize(("prefix", "pair"), [("GBK", (2, 1)), ("ihoment", (9, 1)), ("Govee", (10, 3))])
 async def test_setup_refuses_wrong_route(hass, lamp, prefix, pair) -> None:
     data = {0x8803: bytes((0xEC, 0, *pair))}
     info = bluetooth.BluetoothServiceInfo(f"{prefix}_H6179_ABCD", ADDRESS, -60, data, {}, [], "local")
@@ -44,19 +50,20 @@ async def test_setup_refuses_wrong_route(hass, lamp, prefix, pair) -> None:
     assert not lamp.clients
 
 
-@pytest.mark.parametrize("lamp", ["H6179"], indirect=True)
+@pytest.mark.parametrize("lamp", [replace(lamp_for("H6179"), advertised={})], indirect=True)
 async def test_versions_alone_cannot_authorise_a_command(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     try:
         device.identity.update({"firmware": "1.03.00", "hardware": "1.00.03"})
         device.advertisement({}, lamp.speaks.name)
-        with pytest.raises(ProtocolConflictError, match="expected a listed protocol ID"):
+        device.identity.settle()
+        with pytest.raises(IdentityUnresolvedError, match="missing protocol ID"):
             await device.submit(Brightness(50))
-        with pytest.raises(ProtocolConflictError):
+        with pytest.raises(IdentityUnresolvedError):
             await device.refresh()
         assert not lamp.clients
         assert not lamp.written
-        device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+        device.advertisement({0x8803: bytes.fromhex("ec000a01")}, lamp.speaks.name)
         assert await device.submit(Brightness(50))
     finally:
         await device.release()
@@ -71,7 +78,7 @@ def _frame(payload: str) -> bytes:
 @pytest.mark.parametrize(("pair", "code", "detail"), [((10, 1), 0, "01 12 34 56"), ((10, 2), 1, "00")])
 def test_advertised_music_reports_latest_inline_settings(listening_device, pair, code, detail) -> None:
     device, notify = listening_device
-    device.identity.observe_advertisement(frozenset({pair}), "GBK_H6179_EEFF")
+    device.identity.observe(pair, "GBK_H6179_EEFF")
     device.identity.update({"firmware": "2.04.00", "hardware": "2.01.00"})
     notify(_frame("aa 05 13 00 07 00 01 98 76 54"))
     body = f"05 13 {code:02x} 25 00 {detail}"
@@ -103,23 +110,23 @@ def test_original_music_caps_reported_sensitivity(level: int, expected: int) -> 
 @pytest.mark.parametrize(
     "name", ["ihoment_H6179_ABCD", "Govee_H6179_ABCD", "Minger_H6179_ABCD", "GVH6179_ABCD", "GVH6179ABCD", "GV6179ABCD"]
 )
-def test_complete_advertisement_recovers_from_a_wrong_route(name: str) -> None:
+def test_each_advertisement_reselects_the_rules(name: str) -> None:
     identity = Identity(MODEL)
     identity.advertisement({}, name)
-    assert not identity.advertised
-    with pytest.raises(ProtocolConflictError, match="Bluetooth name"):
+    with pytest.raises(IdentityUnresolvedError, match=r"protocol ID \(from its advertisement\)"):
+        _ = identity.current
+    identity.settle()
+    with pytest.raises(IdentityUnresolvedError, match="missing protocol ID"):
         _ = identity.current
     identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, name)
-    with pytest.raises(ProtocolConflictError):
+    assert identity.decision == ProtocolRules(ProtocolId(10, 2), "10/2")
+    identity.advertisement({0x8803: bytes.fromhex("ec000201")}, name)
+    with pytest.raises(IdentityUnresolvedError, match="unsupported protocol ID"):
         _ = identity.current
-    identity.advertisement({0x8803: bytes.fromhex("ec000101")}, name)
     identity.advertisement({}, "GBK_H6179_ABCD")
-    assert identity.protocol_id == (1, 1)
+    assert isinstance(identity.decision, AwaitAdvertisement)
     identity.advertisement({0x8803: bytes.fromhex("ec000101")}, "GBK_H6179_ABCD")
-    with pytest.raises(ProtocolConflictError):
-        _ = identity.protocol_id
-    identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, "GBK_H6179_ABCD")
-    assert identity.protocol_id == (10, 2)
+    assert identity.decision == ProtocolRules(ProtocolId(1, 1), "1/1")
 
 
 @pytest.mark.parametrize(("name", "protocol"), [("ihoment_", (1, 1)), ("GBK_", (10, 1)), ("GBK_", (10, 2))])
@@ -244,6 +251,6 @@ def test_saved_palette_upload_and_activation_follow_the_controller(
 
 @pytest.mark.parametrize(("code", "sensitivity"), [(0, 99), (1, 99), (2, None)])
 def test_music_replies_cap_sensitivity_and_leave_other_effects_undescribed(code: int, sensitivity: int | None) -> None:
-    reply = decode(MODEL.resolve(protocol="1/1"), frame(0xAA, 5, 0x0E, code, 100))
+    reply = decode(resolve_for(MODEL, protocol="1/1"), frame(0xAA, 5, 0x0E, code, 100))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", code)
     assert (reply.inline_music and reply.inline_music.sensitivity) == sensitivity

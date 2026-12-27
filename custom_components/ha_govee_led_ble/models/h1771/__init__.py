@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
@@ -11,7 +11,8 @@ from .music import MUSIC
 from .parts import OWN_PROTOCOL, PARTS
 from .sections import KELVIN
 
-identity = product_identity(protocols=("1/1", "1/2"))
+protocols = ("1/1", "1/2")
+name_chosen = False
 connection = Connection(bulk_partial=True, fresh_only=frozenset({Read.GRADUAL}))
 
 
@@ -41,3 +42,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield PARTS
     yield OWN_PROTOCOL
     yield spec.reports(read.mode, read.sections(4))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

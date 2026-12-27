@@ -1,13 +1,11 @@
-"""How a model recognises a lamp and selects the protocol ID used by its rules."""
+"""How a model recognises a lamp from its advertisements and selects the rules it runs."""
 
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import ClassVar
 
 from ..protocol.advertisement import ProtocolId
-from .status import VERSION_READS, ConnectRead, Read
+from .status import ConnectRead, Read
 
 _BRANDED_NAME = re.compile(r"(?:ihoment|Govee|Minger|GBK)_(H[0-9A-Z]+)_[^_]+")
 _GVH_SUFFIX = re.compile(r"[0-9A-Z]+", re.IGNORECASE | re.ASCII)
@@ -30,196 +28,118 @@ def discovery_sku(name: str) -> str | None:
     return None
 
 
-def _pair(text: str) -> ProtocolId:
-    family, code = text.split("/")
-    return ProtocolId(int(family), int(code))
+class NameForm(StrEnum):
+    """The Bluetooth name forms a lamp's identity rules tell apart."""
+
+    BRANDED = "branded"  # ihoment_, Govee_ or Minger_
+    GBK = "gbk"
+    GVH_UNDERSCORE = "gvh_underscore"
+    GVH_COMPACT = "gvh_compact"
+    GV = "gv"
 
 
-def product_identity(
+def name_form(name: str, sku: str) -> NameForm | None:
+    """The form of a discovery name that carries this SKU; None for any other name."""
+    if discovery_sku(name) != sku:
+        return None
+    if name.startswith("GBK_"):
+        return NameForm.GBK
+    if name.startswith(("ihoment_", "Govee_", "Minger_")):
+        return NameForm.BRANDED
+    if name.startswith("GVH"):
+        return NameForm.GVH_UNDERSCORE if "_" in name else NameForm.GVH_COMPACT
+    return NameForm.GV
+
+
+class RejectReason(StrEnum):
+    MISSING_PROTOCOL_ID = "missing_protocol_id"
+    UNSUPPORTED_PROTOCOL_ID = "unsupported_protocol_id"
+    UNSUPPORTED_NAME = "not_supported"
+
+    @property
+    def described(self) -> str:
+        if self is RejectReason.UNSUPPORTED_NAME:
+            return "unsupported Bluetooth name"
+        return self.value.replace("_", " ").replace("protocol id", "protocol ID")
+
+
+@dataclass(frozen=True)
+class Advertised:
+    """What the lamp's advertisements say: its last complete name, the first protocol ID record and whether the
+    active scan window has finished."""
+
+    name: str = ""
+    pair: ProtocolId | None = None
+    settled: bool = False
+
+
+@dataclass(frozen=True)
+class ProtocolRules:
+    """The lamp runs the rules registered for `rules`, selected by the reported ID."""
+
+    reported: ProtocolId
+    rules: str
+
+
+@dataclass(frozen=True)
+class NameChosen:
+    """The lamp runs the controller its SKU selects, because no qualifying protocol ID applies."""
+
+    reported: ProtocolId | None = None
+
+
+@dataclass(frozen=True)
+class AwaitAdvertisement:
+    """No protocol ID yet; the active scan window has not finished."""
+
+
+@dataclass(frozen=True)
+class Rejected:
+    reason: RejectReason
+
+
+type Choice = ProtocolRules | NameChosen
+type Decision = ProtocolRules | NameChosen | AwaitAdvertisement | Rejected
+
+
+def awaiting(evidence: Advertised) -> AwaitAdvertisement | Rejected:
+    """No ID: wait for the active scan, then give up."""
+    return Rejected(RejectReason.MISSING_PROTOCOL_ID) if evidence.settled else AwaitAdvertisement()
+
+
+def listed_rules(evidence: Advertised, protocols: tuple[str, ...]) -> Decision:
+    """A listed ID selects its rules; any other ID is unsupported."""
+    if (pair := evidence.pair) is None:
+        return awaiting(evidence)
+    if str(pair) in protocols:
+        return ProtocolRules(pair, str(pair))
+    return Rejected(RejectReason.UNSUPPORTED_PROTOCOL_ID)
+
+
+def unnamed(evidence: Advertised) -> Decision:
+    """A lamp whose rules depend on its name form: wait for a name, and refuse a name for another SKU."""
+    return awaiting(evidence) if not evidence.name else Rejected(RejectReason.UNSUPPORTED_NAME)
+
+
+class IdentityUnresolvedError(ValueError):
+    """The lamp's advertisements select no rules: the ID is missing, unsupported or not yet seen."""
+
+
+def connect_reads(
     *,
-    protocols: tuple[str, ...],
     versions: tuple[str, ...] = ("firmware", "hardware"),
     optional: tuple[str, ...] = (),
     query: str | None = None,
     hardware_wait_seconds: float | None = None,
-    named: tuple[str, ...] = (),
-    required_names: tuple[str, ...] = (),
-    protocol_names: tuple[str, ...] | None = None,
-    names_by_protocol: dict[str, tuple[str, ...]] | None = None,
-    original_names: tuple[str, ...] = (),
-    listed_only: bool = False,
-    original_below: str | None = None,
-    policy: type[IdentityPolicy] | None = None,
-) -> IdentityPolicy:
-    """Build discovery and connection policy from a package's identity declaration.
-    A lamp that departs from the common rules passes its own `policy` class."""
-    routes: dict[tuple[str, ...], set[ProtocolId]] = {}
-    if required_names:
-        routes[required_names] = set(map(_pair, protocols))
-    for pair, prefixes in (names_by_protocol or {}).items():
-        routes.setdefault(prefixes, set()).add(_pair(pair))
+) -> tuple[ConnectRead, ...]:
+    """The reads that say what the lamp is, in their order, on every connection."""
     reads = tuple(
         ConnectRead(
             Read(key), optional=key in optional, reply_interval=hardware_wait_seconds if key == "hardware" else None
         )
         for key in dict.fromkeys((*versions, *optional))
     )
-    if query:
-        reads += (ConnectRead(Read(query)),)
-    return (policy or IdentityPolicy)(
-        protocol_ids=frozenset(map(_pair, protocols)),
-        reads=reads,
-        protocol_id_names=named or protocol_names,
-        protocol_routes=tuple((names, frozenset(ids)) for names, ids in routes.items()),
-        original_controller_names=original_names,
-        require_named_protocol_id=bool(named or routes),
-        require_listed_protocol_id=listed_only,
-        original_controller_below=_pair(original_below) if original_below else None,
-    )
-
-
-def _original_name(name: str, prefix: str) -> bool:
-    if not name.startswith(prefix) or not name[len(prefix) :].isalnum():
-        return False
-    compact = prefix.startswith("GV") and prefix[2:3].isdigit()
-    return not compact or len(name) >= _COMPACT_GV_MIN_LENGTH
-
-
-class ProtocolConflictError(ValueError):
-    """No single admissible protocol ID can be selected."""
-
-
-@dataclass(frozen=True)
-class AdvertisedProtocols:
-    """A complete observation. An empty set can explicitly select the original controller."""
-
-    ids: frozenset[ProtocolId]
-    allowed: frozenset[ProtocolId] | None = None
-
-
-@dataclass(frozen=True)
-class ProtocolSelection:
-    reported: ProtocolId | None
-    effective: ProtocolId | None
-
-    @property
-    def unlisted(self) -> bool:
-        """Only a substitution with the newest listed ID needs a repair."""
-        return self.effective is not None and self.effective != self.reported
-
-
-@dataclass(frozen=True)
-class ConfiguredIdentity:
-    """What the config entry already says, for a lamp that may not answer."""
-
-    firmware: str | None = None
-    hardware: str | None = None
-    protocol_id: ProtocolId | None = None
-
-
-@dataclass(frozen=True, kw_only=True)
-class IdentityPolicy:
-    protocol_ids: frozenset[ProtocolId]
-    reads: tuple[ConnectRead, ...] = VERSION_READS
-    protocol_id_names: tuple[str, ...] | None = None
-    protocol_routes: tuple[tuple[tuple[str, ...], frozenset[ProtocolId]], ...] = ()
-    original_controller_names: tuple[str, ...] = ()
-    require_named_protocol_id: bool = False
-    require_listed_protocol_id: bool = False
-    original_controller_below: ProtocolId | None = None
-    retries_unknown_firmware: ClassVar[bool] = False
-
-    @property
-    def accepts_original(self) -> bool:
-        return not self.require_listed_protocol_id or (self.require_named_protocol_id and not self.protocol_routes)
-
-    @property
-    def queries_protocol(self) -> bool:
-        return any(step.read == Read.PROTOCOL_ID for step in self.reads)
-
-    def needs_protocol_query(self, observed: AdvertisedProtocols | None) -> bool:
-        return self.queries_protocol
-
-    def names_original_controller(self, name: str) -> bool:
-        return any(_original_name(name, prefix) for prefix in self.original_controller_names)
-
-    def name_settles_controller(self, name: str) -> bool:
-        """Whether an advertised ID would be ignored under this name."""
-        names = self.protocol_id_names
-        ignored = names is not None and discovery_sku(name) is not None and not name.startswith(names)
-        return ignored or self.names_original_controller(name)
-
-    def accepts_discovery_name(self, name: str, *, has_protocol_id: bool) -> bool:
-        if not name.startswith("GVH"):
-            return True
-        return has_protocol_id if self.protocol_id_names is None else "_" in name
-
-    def hardware(self, firmware: str | None, hardware: str | None) -> str | None:
-        return hardware
-
-    def configured(self, data: Mapping[str, object]) -> ConfiguredIdentity:
-        return ConfiguredIdentity()
-
-    def accepts_known_version(self, version: str | None) -> bool:
-        """Whether a lamp that does not answer can go on with the version already known."""
-        return False
-
-    def observe(self, sku: str, name: str, found: frozenset[ProtocolId], *, known: bool) -> AdvertisedProtocols | None:
-        """None keeps the last observation. A pairless ordinary scan cannot erase a known pair."""
-        allowed = None
-        if self.protocol_routes:
-            allowed = next((ids for prefixes, ids in self.protocol_routes if name.startswith(prefixes)), None)
-            if not found or allowed is None or discovery_sku(name) != sku:
-                return None
-        names = self.protocol_id_names
-        if self.original_controller_names:
-            if self.names_original_controller(name):
-                return AdvertisedProtocols(frozenset())
-            prefix, _, rest = name.partition("_")
-            candidate, _, suffix = rest.partition("_")
-            if not names or prefix + "_" not in names or candidate != sku or not suffix.isalnum():
-                return None
-        if self.require_named_protocol_id and names and name.startswith(names) and not found:
-            return None
-        if (names is None or name.startswith(names)) and found:
-            return AdvertisedProtocols(found, allowed)
-        return None if known else AdvertisedProtocols(frozenset())
-
-    def protocol(
-        self, observed: AdvertisedProtocols | None, queried: ProtocolId | None, configured: ProtocolId | None
-    ) -> ProtocolSelection:
-        if self.needs_protocol_query(observed):
-            return self.select(queried) if queried is not None else ProtocolSelection(None, None)
-        if observed is None:
-            if self.protocol_routes and configured not in self.protocol_ids:
-                raise ProtocolConflictError(f"expected a listed protocol ID for this Bluetooth name, got {configured}")
-            return self.select(configured)
-        if len(observed.ids) > 1:
-            written = " and ".join(str(pid) for pid in sorted(observed.ids))
-            raise ProtocolConflictError(f"the lamp reports protocol IDs {written} at once")
-        pair = next(iter(observed.ids), None)
-        selection = self.select(pair)
-        if observed.allowed is not None and pair not in observed.allowed:
-            raise ProtocolConflictError(f"expected a listed protocol ID for this Bluetooth name, got {pair}")
-        return selection
-
-    def runs_original_controller(self, pair: ProtocolId) -> bool:
-        if pair in self.protocol_ids:
-            return False
-        below = self.original_controller_below
-        return below is not None and (
-            pair.protocol_type < below.protocol_type or pair.protocol_code < below.protocol_code
-        )
-
-    def select(self, pair: ProtocolId | None) -> ProtocolSelection:
-        """Validate before substituting an ID for rules. Never substitute in diagnostics."""
-        if pair in self.protocol_ids:
-            return ProtocolSelection(pair, pair)
-        if self.require_listed_protocol_id and (pair is not None or not self.accepts_original):
-            raise ProtocolConflictError(f"expected a listed protocol ID, got {pair}")
-        if pair is None or self.runs_original_controller(pair):
-            return ProtocolSelection(pair, None)
-        return ProtocolSelection(pair, max(self.protocol_ids))
+    return (*reads, ConnectRead(Read(query))) if query else reads
 
 
 class IdentityValue(StrEnum):

@@ -5,11 +5,10 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Setting,
     Specification,
@@ -26,6 +25,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     SelectSpec,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import camera_controls, standard_commands
+from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
 
@@ -54,7 +54,8 @@ _SCENES = _scene_menu()
 _CAMERA = choices.camera()
 assert isinstance(_CAMERA.white_balance, WhiteBalanceSteps)
 _WHITE_BALANCE = replace(_CAMERA.white_balance, adjustable=True)
-_IDENTITY = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
+_PROTOCOLS = ("1/1", "2/1", "3/1", "4/1")
+_READS = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 
 _ORIGINAL_MUSIC = (
     MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
@@ -67,9 +68,6 @@ _ORIGINAL_MUSIC = (
 def describe(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, diagrams: bool = False
 ) -> Iterator[Declaration]:
-    if not unit.listed:
-        yield spec.light(power=via.power)
-        return
     original = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
     expanded = (
@@ -153,7 +151,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     yield spec.reports(read.mode, read.sections(4), read.video)
 
 
-HVIDEO = Product("HVIDEO", _IDENTITY, describe)
+HVIDEO = synthetic("HVIDEO", describe, protocols=_PROTOCOLS, reads=_READS)
 _FAST = Connection(pacing=Pacing(reply=0.02, read=0.02))
-BORDER_VIDEO = Product("HVIDEO", _IDENTITY, partial(_picture, border=True), _FAST)
-DIRECT_VIDEO = Product("HVIDEO", _IDENTITY, partial(_picture, border=False), _FAST)
+BORDER_VIDEO = synthetic("HVIDEO", partial(_picture, border=True), _FAST, protocols=_PROTOCOLS, reads=_READS)
+DIRECT_VIDEO = synthetic("HVIDEO", partial(_picture, border=False), _FAST, protocols=_PROTOCOLS, reads=_READS)

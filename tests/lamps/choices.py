@@ -9,12 +9,13 @@ from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.product import Video as VideoSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from tests.identified import resolve_for
 
 
 def _shipped() -> Iterator[Resolved]:
     for product in MODELS.values():
-        for protocol in sorted(map(str, product.identity.protocol_ids)):
-            yield product.resolve(protocol=protocol)
+        for protocol in sorted(product.protocols):
+            yield resolve_for(product, protocol=protocol)
 
 
 def editor(name: str) -> Choices:

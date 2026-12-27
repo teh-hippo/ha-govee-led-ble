@@ -9,10 +9,11 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy, frames
+from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 LAMP_SKU = "H6022"
-MODEL = MODELS[LAMP_SKU].resolve()
+MODEL = resolve_for(MODELS[LAMP_SKU])
 
 
 @pytest.mark.parametrize(

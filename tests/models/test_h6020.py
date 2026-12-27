@@ -15,7 +15,8 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, bulk_frames
+from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, bulk_frames, heard
+from tests.identified import resolve_for
 
 MODEL = MODELS["H6020"]
 _GROUP = "ac 03 07 42 36 7a 71 79 a5 41"
@@ -37,7 +38,7 @@ def _frame(text: str) -> bytes:
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
 @pytest.mark.parametrize("code", [1, 2, 3])
 async def test_light_and_base_switch_independently(hass, lamp, code: int) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
     device.link.hold = True
     lamp.power = False
@@ -68,7 +69,7 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
     lamp.power, lamp.brightness = True, 37
     lamp.segments[5] = (54, (1, 2, 3))
     pacing = replace(MODEL.pacing, state_poll=0, segment_poll=0)
-    device = Device(hass, ADDRESS, replace(MODEL, connection=replace(MODEL.connection, pacing=pacing)))
+    device = heard(Device(hass, ADDRESS, replace(MODEL, connection=replace(MODEL.connection, pacing=pacing))))
     device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
     device.link.hold = True
     await device.refresh()
@@ -94,7 +95,7 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
 
 @pytest.mark.parametrize(("records", "power"), [("01 01 00 42 03 20 00 00", True), ("42 03 80 00 00 01 01 01", False)])
 def test_packed_light_or_base_overrides_master_without_inventing_touch(records: str, power: bool) -> None:
-    model = MODEL.resolve(protocol="1/3")
+    model = resolve_for(MODEL, protocol="1/3")
     payload = bytes.fromhex(
         "07 11 10 00 01 02 03 04 05 06 07 01 00 0c 03 05 01 00 00"
         " 07 0d 11 01 02 03 04 05 06 01 02 03 04 05 06"
@@ -120,11 +121,10 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
     }
 
 
-@pytest.mark.parametrize("identity", [None, "1/1", "1/2"])
-def test_no_touch_key_without_protocol_three(identity: str | None) -> None:
-    model = MODEL.resolve(protocol=identity)
-    speaker = _SPEAKER_AND_ENERGY if identity else set()
-    assert model.controls == {Control.GRADUAL} | speaker
+@pytest.mark.parametrize("identity", ["1/1", "1/2"])
+def test_no_touch_key_without_protocol_three(identity: str) -> None:
+    model = resolve_for(MODEL, protocol=identity)
+    assert model.controls == {Control.GRADUAL} | _SPEAKER_AND_ENERGY
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
     assert isinstance(reply, Reply)
     assert "touch_key" not in reply.fields
@@ -135,7 +135,7 @@ def test_no_touch_key_without_protocol_three(identity: str | None) -> None:
 
 @pytest.mark.parametrize(("value", "flags"), [(0, "7f"), (1, "80")])
 def test_touch_key_confirmation(value: int, flags: str) -> None:
-    model = MODEL.resolve(protocol="1/3")
+    model = resolve_for(MODEL, protocol="1/3")
     assert "touch_key" in model.setting_reads
     assert intents.frames(model, intents.Query(Read.COLOUR_MODE)) == [_frame("aa 05 01")]
     write = intents.SetRegister("touch_key", value)
@@ -192,14 +192,14 @@ async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, l
 )
 def test_mode_indicator_does_not_invent_a_colour_or_music_code(body, mode) -> None:
     for protocol in ("1/1", "1/2", "1/3"):
-        model = MODEL.resolve(firmware="1.00.25", hardware="3.01.00", protocol=protocol)
+        model = resolve_for(MODEL, firmware="1.00.25", hardware="3.01.00", protocol=protocol)
         reply = decode(model, _frame(f"aa 05 {body}"))
         assert isinstance(reply, Reply) and reply.fields == {"mode": mode}
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "1/3"])
 def test_static_reply_reports_gradual_and_signed_kelvin(protocol: str) -> None:
-    model = MODEL.resolve(firmware="1.00.25", hardware="3.01.00", protocol=protocol)
+    model = resolve_for(MODEL, firmware="1.00.25", hardware="3.01.00", protocol=protocol)
     for flag, gradual in (("01", 1), ("00", 0), ("ff", 0)):
         reply = decode(model, _frame(f"aa 05 15 {flag} ff ff"))
         assert isinstance(reply, Reply)
@@ -207,7 +207,7 @@ def test_static_reply_reports_gradual_and_signed_kelvin(protocol: str) -> None:
 
 
 def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
-    model = MODEL.resolve(protocol="1/3")
+    model = resolve_for(MODEL, protocol="1/3")
     reply = decode(model, _frame("ac 00 0100 09 0300 3604 ffffff80 4101 01"))
     assert isinstance(reply, Reply)
     assert reply.fields == {}
@@ -224,7 +224,7 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
 
 
 def test_combined_read_replaces_only_a_complete_section_palette() -> None:
-    model = MODEL.resolve(protocol="1/3")
+    model = resolve_for(MODEL, protocol="1/3")
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     first = bytes.fromhex("a5 0d 01") + bytes((20, 1, 2, 3)) * 3
     second = bytes.fromhex("a5 0d 02") + bytes((30, 4, 5, 6)) * 3
@@ -260,7 +260,7 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
     ],
 )
 def test_speaker_and_energy_switches(register: Register, number: int, flags: str) -> None:
-    model = MODEL.resolve(firmware="1.00.39", protocol="1/1")
+    model = resolve_for(MODEL, firmware="1.00.39", protocol="1/1")
     assert intents.frames(model, intents.SetRegister(register, 0)) == [_frame(f"33 30 {number:02x} 00")]
     assert intents.evidence(model, intents.SetRegister(register, 0)) == "touch_key"
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 {flags}"))
@@ -270,7 +270,7 @@ def test_speaker_and_energy_switches(register: Register, number: int, flags: str
 
 
 def test_switching_the_speaker_on_also_starts_pairing() -> None:
-    model = MODEL.resolve(protocol="1/1")
+    model = resolve_for(MODEL, protocol="1/1")
     assert intents.frames(model, intents.SetRegister("bluetooth_speaker", 1)) == [
         _frame("33 30 06 01"),
         _frame("33 30 02 01"),
@@ -288,12 +288,12 @@ def test_switching_the_speaker_on_also_starts_pairing() -> None:
     ],
 )
 def test_later_switches_need_their_firmware(firmware: str | None, offered: set[Control]) -> None:
-    controls = MODEL.resolve(firmware=firmware, protocol="1/1").controls
+    controls = resolve_for(MODEL, firmware=firmware, protocol="1/1").controls
     assert controls & {"indicator_light", "touch_wake"} == offered
 
 
 def test_speaker_report_updates_both_switches() -> None:
-    model = MODEL.resolve(protocol="1/1")
+    model = resolve_for(MODEL, protocol="1/1")
     reply = decode(model, _frame("ee 30 02 01 01 00"))
     assert isinstance(reply, Reply)
     assert reply.fields == {"bluetooth_speaker": 1, "speaker_pairing": 0}

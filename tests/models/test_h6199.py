@@ -17,15 +17,16 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import Domain, Speaks
+from tests.identified import resolve_for
 
 MODEL = MODELS["H6199"]
 
 
 def _original(firmware: str) -> Speaks:
     wifi = (b"1.00.30", b"1.03.00")
-    model = MODEL.resolve(
+    model = resolve_for(
+        MODEL,
         protocol="1/1",
-        advertised=True,
         firmware=firmware,
         hardware="1.00.05",
         wifi_firmware=wifi[0].decode(),
@@ -66,7 +67,7 @@ async def test_the_original_controller_takes_its_own_brightness_and_colour(hass,
 
 @pytest.mark.parametrize("protocol", [2, 3, 4])
 def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
-    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
+    model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
     (selector,) = intents.frames(model, intents.MusicIntent("rhythm", power_on=False))
     assert selector[2:5] == bytes.fromhex("13 03 63")
     (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0, power_on=False))
@@ -88,7 +89,8 @@ def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
     ],
 )
 def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_hardware, eligible) -> None:
-    model = MODEL.resolve(
+    model = resolve_for(
+        MODEL,
         firmware=firmware,
         hardware=hardware,
         protocol=f"{protocol}/1",
@@ -115,7 +117,7 @@ def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_
 
 
 def test_early_catalogue_uses_scene_codes() -> None:
-    model = MODEL.resolve(firmware="1.06.01", hardware="1.00.00", protocol="1/1")
+    model = resolve_for(MODEL, firmware="1.06.01", hardware="1.00.00", protocol="1/1")
     for name, code in (
         ("sweet", 107),
         ("dracarys", 16182),
@@ -144,8 +146,8 @@ def test_early_catalogue_uses_scene_codes() -> None:
     ],
 )
 def test_video_level(protocol, firmware, wifi, board, route, zones) -> None:
-    model = MODEL.resolve(
-        firmware=firmware, hardware="3.02.01", protocol=f"{protocol}/1", wifi_firmware=wifi, wifi_hardware=board
+    model = resolve_for(
+        MODEL, firmware=firmware, hardware="3.02.01", protocol=f"{protocol}/1", wifi_firmware=wifi, wifi_hardware=board
     )
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video_settings) is zones
     assert (VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in model.video_settings) is (route is not None)
@@ -190,7 +192,7 @@ def _mode_reply(body: str) -> bytes:
     ],
 )
 def test_changing_the_picture_repeats_the_reported_video_settings(protocol, reported, repeated) -> None:
-    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
+    model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
     reply = decode(model, _mode_reply(reported))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("video", 0)
     game = intents.complete(intents.VideoIntent("game"), reply.fields.get, model=model)
@@ -211,7 +213,7 @@ def test_changing_the_picture_repeats_the_reported_video_settings(protocol, repo
     ],
 )
 def test_a_reported_video_value_outside_the_limits_cannot_be_asked_for(asked) -> None:
-    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol="2/1")
+    model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol="2/1")
     reply = decode(model, _mode_reply("02 00 46 02 65 fe"))
     assert isinstance(reply, Reply)
     with pytest.raises(ValueError, match=f"video {next(iter(asked))} must be"):

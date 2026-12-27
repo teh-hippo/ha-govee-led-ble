@@ -2,17 +2,16 @@
 
 from collections.abc import Iterator
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.part_status import INDIVIDUAL_SWITCHES
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.status import Connection, Read
+from tests.identified import synthetic
 from tests.lamps.colour import SECTIONED
 
 
@@ -69,7 +68,5 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield INDIVIDUAL_SWITCHES
 
 
-PARTS = Product("HPART", product_identity(protocols=()), describe)
-INDEXED_PARTS = Product(
-    "HINDEXED", product_identity(protocols=(), versions=()), _indexed, Connection(optional_reads=(Read.PARTS,))
-)
+PARTS = synthetic("HPART", describe)
+INDEXED_PARTS = synthetic("HINDEXED", _indexed, Connection(optional_reads=(Read.PARTS,)), reads=())

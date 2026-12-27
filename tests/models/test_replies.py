@@ -28,6 +28,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS, FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
+from tests.identified import protocol_ids, resolve_for
 from tests.models import check
 
 MODELS_DIR = Path(registry.__file__).parent
@@ -91,9 +92,14 @@ def test_a_lamp_owns_its_messages(sku: str) -> None:
 @pytest.mark.parametrize("sku", MODELS)
 @pytest.mark.parametrize("filler", [0x00, 0x01, 0x7F, 0xFF])
 def test_no_mode_reply_breaks_the_decoder(sku: str, filler: int) -> None:
-    pair = max(MODELS[sku].identity.protocol_ids)
-    model = MODELS[sku].resolve(
-        firmware="9.99.99", hardware="9.99.99", protocol=str(pair), wifi_firmware="9.99.99", wifi_hardware="9.99.99"
+    pair = max(protocol_ids(MODELS[sku]))
+    model = resolve_for(
+        MODELS[sku],
+        firmware="9.99.99",
+        hardware="9.99.99",
+        protocol=str(pair),
+        wifi_firmware="9.99.99",
+        wifi_hardware="9.99.99",
     )
     answers = decode(model, frame(0xAA, 0x05, 0x15, 0x01)) is not None  # one lamp only reports modes combined
     for mode in range(256):
@@ -119,13 +125,23 @@ def test_no_mode_reply_breaks_the_decoder(sku: str, filler: int) -> None:
     ],
 )
 def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str, fields: Any) -> None:
-    pair = max(MODELS[sku].identity.protocol_ids)
-    model = MODELS[sku].resolve(
-        firmware="9.99.99", hardware="3.02.01", protocol=str(pair), wifi_firmware="9.99.99", wifi_hardware="1.03.00"
+    pair = max(protocol_ids(MODELS[sku]))
+    model = resolve_for(
+        MODELS[sku],
+        firmware="9.99.99",
+        hardware="3.02.01",
+        protocol=str(pair),
+        wifi_firmware="9.99.99",
+        wifi_hardware="1.03.00",
     )
     if sku == "H8604":
-        model = MODELS[sku].resolve(
-            firmware="9.99.99", hardware="9.99.99", protocol=str(pair), wifi_firmware="2.02.11", wifi_hardware="2.01.11"
+        model = resolve_for(
+            MODELS[sku],
+            firmware="9.99.99",
+            hardware="9.99.99",
+            protocol=str(pair),
+            wifi_firmware="2.02.11",
+            wifi_hardware="2.01.11",
         )
     event = decode(model, frame(*bytes.fromhex(reply)))
     assert isinstance(event, Reply)
@@ -138,7 +154,7 @@ def test_a_reported_value_beyond_the_command_limits_is_read(sku: str, reply: str
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1"])
 @pytest.mark.parametrize(("raw", "brightness"), [(0x80, 1), (0xFF, 1), (0, 1), (1, 1), (100, 100), (101, 101)])
 def test_hdmi_box_light_report_uses_signed_brightness(protocol: str, raw: int, brightness: int) -> None:
-    model = MODELS["H8604"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H8604"], protocol=protocol)
     event = decode(model, frame(0xAA, 7, 8, 0, 0, 1, raw, 0, 0))
     assert isinstance(event, Reply) and event.fields == {"hdmi_box_light": (True, brightness, True, 0)}
 
@@ -153,14 +169,14 @@ def test_hdmi_box_light_report_uses_signed_brightness(protocol: str, raw: int, b
 def test_inconsistent_section_reports_are_rejected(
     sources: tuple[Observation, ...], error: type[Exception], message: str
 ) -> None:
-    model = MODELS["H60B0"].resolve(protocol="1/1")
+    model = resolve_for(MODELS["H60B0"], protocol="1/1")
     declarations = tuple(item for item in model.declarations if not isinstance(item, Observations))
     with pytest.raises(error, match=message):
         _ = replace(model, declarations=(*declarations, Observations(sources))).status
 
 
 def test_source_white_requires_bottom_white_control() -> None:
-    model = MODELS["H60B0"].resolve(protocol="1/1")
+    model = resolve_for(MODELS["H60B0"], protocol="1/1")
     declarations = tuple(
         replace(item, controls=replace(item.controls, white=None))
         if isinstance(item, Part) and item.key == "bottom"
@@ -173,7 +189,7 @@ def test_source_white_requires_bottom_white_control() -> None:
 
 
 def test_bytes_after_the_last_segment_are_ignored() -> None:
-    model = MODELS["H617A"].resolve(firmware="3.02.24", hardware="3.01.01", protocol="10/1")
+    model = resolve_for(MODELS["H617A"], firmware="3.02.24", hardware="3.01.01", protocol="10/1")
     size = model.status.page_size
     last = -(-model.segments // size)
     event = decode(model, frame(0xAA, 0xA5, last, *range(1, 17)))
@@ -191,7 +207,8 @@ def test_bytes_after_the_last_segment_are_ignored() -> None:
     ],
 )
 def test_h8604_music_keeps_a_zero_before_the_fixed_colour(mode: str, calm: bool | None, colour: Any, sent: str) -> None:
-    model = MODELS["H8604"].resolve(
+    model = resolve_for(
+        MODELS["H8604"],
         firmware="1.01.02",
         hardware="3.04.13",
         protocol="2/1",
@@ -209,7 +226,7 @@ def test_h8604_music_keeps_a_zero_before_the_fixed_colour(mode: str, calm: bool 
     [("H70B1", 1, 2000, 9000), ("H7046", 1, 2700, 6500), ("H7046", 2, 2700, 6500), ("H7046", 3, 1000, 10000)],
 )
 def test_colour_temperature_range(sku: str, protocol: int, low: int, high: int) -> None:
-    kelvin = MODELS[sku].resolve(firmware="1.01.26", hardware="1.00.00", protocol=f"1/{protocol}").commands.kelvin
+    kelvin = resolve_for(MODELS[sku], firmware="1.01.26", hardware="1.00.00", protocol=f"1/{protocol}").commands.kelvin
     assert (kelvin.low, kelvin.high) == (low, high)
 
 
@@ -232,7 +249,7 @@ def test_h7046_truncated_count_cannot_establish_installed_length(payload: bytes)
 
 
 def test_h618a_recovery_reads_four_record_pages_on_observed_revision() -> None:
-    model = MODELS["H618A"].resolve(protocol="3/1", firmware="1.00.11", hardware="3.08.01")
+    model = resolve_for(MODELS["H618A"], protocol="3/1", firmware="1.00.11", hardware="3.08.01")
     assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4]
     pages = (
         "64ff866b64ff866b64ff866b64ff866b",
@@ -255,7 +272,7 @@ def test_h618a_recovery_reads_four_record_pages_on_observed_revision() -> None:
     [("2/1", "1.00.11", "3.08.01"), ("3/1", "1.00.12", "3.08.01"), ("3/1", "1.00.11", "3.08.02")],
 )
 def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: str, hardware: str) -> None:
-    model = MODELS["H618A"].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    model = resolve_for(MODELS["H618A"], protocol=protocol, firmware=firmware, hardware=hardware)
     assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4, 5]
     for page in (2, 5):
         reply = decode(model, frame(0xAA, 0xA5, page, bytes((31, 1, 2, 3)) * 3))
@@ -275,19 +292,14 @@ def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() ->
 
 
 def test_h607c_brightness_report_is_its_second_byte() -> None:
-    model = MODELS["H607C"].resolve(firmware="3.02.01", hardware="3.04.01", protocol="2/1")
+    model = resolve_for(MODELS["H607C"], firmware="3.02.01", hardware="3.04.01", protocol="2/1")
     event = decode(model, frame(0xEE, 0x20, 0x02, 0x3C))
     assert isinstance(event, Reply) and event.fields == {"brightness": 60}
 
 
-def test_h60b0_switch_report_without_a_known_protocol_reports_power() -> None:
-    event = decode(MODELS["H60B0"].resolve(), frame(0xEE, 0x30, 0x01, 0xE1))
-    assert isinstance(event, Reply) and set(event.fields) == {"power"}
-
-
 @pytest.mark.parametrize(("calm", "style"), [(True, 0), (False, 1)])
 def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
-    model = MODELS["H6199"].resolve(firmware="1.07.02", hardware="1.00.01", protocol="1/1")
+    model = resolve_for(MODELS["H6199"], firmware="1.07.02", hardware="1.00.01", protocol="1/1")
     (sent,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=50, calm=calm, power_on=False))
     assert sent[:6] == bytes([0x33, 0x05, 0x0C, 0x05, 50, style])
 
@@ -319,7 +331,7 @@ def test_packed_report_ignores_byte_two_and_upper_bits(lamp: str, packet: str, e
     ],
 )
 def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str, mode: tuple[str, int | None]) -> None:
-    model = MODELS[sku].resolve(firmware="1.00.01", hardware="1.00.00", protocol=str(ProtocolId(*protocol)))
+    model = resolve_for(MODELS[sku], firmware="1.00.01", hardware="1.00.00", protocol=str(ProtocolId(*protocol)))
     received = frame(*bytes.fromhex(reply))
     event = decode(model, received)
     assert isinstance(event, Reply) and event.fields["mode"] == mode
@@ -327,6 +339,11 @@ def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str
 
 
 _ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
+
+
+def _unstyled_id(sku: str) -> ProtocolId | None:
+    """The listed ID whose rules reply without a style byte; None for a product that chooses them by name."""
+    return min(protocol_ids(MODELS[sku]) & {ProtocolId(1, 1), ProtocolId(0xFFFF, 0xFF)}, default=None)
 
 
 @pytest.mark.parametrize(
@@ -337,7 +354,7 @@ _ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159
     ],
 )
 def test_hardware_text_with_or_without_query_tag(sku: str) -> None:
-    model = MODELS[sku].resolve()
+    model = resolve_for(MODELS[sku])
     for prefix in (b"", b"\x03"):
         packet = frame(0xAA, 7, prefix, b"1.02.03\0ignored")
         assert decode(model, packet) == Reply(("hardware", 0), identity={"hardware": "1.02.03"})
@@ -352,9 +369,7 @@ def test_hardware_text_with_or_without_query_tag(sku: str) -> None:
 def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) -> None:
     pairs = [(2, 1)] if sku in {"H6159", "H6182", "H6195"} else [(10, 1), (10, 2)]
     for pair in pairs:
-        model = MODELS[sku].resolve(
-            firmware="2.03.99", hardware="3.01.00", protocol=str(ProtocolId(*pair)), advertised=True
-        )
+        model = resolve_for(MODELS[sku], firmware="2.03.99", hardware="3.01.00", protocol=str(ProtocolId(*pair)))
         for code, style, expected in ((1, 0, 0), (0, 1, 1), (48, 0, 0), (49, 2, 1), (255, 255, 1)):
             for selector in (3, 12, 14, 17, 19):
                 packet = frame(0xAA, 5, selector, code, 50, style, 1, 17, 34, 51)
@@ -371,9 +386,7 @@ def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) 
             ("3.04.00", 0, ACK),
             ("3.05.00", 1, Read.COLOUR_MODE),
         ):
-            current = MODELS[sku].resolve(
-                firmware="2.04.00", hardware=hardware, protocol=str(ProtocolId(*pair)), advertised=True
-            )
+            current = resolve_for(MODELS[sku], firmware="2.04.00", hardware=hardware, protocol=str(ProtocolId(*pair)))
             event = decode(current, frame(0xAA, 5, 0x13, 1, 50, 0))
             assert isinstance(event, Reply) and event.fields["mode"] == ("music", expected)
             assert intents.evidence(current, soft) == evidence
@@ -388,9 +401,7 @@ _BULB_PAGE = ("H6006", "H6008", "H600A", "H600B", "H601C")
 def _current(sku: str) -> Resolved:
     base = MODELS[sku]
     versions = {"wifi_firmware": "2.04.00", "wifi_hardware": "3.02.01"}
-    return base.resolve(
-        firmware="2.04.00", hardware="3.02.01", protocol=str(max(base.identity.protocol_ids)), **versions
-    )
+    return resolve_for(base, firmware="2.04.00", hardware="3.02.01", protocol=str(max(protocol_ids(base))), **versions)
 
 
 @pytest.mark.parametrize("sku", ["H6042", *_BULB_PAGE, *_STRIP_PAGE, *_REMAPPED_STRIPS])
@@ -415,7 +426,7 @@ def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) ->
     ],
 )
 def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: str) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, advertised=True, firmware="2.04.00", hardware="3.01.00")
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware="2.04.00", hardware="3.01.00")
     for raw in (0, 1, 50, 100):
         assert decode(model, frame(0xAA, 4, raw)) == Reply((Read.BRIGHTNESS, 0), {"brightness": raw})
         assert decode(model, frame(0xEE, 0x20, raw)) == Reply(("report", 0x20), {"brightness": max(1, raw)})
@@ -433,7 +444,7 @@ def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: s
 def test_original_brightness_keeps_its_controller_conversion(
     sku: str, protocol: str | None, hardware: str, maximum: int, notified_zero: int
 ) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, firmware="1.07.00", hardware=hardware)
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.07.00", hardware=hardware)
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
     assert decode(model, frame(0xEE, 0x20, 0)) == Reply(("report", 0x20), {"brightness": notified_zero})
     assert decode(model, frame(0xAA, 4, maximum)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 100})
@@ -459,7 +470,7 @@ def test_original_brightness_keeps_its_controller_conversion(
 def test_a_zero_brightness_register_queries_as_zero(
     sku: str, protocol: str | None, advertised: bool, hardware: str | None
 ) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, advertised=advertised, firmware="1.07.00", hardware=hardware)
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.07.00", hardware=hardware)
     brightness = model.light.brightness
     assert brightness is not None and brightness.register is not None
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
@@ -551,7 +562,7 @@ def test_unrecognised_static_layout_does_not_confirm_colour(sku: str) -> None:
 @pytest.mark.parametrize("sku", _BULB_PAGE)
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_bulb_picker_preserves_rgb_and_only_pairs_in_range(sku: str, protocol: str) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     for rgb, tail in (("ffa957", "0a8cffae54"), ("fff9fd", "0000000000")):
         red, green, blue = bytes.fromhex(rgb)
         assert intents.frames(model, intents.Colour((red, green, blue))) == [
@@ -596,7 +607,7 @@ def test_h7029_static_flag_does_not_report_a_temperature(tail: bytes) -> None:
 
 @pytest.mark.parametrize("sku", ["H6199", "H705A", "H705F"])
 def test_reported_group_scenes_do_not_grant_the_editor(sku: str) -> None:
-    model = MODELS[sku].resolve(firmware="1.00.00", hardware="1.00.00", protocol="1/1")
+    model = resolve_for(MODELS[sku], firmware="1.00.00", hardware="1.00.00", protocol="1/1")
     packet = frame(0xAA, 5, 0x47, bytes.fromhex("ff ff 01 00 00 00 02 00 03 00 00 80"))
     event = decode(model, packet)
     assert isinstance(event, Reply) and event.fields["mode"] == ("scene_groups", -1)
@@ -617,7 +628,7 @@ def test_music_indicator_without_a_selection_cannot_name_a_preset(sku: str) -> N
 
 @pytest.mark.parametrize("sku", ["H6072", "H6076", "H60B2"])
 def test_floor_external_music_code_is_not_an_onboard_selection(sku: str) -> None:
-    model = MODELS[sku].resolve(firmware="1.00.07", hardware="3.05.00", protocol="1/1")
+    model = resolve_for(MODELS[sku], firmware="1.00.07", hardware="3.05.00", protocol="1/1")
     packet = frame(0xAA, 5, 0x16, 0x34, 0x12, 50)
     reply = decode(model, packet)
     assert isinstance(reply, Reply) and reply.fields == {"mode": ("music", None)}
@@ -705,7 +716,7 @@ def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> 
 @pytest.mark.parametrize("sku", _REMAPPED_STRIPS)
 @pytest.mark.parametrize("firmware", ["1.04.00", "1.06.00"])
 def test_shared_strip_keeps_mode_tint_until_fresh_rgb(sku: str, firmware: str) -> None:
-    model = MODELS[sku].resolve(firmware=firmware, hardware="1.00.03", protocol="1/1")
+    model = resolve_for(MODELS[sku], firmware=firmware, hardware="1.00.03", protocol="1/1")
     state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
 
     def observe(packet: bytes) -> None:
@@ -734,7 +745,7 @@ def test_shared_strip_keeps_mode_tint_until_fresh_rgb(sku: str, firmware: str) -
 
 
 def test_dedicated_h6117_reader_keeps_page_rgb_without_synthesising_tint() -> None:
-    model = MODELS["H6117"].resolve(firmware="1.03.18", hardware="1.00.01", protocol="1/1")
+    model = resolve_for(MODELS["H6117"], firmware="1.03.18", hardware="1.00.01", protocol="1/1")
     state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
     assert state.value(("colour", 1)) is None
@@ -750,9 +761,9 @@ def test_strip_mode_reader_changes_only_at_the_controller_boundary(sku: str) -> 
         before, after = ("1.03.18", "1.00.01"), ("1.03.00", "1.00.02")
     else:
         before, after = ("1.03.00", "1.00.03"), ("1.03.01", "1.00.03")
-    for pair in MODELS[sku].identity.protocol_ids:
-        original = MODELS[sku].resolve(firmware=before[0], hardware=before[1], protocol=str(pair))
-        shared = MODELS[sku].resolve(firmware=after[0], hardware=after[1], protocol=str(pair))
+    for pair in protocol_ids(MODELS[sku]):
+        original = resolve_for(MODELS[sku], firmware=before[0], hardware=before[1], protocol=str(pair))
+        shared = resolve_for(MODELS[sku], firmware=after[0], hardware=after[1], protocol=str(pair))
         early_shared = sku in {"H6125", "H6127"} and pair == (10, 3)
         for selector in (0x02, 0x0B, 0x0D, 0x15):
             packet = frame(0xAA, 5, selector, 1, 0x0B, 0xB8)
@@ -818,7 +829,7 @@ def test_static_temperature_survives_page_colours_until_a_new_colour(listening_d
 @pytest.mark.parametrize("sku", ["H6072", "H6076"])
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_floor_lamp_power_uses_the_low_bit_regardless_of_detail_prefix(sku: str, protocol: str) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     for prefix, flags, power in ((1, 1, True), (2, 0x81, True), (2, 0xFE, False), (3, 1, True), (0xFF, 0, False)):
         event = decode(model, frame(0xEE, 0x30, prefix, flags, 1))
         assert isinstance(event, Reply) and event.fields == {"power": power}
@@ -884,8 +895,8 @@ async def test_section_confirmation_uses_the_page_not_a_temperature_tint(hass, s
 )
 def test_an_earlier_static_mode_updates_colour_only_when_recognised(listening_device, lamp, observed: object) -> None:
     device, notify = listening_device
-    protocol = max(device.identity.model.identity.protocol_ids)
-    device.identity.observe_advertisement(frozenset({protocol}), lamp.speaks.name)
+    protocol = max(protocol_ids(device.identity.model))
+    device.identity.observe(protocol, lamp.speaks.name)
     device.identity.update({"firmware": "2.04.00", "hardware": "3.02.01"})
     red: dict[FieldKey, object] = {
         (kind, n): value for n in range(1, device.state.segments + 1) for kind, value in _RED_AND_LEVEL
@@ -910,10 +921,11 @@ def test_an_earlier_static_mode_updates_colour_only_when_recognised(listening_de
 def test_mode_reply_identities(sku: str) -> None:
     """Exercise reply layouts independently of command builders, including combined-only status."""
     base = MODELS[sku]
-    model = base.resolve(
+    model = resolve_for(
+        base,
         firmware="2.04.00",
         hardware="3.02.01",
-        protocol=str(max(base.identity.protocol_ids)),
+        protocol=str(max(protocol_ids(base))),
         wifi_firmware="2.04.00",
         wifi_hardware="3.02.01",
     )
@@ -968,10 +980,11 @@ def test_music_reply_replaces_previous_settings(listening_device, advertised: bo
     device, notify = listening_device
     sku = device.identity.model.sku
     pair = (2, 1) if sku in {"H6159", "H6182"} else (10, 1)
-    original = device.identity.model.identity.protocol_ids & {ProtocolId(1, 1), ProtocolId(0xFFFF, 0xFF)}
-    device.identity.observe_advertisement(
-        frozenset({pair}) if advertised else original, f"{'GBK' if advertised else 'ihoment'}_{sku}_EEFF"
+    device.identity.observe(
+        ProtocolId(*pair) if advertised else _unstyled_id(sku),
+        f"{'GBK' if advertised else 'ihoment'}_{sku}_EEFF",
     )
+    device.identity.settle()
     device.identity.update({"firmware": "2.04.00" if advertised else "1.06.99", "hardware": "2.01.00"})
     selector, style = (0x13, b"\x00") if advertised else (0x0E, b"")
     for code in (0, 1):
@@ -1033,7 +1046,7 @@ def test_reads_and_colour_confirmation_ignore_command_settings(sku: str) -> None
 @pytest.mark.parametrize("selector", [0x0D, 0x15])
 @pytest.mark.parametrize(("colour", "kelvin"), [((247, 245, 255), 7000), ((245, 243, 255), 7000), ((255, 51, 0), 2000)])
 def test_paired_rgb_outside_the_temperature_picker(selector: int, colour: tuple[int, int, int], kelvin: int) -> None:
-    model = MODELS["H6053"].resolve(firmware="1.00.11", hardware="1.00.00", protocol="1/1")
+    model = resolve_for(MODELS["H6053"], firmware="1.00.11", hardware="1.00.00", protocol="1/1")
     key = ("colour", 1)
     intent = intents.SegmentColour((((1,), colour),))
     assert intents.frames(model, intent)[0][:9] == bytes((0x33, 5, 13, 1, *colour)) + kelvin.to_bytes(2)
@@ -1051,8 +1064,8 @@ def test_paired_rgb_outside_the_temperature_picker(selector: int, colour: tuple[
 @pytest.mark.parametrize("selector", [0x0D, 0x15])
 def test_paired_reply_layout_follows_the_controller(selector: int) -> None:
     packet = frame(0xAA, 5, selector, bytes.fromhex("000fa01b591122330000"))
-    paired = decode(MODELS["H6053"].resolve(firmware="1.00.11", hardware="1.00.00", protocol="2/1"), packet)
-    segmented = decode(MODELS["H6053"].resolve(firmware="1.00.12", hardware="1.00.00", protocol="2/1"), packet)
+    paired = decode(resolve_for(MODELS["H6053"], firmware="1.00.11", hardware="1.00.00", protocol="2/1"), packet)
+    segmented = decode(resolve_for(MODELS["H6053"], firmware="1.00.12", hardware="1.00.00", protocol="2/1"), packet)
     assert isinstance(paired, Reply) and isinstance(segmented, Reply)
     assert paired.fields["colour", 1] is None
     assert paired.fields["colour", 2] == (17, 34, 51)
@@ -1068,7 +1081,7 @@ def test_any_nonzero_power_memory_reads_as_on() -> None:
 
 @pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)
 def test_music_observation_is_independent_of_writer(sku: str) -> None:
-    model = MODELS[sku].resolve(firmware="1.06.99", hardware="1.00.00")
+    model = resolve_for(MODELS[sku], _unstyled_id(sku), firmware="1.06.99", hardware="1.00.00")
     packet = frame(0xAA, 5, 14, 0, 37, 1, 17, 34, 51)
     expected = decode(model, packet)
     assert isinstance(expected, Reply) and expected.inline_music
@@ -1084,8 +1097,8 @@ def test_music_observation_is_independent_of_writer(sku: str) -> None:
 @pytest.mark.parametrize("code", [0, 1])
 def test_original_music_colour_boundary(sku: str, code: int) -> None:
     packet = frame(0xAA, 5, 14, code, 37, 1, 17, 34, 51)
-    before = decode(MODELS[sku].resolve(firmware="1.06.99", hardware="1.00.00"), packet)
-    after = decode(MODELS[sku].resolve(firmware="1.07.00", hardware="1.00.00"), packet)
+    before = decode(resolve_for(MODELS[sku], _unstyled_id(sku), firmware="1.06.99", hardware="1.00.00"), packet)
+    after = decode(resolve_for(MODELS[sku], _unstyled_id(sku), firmware="1.07.00", hardware="1.00.00"), packet)
     assert isinstance(before, Reply) and before.inline_music
     assert before.inline_music.colour == (17, 34, 51)
     assert isinstance(after, Reply) and after.inline_music
@@ -1095,7 +1108,7 @@ def test_original_music_colour_boundary(sku: str, code: int) -> None:
 
 @pytest.mark.parametrize(("sku", "pair"), [("H613B", "65535/255"), ("H6195", "1/1")])
 def test_styled_rhythm_keeps_the_reported_colour(sku: str, pair: str) -> None:
-    model = MODELS[sku].resolve(protocol=pair, firmware="1.07.00", hardware="1.00.01", advertised=True)
+    model = resolve_for(MODELS[sku], protocol=pair, firmware="1.07.00", hardware="1.00.01")
     reply = decode(model, frame(0xAA, 5, 0x0E, 3, 37, 1, 17, 34, 51))
     assert isinstance(reply, Reply) and reply.inline_music
     assert reply.inline_music.colour == (17, 34, 51)
@@ -1136,7 +1149,7 @@ _MEMBERS = {"dreamview_members": (1, 2, 0, 0, 0, 0, 0, 0, 0, 0)}
     ],
 )
 def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, object]) -> None:
-    model = MODELS[sku].resolve(firmware="2.05.00", hardware="3.02.10", protocol=str(ProtocolId(1, 1)))
+    model = resolve_for(MODELS[sku], firmware="2.05.00", hardware="3.02.10", protocol=min(protocol_ids(MODELS[sku])))
     decoded = decode(model, frame(*bytes.fromhex(reply)))
     assert isinstance(decoded, Reply)
     assert {key: decoded.fields.get(key) for key in fields} == fields
@@ -1145,9 +1158,9 @@ def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, o
 @pytest.mark.parametrize(("sku", "sections"), [("H8604", 14), ("H1A42", 5), ("H1A43", 15), ("H1AB2", 10)])
 def test_installed_length_can_exceed_nominal_without_adding_sections(sku: str, sections: int) -> None:
     product = MODELS[sku]
-    reply = decode(product.resolve(protocol="1/1"), frame(0xAA, 0x40, 0, 101))
+    reply = decode(resolve_for(product, protocol="1/1"), frame(0xAA, 0x40, 0, 101))
     assert isinstance(reply, Reply)
-    model = product.resolve(protocol="1/1", lights=int(reply.identity["physical_ic_count"]))
+    model = resolve_for(product, protocol="1/1", lights=int(reply.identity["physical_ic_count"]))
     assert (model.paint_count, model.segments) == (101, sections)
 
 
@@ -1332,7 +1345,7 @@ def test_only_matching_bars_report_a_fresh_temperature() -> None:
     ("sku", "protocol", "minimums"),
     [
         ("H60B0", (1, 1), {"bloom": 2, "flowing_light": 2, "luminous": 4, "shiny": 1}),
-        ("H61F5", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
+        ("H61F5", (2, 2), {"spring": 2, "meteor": 4, "splash": 1}),
         ("H1A42", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
         ("H1A43", (1, 1), {"spring": 2, "meteor": 4, "splash": 1}),
         ("H1AB2", (1, 1), {"spring": 1, "meteor": 1}),
@@ -1344,7 +1357,9 @@ def test_only_matching_bars_report_a_fresh_temperature() -> None:
 def test_music_colour_minimums_belong_to_each_lamp(
     sku: str, protocol: tuple[int, int], minimums: dict[str, int]
 ) -> None:
-    model = registry.MODELS[sku].resolve(firmware="2.05.00", hardware="3.02.00", protocol=str(ProtocolId(*protocol)))
+    model = resolve_for(
+        registry.MODELS[sku], firmware="2.05.00", hardware="3.02.00", protocol=str(ProtocolId(*protocol))
+    )
     assert model.music is not None
     modes = {mode.slug: mode for mode in model.music.modes}
     for slug, minimum in minimums.items():
@@ -1367,7 +1382,7 @@ def test_music_colour_minimums_belong_to_each_lamp(
     ],
 )
 def test_corrected_music_commands(sku: str, mode: str, sent: str) -> None:
-    model = registry.MODELS[sku].resolve(firmware="2.05.00", hardware="3.02.00", protocol=str(ProtocolId(1, 1)))
+    model = resolve_for(registry.MODELS[sku], firmware="2.05.00", hardware="3.02.00", protocol=str(ProtocolId(1, 1)))
     first, *rest = intents.frames(model, intents.MusicIntent(mode, 50, power_on=False))
     assert first.startswith(bytes.fromhex(sent))
     if mode == "day_and_night":
@@ -1397,7 +1412,7 @@ def test_an_unreadable_combined_record_is_named() -> None:
 
 @pytest.mark.parametrize(("count", "accepted"), [(72, True), (0, False), (-1, False), (0x7FFF, False)])
 def test_only_a_usable_count_the_lamp_was_not_asked_for_is_accepted(count: int, accepted: bool) -> None:
-    model = MODELS["H705A"].resolve(firmware="9.99.99", hardware="9.99.99", protocol=str(ProtocolId(1, 1)))
+    model = resolve_for(MODELS["H705A"], firmware="9.99.99", hardware="9.99.99", protocol=str(ProtocolId(1, 1)))
     event = decode(model, frame(0xEE, 0x21, *count.to_bytes(2, signed=True)))
     if not accepted:
         assert event is None

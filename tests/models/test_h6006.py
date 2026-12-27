@@ -9,14 +9,14 @@ from custom_components.ha_govee_led_ble.protocol.transport import BYTE_INDEX_UPL
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, PaletteDiy, Scene
-from tests.fake_lamp import ADDRESS, frame
+from tests.fake_lamp import ADDRESS, frame, heard
 
 LAMP_SKU = "H6006"
 
 
 @pytest.fixture
 async def device(hass, lamp):
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     yield device
     await device.release()
 

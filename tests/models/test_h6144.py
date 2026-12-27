@@ -9,11 +9,12 @@ from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Segm
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize(("firmware", "supported"), [("1.05.99", False), ("1.06.00", True)])
 def test_versioned_scenes_require_section_levels(firmware, supported) -> None:
-    model = MODELS["H6144"].resolve(firmware=firmware, hardware="1.00.01", protocol="1/1", advertised=True)
+    model = resolve_for(MODELS["H6144"], firmware=firmware, hardware="1.00.01", protocol="1/1")
     assert model.scenes is not None
     green_reign = next(scene for scene in model.scenes.by_name.values() if scene.code == 16183)
     assert model.scenes.accepts(green_reign) is supported
@@ -29,7 +30,7 @@ def test_versioned_scenes_require_section_levels(firmware, supported) -> None:
     ],
 )
 def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music, rhythm) -> None:
-    model = MODELS["H6144"].resolve(firmware=firmware, hardware=hardware, protocol=str(pair), advertised=True)
+    model = resolve_for(MODELS["H6144"], firmware=firmware, hardware=hardware, protocol=str(pair))
     if colour == 0x0B:
         command = frame(0x33, 5, colour, 17, 34, 51, 1, 0)
         page = frame(0xAA, 0xA2, 1, bytes((1, 2, 3)) * 4)

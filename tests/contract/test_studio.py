@@ -31,11 +31,12 @@ from custom_components.ha_govee_led_ble.studio.panel import async_update_panel
 from custom_components.ha_govee_led_ble.studio.projection import video_settings
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, Domain
+from tests.identified import resolve_for
 from tests.lamps import ACCUMULATION, HVIDEO
 from tests.lamps.editors import STUDIO
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
-MODEL = STUDIO.resolve(firmware="1.06.10")
+MODEL = resolve_for(STUDIO, firmware="1.06.10")
 LAMP_SKU = MODEL.sku
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -401,7 +402,7 @@ async def test_the_scene_list_follows_the_lamps_firmware(hass, setup_entry, lamp
     result = await ws(client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     listed = {(scene["scene_id"], scene["effect_id"]) for scene in result["result"]["catalogue"]["scenes"]}
     newer = entry.runtime_data.resolved.scenes
-    older = STUDIO.resolve(firmware="1.05.00", hardware="1.00.05", protocol="10/1").scenes
+    older = resolve_for(STUDIO, firmware="1.05.00", hardware="1.00.05", protocol="10/1").scenes
     assert newer is not None and older is not None
     format_one = {
         scene.template
@@ -548,7 +549,7 @@ async def test_accumulation_template_library_reload_and_compile(
     hass, hass_storage, setup_entry, hass_ws_client, variant, monkeypatch
 ) -> None:
     entry = await setup_entry(MODEL.sku)
-    model = ACCUMULATION.resolve()
+    model = resolve_for(ACCUMULATION)
     monkeypatch.setattr(type(entry.runtime_data), "resolved", property(lambda _: model))
     monkeypatch.setattr(type(entry.runtime_data.device.identity), "current", property(lambda _: model))
     client = await hass_ws_client(hass)

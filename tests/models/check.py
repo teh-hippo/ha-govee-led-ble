@@ -89,7 +89,7 @@ def check(model: Product) -> list[str]:
             " then run make protocol"
         )
 
-    if not model.identity.protocol_ids:
+    if not model.protocols and not model.name_chosen:
         errors.append("no supported protocol IDs")
     for outcome in model.variants:
         if root is not None:
@@ -350,7 +350,7 @@ def _controls(model: Resolved) -> list[str]:
         errors.append("light count control needs a section layout and a positive factory light count")
     if any(action.recounts for action in model.actions) and (
         Control.CONFIGURED_STRINGS in model.controls
-        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity.reads
+        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity_reads
         or Read.SEGMENTS not in model.reads
     ):
         errors.append("installation refresh needs a required light count, section pages and no string selector")
@@ -363,7 +363,7 @@ def _controls(model: Resolved) -> list[str]:
             or strings.per_string < 1
             or strings.maximum * strings.per_string != model.light_capacity
             or sum(
-                ConnectRead(read) in model.identity.reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
+                ConnectRead(read) in model.identity_reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )
             != 1
             or (Read.PHYSICAL_IC_COUNT in model.reads and Read.SEGMENTS not in model.reads)
@@ -673,21 +673,26 @@ def _version_checks(model: Product) -> set[Read]:
 
 def _identity(model: Product) -> list[str]:
     errors: list[str] = []
-    # Identity is read, and the restored state shaped, before any rule applies. Other reads and capabilities may vary.
+    # Identity is read, and the restored state shaped, before any rule applies; a name-chosen controller may read less.
     variants = model.variants
     fixed = {
-        (m.identity, m.status.bulk_connect, m.product.connection.section_pages_report_static_appearance_in_any_mode)
+        (
+            m.unit.name_chosen,
+            m.identity_reads,
+            m.status.bulk_connect,
+            m.product.connection.section_pages_report_static_appearance_in_any_mode,
+        )
         for m in variants
     }
-    if len(fixed) != 1:
+    if len(fixed) != len({each[0] for each in fixed}):
         errors.append("rules must not change identity reads or what section pages report")
-    reads = model.identity.reads
+    reads = model.identity_reads
     if any(step.read not in IDENTITY_READS for step in reads):
-        errors.append("identity.reads must not request state before resolving the model")
+        errors.append("identity_reads must not request state before resolving the model")
     if len({step.read for step in reads}) != len(reads):
-        errors.append("identity.reads must not duplicate a query")
+        errors.append("identity_reads must not duplicate a query")
     if any(step.read in IDENTITY_READS for m in variants for step in m.status.connect):
-        errors.append("identity queries belong in identity.reads, not status.connect")
+        errors.append("identity queries belong in identity_reads, not status.connect")
     if reads and model.connection.bulk_connect:
         errors.append("a combined identity reply replaces individual identity reads")
     prefix = reads[: len(VERSION_READS)]

@@ -8,13 +8,14 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
 _LATER = "1.00.25"
 _PALETTE = ((1, 2, 3), (4, 5, 6), (7, 8, 9))
 
 
 def _model(firmware: str | None):
-    return MODELS["H6020"].resolve(firmware=firmware, protocol="1/1")
+    return resolve_for(MODELS["H6020"], firmware=firmware, protocol="1/1")
 
 
 @pytest.mark.parametrize(

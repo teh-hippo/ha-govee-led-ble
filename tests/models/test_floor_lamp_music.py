@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, complete, frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.frames import frame
+from tests.identified import resolve_for
 
 AUTOMATIC = frame(bytes.fromhex("33050f006300"))
 RED = frame(bytes.fromhex("33050f006301ff0000"))
@@ -26,7 +27,7 @@ RED_RGB = (255, 0, 0)
     ],
 )
 def test_energetic_start_colour(sku, protocol, firmware, start) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, firmware=firmware, hardware="1.00.01")
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.01")
     assert frames(model, MusicIntent("energetic"))[-1] == (RED if start else AUTOMATIC)
     assert frames(model, MusicIntent("energetic", auto_colour=True))[-1] == AUTOMATIC
     assert frames(model, MusicIntent("bounce"))[-1] == frame(bytes.fromhex("33050f086300"))
@@ -38,7 +39,7 @@ def test_energetic_start_colour(sku, protocol, firmware, start) -> None:
 
 
 def test_a_saved_automatic_colour_replaces_the_red_start() -> None:
-    model = MODELS["H6076"].resolve(protocol="2/1", firmware="1.02.00", hardware="1.00.01")
+    model = resolve_for(MODELS["H6076"], protocol="2/1", firmware="1.02.00", hardware="1.00.01")
     saved = compile_content(model, {**music_template(model, "energetic"), "colour": None}).intent
     asked = complete(MusicIntent("energetic"), lambda _key: None, lambda _intent: saved)
     assert frames(model, asked)[-1] == AUTOMATIC

@@ -6,8 +6,9 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import frames
+from tests.identified import resolve_for
 
-MODEL = MODELS["H1AB2"].resolve()
+MODEL = resolve_for(MODELS["H1AB2"])
 
 
 @pytest.mark.parametrize("variant", [0, 2])

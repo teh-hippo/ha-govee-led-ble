@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.exchange import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import SetOwn
 from tests.conftest import setup_loaded
-from tests.fake_lamp import ADDRESS, Domain, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, heard, lamp_for
 
 _ADDR = ADDRESS.replace(":", "").lower()
 _LAMP = MODELS["H6072"]
@@ -27,8 +27,8 @@ def _low_blue(enabled: bool, *level: object) -> SetOwn:
 
 
 def _device(hass) -> Device:
-    device = Device(hass, ADDRESS, LOW_BLUE)
-    device.identity.observe_advertisement(frozenset({(2, 1)}))
+    device = heard(Device(hass, ADDRESS, LOW_BLUE))
+    device.identity.observe((2, 1))
     return device
 
 

@@ -2,7 +2,17 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    Rejected,
+    RejectReason,
+    listed_rules,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Pacing
 from ..vocab import (
@@ -22,16 +32,15 @@ from ..vocab import (
 )
 from .music import uploaded_effects
 
-identity = product_identity(
-    protocols=("1/1", "1/2", "2/1", "2/2", "3/1"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
-)
+protocols = ("1/1", "1/2", "2/1", "2/2", "3/1")
+name_chosen = True
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12, identity_interval=0.12))
 # Tags that only the later controller uses.
 _LATER_MODES = frozenset({ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static})
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     early = pair in ("1/1", "1/2")
     shared_reader = hw.at_least("1.00.02")
     segmented = shared_reader or fw.at_least("1.03.18")
@@ -107,3 +116,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     elif shared_reader:
         report = read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         yield spec.reports(report)
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A branded name without an ID, or a GVH_ or GV name, runs the controller the SKU selects."""
+    match name_form(evidence.name, "H6117"):
+        case NameForm.BRANDED if evidence.pair is None and evidence.settled:
+            return NameChosen()
+        case NameForm.BRANDED | NameForm.GBK:
+            return listed_rules(evidence, protocols)
+        case NameForm.GVH_UNDERSCORE | NameForm.GV:
+            return NameChosen()
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+    return unnamed(evidence)

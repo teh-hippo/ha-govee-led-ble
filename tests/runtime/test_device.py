@@ -46,7 +46,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.identity import ProtocolConflictError
+from custom_components.ha_govee_led_ble.runtime.identity import IdentityUnresolvedError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     Brightness,
@@ -70,7 +70,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.runtime.trace import Trace
-from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, frame, lamp_for
+from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, advertisement, frame, heard, lamp_for
+from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
 from tests.lamps.music import strip_music
@@ -114,7 +115,7 @@ COMBINED_PARTS = paced(replace(PARTS, describe=_combined), Pacing(reply=0.02, re
 
 COMBINED_LAMP = pytest.mark.parametrize(
     "lamp",
-    [Speaks(COMBINED_PARTS.resolve(), "ihoment_HPART_EEFF", b"1.00.00", b"1.00.00", "segments", 3)],
+    [Speaks(resolve_for(COMBINED_PARTS), "ihoment_HPART_EEFF", b"1.00.00", b"1.00.00", "segments", 3)],
     indirect=True,
 )
 
@@ -142,17 +143,17 @@ COUNTED = paced(
     replace(
         PARTS,
         describe=_counted,
-        identity=replace(PARTS.identity, reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT))),
+        identity_reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
     ),
     FAST.pacing,
 )
 COUNTED_LAMP = pytest.mark.parametrize(
-    "lamp", [Speaks(COUNTED.resolve(), "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=20)], indirect=True
+    "lamp", [Speaks(resolve_for(COUNTED), "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=20)], indirect=True
 )
 FIXED_COUNTED = replace(COUNTED, describe=partial(_counted, fixed=True))
 FIXED_COUNTED_LAMP = pytest.mark.parametrize(
     "lamp",
-    [Speaks(FIXED_COUNTED.resolve(), "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=37)],
+    [Speaks(resolve_for(FIXED_COUNTED), "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=37)],
     indirect=True,
 )
 EARLY_UPLOAD_MODEL = paced(HVIDEO, FAST.pacing)
@@ -160,7 +161,7 @@ EARLY_UPLOAD_LAMP = pytest.mark.parametrize(
     "lamp",
     [
         Speaks(
-            EARLY_UPLOAD_MODEL.resolve(protocol="1/1", firmware="1.06.01", hardware="1.00.05"),
+            resolve_for(EARLY_UPLOAD_MODEL, protocol="1/1", firmware="1.06.01", hardware="1.00.05"),
             "synthetic",
             b"1.06.01",
             b"1.00.05",
@@ -177,12 +178,12 @@ EARLY_UPLOAD_EFFECT = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=Fal
 
 
 @pytest.mark.parametrize(
-    "lamp", [Speaks(PAIRED_MUSIC.resolve(), "synthetic", b"1.00.00", b"1.00.00", "segments", 2)], indirect=True
+    "lamp", [Speaks(resolve_for(PAIRED_MUSIC), "synthetic", b"1.00.00", b"1.00.00", "segments", 2)], indirect=True
 )
 async def test_independent_music_target_requests_survive_queueing(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, PAIRED_MUSIC)
+    device = heard(Device(hass, ADDRESS, PAIRED_MUSIC))
     left = compile_content(
-        PAIRED_MUSIC.resolve(),
+        resolve_for(PAIRED_MUSIC),
         {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3], "colour_target": "left_bar"},
     ).intent
     assert isinstance(left, MusicIntent)
@@ -212,7 +213,7 @@ async def test_independent_music_target_requests_survive_queueing(hass, lamp) ->
     [(0x00, "panel", True, 0x01), (0x01, "ring", True, 0x11), (0x10, "ring", False, 0x00), (0x11, "ring", False, 0x01)],
 )
 async def test_combined_parts_preserve_the_other_part(hass, lamp, before, key, on, after) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     lamp.parts = [bool(before & 1), bool(before & 0x10)]
     lamp.written.clear()
@@ -223,7 +224,7 @@ async def test_combined_parts_preserve_the_other_part(hass, lamp, before, key, o
 
 @COMBINED_LAMP
 async def test_combined_parts_read_fresh_and_serialise_competing_writes(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     lamp.parts = [True, True]
     lamp.written.clear()
@@ -246,7 +247,7 @@ async def test_combined_parts_read_fresh_and_serialise_competing_writes(hass, la
 @COMBINED_LAMP
 @pytest.mark.parametrize("unknown", [None, 0x80, 0x91])
 async def test_combined_parts_refuse_unknown_or_missing_fresh_mask(hass, lamp, unknown) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     if unknown is None:
         lamp.drop[Domain.parts] = 1
@@ -259,7 +260,7 @@ async def test_combined_parts_refuse_unknown_or_missing_fresh_mask(hass, lamp, u
     assert not any(packet[:2] == b"\x33\x33" for packet in lamp.written)
     assert device.state.field(("part", 0)).requested is None
     with pytest.raises(ValueError, match="fresh complete mask"):
-        frames(COMBINED_PARTS.resolve(), PartPower("panel", False))
+        frames(resolve_for(COMBINED_PARTS), PartPower("panel", False))
     await device.release()
 
 
@@ -267,7 +268,7 @@ async def test_combined_parts_refuse_unknown_or_missing_fresh_mask(hass, lamp, u
 async def test_part_mask_read_without_combined_writer(hass, lamp) -> None:
     model = replace(COMBINED_PARTS, describe=partial(_combined, mask=False))
     lamp.parts = [True, False]
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     await device.refresh()
     assert device.state.field(("part", 0)).observed is True
     assert device.state.field(("part", 4)).observed is False
@@ -277,7 +278,7 @@ async def test_part_mask_read_without_combined_writer(hass, lamp) -> None:
 @COMBINED_LAMP
 async def test_combined_parts_confirm_both_values(hass, lamp, monkeypatch) -> None:
     lamp.parts[0] = False
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     apply = lamp.apply_command
 
@@ -297,7 +298,7 @@ async def test_combined_parts_confirm_both_values(hass, lamp, monkeypatch) -> No
 
 @COMBINED_LAMP
 async def test_deferred_part_write_succeeds_after_a_missing_ack(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     handle = lamp.handle
 
@@ -319,7 +320,7 @@ async def test_deferred_part_write_succeeds_after_a_missing_ack(hass, lamp, monk
 @COMBINED_LAMP
 @pytest.mark.parametrize("cancel", [False, True])
 async def test_a_late_part_reply_cannot_answer_the_next_part_read(hass, lamp, monkeypatch, cancel) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     old_client = lamp.clients[-1]
     started = asyncio.Event()
@@ -351,10 +352,10 @@ async def test_a_late_part_reply_cannot_answer_the_next_part_read(hass, lamp, mo
 
 
 async def test_a_version_reply_is_read_while_no_rules_can_be_chosen(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, HRGBIC)
+    device = heard(Device(hass, ADDRESS, HRGBIC))
     await device.refresh()
-    device.advertisement({0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
-    with pytest.raises(ProtocolConflictError):
+    device.advertisement({0x8803: bytes.fromhex("ec000b01")})
+    with pytest.raises(IdentityUnresolvedError):
         _ = device.identity.current
     lamp.clients[-1].notify(frame(QUERY_PREFIX, Domain.firmware, b"1.07.02"))
     assert device.identity.firmware == "1.07.02"
@@ -363,7 +364,7 @@ async def test_a_version_reply_is_read_while_no_rules_can_be_chosen(hass, lamp) 
 
 @COMBINED_LAMP
 async def test_relative_swap_is_not_retried_and_refreshes_after_missing_ack(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     lamp.segments[0] = (100, (255, 0, 0))
     await device.refresh()
     assert (baseline := device.state.baseline) is not None and baseline["colour", 1] == (255, 0, 0)
@@ -379,7 +380,7 @@ async def test_relative_swap_is_not_retried_and_refreshes_after_missing_ack(hass
 
 @COMBINED_LAMP
 async def test_two_relative_swap_requests_are_not_coalesced(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     lamp.written.clear()
     assert all(await asyncio.gather(device.submit(RunAction("swap_bars")), device.submit(RunAction("swap_bars"))))
@@ -389,7 +390,7 @@ async def test_two_relative_swap_requests_are_not_coalesced(hass, lamp) -> None:
 
 @COMBINED_LAMP
 async def test_relative_swap_with_incomplete_readback_cannot_restore_stale_colours(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, COMBINED_PARTS)
+    device = heard(Device(hass, ADDRESS, COMBINED_PARTS))
     await device.refresh()
     await device.submit(SegmentColour((((1,), (255, 0, 0)),)))
     assert device.state.baseline is not None
@@ -402,7 +403,7 @@ async def test_relative_swap_with_incomplete_readback_cannot_restore_stale_colou
 
 @pytest.fixture
 async def device(hass, lamp):
-    device = Device(hass, ADDRESS, FAST)
+    device = heard(Device(hass, ADDRESS, FAST))
     yield device
     await device.release()
 
@@ -422,7 +423,7 @@ BLUE_PRESET = bytes.fromhex("00 04 00 00 00 ff")
 
 @pytest.fixture
 async def preset_device(hass, lamp):
-    device = Device(hass, ADDRESS, paced(lamp.speaks.model.product, FAST.pacing))
+    device = heard(Device(hass, ADDRESS, paced(lamp.speaks.model.product, FAST.pacing)))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     inventories: list[bytes] = []
     handle = lamp.handle
@@ -533,7 +534,7 @@ class StoredPresets:
 @pytest.mark.parametrize("lamp", [sku for sku in MODELS if _presets_kept_apart(sku)], indirect=True)
 async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None:
     model, stored = lamp.speaks.model, StoredPresets(lamp)
-    device = Device(hass, ADDRESS, paced(model.product, FAST.pacing))
+    device = heard(Device(hass, ADDRESS, paced(model.product, FAST.pacing)))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     presets = device.commands.lamp_presets
     names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)][:6]
@@ -634,13 +635,13 @@ def _variable_sections():
 
 
 async def test_queued_segment_rechecks_geometry_on_a_held_link(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, paced(_variable_sections(), SLOW.pacing))
+    device = heard(Device(hass, ADDRESS, paced(_variable_sections(), SLOW.pacing)))
     try:
         await device.refresh()
         device.identity.firmware = "9.00.00"
         mark = len(lamp.written)
         async with lamp.pause_poll(device):
-            pending = asyncio.create_task(device.submit(SegmentColour((((FAST.resolve().segments,), (1, 2, 3)),))))
+            pending = asyncio.create_task(device.submit(SegmentColour((((resolve_for(FAST).segments,), (1, 2, 3)),))))
             await asyncio.sleep(0)
             device.identity.firmware = "1.00.00"
         with pytest.raises(ValueError, match="out of range"):
@@ -651,7 +652,7 @@ async def test_queued_segment_rechecks_geometry_on_a_held_link(hass, lamp) -> No
 
 
 async def test_rebuilding_after_reconnect_preserves_a_newer_edit(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, _variable_sections())
+    device = heard(Device(hass, ADDRESS, _variable_sections()))
     try:
         await device.refresh()
         await device.release()
@@ -665,7 +666,7 @@ async def test_rebuilding_after_reconnect_preserves_a_newer_edit(hass, lamp) -> 
         lamp.write_gate.set()
         await asyncio.gather(first, newer)
         await hass.async_block_till_done()
-        assert device.identity.current.segments == FAST.resolve().segments
+        assert device.identity.current.segments == resolve_for(FAST).segments
         item = device.state.field("brightness")
         assert item.requested == 60 and item.confirmed and not item.pending
         assert lamp.brightness == 60
@@ -675,7 +676,7 @@ async def test_rebuilding_after_reconnect_preserves_a_newer_edit(hass, lamp) -> 
 
 async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lamp) -> None:
     """A rule may give some lamps of a model fewer segments: the baseline waits only for this lamp's."""
-    device = Device(hass, ADDRESS, _variable_sections())
+    device = heard(Device(hass, ADDRESS, _variable_sections()))
 
     await device.refresh()
 
@@ -714,7 +715,7 @@ async def test_confirmation_needs_matching_readback(device, lamp, intent, key, r
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(PARTS.resolve(), "ihoment_HPART_EEFF", b"1.00.00", b"1.00.00", "segments", 3)],
+    [Speaks(resolve_for(PARTS), "ihoment_HPART_EEFF", b"1.00.00", b"1.00.00", "segments", 3)],
     indirect=True,
 )
 @pytest.mark.parametrize(
@@ -730,7 +731,7 @@ async def test_current_limit_confirmation_needs_fresh_readback(
         yield spec.settings(via.current_limit)
 
     model = paced(replace(PARTS, describe=describe), Pacing(reply=0.02, read=0.02))
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     lamp.current_limit = initial
     try:
         await device.refresh()
@@ -750,12 +751,12 @@ async def test_current_limit_confirmation_needs_fresh_readback(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(BORDER_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(BORDER_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("response", ["match", "mismatch", "cached", "wrong-selector", "invalid"])
 async def test_black_border_needs_fresh_matching_selector_readback(hass, lamp, response) -> None:
-    device = Device(hass, ADDRESS, BORDER_VIDEO)
+    device = heard(Device(hass, ADDRESS, BORDER_VIDEO))
     lamp.black_border = bytes([int(response == "cached")])
     try:
         await device.refresh()
@@ -784,7 +785,7 @@ async def test_black_border_needs_fresh_matching_selector_readback(hass, lamp, r
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(BORDER_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(BORDER_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 async def test_black_border_unknown_state_and_firmware_admission_do_not_write(hass, lamp) -> None:
@@ -796,7 +797,7 @@ async def test_black_border_unknown_state_and_firmware_admission_do_not_write(ha
             yield item
 
     model = replace(BORDER_VIDEO, describe=describe)
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     try:
         assert device.state.reported("black_border") is None
         before = len(lamp.written)
@@ -812,7 +813,7 @@ async def test_black_border_unknown_state_and_firmware_admission_do_not_write(ha
 @pytest.mark.parametrize("length", [0, 1, 255])
 @pytest.mark.parametrize("value", [0, 1, 2, 255])
 def test_black_border_reply_uses_fixed_offset_and_is_on_only_for_one(length, value) -> None:
-    event = decode(BORDER_VIDEO.resolve(), frame(QUERY_PREFIX, Domain.display_setting, 0x0B, length, value))
+    event = decode(resolve_for(BORDER_VIDEO), frame(QUERY_PREFIX, Domain.display_setting, 0x0B, length, value))
     assert isinstance(event, Reply)
     assert event.key == ("display_setting", 0x0B)
     assert event.fields == {"black_border": value == 1}
@@ -820,12 +821,12 @@ def test_black_border_reply_uses_fixed_offset_and_is_on_only_for_one(length, val
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("response", ["match", "mismatch", "cached", "wrong-selector", "invalid"])
 async def test_direct_white_balance_needs_fresh_position_readback(hass, lamp, response) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.white_balance_position = bytes([50])
     try:
         await device.refresh()
@@ -860,21 +861,21 @@ def test_video_does_not_inherit_a_saved_profile() -> None:
 
     intent = VideoIntent("movie", softness=45)
     completed = VideoIntent("movie", saturation=60, softness=45)
-    assert complete(intent, reported, saved, model=DIRECT_VIDEO.resolve()) == completed
-    assert complete(intent, reported, saved, model=HVIDEO.resolve(protocol="3/1")) == completed
-    assert complete(VideoIntent("movie"), reported, saved, model=HVIDEO.resolve(protocol="3/1")) == VideoIntent(
+    assert complete(intent, reported, saved, model=resolve_for(DIRECT_VIDEO)) == completed
+    assert complete(intent, reported, saved, model=resolve_for(HVIDEO, protocol="3/1")) == completed
+    assert complete(VideoIntent("movie"), reported, saved, model=resolve_for(HVIDEO, protocol="3/1")) == VideoIntent(
         "movie", saturation=60
     )
 
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("response", ["match", "mismatch", "timeout", "unsolicited"])
 async def test_direct_white_balance_queued_reply_cannot_confirm_a_later_write(hass, lamp, response) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.white_balance_position = bytes([50])
     try:
         await device.refresh()
@@ -913,12 +914,12 @@ async def test_preflight_guard_can_stop_a_command_after_link_setup(device, lamp)
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("prewrite_reply", [False, True])
 async def test_direct_white_balance_awaits_confirmation(hass, lamp, prewrite_reply) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.mode = bytes([0, 0, 0, 30, 0, 40, 70])
     lamp.white_balance_position = bytes([50])
     waiting, resume = asyncio.Event(), asyncio.Event()
@@ -951,12 +952,12 @@ async def test_direct_white_balance_awaits_confirmation(hass, lamp, prewrite_rep
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("matches", [False, True])
 async def test_direct_white_balance_refresh_cannot_settle_a_queued_or_running_write(hass, lamp, matches) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.mode = bytes([0, 0, 0, 30, 0, 40, 70])
     lamp.white_balance_position = bytes([50])
     confirming, resume_confirm = asyncio.Event(), asyncio.Event()
@@ -999,7 +1000,7 @@ async def test_direct_white_balance_refresh_cannot_settle_a_queued_or_running_wr
 
 
 async def test_direct_white_balance_superseded_confirmation_cannot_release_a_newer_guard(hass) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     older = device.state.request({"white_balance": 100})
     newer = device.state.request({"white_balance": 75})
 
@@ -1020,11 +1021,11 @@ async def test_direct_white_balance_superseded_confirmation_cannot_release_a_new
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 async def test_direct_white_balance_cancel_before_lock_withdraws_only_its_generation(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.white_balance_position = bytes([50])
     try:
         await device.refresh()
@@ -1051,14 +1052,14 @@ async def test_direct_white_balance_cancel_before_lock_withdraws_only_its_genera
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("outcome", ["match", "mismatch", "failure"])
 async def test_direct_white_balance_cancel_newer_request_preserves_an_older_inflight_barrier(
     hass, lamp, outcome
 ) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.mode = bytes([0, 0, 0, 30, 0, 40, 70])
     lamp.white_balance_position = bytes([50])
     confirming, resume = asyncio.Event(), asyncio.Event()
@@ -1107,7 +1108,7 @@ async def test_direct_white_balance_cancel_newer_request_preserves_an_older_infl
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
     indirect=True,
 )
 @pytest.mark.parametrize("error", [RuntimeError, asyncio.CancelledError, UnansweredError])
@@ -1115,7 +1116,7 @@ async def test_direct_white_balance_cancel_newer_request_preserves_an_older_infl
 async def test_direct_white_balance_error_after_write_keeps_uncertainty_until_later_refresh(
     hass, lamp, error, phase
 ) -> None:
-    device = Device(hass, ADDRESS, DIRECT_VIDEO)
+    device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     lamp.mode = bytes([0, 0, 0, 30, 0, 40, 70])
     lamp.white_balance_position = bytes([50])
 
@@ -1154,7 +1155,7 @@ async def test_direct_white_balance_error_after_write_keeps_uncertainty_until_la
 @pytest.mark.parametrize("position", [0, 1, 50, 100, 101, 255])
 def test_direct_white_balance_reply_is_fixed_offset_and_isolated_from_gains(length, position) -> None:
     packet = frame(QUERY_PREFIX, Domain.display_setting, 6, length, position)
-    event = decode(DIRECT_VIDEO.resolve(), packet)
+    event = decode(resolve_for(DIRECT_VIDEO), packet)
     assert isinstance(event, Reply)
     assert event.key == ("display_setting", 6)
     if 1 <= position <= 100:
@@ -1162,14 +1163,19 @@ def test_direct_white_balance_reply_is_fixed_offset_and_isolated_from_gains(leng
     else:
         assert event.fields == {"white_balance": None}
     gains_event = decode(
-        HVIDEO.resolve(
-            protocol="3/1", firmware="1.10.04", hardware="3.02.01", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
+        resolve_for(
+            HVIDEO,
+            protocol="3/1",
+            firmware="1.10.04",
+            hardware="3.02.01",
+            wifi_firmware="1.00.30",
+            wifi_hardware="1.03.00",
         ),
         packet,
     )
     assert not isinstance(gains_event, Reply) or "white_balance" not in gains_event.fields
     gain_packet = frame(QUERY_PREFIX, Domain.display_setting, 0, 6, bytes([0, 0, 0, 1, 255, 255]))
-    direct_event = decode(DIRECT_VIDEO.resolve(), gain_packet)
+    direct_event = decode(resolve_for(DIRECT_VIDEO), gain_packet)
     assert not isinstance(direct_event, Reply) or "white_balance" not in direct_event.fields
 
 
@@ -1197,7 +1203,7 @@ async def test_group_brightness_expands_the_write_and_requires_every_section(has
             yield item
 
     model = replace(FAST, describe=describe)
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     await device.refresh()
     try:
         assert await device.submit(SegmentBrightness((3, 8, 9), 37))
@@ -1219,6 +1225,7 @@ async def test_group_brightness_expands_the_write_and_requires_every_section(has
 async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, lamp) -> None:
     model = paced(pair(size=4, page=2), FAST.pacing)
     device = Device(hass, ADDRESS, model)
+    device.advertisement(advertisement("1/1"), "Govee_HPAIR_EEFF")
     async with device.link.session():
         notify = lamp.clients[-1].notify
     requested = device.state.request({("colour", 1): 4000})
@@ -1243,6 +1250,7 @@ async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, 
 async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
     model = replace(COMBINED_PARTS, describe=partial(_combined, kelvin=True))
     device = Device(hass, ADDRESS, model)
+    device.advertisement(advertisement("1/1"), "Govee_HPART_EEFF")
     state = device.state
     part = ("part", 0)
     power = state.request({part: False}, guarded={part})
@@ -1264,7 +1272,7 @@ async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
 
 
 async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, SLOW)
+    device = heard(Device(hass, ADDRESS, SLOW))
     device.link.hold = True
     await device.refresh()
     lamp.written.clear()
@@ -1283,7 +1291,7 @@ async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -
 @COMBINED_LAMP
 async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lamp) -> None:
     model = paced(COMBINED_PARTS, replace(COMBINED_PARTS.pacing, state_poll=0, segment_poll=0))
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     device.link.hold = True
     await device.refresh()
     lamp.power, lamp.brightness = True, 37
@@ -1299,7 +1307,7 @@ async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lam
 
 async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(hass, lamp) -> None:
     clock = 0.2
-    device = Device(hass, ADDRESS, paced(SLOW, replace(SLOW.pacing, segment_poll=clock)))
+    device = heard(Device(hass, ADDRESS, paced(SLOW, replace(SLOW.pacing, segment_poll=clock))))
     device.link.hold = True
     await device.refresh()
     lamp.written.clear()
@@ -1408,7 +1416,7 @@ async def test_an_upload_the_lamp_does_not_accept_is_never_started(device, lamp,
 
 
 async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, paced(FAST, replace(FAST.pacing, byte_index_upload_interval=0.01)))
+    device = heard(Device(hass, ADDRESS, paced(FAST, replace(FAST.pacing, byte_index_upload_interval=0.01))))
     scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes.fromhex("01000000000000000100000000"))
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _catalogue: {"test": scene})
     await device.refresh()
@@ -1472,7 +1480,7 @@ async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, 
         for item in MODEL.describe(unit, spec, via, read):
             yield replace(item, before_write_interval=0.02) if isinstance(item, MusicDeclaration) else item
 
-    device = Device(hass, ADDRESS, replace(FAST, describe=music_interval))
+    device = heard(Device(hass, ADDRESS, replace(FAST, describe=music_interval)))
     await device.refresh()
     events = timeline(lamp, monkeypatch)
     try:
@@ -1489,7 +1497,7 @@ async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lam
         for item in MODEL.describe(unit, spec, via, read):
             yield replace(item, before_write_interval=0.02) if isinstance(item, Scenes) else item
 
-    device = Device(hass, ADDRESS, replace(FAST, describe=scene_interval))
+    device = heard(Device(hass, ADDRESS, replace(FAST, describe=scene_interval)))
     scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes.fromhex("01000000000000000100000000"))
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _catalogue: {"test": scene})
     await device.refresh()
@@ -1511,7 +1519,7 @@ async def test_a_route_packet_gap_follows_each_upload_packet(hass, lamp, monkeyp
             else:
                 yield item
 
-    device = Device(hass, ADDRESS, replace(FAST, describe=gapped))
+    device = heard(Device(hass, ADDRESS, replace(FAST, describe=gapped)))
     await device.refresh()
     events = timeline(lamp, monkeypatch)
     try:
@@ -1560,7 +1568,7 @@ async def test_a_refused_graffiti_upload_does_not_start_its_scene(device, lamp, 
 async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_activation(
     hass, lamp, monkeypatch
 ) -> None:
-    device = Device(hass, ADDRESS, EARLY_UPLOAD_MODEL)
+    device = heard(Device(hass, ADDRESS, EARLY_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     lamp.uploads = "unanswered"
@@ -1615,7 +1623,7 @@ async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_ac
 async def test_early_upload_invalid_or_premature_acks_do_not_activate_the_item(
     hass, lamp, monkeypatch, ack, error
 ) -> None:
-    device = Device(hass, ADDRESS, EARLY_UPLOAD_MODEL)
+    device = heard(Device(hass, ADDRESS, EARLY_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     lamp.uploads = "unanswered"
@@ -1641,7 +1649,7 @@ async def test_early_upload_invalid_or_premature_acks_do_not_activate_the_item(
 
 @EARLY_UPLOAD_LAMP
 async def test_a_late_early_upload_ack_cannot_answer_a_later_upload(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, EARLY_UPLOAD_MODEL)
+    device = heard(Device(hass, ADDRESS, EARLY_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     lamp.uploads = "unanswered"
     try:
@@ -1716,7 +1724,7 @@ async def test_latest_request_wins(device, lamp) -> None:
 async def test_queued_bar_kelvin_coalesces_only_with_matching_rgb_target(hass, lamp, same_target) -> None:
     model = lamp.speaks.model
     bar = model.white_bars[0]
-    device = Device(hass, ADDRESS, model.product)
+    device = heard(Device(hass, ADDRESS, model.product))
     try:
         await device.refresh()
         before = lamp.segments[1][1]
@@ -1843,7 +1851,7 @@ async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, la
 
 @pytest.mark.parametrize("arrives", [True, False])
 async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp, arrives) -> None:
-    device = Device(hass, ADDRESS, SLOW)
+    device = heard(Device(hass, ADDRESS, SLOW))
     device.link.hold = True
     await device.refresh()
     late = SLOW.pacing.reply * 2
@@ -1860,7 +1868,7 @@ async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp
 
 
 async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, SLOW)
+    device = heard(Device(hass, ADDRESS, SLOW))
     device.link.hold = True
     await device.refresh()
     before = len(lamp.written)
@@ -1876,7 +1884,7 @@ async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(
 
 async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeypatch) -> None:
     """The link stalls for a while; meanwhile the lamp is switched by hand.  Its answers then arrive in order."""
-    device = Device(hass, ADDRESS, SLOW)
+    device = heard(Device(hass, ADDRESS, SLOW))
     device.link.hold = True
     await device.refresh()
     client = lamp.clients[-1]
@@ -1908,7 +1916,7 @@ async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeyp
 @pytest.mark.parametrize("late", [False, True], ids=["missing", "late"])
 @pytest.mark.parametrize("during", ["reply", "settlement"])
 async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, late, during) -> None:
-    device = Device(hass, ADDRESS, FAST)
+    device = heard(Device(hass, ADDRESS, FAST))
     device.link.hold = True
     lamp.power = False
     try:
@@ -1958,7 +1966,7 @@ async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, la
 
 
 async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_poll(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, SLOW)
+    device = heard(Device(hass, ADDRESS, SLOW))
     device.link.hold = True
     await device.refresh()
     lamp.ignore_writes = True
@@ -1973,7 +1981,7 @@ async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_
 
 
 async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, SLOW)
+    device = heard(Device(hass, ADDRESS, SLOW))
     device.link.hold = True
     try:
         await device.refresh()
@@ -1998,7 +2006,7 @@ async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(
 
 async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, lamp) -> None:
     pacing = replace(SLOW.pacing, reply=0.5, idle_release=0.05)
-    device = Device(hass, ADDRESS, paced(SLOW, pacing))
+    device = heard(Device(hass, ADDRESS, paced(SLOW, pacing)))
     await device.refresh()
     lamp.ack_delay[Domain.power] = None
     await device.submit(Power(True))
@@ -2016,7 +2024,7 @@ async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, l
 
 
 async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, paced(FAST, replace(FAST.pacing, idle_release=0.05)))
+    device = heard(Device(hass, ADDRESS, paced(FAST, replace(FAST.pacing, idle_release=0.05))))
     await device.refresh()
 
     await asyncio.sleep(0.2)
@@ -2073,7 +2081,7 @@ async def test_an_unreadable_version_counts_as_no_answer(device, lamp) -> None:
 
 @COUNTED_LAMP
 async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, COUNTED)
+    device = heard(Device(hass, ADDRESS, COUNTED))
     try:
         await device.refresh()
         await device.release()
@@ -2099,7 +2107,7 @@ async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass,
 
 @FIXED_COUNTED_LAMP
 async def test_fixed_sections_observe_both_count_directions_against_factory_geometry(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, FIXED_COUNTED)
+    device = heard(Device(hass, ADDRESS, FIXED_COUNTED))
     device.link.hold = True
     try:
         assert device.identity.missing == ["firmware version", "hardware version", "installed light count"]
@@ -2125,7 +2133,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
 
 @FIXED_COUNTED_LAMP
 async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, FIXED_COUNTED)
+    device = heard(Device(hass, ADDRESS, FIXED_COUNTED))
     lamp.drop[Domain.physical_ic_count] = MAX_CONSECUTIVE_MISSES + 1
     try:
         with pytest.raises(TimeoutError, match="physical ic count"):
@@ -2141,7 +2149,7 @@ async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass
     "lamp",
     [
         Speaks(
-            replace(COUNTED, describe=partial(_counted, capacity=19)).resolve(),
+            resolve_for(replace(COUNTED, describe=partial(_counted, capacity=19))),
             "synthetic",
             b"1.00.00",
             b"1.00.00",
@@ -2153,7 +2161,7 @@ async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass
     indirect=True,
 )
 async def test_dynamic_sections_keep_factory_count_below_section_product(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     device.link.hold = True
     try:
         await device.refresh()
@@ -2171,7 +2179,7 @@ async def test_dynamic_sections_keep_factory_count_below_section_product(hass, l
 
 @COUNTED_LAMP
 async def test_cancelled_installed_count_read_retires_the_held_subscription(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, COUNTED)
+    device = heard(Device(hass, ADDRESS, COUNTED))
     device.link.hold = True
     try:
         await device.refresh()
@@ -2203,7 +2211,7 @@ async def test_cancelled_installed_count_read_retires_the_held_subscription(hass
 
 @COUNTED_LAMP
 async def test_queued_masks_use_the_confirmed_calibration_on_a_held_link(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, COUNTED)
+    device = heard(Device(hass, ADDRESS, COUNTED))
     device.link.hold = True
     try:
         await device.refresh()
@@ -2244,7 +2252,7 @@ def _queries(lamp) -> list[bytes]:
 @pytest.mark.parametrize("silent", [False, True], ids=["answered", "silent"])
 @pytest.mark.parametrize("reading", ["refresh", "after_command"])
 async def test_a_command_goes_ahead_of_the_reads_on_a_new_link(hass, lamp, reading: str, silent: bool) -> None:
-    device = Device(hass, ADDRESS, paced(MODEL, SLOW.pacing))
+    device = heard(Device(hass, ADDRESS, paced(MODEL, SLOW.pacing)))
     commands: list[asyncio.Task[bool]] = []
 
     def queue_a_command(data: bytes) -> None:
@@ -2273,7 +2281,7 @@ async def test_a_command_goes_ahead_of_the_reads_on_a_new_link(hass, lamp, readi
 
 
 async def test_reads_resume_after_each_queued_command(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, paced(MODEL, SLOW.pacing))
+    device = heard(Device(hass, ADDRESS, paced(MODEL, SLOW.pacing)))
     commands: list[asyncio.Task[bool]] = []
 
     def queue_commands(data: bytes) -> None:
@@ -2292,7 +2300,7 @@ async def test_reads_resume_after_each_queued_command(hass, lamp) -> None:
 
 
 async def test_reads_left_by_a_command_do_not_reopen_a_lost_link(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, paced(MODEL, SLOW.pacing))
+    device = heard(Device(hass, ADDRESS, paced(MODEL, SLOW.pacing)))
     commands: list[asyncio.Task[bool]] = []
 
     def queue_then_lose(data: bytes) -> None:
@@ -2313,7 +2321,7 @@ async def test_reads_left_by_a_command_do_not_reopen_a_lost_link(hass, lamp) -> 
 
 
 async def test_an_explicit_read_finishes_before_a_queued_command(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, paced(MODEL, SLOW.pacing))
+    device = heard(Device(hass, ADDRESS, paced(MODEL, SLOW.pacing)))
     commands: list[asyncio.Task[bool]] = []
 
     def queue_a_command(data: bytes) -> None:
@@ -2333,7 +2341,7 @@ async def test_an_explicit_read_finishes_before_a_queued_command(hass, lamp) -> 
 
 @pytest.mark.parametrize("due", ["everything", "routine"])
 async def test_a_check_on_an_open_released_link_gives_way(hass, lamp, due: str) -> None:
-    device = Device(hass, ADDRESS, paced(MODEL, replace(SLOW.pacing, state_poll=0)))  # brightness always due
+    device = heard(Device(hass, ADDRESS, paced(MODEL, replace(SLOW.pacing, state_poll=0))))  # brightness always due
     await device.refresh()
     if due == "everything":
         device.commands.power_changed_outside()
@@ -2383,7 +2391,7 @@ async def test_reads_that_give_way_do_not_settle_an_unconfirmed_request(device, 
 
 
 async def test_a_command_cancelled_as_the_reads_wake_does_not_stall_them(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, paced(MODEL, SLOW.pacing))
+    device = heard(Device(hass, ADDRESS, paced(MODEL, SLOW.pacing)))
     commands: list[asyncio.Task[bool]] = []
     record, passes = device.link.trace.record, []
 

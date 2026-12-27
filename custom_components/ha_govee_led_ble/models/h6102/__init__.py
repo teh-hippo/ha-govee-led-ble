@@ -2,7 +2,17 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    Rejected,
+    RejectReason,
+    listed_rules,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Pacing
 from ..vocab import (
@@ -20,15 +30,12 @@ from ..vocab import (
     send_whole_early,
     white_or_its_reported_rgb,
 )
-from .identity import Policy
+from .identity import hardware as hardware
 from .music import music_reply, retained_selector, uploaded_effects
 from .scenes import EARLY_SCENES
 
-identity = product_identity(
-    protocols=("1/1", "1/2", "10/1", "10/2"),
-    protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_"),
-    policy=Policy,
-)
+protocols = ("1/1", "1/2", "10/1", "10/2")
+name_chosen = True
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
 # Tags that only the later controller uses.
 _LATER_MODES = frozenset(
@@ -37,10 +44,10 @@ _LATER_MODES = frozenset(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     early = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
-    ten = unit.listed and not early
+    ten = not unit.name_chosen and not early
     standard = ten and segmented
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     layers = fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
@@ -121,3 +128,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield EARLY_SCENES
         yield spec.reports(read.mode(unused=_LATER_MODES))
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A branded name without an ID, or a GVH_ or GV name, runs the controller the SKU selects."""
+    match name_form(evidence.name, "H6102"):
+        case NameForm.BRANDED if evidence.pair is None and evidence.settled:
+            return NameChosen()
+        case NameForm.BRANDED | NameForm.GBK:
+            return listed_rules(evidence, protocols)
+        case NameForm.GVH_UNDERSCORE | NameForm.GV:
+            return NameChosen()
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+    return unnamed(evidence)

@@ -15,12 +15,13 @@ from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Scene
 from tests.conftest import call, govee_entry
 from tests.e2e.test_light import ENTITY, writes
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.lamps.editors import STUDIO as MODEL
 from tests.studio_client import live, ws
 
 LAMP_SKU = MODEL.sku
-RESOLVED = MODEL.resolve(firmware="1.06.10", protocol="10/1")
+RESOLVED = resolve_for(MODEL, firmware="1.06.10", protocol="10/1")
 assert RESOLVED.scenes is not None
 SCENES = RESOLVED.scenes.by_name
 FOREST, AURORA = SCENES["forest"], SCENES["aurora"]
@@ -130,7 +131,7 @@ async def test_invalid_defaults_leave_the_previous_lamp_selection_intact(hass) -
     for target, pair, edit in (
         (model, ids, {"speed_index": FOREST.speed_options}),
         (model, (0, 0), {}),
-        (HRGBIC.resolve(), ids, {}),
+        (resolve_for(HRGBIC), ids, {}),
     ):
         with pytest.raises(EffectError):
             await defaults.set_scene("desk", target, *pair, {**content, **edit}, UPDATED_AT)

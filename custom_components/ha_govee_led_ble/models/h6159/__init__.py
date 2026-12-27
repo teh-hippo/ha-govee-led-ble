@@ -2,9 +2,20 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    ProtocolRules,
+    Rejected,
+    RejectReason,
+    awaiting,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
+from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     BLOOM,
     DYNAMIC_AND_SOFT,
@@ -23,19 +34,20 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
     white_swatch_sent_with_kelvin,
 )
-from .identity import Policy
 
-identity = product_identity(
-    protocols=("2/1",),
-    named=("GBK_",),
-    original_names=("ihoment_H6159_", "Govee_H6159_", "Minger_H6159_", "GVH6159_", "GV6159_", "GV6159"),
-    policy=Policy,
+protocols = ("2/1",)
+name_chosen = True
+# The name-chosen controller may miss the first firmware request but answer once the hardware read has completed.
+name_chosen_reads = (
+    ConnectRead(Read.FIRMWARE, optional=True),
+    ConnectRead(Read.HARDWARE),
+    ConnectRead(Read.FIRMWARE, optional=True, unless_known=True),
 )
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     type_two = pair == "2/1"
     hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     upload = via.early_upload_then_start if hardware_1x and not type_two else via.strip_palette_upload
@@ -70,3 +82,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.music(reply),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A GBK_ name with any ID but 2/1 runs the controller the SKU selects, as does every other name form."""
+    pair = evidence.pair
+    match name_form(evidence.name, "H6159"):
+        case NameForm.GBK if pair is None:
+            return awaiting(evidence)
+        case NameForm.GBK if pair is not None and str(pair) in protocols:
+            return ProtocolRules(pair, str(pair))
+        case NameForm.GBK:
+            return NameChosen(pair)
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+        case None:
+            return unnamed(evidence)
+    return NameChosen()

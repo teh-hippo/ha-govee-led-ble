@@ -11,10 +11,11 @@ from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 LAMP_SKU = "H1771"
-MODEL = MODELS[LAMP_SKU].resolve()
+MODEL = resolve_for(MODELS[LAMP_SKU])
 
 
 @pytest.mark.parametrize(("template", "section"), [("0:0", "first"), ("1:0", "second")])

@@ -2,9 +2,19 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    Rejected,
+    RejectReason,
+    listed_rules,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Read
+from ..status import ConnectRead, Read
 from ..vocab import (
     BLOOM,
     DYNAMIC_AND_SOFT,
@@ -22,16 +32,13 @@ from ..vocab import (
 )
 from .status import BRIGHTNESS_REPORTS
 
-identity = product_identity(
-    protocols=("2/1",),
-    named=("GBK_",),
-    original_names=("ihoment_H6182_", "Govee_H6182_", "Minger_H6182_", "GVH6182_", "GV6182_", "GV6182"),
-    listed_only=True,
-)
+protocols = ("2/1",)
+name_chosen = True
+name_chosen_reads = (ConnectRead(Read.FIRMWARE, optional=True), ConnectRead(Read.HARDWARE))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     type_two = pair == "2/1"
     hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     upload = via.strip_palette_upload if type_two else via.early_upload_then_start
@@ -69,3 +76,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.music(reply),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A GBK_ name needs a listed ID; every other name form runs the controller the SKU selects."""
+    match name_form(evidence.name, "H6182"):
+        case NameForm.GBK:
+            return listed_rules(evidence, protocols)
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+        case None:
+            return unnamed(evidence)
+    return NameChosen()

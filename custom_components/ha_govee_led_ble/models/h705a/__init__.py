@@ -3,12 +3,14 @@
 from collections.abc import Iterator
 
 from .. import outdoor_lights
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .installation import REFRESH_INSTALLATION
 
-identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2"))
+protocols = ("1/1", "1/2")
+name_chosen = False
+identity_reads = connect_reads(query="physical_ic_count")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -38,3 +40,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers(outdoor_lights.LAYERED_PRESETS), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, minimum_lights=4))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

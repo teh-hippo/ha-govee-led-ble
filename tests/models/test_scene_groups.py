@@ -25,7 +25,8 @@ from custom_components.ha_govee_led_ble.runtime.intents.scene_groups import resu
 from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS
 from custom_components.ha_govee_led_ble.studio import projection
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 OUTDOOR = MODELS["H705F"]
@@ -33,7 +34,8 @@ SCENE_GROUP_MODEL = replace(
     OUTDOOR, connection=replace(OUTDOOR.connection, pacing=replace(OUTDOOR.pacing, reply=0.02, read=0.02))
 )
 SPEAKS = lamp_for("H705F")
-CONTROLLER = SCENE_GROUP_MODEL.resolve(
+CONTROLLER = resolve_for(
+    SCENE_GROUP_MODEL,
     protocol="2/1",
     firmware=SPEAKS.firmware.decode(),
     hardware=SPEAKS.hardware.decode(),
@@ -63,7 +65,8 @@ GROUP_SCENES = SceneGroups(("first", "second", "first"))
     ],
 )
 def test_scene_groups_use_controller_versions_and_reported_layout(protocol, wifi_hardware, wifi_firmware, eligible):
-    model = OUTDOOR.resolve(
+    model = resolve_for(
+        OUTDOOR,
         firmware="1.02.04",
         hardware="3.06.01",
         protocol=protocol,
@@ -79,8 +82,12 @@ def test_scene_groups_use_controller_versions_and_reported_layout(protocol, wifi
 
 
 def test_saved_scene_groups_require_complete_assignments_and_identify_their_readback() -> None:
-    model = OUTDOOR.resolve(
-        protocol="2/1", wifi_hardware="1.07.00", wifi_firmware="1.01.09", scene_groups=((12, False), (24, True))
+    model = resolve_for(
+        OUTDOOR,
+        protocol="2/1",
+        wifi_hardware="1.07.00",
+        wifi_firmware="1.01.09",
+        scene_groups=((12, False), (24, True)),
     )
     assignments = [{"scene_id": 10737, "effect_id": 17942}, {"scene_id": 33896, "effect_id": 46134}]
     content = {"kind": "scene_groups", "assignments": assignments}
@@ -118,7 +125,7 @@ async def test_scene_groups_needs_full_fresh_mode_reply(
     hass, lamp, monkeypatch, scene_group_catalogue, readback
 ) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     assert device.identity.current.scene_groups == ((9, True), (7, False), (11, True))
@@ -158,7 +165,7 @@ async def test_scene_groups_needs_full_fresh_mode_reply(
 @SCENE_GROUP_LAMP
 async def test_deferred_groups_do_not_replace_a_newer_scene(hass, lamp, scene_group_catalogue) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -181,7 +188,7 @@ async def test_scene_groups_refuses_missing_or_changed_layout_before_upload(
     hass, lamp, scene_group_catalogue, changed
 ) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     await device.release()
@@ -206,7 +213,9 @@ def test_scene_group_plan_refuses_unassigned_or_unsupported_scenes() -> None:
     with pytest.raises(ValueError, match="has no group scene"):
         frames(resolved, SceneGroups(("first", "unknown")))
     with pytest.raises(ValueError, match="does not support"):
-        frames(OUTDOOR.resolve(protocol="1/1", scene_groups=resolved.scene_groups), SceneGroups(("first", "first")))
+        frames(
+            resolve_for(OUTDOOR, protocol="1/1", scene_groups=resolved.scene_groups), SceneGroups(("first", "first"))
+        )
 
 
 @SCENE_GROUP_LAMP
@@ -215,7 +224,7 @@ async def test_scene_group_layout_saves_inside_the_editor_and_reads_back(
     hass, lamp, scene_group_catalogue, saved
 ) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     current = device.identity.current.scene_groups
@@ -240,7 +249,7 @@ async def test_scene_group_layout_saves_inside_the_editor_and_reads_back(
 @SCENE_GROUP_LAMP
 async def test_scene_group_layout_refuses_a_layout_changed_since_it_was_seen(hass, lamp, scene_group_catalogue) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     seen = device.identity.current.scene_groups
@@ -326,12 +335,12 @@ def test_scene_group_plans_refuse_without_a_usable_layout_or_catalogue(monkeypat
     with pytest.raises(ValueError, match="fresh layout"):
         frames(replace(enabled, scene_groups=()), SceneGroups(("first", "first")))
     with pytest.raises(ValueError, match="does not support"):
-        frames(OUTDOOR.resolve(protocol="1/1", scene_groups=layout), SetSceneGroupLayout(layout, layout))
+        frames(resolve_for(OUTDOOR, protocol="1/1", scene_groups=layout), SetSceneGroupLayout(layout, layout))
     with pytest.raises(ValueError, match="fresh layout"):
         frames(replace(enabled, scene_groups=()), SetSceneGroupLayout((), layout))
     with pytest.raises(ValueError, match="unsupported group scene body"):
         GROUPS.assign(1, CatalogueScene("Still", 0x1234, SceneType.PLAIN, b""), b"\x01")
-    assert resumed_groups(OUTDOOR.resolve(protocol="1/1", scene_groups=layout), (0x1234,) * 5) is None
+    assert resumed_groups(resolve_for(OUTDOOR, protocol="1/1", scene_groups=layout), (0x1234,) * 5) is None
     assert resumed_groups(enabled, (0x1234, 0x1234)) is None
     assert resumed_groups(enabled, (0x1234, 0x1234, 0x1234, 0, 0)) is None
     assert resumed_groups(enabled, (0x1234, 0x7856, 0, 0, 0)) == SceneGroups(("first", "second"))
@@ -351,7 +360,7 @@ def test_scene_group_plans_refuse_without_a_usable_layout_or_catalogue(monkeypat
 @SCENE_GROUP_LAMP
 async def test_installation_change_rereads_the_scene_group_layout(hass, lamp) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
-    device = Device(hass, ADDRESS, SCENE_GROUP_MODEL)
+    device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     lamp.versions[0x48] = b"\x00\x01\x6c\x00\x00"

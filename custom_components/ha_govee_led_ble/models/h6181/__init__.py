@@ -2,7 +2,17 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    Rejected,
+    RejectReason,
+    listed_rules,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Read
 from ..vocab import (
@@ -20,11 +30,12 @@ from ..vocab import (
     white_swatch_sent_with_kelvin,
 )
 
-identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), listed_only=True)
+protocols = ("10/1", "10/2")
+name_chosen = True
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     type_ten = pair in ("10/1", "10/2")
     hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     white = via.kelvin(2000, 9000)
@@ -60,3 +71,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
     yield spec.reports(read.mode)
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A GBK_ name needs a listed ID; every other name form runs the controller the SKU selects."""
+    match name_form(evidence.name, "H6181"):
+        case NameForm.GBK:
+            return listed_rules(evidence, protocols)
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+        case None:
+            return unnamed(evidence)
+    return NameChosen()

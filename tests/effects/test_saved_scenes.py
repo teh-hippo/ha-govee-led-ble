@@ -20,14 +20,15 @@ from custom_components.ha_govee_led_ble.protocol.transport import Upload, upload
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
+from tests.identified import resolve_for
 from tests.lamps import HEARLY as EARLY_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
 from tests.lamps import choices
 from tests.lamps.editors import STUDIO
 
-LISTED_CEILING_MODEL = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/3")
-CURRENT_EARLY_MODEL = EARLY_MODEL.resolve(firmware="1.06.10", hardware="1.00.05")
-CURRENT_RGBIC_MODEL = STUDIO.resolve(firmware="1.06.10", hardware="1.00.05", protocol="10/1")
+LISTED_CEILING_MODEL = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/3")
+CURRENT_EARLY_MODEL = resolve_for(EARLY_MODEL, firmware="1.06.10", hardware="1.00.05")
+CURRENT_RGBIC_MODEL = resolve_for(STUDIO, firmware="1.06.10", hardware="1.00.05", protocol="10/1")
 
 
 def test_opaque_catalogue_scene_compiles_and_starts(monkeypatch: pytest.MonkeyPatch) -> None:

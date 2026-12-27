@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.vocab import SensorSpec
 from custom_components.ha_govee_led_ble.runtime.commands import CalibrationUncertainError
 from custom_components.ha_govee_led_ble.runtime.intents import RunAction
 from tests.fake_lamp import ADDRESS
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 
 
@@ -32,7 +33,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     product = replace(
         HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))
     )
-    model = product.resolve()
+    model = resolve_for(product)
     coordinator = Mock(model=product, resolved=model, address=ADDRESS, available=True, last_update_success=True)
     coordinator.submit = AsyncMock(side_effect=CalibrationUncertainError())
     entry = Mock(runtime_data=coordinator)

@@ -35,8 +35,8 @@ MODEL = next(
     and candidate.video is None
 )
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
-ENCRYPTED_ADV = {0x8843: bytes.fromhex("ec00030100")}
-PLAINTEXT_ADV = {0x8803: bytes.fromhex("ec00030100")}
+ENCRYPTED_ADV = {0x8843: bytes.fromhex("ec000a0100")}
+PLAINTEXT_ADV = {0x8803: bytes.fromhex("ec000a0100")}
 V2_MARKER = b"\x01\x02\x00\x00"
 V1_MARKER = b"\x01\x01\x00\x00"
 PLAIN_MARKER = b"\x01\x00\x00\x00"
@@ -205,8 +205,8 @@ async def test_failed_handshake_retries_cleanly_on_reload(
 @pytest.mark.parametrize(
     "lamp",
     [
-        pytest.param(_speaks(advertised={}, marker=PLAIN_MARKER), id="explicit-v0-marker"),
-        pytest.param(_speaks(advertised={}, marker=b"\x00\x00\x00\x00"), id="non-marker-bytes-without-88ec"),
+        pytest.param(_speaks(advertised=PLAINTEXT_ADV, marker=PLAIN_MARKER), id="explicit-v0-marker"),
+        pytest.param(_speaks(advertised=PLAINTEXT_ADV, marker=b"\x00\x00\x00\x00"), id="non-marker-bytes"),
         pytest.param(_speaks(marker=b"\x02\x00\x01\x00\x03\x01"), id="format-2-v0-overrides-encrypted-flag"),
     ],
     indirect=True,

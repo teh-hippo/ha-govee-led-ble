@@ -10,6 +10,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, MusicIntent, PaletteDiy, frames
 from tests.fake_lamp import frame, lamp_for
+from tests.identified import resolve_for
 
 _AFTERNOON = ("Afternoon", (176, 158))
 _RELEASE_SCENES = {
@@ -64,7 +65,7 @@ def test_release_scene_names_select_original_template(sku: str) -> None:
     [("1.05.99", "3.00.00", False), ("1.06.00", "1.00.01", False), ("1.06.00", "1.00.02", True)],
 )
 def test_layered_scene_versions_are_independent_of_page_size(sku, protocol, firmware, hardware, available) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     scenes = model.scenes
     assert scenes is not None
     versioned = [scene for scene in scenes.by_name.values() if scene.scene_format == 1]
@@ -72,7 +73,7 @@ def test_layered_scene_versions_are_independent_of_page_size(sku, protocol, firm
 
 
 def test_release_h6179_scene_name_retains_selection_code() -> None:
-    model = MODELS["H6179"].resolve()
+    model = resolve_for(MODELS["H6179"])
     names = entries(model, frozenset({"scenes"}), prefix=False)
     selected = resolve(names, "Scene: Breathe")
     assert selected is not None and model.scenes is not None
@@ -111,9 +112,10 @@ async def test_release_h607c_entry_plays_compose_scene(hass, lamp, setup_entry) 
     assert frames[-1].startswith(bytes.fromhex("330504363f0000"))
 
 
-def test_legacy_diy_slot_and_identity_refresh() -> None:
+def test_h6102_diy_slot_follows_the_protocol_id_and_firmware() -> None:
     identity = Identity(MODELS["H6102"])
-    identity.configure({"h6102_app_firmware": "1.01.19", "h6102_app_hardware": "1.00.03", "h6102_pact": "1/2"})
+    identity.advertisement({0x8803: bytes.fromhex("ec000102")}, "ihoment_H6102_EEFF")
+    identity.update({"firmware": "1.01.19", "hardware": "1.00.03"})
     assert identity.protocol_id == (1, 2)
     assert identity.hardware == "1.00.00"
     intent = PaletteDiy(((0, 0),), 50, ((1, 2, 3),), False, 37)
@@ -128,7 +130,11 @@ def test_legacy_diy_slot_and_identity_refresh() -> None:
     assert frames(identity.current, intent)[0][0] == 0xA3
 
 
-@pytest.mark.parametrize("lamp", [replace(lamp_for("H6102"), firmware=b"1.00.01", advertised={})], indirect=True)
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H6102"), firmware=b"1.00.01", advertised={0x8803: bytes.fromhex("ec000101")})],
+    indirect=True,
+)
 @pytest.mark.parametrize(
     ("reported", "colour", "expected"),
     [
@@ -137,8 +143,8 @@ def test_legacy_diy_slot_and_identity_refresh() -> None:
         ("010309", None, "3305010209ff0000"),
     ],
 )
-async def test_legacy_entry_retains_music_settings(lamp, setup_entry, reported, colour, expected) -> None:
-    data = {"model": "H6102", "h6102_app_firmware": "1.01.20", "h6102_app_hardware": "1.00.02", "h6102_pact": "1/1"}
+async def test_release_h6102_entry_retains_music_settings(lamp, setup_entry, reported, colour, expected) -> None:
+    data = {"model": "H6102"}
     lamp.mode = bytes.fromhex("0101070000ff")
     entry = await setup_entry("H6102", version=8, data=data.copy())
     assert entry.state is ConfigEntryState.LOADED

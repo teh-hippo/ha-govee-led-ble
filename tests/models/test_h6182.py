@@ -2,12 +2,13 @@ from dataclasses import replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.identity import NameChosen, discovery_sku
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
-from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
+from custom_components.ha_govee_led_ble.runtime.identity import Identity, IdentityUnresolvedError
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, frames
 from tests.fake_lamp import Domain, lamp_for
 
@@ -16,7 +17,8 @@ MODEL = MODELS["H6182"]
 
 def _identity(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", hardware: str = "2.01.00") -> Identity:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol}) if protocol else frozenset(), name)
+    identity.observe(protocol, name)
+    identity.settle()
     identity.update({"firmware": firmware, "hardware": hardware})
     return identity
 
@@ -74,8 +76,8 @@ def test_a_name_the_reference_would_not_admit_leaves_the_lamp_waiting(name: str,
 
 @pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(2, 2)])
 def test_an_unlisted_pair_cannot_select_a_gbk_controller(pair: ProtocolId) -> None:
-    with pytest.raises(ProtocolConflictError, match=f"expected a listed protocol ID, got {pair}"):
-        _lamp("GBK_H6182_1234", pair)
+    with pytest.raises(IdentityUnresolvedError, match="unsupported protocol ID"):
+        _ = _identity("GBK_H6182_1234", pair).current
     assert _sent(_lamp("Govee_H6182_1234", pair, hardware="1.00.01"), Brightness(50)) == [_hex("330488")]
 
 
@@ -131,11 +133,12 @@ async def test_original_setup_with_no_firmware_reply_keeps_legacy_controls(lamp,
 
 def test_original_profile_does_not_relax_other_identity_requirements() -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset(), "Govee_H6182_EEFF")
+    identity.observe(None, "Govee_H6182_EEFF")
+    identity.settle()
     assert identity.missing
     identity.hardware = "1.00.01"
     assert not identity.missing
-    identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6182_EEFF")
+    identity.observe(ProtocolId(2, 1), "GBK_H6182_EEFF")
     assert identity.missing
 
 
@@ -157,18 +160,20 @@ def test_original_profile_does_not_relax_other_identity_requirements() -> None:
 def test_invalid_name_cannot_establish_or_replace_a_profile(name: str) -> None:
     assert _identity(name, ProtocolId(2, 1)).missing
     identity = _identity("GBK_H6182_1234", ProtocolId(2, 1))
-    identity.observe_advertisement(frozenset({ProtocolId(1, 1)}), name)
-    assert identity.protocol_id == ProtocolId(2, 1)
+    chosen = identity.decision
+    identity.observe(None, name)
+    assert identity.decision == chosen if discovery_sku(name) is None else identity.missing
 
 
-@pytest.mark.parametrize("found", [frozenset(), frozenset({ProtocolId(2, 1)})])
+@pytest.mark.parametrize("found", [None, ProtocolId(2, 1)])
 def test_complete_original_name_supersedes_established_protocol_id(found) -> None:
     identity = _identity("GBK_H6182_1234", ProtocolId(2, 1), hardware="1.00.01")
     assert _sent(identity.current, Brightness(50)) == [_hex("330432")]
-    identity.observe_advertisement(found, "ihoment_H6182_1234")
-    assert identity.protocol_id is None and not identity.missing
+    identity.observe(found, "ihoment_H6182_1234")
+    identity.settle()
+    assert isinstance(identity.decision, NameChosen) and not identity.missing
     assert _sent(identity.current, Brightness(50)) == [_hex("330488")]
-    identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6182_1234")
+    identity.observe(ProtocolId(2, 1), "GBK_H6182_1234")
     assert _sent(identity.current, Brightness(50)) == [_hex("330432")]
 
 

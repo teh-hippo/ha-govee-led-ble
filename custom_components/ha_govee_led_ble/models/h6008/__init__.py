@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
@@ -12,9 +12,8 @@ from ..vocab import (
     white_swatch_sent_with_kelvin,
 )
 
-identity = product_identity(
-    protocols=("1/1", "2/1"), required_names=("ihoment_", "Govee_", "Minger_", "GBK_", "GV"), listed_only=True
-)
+protocols = ("1/1", "2/1")
+name_chosen = False
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.13))
 
 
@@ -33,3 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(WHOLE_LIGHT_PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.power, read.brightness, read.static_mode, read.scene, read.external_music)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

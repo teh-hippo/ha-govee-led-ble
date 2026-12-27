@@ -24,10 +24,11 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Su
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Scene, frames
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
+from tests.identified import resolve_for
 
-ACCUMULATION = lamps.ACCUMULATION.resolve()
-HRGBIC = lamps.HRGBIC.resolve()
-NATIVE = lamps.NATIVE.resolve(protocol="1/3")
+ACCUMULATION = resolve_for(lamps.ACCUMULATION)
+HRGBIC = resolve_for(lamps.HRGBIC)
+NATIVE = resolve_for(lamps.NATIVE, protocol="1/3")
 
 
 def _layers(data: bytes) -> Any:
@@ -426,7 +427,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
 
 
 def test_a_lamp_plays_its_native_scenes_without_taking_authored_content() -> None:
-    full = lamps.NATIVE.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/3")
+    full = resolve_for(lamps.NATIVE, firmware="1.00.41", hardware="1.04.03", protocol="1/3")
     expected = frames(full, Scene("graffiti"))
     with patch.object(type(full), "effects", {}):
         assert frames(full, Scene("graffiti")) == expected

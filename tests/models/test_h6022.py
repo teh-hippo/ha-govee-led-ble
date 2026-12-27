@@ -21,8 +21,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
-MODEL = MODELS["H6022"].resolve(protocol="1/1")
+MODEL = resolve_for(MODELS["H6022"], protocol="1/1")
 _WIRE = schema_root(MODEL.schema)
 
 
@@ -105,7 +106,7 @@ def test_whole_colour_write(intent: Colour | ColourTemp, prefix: str) -> None:
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
 def test_gradual_switch(protocol: str) -> None:
-    model = MODELS["H6022"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H6022"], protocol=protocol)
     for enabled in (0, 1):
         intent = SetRegister(Register.GRADUAL, enabled)
         assert frames(model, intent) == [frame(0x33, 0xA3, enabled)]
@@ -213,7 +214,7 @@ def test_music_refuses_unknown_modes_and_text_parameters() -> None:
 
 
 def test_a_scene_speed_needs_a_whole_layered_catalogue_scene() -> None:
-    scenes = MODELS["H6022"].resolve(protocol="1/1").scenes
+    scenes = resolve_for(MODELS["H6022"], protocol="1/1").scenes
     assert scenes is not None
     layered = next(scene.param for scene in scenes.by_name.values() if scene.speed_range)
     with pytest.raises(ValueError, match="trailing matrix scene data"):

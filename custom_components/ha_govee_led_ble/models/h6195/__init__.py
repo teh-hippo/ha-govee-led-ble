@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
@@ -10,8 +10,6 @@ from ..vocab import (
     DYNAMIC_AND_SOFT,
     SHINY,
     WHOLE_BASIC_PALETTE,
-    StaticColour,
-    send_whole,
     signed,
     style_and_sensitivity,
     style_by_code,
@@ -20,15 +18,15 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_with_kelvin,
 )
-from .identity import Policy
 
-identity = product_identity(query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, policy=Policy)
+protocols = ("1/1", "1/2", "2/1")
+name_chosen = False
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
-    advertised_v2 = unit.advertised and pair == "2/1"
+    advertised_v2 = pair == "2/1"
     hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     upload = via.strip_palette_upload if pair == "2/1" else via.early_upload_then_start
     palettes = (
@@ -47,10 +45,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.power,
         brightness=via.percent if advertised_v2 else via.scaled(6, 254),
         rgb=white_swatch_sent_with_kelvin(
-            white.kelvin, repeat_tint=unit.advertised, read=signed, agrees=white_or_its_reported_rgb
-        )
-        if unit.listed
-        else StaticColour(send_whole, signed, white_or_its_reported_rgb),
+            white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb
+        ),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
@@ -75,3 +71,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.music(reply),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

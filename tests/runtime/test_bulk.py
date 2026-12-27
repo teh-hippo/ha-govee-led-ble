@@ -23,7 +23,8 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Query, SetRegister, frames
 from custom_components.ha_govee_led_ble.runtime.status import UNKNOWN_MODE, Reply, decode
-from tests.fake_lamp import ADDRESS, Domain, Speaks, bulk_frames, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, bulk_frames, frame, heard
+from tests.identified import resolve_for
 from tests.lamps import BULK
 from tests.lamps.colour import SECTIONED, WHOLE
 
@@ -47,7 +48,9 @@ def _empty(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
 
 def _lamp(product: Product) -> pytest.MarkDecorator:
     return pytest.mark.parametrize(
-        "lamp", [Speaks(product.resolve(), "ihoment_HBULK_EEFF", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+        "lamp",
+        [Speaks(resolve_for(product), "ihoment_HBULK_EEFF", b"1.00.00", b"1.00.00", "segments", 3)],
+        indirect=True,
     )
 
 
@@ -58,21 +61,24 @@ GRADUAL_LAMP = _lamp(GRADUAL_BULK)
 
 
 def test_bulk_queries_include_only_the_settings_the_identity_has() -> None:
-    assert frames(BULK.resolve(), Query(Read.COLOUR_MODE))[0].hex() == "ac030241300000000000000000000000000000dc"
-    assert frames(BULK.resolve(), Query(Read.PARTS))[0].hex() == "ac0301300000000000000000000000000000009e"
-    assert frames(BULK.resolve(), Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "ac030141000000000000000000000000000000ef"
-    assert frames(replace(BULK, describe=_empty).resolve(), Query(Read.BULK_STATUS))[0].hex() == (
+    assert frames(resolve_for(BULK), Query(Read.COLOUR_MODE))[0].hex() == "ac030241300000000000000000000000000000dc"
+    assert frames(resolve_for(BULK), Query(Read.PARTS))[0].hex() == "ac0301300000000000000000000000000000009e"
+    assert (
+        frames(resolve_for(BULK), Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "ac030141000000000000000000000000000000ef"
+    )
+    assert frames(resolve_for(replace(BULK, describe=_empty)), Query(Read.BULK_STATUS))[0].hex() == (
         "ac030000000000000000000000000000000000af"
     )
     assert (
-        frames(GRADUAL_BULK.resolve(), Query(Read.COLOUR_MODE))[0].hex() == "ac0302a5a30000000000000000000000000000ab"
+        frames(resolve_for(GRADUAL_BULK), Query(Read.COLOUR_MODE))[0].hex()
+        == "ac0302a5a30000000000000000000000000000ab"
     )
 
 
 @GRADUAL_LAMP
 @pytest.mark.parametrize("omitted", [None, 0x05, 0xA3, 0xA5])
 async def test_combined_partial_reply_publishes_only_present_records_without_retry(hass, lamp, omitted) -> None:
-    device = Device(hass, ADDRESS, GRADUAL_BULK)
+    device = heard(Device(hass, ADDRESS, GRADUAL_BULK))
     lamp.camera[Domain.gradual] = 1
     if omitted is not None:
         lamp.bulk_omissions[omitted] = 20
@@ -84,7 +90,7 @@ async def test_combined_partial_reply_publishes_only_present_records_without_ret
     assert device.link.connected
     assert device.state.value("mode") == (None if omitted == 0x05 else ("static", 0))
     assert device.state.value("gradual") == (None if omitted == 0xA3 else 1)
-    assert device.state.value(("colour", GRADUAL_BULK.resolve().segments)) == (
+    assert device.state.value(("colour", resolve_for(GRADUAL_BULK).segments)) == (
         None if omitted == 0xA5 else (255, 255, 255)
     )
     assert device.state.value("brightness") == 100
@@ -94,7 +100,7 @@ async def test_combined_partial_reply_publishes_only_present_records_without_ret
 
 @GRADUAL_LAMP
 async def test_partial_combined_reply_keeps_earlier_observations(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, GRADUAL_BULK)
+    device = heard(Device(hass, ADDRESS, GRADUAL_BULK))
     await device.refresh()
     lamp.camera[Domain.gradual] = 1
     lamp.segments[-1] = (30, (10, 20, 30))
@@ -105,7 +111,7 @@ async def test_partial_combined_reply_keeps_earlier_observations(hass, lamp) -> 
     await device.refresh()
 
     assert device.state.value("gradual") == 0
-    assert device.state.value(("colour", GRADUAL_BULK.resolve().segments)) == (255, 255, 255)
+    assert device.state.value(("colour", resolve_for(GRADUAL_BULK).segments)) == (255, 255, 255)
     assert len([packet for packet in lamp.written if packet[0] == 0xAC]) == 1
     assert device.link.connected
     await device.release()
@@ -113,18 +119,18 @@ async def test_partial_combined_reply_keeps_earlier_observations(hass, lamp) -> 
 
 def test_combined_gradual_treats_nonstandard_flag_as_off() -> None:
     [packet] = bulk_frames(bytes([0xA3, 1, 2]))
-    reply = decode(GRADUAL_BULK.resolve(), packet)
+    reply = decode(resolve_for(GRADUAL_BULK), packet)
     assert isinstance(reply, Reply) and reply.fields == {"gradual": 0}
 
 
 def test_combined_gradual_rejects_an_empty_record() -> None:
     [packet] = bulk_frames(bytes([0xA3, 0]))
-    assert decode(GRADUAL_BULK.resolve(), packet) is None
+    assert decode(resolve_for(GRADUAL_BULK), packet) is None
 
 
 @GRADUAL_LAMP
 async def test_combined_gradual_confirms_a_write_from_a_fresh_reply(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, GRADUAL_BULK)
+    device = heard(Device(hass, ADDRESS, GRADUAL_BULK))
     await device.refresh()
     lamp.written.clear()
 
@@ -136,7 +142,7 @@ async def test_combined_gradual_confirms_a_write_from_a_fresh_reply(hass, lamp) 
 
 @GRADUAL_LAMP
 async def test_partial_combined_reply_cannot_confirm_a_missing_write_value(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, GRADUAL_BULK)
+    device = heard(Device(hass, ADDRESS, GRADUAL_BULK))
     await device.refresh()
     lamp.written.clear()
     lamp.bulk_omissions[0xA3] = 2
@@ -157,7 +163,7 @@ async def test_partial_combined_reply_cannot_confirm_a_missing_write_value(hass,
 @_lamp(STRICT_GRADUAL_BULK)
 @pytest.mark.parametrize(("missing_domain", "mode_misses"), [(0x05, 1), (0xA3, 0), (0xA5, 0)])
 async def test_strict_combined_reads_retry_each_required_value(hass, lamp, missing_domain, mode_misses) -> None:
-    device = Device(hass, ADDRESS, STRICT_GRADUAL_BULK)
+    device = heard(Device(hass, ADDRESS, STRICT_GRADUAL_BULK))
     lamp.bulk_mode_misses = mode_misses
     if not mode_misses:
         lamp.bulk_omissions[missing_domain] = 1
@@ -168,7 +174,7 @@ async def test_strict_combined_reads_retry_each_required_value(hass, lamp, missi
     assert len(queries) == 2
     assert device.state.value("mode") == ("static", 0)
     assert device.state.value("gradual") == 0
-    assert device.state.value(("colour", STRICT_GRADUAL_BULK.resolve().segments)) == (255, 255, 255)
+    assert device.state.value(("colour", resolve_for(STRICT_GRADUAL_BULK).segments)) == (255, 255, 255)
     await device.release()
 
 
@@ -219,7 +225,7 @@ async def test_partial_setup_preserves_unknown_power_and_requires_fresh_brightne
 
 @LAMP
 async def test_a_complete_bulk_reply_supplies_the_fields_it_actually_reports(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, BULK)
+    device = heard(Device(hass, ADDRESS, BULK))
     lamp.power, lamp.report_parts_in_bulk = True, True
     lamp.parts = [False, True]
     await device.refresh()
@@ -232,7 +238,7 @@ async def test_a_complete_bulk_reply_supplies_the_fields_it_actually_reports(has
 
 @LAMP
 async def test_no_part_state_is_invented_when_setup_does_not_report_it(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, BULK)
+    device = heard(Device(hass, ADDRESS, BULK))
     await device.refresh()
     assert all(device.state.value(("part", i)) is None for i in range(2))
     lamp.clients[-1].notify(frame(0xEE, 0x30, 1, 1, 1, 0))
@@ -245,16 +251,16 @@ def test_partial_duplicate_and_reordered_bulk_replies_never_publish_fields() -> 
 
     replies = bulk_frames(bytes([4, 1, 50, 0x99, 15, *range(15)]))
     pending = BulkAssembly()
-    assert decode(BULK.resolve(), replies[0], pending) is None
-    reply = decode(BULK.resolve(), replies[1], pending)
+    assert decode(resolve_for(BULK), replies[0], pending) is None
+    reply = decode(resolve_for(BULK), replies[1], pending)
     assert isinstance(reply, Reply) and reply.fields == {"brightness": 50}
-    assert decode(BULK.resolve(), replies[1], BulkAssembly()) is None
+    assert decode(resolve_for(BULK), replies[1], BulkAssembly()) is None
     duplicate = bulk_frames(bytes([4, 1, 10, 4, 1, 50]))
-    assert decode(BULK.resolve(), duplicate[0], BulkAssembly()) is None
-    assert decode(BULK.resolve(), replies[0], pending) is None
+    assert decode(resolve_for(BULK), duplicate[0], BulkAssembly()) is None
+    assert decode(resolve_for(BULK), replies[0], pending) is None
     corrupt = replies[1][:-1] + bytes([replies[1][-1] ^ 1])
-    assert decode(BULK.resolve(), corrupt, pending) is None
-    assert decode(BULK.resolve(), replies[1], pending) is None
+    assert decode(resolve_for(BULK), corrupt, pending) is None
+    assert decode(resolve_for(BULK), replies[1], pending) is None
 
 
 @LAMP
@@ -279,7 +285,7 @@ async def test_power_on_select_keeps_its_registry_identity_and_three_options(
 
 
 def test_bulk_segment_pages_can_repeat_the_domain_and_have_a_short_last_page() -> None:
-    model = replace(BULK, describe=partial(_gradual, sections=4)).resolve()
+    model = resolve_for(replace(BULK, describe=partial(_gradual, sections=4)))
     data = bytes([0xA5, 13, 1, 10, 255, 0, 0, 20, 0, 255, 0, 30, 0, 0, 255, 0xA5, 5, 2, 40, 255, 255, 255])
     pending = BulkAssembly()
     results = [decode(model, f, pending) for f in bulk_frames(data)]
@@ -292,22 +298,22 @@ def test_a_piece_arriving_after_we_stopped_waiting_answers_nothing() -> None:
     first, last = bulk_frames(bytes([4, 1, 50, 0x99, 15, *range(15)]))
     pending = BulkAssembly(asking=False)
     pending.ask(True)
-    assert decode(BULK.resolve(), first, pending) is None
+    assert decode(resolve_for(BULK), first, pending) is None
     pending.ask(False)  # the wait ended
-    assert decode(BULK.resolve(), last, pending) is None
+    assert decode(resolve_for(BULK), last, pending) is None
     pending.ask(True)  # the next question starts clean
-    assert decode(BULK.resolve(), last, pending) is None
+    assert decode(resolve_for(BULK), last, pending) is None
 
 
 def test_both_controllers_device_records_and_a_music_mode_without_submode_still_give_the_mode() -> None:
     [packet] = bulk_frames(bytes([7, 2, 0x10, 0, 7, 2, 0x11, 0, 5, 1, 0x13]))
-    reply = decode(BULK.resolve(), packet)
+    reply = decode(resolve_for(BULK), packet)
     assert isinstance(reply, Reply)
     assert reply.fields == {"mode": ("music", None)}
 
 
 def test_whole_colour_is_observed_without_inventing_segment_levels() -> None:
-    model = replace(BULK, describe=partial(_gradual, sections=1)).resolve()
+    model = resolve_for(replace(BULK, describe=partial(_gradual, sections=1)))
     [packet] = bulk_frames(bytes([5, 6, 0x0D, 255, 0, 0, 0, 0]))
     reply = decode(model, packet)
     assert isinstance(reply, Reply)
@@ -316,7 +322,7 @@ def test_whole_colour_is_observed_without_inventing_segment_levels() -> None:
 
 @LAMP
 async def test_partial_bulk_data_does_not_cross_a_planned_reconnection(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, BULK)
+    device = heard(Device(hass, ADDRESS, BULK))
     await device.refresh()
     replies = bulk_frames(bytes([4, 1, 10, 0x99, 15, *range(15)]))
     lamp.clients[-1].notify(replies[0])
@@ -332,6 +338,6 @@ async def test_partial_bulk_data_does_not_cross_a_planned_reconnection(hass, lam
 def test_an_unlisted_mode_does_not_excuse_another_bad_record(bad: bytes) -> None:
     mode = bytes([5, 2, 0x7B, 1])
     [alone] = bulk_frames(mode)
-    reply = decode(GRADUAL_BULK.resolve(), alone)
+    reply = decode(resolve_for(GRADUAL_BULK), alone)
     assert isinstance(reply, Reply) and reply.fields == {"mode": UNKNOWN_MODE}
-    assert all(decode(GRADUAL_BULK.resolve(), packet) is None for packet in bulk_frames(mode + bad))
+    assert all(decode(resolve_for(GRADUAL_BULK), packet) is None for packet in bulk_frames(mode + bad))

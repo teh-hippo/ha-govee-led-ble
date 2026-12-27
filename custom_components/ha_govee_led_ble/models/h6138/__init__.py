@@ -2,7 +2,18 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    Rejected,
+    RejectReason,
+    awaiting,
+    listed_rules,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
@@ -10,6 +21,7 @@ from ..vocab import (
     DYNAMIC_AND_SOFT,
     SHINY,
     WHOLE_BASIC_PALETTE,
+    ProtocolId,
     StaticColour,
     flagged,
     send_whole_early,
@@ -23,12 +35,13 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 
-identity = product_identity(protocols=("10/1", "10/2"), named=("GBK_",), original_below="10/1")
+protocols = ("10/1", "10/2")
+name_chosen = True
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, pair = unit.firmware, unit.protocol
+    fw, pair = unit.firmware, None if unit.name_chosen else unit.protocol
     type_ten = pair in ("10/1", "10/2")
     upload = via.strip_palette_upload if type_ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
@@ -64,3 +77,24 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.music(reply),
     )
+
+
+def selects_protocol_rules(pair: ProtocolId) -> bool:
+    """A GBK_ ID from type 10 code 1 up needs a listed type 10 ID; a lower one runs the controller the SKU selects."""
+    return pair.protocol_type >= 10 and pair.protocol_code >= 1  # noqa: PLR2004
+
+
+def identify(evidence: Advertised) -> Decision:
+    pair = evidence.pair
+    match name_form(evidence.name, "H6138"):
+        case NameForm.GBK if pair is None:
+            return awaiting(evidence)
+        case NameForm.GBK if pair is not None and selects_protocol_rules(pair):
+            return listed_rules(evidence, protocols)
+        case NameForm.GBK:
+            return NameChosen(pair)
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+        case None:
+            return unnamed(evidence)
+    return NameChosen()

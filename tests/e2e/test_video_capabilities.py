@@ -36,6 +36,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Su
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call, govee_entry, setup_loaded
 from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
+from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO
 from tests.lamps import HVIDEO as MODEL
 from tests.lamps.video import describe
@@ -51,19 +52,19 @@ def _camera(
     firmware: str = "1.10.04",
     hardware: str = "3.02.01",
     *,
-    protocol: int | None = 2,
+    protocol: int = 2,
     wifi: tuple[bytes, bytes] = WIFI,
     product: Product = MODEL,
 ) -> Speaks:
-    model = product.resolve(
-        protocol=f"{protocol}/1" if protocol else None,
-        advertised=protocol is not None,
+    model = resolve_for(
+        product,
+        protocol=f"{protocol}/1",
         firmware=firmware,
         hardware=hardware,
         wifi_firmware=wifi[0].decode(),
         wifi_hardware=wifi[1].decode(),
     )
-    advertised = {0x8803: bytes([0xEC, 0, protocol, 1])} if protocol else {0x8800: bytes.fromhex("ec000201")}
+    advertised = {0x8803: bytes([0xEC, 0, protocol, 1])}
     return Speaks(
         model,
         NAME,
@@ -81,7 +82,6 @@ UPLOADS = _camera()
 NO_UPLOADS = _camera("1.05.00", "3.00.00")
 EARLY = _camera("1.06.00", "1.00.05", protocol=1)
 EARLY_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
-UNKNOWN = _camera(protocol=None)
 EARLY_MUSIC = 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
 ADDR = "aabbccddeeff"
@@ -124,7 +124,7 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
         )
         yield spec.reports(read.mode, read.video)
 
-    model = replace(MODEL, describe=selectable).resolve()
+    model = resolve_for(replace(MODEL, describe=selectable))
     assert catalogue(model)["video"] == {
         "modes": [{"id": "movie", "label": "Movie"}],
         "settings": [
@@ -439,18 +439,6 @@ async def _failed_scene_service(hass, lamp: Lamp, fault: str) -> None:
             await task
 
 
-@_lamps(UNKNOWN)
-async def test_a_lamp_without_a_protocol_id_is_power_only(hass, setup_entry, lamp: Lamp) -> None:
-    await setup_loaded(setup_entry, MODEL)
-    state = hass.states.get(ENTITY)
-    assert state.attributes["supported_color_modes"] == [ColorMode.ONOFF]
-    assert "effect_list" not in state.attributes
-
-    assert (await call(hass, ENTITY)).state == STATE_ON
-    await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
-    assert hass.states.get(ENTITY).state == STATE_OFF and not lamp.power
-
-
 @_lamps(UPLOADS)
 async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
     lamp.power = True
@@ -749,7 +737,16 @@ async def test_a_video_write_keeps_what_the_lamp_reports(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(BORDER_VIDEO.resolve(firmware="1.10.04", hardware="3.02.01"), NAME, b"1.10.04", b"3.02.01", "segments", 4)],
+    [
+        Speaks(
+            resolve_for(BORDER_VIDEO, firmware="1.10.04", hardware="3.02.01"),
+            NAME,
+            b"1.10.04",
+            b"3.02.01",
+            "segments",
+            4,
+        )
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [False, True])
@@ -808,7 +805,16 @@ async def test_black_border_profile_omission_preserves_independent_settings(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(firmware="1.10.04", hardware="3.02.01"), NAME, b"1.10.04", b"3.02.01", "segments", 4)],
+    [
+        Speaks(
+            resolve_for(DIRECT_VIDEO, firmware="1.10.04", hardware="3.02.01"),
+            NAME,
+            b"1.10.04",
+            b"3.02.01",
+            "segments",
+            4,
+        )
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [None, 1, 50, 100])
@@ -942,21 +948,6 @@ async def test_installation_diagrams_replace_binary_directions(hass, setup_entry
         )
         assert lamp.camera[Domain.strip_direction] == wire
         assert hass.states.get(row.entity_id).state == name
-
-
-@_lamps(UNKNOWN)
-async def test_an_unknown_language_has_camera_controls_unavailable(hass, setup_entry, lamp: Lamp) -> None:
-    entry = _entry()
-    entry.add_to_hass(hass)
-    registry = er.async_get(hass)
-    for domain, unique_id in CAMERA_ROWS:
-        registry.async_get_or_create(domain, DOMAIN, unique_id, config_entry=entry)
-    await setup_entry(entry)
-
-    rows = {(r.domain, r.unique_id): r for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
-    assert rows.keys() >= CAMERA_ROWS  # the entities exist for every identity; only this one cannot use them
-    assert {hass.states.get(rows[row].entity_id).state for row in CAMERA_ROWS} == {STATE_UNAVAILABLE}
-    assert not [data for data in lamp.written if data[0] == QUERY_PREFIX and data[1] in lamp.camera]
 
 
 @_lamps(EARLY_UPLOADS)

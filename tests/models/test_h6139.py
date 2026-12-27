@@ -5,6 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.identity import Decision, NameChosen, ProtocolRules
 from custom_components.ha_govee_led_ble.models.product import Design, Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
@@ -19,6 +20,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
+from tests.identified import resolve_for
 
 TYPE_39 = ProtocolId(10, 1)
 MODEL = MODELS["H6139"]
@@ -27,10 +29,15 @@ H613B = MODELS["H613B"]
 LONGER_STRIPS = [MODELS[sku] for sku in ("H613C", "H613D", "H613E")]
 
 
+# H613B to H613E list this ID for the controller H6138 and H6139 run when their name chooses it.
+NAME_CHOSEN_CONTROLLER_ID = ProtocolId(0xFFFF, 0xFF)
+
+
 def _strip(product: Product, pair: ProtocolId | None, firmware: str = "1.07.00", hardware: str = "1.00.00") -> Resolved:
-    return product.resolve(
-        firmware=firmware, hardware=hardware, protocol=str(pair) if pair else None, advertised=pair is not None
-    )
+    """`None` asks for the name-chosen controller, reached by name or by the ID the lamp lists for it."""
+    if pair is None and not product.name_chosen:
+        pair = NAME_CHOSEN_CONTROLLER_ID
+    return resolve_for(product, firmware=firmware, hardware=hardware, protocol=str(pair) if pair else None)
 
 
 def _packet(prefix: str) -> bytes:
@@ -40,13 +47,17 @@ def _packet(prefix: str) -> bytes:
 
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [("GBK_H6139_EEFF", frozenset({TYPE_39})), ("ihoment_H6139_EEFF", frozenset()), ("Govee_H6139_EEFF", frozenset())],
+    [
+        ("GBK_H6139_EEFF", ProtocolRules(TYPE_39, "10/1")),
+        ("ihoment_H6139_EEFF", NameChosen()),
+        ("Govee_H6139_EEFF", NameChosen()),
+    ],
 )
-def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: frozenset[ProtocolId]) -> None:
+def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: Decision) -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({TYPE_39}), name)
+    identity.observe(TYPE_39, name)
 
-    assert identity.protocol_ids == expected
+    assert identity.decision == expected
 
 
 @pytest.mark.parametrize(
@@ -60,7 +71,8 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
     identity.update({"firmware": "1.07.00", "hardware": "1.00.00"})
     name = f"ihoment_{declared.sku}_EEFF" if protocol_id is None else f"GBK_{declared.sku}_EEFF"
     pair = ProtocolId(65535, 255) if protocol_id is None and declared in [H613B, *LONGER_STRIPS] else protocol_id
-    identity.observe_advertisement(frozenset() if pair is None else frozenset({pair}), name)
+    identity.observe(pair, name)
+    identity.settle()
     model = identity.current
 
     if protocol_id is None:

@@ -4,11 +4,12 @@ import pytest
 from homeassistant.const import STATE_ON
 
 from tests.fake_lamp import Domain, Speaks
+from tests.identified import resolve_for
 from tests.lamps.early import HEARLY
 
 ENTITY = "light.govee_hearly"
 OLDER = Speaks(
-    HEARLY.resolve(firmware="1.06.00", hardware="1.00.02"),
+    resolve_for(HEARLY, firmware="1.06.00", hardware="1.00.02"),
     "ihoment_HEARLY_EEFF",
     b"1.06.00",
     b"1.00.02",

@@ -18,18 +18,19 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
     frames,
 )
-from tests.fake_lamp import ADDRESS, Domain
+from tests.fake_lamp import ADDRESS, Domain, heard
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H8604", "H66A0"])
 def test_installed_count_sizes_paint_not_sections(sku: str) -> None:
-    model = MODELS[sku].resolve(lights=17)
+    model = resolve_for(MODELS[sku], lights=17)
     assert model.paint_count == 17
     assert model.segments == 14
 
 
 def test_paint_byte_indices_and_group_counts_have_different_limits() -> None:
-    model = MODELS["H1A42"].resolve(protocol="1/1", lights=32767)
+    model = resolve_for(MODELS["H1A42"], protocol="1/1", lights=32767)
     assert model.lights == 32767
     assert model.paint_count == 256
     assert model.paint is not None
@@ -46,7 +47,7 @@ COUNTING = sorted(sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT
 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
 async def test_failed_output_read_does_not_replace_the_installation(hass, lamp, quick_reads) -> None:
-    device = Device(hass, ADDRESS, MODELS["H612A"])
+    device = heard(Device(hass, ADDRESS, MODELS["H612A"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     device.identity.physical_ic_count = 14
     lamp.versions[Domain.physical_ic_count] = bytes((0, 20, 5))
@@ -63,7 +64,7 @@ async def test_failed_output_read_does_not_replace_the_installation(hass, lamp, 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
 @pytest.mark.parametrize(("sections", "records"), [((4, 1), 5), ((14, 255), 13), ((1, 255), 10)])
 async def test_output_sections_size_only_the_current_read(hass, lamp, quick_reads, sections, records) -> None:
-    device = Device(hass, ADDRESS, MODELS["H612A"])
+    device = heard(Device(hass, ADDRESS, MODELS["H612A"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     lamp.versions[Domain.physical_ic_count] = bytes((0, 20, sections[0], 0, 0, sections[1]))
     lamp.segments = lamp.segments[:1] * 16
@@ -90,7 +91,7 @@ async def test_output_sections_size_only_the_current_read(hass, lamp, quick_read
 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
 async def test_every_section_stays_controllable_after_calibration(hass, lamp, quick_reads) -> None:
-    device = Device(hass, ADDRESS, MODELS["H612A"])
+    device = heard(Device(hass, ADDRESS, MODELS["H612A"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
 
     def report_sections(packet: bytes) -> None:
@@ -112,7 +113,7 @@ async def test_every_section_stays_controllable_after_calibration(hass, lamp, qu
 
 @pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
 async def test_missing_bulk_count_cannot_authorise_old_segments(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device = heard(Device(hass, ADDRESS, MODELS["H7046"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -133,7 +134,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
     lamp.power, lamp.mode = True, bytes((0x15, 1, 0, 0))
     lamp.segments = [(100, (255, 0, 0))] * 20
     lamp.lower_colours = {2: ((0, 255, 0), (0, 0, 255))}
-    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device = heard(Device(hass, ADDRESS, MODELS["H7046"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()

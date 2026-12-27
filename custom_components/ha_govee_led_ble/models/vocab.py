@@ -61,7 +61,6 @@ from .effects import (
     Start,
 )
 from .geometry import Geometry, SectionLayout
-from .identity import ProtocolConflictError
 from .layer_patterns import BULB_RIBBON, bulb_spin_layers
 from .layered_presets import (
     DEFAULT_BLANK_LAYER,
@@ -509,7 +508,6 @@ __all__ = [
     "PaletteSpec",
     "PaletteSubstyle",
     "PolledRead",
-    "ProtocolConflictError",
     "ProtocolId",
     "QuantitySelection",
     "RandomSelection",

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import (
@@ -17,14 +17,13 @@ from .music import ORIGINAL, early_selector, modern_reply, original_reply
 from .settings import GRADIENT, STRIP_DIRECTION
 from .video import video, white_balance
 
-identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
+protocols = ("1/1", "2/1", "3/1", "4/1")
+name_chosen = False
+identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    if not unit.listed:
-        yield spec.light(power=via.power)
-        return
     original = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
     uploads_scenes_and_plays_video_sound = (
@@ -137,3 +136,7 @@ def _describe_video(
         white_balance=white_balance(adjustable=balance and not original),
         blank_screen=via.blank_screen(10, 120) if edges else None,
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

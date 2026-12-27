@@ -37,7 +37,8 @@ from custom_components.ha_govee_led_ble.studio import Studio
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from custom_components.ha_govee_led_ble.studio.saved import Keep
 from tests.conftest import call, govee_entry
-from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, heard, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import apply_custom_effect, live, saved, ws
 
 LAMP_SKU = "H7020"
@@ -205,7 +206,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
     lamp.power, lamp.mode = True, bytes((0x15, 1, 0, 0))
     lamp.segments = [(100, red)] * 20
     lamp.lower_colours = {2: (green, blue), 19: (green, blue)}
-    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device = heard(Device(hass, ADDRESS, MODELS["H7046"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -388,7 +389,7 @@ async def test_deleting_a_design_keeps_what_the_open_effect_showed(hass, setup_e
 async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    model = MODELS["H7046"].resolve(firmware="1.01.26", hardware="3.07.01", protocol="1/1")
+    model = resolve_for(MODELS["H7046"], firmware="1.01.26", hardware="3.07.01", protocol="1/1")
     palette = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
     design = await studio.saved.create("Ocean", palette, None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
@@ -408,10 +409,10 @@ async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:
     base = MODELS["H7046"]
-    early = base.resolve(firmware="1.01.26", hardware="3.07.01", protocol="1/1")
+    early = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol="1/1")
     assert "drawing" not in catalogue(early)
     for protocol in ("1/2", "1/3"):
-        model = base.resolve(firmware="1.01.26", hardware="3.07.01", protocol=protocol)
+        model = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol=protocol)
         drawing = catalogue(model)["drawing"]["content"]
         drawing["layers"][0]["pixels"][54] = [255, 0, 0]
         intent = compile_content(model, drawing, diy_code=23).intent
@@ -626,7 +627,7 @@ async def test_bulb_string_read_only_geometry_and_music_upload(setup_entry, lamp
 
 
 def _bulb_music_settings(strings: int, intent: MusicIntent) -> bytes:
-    model = MODELS["H7025"].resolve(firmware="1.03.13", protocol="1/1", configured_strings=strings)
+    model = resolve_for(MODELS["H7025"], firmware="1.03.13", protocol="1/1", configured_strings=strings)
     body = b"".join(packet[2:-1] for packet in frames(model, intent) if packet[0] == BYTE_INDEX_UPLOAD_PREFIX)[3:]
     return body[2 + 3 * body[1] :]
 

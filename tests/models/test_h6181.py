@@ -4,8 +4,8 @@ import pytest
 from homeassistant.components import bluetooth
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
+from custom_components.ha_govee_led_ble.runtime.exchange import DeviceCommandError
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -27,6 +28,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 MODEL = MODELS["H6181"]
@@ -36,7 +38,7 @@ def _lamp(
     name: str, protocol: tuple[int, int] = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
 ) -> Resolved:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol}), f"{name}H6181_1234")
+    identity.observe(protocol, f"{name}H6181_1234")
     identity.update({"firmware": firmware, "hardware": hardware})
     assert not identity.missing
     return identity.current
@@ -57,7 +59,7 @@ def test_advertised_brightness_preserves_zero_only_on_query(protocol: tuple[int,
 @pytest.mark.parametrize("tag", ["02", "0d"])
 def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
     known_companion = _frame(f"aa05{tag}ffffff01ffeede")
-    assert decode(Identity(MODEL).current, known_companion) == Reply(
+    assert decode(resolve_for(MODEL, None), known_companion) == Reply(
         ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500}
     )
     model = _lamp("ihoment_")
@@ -327,10 +329,12 @@ async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replay
 
 def test_a_pairless_gbk_name_neither_establishes_nor_replaces_a_controller() -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
-    assert "protocol ID (from its advertisement)" in identity.missing
-    identity.observe_advertisement(frozenset({(10, 1)}), "GBK_H6181_ABCD")
-    identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
+    identity.observe(None, "GBK_H6181_ABCD")
+    identity.settle()
+    assert "missing protocol ID" in identity.missing
+    identity.observe((10, 1), "GBK_H6181_ABCD")
+    identity.observe(None, "GBK_H6181_ABCD")
+    identity.settle()
     assert identity.protocol_id == (10, 1)
 
 
@@ -364,7 +368,7 @@ async def test_an_unlisted_advertised_pair_prevents_setup_without_connecting(has
         case _:
             entry = await setup_entry("H6181")
             assert entry.state is ConfigEntryState.SETUP_RETRY
-            assert "expected a listed protocol ID" in entry.reason
+            assert "unsupported protocol ID" in entry.reason
     assert not lamp.clients
     assert not lamp.written
 
@@ -412,8 +416,9 @@ async def test_a_held_link_stops_commands_when_an_unlisted_pair_is_advertised(ha
     )
     await hass.async_block_till_done()
     written = len(lamp.written)
-    with pytest.raises(HomeAssistantError):
-        await call(hass, light, "turn_off")
+    assert hass.states.get(light).state == STATE_UNAVAILABLE
+    with pytest.raises(DeviceCommandError, match="no supported protocol identity"):
+        await entry.runtime_data.submit(Brightness(50))
     assert len(lamp.written) == written
 
 

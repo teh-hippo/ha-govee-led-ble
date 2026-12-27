@@ -16,10 +16,11 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.runtime.intents import AuthoredUpload, frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.identified import resolve_for
 
-CURTAIN = MODELS["H70B1"].resolve(protocol="1/1")
-RASTER = MODELS["H6020"].resolve(protocol="1/1")
-COORDINATES = MODELS["H6022"].resolve(protocol="1/1")
+CURTAIN = resolve_for(MODELS["H70B1"], protocol="1/1")
+RASTER = resolve_for(MODELS["H6020"], protocol="1/1")
+COORDINATES = resolve_for(MODELS["H6022"], protocol="1/1")
 DRAWINGS = {"curtain": CURTAIN, "raster": RASTER, "coordinates": COORDINATES}
 
 

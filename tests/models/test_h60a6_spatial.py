@@ -9,9 +9,10 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60a6.spatial import body, defaults
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import frames
+from tests.identified import resolve_for
 
-MODEL = MODELS["H60A6"].resolve()
-OTHER = MODELS["H60B2"].resolve()
+MODEL = resolve_for(MODELS["H60A6"])
+OTHER = resolve_for(MODELS["H60B2"])
 _BASE = {"kind": "spatial", "speed": 50, "palette": [[1, 2, 3]]}
 
 

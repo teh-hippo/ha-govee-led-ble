@@ -65,6 +65,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.lamps.colour import SECTIONED
 from tests.lamps.music import strip_music
@@ -107,7 +108,7 @@ def _extended_music(lights: int) -> tuple[MusicMode, ...]:
 
 
 def _music_model(music: Menu, *, sku: str = HRGBIC.sku, lights: int | None = 15) -> Resolved:
-    return _music_product(music, sku=sku, lights=lights).resolve()
+    return resolve_for(_music_product(music, sku=sku, lights=lights))
 
 
 def _video_model(base: Resolved, **settings) -> Resolved:
@@ -120,12 +121,17 @@ def _video_model(base: Resolved, **settings) -> Resolved:
     )
 
 
-MODEL = HRGBIC.resolve(firmware="1.06.00", hardware="1.00.03", protocol="10/1")
-VIDEO_MODEL = lamps.HVIDEO.resolve(
-    protocol="2/1", firmware="1.10.04", hardware="3.02.01", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
+MODEL = resolve_for(HRGBIC, firmware="1.06.00", hardware="1.00.03", protocol="10/1")
+VIDEO_MODEL = resolve_for(
+    lamps.HVIDEO,
+    protocol="2/1",
+    firmware="1.10.04",
+    hardware="3.02.01",
+    wifi_firmware="1.00.30",
+    wifi_hardware="1.03.00",
 )
-BORDER_VIDEO = lamps.BORDER_VIDEO.resolve()
-DIRECT_VIDEO = lamps.DIRECT_VIDEO.resolve()
+BORDER_VIDEO = resolve_for(lamps.BORDER_VIDEO)
+DIRECT_VIDEO = resolve_for(lamps.DIRECT_VIDEO)
 PAIRED_MUSIC = _music_model((MusicMode("rhythm", 3, colour_targets={"left": 1, "right": 2}),), sku="HPAIR")
 
 FIXED_CODE = 7
@@ -195,7 +201,7 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
 
     gated = replace(lamps.BORDER_VIDEO, describe=describe)
     for firmware, admitted in ((None, False), ("1.00.10", False), ("1.00.11", True)):
-        model = gated.resolve(protocol="2/1", wifi_firmware=firmware)
+        model = resolve_for(gated, protocol="2/1", wifi_firmware=firmware)
         assert (VideoSetting.BLACK_BORDER in model.video_settings) is admitted
         if admitted:
             assert frames(model, BlackBorder(False))
@@ -367,8 +373,8 @@ def test_music_body_format_follows_resolved_identity() -> None:
         )
     )
     model = _music_product(strip_music, newer=compact)
-    standard = model.resolve(firmware="1.00.00")
-    resolved_compact = replace(model, sku="MUSICCOUNTED").resolve(firmware="2.00.00")
+    standard = resolve_for(model, firmware="1.00.00")
+    resolved_compact = resolve_for(replace(model, sku="MUSICCOUNTED"), firmware="2.00.00")
     intent = MusicIntent("hopping", sensitivity=50, power_on=False)
     assert frames(standard, intent) != frames(resolved_compact, intent)
     assert frames(resolved_compact, intent)[0][4:14] == bytes.fromhex("41480101020300000019")
@@ -400,7 +406,7 @@ def test_saved_paint_cannot_assume_the_destination_has_the_same_styles() -> None
 
 
 def test_video_template_omits_settings_without_runtime_registers() -> None:
-    movie = video_template(lamps.HVIDEO.resolve(protocol="2/1"), "movie")
+    movie = video_template(resolve_for(lamps.HVIDEO, protocol="2/1"), "movie")
     assert movie["white_balance_position"] is None
     assert movie["relative_brightness"] is None
     assert movie["blank_screen"] is None
@@ -469,8 +475,13 @@ def test_explicit_blank_screen_timer_choices(low: int, same: int, offered: bool)
 
 
 def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
-    early = lamps.HVIDEO.resolve(
-        firmware="1.06.01", hardware="1.00.05", protocol="1/1", wifi_firmware="1.00.30", wifi_hardware="1.03.00"
+    early = resolve_for(
+        lamps.HVIDEO,
+        firmware="1.06.01",
+        hardware="1.00.05",
+        protocol="1/1",
+        wifi_firmware="1.00.30",
+        wifi_hardware="1.03.00",
     )
     palette = next(item for item in early.designs if EffectKind.PALETTE in item.kinds)
     model = replace(
@@ -515,7 +526,7 @@ def test_palette_shape_uses_its_kind_route() -> None:
 
 
 def _palette_model(monkeypatch, palette: PaletteSpec) -> Resolved:
-    model = HRGBIC.resolve()
+    model = resolve_for(HRGBIC)
     monkeypatch.setitem(vars(model), "editors", replace(model.editors, palette=resolve_palette(palette)))
     return model
 
@@ -593,7 +604,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
     model = replace(HRGBIC, describe=describe)
     assert {EffectKind.PALETTE_COMBINED in variant.effects for variant in model.variants} == {True, False}
     for target in (firmware, "1.02.03", "1.02.02", "1.02.03"):
-        copied = model.resolve(firmware=target)
+        copied = resolve_for(model, firmware=target)
         admitted = EffectKind.PALETTE_COMBINED in copied.effects
         assert admitted is (target == "1.02.03")
         compiled = compile_content(copied, {"kind": "music", "mode": "energetic", "sensitivity": 50})
@@ -757,13 +768,13 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
     targeted = MusicMode("rhythm", 3, colour_targets={"left": 1})
     styled = MusicMode("rhythm", 3, supports_calm=True)
     product = _music_product((styled,), newer=(targeted,), sku="HPAIR")
-    model = product.resolve()
+    model = resolve_for(product)
     content = {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3], "colour_target": "left"}
     with pytest.raises(EffectError):
         compile_content(model, {**content, "calm": True})
     intent = replace(compile_content(model, content).intent, power_on=False)
-    old = product.resolve(firmware="1.00.00")
-    new = product.resolve(firmware="2.00.00")
+    old = resolve_for(product, firmware="1.00.00")
+    new = resolve_for(product, firmware="2.00.00")
     assert frames(new, intent)[0][7] == 1
     with pytest.raises(ValueError, match="no colour target"):
         frames(old, intent)
@@ -842,10 +853,10 @@ def test_music_compilation_accepts_palette_for_any_identity_but_runtime_checks_t
     narrow = replace(wide, palette_range=(4, 8))
     model = _music_product((narrow,), newer=(wide,))
     content = {"kind": "music", "mode": "palette", "sensitivity": 50, "palette": [[255, 0, 0]]}
-    intent = compile_content(model.resolve(), content).intent
-    assert frames(model.resolve(firmware="2.00.00"), intent)
+    intent = compile_content(resolve_for(model), content).intent
+    assert frames(resolve_for(model, firmware="2.00.00"), intent)
     with pytest.raises(ValueError, match="4 to 8 colours"):
-        frames(model.resolve(firmware="1.00.00"), intent)
+        frames(resolve_for(model, firmware="1.00.00"), intent)
 
 
 def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
@@ -861,14 +872,14 @@ def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
         (45, 14, 35, 1, 7, 7, 20),
         (200, 60, 35, 1, 30, 28, 20),
     ):
-        model = strip.resolve(lights=count)
+        model = resolve_for(strip, lights=count)
         assert model.music is not None
         piano = next(mode for mode in model.music.modes if mode.slug == "piano_keys")
         day = next(mode for mode in model.music.modes if mode.slug == "day_and_night")
         assert piano.code == 0x07 and day.parameters["speed"].maximum == 50
         assert bytes([0, keys, speed, off_min, off_max]) in b"".join(frames(model, MusicIntent("piano_keys")))
         assert bytes([segments, day_speed, 0]) in b"".join(frames(model, MusicIntent("day_and_night")))
-    model = strip.resolve(lights=200)
+    model = resolve_for(strip, lights=200)
     edited = MusicIntent("piano_keys", parameters=(("key_count", 12),))
     assert bytes([0, 12, 35, 1, 6]) in b"".join(frames(model, edited))
     day_content = music_template(model, "day_and_night")
@@ -883,7 +894,7 @@ def test_day_and_night_speed_can_follow_the_piece_count(lights, pieces, speed) -
         sections=SectionLayout(2, 150),
         lights=lights,
     )
-    model = strip.resolve(lights=lights)
+    model = resolve_for(strip, lights=lights)
     template = music_template(model, "day_and_night")
     assert template["parameters"] == {"speed": speed, "gradient": False}
     assert frames(model, MusicIntent("day_and_night"))[-2][11:14] == bytes((pieces, speed, 0))
@@ -911,14 +922,14 @@ def test_a_lamp_can_renumber_effects_by_identity_across_rebuilds() -> None:
     strip = _music_product(
         partial(menu, 0x05, 0x03), newer=partial(menu, 0x03, 0x05), sections=SectionLayout(2, 25), lights=20
     )
-    model = strip.resolve(firmware="2.00.00", lights=30)
+    model = resolve_for(strip, firmware="2.00.00", lights=30)
     assert model.music is not None
     modes = {mode.slug: mode for mode in model.music.modes}
     assert [modes[mode.slug].code for mode in STANDARD_MUSIC_MODES] == [0x03, 0x05, 0x04, 0x06]
     assert modes["energetic"].colour_modes == ("auto", "specified")
     assert modes["piano_keys"].code == 0x07
     assert b"\x00\x09\x23\x01\x04" in b"".join(frames(model, MusicIntent("piano_keys")))
-    resized = strip.resolve(firmware="2.00.00", lights=31)
+    resized = resolve_for(strip, firmware="2.00.00", lights=31)
     assert resized.music is not None
     assert next(mode for mode in resized.music.modes if mode.slug == "energetic").code == 0x03
     assert b"\x00\x0a\x23\x01\x05" in b"".join(frames(resized, MusicIntent("piano_keys")))
@@ -959,9 +970,9 @@ def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
 
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
     strip = _music_product(strip_music, sections=SectionLayout(2, 15), lights=20)
-    at_15 = strip.resolve(lights=15)
-    at_30 = strip.resolve(lights=30)
-    at_45 = strip.resolve(lights=45)
+    at_15 = resolve_for(strip, lights=15)
+    at_30 = resolve_for(strip, lights=30)
+    at_45 = resolve_for(strip, lights=45)
 
     for candidate, piano_bounds, seg_max in ((at_15, (8, 15), 7), (at_30, (9, 18), 6), (at_45, (9, 27), 9)):
         assert candidate.music is not None
@@ -993,10 +1004,10 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
     assert b"\x00\x0c\x0a\x01\x06" in piano_30
     assert b"\x00\x0c\x23\x01\x06" in piano_45
 
-    at_29 = strip.resolve(lights=29)
+    at_29 = resolve_for(strip, lights=29)
     for candidate, two, one in (
-        (strip.resolve(lights=1), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
-        (strip.resolve(lights=3), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
+        (resolve_for(strip, lights=1), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
+        (resolve_for(strip, lights=3), b"\x01\x01\x01\x50", b"\x00\x01\x01\x50"),
         (at_29, b"\x01\x01\x07\x50", b"\x00\x01\x09\x50"),
         (at_30, b"\x01\x02\x03\x55", b"\x00\x03\x05\x55"),
     ):
@@ -1020,7 +1031,7 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
     if isinstance(sections, SectionLayout):
         sections = replace(sections, max_lights=20)
     strip = _music_product(strip_music, sections=sections, lights=20)
-    reported = strip.resolve(lights=13)
+    reported = resolve_for(strip, lights=13)
 
     assert reported.music == Music(strip_music(13))
     assert reported.segments == (7 if isinstance(sections, SectionLayout) else sections)
@@ -1042,8 +1053,8 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
         newer=_extended_music,
         threshold="1.00.09",
     )
-    at_13 = strip.resolve(firmware="1.06.00", lights=13)
-    at_45 = strip.resolve(firmware="1.06.00", lights=45)
+    at_13 = resolve_for(strip, firmware="1.06.00", lights=13)
+    at_45 = resolve_for(strip, firmware="1.06.00", lights=45)
 
     assert at_13.music is not None and at_45.music is not None
     assert at_13.music.modes == _extended_music(13)
@@ -1059,7 +1070,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
         },
     )
     assert frames(at_13, sprawl.intent)
-    returned = at_45.product.resolve(firmware="1.06.00", lights=13)
+    returned = resolve_for(at_45.product, firmware="1.06.00", lights=13)
     assert returned.music == at_13.music
     assert returned.layered_presets == at_13.layered_presets
     assert returned == at_13
@@ -1076,8 +1087,8 @@ def test_music_resolution_is_idempotent() -> None:
         sections=SectionLayout(2, 15),
         lights=20,
     )
-    resolved = strip.resolve(lights=13)
-    assert resolved.music == resolved.product.resolve(lights=13).music
+    resolved = resolve_for(strip, lights=13)
+    assert resolved.music == resolve_for(resolved.product, lights=13).music
 
 
 @pytest.mark.parametrize(

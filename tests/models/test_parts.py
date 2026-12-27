@@ -12,15 +12,14 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, lamp_for
+from tests.identified import resolve_for
 
 _ADDR = ADDRESS.replace(":", "").lower()
 
 
 def _flow_bars(firmware: str) -> Speaks:
     lamp = lamp_for("H6053")
-    model = MODELS["H6053"].resolve(
-        firmware=firmware, hardware=lamp.hardware.decode(), protocol="2/1", advertised=bool(lamp.advertised)
-    )
+    model = resolve_for(MODELS["H6053"], firmware=firmware, hardware=lamp.hardware.decode(), protocol="2/1")
     return replace(lamp, model=model, firmware=firmware.encode(), section_count=model.segments)
 
 

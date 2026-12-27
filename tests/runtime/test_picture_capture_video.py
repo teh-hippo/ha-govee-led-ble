@@ -19,7 +19,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import BlankScreen, Edge
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
+from tests.identified import resolve_for
 from tests.lamps import PARTS
 from tests.lamps.colour import SECTIONED
 from tests.runtime.products import paced
@@ -49,7 +50,7 @@ def _product(*, settings=False):
     )
 
 
-MODEL = _product().resolve()
+MODEL = resolve_for(_product())
 SPEAKS = Speaks(MODEL, "HPICTURE_EEFF", b"1.00.01", b"3.05.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 0, 8, 35, 1, 2, 25])
@@ -72,7 +73,7 @@ def model():
 @pytest.fixture
 async def device(hass, lamp, model):
     lamp.mode = INITIAL
-    device = Device(hass, ADDRESS, model.product)
+    device = heard(Device(hass, ADDRESS, model.product))
     yield device
     await device.release()
 
@@ -159,7 +160,7 @@ async def test_missing_fresh_mode_reply_prevents_even_complete_write(device, lam
 
 @pytest.mark.parametrize("mode", ["movie", "game"])
 def test_fresh_template_only_includes_authored_registers(model, lamp, mode) -> None:
-    model = _product(settings=True).resolve()
+    model = resolve_for(_product(settings=True))
     template = video_template(model, mode)
     assert compile_content(model, template).intent == VideoIntent(mode)
     edits = {"relative_brightness": {"left": 20, "top": 30, "right": 40, "bottom": 50}, "blank_screen": False}

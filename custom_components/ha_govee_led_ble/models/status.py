@@ -112,6 +112,7 @@ class ConnectRead:
     read: ReadName
     optional: bool = False
     reply_interval: float | None = None  # wait for the opcode, not a usable identity value; repeat while connected
+    unless_known: bool = False  # asked again only while an earlier read of the same value went unanswered
 
 
 VERSION_READS = (ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE))  # first on every connection

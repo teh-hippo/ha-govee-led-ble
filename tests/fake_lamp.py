@@ -54,9 +54,11 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
 from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests import ADDRESS
 from tests.frames import frame
+from tests.identified import identified
 lazy from tests.lamps import SYNTHETIC_MODELS
 
 OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
@@ -130,6 +132,9 @@ _DREAMVIEW_BODY = {  # the bytes each setting's command and reply share
 }
 
 
+_CHOSEN: dict[int, bytes] = {}  # stands for the ID that selects the lamp's rules
+
+
 @dataclass(frozen=True)
 class Speaks:
     """What a lamp is, as hardware shows it."""
@@ -140,7 +145,7 @@ class Speaks:
     hardware: bytes  # as the reply carries it after HARDWARE_PREFIX
     pages: Literal["segments", "colour_segments"]  # the segment query it answers
     group_size: int  # records per page
-    advertised: dict[int, bytes] = field(default_factory=dict)  # manufacturer data, keyed as HA keys it
+    advertised: dict[int, bytes] = field(default_factory=lambda: _CHOSEN)  # manufacturer data, keyed as HA keys it
     part_count: int | None = None
     native: bool = False  # native A3/58 acknowledgements carry a prefix before the status
     early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
@@ -149,13 +154,15 @@ class Speaks:
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
     section_count: int | None = None
     marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
-    protocol_id_reply: tuple[int, int] | None = None
     music_reply_selector: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.advertised is _CHOSEN:
+            unit = self.model.unit
+            object.__setattr__(self, "advertised", advertisement(None if unit.name_chosen else unit.protocol))
 
     def identity_replies(self) -> dict[int, bytes]:
         values = {int(Domain.firmware): self.firmware, int(Domain.hardware): HARDWARE_PREFIX + self.hardware}
-        if self.protocol_id_reply is not None:
-            values[Domain.protocol_id] = bytes([0, *self.protocol_id_reply])
         if self.wifi is not None:
             values.update({Domain.wifi_firmware: self.wifi[0], Domain.wifi_hardware: self.wifi[1]})
         if self.lights is not None:
@@ -167,28 +174,27 @@ class Speaks:
         return self.model.static_colour is not None and self.model.static_colour.read is flagged
 
 
+def advertisement(protocol: str | None) -> dict[int, bytes]:
+    """Manufacturer data carrying `protocol` as a `type/code` ID, or none for a name-chosen controller."""
+    if protocol is None:
+        return {}
+    kind, code = map(int, protocol.split("/"))
+    return {0x8803: b"\xec" + kind.to_bytes(2, "big") + bytes([code])}
+
+
 def lamp_for(sku: str) -> Speaks:
     model = MODELS.get(sku) or SYNTHETIC_MODELS[sku]
     video = any(variant.video is not None for variant in model.variants)
-    protocol_id = (
-        (ProtocolId(2, 1) if video and (2, 1) in model.identity.protocol_ids else max(model.identity.protocol_ids))
-        if Read.PROTOCOL_ID in model.required_reads and model.identity.protocol_ids
-        else None
-    )
-    queried = model.identity.queries_protocol
-    advertised = (
-        {0x8803: b"\xec" + protocol_id[0].to_bytes(2, "big") + bytes([protocol_id[1]])}
-        if protocol_id is not None and not queried
-        else {}
-    )
+    listed = [ProtocolId(*map(int, each.split("/"))) for each in model.protocols]
+    protocol_id = ProtocolId(2, 1) if video and (2, 1) in listed else max(listed)
+    chosen = identified(model, protocol_id)
     wifi = (b"1.00.30", b"1.03.00") if video else None
     firmware = b"1.10.04" if video else b"1.06.10"
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
     resolved = model.resolve(
+        chosen,
         firmware=firmware.decode(),
         hardware=hardware.decode(),
-        protocol=str(protocol_id) if protocol_id else None,
-        advertised=bool(advertised),
         wifi_firmware=wifi[0].decode() if wifi else None,
         wifi_hardware=wifi[1].decode() if wifi else None,
     )
@@ -198,18 +204,13 @@ def lamp_for(sku: str) -> Speaks:
         lights = resolved.lights
         if lights is None and isinstance(sections, SectionLayout) and resolved.geometry.configured_strings is None:
             lights = sections.max_sections * sections.per_section
-    prefix = (model.identity.protocol_id_names or ("ihoment_",))[0]
-    if model.identity.protocol_routes:
-        prefix = next(prefixes[0] for prefixes, ids in model.identity.protocol_routes if protocol_id in ids)
     return Speaks(
         resolved,
-        f"{prefix}{sku}_EEFF",
+        chosen.evidence.name,
         firmware,
         hardware,
         "colour_segments" if resolved.status.queries.segments is COLOUR_SEGMENTS else "segments",
         resolved.status.segment_group_size or 3,
-        advertised,
-        protocol_id_reply=protocol_id if queried else None,
         part_count=len(resolved.parts) or None,
         native=bool(
             resolved.native_families
@@ -1041,3 +1042,10 @@ def bulk_frames(payload: bytes) -> list[bytes]:
     final_size = len(chunks[-1]) if chunks else len(first)
     start = frame(0xAC, 0, count.to_bytes(2, "little"), final_size, 3, 0, first)
     return [start, *(frame(0xAC, 255 if i == len(chunks) else i, chunk) for i, chunk in enumerate(chunks, 1))]
+
+
+def heard(device: Device) -> Device:
+    """The device has heard the lamp in range advertise, as the coordinator tells it before any connection."""
+    speaks = FakeClient.lamp.speaks
+    device.advertisement(speaks.advertised, speaks.name)
+    return device

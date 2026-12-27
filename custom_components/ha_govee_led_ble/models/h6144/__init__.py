@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
@@ -17,7 +17,8 @@ from ..vocab import (
 )
 from .music import short_energetic_selector, uploaded_effects
 
-identity = product_identity(protocols=("1/1", "1/2", "2/1"), listed_only=True)
+protocols = ("1/1", "1/2", "2/1")
+name_chosen = False
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
 
 
@@ -67,3 +68,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

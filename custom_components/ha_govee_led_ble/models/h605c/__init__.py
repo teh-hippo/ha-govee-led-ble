@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import (
@@ -15,9 +15,9 @@ from ..vocab import (
 )
 from .video import WHITE_BALANCE, video
 
-identity = product_identity(
-    query="physical_ic_count", protocols=("1/1",), optional=("wifi_firmware", "wifi_hardware"), listed_only=True
-)
+protocols = ("1/1",)
+name_chosen = False
+identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 # Its mode reply carries the zone levels too, so an earlier separate reading must not stand in for them.
 connection = Connection(fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}))
 
@@ -54,3 +54,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode, read.camera_status, read.sections(4, colour=read.steady_reply_fills_sections_white), read.video
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

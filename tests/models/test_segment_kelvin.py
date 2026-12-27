@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, Segme
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.frames import frame
+from tests.identified import protocol_ids, resolve_for
 
 
 @pytest.mark.parametrize(
@@ -22,7 +23,9 @@ from tests.frames import frame
     ],
 )
 def test_outdoor_kelvin_keeps_white(sku, protocol, strings, mask) -> None:
-    model = MODELS[sku].resolve(firmware="1.00.10", hardware="3.05.00", protocol=protocol, configured_strings=strings)
+    model = resolve_for(
+        MODELS[sku], firmware="1.00.10", hardware="3.05.00", protocol=protocol, configured_strings=strings
+    )
     prefix = bytes.fromhex("33 05 15 01 ff ff ff 15 7c ff ee de")
     assert frames(model, ColourTemp(5500)) == [frame(*prefix, *bytes.fromhex(mask))]
     if Capability.SEGMENT_COLOUR_TEMP in model.capabilities:
@@ -31,7 +34,7 @@ def test_outdoor_kelvin_keeps_white(sku, protocol, strings, mask) -> None:
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_h61e5_kelvin_uses_black_only_for_the_whole_strip(protocol) -> None:
-    model = MODELS["H61E5"].resolve(firmware="1.00.10", hardware="3.05.00", protocol=protocol)
+    model = resolve_for(MODELS["H61E5"], firmware="1.00.10", hardware="3.05.00", protocol=protocol)
     assert frames(model, ColourTemp(5500)) == [frame(*bytes.fromhex("33 05 15 01 00 00 00 15 7c ff ee de ff 0f"))]
     with pytest.raises(ValueError, match="does not support segment_colour_temp"):
         frames(model, SegmentColourTemp((1,), 5500))
@@ -51,7 +54,7 @@ def test_h61e5_kelvin_uses_black_only_for_the_whole_strip(protocol) -> None:
     ],
 )
 def test_static_reply_reports_blending_independently_of_signed_temperature(sku, protocol, blending) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     for payload, temperature, gradual in (("aa050d000fa0", 4000, 0), ("aa050d01ffff", -1, 1)):
         reply = decode(model, frame(bytes.fromhex(payload)))
@@ -65,9 +68,9 @@ def test_only_lamps_with_a_section_white_control_offer_it() -> None:
     offered = {
         sku
         for sku, product in MODELS.items()
-        for first, second in product.identity.protocol_ids
+        for first, second in protocol_ids(product)
         if Capability.SEGMENT_COLOUR_TEMP
-        in product.resolve(protocol=f"{first}/{second}", firmware="9.00.00", hardware="1.00.03").capabilities
+        in resolve_for(product, protocol=f"{first}/{second}", firmware="9.00.00", hardware="1.00.03").capabilities
     }
     assert offered == {
         "H1771",

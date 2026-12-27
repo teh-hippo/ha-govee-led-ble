@@ -2,24 +2,25 @@
 
 from collections.abc import Iterator
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
+from tests.identified import resolve_for, synthetic
 from tests.lamps.colour import SECTIONED
 
 
 def test_binding_video_does_not_prevent_resolving_another_controller() -> None:
     product = MODELS["H6199"]
-    assert product.resolve(protocol="2/1").video is not None
-    assert product.resolve(protocol="1/1").video is not None
+    assert resolve_for(product, protocol="2/1").video is not None
+    assert resolve_for(product, protocol="1/1").video is not None
 
 
 def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -34,12 +35,12 @@ def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports
 
 
 def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
-    policy = product_identity(protocols=("1/1", "2/1"), optional=("wifi_firmware", "wifi_hardware"))
-    product = Product("H0000", policy, _conditional)
+    reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
+    product = synthetic("H0000", _conditional, protocols=("1/1", "2/1"), reads=reads)
     assert {variant.segments for variant in product.variants} == {1, 4}
     identity = Identity(product)
     assert "protocol ID (from its advertisement)" in identity.missing
-    identity.observe_advertisement(frozenset({(2, 1)}))
+    identity.observe(ProtocolId(2, 1), "Govee_H0000_ABCD")
     assert identity.missing == ["firmware version", "hardware version"]
     identity.update({"firmware": "1.02.00", "hardware": "2.00.00"})
     assert not identity.missing
@@ -58,8 +59,8 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
 
 
 def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unused_id() -> None:
-    policy = product_identity(protocols=("1/1",), query="physical_ic_count")
-    identity = Identity(Product("H0000", policy, _installed))
+    identity = Identity(synthetic("H0000", _installed, reads=connect_reads(query="physical_ic_count")))
+    identity.observe(ProtocolId(1, 1), "Govee_H0000_ABCD")
     identity.update({"firmware": "1.06.10", "hardware": "1.00.05"})
     assert identity.missing == ["installed light count"]
     identity.update({"physical_ic_count": "12"})

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
 from ..vocab import StaticColour, colour_from_mode_reply, send_whole, white_or_its_reported_rgb
@@ -11,13 +11,13 @@ from .presets import PRESETS
 from .projection import PROJECTION
 from .sounds import SOUNDS
 
-identity = product_identity(protocols=("1/1", "1/2", "2/1"))
+protocols = ("1/1", "1/2", "2/1")
+name_chosen = False
 connection = Connection(part_poll=Clock.EVERY_POLL)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    known = unit.listed
-    live = known and unit.protocol == "1/1"
+    live = unit.protocol == "1/1"
 
     yield spec.light(
         power=via.power,
@@ -30,13 +30,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         projector.SWITCHES["pairing_prompt"],
         projector.SWITCHES["quiet_start"],
     )
-    if known and unit.protocol == "2/1":
+    if unit.protocol == "2/1":
         yield spec.settings(projector.SWITCHES["dreamview_laser"])
-    if known:
-        yield spec.actions(projector.INITIALISE if live else projector.INITIALISE_SPLIT)
+    yield spec.actions(projector.INITIALISE if live else projector.INITIALISE_SPLIT)
     if live:
         yield projector.APPEARANCE
-    elif known:
+    else:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
     yield spec.scenes(unit.menu.scenes, projector.SCENES)
     yield spec.settings(*SOUNDS)
@@ -49,3 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield status.PARTS
     yield status.REPORTS
     yield spec.reports(read.mode)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, colour_from_mode_reply, send_whole_tinted, white_or_its_reported_rgb
 from .direction import CURTAIN_DIRECTION
@@ -10,7 +10,8 @@ from .drawing import DRAWING
 from .music import EXTENDED_MUSIC, MUSIC
 from .scenes import SCENES
 
-identity = product_identity(protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -36,3 +37,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.reports(read.mode)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

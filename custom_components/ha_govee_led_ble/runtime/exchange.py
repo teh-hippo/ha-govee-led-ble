@@ -5,8 +5,8 @@ arrives after its request stopped waiting is still owed, so it is dropped when i
 kind waits for it first.  Only consecutive misses on the same link count towards its retry limit."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 
 from ..models.geometry import Geometry
@@ -82,6 +82,16 @@ class Exchange:
         self.last_command = 0
         self._misses = 0
         self._miss_generation = 0
+        self._guard: Callable[[], None] | None = None
+
+    @contextmanager
+    def choosing(self, generation: int) -> Iterator[None]:
+        """Every write inside goes out only while the rules chosen at `generation` still apply."""
+        previous, self._guard = self._guard, self.identity.guard(generation)
+        try:
+            yield
+        finally:
+            self._guard = previous
 
     def observe(self, event: Ack | Reply) -> bool:
         """Return whether a current waiter will handle this event."""
@@ -215,6 +225,8 @@ class Exchange:
     ) -> asyncio.Future[Ack | Reply | None] | None:
         if key is not None:
             await self._settle(key, wait)
+        if self._guard is not None:
+            self._guard()
         if geometry is not None and self.identity.current.geometry != geometry:
             raise UnansweredError("installed geometry changed before write")
         if before_write is not None:
@@ -237,7 +249,7 @@ class Exchange:
             self.mutation_attempts += 1
             if frame[0] not in _UPLOAD_PREFIXES:
                 self.last_command = self.mutation_attempts
-        await self.link.write(frame)
+        await self.link.write(frame, guard=self._guard)
 
     def _trace_reply(
         self, event: Ack | Reply | None, waiter: asyncio.Future[Ack | Reply | None] | None, prefix: int, position: int

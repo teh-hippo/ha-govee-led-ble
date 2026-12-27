@@ -10,19 +10,24 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.status import decode
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
 SPEAKS = Speaks(
-    PRODUCT.resolve(), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
+    resolve_for(PRODUCT), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
 )
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_existing_group_reads_and_writes(hass, lamp, monkeypatch):
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03))),
+        )
     )
     handle = lamp.handle
     wire = []
@@ -54,8 +59,12 @@ async def test_existing_group_reads_and_writes(hass, lamp, monkeypatch):
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 @pytest.mark.parametrize("matching", [None, 1, 0])
 async def test_only_the_matching_setting_ack_confirms(hass, lamp, monkeypatch, matching):
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03))),
+        )
     )
     handle = lamp.handle
     writes = []
@@ -85,8 +94,12 @@ async def test_only_the_matching_setting_ack_confirms(hass, lamp, monkeypatch, m
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypatch):
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03))),
+        )
     )
     handle = lamp.handle
     writes = []

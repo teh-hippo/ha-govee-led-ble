@@ -11,11 +11,12 @@ from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import FakeClient, Lamp, frame, lamp_for
+from tests.identified import resolve_for
 from tests.lamps import HVIDEO
 
 
 def _model(group):
-    base = HVIDEO.resolve(protocol="3/1")
+    base = resolve_for(HVIDEO, protocol="3/1")
     declarations = tuple(item for item in base.declarations if not isinstance(item, DreamView))
     return replace(base, declarations=declarations if group is None else (*declarations, group))
 

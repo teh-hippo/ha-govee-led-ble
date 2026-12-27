@@ -34,6 +34,7 @@ from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, NativeEffect
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
+from tests.identified import resolve_for
 from tests.lamps.editors import COMPACT, COUNTED, PRESET, STANDARD
 from tests.lamps.editors import STUDIO as MODEL
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
@@ -847,7 +848,7 @@ async def test_apply_refuses_changed_identity_before_upload(hass, setup_entry, l
     assert studio is not None
     await device.release()
     mark = len(lamp.written)
-    changed = MODEL.resolve(firmware="1.05.00")
+    changed = resolve_for(MODEL, firmware="1.05.00")
 
     def compile_changed(*args, **kwargs):
         compiled = compile_content(*args, **kwargs)
@@ -887,7 +888,7 @@ async def test_retained_music_edit_refuses_changed_identity_before_upload(
     studio = get_studio(hass)
     assert studio is not None
     client = await hass_ws_client(hass)
-    changed = MODEL.resolve(firmware="1.05.00")
+    changed = resolve_for(MODEL, firmware="1.05.00")
     supersede = studio.live.supersede
 
     async def change(*args):

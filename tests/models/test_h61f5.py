@@ -14,9 +14,10 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call
 from tests.e2e.test_studio import compact_live_status
 from tests.fake_lamp import Domain, frame, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import live
 
-MODEL = MODELS["H61F5"].resolve()
+MODEL = resolve_for(MODELS["H61F5"])
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 INSTALLED = {  # AA 40 replies as the lamp sends them: lights, segments, piano keys, day-and-night pieces
     "aa 40 00 15 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ff": (21, 5, 16, 10),
@@ -68,7 +69,7 @@ async def test_installed_length_can_exceed_the_calibration_menu(hass, setup_entr
     entry = await setup_entry(MODEL.sku)
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     assert entry.runtime_data.device.identity.physical_ic_count == 101
-    direct = MODEL.product.resolve(lights=int.from_bytes(bytes.fromhex(BEYOND_TEN_METRES)[2:4]))
+    direct = resolve_for(MODEL.product, lights=int.from_bytes(bytes.fromhex(BEYOND_TEN_METRES)[2:4]))
     assert (direct.lights, direct.segments) == (101, 21)
 
 

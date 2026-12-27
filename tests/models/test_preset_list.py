@@ -15,8 +15,9 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, 
 from custom_components.ha_govee_led_ble.runtime.intents import Query, frames, preset_scene
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode, reply_keys
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
-MODEL = MODELS["H61F5"].resolve()
+MODEL = resolve_for(MODELS["H61F5"])
 assert MODEL.device_presets is not None
 PRESETS = MODEL.device_presets
 WHITE = KelvinRange(2700, 6500)
@@ -125,7 +126,7 @@ def test_truncated_record_rejects_whole_inventory(truncated: str) -> None:
 
 @pytest.mark.parametrize("sku", ["H61F5", "H61E5", "H1AB2"])
 def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
-    model = MODELS[sku].resolve()
+    model = resolve_for(MODELS[sku])
     presets = model.device_presets
     assert presets is not None and presets.limit == 6 and model.scenes is not None
     scene = next(scene for scene in model.scenes.by_name.values() if scene.scene_type is SceneType.PLAIN)
@@ -146,7 +147,7 @@ def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
     [("H1A42", 6, SceneType.LAYERED), ("H1A43", 6, SceneType.LAYERED), ("H6020", 9, SceneType.NATIVE)],
 )
 def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str, limit: int, kind: SceneType) -> None:
-    model = MODELS[sku].resolve()
+    model = resolve_for(MODELS[sku])
     presets = model.device_presets
     assert presets is not None and presets.limit == limit and model.scenes is not None
     pages = ("00 04", "01 01 00 00010203 00 010a8c00 01 16000000", "01 02 00 00040506")
@@ -180,9 +181,9 @@ def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str, limit: int
     assert isinstance(empty, Reply) and presets.request((empty.fields["lamp_presets"],)) is None
 
 
-@pytest.mark.parametrize("sku", [sku for sku, model in MODELS.items() if model.resolve().device_presets])
+@pytest.mark.parametrize("sku", [sku for sku, model in MODELS.items() if resolve_for(model).device_presets])
 def test_resolving_a_lamp_twice_gives_the_same_presets(sku: str) -> None:
-    assert MODELS[sku].resolve().device_presets == MODELS[sku].resolve().device_presets
+    assert resolve_for(MODELS[sku]).device_presets == resolve_for(MODELS[sku]).device_presets
 
 
 SEPARATE = {
@@ -195,7 +196,7 @@ SEPARATE = {
 
 @pytest.mark.parametrize("sku", SEPARATE)
 def test_separate_lists_are_read_page_by_page(sku: str) -> None:
-    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    model = resolve_for(MODELS[sku], protocol="1/1")
     presets = model.device_presets
     colours, scenes, count, colour_page, *scene_pages = SEPARATE[sku]
     assert isinstance(colours, int) and isinstance(scenes, int)
@@ -220,7 +221,7 @@ def test_separate_lists_are_read_page_by_page(sku: str) -> None:
 
 @pytest.mark.parametrize("sku", ["H6022", "H60B0", "H607C"])
 def test_separate_colours_are_always_sent_as_a_whole_list(sku: str) -> None:
-    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    model = resolve_for(MODELS[sku], protocol="1/1")
     presets = model.device_presets
     assert presets is not None
     one, _ = presets.add((), RGB)
@@ -243,7 +244,7 @@ def test_separate_colours_are_always_sent_as_a_whole_list(sku: str) -> None:
     ("sku", "delete", "order"), [("H6022", 0x77, 0x78), ("H60B0", 0x77, 0x78), ("H6093", 0x28, 0x29)]
 )
 def test_separate_scenes_are_added_moved_and_deleted_one_command_at_a_time(sku: str, delete: int, order: int) -> None:
-    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    model = resolve_for(MODELS[sku], protocol="1/1")
     presets = model.device_presets
     assert presets is not None and model.scenes is not None
     sent: list[bytes] = []
@@ -272,7 +273,7 @@ def test_separate_scenes_are_added_moved_and_deleted_one_command_at_a_time(sku: 
     ],
 )
 def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
-    model = MODELS[sku].resolve(protocol="1/1", advertised=True)
+    model = resolve_for(MODELS[sku], protocol="1/1")
     presets = model.device_presets
     assert presets is not None and model.scenes is not None
     head = b"\x03\x01" if sku == "H6020" else b"\x01"
@@ -295,7 +296,7 @@ def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
 
 
 def test_separate_lists_cannot_put_a_scene_before_a_colour() -> None:
-    model = MODELS["H6022"].resolve()
+    model = resolve_for(MODELS["H6022"])
     presets = model.device_presets
     assert presets is not None and model.scenes is not None
     records, _ = presets.add((), preset_scene(model, next(iter(model.scenes.by_name))))
@@ -308,6 +309,6 @@ def test_separate_lists_cannot_put_a_scene_before_a_colour() -> None:
 
 @pytest.mark.parametrize("sku", ["H6020", "H60B0"])
 def test_combined_status_is_not_mistaken_for_presets(sku: str) -> None:
-    model = MODELS[sku].resolve(protocol="1/3", advertised=True)
+    model = resolve_for(MODELS[sku], protocol="1/3")
     [query] = frames(model, Query(Read.BULK_STATUS))
     assert reply_keys(model, [query]) == [("bulk_status", 0)]

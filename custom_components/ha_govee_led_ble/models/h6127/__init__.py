@@ -2,7 +2,17 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import (
+    Advertised,
+    Decision,
+    NameChosen,
+    NameForm,
+    Rejected,
+    RejectReason,
+    listed_rules,
+    name_form,
+    unnamed,
+)
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Pacing
 from ..vocab import (
@@ -24,9 +34,8 @@ from ..vocab import (
 )
 from .music import uploaded_effects
 
-identity = product_identity(
-    protocols=("1/1", "1/2", "10/1", "10/2", "10/3"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
-)
+protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
+name_chosen = True
 connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
 # Tags that only the later controller uses.
 _LATER_MODES = frozenset(
@@ -35,10 +44,10 @@ _LATER_MODES = frozenset(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     early = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
-    ten = unit.listed and not early
+    ten = not unit.name_chosen and not early
     standard = pair == "10/3" or (ten and segmented)
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     layers = fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
@@ -66,7 +75,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if segmented:
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
-    if pair == "10/3" or (segmented and unit.listed):
+    if pair == "10/3" or (segmented and not unit.name_chosen):
         yield spec.settings(via.early_gradual if early else via.gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
         yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
@@ -109,3 +118,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A branded name without an ID, or a GVH_ or GV name, runs the controller the SKU selects."""
+    match name_form(evidence.name, "H6127"):
+        case NameForm.BRANDED if evidence.pair is None and evidence.settled:
+            return NameChosen()
+        case NameForm.BRANDED | NameForm.GBK:
+            return listed_rules(evidence, protocols)
+        case NameForm.GVH_UNDERSCORE | NameForm.GV:
+            return NameChosen()
+        case NameForm.GVH_COMPACT:
+            return Rejected(RejectReason.UNSUPPORTED_NAME)
+    return unnamed(evidence)

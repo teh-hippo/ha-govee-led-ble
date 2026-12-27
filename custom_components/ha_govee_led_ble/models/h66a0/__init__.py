@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import PALETTE
@@ -10,9 +10,9 @@ from .music import music
 from .presets import TEMPLATES, layers
 from .video import BLANK_SCREEN_TIMERS, CALIBRATE_WHITE_BALANCE, CONTRAST, OWN, OWN_WITH_CALIBRATION, VIDEO
 
-identity = product_identity(
-    query="physical_ic_count", protocols=("1/1", "2/1"), optional=("wifi_firmware", "wifi_hardware")
-)
+protocols = ("1/1", "2/1")
+name_chosen = False
+identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 layer_templates = TEMPLATES
 
 
@@ -47,3 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers(layers), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.camera_status, read.sections(4), read.video)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

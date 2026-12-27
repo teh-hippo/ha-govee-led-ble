@@ -18,11 +18,12 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
 from tests.fake_lamp import Domain, frame, lamp_for
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize(("sku", "protocol"), [("H605C", "1/1"), ("H1A42", "1/1"), ("H1A42", "1/2")])
 def test_white_replaces_stale_section_display_without_confirming_a_page(sku: str, protocol: str) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     page = decode(model, frame(QUERY_PREFIX, Domain.segments, 1, 55, 1, 2, 3))
     white = decode(model, frame(QUERY_PREFIX, Domain.colour_mode, 0x15, 1, 0x0F, 0xA0))
@@ -45,7 +46,7 @@ def test_white_replaces_stale_section_display_without_confirming_a_page(sku: str
     [(0, 1, 0), (99, 99, 99), (100, 100, 99), (127, 100, 99), (128, 1, 0), (255, 1, 0)],
 )
 def test_signed_video_values_survive_saturation_edit(raw: int, saturation: int, softness: int) -> None:
-    model = MODELS["H605C"].resolve(protocol="1/1", firmware="1.00.11")
+    model = resolve_for(MODELS["H605C"], protocol="1/1", firmware="1.00.11")
     payload = bytes([0, 1, 0, raw, 1, raw, 0, 10, 20, 30, 40])
     reply = decode(model, frame(QUERY_PREFIX, Domain.colour_mode, payload))
     assert isinstance(reply, Reply)
@@ -61,7 +62,7 @@ def test_signed_video_values_survive_saturation_edit(raw: int, saturation: int, 
     [("H605C", "1/1"), ("H6097", "1/1"), ("H6097", "2/1"), ("H6099", "1/1"), ("H6099", "2/1")],
 )
 def test_camera_mixed_palette_speed(sku: str, protocol: str) -> None:
-    model = MODELS[sku].resolve(protocol=protocol)
+    model = resolve_for(MODELS[sku], protocol=protocol)
     content = {"kind": "palette_combined", "effects": [{"family": 3, "variant": 3}], "palette": [[1, 2, 3]]}
     with pytest.raises(EffectError, match="speed"):
         compile_content(model, {**content, "speed": 0}, diy_code=37)
@@ -153,7 +154,7 @@ async def test_native_video_resumes_last_reported_settings_after_static(
     ],
 )
 def test_independent_video_limits(firmware: str, wifi: str, zones: bool, third: bool) -> None:
-    model = MODELS["H605C"].resolve(firmware=firmware, hardware="3.02.01", protocol="1/1", wifi_firmware=wifi)
+    model = resolve_for(MODELS["H605C"], firmware=firmware, hardware="3.02.01", protocol="1/1", wifi_firmware=wifi)
     assert model.video is not None
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video.registers) is zones
     assert any(step.read == Read.RELATIVE_BRIGHTNESS and step.optional for step in model.recovery_settings) is zones
@@ -174,8 +175,13 @@ def test_independent_video_limits(firmware: str, wifi: str, zones: bool, third: 
     ],
 )
 def test_whole_strip_limits(firmware: str, wifi: str, hardware: str | None, available: bool) -> None:
-    model = MODELS["H605C"].resolve(
-        firmware=firmware, hardware="3.02.01", protocol="1/1", wifi_firmware=wifi, wifi_hardware=hardware
+    model = resolve_for(
+        MODELS["H605C"],
+        firmware=firmware,
+        hardware="3.02.01",
+        protocol="1/1",
+        wifi_firmware=wifi,
+        wifi_hardware=hardware,
     )
     assert (Read.WHOLE_RELATIVE_BRIGHTNESS in model.reads) is available
     if available:

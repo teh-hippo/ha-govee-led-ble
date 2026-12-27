@@ -14,14 +14,15 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy
-from tests.fake_lamp import ADDRESS, lamp_for
+from tests.fake_lamp import ADDRESS, heard, lamp_for
+from tests.identified import resolve_for
 
 
 def _h6199(protocol, firmware, hardware):
     return replace(
         lamp_for("H6199"),
-        model=MODELS["H6199"].resolve(
-            protocol=f"{protocol}/1", advertised=True, firmware=firmware.decode(), hardware=hardware.decode()
+        model=resolve_for(
+            MODELS["H6199"], protocol=f"{protocol}/1", firmware=firmware.decode(), hardware=hardware.decode()
         ),
         pages="colour_segments" if protocol == 1 else "segments",
         advertised={0x8803: bytes([0xEC, 0, protocol, 1])},
@@ -36,7 +37,7 @@ def _h6199(protocol, firmware, hardware):
     [(1, "1.06.00", "1.00.00"), (2, "1.07.01", "3.02.01"), (3, "1.07.01", "3.04.00")],
 )
 def test_h6199_workshop_unavailable(protocol, firmware, hardware):
-    model = MODELS["H6199"].resolve(protocol=f"{protocol}/1", advertised=True, firmware=firmware, hardware=hardware)
+    model = resolve_for(MODELS["H6199"], protocol=f"{protocol}/1", firmware=firmware, hardware=hardware)
     content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
     with pytest.raises(EffectError):
         compile_content(model, content, draft=True)
@@ -83,7 +84,7 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
     lamp.white_balance_position = bytes([50])
     base = lamp.speaks.model.product
     connection = replace(base.connection, pacing=replace(base.pacing, reply=0.1))
-    device = Device(hass, ADDRESS, replace(base, connection=connection))
+    device = heard(Device(hass, ADDRESS, replace(base, connection=connection)))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
