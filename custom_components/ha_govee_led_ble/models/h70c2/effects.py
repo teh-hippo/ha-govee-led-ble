@@ -7,7 +7,7 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
-from ..vocab import STANDARD_PALETTE, OwnPaletteFamily, PaletteFamily, PaletteSubstyle
+from ..vocab import OwnPaletteFamily, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h70c2")
 _RGB_SIZE = 3
@@ -31,13 +31,45 @@ class _Strike(OwnPaletteFamily):
         return serialize(root, _STRIKE_HEAD + body.len_palette)
 
 
-PALETTE = replace(STANDARD_PALETTE, basic_speed_min=0)
+_WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
+_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
+_SECTIONS = (_WHOLE, PaletteSubstyle(1, "sections", "Sections"), _CYCLE)
+_DIRECTIONS = (
+    PaletteSubstyle(9, "clockwise", "Clockwise"),
+    PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+)
+_MARQUEE = (
+    PaletteSubstyle(3, "all", "Together"),
+    PaletteSubstyle(4, "gathered", "Gather"),
+    PaletteSubstyle(5, "dispersive", "Disperse"),
+)
+_MUSIC = (
+    PaletteSubstyle(8, "rhythm", "Rhythm"),
+    PaletteSubstyle(6, "spectrum", "Spectrum"),
+    PaletteSubstyle(7, "rolling", "Rolling"),
+)
+
+PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", _SECTIONS),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE)),
+        PaletteFamily(2, "blinking", "Blinking", _SECTIONS),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE),
+        PaletteFamily(8, "stream", "Stream", _DIRECTIONS),
+        PaletteFamily(9, "flow", "Flow", _DIRECTIONS),
+        PaletteFamily(
+            10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
+        ),
+        PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False),
+    ),
+    basic_speed_min=0,
+)
 
 EXTENDED_PALETTE = replace(
     PALETTE,
     own_subtype=Subtype.palette_diy,
     families=(
-        *STANDARD_PALETTE.families,
+        *PALETTE.families,
         PaletteFamily(
             138,
             "stacking",
