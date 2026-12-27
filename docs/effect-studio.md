@@ -129,6 +129,7 @@ On H60B2, turn on the bottom, middle or top light to wake just that head.
 Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
+Each Spatial motion also has a background colour, blue by default.
 Choose **Paint** instead to colour individual positions.
 On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.

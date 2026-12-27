@@ -80,3 +80,12 @@ def test_line_replay() -> None:
 def test_invalid_controls(changes: dict[str, Any]) -> None:
     with pytest.raises(EffectError):
         body(dict(_BASE, variant=4, count=2, colourful=True, rebound=False) | changes)
+
+
+def test_background_colour() -> None:
+    fade = dict(_BASE, motion="fade", background=[9, 8, 7])
+    sent = compile_content(MODEL, fade, diy_code=37)
+    assert sent.signature == "diy:37"
+    assert body(fade | {"variant": 14}).upload()[2:8] == bytes.fromhex("0101 090807 0f")
+    with pytest.raises(EffectError):
+        compile_content(MODEL, fade | {"background": [1, 2]}, diy_code=37)

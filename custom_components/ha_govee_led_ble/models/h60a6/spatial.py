@@ -14,6 +14,7 @@ _MAX_COLOURS = 8
 _POINT_LIMIT = 120
 _GAP = 5
 _SYNC_BREATHING = 9
+_BACKGROUND = (0, 0, 255)
 _FLOW = ("up", "down", "left", "right")
 _SCAN = ("clockwise", "anticlockwise")
 _CONTROLS: dict[int, dict[str, Any]] = {
@@ -48,6 +49,7 @@ def defaults() -> list[dict[str, Any]]:
         {
             "kind": "spatial",
             "palette": [list(colour) for colour in MUSIC_PALETTE],
+            "background": list(_BACKGROUND),
             "speed": 100 if choice.get("synchronised") else 50,
             **choice,
         }
@@ -85,7 +87,8 @@ def controls() -> dict[str, dict[str, Any]]:
 def encode(content: Mapping[str, Any]) -> NativeDesign:
     direction = content.get("direction")
     for variant, controls in _CONTROLS.items():
-        if content.keys() != controls.keys() | {"kind", "palette", "speed"} or content["motion"] != controls["motion"]:
+        fields = controls.keys() | {"kind", "palette", "speed"}
+        if content.keys() - {"background"} != fields or content["motion"] != controls["motion"]:
             continue
         values = dict(content, variant=variant)
         if variant == 1:
@@ -143,7 +146,7 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
     if not isinstance(colours, list) or not 1 <= len(colours) <= _MAX_COLOURS:
         raise EffectError("palette must contain one to eight colours")
     palette = tuple(rgb(colour, "palette") for colour in colours)
-    background = rgb(content.get("background", (0, 0, 255)), "background")
+    background = rgb(content.get("background", _BACKGROUND), "background")
     layers: tuple[native.DiyLayer, ...]
     match variant:
         case 1:
