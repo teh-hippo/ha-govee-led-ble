@@ -141,6 +141,30 @@ def test_speed_pages_beyond_the_layers_are_skipped(inherited: bool) -> None:
     assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"] == [{"page": 0, "move_in": [1, 2]}]
 
 
+def test_the_last_override_naming_the_model_sets_its_speed() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+
+    def special(skus: list[str], move_in: list[int] | None) -> dict[str, Any]:
+        config = json.dumps([{"page": 0, "defaultIndex": 0, "moveIn": move_in}]) if move_in else ""
+        return {"supportSku": skus, "scenceParam": _layered_param(), "speedInfo": {"supSpeed": True, "config": config}}
+
+    entry["specialEffect"] = [special([SKU], [1, 2]), special(["H0002"], [3, 4]), special([SKU], [5, 6])]
+    assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"] == [{"page": 0, "move_in": [5, 6]}]
+    entry["specialEffect"].append(special([SKU], None))
+    assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"][0]["move_in"] == [2, 4, 6]
+    entry["specialEffect"][-1]["speedInfo"] = {"supSpeed": False, "config": entry["speedInfo"]["config"]}
+    assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
+
+
+def test_speed_adjusts_only_the_first_variant() -> None:
+    raw = _raw()
+    scene = raw["data"]["categories"][0]["scenes"][0]
+    scene["lightEffects"].append(_effect(12, speedInfo=scene["lightEffects"][0]["speedInfo"]))
+    first, second = build_catalogue(raw, SKU)["effects"][:2]
+    assert "speed" in first and "speed" not in second
+
+
 def test_exact_sku_empty_body_override_is_a_direct_scene() -> None:
     raw = _raw()
     entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]

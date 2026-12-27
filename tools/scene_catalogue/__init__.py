@@ -136,10 +136,16 @@ def _layered_speed(config: list[dict[str, Any]], param: str, label: str, *, comp
     return {"default_index": default, "pages": pages}
 
 
-def _speed(effect: dict[str, Any], scene_type: int, label: str) -> dict[str, Any] | None:
-    if not effect.get("speedInfo", {}).get("supSpeed"):
+def _speed_info(effect: dict[str, Any], sku: str) -> dict[str, Any]:
+    specials = [s for s in effect.get("specialEffect") or [] if sku in (s.get("supportSku") or [])]
+    override = (specials[-1].get("speedInfo") or {}) if specials else {}
+    return override if override.get("config") else effect.get("speedInfo") or {}
+
+
+def _speed(effect: dict[str, Any], speed_info: dict[str, Any], scene_type: int, label: str) -> dict[str, Any] | None:
+    if not speed_info.get("supSpeed"):
         return None
-    config = json.loads(effect["speedInfo"].get("config") or "[]")
+    config = json.loads(speed_info.get("config") or "[]")
     if scene_type == SceneType.NATIVE and isinstance(config, dict):
         if effect.get("diyEffectCode") in RASTER_FAMILIES:
             return None
@@ -200,7 +206,12 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                         entry["param"] = param
                     if codes := effect.get("diyEffectCode"):
                         entry["diy_effect_codes"] = [int(code) for code in codes]
-                    if speed := _speed(effect, scene_type, f"{name}-{variant}" if variant else name):
+                    # Speed belongs to the scene and adjusts only its first variant.
+                    if index == 0 and (
+                        speed := _speed(
+                            effect, _speed_info(source, sku), scene_type, f"{name}-{variant}" if variant else name
+                        )
+                    ):
                         entry["speed"] = speed
                 effects.append(entry)
     normalise(sku, categories, effects)
