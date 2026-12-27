@@ -119,7 +119,9 @@ def test_one_layer_matches_paint() -> None:
 
 def test_carousel_orders_layers_with_their_own_brightness() -> None:
     content = _content("animation", {"role": "frame"}, {"role": "frame", "action": 3, "duration": 900, "brightness": 0})
-    assert DRAWING.encode(content).hex() == (
+    body = DRAWING.encode(content)
+    assert isinstance(body, bytes)
+    assert body.hex() == (
         "20ffffff640102"
         "1c00030f0002000200ff0000847c010000ff007d01326401102700000000"
         "1c00030f0002000200ff0000847c010000ff007d03320002840300000000"
