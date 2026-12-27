@@ -231,6 +231,41 @@ def test_early_palette_uploads_wait_as_the_device_page_does(sku: str, hardware: 
     assert early in ({wait}, set())
 
 
+@pytest.mark.parametrize(("sku", "protocol"), [("H6127", "1/1"), ("H6127", "1/2"), ("H6144", "1/1"), ("H6144", "2/1")])
+@pytest.mark.parametrize(("firmware", "paints"), [("1.03.05", False), ("1.04.00", True), ("1.08.00", True)])
+def test_strips_paint_from_the_firmware_their_sketch_tab_needs(
+    sku: str, protocol: str, firmware: str, paints: bool
+) -> None:
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.01")
+    assert (model.paint is not None) is paints
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "hardware", "wait"),
+    [
+        *(
+            case
+            for sku in ("H6102", "H6125", "H6127", "H6144")
+            for case in (
+                (sku, "1/1", "1.07.00", "1.00.01", 0.3),
+                (sku, "1/2", "1.06.99", "1.00.01", 0.0),
+                (sku, "1/1", "1.07.00", "2.01.00", 0.0),
+            )
+        ),
+        *((sku, "10/1", "1.07.00", "1.00.01", 0.0) for sku in ("H6102", "H6125", "H6127")),
+        ("H6144", "2/1", "1.07.00", "1.00.01", 0.0),
+        ("H6117", "1/1", "1.06.00", "1.00.02", 0.3),
+        ("H6117", "2/1", "1.07.00", "1.00.02", 0.0),
+        ("H6117", "1/1", "1.07.00", "2.01.00", 0.0),
+    ],
+)
+def test_music_waits_only_where_its_first_board_page_does(
+    sku: str, protocol: str, firmware: str, hardware: str, wait: float
+) -> None:
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
+    assert model.music_spec is not None and model.music_spec.before_write_interval == wait
+
+
 @pytest.mark.parametrize("sku", ["H6138", "H6159", "H6182"])
 def test_a_name_chosen_strip_before_1_03_offers_only_dynamic_music(sku: str) -> None:
     model = resolve_for(MODELS[sku], firmware="1.02.99", hardware="2.00.01")

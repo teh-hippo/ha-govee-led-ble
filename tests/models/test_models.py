@@ -1393,10 +1393,11 @@ def test_strip_catalogue_on_board_two(sku: str) -> None:
         ("1/1", "1.06.00", "1.00.03", 0x14, 0xA5),
     ],
 )
-def test_h6125_missing_protocol_is_not_early(
-    protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int
+@pytest.mark.parametrize("sku", ["H6125", "H6127"])
+def test_missing_protocol_on_goods_type_17_is_not_early(
+    sku: str, protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int
 ) -> None:
-    model = resolve_for(registry.MODELS["H6125"], protocol=protocol, firmware=firmware, hardware=hardware)
+    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     assert frames(model, SetRegister(Register.GRADUAL, 1))[0][:3] == bytes([0x33, gradual, 1])
     assert any(step.read == Read.GRADUAL for step in model.recovery_settings) is (protocol is not None)
     assert frames(model, Query(Read.SEGMENTS, 1))[0][1] == sections
