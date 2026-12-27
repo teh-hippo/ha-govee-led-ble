@@ -2,12 +2,10 @@
 
 from collections.abc import Iterator
 
-from ...protocol.converters import Rgb
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read, ReadName
 from ..vocab import (
-    NO_COLOUR,
     StaticColour,
     colour_from_mode_reply,
     colour_from_section_pages,
@@ -32,13 +30,6 @@ connection = Connection(
 )
 
 
-def _whole_lamp(direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
-    """The app offers no colour only for chosen sections, never for the whole lamp."""
-    if direct == NO_COLOUR:
-        raise ValueError("H60A6 takes no colour only on chosen sections, not the whole lamp")
-    return send_section_rgb_and_kelvin(direct, kelvin, preview, mask)
-
-
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     pair = unit.protocol
     levels = pair in ("1/2", "1/3", "1/4")
@@ -48,9 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     one_colour = StaticColour(
         send_whole, colour_from_section_pages if levels else colour_from_mode_reply, white_or_its_reported_rgb
     )
-    sections = StaticColour(
-        send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb, write_whole=_whole_lamp
-    )
+    sections = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     lights = 133
 
     yield spec.layout(lights=lights)
