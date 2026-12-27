@@ -270,13 +270,14 @@ on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
 Below firmware 1.03.01, every H6102 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 Its palette uploads then wait 300 ms before each packet on any hardware.
 From firmware 1.03.01, a name-chosen H6102 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+A name-chosen H6102 no longer queries Gradual on connect.
 H6102 then waits 120 ms before each A1 palette upload packet and each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x from firmware 1.07.00.
 It sends authored layered effects with brightness algorithm 1 where it offers section brightness.
 From firmware 1.03.01, an unsolicited H6102 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
-H6144 offers Paint from firmware 1.04.00.
+H6144 offers Paint on every firmware.  Without section brightness it always starts as number 800.
 On protocol 1/x, H6144 waits 120 ms before each A1 palette upload packet and each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 H6144 offers uploaded music on protocol 1/x with hardware 1.x from firmware 1.07.00, and on 2/1 with hardware 2.01 from firmware 2.04.00.
@@ -312,7 +313,7 @@ Before that switch, protocol 10/3 supports blending, and every H6127 controller 
 without Paint or layer templates.
 From firmware 1.03.01, a name-chosen H6127 offers no music or custom effects, and a listed ID offers the editors that ID selects.
 A name-chosen H6127 from firmware 1.03.01 offers Gradual with the standard command and no recovery query.
-With a listed ID, H6127 offers Paint from firmware 1.04.00 even without section brightness.
+With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800.
 Except on protocol 10/x, H6127 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01, before and after firmware 1.03.01.
 From firmware 1.03.01 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
