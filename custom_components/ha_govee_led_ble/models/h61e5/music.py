@@ -2,6 +2,7 @@
 
 from ..vocab import (
     MUSIC_PALETTE,
+    RED,
     MusicCode,
     MusicMode,
     MusicPreset,
@@ -9,11 +10,20 @@ from ..vocab import (
     hopping,
     scaled_day_and_night,
     scaled_piano_keys,
+    sensitivity_alone,
     separation,
 )
 
 _LIVE = (
-    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
+    *sensitivity_alone(
+        MusicMode(
+            "energetic",
+            MusicCode.energetic,
+            MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
+            colour_modes=(),
+            default_colour_mode=None,
+        )
+    ),
     MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
     MusicMode("spectrum", MusicCode.spectrum),
     MusicMode("rolling", MusicCode.rolling),
@@ -41,11 +51,13 @@ _SHINY = MusicMode(
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_LIVE,
-        separation(lights),
-        hopping(lights),
-        scaled_piano_keys(lights),
-        fountain(lights, fewest_pieces=1),
-        scaled_day_and_night(lights),
-        _BLOOM,
-        _SHINY,
+        *sensitivity_alone(
+            separation(lights),
+            hopping(lights),
+            scaled_piano_keys(lights),
+            fountain(lights, fewest_pieces=1),
+            scaled_day_and_night(lights),
+            _BLOOM,
+            _SHINY,
+        ),
     )

@@ -1392,6 +1392,7 @@ def test_music_colour_minimums_belong_to_each_lamp(
         ("H6099", "energetic", "a300 01 02 41 05 07"),
         ("H70C2", "energetic", "a300 01 02 41 05 07"),
         ("H61E5", "day_and_night", "a300 01 02 41 37 07"),
+        ("H61E5", "energetic", "a300 01 02 41 05 07"),
     ],
 )
 def test_corrected_music_commands(sku: str, mode: str, sent: str) -> None:
