@@ -59,7 +59,7 @@ async def test_only_a_held_link_asks_again_for_a_silent_setting(
     assert lamp.written.count(query) == times
 
 
-@pytest.mark.parametrize("lamp", ["H605C", "H6097", "H6099", "H66A0"], indirect=True)
+@pytest.mark.parametrize("lamp", ["H605C", "H6097", "H6099", "H66A0", "H8604"], indirect=True)
 async def test_backlights_set_and_confirm_every_installation_diagram(lamp, setup_entry) -> None:
     device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
     spec = lamp.speaks.model.control_spec(Control.STRIP_DIRECTION)

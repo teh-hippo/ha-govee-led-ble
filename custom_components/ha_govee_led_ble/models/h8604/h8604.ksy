@@ -23,6 +23,7 @@ enums:
     1: power
     4: brightness
     5: multi
+    48: strip_direction
     96: dreamview_module
     65: power_on_behaviour
     174: relative_brightness
@@ -120,6 +121,7 @@ types:
           command_op::relative_brightness: relative_brightness
           command_op::display_setting: display_setting
           command_op::gradual: flag_cmd
+          command_op::strip_direction: control_value
           command_op::hdmi_box_light: hdmi_box_light
   multi:
     seq:
@@ -162,6 +164,7 @@ types:
         - standard_queries::domain::relative_brightness
         - standard_queries::domain::display_setting
         - standard_queries::domain::gradual
+        - standard_queries::domain::strip_direction
         - standard_queries::domain::segments
         - standard_queries::domain::wifi_hardware
     - id: body
@@ -230,6 +233,7 @@ types:
         - standard_status::domain::relative_brightness
         - standard_status::domain::display_setting
         - standard_status::domain::gradual
+        - standard_status::domain::strip_direction
         - standard_status::domain::segments
         - standard_status::domain::wifi_hardware
     - id: body
@@ -249,6 +253,7 @@ types:
           standard_status::domain::physical_ic_count: physical_ic_count_reply
           standard_status::domain::power_on_behaviour: power_on_reply
           standard_status::domain::gradual: standard_status_flag_reply
+          standard_status::domain::strip_direction: control_value
           standard_status::domain::segments: segment_page_reply(segment_count, segment_group_size)
           standard_status::domain::wifi_hardware: version_reply
   colour_mode:
@@ -581,6 +586,13 @@ types:
           max: 1
       - id: seconds
         type: u2
+  control_value:
+    doc: Installation diagram 2 through 5, as the lamp's direction diagrams number them.
+    seq:
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
