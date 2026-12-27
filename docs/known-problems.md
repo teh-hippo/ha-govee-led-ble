@@ -9,9 +9,9 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H1A42:** Illumination and White Light are offered as in the reference, but an owner's lamp on
   firmware 1.01.07 refused both ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
-- **H6093:** Initialisation replaces the current appearance.  Protocols 1/2 and 2/1 do not report their appearance,
+- **H6093:** Protocols 1/2 and 2/1 do not report their appearance,
   so **Stars** and **Aurora** edits change the last look edited in Home Assistant.  Before any, that is green and blue
-  aurora with flickering, moving stars.  Initialisation does not change it.
+  aurora with flickering, moving stars.
   Changes made elsewhere are not seen.
 - **White balance:** Home Assistant cannot reset the gains to the lamp's defaults.
 
