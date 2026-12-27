@@ -18,6 +18,9 @@ H6046_NO_PROTOCOL = (
 LIVE_SCREEN_COLOUR_MODE_SELECTOR = (
     "master queried colour mode with selector 0 from an unrouted screen; the live reference screen sends selector 1"
 )
+BLANK_SCREEN_UNREAD_SAME_TONE = (
+    "Master sent a two-minute same-tone delay without a read; the reference replaces an unread delay with five minutes."
+)
 RETAINED_EDGE_PAIR = "The recorded input lacks the current pair the reference retains after the four edge levels."
 DIY_DESTINATION_FROM_ONE = (
     "master accepted destination 0, while the reference allocates saved DIY effects at destinations 1 through 240"

@@ -48,7 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         edges=via.edge_levels if edges else None,
         brightness=whole,
         white_balance=WHITE_BALANCE,
-        blank_screen=via.blank_screen(10, 120) if wifi.at_least("1.00.08") else None,
+        blank_screen=via.blank_screen(10, 300) if wifi.at_least("1.00.08") else None,
     )
     yield spec.sync(via.separate_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)

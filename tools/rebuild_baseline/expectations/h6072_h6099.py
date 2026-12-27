@@ -1,6 +1,6 @@
 """Known failures for H6072 to H6099."""
 
-from .reasons import DIY_DESTINATION_FROM_ONE, LIVE_SCREEN_COLOUR_MODE_SELECTOR, Failure
+from .reasons import BLANK_SCREEN_UNREAD_SAME_TONE, DIY_DESTINATION_FROM_ONE, LIVE_SCREEN_COLOUR_MODE_SELECTOR, Failure
 
 H6097_NO_PROTOCOL = (
     "Master withheld this operation without an advertised protocol ID; the reference selects the type 273 "
@@ -236,4 +236,6 @@ FAILURES: tuple[Failure, ...] = (
         )
     ),
     ("H6076", "fw1.02.00", "color_temp.below_min", "differs", H6076_KELVIN_WITHOUT_PROTOCOL_ID),
+    ("H6097", "pact", "=video.blank_screen.on", "differs", BLANK_SCREEN_UNREAD_SAME_TONE),
+    ("H6099", "pact", "=video.blank_screen.on", "differs", BLANK_SCREEN_UNREAD_SAME_TONE),
 )

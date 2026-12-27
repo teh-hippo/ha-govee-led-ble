@@ -48,7 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sound=True,
         edges=via.edge_levels(preserve_pair=True),
         white_balance=WHITE_BALANCE,
-        blank_screen=via.blank_screen(10, 120),
+        blank_screen=via.blank_screen(10, 300),
         border=True,
     )
     yield spec.sync(via.movie_first_group, max_members=7, same_brightness=True)

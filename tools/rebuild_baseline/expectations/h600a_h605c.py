@@ -1,6 +1,13 @@
 """Known failures for H600A to H605C."""
 
-from .reasons import DIY_DESTINATION_FROM_ONE, H6046_NO_PROTOCOL, RETAINED_EDGE_PAIR, UNLISTED_PROTOCOL, Failure
+from .reasons import (
+    BLANK_SCREEN_UNREAD_SAME_TONE,
+    DIY_DESTINATION_FROM_ONE,
+    H6046_NO_PROTOCOL,
+    RETAINED_EDGE_PAIR,
+    UNLISTED_PROTOCOL,
+    Failure,
+)
 
 H6046_MODE_QUERY = "The H6046 connection status read requests colour mode with selector 1, not the historical 0."
 H6046_BAR_KELVIN = (
@@ -212,4 +219,15 @@ FAILURES: tuple[Failure, ...] = (
     ("H601C", "unidentified", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6020", "unidentified", "color_temp.below_min", "differs", H6020_LIVE_KELVIN_RANGE),
     ("H6020", "unidentified", "color_temp.min", "differs", H6020_LIVE_KELVIN_RANGE),
+    *(
+        (
+            "H605C",
+            f"pact{pact}-fw{fw}-wifi-fw1.00.08-",
+            "=video.blank_screen.on",
+            "differs",
+            BLANK_SCREEN_UNREAD_SAME_TONE,
+        )
+        for pact in ("1.1", "1.2")
+        for fw in ("1.00.08", "1.00.09", "1.00.11", "1.00.12")
+    ),
 )
