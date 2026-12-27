@@ -65,7 +65,7 @@ PALETTE = PaletteSpec(
     basic_speed_min=0,
 )
 
-EXTENDED_PALETTE = replace(
+PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE = replace(
     PALETTE,
     own_subtype=Subtype.palette_diy,
     families=(

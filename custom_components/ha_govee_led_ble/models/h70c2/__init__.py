@@ -11,7 +11,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .effects import EXTENDED_PALETTE, PALETTE
+from .effects import PALETTE, PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE
 from .game import OWN as GAMES
 from .music import music, music_with_sprawl_and_graffiti
 from .templates import TEMPLATES, templates
@@ -40,7 +40,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(
-        unit.menu.palettes(EXTENDED_PALETTE if unit.firmware.at_least("1.00.14") else PALETTE, combined=True),
+        unit.menu.palettes(
+            PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE if unit.firmware.at_least("1.00.14") else PALETTE, combined=True
+        ),
         via.upload_then_start,
     )
     yield spec.design(unit.menu.paint(lights), via.upload_then_start(fixed=800))
