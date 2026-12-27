@@ -20,6 +20,8 @@ An unlisted ID is refused.  A registration alone does not prove a light-control 
 
 Use the newest version you can trace for each behaviour.  A catalogue entry does not establish which protocol versions are registered.
 The reference shows what it implements, a capture shows what travelled over the wire, and a lamp can show the physical result.
+Behaviour is proven against the reference alone.  A capture or lamp result can lead you to a fault, but never proves a
+model done and never outranks the reference.
 Our implementation and tests show what we do, not what the lamp requires.
 
 ### Identity fundamentals
@@ -87,7 +89,7 @@ predicate returns first.  A firmware threshold in a fallback does not govern a r
 Vary protocol ID, firmware and hardware independently.  A writer and reader that share a mistake still agree
 with each other, so compare each with the reference.  A different name is not a missing operation: follow the value.
 Lamps can share a command but name its values differently: check each lamp's names, not only the packet layout.
-A capture from one lamp proves only that lamp.
+A capture from one lamp is a lead about that lamp, not proof of what the model should do.
 For editors, check each authoring mode separately, including the first value beyond its limits.
 
 ### Prove the outcome

@@ -41,11 +41,27 @@ An existing test shows what we do, not that it is right.
 
 Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse.
 What we offer and the reference lacks is a defect: remove it.
+What the reference offers and we lack is a defect: implement it, unless it is a
+[repository non-goal](../../../CONTRIBUTING.md#repository-non-goals).
 An untraced route is unfinished: report the missing link; never mark it matching.
 For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
-Name anything you did not reach.
+Anything you did not reach leaves the model unfinished; name it.
 Read-only work returns proposed corrections, not edits.
+
+## When a model is done
+
+A model is done only when all of these hold for every listed protocol ID, firmware range and hardware range:
+
+1. Every reachable route is traced on both sides and matches.
+2. We offer nothing the reference lacks.
+3. Every feature the reference offers is implemented, except [repository non-goals](../../../CONTRIBUTING.md#repository-non-goals).
+4. Its folder explains the lamp, follows the [naming rules](../../../docs/models.md#names) and owns its choices.
+
+Never report a model done while any item is untraced, not compared or not implemented.
+When a link is hard to find, keep tracing or prove the route unreachable in the reference.
+Prove each item against the reference alone.  Hardware tests and captures are not part of done and never outrank the reference.
+Passing tests show what we do, not that it matches.  A recorded gap is still a gap.
 
 ## Compare and act
 

@@ -18,6 +18,10 @@ After confirming a fault, check every identity and model that makes the same cho
 - Every reachable route matches the reference and is traced on both sides.
   An untraced route is unfinished: report the missing link; never mark it matching.
 - Anything offered that the reference lacks is a defect.
+- Any feature the reference offers and we lack is a defect: implement it, unless it is a
+  [repository non-goal](CONTRIBUTING.md#repository-non-goals).
+- A model is done only when [every check in govee-model](.github/skills/govee-model/SKILL.md#when-a-model-is-done) holds.
+  Passing tests, hardware tests, "matches except untraced" and "missing but recorded" are not done.
 - A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
 - Shared code holds no lamp choice.  If a lamp differs, change its folder and follow the
   [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
