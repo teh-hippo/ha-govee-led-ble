@@ -128,12 +128,6 @@ def before_write_interval(m: Resolved, intent: Intent) -> float | None:
     return route.before_write_interval if route else None
 
 
-def packet_gap(m: Resolved, intent: Intent) -> float | None:
-    """Seconds the lamp needs after each upload packet of this request; None: its pacing decides."""
-    route = _route(m, intent)
-    return route.packet_gap if route else None
-
-
 def leaves(m: Resolved, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:

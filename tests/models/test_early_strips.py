@@ -25,7 +25,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetRegister,
     before_write_interval,
     frames,
-    packet_gap,
 )
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, heard, lamp_for
@@ -207,7 +206,5 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
     assert model.scenes is not None
     assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == scene_wait
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
-    interval, gap = before_write_interval(model, palette), packet_gap(model, palette)
-    assert (
-        interval if interval is not None else gap if gap is not None else model.pacing.byte_index_upload_interval
-    ) == 0
+    interval = before_write_interval(model, palette)
+    assert (interval if interval is not None else model.pacing.byte_index_upload_interval) == 0

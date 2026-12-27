@@ -1179,7 +1179,6 @@ class Commands:
                 ack_each=ack_each,
                 upload_reply=op.upload_reply,
                 before_write_interval=interval,
-                packet_gap=intents.packet_gap(m, intent),
             )
 
             def before_activation() -> None:
@@ -1213,7 +1212,6 @@ class Commands:
             before_write=before_write,
             upload_reply=op.upload_reply,
             before_write_interval=intents.before_write_interval(m, intent),
-            packet_gap=intents.packet_gap(m, intent),
             geometry=m.geometry if guard_layout else None,
         )
         if guard_layout and self.identity.current.geometry != m.geometry:

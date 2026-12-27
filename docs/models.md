@@ -132,7 +132,7 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
 | Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
 | Wait before each write of a music request | `spec.music(..., before_write_interval=seconds)` |
-| Wait after each upload packet of one editor | `via.<upload>.with_packet_gap(seconds)` |
+| Wait after each byte-index upload packet | `Connection(pacing=Pacing(byte_index_upload_interval=seconds))` |
 | Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>.with_before_write_interval(seconds)`; an `early_upload` transfer keeps its fixed 120 ms wait |
 | Brightness algorithm in every layer of an authored layered effect | `via.<upload>.with_authored_brightness_algorithm(n)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
