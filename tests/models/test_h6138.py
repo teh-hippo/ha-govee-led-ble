@@ -59,7 +59,7 @@ def test_scene_start_and_mode_readback(fw, pair, key, selector, upload) -> None:
     assert isinstance(observed, Reply) and observed.fields["mode"] == ("scene", selector)
 
 
-@pytest.mark.parametrize("sku", ["H6138", "H6139", "H613B", "H613C", "H613D", "H613E"])
+@pytest.mark.parametrize("sku", ["H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159"])
 @pytest.mark.parametrize(
     ("fw", "hw", "listed", "gap"),
     [

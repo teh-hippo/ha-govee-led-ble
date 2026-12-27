@@ -47,36 +47,41 @@ connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
-    type_two = pair == "2/1"
-    hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
-    upload = via.early_upload_then_start if hardware_1x and not type_two else via.strip_palette_upload
+    fw, listed = unit.firmware, not unit.name_chosen
+    upload = via.early_upload_then_start if unit.hardware_1x and not listed else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
         power=via.power,
-        brightness=via.percent if type_two else via.scaled(6, 254),
+        brightness=via.percent if listed else via.scaled(6, 254),
         rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
-        if type_two
+        if listed
         else white_swatch_sent_as_kelvin(send_whole_early, white.kelvin, read=signed, agrees=white_or_its_reported_rgb),
         white=white,
     )
-    if type_two or fw.at_least("1.03.00"):
+    if listed or fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload, local=(0, 1, 4, 5, 7, 8, 9))
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
-    if type_two and unit.picker_palettes:
+    uploaded_music = unit.picker_palettes if listed else fw.at_least("1.07.00")
+    if listed and uploaded_music:
         music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
-    elif type_two:
+    elif listed:
         music, start, reply = DYNAMIC_AND_SOFT, via.music, style_by_flag
-    elif fw.at_least("1.07.00"):
+    elif uploaded_music:
         music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.styled_music, style_and_sensitivity
     elif fw.at_least("1.03.00"):
         music, start, reply = DYNAMIC_AND_SOFT, via.styled_music, styled_music
     else:
         music, start, reply = (MusicMode("music", MusicCode.dynamic),), via.single_music, single_music
-    yield spec.music(music, start, sensitivity=(0, 99), confirm=read.ack if reply is style_by_flag else None)
-    yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=type_two or fw.at_least("1.02.03")), upload)
+    yield spec.music(
+        music,
+        start,
+        sensitivity=(0, 99),
+        confirm=read.ack if reply is style_by_flag else None,
+        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
+    )
+    yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=listed or fw.at_least("1.02.03")), upload)
 
     yield spec.reports(
         read.mode,

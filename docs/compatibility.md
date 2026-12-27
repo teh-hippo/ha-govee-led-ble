@@ -243,7 +243,7 @@ It waits 300 ms before each uploaded music write on hardware 1.x, and sends auth
 where it offers section brightness.
 H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
 They use percentages on other or unknown hardware, regardless of protocol or firmware.
-H6138, H6139, H613B, H613C, H613D and H613E wait 300 ms before each music write on hardware 1.x where they offer Bloom and Shiny.
+H6138, H6139, H613B, H613C, H613D, H613E and H6159 wait 300 ms before each music write on hardware 1.x where they offer Bloom and Shiny.
 
 On H6102, H6117, H6125 and H6127 controllers using the shared section reader, refreshing sections
 keeps the active white temperature.  When the lamp reports zero Kelvin, fresh section colours take over.
