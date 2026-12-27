@@ -63,8 +63,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Brightness(percent):
             return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
-            if rgb == NO_COLOUR and m.segments > 1:
-                raise ValueError("no colour is taken only by chosen sections on a lamp with more than one")
+            if rgb == NO_COLOUR and m.colour_pieces > 1:
+                raise ValueError("no colour is taken only by chosen sections on a lamp with more than one colour piece")
             return [m.settable_colour.write(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]

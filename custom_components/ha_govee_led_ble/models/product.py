@@ -597,6 +597,13 @@ class Observations:
     sources: tuple[Observation, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class ColourPieces:
+    """How many pieces the app's whole-lamp colour fills."""
+
+    count: int
+
+
 type Declaration = (
     Lights
     | StaticColour
@@ -618,6 +625,7 @@ type Declaration = (
     | Appearance
     | OwnProtocol
     | PartStatus
+    | ColourPieces
 )
 
 
@@ -637,6 +645,10 @@ class Specification:
     @staticmethod
     def layout(*, lights: Lights | int) -> Lights:
         return lights if isinstance(lights, Lights) else Lights(lights)
+
+    @staticmethod
+    def colour_pieces(count: int) -> ColourPieces:
+        return ColourPieces(count)
 
     @staticmethod
     def actions[T: (Operation, Action)](offered: T) -> T:
@@ -1017,6 +1029,11 @@ class Resolved:
         if self.static_colour is None:
             raise ValueError(f"{self.sku} with this identity has no steady colour")
         return self.static_colour
+
+    @property
+    def colour_pieces(self) -> int:
+        declared = self._one(ColourPieces)
+        return self.segments if declared is None else declared.count
 
     @property
     def white_bars(self) -> tuple[tuple[int, ...], ...]:
