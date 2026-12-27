@@ -18,7 +18,7 @@ H6139 = MODELS["H6139"]
 
 
 @pytest.mark.parametrize("sku", ["H613B", "H613C", "H613D", "H613E"])
-def test_first_protocol_limits_scenes_before_firmware_upgrade(sku: str) -> None:
+def test_first_protocol_selects_scenes_by_code_before_firmware_upgrade(sku: str) -> None:
     declared = MODELS[sku]
     early = resolve_for(declared, firmware="1.02.99", hardware="1.00.01", protocol="10/1")
     reserved = resolve_for(declared, firmware="1.02.99", hardware="1.00.01", protocol="65535/255")
@@ -27,8 +27,7 @@ def test_first_protocol_limits_scenes_before_firmware_upgrade(sku: str) -> None:
         with pytest.raises(ValueError, match=r"(?i)scene"):
             frames(reserved, Scene(name))
     assert frames(early, Scene("candlelight")) == [frame(0x33, 5, 4, b"\x09\x00")]
-    with pytest.raises(ValueError, match=r"(?i)scene"):
-        frames(early, Scene("karst cave"))
+    assert frames(early, Scene("karst cave")) == [frame(0x33, 5, 4, b"\xfb\x03")]
     for firmware, pair in (("1.03.00", "10/1"), ("1.02.99", "10/2")):
         model = resolve_for(declared, firmware=firmware, hardware="1.00.01", protocol=pair)
         packets = frames(model, Scene("karst cave"))

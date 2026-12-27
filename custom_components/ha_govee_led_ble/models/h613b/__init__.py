@@ -46,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if pair == "10/2" or fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
     elif ten:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 16), via.select_scene)
+        yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
     uploaded_music = unit.picker_palettes if ten else fw.at_least("1.07.00")
