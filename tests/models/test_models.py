@@ -1885,7 +1885,7 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
     for m in resolved_all:
         if m.device_presets is not None:
             subtypes.add(0x0B)
-        if m.action("initialise_projector"):
+        if m.appearance is not None:
             subtypes.update({0x0C, 0x58})
         if m.scenes is not None and Capability.SCENE in m.capabilities and m.scenes.uploads:
             # A catalogue need not contain every scene type the model can upload.

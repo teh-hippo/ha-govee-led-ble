@@ -91,9 +91,6 @@
       }
     },
     "button": {
-      "initialise_projector": {
-        "default": "mdi:projector"
-      },
       "disconnect_speaker": {
         "default": "mdi:bluetooth-off"
       },

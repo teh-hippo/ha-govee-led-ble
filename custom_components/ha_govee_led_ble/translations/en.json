@@ -558,9 +558,6 @@
       }
     },
     "button": {
-      "initialise_projector": {
-        "name": "Initialise projector (replace appearance)"
-      },
       "disconnect_speaker": {
         "name": "Disconnect speaker"
       },
