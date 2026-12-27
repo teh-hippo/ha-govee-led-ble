@@ -24,7 +24,9 @@ def _mode_when_on(on: bool) -> tuple[ReadName, ...]:
     return (Read.COLOUR_MODE,) if on else ()
 
 
-connection = Connection(bulk_partial=True, power_refresh=_mode_when_on)
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True, power_refresh=_mode_when_on
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
