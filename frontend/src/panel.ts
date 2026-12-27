@@ -24,6 +24,7 @@ import {
 import type { EditorActionDescriptor } from "./editor-state";
 import { renderDualSections } from "./dual-section-editor";
 import { renderSpatial } from "./spatial-editor";
+import { renderGif } from "./gif-editor";
 import { renderProjection } from "./projection-editor";
 import { renderDrawing, undoIcon } from "./drawing-editor";
 import { fadeCompanion, fadeCompanionOptions, fadeDirectionOptions } from "./fade-editor";
@@ -973,6 +974,13 @@ export class GoveeLedEffectStudio extends LitElement {
       if (!surface) return nothing;
       return html`${this.renderEditorHeading()}<section class="card">
         ${renderDrawing(this.content, surface, this.editorDisabled, content => this.editor.customContentChanged(content))}
+      </section>`;
+    }
+    if (this.content.kind === "gif") {
+      const gif = this.model.modelCatalogue?.gif;
+      if (!gif) return nothing;
+      return html`${this.renderEditorHeading()}<section class="card">
+        ${renderGif(this.content, gif, this.editorDisabled, (content, interaction) => this.editor.customContentChanged(content, interaction))}
       </section>`;
     }
     if (this.content.kind === "projection") {

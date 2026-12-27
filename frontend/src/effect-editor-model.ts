@@ -85,6 +85,10 @@ export function blankCustomEffect(
   if (kind === "accumulation") throw new Error("Choose an accumulation template.");
   if (kind === "source_fade" || kind === "section_fade") throw new Error("Choose a fade template.");
   if (kind === "projection") throw new Error("Choose a projection template.");
+  if (kind === "gif") {
+    if (!catalogue.gif) throw new Error("This light cannot import GIFs.");
+    return { kind, frames: [] };
+  }
   if (kind === "drawing") {
     if (!catalogue.drawing) throw new Error("This light has no drawing surface.");
     return blankDrawing(catalogue.drawing);
@@ -238,7 +242,7 @@ export function cloneCustomEffect(content: CustomEffectContent): CustomEffectCon
     };
   }
   if (content.kind === "scene_groups" || content.kind === "grouped" || content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
-      content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing") return structuredClone(content);
+      content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing" || content.kind === "gif") return structuredClone(content);
   if (content.kind === "accumulation" || content.kind === "source_fade" || content.kind === "section_fade") {
     return { ...content, palette: clonePalette(content.palette) };
   }
@@ -269,7 +273,7 @@ export function updateAdvancedEditorContent(
 }
 
 const singleLayerKinds = ["painted", "palette", "accumulation", "dual_section", "source_fade", "section_fade", "spatial"];
-const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "scene_groups", "layered", "projection", "drawing"];
+const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "scene_groups", "layered", "projection", "drawing", "gif"];
 
 export function isCustomEffectContent(content: unknown): content is CustomEffectContent {
   return typeof content === "object" && content !== null && "kind" in content &&
@@ -308,6 +312,7 @@ export function customKindLabel(kind: unknown): string {
     spatial: "Spatial",
     projection: "Projection",
     drawing: "Canvas",
+    gif: "GIF",
     source_fade: "Source fade",
     section_fade: "Section fade",
     scene_layered: "Scene",
@@ -321,7 +326,7 @@ export function customEffectCategoryForKind(kind: unknown): CustomEffectCategory
   if (singleLayerKinds.includes(String(kind))) return "single-layer";
   if (kind === "palette_combined" || kind === "scene_groups") return "multi-layer";
   if (kind === "music") return "music";
-  if (kind === "layered" || kind === "scene_layered" || kind === "projection") return "advanced";
+  if (kind === "layered" || kind === "scene_layered" || kind === "projection" || kind === "gif") return "advanced";
   return "my-effects";
 }
 

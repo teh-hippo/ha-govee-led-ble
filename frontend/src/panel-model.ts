@@ -420,6 +420,7 @@ export class PanelModel {
         group.child.layers.every(layer => layer.pixels.some(Boolean)));
     if (this.content.kind === "scene_groups") return !this.sceneGroupsDraftError;
     if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.pixels.some(Boolean));
+    if (this.content.kind === "gif") return this.content.frames.length > 0;
     return this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null);
   }
 
@@ -519,7 +520,7 @@ export class PanelModel {
 
   public get previewCapability() {
     if (this.geometryPending || this.draftSizeMismatch) return undefined;
-    if ((this.content.kind === "drawing" || this.content.kind === "scene_groups") && !this.completeDraft) return "unsupported";
+    if ((this.content.kind === "drawing" || this.content.kind === "gif" || this.content.kind === "scene_groups") && !this.completeDraft) return "unsupported";
     if (!isEditableEffectContent(this.content) || !this.selectedDevice) return undefined;
     const result = this.contentCompatibility;
     if (!result || result.deviceId !== this.selectedDeviceId || result.content !== this.content) return undefined;

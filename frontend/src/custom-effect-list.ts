@@ -23,6 +23,7 @@ export interface CustomEffectListContext {
 }
 export type CustomEffectListEntry =
   | { kind: "drawing"; key: string; label: string; category: "static" | "advanced" }
+  | { kind: "gif"; key: string; label: string; category: "advanced" }
   | { kind: "grouped"; key: string; label: string; category: "static" }
   | { kind: "scene_groups"; key: string; label: string; category: "multi-layer" }
   | { kind: "projection"; key: string; label: string; category: "single-layer" | "advanced"; preset: ProjectionContent }
@@ -42,6 +43,7 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
   const entries: CustomEffectListEntry[] = [
     { kind: "drawing", key: "draft:drawing:static", label: "Draw on grid", category: "static" },
     { kind: "drawing", key: "draft:drawing:advanced", label: "Canvas layers and frames", category: "advanced" },
+    { kind: "gif", key: "draft:gif", label: "Import GIF", category: "advanced" },
     { kind: "grouped", key: "draft:grouped", label: "Effect per bulb", category: "static" },
     { kind: "scene_groups", key: SCENE_GROUPS_ENTRY, label: "New scene composition", category: "multi-layer" },
     ...catalogue?.projection?.map(preset => ({
@@ -118,7 +120,7 @@ export function customEffectCategoryAvailable(context: CustomEffectListContext, 
   if (category === "multi-layer") {
     return ["palette_combined", "scene_groups"].some(kind => customEffectKindAvailable(context, kind));
   }
-  if (category === "advanced") return context.catalogue?.custom_kinds.includes("layered") === true;
+  if (category === "advanced") return ["layered", "gif"].some(kind => customEffectKindAvailable(context, kind));
   return false;
 }
 
@@ -127,6 +129,7 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
   if (!catalogue) return false;
   if (kind === "scene_groups") return sceneGroupsCatalogue(catalogue) !== undefined;
   if (kind === "drawing" && !catalogue.drawing) return false;
+  if (kind === "gif" && !catalogue.gif) return false;
   if (kind === "projection" && !catalogue.projection?.length) return false;
   if (kind === "spatial" && !catalogue.spatial?.length) return false;
   if (kind === "music") return Boolean(catalogue.music?.modes.length);
@@ -159,6 +162,7 @@ export function newEffectKindForCategory(
 function customEffectEntryAvailable(context: CustomEffectListContext, entry: CustomEffectListEntry): boolean {
   if (entry.kind === "saved") return !(entry.item.kind === "drawing" && drawsBulbs(context)) && libraryItemAvailable(context, entry.item);
   if (entry.kind === "drawing") return !drawsBulbs(context) && customEffectKindAvailable(context, "drawing");
+  if (entry.kind === "gif") return customEffectKindAvailable(context, "gif");
   if (entry.kind === "grouped") return !drawsBulbs(context) && customEffectKindAvailable(context, "grouped");
   if (entry.kind === "scene_groups") return customEffectKindAvailable(context, "scene_groups");
   if (entry.kind === "projection") return customEffectKindAvailable(context, "projection");

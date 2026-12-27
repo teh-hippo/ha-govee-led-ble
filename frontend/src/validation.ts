@@ -1,6 +1,7 @@
 import integrationManifest from "../../custom_components/ha_govee_led_ble/manifest.json";
 import { decodeProjection, decodeProjectionControls } from "./projection-editor";
 import { decodeDrawing, decodeDrawingCatalogue } from "./drawing-model";
+import { decodeGifCatalogue, decodeGifContent } from "./gif-model";
 import type {
   CatalogueTemplateDefaultDetail,
   DeviceCapabilities,
@@ -69,7 +70,7 @@ function decodeDevice(value: unknown, name = "device"): DeviceCapabilities {
 export function decodeModelEffectCatalogue(value: unknown, name = "model catalogue"): DeviceCatalogue {
   const catalogue = record(value, name);
   const kindChoices = ["static_rgb", "painted", "palette", "palette_combined", "grouped", "layered", "native_diy", "native_paint", "accumulation",
-    "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing", "scene_groups"] as const;
+    "dual_section", "source_fade", "section_fade", "spatial", "projection", "drawing", "gif", "scene_groups"] as const;
   return {
     custom_kinds: array(catalogue.custom_kinds, `${name}.custom_kinds`).map((kind, index) =>
       choice(kind, kindChoices, `${name}.custom_kinds[${index}]`)),
@@ -79,6 +80,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeTemplates(catalogue.accumulations, `${name}.accumulations`) }),
     ...(catalogue.fades === undefined ? {} : { fades: decodeFades(catalogue.fades, `${name}.fades`) }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
+    ...(catalogue.gif === undefined ? {} : { gif: decodeGifCatalogue(catalogue.gif) }),
     ...(catalogue.bulb_colours === true ? { bulb_colours: true } : {}),
     ...(catalogue.grouped_positions === undefined ? {} : {
       grouped_positions: number(catalogue.grouped_positions, `${name}.grouped_positions`),
@@ -772,6 +774,7 @@ export function decodeEffectContent(value: unknown): EffectContent {
   if (kind === "spatial") return decodeSpatial(content);
   if (kind === "projection") return decodeProjection(content);
   if (kind === "drawing") return decodeDrawing(content);
+  if (kind === "gif") return decodeGifContent(content);
   if (kind === "scene_groups") return { kind, assignments: array(content.assignments, "scene group assignments").map(sceneRef) };
   if (kind === "source_fade" || kind === "section_fade") {
     return { kind, ...fadePart(content), ...(content.side === undefined ? {} : { side: fadePart(record(content.side, "fade side")) }) };

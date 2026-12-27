@@ -414,7 +414,7 @@ export class PanelController {
       await this.requestTransition(() => this.editor.newEffect(entry.kind), returnFocus);
       return;
     }
-    if (entry.kind !== "saved" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing") {
+    if (entry.kind !== "saved" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing" && entry.kind !== "gif") {
       await this.requestTransition(
         async () => {
           const owner: EditorOwner = {

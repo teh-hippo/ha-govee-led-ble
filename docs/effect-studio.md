@@ -194,7 +194,8 @@ On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or fra
 Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
 within a frame, not the time before the next frame.  Choose **Still** for no movement.
 **Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
-On curtains that report protocol 2/1, **Import GIF** crops a GIF to the 20 × 26 grid and keeps its frame timing.
+On curtains that report protocol 2/1, **Advanced → Import GIF** crops a GIF of up to 4 MB and 500 frames to the 20 × 26 grid and keeps its frame timing.
+**Zoom**, **Horizontal position** and **Vertical position** choose the part of the picture.  Saved effects keep the cropped frames, so choose the GIF again to change the crop.
 When the frames do not all fit on the curtain, it keeps fewer frames spread evenly through the GIF, each lasting until the next.
 **Smudge** plays up to eight colours as **Graffiti** or **Cover**.  **Cover** also offers **Colorful** and an up or down **Direction**.
 **Undulate** plays as **Rhythm**, **Wave Crest**, **Flame** or **Double Helix**.  Wave Crest sets the **Max Point**, **Frequency** and whether the waves share a colour.

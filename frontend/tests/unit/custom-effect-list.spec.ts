@@ -35,3 +35,13 @@ test("a drawing with numbered cells stays a drawing when the light has no per-bu
   expect(keys("advanced")).toContain("draft:drawing:advanced");
   expect(keys("my-effects")).toEqual(["saved:graffiti"]);
 });
+
+test("GIF import is offered under Advanced only where the light can show one", () => {
+  const offered = (catalogue: object) => {
+    const context = { catalogue: catalogue as ModelEffectCatalogue, libraryItems: [] };
+    return customEffectCategoryAvailable(context, "advanced") && buildCustomEffectEntries(context, "advanced").some(entry => entry.key === "draft:gif");
+  };
+
+  expect(offered({ custom_kinds: ["gif"], gif: { width: 20, height: 26 } })).toBe(true);
+  expect(offered({ custom_kinds: [] })).toBe(false);
+});

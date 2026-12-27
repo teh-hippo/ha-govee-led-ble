@@ -104,6 +104,12 @@ export class PanelEditorController {
       }
       return;
     }
+    if (entry.kind === "gif") {
+      if (this.model.customEffectKindAvailable("gif")) {
+        this.openEditableDraft(entry.label, blankCustomEffect("gif", catalogue), entry.key, { section: "custom", category: entry.category });
+      }
+      return;
+    }
     if (entry.kind === "projection") {
       if (this.model.customEffectKindAvailable("projection")) {
         this.openEditableDraft(entry.label, structuredClone(entry.preset), entry.key, { section: "custom", category: entry.category });

@@ -1,5 +1,6 @@
 import type { ProjectionContent, ProjectionControls } from "./projection-editor";
 import type { DrawingContent, DrawingCatalogue } from "./drawing-model";
+import type { GifCatalogue, GifContent } from "./gif-model";
 
 export type RGB = [number, number, number];
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
@@ -58,6 +59,7 @@ export interface DeviceCatalogue {
   projection?: ProjectionContent[];
   projection_controls?: ProjectionControls;
   drawing?: DrawingCatalogue;
+  gif?: GifCatalogue;
   bulb_colours?: boolean;
   grouped_positions?: number;
   scene_groups?: SceneGroupsCatalogue;
@@ -67,7 +69,7 @@ export interface DeviceCatalogue {
 
 export type ModelEffectCatalogue = DeviceCatalogue;
 export type CustomEffectKind =
-  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "dual_section" | "spatial" | "projection" | "drawing" | "scene_groups" | FadeContent["kind"];
+  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "dual_section" | "spatial" | "projection" | "drawing" | "gif" | "scene_groups" | FadeContent["kind"];
 
 export interface SceneGroup {
   lights: number;
@@ -217,7 +219,7 @@ export interface SceneGroupsContent {
   assignments: (SceneRef | null)[];
 }
 export type CustomEffectContent = PaintedContent | PaletteContent | PaletteCombinedContent | GroupedContent | LayeredContent |
-  AccumulationContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | SceneGroupsContent;
+  AccumulationContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | GifContent | SceneGroupsContent;
 
 export interface Area { start_tenths: number; width_tenths: number }
 export interface Selection { type: number; param_1: number; param_2: number }
