@@ -47,7 +47,7 @@ def test_only_new_music_programmes_accept_sensitivity_selectors(firmware: str) -
     for mode in model.music.modes:
         full = MusicIntent(mode.slug, sensitivity=42)
         edit = replace(full, sensitivity_only=True)
-        if mode.slug in {"energetic", "rhythm", "spectrum", "rolling"}:
+        if mode.slug in {"rhythm", "spectrum", "rolling"}:
             with pytest.raises(ValueError, match="no sensitivity-only selector"):
                 frames(model, edit)
         else:

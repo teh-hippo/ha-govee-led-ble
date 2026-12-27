@@ -24,8 +24,10 @@ _SPRAWL = MusicMode(
 )
 _GRAFFITI = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8))
 _INLINE = (
-    MusicMode(
-        "energetic", MusicCode.energetic, MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
+    *sensitivity_alone(
+        MusicMode(
+            "energetic", MusicCode.energetic, MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
+        )
     ),
     MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
     MusicMode("spectrum", MusicCode.spectrum),
