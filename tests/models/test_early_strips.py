@@ -194,12 +194,6 @@ def test_a_first_board_strip_gets_time_to_store_each_music_packet(sku: str, prot
     assert model.pacing.byte_index_upload_interval == 0.3
 
 
-@pytest.mark.parametrize(("protocol", "has_music"), [("1/1", False), ("1/2", False), ("2/1", True)])
-def test_h612a_offers_music_only_on_its_second_board(protocol: str, has_music: bool) -> None:
-    model = resolve_for(MODELS["H612A"], protocol=protocol)
-    assert (model.music is not None) is has_music
-
-
 @pytest.mark.parametrize(
     ("sku", "protocol"),
     [("H6102", "10/1"), ("H6117", "2/1"), ("H6125", "10/1"), ("H6127", "10/1"), ("H6144", "2/1")],

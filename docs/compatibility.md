@@ -591,7 +591,6 @@ H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03
 Earlier hardware skips the Gradual query during connection and recovery, even when firmware enables the switch.
 On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
 H612A reads every section after calibration without changing the logical segment count.
-H612A offers its own music modes only on protocol 2/1, as the app does.  On 1/1 and 1/2 it offers none.
 When H612A reports lights but no sections on its outputs, it reads one section, as the app does.  With no light count it reads ten.
 On strips cut to one light, Piano Keys offers one key and starts at none.
 Below firmware 1.03.01, H6102 ignores reports it sends unasked, as the app does, and reads its state only from replies.
