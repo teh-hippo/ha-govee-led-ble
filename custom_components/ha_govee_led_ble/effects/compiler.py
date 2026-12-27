@@ -534,7 +534,7 @@ def _advanced(
         code,
         scene_code is not None,
         preset.reply if preset and preset.reply else route.upload_reply,
-        template=preset is not None,
+        template=scene_code is not None or (preset is not None and "grouped" in content),
     )
 
 
