@@ -6,10 +6,11 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
-from .effects import LAYERED_PRESETS, MUSIC, PALETTE
+from .effects import LAYERED_PRESETS, MUSIC, PALETTE, TEMPLATES
 from .installation import REFRESH_INSTALLATION
 
 protocols = ("1/1", "1/2")
+layer_templates = TEMPLATES
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 identity_reads = connect_reads(query="physical_ic_count")

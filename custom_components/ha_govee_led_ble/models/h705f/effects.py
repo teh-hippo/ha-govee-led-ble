@@ -1,5 +1,7 @@
 """H705F menus: music, palettes and layered presets."""
 
+from ..layer_patterns import spin_look
+from ..layered_presets import shared_look_templates
 from ..vocab import (
     MUSIC_PALETTE,
     PALETTE_BLINKING,
@@ -31,6 +33,7 @@ LAYERED_PRESETS = (
     LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
     LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
 )
+TEMPLATES = shared_look_templates("h705f_looks", (spin_look(LAYERED_PRESETS[0]), spin_look(LAYERED_PRESETS[1])))
 MUSIC = counted_palette(
     *(mode for mode in STANDARD_MUSIC_MODES if mode.slug == "energetic"),
     MusicMode(

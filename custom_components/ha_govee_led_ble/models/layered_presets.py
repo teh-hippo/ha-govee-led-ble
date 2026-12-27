@@ -5,7 +5,8 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from ..protocol.writers.effect_bodies import Layer, LayerSelection, QuantitySelection
-from .music import Rgb
+from .editing import EffectError, integer, rgb
+from .music import MUSIC_PALETTE_MAX, Rgb
 
 type LayeredReply = Literal["status", "prefix_status"]
 
@@ -85,6 +86,53 @@ class LayerTemplates:
     template: Callable[[int, int], dict[str, Any]]  # a preset's fresh content at a light count
     # The layers of edited content, refused when a lamp's light count is given and differs.
     expand: Callable[[Mapping[str, Any], int | None], tuple[LayeredLayerSpec, ...]]
+
+
+@dataclass(frozen=True)
+class SharedLook:
+    """A preset whose editor sets one colour list and one speed on every layer."""
+
+    preset: LayeredPreset
+    speeds: tuple[int, int, int]  # lowest, highest and starting speed
+    speed: Callable[[LayeredLayerSpec, int], LayeredLayerSpec]
+
+
+def shared_look_templates(recipe: str, looks: Sequence[SharedLook]) -> LayerTemplates:
+    """Templates whose editor gives every layer of a preset the same colours and speed."""
+    by_id = {look.preset.preset_id: look for look in looks}
+
+    def template(preset_id: int, _lights: int) -> dict[str, Any]:
+        look = by_id[preset_id]
+        lowest, highest, start = look.speeds
+        return {
+            "kind": "layered",
+            "preset_id": preset_id,
+            "layers": [],
+            "grouped": {
+                "recipe": recipe,
+                "value": start,
+                "palettes": [[list(colour) for colour in look.preset.layers[0].palette]],
+            },
+            "editor": {"groups": [("Colours", 1)], "control": "Speed", "minimum": lowest, "maximum": highest},
+        }
+
+    def expand(content: Mapping[str, Any], _installed: int | None) -> tuple[LayeredLayerSpec, ...]:
+        look = by_id.get(integer(content, "preset_id", min(by_id), max(by_id)))
+        if look is None:
+            raise EffectError("no template has this preset")
+        draft = content["grouped"]
+        lowest, highest, _ = look.speeds
+        value = integer(draft, "value", lowest, highest)
+        palettes = draft.get("palettes")
+        if not isinstance(palettes, list) or len(palettes) != 1:
+            raise EffectError("expected one template colour group")
+        palette = palettes[0]
+        if not isinstance(palette, list) or not 1 <= len(palette) <= MUSIC_PALETTE_MAX:
+            raise EffectError(f"Colours needs 1 to {MUSIC_PALETTE_MAX} colours")
+        colours = tuple(rgb(colour, "Colours") for colour in palette)
+        return tuple(replace(look.speed(layer, value), palette=colours) for layer in look.preset.layers)
+
+    return LayerTemplates(recipe, template, expand)
 
 
 def refit_bloom(layers: Sequence[Layer], lights: int) -> list[Layer]:

@@ -9,6 +9,8 @@ from .layered_presets import (
     LayeredDistributionSpec,
     LayeredLayerSpec,
     LayeredMovementSpec,
+    LayeredPreset,
+    SharedLook,
     brightness_block,
     preset_layer,
 )
@@ -215,10 +217,8 @@ def _reverse_stack(stack: tuple[LayeredLayerSpec, ...]) -> tuple[LayeredLayerSpe
     )
 
 
-_SPIN_PALETTE = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255), (139, 0, 255))
 _BULB_STILL = LayeredMovementSpec(0, 0, False, False, 128)
 _ALL = QuantitySelection(1)
-_RIBBON_COLOURS = ((255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 255, 255), (0, 0, 255))
 BULB_RIBBON = (
     LayeredLayerSpec(
         area=LayeredAreaSpec(0, 0),
@@ -228,25 +228,44 @@ BULB_RIBBON = (
         colour_speed=202,
         distribution=LayeredDistributionSpec(False, 2),
         overall_movement=replace(_BULB_STILL, speed=0),
-        palette=((255, 56, 0), *_RIBBON_COLOURS),
+        palette=MUSIC_PALETTE,
         priority=4,
         selected_movement=_BULB_STILL,
         selection=RandomSelection(10, 5),
     ),
     LayeredLayerSpec(
         area=LayeredAreaSpec(0, 0),
-        brightness_gradient=True,
+        brightness_gradient=False,
         brightness_blocks=(LayeredBrightnessBlock(20, 202, 20, 0, 196, 116),),
         colour_retention=10,
         colour_speed=202,
         distribution=LayeredDistributionSpec(False, 0),
         overall_movement=_BULB_STILL,
-        palette=((255, 15, 7), *_RIBBON_COLOURS),
+        palette=MUSIC_PALETTE,
         priority=1,
         selected_movement=_BULB_STILL,
         selection=_ALL,
     ),
 )
+
+
+def spin_look(preset: LayeredPreset) -> SharedLook:
+    """Every layer moves at the edited speed."""
+
+    def speed(layer: LayeredLayerSpec, value: int) -> LayeredLayerSpec:
+        return replace(layer, selected_movement=replace(layer.selected_movement, speed=value))
+
+    return SharedLook(preset, (150, 250, 248), speed)
+
+
+def ribbon_look(preset: LayeredPreset) -> SharedLook:
+    """Every layer changes colour and brightness at the edited speed."""
+
+    def speed(layer: LayeredLayerSpec, value: int) -> LayeredLayerSpec:
+        blocks = tuple(replace(block, change_speed=value) for block in layer.brightness_blocks)
+        return replace(layer, colour_speed=value, brightness_blocks=blocks)
+
+    return SharedLook(preset, (150, 253, 202), speed)
 
 
 def bulb_spin_layers(directions: tuple[int, ...], *, brightness_order: int = 3) -> tuple[LayeredLayerSpec, ...]:
@@ -260,7 +279,7 @@ def bulb_spin_layers(directions: tuple[int, ...], *, brightness_order: int = 3) 
             colour_speed=speed,
             distribution=LayeredDistributionSpec(False, 0),
             overall_movement=_BULB_STILL,
-            palette=_SPIN_PALETTE,
+            palette=MUSIC_PALETTE,
             priority=0,
             selected_movement=LayeredMovementSpec(direction, 0, True, True, 248),
             selection=_ALL,

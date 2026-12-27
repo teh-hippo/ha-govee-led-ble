@@ -11,11 +11,12 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .effects import LAYERS, MUSIC, PALETTE
+from .effects import LAYERS, MUSIC, PALETTE, TEMPLATES
 from .power import POWER_MEMORY
 from .status import ON_CONNECT
 
 protocols = ("1/1", "2/1")
+layer_templates = TEMPLATES
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 identity_reads = connect_reads(query="configured_strings")

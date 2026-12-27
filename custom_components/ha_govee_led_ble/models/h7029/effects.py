@@ -1,5 +1,7 @@
 """Palette and layered effects for the bulb string."""
 
+from ..layer_patterns import ribbon_look, spin_look
+from ..layered_presets import shared_look_templates
 from ..vocab import (
     BLUE,
     BULB_RIBBON,
@@ -50,3 +52,4 @@ LAYERS = (
     LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3), brightness_order=2), scene_code=510),
     LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
 )
+TEMPLATES = shared_look_templates("h7029_looks", (spin_look(LAYERS[0]), spin_look(LAYERS[1]), ribbon_look(LAYERS[2])))

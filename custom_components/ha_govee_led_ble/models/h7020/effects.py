@@ -1,5 +1,7 @@
 """Music, palette and layered effects for the bulb string."""
 
+from ..layer_patterns import ribbon_look, spin_look
+from ..layered_presets import shared_look_templates
 from ..music import MusicCode
 from ..vocab import (
     BLUE,
@@ -52,6 +54,7 @@ LAYERS = (
     LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
     LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
 )
+TEMPLATES = shared_look_templates("h7020_looks", (spin_look(LAYERS[0]), spin_look(LAYERS[1]), ribbon_look(LAYERS[2])))
 MUSIC = (
     MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
