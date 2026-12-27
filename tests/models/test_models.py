@@ -677,6 +677,19 @@ def test_physical_paint_upload_uses_direction_not_catalogue_id(
     assert sent[-1][:5] == bytes((0x33, 5, 0x0A, start, 0))
 
 
+def test_paint_brightness_follows_each_lamps_slider() -> None:
+    model = resolve_for(registry.MODELS["H1A42"], protocol="1/2")
+    content = {"kind": "painted", "effect": "clockwise", "speed": 50, "segments": [None] * 11 + [[255, 0, 0]]}
+    with pytest.raises(EffectError, match="brightness"):
+        compile_content(model, {**content, "brightness": 0}, diy_code=24)
+    assert frames(model, compile_content(model, {**content, "brightness": 1}, diy_code=24).intent)[0][7] == 1
+
+    h60a6 = resolve_for(registry.MODELS["H60A6"], protocol="1/1")
+    paint = projection.catalogue(h60a6)["painted"]
+    segments = [[1, 2, 3]] + [None] * (paint["count"] - 1)
+    compile_content(h60a6, {"kind": "painted", **paint["defaults"], "brightness": 0, "segments": segments})
+
+
 def test_h60a6_native_paint_uses_its_own_family() -> None:
     model = resolve_for(registry.MODELS["H60A6"], protocol="1/1")
     preset = projection.templates(model)["template:native:15"]
