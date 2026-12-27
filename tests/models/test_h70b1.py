@@ -1,9 +1,15 @@
 """Single-curtain catalogue playback."""
 
+import base64
+import json
+from pathlib import Path
+from typing import Any
+
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
+from custom_components.ha_govee_led_ble.models import h70b1
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h70b1.scenes import upload
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -64,3 +70,50 @@ def test_smudge_graffiti_has_no_cover_settings() -> None:
     content = {"kind": PALETTE_KIND, "family": 7, "variant": 1, "speed": 50, "palette": _RAINBOW, "direction": 1}
     with pytest.raises(EffectError, match="no direction"):
         compile_content(model, content, diy_code=37)
+
+
+def _catalogue_body(name: str) -> bytes:
+    catalogue = json.loads((Path(h70b1.__file__).parent / "scenes.json").read_text())
+    [param] = [base64.b64decode(effect["param"]) for effect in catalogue["effects"] if effect["name"] == name]
+    return param[1:]
+
+
+def _uploaded(content: dict[str, Any]) -> bytes:
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="1/1")
+    compiled = compile_content(model, {"kind": PALETTE_KIND, **content}, diy_code=37)
+    [(_, envelope)] = uploads(frames(model, compiled.intent))
+    return envelope[2:]
+
+
+@pytest.mark.parametrize(
+    ("scene", "content"),
+    [
+        ("Fire", {"family": 1, "variant": 3, "speed": 78, "direction": 1}),
+        ("Alternate", {"family": 1, "variant": 4, "speed": 45, "frequency": 4, "trail": 2}),
+        ("Lollipop", {"family": 6, "variant": 1, "speed": 50, "portions": 5}),
+    ],
+)
+def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, content) -> None:
+    body = _catalogue_body(scene)
+    colours = body[6 + len(content) - 3 :]
+    palette = [list(colours[index : index + 3]) for index in range(0, len(colours), 3)]
+    sent = _uploaded({**content, "palette": palette})
+    assert sent[: len(body) + 1] == b"\x54" + body
+    assert not sent[len(body) + 1 :].strip(b"\0")
+
+
+@pytest.mark.parametrize(
+    ("content", "settings"),
+    [
+        ({"family": 1, "variant": 2}, "0a 01 00"),
+        ({"family": 1, "variant": 2, "max_point": 26, "frequency": 3, "same_colour": 1}, "1a 03 01"),
+        ({"family": 6, "variant": 2}, "03 0a 0d"),
+        ({"family": 6, "variant": 2, "portions": 4, "centre": 0}, "04 00 19"),
+        ({"family": 6, "variant": 2, "centre": 4}, "03 13 00"),
+    ],
+)
+def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
+    head = bytes([content["family"], content["variant"], 50])
+    expected = head + bytes.fromhex(settings) + bytes([2]) + bytes(range(1, 7))
+    sent = _uploaded({**content, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]})
+    assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected

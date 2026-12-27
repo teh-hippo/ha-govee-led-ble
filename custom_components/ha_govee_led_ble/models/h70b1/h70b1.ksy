@@ -590,7 +590,102 @@ types:
         type:
           switch-on: effect
           cases:
+            'curtain_effect_type::undulate': undulate
+            'curtain_effect_type::spin': spin
             'curtain_effect_type::smudge': smudge
+  undulate:
+    seq:
+      - id: variant
+        type: u1
+        enum: undulate_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: wave_crest
+        type: wave_crest
+        if: variant == undulate_variant::wave_crest
+      - id: flame
+        type: flame
+        if: variant == undulate_variant::flame
+      - id: double_helix
+        type: double_helix
+        if: variant == undulate_variant::double_helix
+      - id: palette
+        type: curtain_palette
+  wave_crest:
+    seq:
+      - id: max_point
+        type: u1
+        valid:
+          min: 10
+          max: 26
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+  flame:
+    seq:
+      - id: direction
+        type: u1
+        enum: cover_direction
+        valid:
+          in-enum: true
+  double_helix:
+    seq:
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: trail
+        type: u1
+        valid:
+          max: 2
+  spin:
+    seq:
+      - id: variant
+        type: u1
+        enum: spin_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: lollipop
+        type: lollipop
+        if: variant == spin_variant::lollipop
+      - id: windmill
+        type: windmill
+        if: variant == spin_variant::windmill
+      - id: palette
+        type: curtain_palette
+  lollipop:
+    seq:
+      - id: portions
+        type: u1
+        valid:
+          min: 2
+          max: 10
+  windmill:
+    seq:
+      - id: portions
+        type: u1
+        valid:
+          min: 2
+          max: 10
+      - id: centre_x
+        type: u1
+      - id: centre_y
+        type: u1
   smudge:
     seq:
       - id: variant
@@ -602,19 +697,22 @@ types:
         type: u1
         valid:
           max: 100
+      - id: cover
+        type: smudge_cover
+        if: variant == smudge_variant::cover
+      - id: palette
+        type: curtain_palette
+  smudge_cover:
+    seq:
       - id: colourful
         type: u1
-        if: variant == smudge_variant::cover
         valid:
           max: 1
       - id: direction
         type: u1
         enum: cover_direction
-        if: variant == smudge_variant::cover
         valid:
           in-enum: true
-      - id: palette
-        type: curtain_palette
   curtain_palette:
     seq:
       - id: num_colours
@@ -628,13 +726,20 @@ types:
         repeat-expr: num_colours
 enums:
   curtain_effect_type:
-    1: wave
+    1: undulate
     2: flow
     3: random
-    4: pile_up
-    5: linear
-    6: rotate
+    4: stacking
+    5: linearity
+    6: spin
     7: smudge
+  undulate_variant:
+    2: wave_crest
+    3: flame
+    4: double_helix
+  spin_variant:
+    1: lollipop
+    2: windmill
   smudge_variant:
     1: graffiti
     2: cover

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
@@ -14,6 +14,7 @@ _WIRE = schema_root("h70b1")
 _RGB_SIZE = 3
 _HEAD_SIZE = 5  # effect length, effect, variant and speed
 _PALETTE_HEAD = 1
+_COLUMNS, _ROWS = 20, 26
 
 
 @dataclass(frozen=True)
@@ -22,66 +23,173 @@ class _Setting:
     default: int
     low: int
     high: int
-    variants: tuple[int, ...]  # the variants that have it
     choices: tuple[str, ...] = ()  # labels for low to high
-    wire: Callable[[int], Any] = int
+    wire: Callable[[int], dict[str, Any]] | None = None  # the fields a value writes, when not one of its own name
 
-    def studio(self, name: str) -> dict[str, Any]:
+    def fields(self, name: str, value: int) -> dict[str, Any]:
+        return {name: value} if self.wire is None else self.wire(value)
+
+    def studio(self, name: str, variants: list[int]) -> dict[str, Any]:
         return {
             "name": name,
             "label": self.label,
             "min": self.low,
             "max": self.high,
             "default": self.default,
-            "variants": list(self.variants),
+            "variants": variants,
             **({"options": list(self.choices)} if self.choices else {}),
         }
 
 
-@dataclass(frozen=True, kw_only=True)
-class _CurtainFamily(OwnPaletteFamily):
-    controls: ClassVar[frozenset[str]] = frozenset({"colourful", "direction"})
-    body_type: Any
-    variant_type: Callable[[int], Any]
+@dataclass(frozen=True)
+class _Variant:
+    style: PaletteSubstyle
+    options: str | None = None  # the field holding this variant's own settings
+    options_type: Any = None
     settings: Mapping[str, _Setting] = field(default_factory=dict)
 
+
+@dataclass(frozen=True, kw_only=True)
+class _CurtainFamily(OwnPaletteFamily):
+    body_type: Any
+    variant_type: Callable[[int], Any]
+    variants: tuple[_Variant, ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "substyles", tuple(variant.style for variant in self.variants))
+
+    @property
+    def controls(self) -> frozenset[str]:  # type: ignore[override]
+        return frozenset(name for variant in self.variants for name in variant.settings)
+
     def studio(self) -> dict[str, Any]:
-        return {"settings": [spec.studio(name) for name, spec in self.settings.items()]} if self.settings else {}
+        settings: dict[tuple[str, _Setting], list[int]] = {}
+        for variant in self.variants:
+            for name, spec in variant.settings.items():
+                settings.setdefault((name, spec), []).append(variant.style.code)
+        return {"settings": [spec.studio(name, codes) for (name, spec), codes in settings.items()]} if settings else {}
 
     def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
-        offered = {name: spec for name, spec in self.settings.items() if variant in spec.variants}
-        if extra := sorted(name for name in self.controls & content.keys() if name not in offered):
+        chosen = next(entry for entry in self.variants if entry.style.code == variant)
+        if extra := sorted(name for name in self.controls & content.keys() if name not in chosen.settings):
             raise EffectError(f"this {self.label} variant has no {', '.join(extra)}")
         root = _WIRE.CurtainEffect()
         root.effect = _WIRE.CurtainEffectType(self.code)
         body = root.settings = child(self.body_type, root)
         body.variant, body.speed = self.variant_type(variant), speed
-        for name, spec in offered.items():
-            value = integer(content, name, spec.low, spec.high) if name in content else spec.default
-            setattr(body, name, spec.wire(value))
+        written = 0
+        if chosen.options is not None:
+            options = child(chosen.options_type, body)
+            setattr(body, chosen.options, options)
+            for name, spec in chosen.settings.items():
+                value = integer(content, name, spec.low, spec.high) if name in content else spec.default
+                for attribute, wire in spec.fields(name, value).items():
+                    setattr(options, attribute, wire)
+                    written += 1
         body.palette = child(_WIRE.CurtainPalette, body)
         body.palette.num_colours = len(palette)
         body.palette.colours = [rgb_node(body.palette, colour) for colour in palette]
-        size = _HEAD_SIZE + len(offered) + _PALETTE_HEAD + _RGB_SIZE * len(palette)
+        size = _HEAD_SIZE + written + _PALETTE_HEAD + _RGB_SIZE * len(palette)
         root.len_effect = size - 2
         return serialize(root, size)
 
 
-_GRAFFITI, _COVER = int(_WIRE.SmudgeVariant.graffiti), int(_WIRE.SmudgeVariant.cover)
+def _style(variant: Any, label: str, palette_min: int = 1) -> PaletteSubstyle:
+    return PaletteSubstyle(int(variant), variant.name, label, palette_min)
+
+
+def _enum(enum: Callable[[int], Any], name: str) -> Callable[[int], dict[str, Any]]:
+    return lambda value: {name: enum(value)}
+
+
+_UP_DOWN = ("Up", "Down")
+_TRAIL = ("Off", "Weak", "Strong")
+_FREQUENCY = _Setting("Frequency", 1, 1, 4)
+_CENTRES = ("Top left", "Top right", "Centre", "Bottom left", "Bottom right")
+_CENTRE_POINTS = ((0, _ROWS - 1), (_COLUMNS - 1, _ROWS - 1), (_COLUMNS // 2, _ROWS // 2), (0, 0), (_COLUMNS - 1, 0))
+_PORTIONS = _Setting("Equal Portions", 3, 2, 10)
+
+
+def _centre(value: int) -> dict[str, Any]:
+    x, y = _CENTRE_POINTS[value]
+    return {"centre_x": x, "centre_y": y}
+
 
 _SMUDGE = _CurtainFamily(
     code=int(_WIRE.CurtainEffectType.smudge),
     key="smudge",
     label="Smudge",
-    substyles=(PaletteSubstyle(_GRAFFITI, "graffiti", "Graffiti"), PaletteSubstyle(_COVER, "cover", "Cover")),
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Smudge,
     variant_type=_WIRE.SmudgeVariant,
-    settings={
-        "colourful": _Setting("Colorful", 1, 0, 1, (_COVER,), ("Off", "On")),
-        "direction": _Setting("Direction", 2, 1, 2, (_COVER,), ("Up", "Down"), _WIRE.CoverDirection),
-    },
+    variants=(
+        _Variant(_style(_WIRE.SmudgeVariant.graffiti, "Graffiti")),
+        _Variant(
+            _style(_WIRE.SmudgeVariant.cover, "Cover"),
+            "cover",
+            _WIRE.SmudgeCover,
+            {
+                "colourful": _Setting("Colorful", 1, 0, 1, ("Off", "On")),
+                "direction": _Setting("Direction", 2, 1, 2, _UP_DOWN, _enum(_WIRE.CoverDirection, "direction")),
+            },
+        ),
+    ),
 )
 
-PALETTE = PaletteSpec(families=(_SMUDGE,), own_subtype=Subtype.curtain_animation)
+_UNDULATE = _CurtainFamily(
+    code=int(_WIRE.CurtainEffectType.undulate),
+    key="undulate",
+    label="Undulate",
+    supports_multi=False,
+    speed_default=50,
+    body_type=_WIRE.Undulate,
+    variant_type=_WIRE.UndulateVariant,
+    variants=(
+        _Variant(
+            _style(_WIRE.UndulateVariant.wave_crest, "Wave Crest"),
+            "wave_crest",
+            _WIRE.WaveCrest,
+            {
+                "max_point": _Setting("Max Point", 10, 10, _ROWS),
+                "frequency": _FREQUENCY,
+                "same_colour": _Setting("Colour", 0, 0, 1, ("Different color", "Same color")),
+            },
+        ),
+        _Variant(
+            _style(_WIRE.UndulateVariant.flame, "Flame"),
+            "flame",
+            _WIRE.Flame,
+            {"direction": _Setting("Direction", 1, 1, 2, _UP_DOWN, _enum(_WIRE.CoverDirection, "direction"))},
+        ),
+        _Variant(
+            _style(_WIRE.UndulateVariant.double_helix, "Double Helix", 2),
+            "double_helix",
+            _WIRE.DoubleHelix,
+            {"frequency": _FREQUENCY, "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},
+        ),
+    ),
+)
+
+_SPIN = _CurtainFamily(
+    code=int(_WIRE.CurtainEffectType.spin),
+    key="spin",
+    label="Spin",
+    supports_multi=False,
+    speed_default=50,
+    body_type=_WIRE.Spin,
+    variant_type=_WIRE.SpinVariant,
+    variants=(
+        _Variant(
+            _style(_WIRE.SpinVariant.lollipop, "Lollipop", 2), "lollipop", _WIRE.Lollipop, {"portions": _PORTIONS}
+        ),
+        _Variant(
+            _style(_WIRE.SpinVariant.windmill, "Windmill", 2),
+            "windmill",
+            _WIRE.Windmill,
+            {"portions": _PORTIONS, "centre": _Setting("Effect Center Point", 2, 0, 4, _CENTRES, _centre)},
+        ),
+    ),
+)
+
+PALETTE = PaletteSpec(families=(_UNDULATE, _SPIN, _SMUDGE), own_subtype=Subtype.curtain_animation)

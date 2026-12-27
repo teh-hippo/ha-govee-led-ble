@@ -195,3 +195,6 @@ Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed*
 within a frame, not the time before the next frame.  Choose **Still** for no movement.
 **Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
 **Smudge** plays up to eight colours as **Graffiti** or **Cover**.  **Cover** also offers **Colorful** and an up or down **Direction**.
+**Undulate** plays as **Wave Crest**, **Flame** or **Double Helix**.  Wave Crest sets the **Max Point**, **Frequency** and whether the waves share a colour.
+Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect**.
+**Spin** plays as **Lollipop** or **Windmill** with 2 to 10 **Equal Portions**.  Windmill turns around a corner or the centre of the curtain.
