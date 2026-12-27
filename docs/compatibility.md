@@ -440,6 +440,8 @@ For H1AB2, select Sparkle by editor ID 15 rather than `template:layered:shine`.
 H1AB2 no longer accepts Music, Chase or the Sections variant of Blinking in Basic or Mixed palettes.
 Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
 Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
+Paint lists its styles in each lamp's own order: Clockwise, Counterclockwise, Cycle, Gradient, Twinkle, Breathe.
+Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
