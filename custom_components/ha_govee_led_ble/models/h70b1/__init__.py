@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import ConnectRead, Read
 from ..vocab import StaticColour, colour_from_mode_reply, send_whole_tinted, white_or_its_reported_rgb
 from .direction import CURTAIN_DIRECTION
 from .drawing import DRAWING
@@ -36,7 +37,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start("a3"),
     )
 
-    yield spec.reports(read.mode)
+    on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
+    yield spec.reports(read.mode, on_connect)
 
 
 def identify(evidence: Advertised) -> Decision:

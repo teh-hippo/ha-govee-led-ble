@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, ConnectRead, Read
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
@@ -45,7 +45,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights), via.upload_then_start(fixed=800))
     yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
-    yield spec.reports(read.mode, read.sections(4))
+    on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
+    yield spec.reports(read.mode, read.sections(4), on_connect)
     if unit.firmware.at_least("1.00.10"):
         yield GAMES
 
