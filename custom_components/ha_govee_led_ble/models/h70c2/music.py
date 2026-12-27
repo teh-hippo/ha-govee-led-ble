@@ -1,4 +1,4 @@
-"""The curtain strip's music effects, for its light count."""
+"""The string light's music effects, for its light count."""
 
 from ..music import MusicCode
 from ..vocab import (
