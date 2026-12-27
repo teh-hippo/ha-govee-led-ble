@@ -152,7 +152,7 @@ diagnostic no longer blocks setup.  The sensor keeps its last report or shows `u
 
 H605C requires an advertised 1/1 or 1/2 pair.  Both pairs open the same controls.  Existing entries keep their data and
 options but cannot connect on an unknown pair or a missing ID.
-H605C section brightness now sets the whole side holding each chosen section: sections 1–3, 4–7, 8–10 or 11–14.
+H605C, H6099 and H8604 section brightness now sets the whole side holding each chosen section: sections 1–3, 4–7, 8–10 or 11–14.
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 
@@ -297,6 +297,9 @@ H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade
 On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Anticlockwise or Turn back direction; the old Top fade template is replaced.
 Each top effect also has a template that plays a side effect at the same time, and only that combined side Meteor offers Colourful.
 Change saved fades that target `whole` on protocols 1/1 and 1/2, or `side` on protocol 1/3, to target `fade`.
+On protocols 1/1 and 1/2, H60B0 Studio now offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and direction,
+and each Basic effect on the side alone or alongside a top effect.
+Change saved fades that target `side` on protocols 1/1 and 1/2 to target `side_fade`.
 When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
 turn one source off before enabling a third.  Protocol 1/1 allows switching directly between top and bottom.
 H6046 now requests the current mode with selector `01` instead of `00`.
@@ -523,6 +526,7 @@ Earlier hardware skips the Gradual query during connection and recovery, even wh
 On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
 H612A reads every section after calibration without changing the logical segment count.
 Below firmware 1.03.01, H6102 ignores reports it sends unasked, as the app does, and reads its state only from replies.
+H6102 offers the **Current limit** switch only below firmware 1.03.01, from firmware 1.01.20 on hardware 1.00.02 or later.
 When H612A reports its first output count one byte late, it is read from the next byte, as the app does.
 Version 8 uses the configured model and `effect_categories`, not the entry title or `effect_families`.
 
