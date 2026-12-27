@@ -93,6 +93,7 @@ Name-chosen H6182 controllers do the same.
 H6138 outside protocols 10/1 and 10/2 does the same.
 H6139 outside protocols 10/1 and 10/2 does the same.
 H613B outside protocols 10/1 and 10/2 does the same.
+H613C outside protocols 10/1 and 10/2 does the same.
 H617A, H618A, H6076 and H61E5 offer speed on every scene whose catalogue supports it, as the app does.  These scenes now play at their default speed until you choose another.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
