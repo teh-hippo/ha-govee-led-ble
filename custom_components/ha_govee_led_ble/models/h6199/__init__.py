@@ -65,7 +65,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     wait_before_each_write = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.settings(via.camera_position("top", "bottom"), GRADIENT, STRIP_DIRECTION)
     if uploads_scenes_and_plays_video_sound:
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_before_each_write))
+        yield spec.scenes(
+            unit.menu.scenes,
+            via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_before_each_write),
+        )
     else:
         yield spec.scenes(
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
