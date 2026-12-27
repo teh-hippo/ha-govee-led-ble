@@ -201,24 +201,26 @@ async def test_queued_partial_after_complete_entry_uses_new_video_state(device, 
 
 
 @pytest.mark.parametrize(
-    "changes",
+    ("changes", "kept"),
     [
-        {"capture": None},
-        {"saturation": None},
-        {"sound_effects": None},
-        {"softness": None},
-        {"zones": None},
-        {"zones": (12, None, 34, 45)},
+        ({"capture": None}, {1: 2}),
+        ({"saturation": None}, {3: 35}),
+        ({"sound_effects": None}, {4: 1}),
+        ({"softness": None}, {5: 25}),
+        ({"zones": None}, {7: 10, 8: 20, 9: 30, 10: 40}),
+        ({"zones": (12, None, 34, 45)}, {8: 20}),
     ],
     ids=["submode", "saturation", "sound", "softness", "zones", "one-zone"],
 )
-async def test_partial_explicit_video_never_enters_from_non_video(device, lamp, changes) -> None:
+async def test_partial_video_from_another_mode_keeps_the_last_shown_settings(device, lamp, changes, kept) -> None:
     await device.refresh()
     lamp.mode = None
 
-    with pytest.raises(ValueError, match="fresh complete video reply"):
-        await device.submit(replace(FULL, **changes))
-    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+    assert await device.submit(replace(FULL, **changes))
+    expected = bytearray([0, 2, 1, 40, 0, 1, 0, 12, 23, 34, 45])
+    for index, value in kept.items():
+        expected[index] = value
+    assert lamp.mode == bytes(expected)
 
 
 @pytest.mark.parametrize(
@@ -355,18 +357,11 @@ async def test_each_submode_round_trips_without_changing_zones(device, lamp, sub
     assert lamp.mode == bytes([0, submode, 0, 35, 1, 25, 0, 10, 20, 30, 40])
 
 
-@pytest.mark.parametrize(
-    "mode",
-    [None],
-    ids=["non-video"],
-)
-async def test_non_video_or_invalid_reply_never_writes(device, lamp, mode) -> None:
-    lamp.mode = mode
+async def test_partial_video_from_another_mode_starts_from_the_defaults(device, lamp) -> None:
+    lamp.mode = None
 
-    with pytest.raises(ValueError, match="fresh complete"):
-        await device.submit(VideoIntent("movie", saturation=75))
-
-    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+    assert await device.submit(VideoIntent("movie", saturation=75))
+    assert lamp.mode == bytes([0, 0, 0, 75, 0, 50, 0, 0, 0, 0, 0])
 
 
 @pytest.mark.parametrize(

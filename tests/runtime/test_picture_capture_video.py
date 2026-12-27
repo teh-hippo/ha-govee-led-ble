@@ -136,11 +136,15 @@ def test_raw_reply_diagnostics_and_fixed_byte_are_preserved(model, lamp) -> None
 
 
 @pytest.mark.parametrize("missing", ["whole_screen", "saturation", "sound_effects", "softness"])
-async def test_partial_selection_cannot_enter_without_current_video(device, lamp, missing) -> None:
-    lamp.mode = None
-    with pytest.raises(ValueError, match="fresh usable current"):
-        await device.submit(replace(FULL, **{missing: None}))
-    assert not any(item[0] == COMMAND_PREFIX for item in lamp.written)
+async def test_partial_selection_from_another_mode_starts_from_the_defaults(device, lamp, missing) -> None:
+    first = {"whole_screen": False, "saturation": 50, "sound_effects": False, "softness": 50}
+    written = []
+    for intent in (replace(FULL, **{missing: None}), replace(FULL, **{missing: first[missing]})):
+        lamp.mode = None
+        lamp.written.clear()
+        assert await device.submit(intent)
+        written.append([item for item in lamp.written if item[0] == COMMAND_PREFIX])
+    assert written[0] == written[1]
 
 
 async def test_ack_or_remembered_values_do_not_confirm_ignored_video(device, lamp) -> None:
@@ -225,7 +229,7 @@ async def test_studio_live_preserves_omissions_and_does_not_save(hass, lamp, stu
 
 
 @pytest.mark.parametrize(
-    "fresh", [None, bytes([0, 7, 8, 35, 1, 2, 25]), bytes([0, 0, 8, 35, 1, 2, 0]), bytes([0, 0, 8, 35, 1, 2, 127])]
+    "fresh", [bytes([0, 7, 8, 35, 1, 2, 25]), bytes([0, 0, 8, 35, 1, 2, 0]), bytes([0, 0, 8, 35, 1, 2, 127])]
 )
 async def test_studio_live_partial_refuses_unusable_fresh_reply_before_write(hass, lamp, studio, fresh) -> None:
     model, entry, client = studio

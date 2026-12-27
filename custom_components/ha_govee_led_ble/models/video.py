@@ -54,7 +54,7 @@ class FreshVideo(ABC):
         """What the mode starts with when the lamp has not shown its settings."""
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> Any | None:
-        """What a request for the mode alone starts from while another mode runs."""
+        """What a request starts from while another mode runs; it fills the settings the request leaves out."""
         return self.first(source)
 
     @abstractmethod

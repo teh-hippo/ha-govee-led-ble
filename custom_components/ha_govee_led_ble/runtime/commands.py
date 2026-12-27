@@ -318,8 +318,6 @@ class Commands:
             return _shown_video(fresh, fields)
         match fields.get("mode"):
             case ("static" | Start.SCENE | Start.DIY | "music", _):
-                if intent != intents.VideoIntent(intent.mode):
-                    return None
                 key, last = self._last_video or (None, None)
                 return fresh.enter(
                     intents.video_source(m, intent.mode),

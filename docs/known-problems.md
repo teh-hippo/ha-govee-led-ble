@@ -39,5 +39,5 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H6159 and H6182:** Features that require a firmware version stay unavailable until the lamp reports it.
 - **Large uploads:** An acknowledgement arriving more than six seconds after the last packet can cause the upload to fail.
 - **Segment reads:** A lamp that returns the wrong page number can cause the read to time out.
-- **Four-zone video:** Partial changes require all current settings.  Avoid changing the lamp from another controller while applying an update.
+- **Four-zone video:** A partial change needs the lamp to report its current mode.  Avoid changing the lamp from another controller while applying an update.
 - **Picture and capture video:** If the current picture or softness is unknown or invalid, select all settings together.

@@ -209,11 +209,12 @@ async def test_cold_movie_entry_uses_non_adjustable_zone_defaults(lamp, setup_en
     intent = VideoIntent("movie", whole_screen=False, saturation=37, sound_effects=True, softness=24)
     with pytest.raises(ValueError, match="does not support video relative_brightness"):
         await device.submit(replace(intent, zones=(1, 1, 1, 1)))
-    with pytest.raises(ValueError, match="fresh complete video reply"):
-        await device.submit(replace(intent, saturation=None))
     assert not any(packet[0] == 0x33 for packet in lamp.written)
     assert await device.submit(VideoIntent("game"))
     assert lamp.mode == bytes.fromhex("0000013200320000000000")
+    lamp.mode = None
+    assert await device.submit(replace(intent, saturation=None))
+    assert lamp.mode == bytes.fromhex("0000003201180000000000")
     lamp.mode = None
     assert await device.submit(intent)
     assert lamp.mode == bytes.fromhex("0000002501180000000000")
