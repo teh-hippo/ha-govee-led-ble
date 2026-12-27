@@ -158,6 +158,8 @@ H70C2 with firmware 1.00.10 or later can play its sound wave and clap games with
 H70B1 Studio now builds the curtain's own effects: Smudge, Spin, Undulate, Flow, Random, Stacking and Linearity, with their variants.
 H70B1 Rhythm offers Individual groups, each with its own area and colours.  Bloom and Fireworks offer a background colour.
 H70B1 can import a GIF.  Studio fits as many frames as the curtain can hold, spread evenly through the GIF.
+H70B1 curtain effects now start with the same values as the app.  Bloom and Fireworks backgrounds are now the app's dimmest white.
+H70B1 Spin accepts one colour, and Candy Crush needs three colours.
 
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
