@@ -35,7 +35,7 @@ See [known limits](known-problems.md) for what the light cannot report.
 On H612A, H617A, H617C, H617E, H617F, H618A and H619A reporting a protocol ID, **Effects** offers 13 layer templates
 across seven families.
 On these lamps, authored layered effects are always sent with brightness algorithm 1; templates keep their own.
-Choose a reverse template to start a moving pattern near the far end of the strip.
+Colorful meteor 2 and Colorful meteor shower 2 start near the far end of the strip.  Bloom 2 and Stack 2 move the other way.
 Variants share a playback number, so the strip cannot report which variant is playing.
 
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.

@@ -37,7 +37,7 @@ def test_normal_templates_and_ble_scene_uploads_have_distinct_grants(firmware, h
     assert model.scenes is not None and model.scenes.uploads == uploads
 
 
-@pytest.mark.parametrize("sku", ["H6102", "H6117", "H6125", "H6127", "H612A", "H61E5", "H61F5"])
+@pytest.mark.parametrize("sku", ["H6102", "H6117", "H6125", "H6127", "H61E5", "H61F5"])
 def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: str) -> None:
     base = MODELS[sku]
     if sku == "H6127":

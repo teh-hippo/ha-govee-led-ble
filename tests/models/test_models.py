@@ -1280,16 +1280,17 @@ LAYER_TEMPLATES_20_TO_32 = [
 def test_layer_templates_start_their_scene_and_another_while_edited(sku: str, protocol: str) -> None:
     model = registry.MODELS[sku].resolve(protocol=protocol)
     assert [preset.preset_id for preset in model.layered_presets] == list(range(20, 33))
-    uploads, applied, editing = set(), set(), set()
+    uploads, applied, editing = set(), [], set()
     for preset in model.layered_presets:
         content = layered_template(model, preset.preset_id)
         draft = frames(model, compile_content(model, content, draft=True).intent)
         final = frames(model, compile_content(model, content).intent)
         assert draft[:-1] == final[:-1]
-        applied.add(int.from_bytes(final[-1][3:5], "little"))
+        applied.append(int.from_bytes(final[-1][3:5], "little"))
         editing.add(int.from_bytes(draft[-1][3:5], "little"))
         uploads.add(b"".join(final[:-1]))
-    assert editing == {2002} and not applied & editing
+    assert applied == [501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507]
+    assert editing == {2002}
     assert len(uploads) == len(model.layered_presets)
 
 
