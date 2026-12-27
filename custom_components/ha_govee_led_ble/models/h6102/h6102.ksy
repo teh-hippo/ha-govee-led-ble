@@ -23,7 +23,7 @@ enums:
     0x04: brightness
     0x05: multi
     0x0e: current_limit
-    0x14: gradual_early
+    0x14: gradual_0x14
     0xa3: gradual
 types:
   write:
@@ -50,7 +50,7 @@ types:
         type: u1
         enum: command_op
         valid:
-          any-of: [command_op::power, command_op::brightness, command_op::multi, command_op::current_limit, command_op::gradual_early, command_op::gradual]
+          any-of: [command_op::power, command_op::brightness, command_op::multi, command_op::current_limit, command_op::gradual_0x14, command_op::gradual]
       - id: body
         size: 17
         type:
@@ -60,7 +60,7 @@ types:
             'command_op::brightness': brightness_register
             'command_op::multi': multi
             'command_op::current_limit': flag_cmd
-            'command_op::gradual_early': flag_cmd
+            'command_op::gradual_0x14': flag_cmd
             'command_op::gradual': flag_cmd
   multi:
     seq:
@@ -267,7 +267,7 @@ types:
   early_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::numbered)
+        type: destined_palette(effect_bodies::destination_policy::numbered)
   power_cmd:
     seq:
       - id: is_on
@@ -953,7 +953,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1

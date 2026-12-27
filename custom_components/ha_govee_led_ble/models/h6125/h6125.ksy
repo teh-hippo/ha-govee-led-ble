@@ -253,7 +253,7 @@ types:
   early_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::unrestricted)
+        type: destined_palette(effect_bodies::destination_policy::unrestricted)
   power_cmd:
     seq:
       - id: is_on
@@ -939,7 +939,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1

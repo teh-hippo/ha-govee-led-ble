@@ -381,7 +381,7 @@ types:
   early_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::fixed)
+        type: destined_palette(effect_bodies::destination_policy::fixed)
   power_cmd:
     seq:
       - id: is_on
@@ -995,7 +995,7 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1
