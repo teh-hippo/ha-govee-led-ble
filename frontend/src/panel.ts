@@ -26,6 +26,7 @@ import { renderDualSections } from "./dual-section-editor";
 import { renderSpatial } from "./spatial-editor";
 import { renderProjection } from "./projection-editor";
 import { renderDrawing, undoIcon } from "./drawing-editor";
+import { fadeCompanion, fadeCompanionOptions, fadeDirectionOptions } from "./fade-editor";
 import { renderBulbGroups } from "./grouped-effect-editor";
 import { fitSceneGroups, renderSceneGroupLayout, renderSceneGroups, sceneGroupsCatalogue } from "./scene-groups-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
@@ -88,7 +89,6 @@ function customEffectEditorForKind(kind: string): "painted" | "palette" | undefi
   return undefined;
 }
 
-const fadeDirectionLabels: Record<FadeDirection, string> = { clockwise: "Clockwise", anticlockwise: "Anticlockwise", turn_back: "Turn back" };
 
 export class GoveeLedEffectStudio extends LitElement {
   @property({ attribute: false })
@@ -1063,19 +1063,13 @@ export class GoveeLedEffectStudio extends LitElement {
           <div class="parameter-stack">
             <label class="field">
               <span>With</span>
-              <select .value=${side.target} ?disabled=${this.editorDisabled}
+              <select ?disabled=${this.editorDisabled}
                 @change=${(event: Event) => {
                   const target = (event.target as HTMLSelectElement).value;
-                  const item = find(target);
-                  this.editor.customContentChanged({ ...content, side: {
-                    target, speed: side.speed, palette: side.palette.slice(0, 8),
-                    ...(item?.directions ? { direction: item.directions[0] } : {}),
-                    ...(item?.background ? { background: item.background } : {}),
-                    ...(item?.colourful ? { colourful: false } : {}),
-                  } });
+                  this.editor.customContentChanged({ ...content, side: fadeCompanion(side, target, find(target)) });
                 }}>
-                ${(main?.companions ?? [side.target]).map(target =>
-                  html`<option value=${target}>${find(target)?.label ?? target}</option>`)}
+                ${fadeCompanionOptions(side, main, find).map(option =>
+                  html`<option value=${option.value} .selected=${option.selected}>${option.label}</option>`)}
               </select>
             </label>
             ${this.renderFadeFields(side, find(side.target), (part, interaction) =>
@@ -1109,10 +1103,10 @@ export class GoveeLedEffectStudio extends LitElement {
             ></govee-slider-control>`}
             ${part.direction === undefined ? nothing : html`<label class="field">
               <span>Direction</span>
-              <select .value=${part.direction} ?disabled=${this.editorDisabled}
+              <select ?disabled=${this.editorDisabled}
                 @change=${(event: Event) => change({ direction: (event.target as HTMLSelectElement).value as FadeDirection }, "committed")}>
-                ${(item?.directions ?? [part.direction]).map(direction =>
-                  html`<option value=${direction}>${fadeDirectionLabels[direction]}</option>`)}
+                ${fadeDirectionOptions(part, item).map(option =>
+                  html`<option value=${option.value} .selected=${option.selected}>${option.label}</option>`)}
               </select>
             </label>`}
             ${part.background === undefined ? nothing : html`<div class="parameter-group">
