@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection
 from ..vocab import colour_from_mode_reply, white_or_its_reported_rgb, white_swatch_sent_with_kelvin
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -13,9 +14,11 @@ from .scenes import SCENES
 
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0))
 
     yield spec.light(
@@ -26,7 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.gradual)
 
-    yield spec.scenes(unit.menu.scenes, SCENES)
+    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait))
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),

@@ -103,8 +103,8 @@ control that always activates 800.  Remove any explicit palette slot from H607C 
 H601C pairs recognised RGB swatches with their white temperature from 2700 to 6500 K.
 Other RGB colours remain unpaired.
 
-H600A, H600B and H601C now match H6006 and H6008.  Custom effects upload with 130 ms between packets, and
-colour and white changes are confirmed by reading the light's mode.
+H600A, H600B and H601C now match H6006 and H6008.  Colour and white changes are confirmed by reading the light's mode.
+H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene and custom effect upload packet only on hardware 1.x and 2.01.
 
 H1771 retains the [owner-reported](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) behaviour from `1f8be35b`.
 It keeps the numbered switch IDs and labels them Main and Back.  The reference header sends `33 36 00 <0|1>`

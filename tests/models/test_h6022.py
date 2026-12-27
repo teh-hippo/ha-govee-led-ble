@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     MusicIntent,
     Scene,
     SetRegister,
+    before_write_interval,
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
@@ -221,3 +222,13 @@ def test_a_scene_speed_needs_a_whole_layered_catalogue_scene() -> None:
         set_speed(layered + b"\0", 50)
     with pytest.raises(ValueError, match="matrix scene prefix"):
         set_speed(b"\0", 50)
+
+
+@pytest.mark.parametrize("sku", ["H6020", "H6022"])
+@pytest.mark.parametrize(
+    ("hardware", "wait"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.00.01", 0.0)]
+)
+def test_scene_uploads_wait_only_on_hardware_the_app_paces(sku: str, hardware: str, wait: float) -> None:
+    model = resolve_for(MODELS[sku], protocol="1/1", hardware=hardware)
+    assert model.scenes is not None
+    assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == wait
