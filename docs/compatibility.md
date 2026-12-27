@@ -374,7 +374,7 @@ Choose a DIY slot from 1 to 240 for Paint and palettes.
 Where `master` required only power, brightness and colour mode, H1A43 setup now also waits for firmware,
 hardware, installed light count and segment replies.  Missing replies can delay setup.
 
-For H1AB2, select Shine by editor ID 15 rather than `template:layered:shine`.
+For H1AB2, select Sparkle by editor ID 15 rather than `template:layered:shine`.
 H1AB2 no longer accepts Music, Chase or the Sections variant of Blinking in Basic or Mixed palettes.
 Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
 Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
