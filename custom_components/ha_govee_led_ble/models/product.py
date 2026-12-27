@@ -985,9 +985,7 @@ class Resolved:
         count = self.sections.count if self.sections else 1
         if isinstance(count, Lights):
             count = count.groups(1, limit=count.maximum or count.count or 1)
-        fit = any(
-            EffectKind.LAYERED in design.kinds and design.editor.options.get("resize", True) for design in self.designs
-        )
+        fit = any(EffectKind.LAYERED in design.kinds for design in self.designs)
         if layout is None:
             return Geometry(count, fit_layered=fit)
         return Geometry(count, layout.count, fit, layout.strings, layout.physical_limit)

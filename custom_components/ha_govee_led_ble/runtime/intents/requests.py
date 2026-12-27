@@ -314,6 +314,7 @@ class LayeredEffect:
     code: int
     scene: bool = False
     reply: LayeredReply = "status"
+    template: bool = False  # a built-in template, sent at its own size
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 
+from custom_components.ha_govee_led_ble.effects import grouped
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
@@ -180,6 +181,15 @@ def test_brilliant_keeps_its_random_range_unfitted() -> None:
     _, body = next(uploads(frames(model, compile_content(model, layered_template(model, 21)).intent)))
 
     assert bytes.fromhex("012000021e0a0001ff") in body
+
+
+def test_an_effect_built_from_brilliant_is_fitted_to_the_strip() -> None:
+    model = _at("1.00.14")
+    template = layered_template(model, 21)
+    built = {"kind": template["kind"], "layers": grouped.materialise(template, model)["layers"]}
+    _, body = next(uploads(frames(model, compile_content(model, built, diy_code=37).intent)))
+
+    assert bytes.fromhex("01200002190a0001ff") in body
 
 
 @pytest.mark.parametrize(

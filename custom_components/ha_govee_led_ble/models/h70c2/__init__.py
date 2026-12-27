@@ -46,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start,
     )
     yield spec.design(unit.menu.paint(lights), via.upload_then_start(fixed=800))
-    yield spec.design(unit.menu.layers(templates, resize=False), via.workshop_then_start)
+    yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
     yield spec.reports(read.mode, read.sections(4), on_connect)

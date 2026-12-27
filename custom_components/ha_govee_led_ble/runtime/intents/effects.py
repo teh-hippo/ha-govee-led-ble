@@ -65,7 +65,7 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             return [*upload(pairs, speed, palette, combined=combined), _start(route, intent)]
     route = _transferred(m, EffectKind.LAYERED, Transfer.BYTE_INDEX)
     geometry = None
-    if not intent.scene and m.geometry.fit_layered and m.lights is not None:
+    if not intent.template and m.geometry.fit_layered and m.lights is not None:
         geometry = effect_bodies.SceneGeometry(m.lights)
     return [*effect_bodies.layered_effect(intent.layers, geometry), _start(route, intent)]
 
