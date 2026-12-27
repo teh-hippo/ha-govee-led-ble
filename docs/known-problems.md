@@ -15,7 +15,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H1A42:** Illumination and White Light are unavailable because the lamp refuses them.
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
 - **H6093:** Initialisation replaces the current appearance.  Direct star and aurora edits require protocol 1/1.
-  On other controllers, create a complete Projection effect in Studio.
+  Other controllers do not report their current appearance, so create a complete Projection effect in Studio instead.
 - **White balance:** Home Assistant cannot reset the gains to the lamp's defaults.
 
 ## Brightness and segment controls
