@@ -6,9 +6,9 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
+from custom_components.ha_govee_led_ble.models.vocab import Control, Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
-from custom_components.ha_govee_led_ble.runtime.intents import Query, SegmentBrightness, SetRegister, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Query, SegmentBrightness, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import frame, lamp_for
@@ -28,13 +28,10 @@ def test_startup_reads_panel_brightness(protocol: str) -> None:
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
-def test_power_on_behaviour_reads_and_writes_the_memory_register(protocol: str) -> None:
+def test_power_on_behaviour_is_not_offered(protocol: str) -> None:
     model = resolve_for(MODELS["H60A1"], protocol=protocol)
-    assert Control.POWER_ON_BEHAVIOUR in model.controls
-    assert frames(model, Query(Read.POWER_ON_BEHAVIOUR)) == [frame(0xAA, 0x41)]
-    assert decode(model, frame(0xAA, 0x41, 0, 2)) == Reply((Read.POWER_ON_BEHAVIOUR, 0), {"power_on_behaviour": 2})
-    for value in range(3):
-        assert frames(model, SetRegister(Register.POWER_ON_BEHAVIOUR, value)) == [frame(0x33, 0x41, 2, value)]
+    assert Control.POWER_ON_BEHAVIOUR not in model.controls
+    assert Read.POWER_ON_BEHAVIOUR not in model.status.reads
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
