@@ -86,6 +86,9 @@ class _CurtainFamily(OwnPaletteFamily):
                 for attribute, wire in spec.fields(name, value).items():
                     setattr(options, attribute, wire)
                     written += 1
+            if "point" in chosen.settings and options.direction in _POINTED:
+                options.point = _point(options, content)
+                written += _POINT_SIZE
         body.palette = child(_WIRE.CurtainPalette, body)
         body.palette.num_colours = len(palette)
         body.palette.colours = [rgb_node(body.palette, colour) for colour in palette]
@@ -192,4 +195,114 @@ _SPIN = _CurtainFamily(
     ),
 )
 
-PALETTE = PaletteSpec(families=(_UNDULATE, _SPIN, _SMUDGE), own_subtype=Subtype.curtain_animation)
+_D = _WIRE.EffectDirection
+_POINTED = frozenset((_D.around_point, _D.into_point, _D.out_of_point))
+_POINT_SIZE = 3
+_POINT_SHAPE = _Setting("Point Shape", 0, 0, 2, ("Round", "Rectangle", "Diamond"), lambda _: {})
+_POINT_NAMES = (
+    "Top left",
+    "Top",
+    "Top right",
+    "Left",
+    "Centre",
+    "Right",
+    "Bottom left",
+    "Bottom",
+    "Bottom right",
+)
+_POINT = _Setting("Effect Center Point", 4, 0, len(_POINT_NAMES) - 1, _POINT_NAMES, lambda _: {})
+_POINT_SETTINGS = {"point_shape": _POINT_SHAPE, "point": _POINT}
+
+
+def _point(options: Any, content: Mapping[str, Any]) -> Any:
+    shape, index = (
+        integer(content, name, spec.low, spec.high) if name in content else spec.default
+        for name, spec in _POINT_SETTINGS.items()
+    )
+    point = child(_WIRE.DirectionPoint, options)
+    point.shape = _WIRE.PointShape(shape)
+    point.x = (0, _COLUMNS // 2, _COLUMNS - 1)[index % 3]
+    point.y = (_ROWS - 1, _ROWS // 2, 0)[index // 3]
+    return point
+
+
+_DIRECTION_NAMES = {
+    _D.up: "Up",
+    _D.down: "Down",
+    _D.left: "Left",
+    _D.right: "Right",
+    _D.to_middle_vertically: "Top and bottom to middle",
+    _D.to_middle_horizontally: "Sides to middle",
+    _D.around_point: "In and out around a point",
+    _D.into_point: "Into a point",
+    _D.out_of_point: "Out of a point",
+}
+
+
+def _directions(*directions: Any) -> _Setting:
+    return _Setting(
+        "Direction",
+        0,
+        0,
+        len(directions) - 1,
+        tuple(_DIRECTION_NAMES[direction] for direction in directions),
+        lambda value: {"direction": directions[value]},
+    )
+
+
+_FLOWING = _directions(_D.to_middle_vertically, _D.to_middle_horizontally, _D.around_point)
+_LAYERING = _directions(_D.up, _D.down, _D.left, _D.right, _D.into_point, _D.out_of_point)
+_ON_OFF = ("Off", "On")
+_GRADIENT = _Setting("Gradient Effect", 1, 0, 1, _ON_OFF)
+
+_FLOW = _CurtainFamily(
+    code=int(_WIRE.CurtainEffectType.flow),
+    key="flow",
+    label="Flow",
+    supports_multi=False,
+    speed_default=50,
+    body_type=_WIRE.Flow,
+    variant_type=_WIRE.FlowVariant,
+    variants=(
+        _Variant(
+            _style(_WIRE.FlowVariant.flexing, "Flexing"),
+            "flexing",
+            _WIRE.Flexing,
+            {
+                "progressive_brightness": _Setting("Progressive Brightness", 1, 0, 1, _ON_OFF),
+                "direction": _FLOWING,
+                **_POINT_SETTINGS,
+            },
+        ),
+        _Variant(
+            _style(_WIRE.FlowVariant.layer, "Layer"),
+            "layer",
+            _WIRE.Layer,
+            {
+                "block_length": _Setting("Color Block Length", 1, 1, 50),
+                "direction": _LAYERING,
+                **_POINT_SETTINGS,
+                "gradient": _GRADIENT,
+            },
+        ),
+        _Variant(
+            _style(_WIRE.FlowVariant.fill, "Fill"),
+            "fill",
+            _WIRE.Fill,
+            {
+                "circuit": _Setting("Circuit", 1, 0, 1, _ON_OFF),
+                "direction": _LAYERING,
+                **_POINT_SETTINGS,
+                "gradient": _GRADIENT,
+            },
+        ),
+        _Variant(
+            _style(_WIRE.FlowVariant.alternate, "Alternate"),
+            "alternate",
+            _WIRE.Alternate,
+            {"direction": _FLOWING, **_POINT_SETTINGS, "gradient": _GRADIENT},
+        ),
+    ),
+)
+
+PALETTE = PaletteSpec(families=(_UNDULATE, _SPIN, _FLOW, _SMUDGE), own_subtype=Subtype.curtain_animation)

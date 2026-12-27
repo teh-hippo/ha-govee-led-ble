@@ -110,6 +110,10 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
         ({"family": 6, "variant": 2}, "03 0a 0d"),
         ({"family": 6, "variant": 2, "portions": 4, "centre": 0}, "04 00 19"),
         ({"family": 6, "variant": 2, "centre": 4}, "03 13 00"),
+        ({"family": 2, "variant": 1}, "01 09"),
+        ({"family": 2, "variant": 2, "direction": 5, "point": 0, "point_shape": 2}, "01 0e 02 00 19 01"),
+        ({"family": 2, "variant": 3, "circuit": 0, "direction": 3, "gradient": 0}, "00 04 00"),
+        ({"family": 2, "variant": 4, "direction": 2}, "0b 00 0a 0d 01"),
     ],
 )
 def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
@@ -117,3 +121,10 @@ def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
     expected = head + bytes.fromhex(settings) + bytes([2]) + bytes(range(1, 7))
     sent = _uploaded({**content, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]})
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
+
+
+def test_flow_carries_the_point_its_direction_moves_around() -> None:
+    body = _catalogue_body("Ripple")
+    palette = [list(body[index : index + 3]) for index in range(11, len(body), 3)]
+    content = {"family": 2, "variant": 1, "speed": 9, "direction": 2, "point": 7, "palette": palette}
+    assert _uploaded(content)[: len(body) + 1] == b"\x54" + body

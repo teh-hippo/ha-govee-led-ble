@@ -592,6 +592,7 @@ types:
           cases:
             'curtain_effect_type::undulate': undulate
             'curtain_effect_type::spin': spin
+            'curtain_effect_type::flow': flow
             'curtain_effect_type::smudge': smudge
   undulate:
     seq:
@@ -686,6 +687,108 @@ types:
         type: u1
       - id: centre_y
         type: u1
+  flow:
+    seq:
+      - id: variant
+        type: u1
+        enum: flow_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: flexing
+        type: flexing
+        if: variant == flow_variant::flexing
+      - id: layer
+        type: layer
+        if: variant == flow_variant::layer
+      - id: fill
+        type: fill
+        if: variant == flow_variant::fill
+      - id: alternate
+        type: alternate
+        if: variant == flow_variant::alternate
+      - id: palette
+        type: curtain_palette
+  flexing:
+    seq:
+      - id: progressive_brightness
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+  layer:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  fill:
+    seq:
+      - id: circuit
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  alternate:
+    seq:
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  direction_point:
+    doc: The shape and centre that an effect moving around, into or out of a point uses.
+    seq:
+      - id: shape
+        type: u1
+        enum: point_shape
+        valid:
+          in-enum: true
+      - id: x
+        type: u1
+      - id: y
+        type: u1
   smudge:
     seq:
       - id: variant
@@ -737,6 +840,33 @@ enums:
     2: wave_crest
     3: flame
     4: double_helix
+  flow_variant:
+    1: flexing
+    2: layer
+    3: fill
+    4: alternate
+  effect_direction:
+    1: up
+    2: down
+    3: left
+    4: right
+    9: to_middle_vertically
+    10: to_middle_horizontally
+    11: around_point
+    13: into_point
+    14: out_of_point
+    15: snake_from_bottom_left
+    16: snake_from_top_left
+    17: snake_from_top_right
+    18: snake_from_bottom_right
+    19: converge_clockwise
+    20: converge_anticlockwise
+    21: spread_anticlockwise
+    22: spread_clockwise
+  point_shape:
+    0: round
+    1: rectangle
+    2: diamond
   spin_variant:
     1: lollipop
     2: windmill

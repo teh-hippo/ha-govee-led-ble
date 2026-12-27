@@ -198,3 +198,7 @@ within a frame, not the time before the next frame.  Choose **Still** for no mov
 **Undulate** plays as **Wave Crest**, **Flame** or **Double Helix**.  Wave Crest sets the **Max Point**, **Frequency** and whether the waves share a colour.
 Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect**.
 **Spin** plays as **Lollipop** or **Windmill** with 2 to 10 **Equal Portions**.  Windmill turns around a corner or the centre of the curtain.
+**Flow** plays as **Flexing**, **Layer**, **Fill** or **Alternate**, each with a **Direction**.
+Flexing and Alternate move towards the middle or in and out around a point.  Layer and Fill move up, down, left, right, into a point or out of one.
+A point direction also sets the **Point Shape** and one of nine **Effect Center Point** positions.
+Flexing sets **Progressive Brightness**, Layer sets the **Color Block Length** and Fill sets **Circuit**.  Layer, Fill and Alternate offer a **Gradient Effect**.
