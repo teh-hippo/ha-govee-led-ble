@@ -18,11 +18,11 @@ class _HeadFamily(OwnPaletteFamily):
     def studio(self) -> dict[str, Any]:
         return {}
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, direction: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         root = _WIRE.PaletteBody()
-        root.variant, root.speed = _WIRE.PaletteEffect(self.code), speed
+        root.effect, root.speed = _WIRE.PaletteEffect(self.code), speed
         if root.has_direction:
-            root.direction = _WIRE.PaletteDirection(variant)
+            root.direction = _WIRE.PaletteDirection(direction)
         root.num_colours = len(palette)
         root.colours = [rgb_node(root, colour) for colour in palette]
         root.len_body = root.body_size

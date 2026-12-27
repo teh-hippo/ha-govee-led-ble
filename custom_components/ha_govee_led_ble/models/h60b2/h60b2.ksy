@@ -713,7 +713,7 @@ types:
       - id: len_body
         type: u2
         doc: Counts only the bytes after the length field.
-      - id: variant
+      - id: effect
         type: u1
         enum: palette_effect
         valid:
@@ -740,7 +740,7 @@ types:
       encoded_size:
         value: sizeof<u2> + len_body
       has_direction:
-        value: variant == palette_effect::marquee or variant == palette_effect::bloom or variant ==
+        value: effect == palette_effect::marquee or effect == palette_effect::bloom or effect ==
           palette_effect::rainbow
   flags_reply:
     params:
