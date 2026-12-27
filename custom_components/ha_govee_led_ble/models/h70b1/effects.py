@@ -460,7 +460,7 @@ _RANDOM = _CurtainFamily(
     secondary_label="Background color",
     variants=(
         _Variant(
-            _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball"),
+            _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball", 2),
             "bouncing_ball",
             _WIRE.BouncingBall,
             {"quantity": _Setting(_QUANTITY, 3, 1, 3), "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},

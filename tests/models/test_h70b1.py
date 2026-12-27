@@ -181,13 +181,18 @@ def test_fireworks_has_no_speed_and_a_dark_background_unless_one_is_chosen() -> 
 @pytest.mark.parametrize(
     ("content", "error"),
     [
-        ({"family": 3, "variant": 1}, "no secondary colours"),
+        ({"family": 3, "variant": 3}, "no secondary colours"),
         ({"family": 3, "variant": 2, "secondary": [[1, 1, 1], [2, 2, 2]]}, "requires 1 to 1 secondary colours"),
     ],
 )
 def test_random_takes_a_background_colour_only_where_it_has_one(content, error) -> None:
     with pytest.raises(EffectError, match=error):
         _uploaded({"speed": 50, "palette": [[1, 2, 3]], "secondary": [[0, 0, 0]], **content})
+
+
+def test_bouncing_ball_needs_two_colours() -> None:
+    with pytest.raises(EffectError, match="2 to 8 colours"):
+        _uploaded({"family": 3, "variant": 1, "speed": 50, "palette": [[1, 2, 3]]})
 
 
 def _png(*colours: tuple[int, int, int]) -> str:
