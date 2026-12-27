@@ -12,6 +12,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .music import music
+from .palette import PALETTE
 from .templates import templates
 
 protocols = ("1/1", "2/1")
@@ -36,7 +37,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.device_presets(limit=6)
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
     yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
