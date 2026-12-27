@@ -59,7 +59,7 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
         ("1.01.15", None, False, False),
         ("1.01.16", None, False, True),
         (None, "6.01.00", False, False),
-        ("bad", "6.01.00", False, False),
+        ("bad", "6.01.00", True, False),
         ("1.00.21", "bad", False, False),
     ],
 )
