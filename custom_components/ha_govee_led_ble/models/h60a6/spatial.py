@@ -13,6 +13,7 @@ _OFFSETS = {1: (0, -50), 2: (0, 50), 3: (50, 0), 4: (-50, 0)}
 _MAX_COLOURS = 8
 _POINT_LIMIT = 120
 _GAP = 5
+_STARTING_POINTS = (1, 61)
 _DIM_BACKGROUND = (9, 11, 12)
 _BACKGROUND = (0, 0, 255)
 _FLOW = ("up", "down", "left", "right")
@@ -139,6 +140,8 @@ def _points(content: Mapping[str, Any], count: int, seed: bytes) -> tuple[int, .
     saved = content.get("points")
     if "points" in content and (not isinstance(saved, list) or len(saved) != count):
         raise EffectError("points must match count")
+    if saved is None and count == len(_STARTING_POINTS):
+        return _STARTING_POINTS
     # Replay the same spaced draw when the editor has not stored explicit positions.
     draw = Random(seed)  # noqa: S311 - repeatable visual pattern
     available = list(range(_POINT_LIMIT + 1))
