@@ -112,6 +112,12 @@ H6127_REFERENCE_DIFFERENCES = (
         "the modern brightness register accepts zero percent",
     ),
     (
+        ("fw1.03.01-hw1.00.03",),
+        ("boolean.gradual.",),
+        "extra",
+        "a lamp without a protocol ID from 1.03.01 gets the goods type 17 colour page, which offers Gradual",
+    ),
+    (
         ("pact10.4-",),
         ("boolean.gradual.",),
         "extra",
