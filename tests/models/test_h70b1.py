@@ -108,6 +108,8 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
 @pytest.mark.parametrize(
     ("content", "settings"),
     [
+        ({"family": 1, "variant": 1}, "01 00 03 01 1a 01 00"),
+        ({"family": 1, "variant": 1, "start_x": 20, "start_y": 6, "end_y": 16}, "01 14 03 06 10 01 00"),
         ({"family": 1, "variant": 2}, "0a 01 00"),
         ({"family": 1, "variant": 2, "max_point": 26, "frequency": 3, "same_colour": 1}, "1a 03 01"),
         ({"family": 6, "variant": 2}, "03 0a 0d"),
@@ -132,6 +134,12 @@ def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
     expected = head + bytes.fromhex(settings) + bytes([2]) + bytes(range(1, 7))
     sent = _uploaded({**content, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]})
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
+
+
+def test_rhythm_refuses_a_brightness_interval_too_short_for_its_blocks() -> None:
+    content = {"family": 1, "variant": 1, "speed": 50, "block_length": 6, "start_y": 6, "end_y": 16}
+    with pytest.raises(EffectError, match="brightness interval"):
+        _uploaded({**content, "palette": [[1, 2, 3]]})
 
 
 def test_flow_carries_the_point_its_direction_moves_around() -> None:

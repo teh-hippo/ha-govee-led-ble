@@ -144,6 +144,23 @@ _SMUDGE = _CurtainFamily(
     ),
 )
 
+_RHYTHM = {
+    "start_x": _Setting("Abscissa of the Starting Point", 0, 0, _COLUMNS),
+    "block_length": _Setting("Color Block Length", 3, 1, _ROWS - 6),
+    "start_y": _Setting("Brightness Interval Start", 1, 1, _ROWS),
+    "end_y": _Setting("Brightness Interval End", _ROWS, 1, _ROWS),
+    "frequency": _FREQUENCY,
+    "same_colour": _SAME_COLOUR,
+}
+
+
+def _rhythm(options: Any, _content: Mapping[str, Any]) -> int:
+    if options.end_y - options.start_y < max(10, options.block_length + 5):
+        raise EffectError("the brightness interval must span at least 10 rows and 5 more than the block length")
+    options.grouping = _WIRE.RhythmGrouping.individual
+    return 1
+
+
 _UNDULATE = _CurtainFamily(
     code=int(_WIRE.CurtainEffectType.undulate),
     key="undulate",
@@ -153,6 +170,7 @@ _UNDULATE = _CurtainFamily(
     body_type=_WIRE.Undulate,
     variant_type=_WIRE.UndulateVariant,
     variants=(
+        _Variant(_style(_WIRE.UndulateVariant.rhythm, "Rhythm"), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm),
         _Variant(
             _style(_WIRE.UndulateVariant.wave_crest, "Wave Crest"),
             "wave_crest",

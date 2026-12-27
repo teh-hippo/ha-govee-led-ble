@@ -608,6 +608,9 @@ types:
         type: u1
         valid:
           max: 100
+      - id: rhythm
+        type: rhythm
+        if: variant == undulate_variant::rhythm
       - id: wave_crest
         type: wave_crest
         if: variant == undulate_variant::wave_crest
@@ -619,6 +622,77 @@ types:
         if: variant == undulate_variant::double_helix
       - id: palette
         type: curtain_palette
+  rhythm:
+    seq:
+      - id: grouping
+        type: u1
+        enum: rhythm_grouping
+        valid:
+          in-enum: true
+      - id: start_x
+        type: u1
+        valid:
+          max: 20
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 20
+      - id: start_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: end_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: group
+        type: rhythm_group
+        if: grouping == rhythm_grouping::grouped
+  rhythm_group:
+    doc: The first group's colours, then the area of the second, whose colours follow as the palette.
+    seq:
+      - id: first_palette
+        type: curtain_palette
+      - id: start_x
+        type: u1
+        valid:
+          max: 20
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 20
+      - id: start_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: end_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
   wave_crest:
     seq:
       - id: max_point
@@ -1089,6 +1163,7 @@ enums:
     6: spin
     7: smudge
   undulate_variant:
+    1: rhythm
     2: wave_crest
     3: flame
     4: double_helix
@@ -1143,6 +1218,9 @@ enums:
   spin_variant:
     1: lollipop
     2: windmill
+  rhythm_grouping:
+    1: individual
+    2: grouped
   smudge_variant:
     1: graffiti
     2: cover
