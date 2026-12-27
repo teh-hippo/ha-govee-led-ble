@@ -36,6 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=(0, 99),
     )
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(read.switch_mask, read.sections(4, replay_levels_through=100), read.mode)
 
