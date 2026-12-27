@@ -17,7 +17,7 @@ def discovery_sku(name: str) -> str | None:
     """Parse a discovery name without deciding whether the SKU is registered."""
     if match := _BRANDED_NAME.fullmatch(name.rstrip("_")):
         return match[1]
-    if name.startswith("GVH"):
+    if name.startswith(("GVH", "GVR")):
         sku, separator, suffix = name[2:].partition("_")
         if separator:
             return sku.upper() if _GVH_SUFFIX.fullmatch(suffix) else None
@@ -33,8 +33,8 @@ class NameForm(StrEnum):
 
     BRANDED = "branded"  # ihoment_, Govee_ or Minger_
     GBK = "gbk"
-    GVH_UNDERSCORE = "gvh_underscore"
-    GVH_COMPACT = "gvh_compact"
+    GVH_UNDERSCORE = "gvh_underscore"  # GVH or GVR, then the SKU and an underscore
+    GVH_COMPACT = "gvh_compact"  # GVH or GVR without an underscore
     GV = "gv"
 
 
@@ -46,7 +46,7 @@ def name_form(name: str, sku: str) -> NameForm | None:
         return NameForm.GBK
     if name.startswith(("ihoment_", "Govee_", "Minger_")):
         return NameForm.BRANDED
-    if name.startswith("GVH"):
+    if name.startswith(("GVH", "GVR")):
         return NameForm.GVH_UNDERSCORE if "_" in name else NameForm.GVH_COMPACT
     return NameForm.GV
 

@@ -29,6 +29,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scene
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h66a0.video import CONTRAST
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
+from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.product import (
@@ -1121,6 +1122,12 @@ def test_ble_names_only_match_the_named_prefix_forms() -> None:
 @pytest.mark.parametrize("name", ["H6102_EEFF", "GVH_H6102_EEFF", "GV6102"])
 def test_legacy_names_still_identify_a_configured_model(name: str) -> None:
     assert registry.model_from_ble_name(name) == "H6102"
+    assert registry.discovery_model_from_ble_name(name) is None
+
+
+@pytest.mark.parametrize(("name", "sku"), [("GVR6102_EEFF", "R6102"), ("GVR6102EEFF", "R6102"), ("GVR6102", None)])
+def test_gvr_names_carry_the_sku_after_the_prefix(name: str, sku: str | None) -> None:
+    assert discovery_sku(name) == sku
     assert registry.discovery_model_from_ble_name(name) is None
 
 
