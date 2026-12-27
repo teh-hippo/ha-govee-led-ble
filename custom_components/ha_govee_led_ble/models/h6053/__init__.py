@@ -45,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
     yield spec.music(
-        music(extended=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
+        music(palette_modes=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
         protocol_1_1_selector if protocol_1_1 else via.paired_music,
         sensitivity=(0, 99),
     )

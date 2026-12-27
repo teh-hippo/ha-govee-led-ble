@@ -29,7 +29,7 @@ _BASE_MODES = (
     MusicMode("spray", MusicCode.spray, colour_targets=_TARGETS),
 )
 
-_EXTENDED_MODES = (
+_WITH_PALETTE_MODES = (
     *_BASE_MODES,
     MusicMode("beat", MusicCode.beat_palette, MusicPreset((RED, GREEN, BLUE), {}), palette_range=(2, 8)),
     MusicMode("torch", MusicCode.torch, MusicPreset(MUSIC_PALETTE, {})),
@@ -38,8 +38,8 @@ _EXTENDED_MODES = (
 )
 
 
-def music(*, extended: bool, protocol_1_1: bool) -> tuple[MusicMode, ...]:
-    modes = _EXTENDED_MODES if extended else _BASE_MODES
+def music(*, palette_modes: bool, protocol_1_1: bool) -> tuple[MusicMode, ...]:
+    modes = _WITH_PALETTE_MODES if palette_modes else _BASE_MODES
     if not protocol_1_1:
         return modes
     codes = {mode.name: mode for mode in _PROTOCOL_1_1_CODES}
