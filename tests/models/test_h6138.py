@@ -59,6 +59,25 @@ def test_scene_start_and_mode_readback(fw, pair, key, selector, upload) -> None:
     assert isinstance(observed, Reply) and observed.fields["mode"] == ("scene", selector)
 
 
+@pytest.mark.parametrize("sku", ["H6138", "H6139"])
+@pytest.mark.parametrize(
+    ("fw", "hw", "listed", "gap"),
+    [
+        ("1.07.00", "1.00.01", False, 0.3),
+        ("1.06.99", "1.00.01", False, 0.0),
+        ("1.07.00", "2.01.00", False, 0.0),
+        ("2.04.00", "1.00.01", True, 0.0),
+        ("2.04.00", "2.01.00", True, 0.0),
+    ],
+)
+def test_music_waits_before_each_write_only_with_uploaded_effects_on_hardware_1x(sku, fw, hw, listed, gap) -> None:
+    model = MODELS[sku]
+    pair = model.protocols[0] if listed else None if model.name_chosen else model.protocols[-1]
+    resolved = resolve_for(model, firmware=fw, hardware=hw, protocol=pair)
+    assert resolved.music_spec is not None
+    assert resolved.music_spec.before_write_interval == gap
+
+
 @pytest.mark.parametrize("pair", [1, 2])
 @pytest.mark.parametrize(
     "lamp",
