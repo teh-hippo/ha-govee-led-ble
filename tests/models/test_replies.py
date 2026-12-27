@@ -482,12 +482,6 @@ def test_a_zero_brightness_register_queries_as_zero(
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
 
 
-def test_h6102_below_1_03_01_ignores_unasked_reports() -> None:
-    model = resolve_for(MODELS["H6102"], protocol="1/1", firmware="1.03.00", hardware="1.00.01")
-    assert decode(model, frame(0xEE, 0x20, 0x80)) is None
-    assert decode(model, frame(0xAA, 4, 0x80)) is not None
-
-
 @pytest.mark.parametrize("sku", MODELS)
 def test_a_mode_is_named_only_where_the_model_describes_it(sku: str) -> None:
     model = _current(sku)

@@ -19,7 +19,8 @@ _DIFFICULTIES = ("low", "medium", "high")
 _LEVELS = 7
 _INTERVALS = (14, 28, 42, 56, 70, 98, 126)
 _ROUND_MS = 300_000
-_UNSET_MS = 0xFFFFFF
+_UNSET = 0xFF
+_DEFAULTS = {"sensitivity": 50, "level": 2, "display": "cycle", "difficulty": "low"}
 _WON = 2
 _WON_RESULT, _LOST_RESULT = "won", "lost"
 
@@ -47,8 +48,11 @@ def _whole(value: object, low: int, high: int) -> int:
     return value
 
 
-def _settings(values: Mapping[str, Any]) -> tuple[str, int, int, int | None]:
-    game, display = values["game"], values["display"]
+def _settings(chosen: Mapping[str, Any]) -> tuple[str, int, int, int | None]:
+    values = {**_DEFAULTS, **{name: value for name, value in chosen.items() if value is not None}}
+    if values.keys() - {"game", *_DEFAULTS}:
+        raise ValueError("unknown game setting")
+    game, display = values.get("game"), values["display"]
     if game not in _GAMES or display not in _DISPLAYS or values["difficulty"] not in _DIFFICULTIES:
         raise ValueError("unknown game setting")
     sensitivity = _whole(values["sensitivity"], 1, PERCENT_MAX)
@@ -90,7 +94,7 @@ def _attributes(game: str, sensitivity: int, setting: int, difficulty: int, rema
     return {
         "sensitivity": sensitivity,
         "display": "action",
-        "difficulty": _DIFFICULTIES[min(difficulty, len(_DIFFICULTIES) - 1)],
+        "difficulty": _DIFFICULTIES[difficulty] if difficulty < len(_DIFFICULTIES) else difficulty,
         "remaining_seconds": remaining_ms // 1000,
     }
 
@@ -101,11 +105,12 @@ def _value(game: str, attributes: Mapping[str, object]) -> tuple[str, tuple[tupl
 
 def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
     if getattr(data.mode, "name", None) != "game":
-        return {"game": None}
+        return {}
     body = data.mode_body
     elapsed = body.elapsed_ms
-    remaining = 0 if elapsed in (0, _UNSET_MS) or elapsed > _ROUND_MS else _ROUND_MS - elapsed
-    game = body.game.name
+    unset = elapsed == 0 or elapsed & 0xFF == _UNSET or elapsed > _ROUND_MS
+    remaining = 0 if unset else _ROUND_MS - elapsed
+    game = "clap" if body.game == 1 else "sound_wave"
     return {"game": _value(game, _attributes(game, body.sensitivity, body.setting, body.difficulty, remaining))}
 
 

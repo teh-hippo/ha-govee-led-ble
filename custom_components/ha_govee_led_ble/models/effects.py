@@ -65,6 +65,8 @@ class EffectRoute:
     packet_gap: float | None = field(default=None, kw_only=True)
     # Brightness algorithm sent in every layer of a layered effect not started from a preset; None: the content's own.
     authored_brightness_algorithm: int | None = field(default=None, kw_only=True)
+    # Seconds before each write of a layered effect not started from a preset; None: before_write_interval.
+    authored_before_write_interval: float | None = field(default=None, kw_only=True)
     editor: Editor | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:

@@ -109,15 +109,14 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
 
 
 @pytest.mark.parametrize(
-    ("lamp", "pauses"),
+    ("lamp", "pause"),
     [
-        pytest.param(_h6199(2, b"1.07.02", b"1.00.05"), (0.12, 0.12), id="hardware-1x"),
-        pytest.param(_h6199(2, b"1.07.02", b"2.01.05"), (0.12, None), id="hardware-2.01"),
-        pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), (None, None), id="hardware-3x"),
+        pytest.param(_h6199(2, b"1.07.02", b"1.00.05"), 0.12, id="hardware-1x"),
+        pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), None, id="hardware-3x"),
     ],
     indirect=["lamp"],
 )
-async def test_h6199_waits_before_every_palette_and_layer_write_on_paced_hardware(hass, lamp, monkeypatch, pauses):
+async def test_h6199_waits_before_every_palette_and_layer_write_on_paced_hardware(hass, lamp, monkeypatch, pause):
     lamp.white_balance_position = bytes([50])
     base = lamp.speaks.model.product
     device = Device(
@@ -143,8 +142,7 @@ async def test_h6199_waits_before_every_palette_and_layer_write_on_paced_hardwar
         device.identity.current, {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
     )
     try:
-        palette = PaletteDiy(((0, 0),), 50, ((255, 0, 0),) * 8, combined=True, code=1)
-        for intent, pause in zip((palette, layered.intent), pauses, strict=True):
+        for intent in (PaletteDiy(((0, 0),), 50, ((255, 0, 0),) * 8, combined=True, code=1), layered.intent):
             events.clear()
             await device.submit(intent)
             writes = [index for index, event in enumerate(events) if event == "write"]

@@ -156,13 +156,13 @@
     },
     "start_game": {
       "name": "Start game",
-      "description": "Start the lamp's sound wave or clap game. The clap game's action display also starts a five-minute round.",
+      "description": "Start one of the lamp's games. Omitted settings take the lamp's defaults, and settings a game does not use are ignored.",
       "fields": {
-        "game": {"name": "Game", "description": "Which game to play."},
-        "sensitivity": {"name": "Sensitivity", "description": "How readily the microphone responds."},
-        "level": {"name": "Level", "description": "Sound wave game level."},
-        "display": {"name": "Display", "description": "How the clap game shows each clap."},
-        "difficulty": {"name": "Difficulty", "description": "Clap game difficulty with the action display."}
+        "game": {"name": "Game", "description": "Which of the lamp's games to play."},
+        "sensitivity": {"name": "Sensitivity", "description": "How readily the microphone responds, as a percentage."},
+        "level": {"name": "Level", "description": "The game's level."},
+        "display": {"name": "Display", "description": "How the game shows what it hears."},
+        "difficulty": {"name": "Difficulty", "description": "How hard the game is."}
       }
     },
     "get_lamp_presets": {

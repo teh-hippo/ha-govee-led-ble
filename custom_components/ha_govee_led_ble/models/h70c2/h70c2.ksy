@@ -1075,17 +1075,15 @@ types:
       - id: sensitivity
         type: u1
       - id: game
+        doc: One is the clap game; every other value is the sound wave game.
         type: u1
-        enum: game
-        valid:
-          in-enum: true
       - id: setting
-        doc: The sound wave game's level, or the clap game's display.
+        doc: The sound wave game's level, or the clap game's display, where one is the action display.
         type: u1
       - id: difficulty
         type: u1
       - id: elapsed_ms
-        doc: How long the clap game's round has run; all ones or zero when none is running.
+        doc: How long the clap game's round has run; zero, or a first byte of all ones, when none is running.
         type: b24le
       - id: unknown_tail
         size-eos: true

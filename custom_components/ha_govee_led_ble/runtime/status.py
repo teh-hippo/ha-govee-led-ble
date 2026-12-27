@@ -98,8 +98,6 @@ def decode(
         return _decode_bulk(model, notify.body, bulk, factory_geometry)
     body = notify.body
     if notify.header == REPORT_PREFIX:
-        if not model.status.reads_unasked:
-            return None
         key = (REPORT, int(body.report))
         report = getattr(body.report, "name", None)
         if report in ("physical_ic_count", "installed_light_count"):

@@ -147,8 +147,7 @@ _ACTION = (("sensitivity", 50), ("display", "action"))
 
 
 def _game(game: str, **values: object) -> SetOwn:
-    chosen = {"sensitivity": 50, "level": 2, "display": "cycle", "difficulty": "low"}
-    return SetOwn("game", {"game": game, **chosen, **values})
+    return SetOwn("game", {"game": game, **values})
 
 
 @pytest.mark.parametrize(
@@ -170,7 +169,13 @@ def test_games_start_at_firmware_1_00_10() -> None:
 
 
 @pytest.mark.parametrize(
-    ("value", "message"), [({"level": 8}, "between 1 and 7"), ({"sensitivity": 0}, "between 1 and 100")]
+    ("value", "message"),
+    [
+        ({"level": 8}, "between 1 and 7"),
+        ({"sensitivity": 0}, "between 1 and 100"),
+        ({"display": "flash"}, "unknown"),
+        ({"speed": 1}, "unknown"),
+    ],
 )
 def test_games_refuse_settings_out_of_range(value: dict, message: str) -> None:
     with pytest.raises(ValueError, match=message):
@@ -184,6 +189,8 @@ def test_games_refuse_settings_out_of_range(value: dict, message: str) -> None:
         ("3201000000000000", ("clap", (("sensitivity", 50), ("display", "cycle")))),
         ("3201010230750000", ("clap", (*_ACTION, ("difficulty", "high"), ("remaining_seconds", 270)))),
         ("32010101ffffff", ("clap", (*_ACTION, ("difficulty", "medium"), ("remaining_seconds", 0)))),
+        ("32010103ff1000", ("clap", (*_ACTION, ("difficulty", 3), ("remaining_seconds", 0)))),
+        ("320205", ("sound_wave", (("sensitivity", 50), ("level", 5)))),
     ],
 )
 def test_games_read_from_the_mode_reply(body: str, game: tuple) -> None:
@@ -192,9 +199,9 @@ def test_games_read_from_the_mode_reply(body: str, game: tuple) -> None:
     assert reply.fields["mode"] == ("game", None) and reply.fields["game"] == game
 
 
-def test_other_modes_clear_the_game() -> None:
+def test_other_modes_leave_the_game_alone() -> None:
     reply = decode(_at("1.00.10"), frame(0xAA, 0x05, 0x04, 0x01, 0x00))
-    assert isinstance(reply, Reply) and reply.fields["game"] is None
+    assert isinstance(reply, Reply) and "game" not in reply.fields
 
 
 @pytest.mark.parametrize(("body", "result"), [("02983a00", ("won", (("seconds", 15.0),))), ("01", ("lost", ()))])

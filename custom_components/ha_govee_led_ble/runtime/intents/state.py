@@ -125,7 +125,11 @@ def before_write_interval(m: Resolved, intent: Intent) -> float | None:
     if isinstance(intent, Scene):
         return m.scenes.before_write_interval if m.scenes else None
     route = _route(m, intent)
-    return route.before_write_interval if route else None
+    if route is None:
+        return None
+    if isinstance(intent, LayeredEffect) and not intent.scene and route.authored_before_write_interval is not None:
+        return route.authored_before_write_interval
+    return route.before_write_interval
 
 
 def packet_gap(m: Resolved, intent: Intent) -> float | None:
