@@ -91,21 +91,14 @@ def test_brightness_scale(sku, firmware, pair, hardware, minimum, raw) -> None:
     assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 50})
 
 
+@pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
 @pytest.mark.parametrize(("firmware", "brightness"), [("1.03.00", 0), ("1.03.01", 1)])
-@pytest.mark.parametrize(("protocol", "hardware"), [("10/3", "1.00.04"), ("1/1", "2.01.00"), (None, "2.01.00")])
-def test_h6125_zero_brightness_report_floors_from_sections(firmware, brightness, protocol, hardware) -> None:
-    model = resolve_for(MODELS["H6125"], firmware=firmware, hardware=hardware, protocol=protocol)
+@pytest.mark.parametrize(("protocol", "hardware"), [("10/2", "1.00.04"), ("1/1", "2.01.00"), (None, "2.01.00")])
+def test_zero_brightness_report_floors_from_sections(sku, firmware, brightness, protocol, hardware) -> None:
+    model = resolve_for(MODELS[sku], firmware=firmware, hardware=hardware, protocol=protocol)
     report = status.decode(model, frame(0xEE, 0x20, 0))
     assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness})
     assert status.decode(model, frame(0xAA, 4, 0)) == status.Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
-
-
-@pytest.mark.parametrize(("firmware", "brightness"), [("1.03.00", 0), ("1.03.01", 1)])
-@pytest.mark.parametrize(("protocol", "hardware"), [("10/3", "1.00.04"), ("1/1", "2.01.00"), (None, "2.01.00")])
-def test_h6127_zero_brightness_report_floors_from_sections(firmware, brightness, protocol, hardware) -> None:
-    model = resolve_for(MODELS["H6127"], firmware=firmware, hardware=hardware, protocol=protocol)
-    report = status.decode(model, frame(0xEE, 0x20, 0))
-    assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness})
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])

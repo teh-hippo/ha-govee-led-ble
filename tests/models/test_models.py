@@ -1349,16 +1349,17 @@ def test_h6125_editors_follow_the_controller(
 @pytest.mark.parametrize(
     ("protocol", "firmware", "editors", "painted", "layered"),
     [
-        ("10/3", "1.03.00", True, False, False),
-        ("10/3", "1.03.01", True, True, True),
+        ("10/2", "1.03.00", True, False, False),
+        ("10/2", "1.03.01", True, True, True),
         (None, "1.03.00", True, False, False),
         (None, "1.04.00", False, False, False),
     ],
 )
-def test_h6127_editors_follow_the_controller(
-    protocol: str | None, firmware: str, editors: bool, painted: bool, layered: bool
+@pytest.mark.parametrize("sku", ["H6102", "H6127"])
+def test_editors_follow_the_controller(
+    sku: str, protocol: str | None, firmware: str, editors: bool, painted: bool, layered: bool
 ) -> None:
-    model = resolve_for(registry.MODELS["H6127"], protocol=protocol, firmware=firmware, hardware="1.00.04")
+    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.04")
     catalogue = projection.catalogue(model)
     assert bool(model.music) is editors
     assert bool(catalogue["palette"]) is editors

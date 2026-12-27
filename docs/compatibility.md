@@ -231,6 +231,12 @@ as the default for several colours.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
+Below firmware 1.03.01, every H6102 controller offers only its own music, palettes and scenes, without Paint or layer templates.
+From firmware 1.03.01, a name-chosen H6102 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+H6102 then waits 300 ms after each byte-index palette and scene upload packet and 100 ms after each Paint and layer upload packet.
+It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
+where it offers section brightness.
+From firmware 1.03.01, an unsolicited H6102 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
 H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
 They use percentages on other or unknown hardware, regardless of protocol or firmware.
@@ -305,7 +311,7 @@ H612A, H617A, H617C, H617E, H617F, H618A and H619A now wait 300 ms after each by
 and 300 ms before each music write on hardware 1.x.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects are sent with brightness algorithm 1.
-H1A42, H1A43, H6102, H6117, H6125 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
+H1A42, H1A43, H6117, H6102, H6125 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
 Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant 1 and 2,
 Colorful starry sky, Colorful meteor 1 and 2, Colorful meteor shower 1 and 2 and Sparkle.
 H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
@@ -356,7 +362,7 @@ Paint sends direction codes rather than the catalogue IDs 57–62 used by `maste
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
-For H6102, H6117, H6125, H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5, select an editor template by ID 20–32
+For H6117, H6125, H6102 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5, select an editor template by ID 20–32
 where offered, not the historical generic template IDs 501–507.
 The latter are scene selectors for saved effects.  Variants in the same family share their selector,
 so readback confirms the family but cannot distinguish its variants.
