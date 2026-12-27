@@ -209,3 +209,6 @@ Geometry draws up to three round, rectangular or rhomb shapes with a **Shape Rad
 Fireworks has no speed.  Bloom and Fireworks play on a dark background.
 **Stacking** plays as **Layer**, **Fill**, **Fade** or **Release** with the Layer directions, **Color Block Length** and **Gradient Effect**.
 Fade and Release also choose whether the blocks share a **Colour**.
+**Linearity** plays as **Pixel**, **Splice**, **Padding** or **Vibrate**, snaking from a corner or converging and spreading in either rotation.
+Pixel, Splice and Vibrate set a **Color Block Length** of 10 to 50 in steps of 10.  Pixel and Splice offer a **Gradient Effect**.
+Splice also chooses whether the blocks share a **Colour**, and Padding sets **Progressive Brightness**.

@@ -243,6 +243,14 @@ _DIRECTION_NAMES = {
     _D.around_point: "In and out around a point",
     _D.into_point: "Into a point",
     _D.out_of_point: "Out of a point",
+    _D.snake_from_bottom_left: "Snake from bottom left",
+    _D.snake_from_top_left: "Snake from top left",
+    _D.snake_from_top_right: "Snake from top right",
+    _D.snake_from_bottom_right: "Snake from bottom right",
+    _D.converge_clockwise: "Converge clockwise",
+    _D.converge_anticlockwise: "Converge anticlockwise",
+    _D.spread_anticlockwise: "Spread anticlockwise",
+    _D.spread_clockwise: "Spread clockwise",
 }
 
 
@@ -424,6 +432,49 @@ _STACKING = _CurtainFamily(
     ),
 )
 
+_TRACING = _directions(*(_D(code) for code in range(int(_D.snake_from_bottom_left), int(_D.spread_clockwise) + 1)))
+_BLOCK_STEP = 10
+_LINE_LENGTHS = tuple(str(length) for length in range(_BLOCK_STEP, 6 * _BLOCK_STEP, _BLOCK_STEP))
+_LINE_LENGTH = _Setting(
+    "Color Block Length", 1, 1, len(_LINE_LENGTHS), _LINE_LENGTHS, lambda value: {"block_length": value * _BLOCK_STEP}
+)
+
+_LINEARITY = _CurtainFamily(
+    code=int(_WIRE.CurtainEffectType.linearity),
+    key="linearity",
+    label="Linearity",
+    supports_multi=False,
+    speed_default=50,
+    body_type=_WIRE.Linearity,
+    variant_type=_WIRE.LinearityVariant,
+    variants=(
+        _Variant(
+            _style(_WIRE.LinearityVariant.pixel, "Pixel"),
+            "pixel",
+            _WIRE.Pixel,
+            {"block_length": _LINE_LENGTH, "direction": _TRACING, "gradient": _GRADIENT},
+        ),
+        _Variant(
+            _style(_WIRE.LinearityVariant.splice, "Splice"),
+            "splice",
+            _WIRE.Splice,
+            {"block_length": _LINE_LENGTH, "same_colour": _SAME_COLOUR, "direction": _TRACING, "gradient": _GRADIENT},
+        ),
+        _Variant(
+            _style(_WIRE.LinearityVariant.padding, "Padding"),
+            "padding",
+            _WIRE.Padding,
+            {"progressive_brightness": _Setting("Progressive Brightness", 1, 0, 1, _ON_OFF), "direction": _TRACING},
+        ),
+        _Variant(
+            _style(_WIRE.LinearityVariant.vibrate, "Vibrate"),
+            "vibrate",
+            _WIRE.Vibrate,
+            {"block_length": _LINE_LENGTH, "direction": _TRACING},
+        ),
+    ),
+)
+
 PALETTE = PaletteSpec(
-    families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _STACKING, _SMUDGE), own_subtype=Subtype.curtain_animation
+    families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _STACKING, _LINEARITY, _SMUDGE), own_subtype=Subtype.curtain_animation
 )

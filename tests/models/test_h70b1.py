@@ -93,6 +93,7 @@ def _uploaded(content: dict[str, Any]) -> bytes:
         ("Lollipop", {"family": 6, "variant": 1, "speed": 50, "portions": 5}),
         ("Greedy Snake", {"family": 3, "variant": 3, "speed": 50, "bean_quantity": 15}),
         ("Candy Crush", {"family": 3, "variant": 4, "speed": 78, "rectangle_size": 0}),
+        ("Reverse", {"family": 5, "variant": 5, "speed": 100, "block_length": 5, "direction": 0}),
     ],
 )
 def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, content) -> None:
@@ -119,6 +120,9 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
         ({"family": 3, "variant": 1}, "03 01"),
         ({"family": 4, "variant": 2, "direction": 4}, "01 0d 00 0a 0d 01"),
         ({"family": 4, "variant": 4, "block_length": 5, "same_colour": 1, "gradient": 0}, "05 01 01 00"),
+        ({"family": 5, "variant": 1}, "0a 0f 01"),
+        ({"family": 5, "variant": 2, "block_length": 3, "same_colour": 1, "direction": 1}, "1e 01 10 01"),
+        ({"family": 5, "variant": 4, "direction": 7}, "01 16"),
         ({"family": 3, "variant": 2, "bloom_quantity": 4, "brightness": 15}, "01 01 04 00 00 00 00 0f"),
         ({"family": 3, "variant": 6, "shapes": 2, "shape_2": 2, "radius_2": 6}, "02 00 03 02 06 01"),
     ],

@@ -595,6 +595,7 @@ types:
             'curtain_effect_type::flow': flow
             'curtain_effect_type::random': random
             'curtain_effect_type::stacking': stacking
+            'curtain_effect_type::linearity': linearity
             'curtain_effect_type::smudge': smudge
   undulate:
     seq:
@@ -956,6 +957,90 @@ types:
         type: u1
         valid:
           max: 1
+  linearity:
+    seq:
+      - id: variant
+        type: u1
+        enum: linearity_variant
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: pixel
+        type: pixel
+        if: variant == linearity_variant::pixel
+      - id: splice
+        type: splice
+        if: variant == linearity_variant::splice
+      - id: padding
+        type: padding
+        if: variant == linearity_variant::padding
+      - id: vibrate
+        type: vibrate
+        if: variant == linearity_variant::vibrate
+      - id: palette
+        type: curtain_palette
+  pixel:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  splice:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  padding:
+    seq:
+      - id: progressive_brightness
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+  vibrate:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
   smudge:
     seq:
       - id: variant
@@ -1024,6 +1109,11 @@ enums:
     2: fill
     3: fade
     4: release
+  linearity_variant:
+    1: pixel
+    2: splice
+    4: padding
+    5: vibrate
   rectangle_size:
     0: small
     1: medium
