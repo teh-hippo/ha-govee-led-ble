@@ -431,6 +431,7 @@ def test_side_shows_a_temperature_only_when_every_section_reports_its_tint() -> 
 def _tinted() -> DeviceState:
     state = DeviceState(lambda: MODEL, False)
     _observe(state, "aa 05 2c")
+    _observe(state, "aa 42 e0 0000 32 1964 50")
     for group in (1, 2):
         _observe(state, f"aa a5 {group:02x}" + " 32 ff f9 fb" * 4)
     _observe(state, "aa a5 03 32 ff f9 fb")
@@ -445,7 +446,9 @@ def test_a_side_write_waiting_for_its_page_keeps_its_baseline() -> None:
     state.delivered(red)
     _observe(state, "aa a5 01" + " 32 ff 00 00" * 4)
     _observe(state, "aa a5 03 32 ff f9 fb")
-    assert state._baseline[("colour", 5)] == (255, 0, 0)
+    baseline = state.baseline
+    assert baseline is not None
+    assert baseline["colour", 5] == (255, 0, 0)
 
 
 def test_another_page_leaves_a_confirmed_top_write_in_the_baseline() -> None:
@@ -457,7 +460,9 @@ def test_another_page_leaves_a_confirmed_top_write_in_the_baseline() -> None:
     state.finish(generations)
     state.delivered(red)
     _observe(state, "aa a5 01" + " 32 ff f9 fb" * 4)
-    assert state._baseline[("colour", 9)] == (255, 0, 0)
+    baseline = state.baseline
+    assert baseline is not None
+    assert baseline["colour", 9] == (255, 0, 0)
 
 
 @pytest.mark.parametrize(
