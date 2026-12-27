@@ -50,15 +50,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
-    uploaded_music = (protocol_1 and fw.at_least("1.07.00") and unit.hardware_1x) or (
-        pair == "2/1" and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")
+    uploaded_music = (
+        (unit.hardware_1x and fw.at_least("1.07.00"))
+        or (fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
+        or (
+            fw.at_least("3.01.00")
+            and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
+        )
     )
     inline = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if protocol_1 else via.music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x else 0.0,
     )
     yield spec.design(
         unit.menu.palettes(combined=True), via.early_upload_then_start if protocol_1 else via.upload_then_start
