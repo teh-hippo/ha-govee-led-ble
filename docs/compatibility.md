@@ -94,7 +94,7 @@ white swatches from 2000 to 9000 K.  Nearby RGB colours and pure RGB white remai
 H6006, H600A, H600B, H601C, H6022, H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195, H619A, H61E5 and H61F5 now
 recognise hardware versions sent with or without the query tag.
 `GBK_` names require 10/1 or 10/2 on H6181 and 2/1 on H6182; other names choose the controller.
-H6179 requires 1/1, 10/1 or 10/2 under every name.
+H6179 requires 10/1 or 10/2 on `GBK_` names and 1/1 on every other name.
 H6179 uses A1 for saved Basic and Mixed palettes on 1/1 and A3 on 10/1 and 10/2.
 The 1/1 controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect when upgrading.
 H607C has a separate sketch

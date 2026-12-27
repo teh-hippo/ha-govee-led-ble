@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, listed_rules
+from ..identity import Advertised, Decision, NameForm, listed_rules, name_form, unnamed
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..vocab import (
     BLOOM,
@@ -58,4 +58,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def identify(evidence: Advertised) -> Decision:
-    return listed_rules(evidence, protocols)
+    """A GBK_ name needs 10/1 or 10/2; every other name form needs 1/1."""
+    match name_form(evidence.name, "H6179"):
+        case NameForm.GBK:
+            return listed_rules(evidence, ("10/1", "10/2"))
+        case None:
+            return unnamed(evidence)
+    return listed_rules(evidence, ("1/1",))

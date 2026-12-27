@@ -41,7 +41,9 @@ def _lamp(
 
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6179")], indirect=True)
-@pytest.mark.parametrize(("prefix", "pair"), [("GBK", (2, 1)), ("ihoment", (9, 1)), ("Govee", (10, 3))])
+@pytest.mark.parametrize(
+    ("prefix", "pair"), [("GBK", (2, 1)), ("GBK", (1, 1)), ("ihoment", (9, 1)), ("Govee", (10, 1))]
+)
 async def test_setup_refuses_wrong_route(hass, lamp, prefix, pair) -> None:
     data = {0x8803: bytes((0xEC, 0, *pair))}
     info = bluetooth.BluetoothServiceInfo(f"{prefix}_H6179_ABCD", ADDRESS, -60, data, {}, [], "local")
@@ -118,15 +120,18 @@ def test_each_advertisement_reselects_the_rules(name: str) -> None:
     identity.settle()
     with pytest.raises(IdentityUnresolvedError, match="missing protocol ID"):
         _ = identity.current
+    identity.advertisement({0x8803: bytes.fromhex("ec000101")}, name)
+    assert identity.decision == ProtocolRules(ProtocolId(1, 1), "1/1")
     identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, name)
-    assert identity.decision == ProtocolRules(ProtocolId(10, 2), "10/2")
-    identity.advertisement({0x8803: bytes.fromhex("ec000201")}, name)
     with pytest.raises(IdentityUnresolvedError, match="unsupported protocol ID"):
         _ = identity.current
     identity.advertisement({}, "GBK_H6179_ABCD")
     assert isinstance(identity.decision, AwaitAdvertisement)
+    identity.advertisement({0x8803: bytes.fromhex("ec000a02")}, "GBK_H6179_ABCD")
+    assert identity.decision == ProtocolRules(ProtocolId(10, 2), "10/2")
     identity.advertisement({0x8803: bytes.fromhex("ec000101")}, "GBK_H6179_ABCD")
-    assert identity.decision == ProtocolRules(ProtocolId(1, 1), "1/1")
+    with pytest.raises(IdentityUnresolvedError, match="unsupported protocol ID"):
+        _ = identity.current
 
 
 @pytest.mark.parametrize(("name", "protocol"), [("ihoment_", (1, 1)), ("GBK_", (10, 1)), ("GBK_", (10, 2))])
