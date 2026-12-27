@@ -141,7 +141,7 @@ def _editors(
         via.upload_then_start if ten else via.early_upload_then_start.with_before_write_interval(upload_wait),
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
-    if levels:
+    if levels or fw.at_least("1.04.00"):
         yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_before_write_interval(wait_on_1x))
     if fw.at_least("1.04.00") or ten or pair == "1/2":
         layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
