@@ -204,7 +204,6 @@ types:
             'mode::scene': scene_with_music
             'mode::diy': diy_selector
             'mode::appearance': appearance_selector
-            'mode::whole_static': colour
   appearance_selector:
     seq:
       - id: padding
@@ -433,18 +432,6 @@ types:
     seq:
       - id: code
         type: u2le
-  colour:
-    meta:
-      endian: be
-    seq:
-      - id: rgb_direct
-        type: shared_values::rgb
-      - id: kelvin
-        type: u2
-      - id: rgb_preview
-        type: shared_values::rgb
-      - id: unknown_tail
-        size: 8
   zero_body:
     seq:
       - id: zeros

@@ -5,7 +5,6 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
-from ..vocab import StaticColour, colour_from_mode_reply, send_whole, white_or_its_reported_rgb
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
@@ -19,11 +18,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     live = unit.protocol == "1/1"
 
-    yield spec.light(
-        power=via.power,
-        brightness=via.percent,
-        rgb=StaticColour(send_whole, colour_from_mode_reply, white_or_its_reported_rgb),
-    )
+    yield spec.light(power=via.power, brightness=via.percent)
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(
         projector.SWITCHES["projector_pairing"],

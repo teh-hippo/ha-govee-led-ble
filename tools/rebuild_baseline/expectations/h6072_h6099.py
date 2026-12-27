@@ -27,6 +27,7 @@ FAILURES: tuple[Failure, ...] = (
         for name in ("=music.energetic", "=music.energetic.sensitivity_50", "=effect.music.template:music:energetic")
     ),
     ("H6093", "", "color_temp.", "refused", "master exposed compatibility Kelvin without a native projector control"),
+    ("H6093", "", "rgb.", "refused", "the reference offers no whole-lamp colour; colours come from scenes and DIY"),
     ("H6093", "", "effect.advanced.template:projector:", "refused", "projector layer authoring is not implemented"),
     ("H6093", "", "effect.single-layer.template:projector:", "refused", "projector layer authoring is not implemented"),
     *(
