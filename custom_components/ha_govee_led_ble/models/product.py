@@ -40,7 +40,6 @@ from .effects import (
     EffectKind,
     EffectName,
     EffectRoute,
-    Start,
 )
 from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayout
 from .identity import (
@@ -537,7 +536,6 @@ class Operations(SceneRoutes):
     single_music = staticmethod(whole_music.single_music_selector)
     styled_music = staticmethod(whole_music.music_selector)
     swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
-    upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
 
