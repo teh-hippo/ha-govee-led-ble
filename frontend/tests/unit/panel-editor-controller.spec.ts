@@ -283,10 +283,12 @@ test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft
   expect(lamp.catalogue.fades).toEqual([preset]);
 });
 
-test("fade drafts keep the cover direction and gleam background", () => {
+test("fade drafts keep the direction, flow rate and gleam background", () => {
   const content = { kind: "section_fade", target: "cover", speed: 50, direction: "anticlockwise", background: [1, 1, 1], palette: [[1, 2, 3]] };
   expect(decodeEffectContent(content)).toEqual(content);
   expect(() => decodeEffectContent({ ...content, direction: 2 })).toThrow("fade direction");
+  const top = { kind: "section_fade", target: "top_jump", speed: 50, direction: "turn_back", flow_rate: 10, palette: [[1, 2, 3]] };
+  expect(decodeEffectContent(top)).toEqual(top);
 });
 
 test("two-section templates keep independent palettes and save a disabled section", () => {

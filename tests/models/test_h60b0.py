@@ -40,7 +40,18 @@ MODEL = _model(2)
         (2, {"kind": "source_fade", "target": "top", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "target": "whole", "speed": 50}, "unsupported source fade target"),
-        (3, {"kind": "section_fade", "target": "top", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
+        (3, {"kind": "section_fade", "target": "top_fade", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
+        (
+            3,
+            {
+                "kind": "section_fade",
+                "target": "fade",
+                "speed": 50,
+                "direction": "turn_back",
+                "palette": [[1, 2, 3]] * 2,
+            },
+            "direction",
+        ),
         (2, {"kind": "source_fade", "target": "fade", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
         (3, {"kind": "section_fade", "target": "fade", "speed": 50, "palette": [[1, 2, 3]] * 9}, "2 to 8 colours"),
         (
@@ -80,8 +91,9 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         "meteor",
     ]
     basic = ["fade", "breathe", "twinkle", "rainbow", "graffiti", "flow", "alternate", "gleam", "cover", "colourful"]
-    assert [fade["target"] for fade in fades] == ([*side, "top"] if revision == 3 else [*basic, "side"])
-    single = {"graffiti", "gleam", "diffuse"}
+    top = ["top_fade", "top_breathe", "top_rainbow", "top_twinkle", "top_jump"]
+    assert [fade["target"] for fade in fades] == ([*side, *top] if revision == 3 else [*basic, "side"])
+    single = {"graffiti", "gleam", "diffuse", "top_jump"}
     assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
     for content in fades:
         first = compile_content(model, content, diy_code=1)
@@ -115,6 +127,16 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
             3,
             {"target": "twinkle", "speed": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
             "1200 03 320100 0b 05320f64 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "top_breathe", "speed": 50, "flow_rate": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1300 0e 320101 03 32 0064 02 010101 020202 01 01 0101",
+        ),
+        (
+            3,
+            {"target": "top_jump", "speed": 40, "flow_rate": 10, "direction": "turn_back", "palette": [[255, 0, 0]]},
+            "0e00 09 0a0301 06 28 01 ff0000 01 01 0101",
         ),
     ],
 )

@@ -912,7 +912,9 @@ types:
         type: ripple
         size: len_top
         valid:
-          expr: 'len_top == (_.enabled == 1 ? 6 + _.fade.num_colours * 3 : 3)'
+          expr: >-
+            len_top == (_.enabled == 0 ? 3 : _.family == top_family::none ? 4
+            : 6 + (_.family == top_family::breathe or _.family == top_family::twinkle ? 2 : 0) + _.effect.num_colours * 3)
       - id: len_side
         type: u1
         valid:
@@ -921,7 +923,7 @@ types:
         type: side_zone
         size: len_side
         valid:
-          expr: '(_.family == side_family::dark) == (top.enabled == 1)'
+          expr: _.family != side_family::dark or (top.enabled == 1 and top.family != top_family::none)
       - id: bottom_disabled
         contents: [1, 1]
   ripple:
@@ -931,17 +933,47 @@ types:
         valid:
           max: 100
       - id: direction
-        contents: [1]
+        type: u1
+        valid:
+          min: 1
+          max: 3
       - id: enabled
         type: u1
         valid:
           any-of: [0, 1]
       - id: family
-        contents: [2]
+        type: u1
+        enum: top_family
         if: enabled == 1
-      - id: fade
-        type: palette
-        if: enabled == 1
+      - id: effect
+        type: top_effect
+        if: enabled == 1 and family != top_family::none
+  top_effect:
+    seq:
+      - id: speed
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: low
+        type: u1
+        valid:
+          max: 100
+        if: _parent.family == top_family::breathe or _parent.family == top_family::twinkle
+      - id: high
+        type: u1
+        valid:
+          min: low
+          max: 100
+        if: _parent.family == top_family::breathe or _parent.family == top_family::twinkle
+      - id: num_colours
+        type: u1
+        valid:
+          expr: '_ >= (_parent.family == top_family::jump ? 1 : 2) and _ <= 8'
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
   side_zone:
     seq:
       - id: family
@@ -1345,6 +1377,13 @@ types:
       - id: bottom_level
         type: u1
 enums:
+  top_family:
+    1: none
+    2: fade
+    3: breathe
+    4: rainbow
+    5: twinkle
+    6: jump
   side_family:
     1: dark
     2: fade

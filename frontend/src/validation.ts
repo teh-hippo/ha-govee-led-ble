@@ -23,7 +23,7 @@ import type {
   VideoProfileContent,
   VideoSettingDescriptor,
 } from "./types";
-import { PREVIEW_PHASES } from "./types";
+import { PREVIEW_PHASES, fadeDirections } from "./types";
 import { cloneRgb } from "./ui-utils";
 
 type JsonRecord = Record<string, unknown>;
@@ -126,6 +126,9 @@ function decodeFades(value: unknown, name: string) {
     return {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
       target: string(item.target, "fade target"), palette_min: number(item.palette_min, "fade minimum colours"),
+      ...(item.directions === undefined ? {} : {
+        directions: array(item.directions, "fade directions").map(direction => choice(direction, fadeDirections, "fade direction")),
+      }),
     };
   });
 }
@@ -725,7 +728,8 @@ export function decodeEffectContent(value: unknown): EffectContent {
     const palette = array(content.palette, "fade palette").map(colour => rgb(colour, "fade colour"));
     return {
       kind, speed, palette, target: string(content.target, "fade target"),
-      ...(content.direction === undefined ? {} : { direction: choice(content.direction, ["clockwise", "anticlockwise"], "fade direction") }),
+      ...(content.direction === undefined ? {} : { direction: choice(content.direction, fadeDirections, "fade direction") }),
+      ...(content.flow_rate === undefined ? {} : { flow_rate: number(content.flow_rate, "fade flow rate") }),
       ...(content.background === undefined ? {} : { background: rgb(content.background, "fade background") }),
     };
   }
