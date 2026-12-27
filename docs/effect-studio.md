@@ -134,6 +134,7 @@ Each Spatial motion also has a background colour, blue by default.
 Choose **Paint** instead to colour individual positions.
 Choose **Canvas layers and frames** for Graffiti: up to five painted layers, shown together or in turn, each with its own motion, speed and brightness.
 Each canvas row is one ring, from the centre outwards.
+Frames last 0.1 to 0.9 seconds in tenths, or 1 to 30 whole seconds.
 On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
 

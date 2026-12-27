@@ -3,7 +3,7 @@ import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import { bulbStyles } from "./bulb-styles";
 import {
-  actions, adjacentDuration, banks, blankDrawing, capacity, composition, durationAt, durationPosition, editable, paintLine, reorder, retarget,
+  actions, banks, blankDrawing, capacity, composition, durationScale, editable, paintLine, reorder, retarget,
   ordered, rowOffset, rowWidth, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
@@ -315,7 +315,7 @@ class DrawingEditor extends LitElement {
     const label = shared ? "Default frame duration (secs)" : "Frame duration (secs)";
     const duration = shared ? this.frameDefault : this.layer.duration;
     const shown = this.pendingDuration?.shared === shared ? this.pendingDuration.value : duration;
-    const maximum = this.catalogue.duration_max;
+    const scale = durationScale(this.catalogue);
     const commit = (next: number) => {
       this.pendingDuration = undefined;
       if (shared) this.defaultDuration = next;
@@ -323,17 +323,17 @@ class DrawingEditor extends LitElement {
     };
     return html`
       <div class="timing">
-        <govee-slider-control .label=${label} .minimum=${0} .maximum=${100} .step=${0.01}
-          .value=${durationPosition(duration, maximum)} .disabled=${this.disabled}
+        <govee-slider-control .label=${label} .minimum=${0} .maximum=${scale.maximum} .step=${scale.step}
+          .value=${scale.position(duration)} .disabled=${this.disabled}
           .valueText=${`${shown / 1000} s`}
           @keydown=${(event: KeyboardEvent) => {
             const increase = event.key === "ArrowRight" || event.key === "ArrowUp";
             if (!increase && event.key !== "ArrowLeft" && event.key !== "ArrowDown") return;
             event.preventDefault();
-            commit(adjacentDuration(duration, increase, maximum));
+            commit(scale.adjacent(duration, increase));
           }}
           @value-changed=${({ detail }: CustomEvent<{ value: number; interaction: string }>) => {
-            const next = durationAt(detail.value, maximum);
+            const next = scale.at(detail.value);
             if (detail.interaction === "changing") this.pendingDuration = { shared, value: next };
             else commit(next);
           }}></govee-slider-control>

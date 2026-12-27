@@ -28,6 +28,7 @@ export interface DrawingCatalogue {
   height: number;
   max_layers: number;
   duration_max: number;
+  durations: number[] | null;
   speed_min: number;
   still: boolean;
   layer_brightness: boolean;
@@ -76,6 +77,24 @@ export function durationAt(percent: number, maximum: number) {
 
 export function durationPosition(duration: number, maximum: number) {
   return 100 * ((duration - 100) / (maximum - 100)) ** (1 / durationCurve);
+}
+
+export function durationScale({ duration_max: maximum, durations }: Pick<DrawingCatalogue, "duration_max" | "durations">) {
+  if (!durations) {
+    return {
+      maximum: 100, step: 0.01,
+      position: (duration: number) => durationPosition(duration, maximum),
+      at: (position: number) => durationAt(position, maximum),
+      adjacent: (duration: number, increase: boolean) => adjacentDuration(duration, increase, maximum),
+    };
+  }
+  const nearest = (duration: number) => durations.reduce((best, listed, index) =>
+    Math.abs(listed - duration) < Math.abs(durations[best] - duration) ? index : best, 0);
+  const at = (position: number) => durations[Math.min(durations.length - 1, Math.max(0, Math.round(position)))];
+  return {
+    maximum: durations.length - 1, step: 1, position: nearest, at,
+    adjacent: (duration: number, increase: boolean) => at(nearest(duration) + (increase ? 1 : -1)),
+  };
 }
 
 export function banks(mode: Mode, catalogue: Pick<DrawingCatalogue, "roles">): Role[] {
@@ -206,10 +225,16 @@ export function decodeDrawing(value: unknown): DrawingContent {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "layer_brightness", "cells", "rows",
+  fields(value, ["width", "height", "max_layers", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
     "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
+  const durations = value.durations;
+  if (durations !== null) {
+    check(Array.isArray(durations) && durations.length > 1);
+    durations.forEach((duration: unknown, index: number) =>
+      integer(duration, index ? Number(durations[index - 1]) + 1 : 100, Number(value.duration_max)));
+  }
   integer(value.speed_min, 0, 100);
   check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean");
   const size = Number(value.width) * Number(value.height);

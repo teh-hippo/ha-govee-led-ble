@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, ordered, paintLine, reorder, retarget, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
+import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, durationScale, ordered, paintLine, reorder, retarget, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
 import { bulb, cells, picture, targeted } from "../drawing-catalogues";
 
 it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
@@ -13,6 +13,12 @@ it("gives short frames more slider travel and snaps long frames to whole seconds
       expect(durationAt(durationPosition(duration, maximum), maximum)).toBe(duration);
     }
   }
+});
+
+it("steps through only the durations a lamp lists", () => {
+  const scale = durationScale({ duration_max: 3000, durations: [100, 200, 900, 1000, 2000, 3000] });
+  expect([scale.maximum, scale.step, scale.position(1000), scale.at(2)]).toEqual([5, 1, 3, 900]);
+  expect([scale.adjacent(900, true), scale.adjacent(1000, false), scale.adjacent(3000, true)]).toEqual([1000, 900, 3000]);
 });
 
 function drawing(width: number, height = 11): DrawingContent {

@@ -63,6 +63,7 @@ class Drawing:
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
     duration: tuple[int, int]  # default and longest
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
+    durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
     action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
     speed: int = 50
@@ -97,6 +98,7 @@ class Drawing:
                 "height": canvas.height,
                 "max_layers": canvas.layers,
                 "duration_max": duration_max,
+                "durations": list(self.durations) or None,
                 "speed_min": self.slowest,
                 "still": self.still,
                 "layer_brightness": self.layer_brightness,
@@ -132,6 +134,8 @@ class Drawing:
         if action not in self.actions[target]:
             raise EffectError("invalid drawing action")
         duration = integer(raw, "duration", 100, self.duration[1])
+        if self.durations and duration not in self.durations:
+            raise EffectError("This light does not offer that drawing duration")
         if duration % _DURATION_STEP:
             raise EffectError("drawing duration must use 10 ms steps")
         return Layer(

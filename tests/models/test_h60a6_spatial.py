@@ -129,7 +129,14 @@ def test_carousel_orders_layers_with_their_own_brightness() -> None:
 
 
 @pytest.mark.parametrize(
-    "changes", [{"action": 0}, {"action": 8}, {"brightness": 101}, {"pixels": [*_PIXELS[:1], [1, 2, 3], *_PIXELS[2:]]}]
+    "changes",
+    [
+        {"action": 0},
+        {"action": 8},
+        {"brightness": 101},
+        {"duration": 1500},
+        {"pixels": [*_PIXELS[:1], [1, 2, 3], *_PIXELS[2:]]},
+    ],
 )
 def test_invalid_layers(changes: dict[str, Any]) -> None:
     with pytest.raises(EffectError):

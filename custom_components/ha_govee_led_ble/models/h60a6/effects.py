@@ -208,6 +208,7 @@ DRAWING = Drawing(
     Canvas(48, 6, 5, cells=len(PAINT.wire_indices), rows=_RINGS),
     _body,
     duration=(10000, 30000),
+    durations=(*range(100, 1000, 100), *range(1000, 30001, 1000)),
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,
     slowest=0,
