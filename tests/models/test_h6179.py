@@ -176,6 +176,8 @@ def test_original_scene_list_and_advertised_catalogue_gates(
             _frame("a3ff"),
             _frame("3305047b00"),
         ]
+    elif plain and protocol == (10, 1):
+        assert frames(model, Scene("dusk")) == [_frame("3305047b00")]
     else:
         with pytest.raises(ValueError, match="scene"):
             frames(model, Scene("dusk"))
