@@ -268,7 +268,7 @@ _UNDULATE = _CurtainFamily(
             _style(_WIRE.UndulateVariant.double_helix, "Double Helix", 2),
             "double_helix",
             _WIRE.DoubleHelix,
-            {"frequency": _FREQUENCY, "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},
+            {"frequency": _Setting("Frequency", 4, 1, 4), "trail": _Setting("Trail Effect", 2, 0, 2, _TRAIL)},
         ),
     ),
 )
