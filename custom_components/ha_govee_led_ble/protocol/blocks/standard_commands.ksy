@@ -29,7 +29,7 @@ seq:
         'command_op::curtain_direction': flag_cmd
         'command_op::gradual_early': flag_cmd
         'command_op::current_limit': flag_cmd
-        'command_op::configured_strings': configured_strings_cmd(9)
+        'command_op::configured_strings': configured_strings_cmd(24)
         'command_op::refresh_installation': empty_cmd
         'command_op::disconnect_speaker': empty_cmd
         'command_op::brightness_mode': flag_cmd

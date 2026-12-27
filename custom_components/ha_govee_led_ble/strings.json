@@ -462,6 +462,15 @@
           "smart": "Smart"
         }
       },
+      "bulb_count": {
+        "name": "Bulb count",
+        "state": {
+          "8": "8",
+          "16": "16",
+          "23": "23",
+          "24": "24"
+        }
+      },
       "configured_strings": {
         "name": "Configured strings",
         "state": {

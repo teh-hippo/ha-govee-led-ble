@@ -191,7 +191,10 @@ class Control(StrEnum):
     CAMERA_STATUS = "camera_status"
     LIGHT_COUNT = "light_count"
     CONFIGURED_STRINGS = "configured_strings"
+    BULB_COUNT = "bulb_count"  # configured strings of one bulb each, for sets of mixed-length strings
 
+
+STRING_COUNTS = frozenset({Control.CONFIGURED_STRINGS, Control.BULB_COUNT})
 
 type RegisterName = str  # a setting the lamp keeps, written and read back by the same code
 type ControlName = str  # an entity's translation key and unique-ID suffix
@@ -447,6 +450,7 @@ __all__ = [
     "STANDARD_CONFIRM",
     "STANDARD_MUSIC_MODES",
     "STANDARD_PALETTE",
+    "STRING_COUNTS",
     "STRIP_NON_MUSIC_FAMILIES",
     "VERSION_READS",
     "VIOLET",

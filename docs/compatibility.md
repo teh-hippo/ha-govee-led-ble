@@ -66,7 +66,8 @@ Use a saved profile to recall specific settings.
 The [v7.41.0 device table](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/README.md#device-support)
 lists 29 models.  All are registered.
 
-H7025 reads the configured string count (15 bulbs per string, one or two strings) without offering a count change.
+H7025 reads its state in one combined request, as the app does, and controls one string of 15 bulbs.
+The app learns a second string only from its cloud, so a second string is not addressed.
 All 114 scene ID pairs remain, including Rainbow (15683, 25512).  For duplicate labels, select Christmas-A/B,
 Halloween-A/B/C/D, Party-A/B or Meditation [Life]/[Emotion].
 Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
@@ -223,9 +224,8 @@ The seven-byte colour mask bounds the integration at 56 sections (224 lights), n
 
 H7020 assumes one 15-bulb string until the light reports one or two strings.
 
-H7029 protocol 1/1 retains all 80 scene ID pairs.  The installed bulb count is read-only.
-Home Assistant now accepts any reported total from 1 to 24, including partially populated strings.
-Automations that changed the configured strings must stop writing that setting.  Spin presets use four layers
+H7029 protocol 1/1 retains all 80 scene ID pairs.  Bulb count offers the app's totals: 8, 16, 23 or 24.
+A light still reporting its factory value of 1 is laid out as 8 bulbs until a total is chosen.  Spin presets use four layers
 and start through scene 510 rather than a DIY slot.
 H7029 no longer offers music.  The light has no music modes of its own; the reference uses the phone's microphone.
 Remove H7029 music effects from automations.
@@ -587,7 +587,7 @@ Exercise these paths on upgrade, not just on a clean install:
 
 1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys used for
    number IDs. A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
-   H7020 and H705A retain the `{addr}_configured_strings` select.  H705A retains `{addr}_refresh_installation`
+   H7020 and H705A retain the `{addr}_configured_strings` select; H7029 adds `{addr}_bulb_count`.  H705A retains `{addr}_refresh_installation`
    on protocol 1/1. Unexpected ID changes create `_2` entities and break automations.
 2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
 3. **Storage versions:** check exact versions, UUID and entry-ID keying.  Unsupported stores must remain untouched.

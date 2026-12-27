@@ -25,6 +25,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     COLOUR_SEGMENTS,
     IDENTITY_READS,
     RED,
+    STRING_COUNTS,
     VERSION_READS,
     Capability,
     ConnectRead,
@@ -349,17 +350,17 @@ def _controls(model: Resolved) -> list[str]:
     ):
         errors.append("light count control needs a section layout and a positive factory light count")
     if any(action.recounts for action in model.actions) and (
-        Control.CONFIGURED_STRINGS in model.controls
+        STRING_COUNTS & model.controls
         or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity_reads
         or Read.SEGMENTS not in model.reads
     ):
         errors.append("installation refresh needs a required light count, section pages and no string selector")
-    if Control.CONFIGURED_STRINGS in model.controls:
+    if STRING_COUNTS & model.controls:
         strings = model.geometry.configured_strings
         if (
             not isinstance(model.geometry.sections, SectionLayout)
             or strings is None
-            or not 1 <= strings.maximum <= 9
+            or min(strings.counts) < 1
             or strings.per_string < 1
             or strings.maximum * strings.per_string != model.light_capacity
             or sum(

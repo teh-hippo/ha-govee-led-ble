@@ -69,7 +69,7 @@ def signal(name: str) -> bytes:
 
 
 def configured_strings(count: int) -> bytes:
-    root, body = _frame(Cmd.CommandOp.configured_strings, Cmd.ConfiguredStringsCmd, 9)
+    root, body = _frame(Cmd.CommandOp.configured_strings, Cmd.ConfiguredStringsCmd, 24)
     body.count = count
     return serialize_frame(root)
 

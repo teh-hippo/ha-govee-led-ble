@@ -85,6 +85,7 @@ from .vocab import (
     CONTROL_SPECS,
     INSTALLATION_DIAGRAMS,
     STANDARD_CONFIRM,
+    STRING_COUNTS,
     VIDEO_MODE_SETTINGS,
     VIDEO_SETTING_READS,
     Control,
@@ -378,6 +379,12 @@ class Installation:
     calibrate: Callable[[int], list[bytes]] | None = None
     cancel: Callable[[], bytes] | None = None
 
+    @property
+    def control(self) -> ControlName:
+        if not self.per_string:
+            return Control.LIGHT_COUNT
+        return Control.BULB_COUNT if self.per_string == 1 else Control.CONFIGURED_STRINGS
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SectionReport(Observation):
@@ -459,7 +466,7 @@ class Reports:
         value = self.configured
         length = value * bulbs if value is not None and value in counts else nominal
         lights = self.installed_lights(nominal=length, maximum=max(counts) * bulbs, physical_limit=physical_limit)
-        return replace(lights, strings=ConfiguredStrings(bulbs, max(counts)))
+        return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts)))
 
 
 _strip_direction = partial(camera_controls.control, "strip_direction")
@@ -1096,7 +1103,7 @@ class Resolved:
         controls = set[ControlName]()
         for route in self.settings:
             if isinstance(route, Installation):
-                controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
+                controls.add(route.control)
                 continue
             controls.add(route.name)
         controls.update(name for name, setting in self.own.settings.items() if setting.spec)
@@ -1166,7 +1173,7 @@ class Resolved:
             return own.spec
         if sensor := self.own.sensors.get(control):
             return sensor
-        if control == Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
+        if control in STRING_COUNTS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
         route = next((each for each in self.setting_operations if each.name == control), None)
         spec = (route.spec if isinstance(route, Setting) else None) or CONTROL_SPECS[control]

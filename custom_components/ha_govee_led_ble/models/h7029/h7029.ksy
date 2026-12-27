@@ -18,6 +18,7 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0x0f: configured_strings
 types:
   write:
     seq:
@@ -89,6 +90,7 @@ types:
             'command_op::power': power_cmd
             'command_op::brightness': brightness_cmd
             'command_op::multi': segmented_multi
+            'command_op::configured_strings': configured_strings_cmd
   status_query:
     seq:
       - id: domain
@@ -192,6 +194,13 @@ types:
           cases:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::palette_diy': palette_diy
+  configured_strings_cmd:
+    doc: The total bulb count, chosen from the installations the bulbs ship as.
+    seq:
+      - id: count
+        type: u1
+        valid:
+          any-of: [8, 16, 23, 24]
   power_cmd:
     seq:
       - id: is_on

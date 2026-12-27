@@ -176,7 +176,6 @@ FAILURES: tuple[Failure, ...] = (
         )
         for suffix in suffixes
     ),
-    ("H7029", "pact", "installation.configured_strings.", "refused", "The detail settings exclude bulb count changes."),
     ("H7029", "pact", "geometry.strings8.scene.dreamland", "differs", BULB_STOCK_GEOMETRY),
     ("H7029", "pact", "geometry.strings8.scene.nebula", "differs", BULB_STOCK_GEOMETRY),
     ("H7029", "pact", "geometry.strings16.scene.nebula", "differs", BULB_STOCK_GEOMETRY),

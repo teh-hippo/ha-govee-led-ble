@@ -235,9 +235,11 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
                 return replace(reply, read_sections=sections.reported(data))
             return reply
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
-            if data.count not in layout.counts:
+            if not 1 <= data.count <= layout.maximum:
                 return None
-            return Reply((domain, 0), {domain: data.count}, identity={domain: str(data.count)})
+            # A count the user cannot choose, such as the factory default, still lays out the lamp's nominal lights.
+            chosen = data.count if data.count in layout.counts else None
+            return Reply((domain, 0), {domain: chosen}, identity={domain: str(data.count)})
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:
             return Reply((domain, data.group), _segment_fields(model, data))
         case Read.PARTS if model.status.part_mask_reply:
