@@ -101,6 +101,7 @@ H613B, H613C, H613D and H613E on 10/1 below firmware 1.03.00 offer every catalog
 H6179 on 10/1 below firmware 1.03.00 offers every catalogue scene and selects each by its code, without an upload.
 Name-chosen H6181 and H6182 controllers, and H6138, H6139 and H613B to H613E outside protocols 10/1 and 10/2, read a white report whose companion colour is not one of their whites as 2000 K, as the app does.
 H617A, H618A, H6076 and H61E5 offer speed on every scene whose catalogue supports it, as the app does.  These scenes now play at their default speed until you choose another.
+Scene speed now follows each model's own catalogue settings and applies only to a scene's first variant, as the app does.  Up to 92 scenes on H605C, H6097, H6099, H6117, H6125, H6127, H612A, H617C, H617E, H617F, H619A, H6199 and H8604 gain speed.  H618A, H7029 and H705A scenes such as Flower Field, Summer and Universe change their speed steps.  H617A, H618A, H6076 and H7025 no longer offer speed on later variants such as Lightning B, Volcano B and Halloween B.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
@@ -134,7 +135,8 @@ The colour preview gates the first three positions on source 0 and the last on s
 labels the three as back and the single position as main.  Physical mapping remains unconfirmed.
 The reference reads static mode `0D`; hardware 3.08.01 with firmware 1.00.09 reported `AA 05 15 00 08 98`
 at 2200 K.  Both replies are accepted without a version gate.  Static writes use `15`.
-Effect Off restores colour, relative brightness and source power without changing Gradual.
+Effect Off restores colour, relative brightness and source power.
+H1771 no longer offers Gradual, because the app keeps that switch off for this lamp.
 All 81 catalogue scenes remain available.  The eight sleep scenes now upload before they start, as in the reference.
 Studio offers four first-section and sixteen second-section presets.  Basic derives the first section from
 the second's temperature or colours.  Advanced permits independent sections, including switching one off.
@@ -199,6 +201,7 @@ Torch on the pole, Whirlwind on the base, and Strike or None on either.  Each ef
 Existing shared palettes apply to both parts unless overridden, and each selected mode determines its own colour limits.
 H60B0 combined music can now choose the top and side effects separately, including None for either part.  Music DreamView groups use
 switch and brightness settings without a video group identifier.  Existing native documents still need upgrade verification.
+H60B0 Hopping music now offers a base colour and its relative brightness from 0 to 50, as the app does.  It starts with no base colour.
 
 All 48 models in the master device table at `a00d1864` are registered.
 
