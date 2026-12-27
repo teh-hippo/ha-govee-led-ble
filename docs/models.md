@@ -57,7 +57,7 @@ A model's own files are declarative, apart from an [extension file](architecture
 
 | File | What it holds |
 |---|---|
-| `models/<sku>/__init__.py` | `identity`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
+| `models/<sku>/__init__.py` | `protocols`, `name_chosen`, `identify`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
 | `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
 | `models/<sku>/music.py`, `effects.py`, `video.py` | The choices it offers where they are not the standard set, passed directly to its declaration. |
 | `models/<sku>/drawing.py` and similar | An editor only it has: an `Editor` with its Studio defaults and the body it writes. |
@@ -115,7 +115,8 @@ Use separate writers for different wire layouts.
 ## Layout of `__init__.py`
 
 Use **compositional model declarations**: small typed descriptions of capabilities, operations and observations.
-Keep discovery conditions and [identity reads](model-contracts.md#status-and-confirmation) under `identity`.
+Declare `protocols`, `name_chosen` and `identify` with no defaults; see [identity and rules](architecture.md#31-identity-and-rules).
+Declare extra [identity reads](model-contracts.md#status-and-confirmation) in `identity_reads`.
 `connection` describes link behaviour.  In `describe(unit, spec, via, read)`, use `unit` for identity and menus,
 `spec` for what the product offers, `via` for how to perform it and `read` for observations.
 See [H6008](../custom_components/ha_govee_led_ble/models/h6008/__init__.py) for a complete example.

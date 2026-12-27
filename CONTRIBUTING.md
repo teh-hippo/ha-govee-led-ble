@@ -17,7 +17,7 @@ Listing does not prove every feature or firmware was tested on hardware.  Docume
 New models ship through operator-published master candidates.
 Include the [baseline evidence](docs/compatibility.md#the-byte-baseline) in the adding PR.
 With [approval for the named request](.github/skills/govee-resolve/SKILL.md), close it on merge.  Later faults are bugs.
-An unfamiliar protocol ID on a known model is a separate revision report.
+An unlisted protocol ID on a listed model is a separate support request.
 
 ## Repository non-goals
 

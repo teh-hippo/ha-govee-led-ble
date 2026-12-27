@@ -17,10 +17,8 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 ## Status and confirmation
 
-- **Identity reads:** `IdentityPolicy.reads` defaults to `VERSION_READS` (firmware, then hardware).
+- **Identity reads:** `identity_reads` defaults to `VERSION_READS` (firmware, then hardware).
   Append only the extra identity reads this lamp needs, such as a Wi-Fi version or `Read.PHYSICAL_IC_COUNT`.
-  Declare `Read.PROTOCOL_ID` when a query supplies the ID.  A lamp that departs from the common rules
-  passes its own `IdentityPolicy` class, as H6195 does to skip the query when it advertises a pair.  Use `unit.advertised` where a query-only match does not qualify.
   Reads used only for network setup or update checks do not belong in the BLE control path.
   Use `optional=True` only where the reference goes on without a reply, as for
   Wi-Fi versions, or where an owner's lamp is known not to answer. A required identity read whose opcode must answer but whose value can be empty declares a finite,
@@ -39,7 +37,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   fields unchanged. Confirmation still requires fresh matching values. Each identity declares its own set, as the
   reference asks it.
   When one request bootstraps identity and state together, `StandardStatus.bulk_connect` gives the extra selectors in
-  wire order. The connection requires the BLE version pair from that reply; set `IdentityPolicy.reads` to `()`.
+  wire order. The connection requires the BLE version pair from that reply; set `identity_reads = connect_reads(versions=())`.
   For fixed requests, list the extra records consumed by the model.  Where one value is spread over several
   records, the lamp's `OwnProtocol.gathered` puts it together.  It does not replace standalone page queries for
   confirmation.

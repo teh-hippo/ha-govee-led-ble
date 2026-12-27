@@ -25,8 +25,8 @@ Finish one model, or a group proved to share a page, before starting the next.  
 Start with the [evidence guide](../../../docs/evidence.md#start-here) and its private route index.
 Write down what the reference does before reading our declaration.  Cover these in order:
 
-1. **Page.** Find the product type and the page it opens for every protocol ID and firmware range.
-   Settings are chosen by product type first, then SKU.  Different versions can open different pages.
+1. **Page.** Find the page the reference opens for each listed protocol ID and firmware range.
+   Different versions can open different pages.
 2. **Replies.** For each reply the page reads, decode a sample with our code and compare every field.
    Include unsolicited reports and fields we drop.
 3. **Commands.** Compare the bytes sent for every control, effect and upload the page offers.
@@ -36,7 +36,7 @@ Write down what the reference does before reading our declaration.  Cover these 
 
 Call an item matching only after comparing what is sent or decoded on both sides.
 Expand every branch of a support check: it can be true for a whole product type.
-The same version check can still select the wrong format.  Check each protocol ID, not just the newest.
+The same version check can still select the wrong format.  Check each listed protocol ID.
 An existing test shows what we do, not that it is right.
 
 Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse.
@@ -50,7 +50,7 @@ Read-only work returns proposed corrections, not edits.
 ## Compare and act
 
 Use [model evidence](../../../docs/evidence.md) to check the claim.
-If the protocol ID is unknown, trace the routes the model can actually select.
+A missing or unlisted ID is refused; trace only the name-chosen route where the reference has one.
 Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
 
 Fix a confirmed fault in the lamp's folder; a shared edit follows the

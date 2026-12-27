@@ -15,9 +15,8 @@ before changing an existing route.  Record the previous decision and a case that
 ## Reference code that counts
 
 Compare discovery, setup and later advertisements with the same name and manufacturer data.
-Keep advertised IDs (`protocol_ids`), the last query result (`queried_protocol_id`), the selected ID
-(`selected_protocol_id`) and the rules actually used (`effective_protocol_id`) separate in diagnostics.
-An unlisted ID can select a different rule.  A registration alone does not prove a light-control route.
+Diagnostics show the advertised name and ID (`advertised`) and the decision they select (`decision`).
+An unlisted ID is refused.  A registration alone does not prove a light-control route.
 
 Use the newest version you can trace for each behaviour.  A catalogue entry does not establish which protocol versions are registered.
 The reference shows what it implements, a capture shows what travelled over the wire, and a lamp can show the physical result.
@@ -26,7 +25,7 @@ Our implementation and tests show what we do, not what the lamp requires.
 ### Identity fundamentals
 
 Which controller handles this action?  The same SKU can take different paths depending on its advertised name,
-protocol, versions or stored settings.  Distinguish what the lamp reported from what was configured or inferred.
+protocol or versions.
 See [identity and rules](architecture.md#31-identity-and-rules).
 
 ### Find the active page

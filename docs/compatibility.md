@@ -40,8 +40,11 @@ To roll back, restore the full pre-upgrade backup rather than installing older c
 
 ### Breaking changes
 
+Every lamp needs a listed protocol ID in its advertisement or scan response, unless its Bluetooth name chooses the
+controller (H6102, H6117, H6125, H6127, H6138, H6139, H6159, H6181 and H6182).
+Lamps advertising no ID or an unlisted one, such as the recorded H60A6 on 2/1, no longer set up.
+Existing entries keep their settings but stay unavailable until the lamp advertises a listed ID.
 H613B, H613C, H613D and H613E require a complete Bluetooth advertisement with controller ID 10/1, 10/2 or 65535/255.
-An explicit 65535/255 selects the original controller.  A missing ID is not equivalent.
 If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
 
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
@@ -70,9 +73,8 @@ Star Flash requires a saved secondary colour.  If an older document omitted it, 
 the background colour explicitly.
 
 H6195 on 1/1 or 2/1 below firmware 1.03.00 offers only the seven built-in scenes.  Protocol 1/2 supports scene uploads regardless of firmware.
-H6195 now uses its advertised protocol ID when available.  Unlisted or conflicting advertised IDs prevent setup.
 Advertised 2/1 uses percentage brightness and offers Bloom and Shiny from firmware 2.04.00 on hardware 2.01.x
-or 3.x except 3.04.x.  Without an advertised ID, the existing query-based controls remain unchanged.
+or 3.x except 3.04.x.
 
 H6102, H6125 and H6127 from firmware 1.03.01 and H6117 from hardware 1.00.02 recognise additional
 music replies and a static mode indicator that reports no colour.  H6125 and H6127 also use this reader
@@ -80,10 +82,10 @@ on earlier firmware with protocol 10/3.  Only a matching music code can identify
 
 H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults to 99.  Change saved values of 100 to 99 before applying.
 
-Original H6159 controllers now report numeric colour temperatures instead of showing the accompanying RGB colour.
+Name-chosen H6159 controllers now report numeric colour temperatures instead of showing the accompanying RGB colour.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
-H6181 and H6182 use A1 for original controllers and A3 for remapped controllers.
+H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
 H618A protocol 3/1 now reads four sections per page only on hardware 3.08.01 with firmware 1.00.11.
 Previously this applied to all hardware from 3.00.00.  Other revisions now use three sections per page.
 If sections appear shifted or missing after reconnecting, include both versions and the protocol ID in your report.
@@ -91,12 +93,10 @@ H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195 and H619A r
 white swatches from 2000 to 9000 K.  Nearby RGB colours and pure RGB white remain ordinary colours.
 H6006, H600A, H600B, H601C, H6022, H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195, H619A, H61E5 and H61F5 now
 recognise hardware versions sent with or without the query tag.
-H6179, H6181 and H6182 no longer set up `GBK_` advertisements with an unlisted protocol ID.
-Existing entries keep their settings but are not controlled while the lamp advertises an unlisted ID.
-Original names remain supported.  `GBK_` requires 10/1 or 10/2 on H6179 and H6181, and 2/1 on H6182.
-H6179 requires 1/1 on original names.  A missing pair cannot establish its identity, and `GBK_` with 1/1 is rejected.
-H6179 uses A1 for saved Basic and Mixed palettes on the original controller and A3 on 10/1 and 10/2.
-The original controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect when upgrading.
+`GBK_` names require 10/1 or 10/2 on H6181 and 2/1 on H6182; other names choose the controller.
+H6179 requires 1/1, 10/1 or 10/2 under every name.
+H6179 uses A1 for saved Basic and Mixed palettes on 1/1 and A3 on 10/1 and 10/2.
+The 1/1 controller's `FE` upload prefix is not the activation slot.  Keep the same saved effect when upgrading.
 H607C has a separate sketch
 control that always activates 800.  Remove any explicit palette slot from H607C Paint automations.
 
@@ -145,7 +145,7 @@ on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and 
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 
-When H6125 omits its protocol ID, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.
+On the H6125 name-chosen controller, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.
 From firmware 1.06.00 and hardware 1.00.03, this route also supports relative brightness.
 Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
@@ -242,7 +242,6 @@ On H6125, protocol 10/3 uses 2000–9000 K even on early firmware.
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
-Unlisted 10/4 uses the unlisted-ID 10/3 fallback.
 
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
 Before that switch, protocol 10/3 supports blending and uses the newer music and palette upload commands.
@@ -251,8 +250,7 @@ Before firmware 1.01.20, the editor accepts up to four colours per palette rathe
 Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
 The original editor uses multipart palette transfers, even on firmware
 1.01.16 through 1.01.19 where historical playback used an inline four-colour command.  Mixed palettes
-require 1.01.20.  Unregistered 10/4 uses the unlisted-ID 10/3 fallback,
-not a verified 10/4 command set.
+require 1.01.20.
 
 H60B0 combined scenes still start at scene 510.
 When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
@@ -269,7 +267,7 @@ H70C2 keeps saved Day and Night settings and custom Sprawl colours.
 On supported music programmes, changing only sensitivity in Live no longer resends the entire design unless the lamp needs resynchronising.
 H6199, H619A, H61F5, H66A0, H7020, H7046, H705A, H705F, H70C2 and H8604 now recover sensitivity, style and colour
 where the active music programme reports them.  Music commands are unchanged.
-H60A1 reads panel brightness on connection, including when the protocol ID is unknown.
+H60A1 reads panel brightness on connection.
 H6022, H6072 and H6076 now update power even when the lamp sends a different detail prefix.
 H6022 now offers the Gradual switch and sends `#FFF9FD` as RGB rather than white.
 
@@ -290,11 +288,7 @@ On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The
 
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
 
-H6053 bars advertising without a protocol ID now offer all eight music modes even below firmware 1.08.00.
-
-H612A, H617A, H617C, H617E, H617F, H618A and H619A offer music, palettes, Paint and layer templates only when they
-report a protocol ID.
-They now wait 300 ms after each byte-index scene and palette upload packet, 100 ms after each Paint and layer upload packet,
+H612A, H617A, H617C, H617E, H617F, H618A and H619A now wait 300 ms after each byte-index scene and palette upload packet, 100 ms after each Paint and layer upload packet,
 and 300 ms before each music write on hardware 1.x.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects are sent with brightness algorithm 1.
@@ -351,7 +345,7 @@ to be recreated.
 
 Before the first stable 10.x release, verify the upgrade paths below and independently assess every model
 against the relevant [regression cases](regression-cases.md).  For routine changes, review affected paths only.
-Include H60A6 identities without a protocol ID.  In particular, do not assume the following are compatible:
+In particular, do not assume the following are compatible:
 
 - **Effect names:** master's scene aliases (`Scene: X`, `X [Scene]`, `Built-in` forms), legacy music slugs and the
   reserved names; automations call these.
@@ -378,7 +372,7 @@ a miss can mean relabelling or different template IDs, not necessarily a lost sc
 
 **Entry**: `8` means the version 8 model key resolves, not that setup succeeds.
 All registered rows read firmware and hardware.  Extra inputs from `required`: **ID** means a rule considers
-the advertised protocol ID, not necessarily that absence blocks setup; **IC** installed light count; **S** configured strings.
+the advertised protocol ID; **IC** installed light count; **S** configured strings.
 **Absent** means no registered target for setup, names or playback.
 
 | SKU | Extra kinds | Exact | Entry and identity |
@@ -429,8 +423,7 @@ Back up the library and recreate affected effects where available.
 The [release checks](../tests/models/test_release_catalogues.py) exercise `Scene: X` and `X [Scene]`
 with one example per registered SKU.  Use the current displayed name rather than assuming a saved template still works.
 `Built-in` qualifications depend on the displayed collision label.  Recheck music and video names separately.
-H7020 needs protocol 1/1 or 2/1 for its string controls.  Without an ID H60A6 grants sections only on
-firmware 1.00.41 with hardware 1.04.03; see the [declaration](../custom_components/ha_govee_led_ble/models/h60a6/__init__.py).
+H7020 needs protocol 1/1 or 2/1 for its string controls.
 
 [Entry setup](../custom_components/ha_govee_led_ble/__init__.py) rejects absent models and conflicting recognised advertisements.
 Use Reconfigure to correct a mismatched model.
@@ -482,9 +475,8 @@ H6099 Paint addresses 50 physical lights rather than 14 sections.
 ## The byte baseline
 
 The [historical replay](../tools/rebuild_baseline/README.md) covers recorded identities as part of `make check`.
-Before waiving a difference, settle that identity's [fundamentals](evidence.md#identity-fundamentals): an ID missing
-from our list is not necessarily unlisted by the reference.  Fix implementation mistakes.  Document proven
-historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations.py) with a specific reason.
+Before waiving a difference, settle that identity's [fundamentals](evidence.md#identity-fundamentals).  Fix implementation mistakes.  Document proven
+historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations/) with a specific reason.
 Only one exception may match a graded record.  Use `=` for an exact label or command: `=brightness.1`
 does not also match `brightness.100`.  Split overlapping firmware ranges rather than relying on rule order.
 Obtain approval for `UNGRADED`.  Never exempt a case just to pass a test.
@@ -498,8 +490,8 @@ Known baseline limits:
 - No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
   cover each name form.
 - Where a complete recorded pair is supplied to the resolver but reference admission refuses it,
-  [`REFUSED_IDENTITIES`](../tools/rebuild_baseline/expectations.py) grades the identity refusal before byte replay.
-  Keep the original-controller byte records and test the admissible names separately.
+  [`REFUSED_IDENTITIES`](../tools/rebuild_baseline/expectations/) grades the identity refusal before byte replay.
+  Keep the name-chosen controller's byte records and test the admissible names separately.
 
 - The baseline keeps its recorded labels (`baseline.json` "revisions": `legacy`, `modern`, `pact…`);
   `tests/models/test_baseline.py` maps each to an identity from its recorded context.
@@ -508,9 +500,8 @@ Known baseline limits:
   Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
   history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](review.md)
   reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
-- H60A6's recorded unlisted 2/1 identity is resolved as the newest listed ID, 1/4, as the architecture requires,
-  granting sections and settings master withheld. The baseline names every affected request as a known
-  disagreement; protocol-ID-only records still wait for firmware and hardware.
+- Recorded identities without a listed ID, such as H60A6 on 2/1, are expected to be refused.
+  Protocol-ID-only records still wait for firmware and hardware.
 - H6199 camera controls cover every identity whose command language is known; master offered them on one qualified
   identity.
 

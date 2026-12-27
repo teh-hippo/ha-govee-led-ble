@@ -32,7 +32,7 @@ See [known limits](known-problems.md) for what the light cannot report.
 
 ## Editors
 
-On H612A, H617A, H617C, H617E, H617F, H618A and H619A reporting a protocol ID, **Effects** offers 13 layer templates
+On H612A, H617A, H617C, H617E, H617F, H618A and H619A, **Effects** offers 13 layer templates
 across seven families.
 On these lamps, authored layered effects are always sent with brightness algorithm 1; templates keep their own.
 Colorful meteor 2 and Colorful meteor shower 2 start near the far end of the strip.  Bloom 2 and Stack 2 move the other way.
@@ -97,7 +97,7 @@ The H613B (10 m), H613C (15 m), H613D (20 m) and H613E (30 m) are Bluetooth RGB 
 Power, brightness, colour, scenes, music and palette effects apply to the whole strip.
 Pick a scene or onboard music mode from the light's **Effect** list.
 In Studio, use **Basic** or **Mixed** to make a whole-strip palette effect.
-Before firmware 1.03.00, the original controller offers seven scenes and protocol 10/1 adds Sunrise and Sunset.
+Before firmware 1.03.00, protocol 65535/255 offers seven scenes and protocol 10/1 adds Sunrise and Sunset.
 Protocol 10/2 offers the full catalogue even on earlier firmware.
 
 The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
