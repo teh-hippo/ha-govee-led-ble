@@ -14,7 +14,7 @@ from ..vocab import (
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-connection = Connection(pacing=Pacing(idle_release=1.5))
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.13))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
