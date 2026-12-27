@@ -32,9 +32,11 @@ See [known limits](known-problems.md) for what the light cannot report.
 
 ## Editors
 
-On H612A, H617A, H617C, H617E, H617F, H618A and H619A, **Effects** offers 13 layer templates
-across seven families.
-On these lamps, authored layered effects are always sent with brightness algorithm 1; templates keep their own.
+On H1A42, H1A43, H6102, H6117, H6125, H6127, H6144, H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5,
+**Effects** offers 13 layer templates across seven families.
+H70C2 offers one template from each family.
+On H612A, H617A, H617C, H617E, H617F, H618A and H619A, authored layered effects are always sent with brightness algorithm 1;
+templates keep their own.
 Colorful meteor 2 and Colorful meteor shower 2 start near the far end of the strip.  Bloom 2 and Stack 2 move the other way.
 Variants share a playback number, so the strip cannot report which variant is playing.
 

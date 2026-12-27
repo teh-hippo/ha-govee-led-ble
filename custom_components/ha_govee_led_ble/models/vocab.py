@@ -68,10 +68,9 @@ from .layered_presets import (
     LayeredMovementSpec,
     LayeredPreset,
     LayeredReply,
-    rgbic_layers,
+    brightness_block,
+    preset_layer,
 )
-from .layered_presets import _brightness as brightness_block
-from .layered_presets import _layer as preset_layer
 from .music import (
     BLUE,
     CYAN,
@@ -122,7 +121,6 @@ from .music_replies import (
     style_by_flag,
     styled_music,
 )
-from .normal_presets import normal_layers
 from .part_status import INDIVIDUAL_SWITCHES
 from .scenes import Scenes
 from .static_colour import (
@@ -545,11 +543,9 @@ __all__ = [
     "flagged",
     "fountain",
     "hopping",
-    "normal_layers",
     "panel_effect",
     "preset_layer",
     "replace",
-    "rgbic_layers",
     "scaled_day_and_night",
     "scaled_piano_keys",
     "send_section_rgb",

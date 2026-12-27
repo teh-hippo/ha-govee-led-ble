@@ -24,7 +24,6 @@ from ..vocab import (
     StaticColour,
     colour_from_section_pages_not_mode_0b,
     flagged,
-    normal_layers,
     send_section_rgb,
     send_section_rgb_and_kelvin,
     send_whole_early,
@@ -33,6 +32,7 @@ from ..vocab import (
 from .identity import hardware as hardware
 from .music import music_reply, retained_selector, uploaded_effects
 from .scenes import EARLY_SCENES
+from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
@@ -120,7 +120,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
-        yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
+        yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
     if segmented:
         yield spec.reports(
             read.mode, read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)

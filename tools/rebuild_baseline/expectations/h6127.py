@@ -35,7 +35,7 @@ H6127_NORMAL_LATER = (
 )
 H6127_REFERENCE_DIFFERENCES = (
     (
-        (*H6127_NORMAL_MASKED, *H6127_EXTENDED),
+        (*H6127_NORMAL_MASKED, *H6127_EXTENDED, "pact1.2-fw1.03.01", *H6127_NORMAL_LATER, "pact10.2-", "pact10.3-"),
         ("effect.advanced.template:native-diy:501",),
         "refused",
         NORMAL_TEMPLATES,
@@ -128,12 +128,6 @@ H6127_REFERENCE_DIFFERENCES = (
         H6102_SCENES,
         "extra",
         "these versions pass the remapped scene gate independently of music",
-    ),
-    (
-        (*H6127_OUTSIDE_MUSIC_BANDS, "pact10.4-"),
-        ("effect.advanced.template:native-diy:501",),
-        "extra",
-        "the later controller offers generic layered templates independently of music",
     ),
     (
         H6127_UNLISTED,

@@ -292,6 +292,14 @@ H612A, H617A, H617C, H617E, H617F, H618A and H619A now wait 300 ms after each by
 and 300 ms before each music write on hardware 1.x.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects are sent with brightness algorithm 1.
+H1A42, H1A43, H6102, H6117, H6125, H6127, H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
+Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant 1 and 2,
+Colorful starry sky, Colorful meteor 1 and 2, Colorful meteor shower 1 and 2 and Sparkle.
+H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
+H6127 offers this menu on every controller with layered effects.
+H70C2 offers seven templates, IDs 21–27: Brilliant, Colorful starry sky, Colorful meteor, Colorful meteor shower, Sparkle,
+Bloom and Stack.  They start from the chosen DIY number.
+Automations and saved effects that name an old template must use the new name.
 
 H6199 offers layered effects on protocol 4/1, or from firmware 1.06.01 on hardware 1.x and 1.07.02 on other known
 hardware.  On hardware 1.x and 2.01.xx it waits 120 ms before each write of a scene, palette or layered effect request.

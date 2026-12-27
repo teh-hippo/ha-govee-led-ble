@@ -13,9 +13,9 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection
-from custom_components.ha_govee_led_ble.models.vocab import rgbic_layers
 from tests.identified import synthetic
 from tests.lamps.colour import SECTIONED
+from tests.lamps.layered import twinkles
 from tests.lamps.music import strip_music
 
 
@@ -46,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(30), via.upload_then_start)
-    yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
+    yield spec.design(unit.menu.layers(twinkles), via.workshop_then_start)
     yield spec.reports(read.mode, read.sections(3))
 
 

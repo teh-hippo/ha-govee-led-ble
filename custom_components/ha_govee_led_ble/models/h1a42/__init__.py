@@ -8,11 +8,11 @@ from ..status import Connection
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
-    normal_layers,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import music
+from .templates import templates
 
 protocols = ("1/1", "1/2")
 name_chosen = False
@@ -35,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.layers(normal_layers), via.fixed_workshop_then_start)
+    yield spec.design(unit.menu.layers(templates), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
 

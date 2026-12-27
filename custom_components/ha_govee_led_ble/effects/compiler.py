@@ -520,14 +520,7 @@ def _advanced(
     scene_code = None if preset is None else preset.scene_code
     if (draft or "grouped" in content) and preset is not None and preset.editor_scene_code is not None:
         scene_code = preset.editor_scene_code
-    if scene_code is not None:
-        code = scene_code
-    elif content_code is not None:
-        if diy_code not in (None, 0, content_code):
-            raise EffectError(f"layered preset {content_code} runs only from code {content_code}")
-        code = int(content_code)
-    else:
-        code = _diy_code(model, route, diy_code)
+    code = scene_code if scene_code is not None else _diy_code(model, route, diy_code)
     layers = grouped.materialise(content, model).get("layers")
     if not isinstance(layers, Sequence) or not layers:
         raise EffectError("advanced effects need layers")

@@ -8,12 +8,12 @@ from ..status import Connection
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
-    rgbic_layers,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .effects import EXTENDED_PALETTE, PALETTE
 from .music import extended_music, music
+from .templates import templates
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -42,7 +42,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start,
     )
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
+    yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4))
 

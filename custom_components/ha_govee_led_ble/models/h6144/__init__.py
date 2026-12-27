@@ -10,12 +10,12 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages_not_mode_0b,
-    normal_layers,
     send_section_rgb,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import short_energetic_selector, uploaded_effects
+from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
@@ -63,7 +63,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
     if layers:
-        yield spec.design(unit.menu.layers(normal_layers), via.workshop_then_start)
+        yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
     yield spec.reports(
         read.mode,
         read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels),

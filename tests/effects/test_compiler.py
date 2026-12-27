@@ -46,7 +46,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     VideoSetting,
     counted_palette,
     day_and_night_by_speed,
-    rgbic_layers,
     scaled_day_and_night,
     scaled_piano_keys,
 )
@@ -68,6 +67,7 @@ from tests.fake_lamp import frame
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.lamps.colour import SECTIONED
+from tests.lamps.layered import twinkles
 from tests.lamps.music import strip_music
 
 type Menu = tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]
@@ -88,7 +88,7 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED)
-        yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
+        yield spec.design(unit.menu.layers(twinkles), via.workshop_then_start)
         yield spec.music(selected, via.paired_music if sku == "HPAIR" else via.music)
         yield spec.reports(read.mode)
 
@@ -390,11 +390,6 @@ def test_named_layer_flags_are_range_checked(field: str) -> None:
 
 
 MOVIE = video_template(VIDEO_MODEL, "movie")
-
-
-def test_layered_preset_cannot_be_redirected_to_another_destination() -> None:
-    with pytest.raises(EffectError, match="runs only from code"):
-        compile_content(MODEL, projection.templates(MODEL)[ADVANCED], diy_code=42)
 
 
 def test_saved_paint_cannot_assume_the_destination_has_the_same_styles() -> None:

@@ -7,7 +7,6 @@ from collections.abc import Iterator, Mapping
 from dataclasses import replace
 from enum import IntEnum
 from functools import cache
-from hashlib import sha256
 from itertools import chain
 from pathlib import Path
 
@@ -67,7 +66,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Transfer,
     VideoSetting,
     part_mask_bits,
-    rgbic_layers,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -1216,46 +1214,14 @@ def test_model_is_consistent(model: Product) -> None:
                 assert isinstance(mode.code, IntEnum), f"{mode.slug}: select the schema's named music code"
 
 
-@pytest.mark.parametrize(
-    "current",
-    [
-        m
-        for p in MODELS
-        for m in p.variants
-        if p.sku != "H6127"  # its light count has no recorded upload
-        and any(design.editor.choices is rgbic_layers for design in m.designs)
-    ],
-    ids=lambda m: m.sku,
-)
-def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(current: Resolved) -> None:
-    lights = current.lights
-    assert lights is not None
-    originals = [preset for preset in current.layered_presets if preset.scene_code is None]
-    assert [preset.preset_id for preset in originals] == list(range(501, 508))
-    wire = bytearray()
-    for preset in originals:
+@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
+def test_string_light_templates_run_from_the_chosen_code(protocol: str) -> None:
+    current = resolve_for(registry.MODELS["H70C2"], protocol=protocol)
+    assert [preset.preset_id for preset in current.layered_presets] == list(range(21, 28))
+    for preset in current.layered_presets:
         content = layered_template(current, preset.preset_id)
-        if preset.preset_id == 504:
-            shower = effect_bodies.QuantitySelection(max(1, lights // 5), continuous=True)
-            assert [layer.selection for layer in preset.layers] == [shower] * 3
-        if preset.preset_id == 506:
-            bloom = effect_bodies.QuantitySelection(max(1, lights // 2), continuous=True)
-            assert [layer.selection for layer in preset.layers[-2:]] == [bloom] * 2
-        packets = frames(current, compile_content(current, content).intent)
-        wire.extend(b"".join(packets))
-        assert packets[-1][:5] == b"\x33\x05\x04" + preset.preset_id.to_bytes(2, "little")
-    # Ordered uploads and activation captured before extracting the other menus.
-    assert (
-        sha256(wire).hexdigest()
-        == {
-            15: "dec3413d1ffdceed7c3ce2472636fe89106d81d1c1745b0aba3940d13df7bec3",
-            20: "a834532a34c33b46d703976f61ac72379eedb4ee45a249c84be4876c804ccd40",
-            30: "ad9171117b6f982c7e9dfe7b19e63b4af335028b98e17372648fbe5600b476f9",
-            36: "ad9171117b6f982c7e9dfe7b19e63b4af335028b98e17372648fbe5600b476f9",
-            45: "238e253737dd7d9c91b3d4ec0f6e8e83acbb0c87c1bf1eddab350e9c36520534",
-            200: "9529f8a2cccd916444d5e6cf07ccd53f749d48d25ef7f176daa152d43794af8b",
-        }[lights]
-    )
+        packets = frames(current, compile_content(current, content, diy_code=7).intent)
+        assert packets[-1][:5] == b"\x33\x05\x04\x07\x00"
 
 
 LAYER_TEMPLATES_20_TO_32 = [
@@ -1296,22 +1262,14 @@ def test_authored_layers_travel_with_brightness_algorithm_1_and_templates_keep_t
     assert {layer.layer_flags >> 4 for layer in applied.layers} == {3}
 
 
-@pytest.mark.parametrize(
-    ("lights", "depths"), [(None, None), (0, None), (-1, None), (1, (1, 1)), (9, (1, 4)), (10, (2, 5))]
-)
-def test_ordinary_recipe_handles_missing_and_boundary_counts(lights, depths) -> None:
+@pytest.mark.parametrize(("lights", "offered"), [(None, False), (0, False), (-1, False), (1, True)])
+def test_layer_menu_needs_a_positive_light_count(lights, offered) -> None:
     model = resolve_for(HRGBIC)
     presets = replace(
         model,
         declarations=(*tuple(d for d in model.declarations if d != model.layout), Specification.layout(lights=lights)),
     ).layered_presets
-    if depths is None:
-        assert not presets
-    else:
-        shower, bloom = presets[3], presets[5]
-        assert (shower.layers[0].selection, bloom.layers[-1].selection) == tuple(
-            effect_bodies.QuantitySelection(depth, continuous=True) for depth in depths
-        )
+    assert bool(presets) is offered
 
 
 @pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
@@ -1344,7 +1302,7 @@ def test_strip_catalogue_on_board_two(sku: str) -> None:
         with pytest.raises(ValueError, match="needs a scene format"):
             frames(model, Scene("universe-b"))
         if sku == "H6127":
-            assert layered_template(model, 501)["preset_id"] == 501
+            assert layered_template(model, 20)["preset_id"] == 20
 
 
 @pytest.mark.parametrize(

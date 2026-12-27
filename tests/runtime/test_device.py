@@ -33,7 +33,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     Register,
     VideoSetting,
-    rgbic_layers,
 )
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BULK_PREFIX,
@@ -74,6 +73,7 @@ from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speak
 from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.layered import twinkles
 from tests.lamps.music import strip_music
 from tests.runtime.products import paced, pair
 
@@ -125,7 +125,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
         yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-        yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
+        yield spec.design(unit.menu.layers(twinkles), via.workshop_then_start)
     else:
         installation = via.light_count(1, capacity, nominal=capacity)
         lights = installation.lights
@@ -2118,7 +2118,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
             current = device.identity.current
             assert (current.segments, current.lights) == (14, count)
             assert current.music == Music(strip_music(count))
-            assert current.layered_presets[3].layers[0].selection == QuantitySelection(count // 5, continuous=True)
+            assert current.layered_presets[0].layers[1].selection == QuantitySelection(count // 5, continuous=True)
 
         lamp.versions[Domain.firmware] = b"0.99.00"
         assert await device.submit(Query(Read.FIRMWARE))

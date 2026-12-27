@@ -9,8 +9,8 @@ from .layered_presets import (
     LayeredDistributionSpec,
     LayeredLayerSpec,
     LayeredMovementSpec,
-    _brightness,
-    _layer,
+    brightness_block,
+    preset_layer,
 )
 from .music import BLUE, MUSIC_PALETTE, Rgb
 
@@ -31,10 +31,10 @@ def _reverse_meteors(layers: tuple[LayeredLayerSpec, ...], starts: tuple[int, ..
 
 def meteor_layers() -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     colours = MUSIC_PALETTE
-    meteor = _layer(
+    meteor = preset_layer(
         palette=colours,
         selection=QuantitySelection(10, continuous=True),
-        brightness_blocks=_brightness(0, 0, 0, 2, 255, 10),
+        brightness_blocks=brightness_block(0, 0, 0, 2, 255, 10),
         colour_speed=0,
         colour_retention=0,
         distribution=(False, 2),
@@ -49,10 +49,10 @@ def meteor_layers() -> tuple[tuple[LayeredLayerSpec, ...], ...]:
 def shower_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     colours = MUSIC_PALETTE
     shower = tuple(
-        _layer(
+        preset_layer(
             palette=colours[index::3],
             selection=QuantitySelection(lights // 5, continuous=True),
-            brightness_blocks=_brightness(0, 0, 0, 2, 255, 10),
+            brightness_blocks=brightness_block(0, 0, 0, 2, 255, 10),
             colour_speed=250,
             colour_retention=100,
             area=(offset, 2),
@@ -68,27 +68,27 @@ def shower_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
 def brilliant_layers(*, gradual: bool) -> tuple[LayeredLayerSpec, ...]:
     """Twinkles over a blue background; gradual keeps half of each colour as the next arrives."""
     layers = (
-        _layer(
+        preset_layer(
             palette=(BLUE,),
             selection=QuantitySelection(1),
-            brightness_blocks=_brightness(0, 0, 0, 1, 25, 25),
+            brightness_blocks=brightness_block(0, 0, 0, 1, 25, 25),
             colour_speed=250,
             colour_retention=0,
             distribution=(False, 2),
         ),
-        _layer(
+        preset_layer(
             palette=MUSIC_PALETTE[::2],
             selection=RandomSelection(10, 5),
-            brightness_blocks=_brightness(0, 200, 0, 1, 255, 25),
+            brightness_blocks=brightness_block(0, 200, 0, 1, 255, 25),
             colour_speed=250,
             colour_retention=10,
             distribution=(False, 2),
             priority=1,
         ),
-        _layer(
+        preset_layer(
             palette=MUSIC_PALETTE[1::2],
             selection=RandomSelection(30, 10),
-            brightness_blocks=_brightness(0, 200, 0, 1, 255, 25),
+            brightness_blocks=brightness_block(0, 200, 0, 1, 255, 25),
             colour_speed=250,
             colour_retention=10,
             distribution=(False, 1),
@@ -102,10 +102,10 @@ def starry_sky_layers(lights: int) -> tuple[LayeredLayerSpec, ...]:
     """Two sets of stars, up to two in five lights each."""
     star_max = max(1, min(25, lights * 2 // 5))
     return tuple(
-        _layer(
+        preset_layer(
             palette=palette,
             selection=RandomSelection(star_max, 1),
-            brightness_blocks=_brightness(retention, 200, retention, 1, 255, low),
+            brightness_blocks=brightness_block(retention, 200, retention, 1, 255, low),
             colour_speed=200,
             colour_retention=50,
             distribution=(False, 2),
@@ -119,10 +119,10 @@ def starry_sky_layers(lights: int) -> tuple[LayeredLayerSpec, ...]:
 def sparkle_layers() -> tuple[LayeredLayerSpec, ...]:
     """Rainbow sparkles sweeping over a dim blue background."""
     return (
-        _layer(
+        preset_layer(
             palette=MUSIC_PALETTE,
             selection=RandomSelection(20, 10),
-            brightness_blocks=_brightness(0, 240, 0, 0, 255, 0),
+            brightness_blocks=brightness_block(0, 240, 0, 0, 255, 0),
             colour_speed=240,
             colour_retention=0,
             distribution=(False, 1),
@@ -131,10 +131,10 @@ def sparkle_layers() -> tuple[LayeredLayerSpec, ...]:
             overall_movement=LayeredMovementSpec(0, 1, True, False, 240),
             priority=1,
         ),
-        _layer(
+        preset_layer(
             palette=(BLUE,),
             selection=QuantitySelection(0, continuous=True),
-            brightness_blocks=_brightness(0, 0, 0, 0, 20, 20),
+            brightness_blocks=brightness_block(0, 0, 0, 0, 20, 20),
             colour_speed=0,
             colour_retention=50,
         ),
@@ -144,10 +144,10 @@ def sparkle_layers() -> tuple[LayeredLayerSpec, ...]:
 def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...]) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     colours = MUSIC_PALETTE
     bloom_twinkles = tuple(
-        _layer(
+        preset_layer(
             palette=colours[index::2],
             selection=RandomSelection(15, 5),
-            brightness_blocks=_brightness(50, 255, 50, 2, 255, 0),
+            brightness_blocks=brightness_block(50, 255, 50, 2, 255, 0),
             colour_speed=255,
             colour_retention=2,
             distribution=(False, 2),
@@ -156,10 +156,10 @@ def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...]) -> tuple[tuple[LayeredL
         for index in (0, 1)
     )
     bloom_sweep = tuple(
-        _layer(
+        preset_layer(
             palette=palette,
             selection=QuantitySelection(width, continuous=True),
-            brightness_blocks=_brightness(50, 255, 50, 0, 255, 0),
+            brightness_blocks=brightness_block(50, 255, 50, 0, 255, 0),
             colour_speed=100,
             colour_retention=0,
             distribution=(False, 2),
@@ -188,10 +188,10 @@ def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...]) -> tuple[tuple[LayeredL
 
 def stack_layers(*, sweep: tuple[Rgb, ...]) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     stack = tuple(
-        _layer(
+        preset_layer(
             palette=palette,
             selection=QuantitySelection(1, continuous=continuous),
-            brightness_blocks=_brightness(0, 0, 0, 0, 140, 140),
+            brightness_blocks=brightness_block(0, 0, 0, 0, 140, 140),
             colour_speed=200,
             colour_retention=50,
             selected_movement=LayeredMovementSpec(direction, 0, True, True, speed),
