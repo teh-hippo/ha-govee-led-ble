@@ -245,7 +245,7 @@ types:
             'command_op::power_on_behaviour': setting
             'command_op::delete_preset': delete_preset
             'command_op::gradual': flag_cmd
-            'command_op::cut_length': cut_length::operation(false)
+            'command_op::cut_length': cut_length_operation
             'command_op::dreamview_module': music_group_command
   music_group_command:
     seq:
@@ -594,6 +594,49 @@ types:
       - id: value
         type: u1
       - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  cut_length_operation:
+    seq:
+      - id: action
+        type: u1
+        enum: cut_length::action
+        valid:
+          in-enum: true
+      - id: payload
+        size-eos: true
+        type:
+          switch-on: action
+          cases:
+            'cut_length::action::whole_metres': cut_length_metres
+            'cut_length::action::within_metres': cut_length_metres
+            'cut_length::action::locate': cut_length_last_light
+            _: zero_body
+  cut_length_metres:
+    doc: >-
+      Whole metres sets the length.  Within metres shows that many lights so that a locate can choose the last one.
+    seq:
+      - id: channel
+        contents: [0x00]
+      - id: count
+        type: u2be
+        valid:
+          min: 1
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  cut_length_last_light:
+    doc: The light the strip now ends at, counted from 1.
+    seq:
+      - id: channel
+        contents: [0x00]
+      - id: count
+        type: u2be
+        valid:
+          min: 1
+      - id: zeros
         type: u1
         valid: 0
         repeat: eos
