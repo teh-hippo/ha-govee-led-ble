@@ -53,6 +53,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if pair == "1/2" or fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
+    elif protocol_2_1:
+        yield spec.scenes(unit.menu.scenes, via.select_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
     if protocol_2_1:
