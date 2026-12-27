@@ -242,6 +242,7 @@ and Luminous (4) on H60B0; Sprawl and Graffiti (2) on H70C2.  Add colours to sav
 H7020 rhythm was sending Calm for Dynamic and Dynamic for Calm.
 Energetic takes a fixed colour on H1A42, H1A43, H1AB2 and H61F5.  H66A0 Rhythm and Bloom start as Calm; choose Dynamic
 to keep the livelier style.
+H1AB2 no longer offers Spring or Meteor music, and H66A0 no longer offers Spring, because their music pages in the reference do not list them.
 On H6072 and H6076 firmware with the extended music list, Energetic starts in red.  Choose Automatic in Studio and save it
 as the default for several colours.
 

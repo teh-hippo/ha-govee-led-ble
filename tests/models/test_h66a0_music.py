@@ -48,7 +48,6 @@ def test_three_light_fountain_edit_to_two_way_emits_zero_pieces(monkeypatch) -> 
     ("slug", "code", "initial", "edits", "edited"),
     [
         ("splash", 132, b"", (), b""),
-        ("spring", 133, b"", (), b""),
         ("painting", 85, b"\x01", (("colour_change", "single"),), b"\x00"),
         ("beat", 169, b"\x01\x00", (("direction", "centre"),), b"\x01\x02"),
         ("windmill", 120, b"", (), b""),
