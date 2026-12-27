@@ -1171,23 +1171,31 @@ class Commands:
         if op.confirm_start:
             self.state.fields.pop(Read.APPEARANCE.value, None)
             generation = self.link.generation
+            interval = intents.before_write_interval(m, intent)
             events = await self._exchange.send(
                 frames[:-1],
                 m.pacing.reply,
                 keys=op.keys[:-1],
                 ack_each=ack_each,
                 upload_reply=op.upload_reply,
+                before_write_interval=interval,
                 packet_gap=intents.packet_gap(m, intent),
             )
-            if self.link.generation != generation or self.identity.current is not m:
-                raise UnansweredError("identity changed before activation")
+
+            def before_activation() -> None:
+                if self.link.generation != generation or self.identity.current is not m:
+                    raise UnansweredError("identity changed before activation")
+                if before_write is not None:
+                    before_write()
+
             activation = await self._exchange.send(
                 frames[-1:],
                 m.pacing.reply,
                 keys=op.keys[-1:],
                 ack_each=True,
                 activation=True,
-                before_write=before_write,
+                before_write_interval=interval,
+                before_write=before_activation,
             )
             if not isinstance(activation[0], Ack):
                 raise UnansweredError("the lamp did not acknowledge activation")

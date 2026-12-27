@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.models.h6093 import projector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
+from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     PartPower,
@@ -436,6 +437,23 @@ async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, mo
         if event["event"] == "waiter_armed" and event.get("command") == "Scene"
     ]
     assert [(event["prefix"], event["stage"]) for event in armed] == [(0xA3, "upload"), (0x33, "activation")]
+
+
+async def test_projector_catalogue_waits_before_activation_as_before_upload(lamp, setup_entry, monkeypatch) -> None:
+    entry = await setup_entry(LAMP_SKU)
+    exchange = entry.runtime_data.device.commands._exchange
+    send = exchange.send
+    intervals: list[float | None] = []
+
+    async def spy(packets, *args, **kwargs):
+        if packets and (packets[0][0] == 0xA3 or packets[0].startswith(b"\x33\x05")):
+            intervals.append(kwargs.get("before_write_interval"))
+        return await send(packets, *args, **kwargs)
+
+    monkeypatch.setattr(intents, "before_write_interval", lambda m, intent: 0.01)
+    monkeypatch.setattr(exchange, "send", spy)
+    await entry.runtime_data.submit(Scene("emerald aurora"))
+    assert intervals == [0.01, 0.01]
 
 
 @pytest.mark.parametrize("response", [frame(0xA3, 0x58), frame(0xA3, 12)[:-1]])
