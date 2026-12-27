@@ -136,14 +136,14 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
 
 /** A light that draws inside each bulb sets its still colours there too, so its Canvas edits bulbs rather than the whole string. */
 function drawsBulbs(context: CustomEffectListContext): boolean {
-  return typeof context.catalogue?.drawing?.cells === "number";
+  return typeof context.catalogue?.drawing?.cells === "number" && customEffectKindAvailable(context, "grouped");
 }
 
 export function newEffectKindForCategory(
   context: CustomEffectListContext,
   category: CustomEffectCategory,
 ): NewEffectKind | undefined {
-  if (category === "static" && drawsBulbs(context) && customEffectKindAvailable(context, "grouped")) return "grouped";
+  if (category === "static" && drawsBulbs(context)) return "grouped";
   if (category === "static") return customEffectKindAvailable(context, "static_rgb") ? "static_rgb" : undefined;
   if (category === "single-layer") {
     if (customEffectKindAvailable(context, "palette")) return "palette";

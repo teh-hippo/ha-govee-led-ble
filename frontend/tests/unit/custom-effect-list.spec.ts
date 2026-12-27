@@ -23,3 +23,15 @@ test("layered templates appear under the tab their category names", () => {
   expect(labels("single-layer")).toEqual(["Brilliant 1"]);
   expect(labels("advanced")).toEqual(["Brilliant (gradual)"]);
 });
+
+test("a drawing with numbered cells stays a drawing when the light has no per-bulb effects", () => {
+  const catalogue = { custom_kinds: ["drawing"], drawing: { cells: 133 } } as unknown as ModelEffectCatalogue;
+  const item = { id: "graffiti", name: "Graffiti", version: 1, kind: "drawing", category: "advanced" };
+  const context = { catalogue, libraryItems: [item], compatibilities: { graffiti: { version: 1, state: "compatible" } } };
+  const keys = (category: "static" | "advanced" | "my-effects") =>
+    buildCustomEffectEntries(context as unknown as CustomEffectListContext, category).map(entry => entry.key);
+
+  expect(keys("static")).toContain("draft:drawing:static");
+  expect(keys("advanced")).toContain("draft:drawing:advanced");
+  expect(keys("my-effects")).toEqual(["saved:graffiti"]);
+});
