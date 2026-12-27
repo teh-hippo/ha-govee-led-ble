@@ -454,7 +454,11 @@ class Lamp:
             asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
         return
 
-    def _handle_bulk(self, client: FakeClient, domains: list[int]) -> None:
+    def _handle_bulk(self, client: FakeClient, domains: Any) -> None:
+        if hasattr(domains, "domain"):  # a lamp that names its own set of domains
+            domains = [domains.domain]
+        elif hasattr(domains, "domains"):
+            domains = list(domains.domains)
         # The default includes base records for testing; their presence on hardware is not established.
         records = {1: bytes([int(self.power)]), 4: bytes([self.brightness]), 5: self.mode or self.static_reply()}
         if self.bulk_mode_misses:

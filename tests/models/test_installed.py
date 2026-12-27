@@ -48,6 +48,7 @@ def test_paint_byte_indices_and_group_counts_have_different_limits() -> None:
             compile_content(model, {**draft, "segments": segments}, diy_code=24)
 
 
+UNREADABLE_LARGE_COUNT = {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5", "H7046"}
 COUNTING = sorted(sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT in model.required_reads)
 
 
@@ -189,7 +190,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
 @pytest.mark.parametrize("reported", [-1, 0, 0x7FFF])
 async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
     speaks = lamp.speaks
-    unreadable = reported >= 0x1000 and speaks.model.sku in {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5"}
+    unreadable = reported >= 0x1000 and speaks.model.sku in UNREADABLE_LARGE_COUNT
     limit = 0x7FFF if speaks.model.sku == "H8604" else speaks.model.light_capacity
     expected = limit if reported > 0 and not unreadable else speaks.lights
     sections = speaks.model.geometry.sections
@@ -207,11 +208,12 @@ async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, la
     assert identity.factory_geometry().lights == speaks.lights
 
 
-@pytest.mark.parametrize("lamp", ["H1AB2", "H612A", "H61E5"], indirect=True)
+@pytest.mark.parametrize("lamp", ["H1AB2", "H612A", "H61E5", "H7046"], indirect=True)
 async def test_a_count_of_0x1000_or_more_leaves_the_count_as_it_was(hass, lamp, quick_reads) -> None:
     device = heard(Device(hass, ADDRESS, MODELS[lamp.speaks.model.sku]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     device.identity.physical_ic_count = 14
+    lamp.segments = lamp.segments[:1] * device.identity.current.segments
     lamp.versions[Domain.physical_ic_count] = bytes((0x10, 0))
     try:
         await device.refresh()
