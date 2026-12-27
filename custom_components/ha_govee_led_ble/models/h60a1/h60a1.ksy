@@ -69,7 +69,7 @@ types:
             'command_op::power': power_cmd
             'command_op::brightness': brightness_cmd
             'command_op::multi': multi
-            'command_op::power_on_behaviour': power_on::setting
+            'command_op::power_on_behaviour': power_on_setting
   multi:
     seq:
       - id: sub
@@ -129,7 +129,7 @@ types:
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::segments': segment_query_body(4)
-            'standard_queries::domain::power_on_behaviour': power_on::query_body
+            'standard_queries::domain::power_on_behaviour': power_on_query
   status_reply:
     params:
       - id: segment_count
@@ -529,6 +529,25 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
+  power_on_setting:
+    seq:
+      - id: selector
+        type: u1
+        enum: power_on::request
+        valid: power_on::request::state
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+        valid:
+          in-enum: true
+      - id: unknown_tail
+        size: 15
+  power_on_query:
+    seq:
+      - id: selector
+        contents: [0]
+      - id: padding
+        type: zero_body
   power_on_reply:
     seq:
       - id: unknown_prefix
