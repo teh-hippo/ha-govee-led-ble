@@ -21,7 +21,7 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
     for ordinal, layer in enumerate(layers, 1):
         node = child(_WIRE.PictureLayer, root)
         record = node.record = child(_WIRE.Painting, node)
-        record.image = png(layer, canvas.width)
+        record.image = png(layer.pixels, canvas.width)
         record.len_image = len(record.image)
         record.action, record.speed, record.brightness = layer.action, layer.speed, 100
         record.priority, record.duration = ordinal, layer.duration

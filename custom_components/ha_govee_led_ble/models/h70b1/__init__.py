@@ -3,12 +3,13 @@
 from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
-from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Read
 from ..vocab import StaticColour, colour_from_mode_reply, send_whole_tinted, white_or_its_reported_rgb
 from .direction import CURTAIN_DIRECTION
 from .drawing import DRAWING
 from .effects import PALETTE
+from .gif import GIF
 from .music import EXTENDED_MUSIC, MUSIC
 from .scenes import SCENES
 
@@ -40,6 +41,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start("a3"),
     )
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start("a3"))
+    if unit.protocol == "2/1":
+        yield spec.design(Menu("gif", editor=GIF), via.batched_upload_then_start)
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
     yield spec.reports(read.mode, on_connect)
