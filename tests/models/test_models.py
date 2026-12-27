@@ -1381,9 +1381,11 @@ def test_authored_layers_keep_their_brightness_algorithm_and_wait_as_templates_d
     assert {layer.layer_flags >> 4 for layer in authored.layers} == {3}
     assert {layer.layer_flags >> 4 for layer in applied.layers} == {3}
     assert before_write_interval(model, applied) == before_write_interval(model, authored) == layer_wait
-    assert model.scenes is not None and model.music_spec is not None
+    assert model.scenes is not None
     assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == scene_wait
-    assert model.music_spec.before_write_interval == music_wait
+    music = model.music_spec
+    assert (music is None) is (sku == "H612A" and protocol != "2/1")
+    assert music is None or music.before_write_interval == music_wait
 
 
 @pytest.mark.parametrize(("lights", "offered"), [(None, False), (0, False), (-1, False), (1, True)])

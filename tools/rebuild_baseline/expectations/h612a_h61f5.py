@@ -42,7 +42,33 @@ ZERO_COUNT_AT_FEW_LIGHTS = (
     "The reference sends zero pieces or keys where the light count rounds down to none; master sent one."
 )
 LISTED_PROTOCOL_ONLY = "The reference offers music and DIY only to a lamp reporting its listed protocol."
+H612A_MUSIC_ON_2_1 = "The reference offers H612A lamp music only on protocol 2/1; master offered it on 1/1 and 1/2 too."
 FAILURES: tuple[Failure, ...] = (
+    *(
+        ("H612A", "pact1.", name, "refused", H612A_MUSIC_ON_2_1)
+        for name in (
+            "music.",
+            "effect.music.",
+            "geometry.ic30.music.",
+            "geometry.ic30.effect.music.",
+            "geometry.ic1.effect.music.",
+            *(
+                f"geometry.ic1.music.{mode}"
+                for mode in (
+                    "bloom",
+                    "energetic",
+                    "fountain",
+                    "hopping",
+                    "piano_keys",
+                    "rhythm",
+                    "rolling",
+                    "separation",
+                    "shiny",
+                    "spectrum",
+                )
+            ),
+        )
+    ),
     *(
         (sku, label, prefix, "refused", LISTED_PROTOCOL_ONLY)
         for sku, labels in {
@@ -201,9 +227,9 @@ FAILURES: tuple[Failure, ...] = (
     ("H619A", "fw1.05.99-hw1.00.02", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.06.00-hw1.00.01", "scene.awaken c", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
     ("H619A", "fw1.06.00-hw1.00.01", "scene.green reign", "refused", SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS),
-    ("H612A", "pact", "geometry.ic1.music.day_and_night", "extra", DAY_AND_NIGHT_MIN_PIECE),
-    ("H612A", "pact", "geometry.ic1.music.fountain", "differs", ZERO_COUNT_AT_FEW_LIGHTS),
-    ("H612A", "pact", "geometry.ic1.music.piano_keys", "differs", ZERO_COUNT_AT_FEW_LIGHTS),
+    ("H612A", "pact2.", "geometry.ic1.music.day_and_night", "extra", DAY_AND_NIGHT_MIN_PIECE),
+    ("H612A", "pact2.", "geometry.ic1.music.fountain", "differs", ZERO_COUNT_AT_FEW_LIGHTS),
+    ("H612A", "pact2.", "geometry.ic1.music.piano_keys", "differs", ZERO_COUNT_AT_FEW_LIGHTS),
     ("H612A", "pact", "geometry.ic1.scene.awaken c", "differs", SCENE_AS_CATALOGUED),
     ("H612A", "pact", "geometry.ic1.scene.dracarys", "differs", SCENE_AS_CATALOGUED),
     ("H612A", "pact", "geometry.ic1.scene.green reign", "differs", SCENE_AS_CATALOGUED),

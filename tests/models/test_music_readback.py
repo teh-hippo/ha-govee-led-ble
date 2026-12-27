@@ -257,11 +257,11 @@ def test_h7025_music_reports_sensitivity_without_palette(code, raw, expected) ->
 
 
 @pytest.mark.parametrize(
-    ("sku", "control", "maximum", "default"),
-    [("H6097", "speed", 12, 12), ("H6099", "speed", 10, 7), ("H612A", "segment_count", 10, 10)],
+    ("sku", "protocol", "control", "maximum", "default"),
+    [("H6097", "1/1", "speed", 12, 12), ("H6099", "1/1", "speed", 10, 7), ("H612A", "2/1", "segment_count", 10, 10)],
 )
-def test_day_and_night_studio_controls(sku: str, control: str, maximum: int, default: int) -> None:
-    settings = catalogue(resolve_for(MODELS[sku], protocol="1/1"))["music"]["settings"]
+def test_day_and_night_studio_controls(sku: str, protocol: str, control: str, maximum: int, default: int) -> None:
+    settings = catalogue(resolve_for(MODELS[sku], protocol=protocol))["music"]["settings"]
     parameters = settings["day_and_night"]["parameters"]
     assert ("segment_count" in parameters) is (control == "segment_count")
     speed = parameters[control]
