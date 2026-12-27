@@ -833,17 +833,17 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: bulk_status::mode
+        enum: standard_status::colour_mode
       - id: mode_body
         size-eos: true
         type:
           switch-on: mode
           cases:
-            'bulk_status::mode::scene': scene_reply
-            'bulk_status::mode::diy': diy_reply
-            'bulk_status::mode::music': music_reply
-            'bulk_status::mode::static': static_reply
-            'bulk_status::mode::whole_static': colour_reply
+            'standard_status::colour_mode::scene': scene_reply
+            'standard_status::colour_mode::diy': diy_reply
+            'standard_status::colour_mode::music': music_reply
+            'standard_status::colour_mode::static': static_reply
+            'standard_status::colour_mode::whole_static': colour_reply
   scene_reply:
     seq:
       - id: scene_id
