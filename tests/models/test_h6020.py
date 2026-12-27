@@ -362,9 +362,9 @@ async def test_standby_report_uses_the_held_energy_saving_state(hass, setup_entr
     assert hass.states.get(battery).state == "standby"
 
 
-def test_standby_without_the_plain_bit_waits_for_the_energy_saving_state() -> None:
+def test_standby_without_the_plain_bit_is_plain_until_energy_saving_is_read() -> None:
     spec = OWN_PROTOCOL.sensors["battery"]
-    assert spec.state("standby", 0, None) is None
+    assert spec.state("standby", 0, None) == "standby"
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)

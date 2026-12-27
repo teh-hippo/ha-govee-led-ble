@@ -112,12 +112,11 @@ def _battery(battery: Any) -> Mapping[Any, object]:
 
 
 def _shown_charge(charge: object, plain_standby: object, energy_saving: object) -> str | None:
-    """With energy saving on, the app shows a standby without the plain bit as energy-saving standby."""
-    if charge != "standby" or plain_standby:
-        return _option(charge)
-    if energy_saving is None:
-        return None
-    return "energy_saving_standby" if energy_saving else "standby"
+    """With energy saving on, the app shows a standby without the plain bit as energy-saving standby.
+    Until energy saving is read, the app holds it off."""
+    if charge == "standby" and not plain_standby and energy_saving:
+        return "energy_saving_standby"
+    return _option(charge)
 
 
 def _detail(m: Resolved, detail: Any) -> Mapping[Any, object]:
