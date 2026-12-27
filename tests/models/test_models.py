@@ -346,7 +346,22 @@ def test_scene_activation_keeps_music_code_separate(sku: str, music: bytes, expe
     assert (scene.code, scene.music_code) == (402, expected)
 
 
-@pytest.mark.parametrize("sku", ["H6099", "H66A0", "H8604", "H6199"])
+@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H8604"])
+def test_backlight_scenes_offer_plain_palette_and_layered_operations_only(sku: str) -> None:
+    scenes = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.10.00", hardware="1.00.02").scenes
+    assert scenes is not None
+    for kind, scene_format in (
+        (SceneType.PLAIN, 0),
+        (SceneType.PALETTE, 0),
+        (SceneType.LAYERED, 0),
+        (SceneType.LAYERED, 2),
+    ):
+        assert scenes.accepts(CatalogueScene("Supported", 401, kind, b"", scene_format=scene_format))
+    for kind in (SceneType.GRAFFITI, SceneType.NATIVE, SceneType.COMPOSE):
+        assert not scenes.accepts(CatalogueScene("Unsupported", 401, kind, b""))
+
+
+@pytest.mark.parametrize("sku", ["H66A0", "H6199"])
 def test_video_scene_uploads_accept_layered_graffiti_and_native_operations(sku: str) -> None:
     scenes = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.10.00", hardware="1.00.02").scenes
     assert scenes is not None

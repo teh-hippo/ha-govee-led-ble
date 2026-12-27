@@ -38,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.camera_position("top", "bottom"), via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state
     )
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=True))
     yield spec.music(
         music,
         via.music,
