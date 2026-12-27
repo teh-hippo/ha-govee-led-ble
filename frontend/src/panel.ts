@@ -1018,7 +1018,7 @@ export class GoveeLedEffectStudio extends LitElement {
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
                 .palette=${content.palette}
-                .minColours=${fade && !["graffiti", "gleam", "diffuse"].includes(content.target) ? 2 : 1}
+                .minColours=${fade ? this.model.modelCatalogue?.fades?.find(item => item.target === content.target)?.palette_min ?? 1 : 1}
                 .maxColours=${8}
                 .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>

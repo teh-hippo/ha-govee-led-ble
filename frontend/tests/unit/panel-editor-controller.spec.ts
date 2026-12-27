@@ -263,7 +263,7 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
 
 test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target", async (kind, target) => {
   const lamp = device("fade", "TEST");
-  const preset = { id: "template:test:fade", label: `${target} fade` };
+  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette_min: 2 };
   lamp.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), painted: null, palette: null, layered: null, custom_kinds: [kind], fades: [preset],
   });
@@ -280,6 +280,7 @@ test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft
   if (draft.kind !== "source_fade" && draft.kind !== "section_fade") throw new Error("missing fade draft");
   editorController.customContentChanged({ ...draft, speed: 99, palette: [[1, 2, 3], [4, 5, 6]] });
   expect(model.content).toEqual({ kind, target, speed: 99, palette: [[1, 2, 3], [4, 5, 6]] });
+  expect(lamp.catalogue.fades).toEqual([preset]);
 });
 
 test("fade drafts keep the cover direction and gleam background", () => {

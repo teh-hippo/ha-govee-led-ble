@@ -154,7 +154,7 @@ def _encode_fade(content: Mapping[str, Any], targets: Mapping[str, str]) -> byte
     if not isinstance(target, str) or target not in targets:
         raise EffectError("unsupported source fade target")
     palette = content.get("palette")
-    least = 1 if target in _SINGLE_COLOUR else 2
+    least = _least(target)
     if not isinstance(palette, list) or not least <= len(palette) <= _MAX_COLOURS:
         raise EffectError(f"{targets[target]} needs {least} to {_MAX_COLOURS} colours")
     colours = tuple(rgb(item, "fade colour") for item in palette)
@@ -165,6 +165,10 @@ def _encode_fade(content: Mapping[str, Any], targets: Mapping[str, str]) -> byte
     sections = content.get("kind") == "section_fade"
     speed = integer(content, "speed", 1, PERCENT_MAX)
     return _body(target, speed, colours, _DIRECTIONS[direction], background, sections=sections)
+
+
+def _least(target: str) -> int:
+    return 1 if target in _SINGLE_COLOUR else 2
 
 
 def _template(kind: str, target: str) -> dict[str, Any]:
@@ -179,7 +183,12 @@ def _template(kind: str, target: str) -> dict[str, Any]:
 def _fades(kind: str, targets: Mapping[str, str]) -> Editor:
     ids = {target: f"template:h60b0:{kind}:{target}" for target in targets}
     return Editor(
-        lambda: {"fades": [{"id": ids[target], "label": label} for target, label in targets.items()]},
+        lambda: {
+            "fades": [
+                {"id": ids[target], "label": label, "target": target, "palette_min": _least(target)}
+                for target, label in targets.items()
+            ]
+        },
         partial(_encode_fade, targets=targets),
         templates={ids[target]: _template(kind, target) for target in targets},
     )

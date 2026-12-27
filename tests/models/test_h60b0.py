@@ -81,6 +81,8 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     ]
     basic = ["fade", "breathe", "twinkle", "rainbow", "graffiti", "flow", "alternate", "gleam", "cover", "colourful"]
     assert [fade["target"] for fade in fades] == ([*side, "top"] if revision == 3 else [*basic, "side"])
+    single = {"graffiti", "gleam", "diffuse"}
+    assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
     for content in fades:
         first = compile_content(model, content, diy_code=1)
         last = compile_content(model, content, diy_code=240)

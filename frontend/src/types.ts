@@ -51,7 +51,7 @@ export interface DeviceCatalogue {
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
   accumulations?: { id: string; label: string }[];
-  fades?: { id: string; label: string }[];
+  fades?: { id: string; label: string; target: string; palette_min: number }[];
   dual_sections?: DualSectionPreset[];
   spatial?: SpatialContent[];
   spatial_controls?: Record<string, SpatialControls>;

@@ -76,7 +76,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     palette: catalogue.palette === null ? null : decodePaletteCatalogue(catalogue.palette, `${name}.palette`),
     layered: catalogue.layered === null ? null : decodeLayeredCatalogue(catalogue.layered, `${name}.layered`),
     ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeTemplates(catalogue.accumulations, `${name}.accumulations`) }),
-    ...(catalogue.fades === undefined ? {} : { fades: decodeTemplates(catalogue.fades, `${name}.fades`) }),
+    ...(catalogue.fades === undefined ? {} : { fades: decodeFades(catalogue.fades, `${name}.fades`) }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
     ...(catalogue.bulb_colours === true ? { bulb_colours: true } : {}),
     ...(catalogue.grouped_positions === undefined ? {} : {
@@ -118,6 +118,16 @@ export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue
       ...sceneRef(value), name: string(record(value, "eligible scene").name, "scene name"),
     })),
   };
+}
+
+function decodeFades(value: unknown, name: string) {
+  return array(value, name).map((entry, index) => {
+    const item = record(entry, `${name}[${index}]`);
+    return {
+      id: string(item.id, "template ID"), label: string(item.label, "template label"),
+      target: string(item.target, "fade target"), palette_min: number(item.palette_min, "fade minimum colours"),
+    };
+  });
 }
 
 function decodeTemplates(value: unknown, name: string) {
