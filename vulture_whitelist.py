@@ -56,6 +56,8 @@ _.current_option  # select.py
 _.async_select_option  # select.py
 _.native_value  # sensor.py, number.py
 _._attr_native_min_value  # number.py
+_.native_min_value  # number.py
+_.native_step  # number.py
 _._attr_native_max_value  # number.py, Home Assistant reads entity bounds
 _.native_max_value  # number.py
 _.async_set_native_value  # number.py
