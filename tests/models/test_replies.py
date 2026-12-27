@@ -25,7 +25,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields, segment_pages
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS, FieldKey, Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import DAY_SYNC, SCENE_ASSIGNMENTS, FieldKey, Reply, decode
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
 from tests.identified import protocol_ids, resolve_for
@@ -1398,6 +1398,17 @@ def test_an_unknown_mode_is_reported_however_the_lamp_sends_it(sku: str) -> None
         receive(0x7B, connection)
         receive(0x04, connection)  # another mode read in between does not hide it
     assert {found.message for found in messages.reportable} == {"mode 0x7b"}
+
+
+@pytest.mark.parametrize("sku", ["H61E5", "H6181", "H1771"])
+def test_day_sync_is_a_named_mode_and_not_unexpected(sku: str) -> None:
+    model, bulk, messages = _current(sku), BulkAssembly(), UnexpectedMessages()
+    sent = [frame(0xAA, 0x05, 0xF0)] if sku != "H1771" else bulk_frames(bytes((5, 2, 0xF0, 0)))
+    events = [decode(model, each, bulk) for each in sent]
+    for each, event in zip(sent, events, strict=True):
+        messages.note(model, each, bulk.take(), 1, decoded=event is not None)
+    assert [event.fields["mode"] for event in events if isinstance(event, Reply)] == [DAY_SYNC]
+    assert not messages.reportable
 
 
 def test_an_unreadable_combined_record_is_named() -> None:
