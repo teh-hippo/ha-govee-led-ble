@@ -17,10 +17,6 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
-    BLOOM,
-    DYNAMIC_AND_SOFT,
-    SHINY,
-    WHOLE_BASIC_PALETTE,
     MusicCode,
     MusicMode,
     send_whole_early,
@@ -34,6 +30,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
     white_swatch_sent_with_kelvin,
 )
+from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
 protocols = ("2/1",)
 name_chosen = True
@@ -43,7 +40,9 @@ name_chosen_reads = (
     ConnectRead(Read.HARDWARE),
     ConnectRead(Read.FIRMWARE, optional=True, unless_known=True),
 )
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
