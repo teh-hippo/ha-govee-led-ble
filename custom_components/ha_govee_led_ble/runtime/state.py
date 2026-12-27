@@ -332,9 +332,12 @@ class DeviceState:
             if isinstance(key, tuple) and key[0] == "colour" and key not in reported
         }
         latest = {**{key: item.observed for key, item in others.items()}, **{key: evidence[key] for key in reported}}
-        shown: dict[FieldKey, object] = {key: value for key, value in shown_by(latest).items() if key in latest}
+        settled = reported | {
+            key for key, item in others.items() if not (item.stale or item.pending or item.pending_match is not None)
+        }
+        shown: dict[FieldKey, object] = {key: value for key, value in shown_by(latest).items() if key in settled}
         for key, item in others.items():
-            if key not in shown and item.rendered is not _USE_OBSERVED:
+            if key in settled and key not in shown and item.rendered is not _USE_OBSERVED:
                 shown[key] = item.observed
         return shown
 
@@ -350,7 +353,9 @@ class DeviceState:
             return set()
         evidence = values
         model = self._model()
-        if rendered := {**self._display_overrides(evidence, source), **self._sections_shown(evidence)}:
+        shown = self._sections_shown(evidence)
+        shown_apart = shown.keys() - evidence.keys()  # display only: the reply says nothing new about these
+        if rendered := {**self._display_overrides(evidence, source), **shown}:
             values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
         if (
@@ -374,7 +379,13 @@ class DeviceState:
         for key, value in values.items():
             item = self.field(key)
             item.rendered = rendered.get(key, _USE_OBSERVED)
-            if value is None and isinstance(key, tuple) and key[0] == "colour" and item.confirmed:
+            if (
+                value is None
+                and isinstance(key, tuple)
+                and key[0] == "colour"
+                and item.confirmed
+                and key not in shown_apart
+            ):
                 item.requested = None
             if key not in evidence:
                 continue
@@ -396,6 +407,8 @@ class DeviceState:
         segments = self.section_pages_report_static_appearance_in_any_mode or self._observed_static
         baseline = evidence if self.colour_fallback else values
         for key, value in baseline.items():
+            if key in shown_apart:
+                continue
             part = isinstance(key, tuple) and key[0] == "part"
             tracked = part or (segments and isinstance(key, tuple))
             if (

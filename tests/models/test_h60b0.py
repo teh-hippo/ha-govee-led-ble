@@ -430,6 +430,38 @@ def test_side_shows_a_temperature_only_when_every_section_reports_its_tint() -> 
     assert state.value(("colour", 9)) == 6500
 
 
+def _tinted() -> DeviceState:
+    state = DeviceState(lambda: MODEL, False)
+    _observe(state, "aa 05 2c")
+    for group in (1, 2):
+        _observe(state, f"aa a5 {group:02x}" + " 32 ff f9 fb" * 4)
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    return state
+
+
+def test_a_side_write_waiting_for_its_page_keeps_its_baseline() -> None:
+    state = _tinted()
+    red = {("colour", n): (255, 0, 0) for n in range(1, 9)}
+    generations = state.request(red)
+    state.start_evidence(generations)
+    state.delivered(red)
+    _observe(state, "aa a5 01" + " 32 ff 00 00" * 4)
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    assert state._baseline[("colour", 5)] == (255, 0, 0)
+
+
+def test_another_page_leaves_a_confirmed_top_write_in_the_baseline() -> None:
+    state = _tinted()
+    red = {("colour", 9): (255, 0, 0)}
+    generations = state.request(red)
+    state.start_evidence(generations)
+    state.confirm(generations)
+    state.finish(generations)
+    state.delivered(red)
+    _observe(state, "aa a5 01" + " 32 ff f9 fb" * 4)
+    assert state._baseline[("colour", 9)] == (255, 0, 0)
+
+
 @pytest.mark.parametrize(
     "lamp",
     [replace(lamp_for("H60B0"), model=_model(1), advertised={0x8803: b"\xec\x00\x01\x01"})],
