@@ -90,6 +90,8 @@ _.heavy_bass
 _.zeros
 _.num_layers
 _.num_backgrounds
+_.num_background  # models/h60b0/effects.py
+_.background_flag
 _.num_indices
 _.len_payload
 

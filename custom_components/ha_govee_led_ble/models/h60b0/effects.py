@@ -13,7 +13,24 @@ from ..editing import Editor, EffectError, integer, rgb
 from ..scenes import SceneRoute
 
 _WIRE = schema_root("h60b0")
-_MIN_COLOURS, _MAX_COLOURS = 2, 8
+_MAX_COLOURS = 8
+_FAMILY = _WIRE.SideFamily
+_BASIC = {
+    "fade": 1,
+    "breathe": 2,
+    "twinkle": 3,
+    "rainbow": 4,
+    "graffiti": 5,
+    "flow": 6,
+    "alternate": 7,
+    "gleam": 8,
+    "cover": 9,
+    "colourful": 10,
+}
+_SINGLE_COLOUR = frozenset({"graffiti", "gleam", "diffuse"})
+_RANGES = {"breathe": (0, 100), "twinkle": (15, 100)}
+_SETTINGS = {"flow": 1, "cover": 1, "diffuse": 3, "meteor": 0}
+_DIRECTIONS = {"clockwise": 1, "anticlockwise": 2}
 
 
 def _palette(parent: Any, speed: int, colours: tuple[Rgb, ...]) -> Any:
@@ -23,38 +40,70 @@ def _palette(parent: Any, speed: int, colours: tuple[Rgb, ...]) -> Any:
     return palette
 
 
-def _body(target: str, speed: int, colours: tuple[Rgb, ...], *, sections: bool) -> bytes:
+def _basic(root: Any, effect: str, speed: int, colours: tuple[Rgb, ...], direction: int, background: Rgb) -> int:
+    root.layout = _BASIC[effect]
+    basic = root.body = child(_WIRE.Basic, root)
+    basic.direction = direction if effect == "cover" else 0
+    basic.speed, basic.num_colours = speed, len(colours)
+    if effect == "gleam":
+        basic.num_background, basic.background = b"\x01", rgb_node(basic, background)
+    basic.colours = [rgb_node(basic, colour) for colour in colours]
+    return 4 + 3 * len(colours) + (4 if effect == "gleam" else 0)
+
+
+def _side_effect(zone: Any, effect: str, speed: int, colours: tuple[Rgb, ...], direction: int, background: Rgb) -> int:
+    zone.family = _FAMILY[effect]
+    body = zone.effect = child(_WIRE.SideEffect, zone)
+    body.speed, body.num_colours = speed, len(colours)
+    body.colours = [rgb_node(body, colour) for colour in colours]
+    size = 2 + 3 * len(colours)
+    if effect in _RANGES:
+        body.low, body.high = _RANGES[effect]
+        size += 2
+    if effect in _SETTINGS:
+        body.setting = direction if effect == "cover" else _SETTINGS[effect]
+        size += 1
+    if effect == "gleam":
+        body.background, body.background_flag = rgb_node(body, background), 0
+        size += 4
+    return size
+
+
+def _sections(root: Any, target: str, speed: int, colours: tuple[Rgb, ...], direction: int, background: Rgb) -> int:
+    top = target == "top"
+    body = root.body = child(_WIRE.Sections, root)
+    body.top = child(_WIRE.Ripple, body)
+    body.top.flow_speed, body.top.enabled = 50 if top else speed, int(top)
+    body.side = child(_WIRE.SideZone, body)
+    if top:
+        body.top.family = _WIRE.Ripple.fixed_family
+        body.top.fade = _palette(body.top, speed, colours)
+        body.side.family = _FAMILY.dark
+        body.len_top, body.len_side = 6 + 3 * len(colours), 1
+    else:
+        body.len_top = 3
+        body.len_side = 1 + _side_effect(body.side, target, speed, colours, direction, background)
+    layout: int = body.len_top + body.len_side + 4
+    root.layout = layout
+    return layout + 2
+
+
+def _body(
+    target: str, speed: int, colours: tuple[Rgb, ...], direction: int, background: Rgb, *, sections: bool
+) -> bytes:
     root = _WIRE.SourceFadeBody()
     root.padding = []
-    palette_size = 2 + 3 * len(colours)
     if sections:
-        top = target == "top"
-        body = root.body = child(_WIRE.Sections, root)
-        body.top = child(_WIRE.Ripple, body)
-        body.top.flow_speed, body.top.enabled = 50, int(top)
-        body.side = child(_WIRE.SideZone, body)
-        body.side.family = 1 if top else 2
-        if top:
-            body.top.family = _WIRE.Ripple.fixed_family
-            body.top.fade = _palette(body.top, speed, colours)
-        else:
-            body.side.fade = _palette(body.side, speed, colours)
-        body.len_top = 4 + palette_size if top else 3
-        body.len_side = 1 if top else 1 + palette_size
-        root.layout = body.len_top + body.len_side + 4
-        size = root.layout + 2
-    else:
-        if target == "side":
-            root.layout = 13
-            body = root.body = child(_WIRE.Advanced, root)
-            body.len_side = 1 + palette_size
-            whole = body.side = child(_WIRE.Whole, body)
-            size = 5 + body.len_side
-        else:
-            root.layout = 1
-            whole = root.body = child(_WIRE.Whole, root)
-            size = 2 + palette_size
+        size = _sections(root, target, speed, colours, direction, background)
+    elif target == "side":
+        root.layout = 13
+        body = root.body = child(_WIRE.Advanced, root)
+        body.len_side = 3 + 3 * len(colours)
+        whole = body.side = child(_WIRE.Whole, body)
         whole.fade = _palette(whole, speed, colours)
+        size = 5 + body.len_side
+    else:
+        size = _basic(root, target, speed, colours, direction, background)
     return serialize(root, size)
 
 
@@ -100,31 +149,61 @@ def _encode_ripple(content: Mapping[str, Any]) -> bytes:
     return _ripple(scene.param, scene.speed_pages, speed)
 
 
-def _encode_fade(content: Mapping[str, Any], *, sections: bool) -> bytes:
-    if content.get("target") not in (("top", "side") if sections else ("whole", "side")):
+def _encode_fade(content: Mapping[str, Any], targets: Mapping[str, str]) -> bytes:
+    target = content.get("target")
+    if not isinstance(target, str) or target not in targets:
         raise EffectError("unsupported source fade target")
     palette = content.get("palette")
-    if not isinstance(palette, list) or not _MIN_COLOURS <= len(palette) <= _MAX_COLOURS:
-        raise EffectError("source fades need two to eight colours")
+    least = 1 if target in _SINGLE_COLOUR else 2
+    if not isinstance(palette, list) or not least <= len(palette) <= _MAX_COLOURS:
+        raise EffectError(f"{targets[target]} needs {least} to {_MAX_COLOURS} colours")
     colours = tuple(rgb(item, "fade colour") for item in palette)
-    return _body(content["target"], integer(content, "speed", 1, PERCENT_MAX), colours, sections=sections)
+    direction = content.get("direction", "clockwise")
+    if not isinstance(direction, str) or direction not in _DIRECTIONS:
+        raise EffectError("direction must be clockwise or anticlockwise")
+    background = rgb(content["background"], "background colour") if "background" in content else (1, 1, 1)
+    sections = content.get("kind") == "section_fade"
+    speed = integer(content, "speed", 1, PERCENT_MAX)
+    return _body(target, speed, colours, _DIRECTIONS[direction], background, sections=sections)
 
 
-def _fades(kind: str, targets: Mapping[str, str], *, sections: bool) -> Editor:
+def _template(kind: str, target: str) -> dict[str, Any]:
+    template: dict[str, Any] = {"kind": kind, "target": target, "speed": 50, "palette": [[255, 0, 0], [0, 0, 255]]}
+    if target == "cover":
+        template["direction"] = "clockwise"
+    if target == "gleam":
+        template["background"] = [1, 1, 1]
+    return template
+
+
+def _fades(kind: str, targets: Mapping[str, str]) -> Editor:
+    ids = {target: f"template:h60b0:{kind}:{target}" for target in targets}
     return Editor(
-        lambda: {"fades": [{"id": key, "label": f"{target.title()} fade"} for key, target in targets.items()]},
-        partial(_encode_fade, sections=sections),
-        templates={
-            key: {"kind": kind, "target": target, "speed": 50, "palette": [[255, 0, 0], [0, 0, 255]]}
-            for key, target in targets.items()
-        },
+        lambda: {"fades": [{"id": ids[target], "label": label} for target, label in targets.items()]},
+        partial(_encode_fade, targets=targets),
+        templates={ids[target]: _template(kind, target) for target in targets},
     )
 
 
-SOURCE_FADES = _fades(
-    "source_fade", {"template:h60b0:1:single:1": "whole", "template:h60b0:1:1:1": "side"}, sections=False
+_NAMES = {
+    "fade": "Fade",
+    "breathe": "Breathe",
+    "twinkle": "Twinkle",
+    "rainbow": "Rainbow",
+    "graffiti": "Graffiti",
+    "flow": "Flow",
+    "alternate": "Alternate",
+    "gleam": "Gleam",
+    "cover": "Cover",
+    "colourful": "Colourful",
+    "diffuse": "Diffuse",
+    "meteor": "Meteor",
+}
+_SIDE_ORDER = (*_BASIC, "diffuse", "meteor")
+SOURCE_FADES = _fades("source_fade", {**{key: _NAMES[key] for key in _BASIC}, "side": "Side fade"})
+SECTION_FADES = _fades(
+    "section_fade", {**{key: f"Side {_NAMES[key].lower()}" for key in _SIDE_ORDER}, "top": "Top fade"}
 )
-SECTION_FADES = _fades("section_fade", {"template:h60b0:3:0:2": "top", "template:h60b0:3:1:2": "side"}, sections=True)
 RIPPLE = Editor(
     dict,
     _encode_ripple,

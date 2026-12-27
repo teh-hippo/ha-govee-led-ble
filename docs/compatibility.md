@@ -287,6 +287,8 @@ The original editor uses multipart palette transfers, even on firmware
 require 1.01.20.
 
 H60B0 combined scenes still start at scene 510.
+H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade templates replace the old whole and side fade templates.
+Change saved fades that target `whole` on protocols 1/1 and 1/2, or `side` on protocol 1/3, to target `fade`.
 When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
 turn one source off before enabling a third.  Protocol 1/1 allows switching directly between top and bottom.
 H6046 now requests the current mode with selector `01` instead of `00`.

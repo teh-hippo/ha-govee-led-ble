@@ -9,6 +9,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import own_templates
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60b0 import sources as source_parts
+from custom_components.ha_govee_led_ble.models.h60b0.effects import SECTION_FADES, SOURCE_FADES
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
@@ -39,7 +40,14 @@ MODEL = _model(2)
         (2, {"kind": "source_fade", "target": "top", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "target": "whole", "speed": 50}, "unsupported source fade target"),
-        (3, {"kind": "section_fade", "target": "top", "speed": 50, "palette": [[255, 0, 0]]}, "two to eight colours"),
+        (3, {"kind": "section_fade", "target": "top", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
+        (2, {"kind": "source_fade", "target": "fade", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
+        (3, {"kind": "section_fade", "target": "fade", "speed": 50, "palette": [[1, 2, 3]] * 9}, "2 to 8 colours"),
+        (
+            2,
+            {"kind": "source_fade", "target": "cover", "speed": 50, "direction": "up", "palette": [[1, 2, 3]] * 2},
+            "direction",
+        ),
     ],
 )
 def test_source_effects_refuse_what_the_lamp_cannot_play(revision: int, content, error) -> None:
@@ -57,7 +65,22 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     fades = [templates[item["id"]] for item in studio["fades"]]
     assert fades == [catalogue_template(model, item["id"]) for item in studio["fades"]]
     assert {fade["kind"] for fade in fades} == {kind}
-    assert [fade["target"] for fade in fades] == ["top" if revision == 3 else "whole", "side"]
+    side = [
+        "fade",
+        "breathe",
+        "twinkle",
+        "rainbow",
+        "graffiti",
+        "flow",
+        "alternate",
+        "gleam",
+        "cover",
+        "colourful",
+        "diffuse",
+        "meteor",
+    ]
+    basic = ["fade", "breathe", "twinkle", "rainbow", "graffiti", "flow", "alternate", "gleam", "cover", "colourful"]
+    assert [fade["target"] for fade in fades] == ([*side, "top"] if revision == 3 else [*basic, "side"])
     for content in fades:
         first = compile_content(model, content, diy_code=1)
         last = compile_content(model, content, diy_code=240)
@@ -65,6 +88,38 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         sent = intents.frames(model, last.intent)
         assert sent[:-1] == intents.frames(model, first.intent)[:-1]
         assert sent[-1] == _frame("33 05 0a f0 00")
+
+
+@pytest.mark.parametrize(
+    ("revision", "content", "body"),
+    [
+        (
+            2,
+            {"target": "gleam", "speed": 9, "background": [1, 2, 3], "palette": [[4, 5, 6]]},
+            "080009 01 010203 01 040506",
+        ),
+        (
+            1,
+            {"target": "cover", "speed": 100, "direction": "anticlockwise", "palette": [[1, 1, 1], [2, 2, 2]]},
+            "090264 02 010101 020202",
+        ),
+        (3, {"target": "gleam", "speed": 50, "palette": [[4, 5, 6]]}, "1100 03 320100 0a 0932 01010100 01 040506 0101"),
+        (
+            3,
+            {"target": "meteor", "speed": 25, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1100 03 190100 0a 0d1900 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "twinkle", "speed": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1200 03 320100 0b 05320f64 02 010101 020202 0101",
+        ),
+    ],
+)
+def test_basic_effects_follow_their_own_layout(revision: int, content, body: str) -> None:
+    kind = "section_fade" if revision == 3 else "source_fade"
+    editor = SECTION_FADES if revision == 3 else SOURCE_FADES
+    assert editor.encode({"kind": kind, **content}) == bytes.fromhex(body)
 
 
 def _frame(text: str) -> bytes:

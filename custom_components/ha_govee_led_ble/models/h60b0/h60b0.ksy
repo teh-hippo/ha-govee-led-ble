@@ -826,13 +826,47 @@ types:
         type:
           switch-on: layout
           cases:
-            1: whole
+            1: basic
+            2: basic
+            3: basic
+            4: basic
+            5: basic
+            6: basic
+            7: basic
+            8: basic
+            9: basic
+            10: basic
             13: advanced
             _: sections
       - id: padding
         type: u1
         valid: 0
         repeat: eos
+  basic:
+    seq:
+      - id: direction
+        type: u1
+        valid:
+          expr: '_parent.layout == 9 ? _ == 1 or _ == 2 : _ == 0'
+      - id: speed
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: num_background
+        contents: [1]
+        if: _parent.layout == 8
+      - id: background
+        type: shared_values::rgb
+        if: _parent.layout == 8
+      - id: num_colours
+        type: u1
+        valid:
+          expr: '_ >= (_parent.layout == 5 or _parent.layout == 8 ? 1 : 2) and _ <= 8'
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
   whole:
     seq:
       - id: variant
@@ -887,7 +921,7 @@ types:
         type: side_zone
         size: len_side
         valid:
-          expr: '_.family == 2 - top.enabled and len_side == (top.enabled == 1 ? 1 : 3 + _.fade.num_colours * 3)'
+          expr: '(_.family == side_family::dark) == (top.enabled == 1)'
       - id: bottom_disabled
         contents: [1, 1]
   ripple:
@@ -912,11 +946,50 @@ types:
     seq:
       - id: family
         type: u1
+        enum: side_family
+      - id: effect
+        type: side_effect
+        if: family != side_family::dark
+  side_effect:
+    seq:
+      - id: speed
+        type: u1
         valid:
-          any-of: [1, 2]
-      - id: fade
-        type: palette
-        if: family == 2
+          min: 1
+          max: 100
+      - id: low
+        type: u1
+        valid:
+          max: 100
+        if: _parent.family == side_family::breathe or _parent.family == side_family::twinkle
+      - id: high
+        type: u1
+        valid:
+          min: low
+          max: 100
+        if: _parent.family == side_family::breathe or _parent.family == side_family::twinkle
+      - id: setting
+        type: u1
+        if: >-
+          _parent.family == side_family::flow or _parent.family == side_family::cover
+          or _parent.family == side_family::diffuse or _parent.family == side_family::meteor
+      - id: background
+        type: shared_values::rgb
+        if: _parent.family == side_family::gleam
+      - id: background_flag
+        type: u1
+        valid: 0
+        if: _parent.family == side_family::gleam
+      - id: num_colours
+        type: u1
+        valid:
+          expr: >-
+            _ >= (_parent.family == side_family::graffiti or _parent.family == side_family::gleam
+            or _parent.family == side_family::diffuse ? 1 : 2) and _ <= 8
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
   notify:
     params:
       - id: segment_count
@@ -1272,6 +1345,20 @@ types:
       - id: bottom_level
         type: u1
 enums:
+  side_family:
+    1: dark
+    2: fade
+    3: breathe
+    4: rainbow
+    5: twinkle
+    6: graffiti
+    7: flow
+    8: alternate
+    9: gleam
+    10: cover
+    11: colourful
+    12: diffuse
+    13: meteor
   light:
     1: top
     2: side

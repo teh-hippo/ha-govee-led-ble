@@ -7,6 +7,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H1A42, H1A43, H1AB2 and H61F5:** Home Assistant reads the installed length but cannot recalibrate a cut strip.
 - **H7025:** Studio cannot edit original native effect documents or adjust every palette setting, including spray spacing and streamer direction.
 - **H60B0:** Studio cannot edit combined templates, Family 8, advanced ripple or bottom colour-temperature layers on protocol 1/3.
+  It also cannot compose separate top and side effects in the lamp's advanced editor on any protocol.
 - **H60A6:** Studio cannot author multi-part effects.  Multi-layer Paint and point-group DIY require native content.
 - **H70B1:** Studio supports a single curtain.  Joining or separating panels requires a network service.
   If a drawing exceeds the 97-frame upload limit, reduce the number of colours or layers.

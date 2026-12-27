@@ -196,7 +196,8 @@ export interface DualSectionContent {
   second: ColourSection | null;
 }
 export interface DualSectionPreset { id: string; label: string; speed_min: number; kelvin: [number, number]; content: DualSectionContent }
-export type FadeContent = { speed: number; palette: RGB[]; target: string } & ({ kind: "source_fade" } | { kind: "section_fade" });
+export type FadeDirection = "clockwise" | "anticlockwise";
+export type FadeContent = { speed: number; palette: RGB[]; target: string; direction?: FadeDirection; background?: RGB } & ({ kind: "source_fade" } | { kind: "section_fade" });
 
 export interface GroupedContent {
   kind: "grouped";

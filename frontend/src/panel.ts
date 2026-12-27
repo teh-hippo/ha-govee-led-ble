@@ -51,6 +51,7 @@ import {
 } from "./studio-navigation";
 import type {
   AdvancedContent,
+  FadeDirection,
   HomeAssistant,
   LibraryItem,
   LibrarySummary,
@@ -1017,7 +1018,7 @@ export class GoveeLedEffectStudio extends LitElement {
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
                 .palette=${content.palette}
-                .minColours=${fade ? 2 : 1}
+                .minColours=${fade && !["graffiti", "gleam", "diffuse"].includes(content.target) ? 2 : 1}
                 .maxColours=${8}
                 .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
@@ -1030,6 +1031,27 @@ export class GoveeLedEffectStudio extends LitElement {
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 this.editor.customContentChanged({ ...content, speed: event.detail.value }, event.detail.interaction)}
             ></govee-slider-control>
+            ${fade && content.direction !== undefined ? html`<label class="field">
+              <span>Direction</span>
+              <select .value=${content.direction} ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => this.editor.customContentChanged({
+                  ...content, direction: (event.target as HTMLSelectElement).value as FadeDirection,
+                })}>
+                <option value="clockwise">Clockwise</option>
+                <option value="anticlockwise">Anticlockwise</option>
+              </select>
+            </label>` : nothing}
+            ${fade && content.background !== undefined ? html`<div class="parameter-group">
+              <span class="parameter-label">Background</span>
+              <govee-colour-picker
+                .colour=${content.background}
+                .disabled=${this.editorDisabled}
+                @colour-changing=${(event: CustomEvent<{ colour: RGB }>) =>
+                  this.editor.customContentChanged({ ...content, background: event.detail.colour }, "changing")}
+                @colour-changed=${(event: CustomEvent<{ colour: RGB }>) =>
+                  this.editor.customContentChanged({ ...content, background: event.detail.colour }, "committed")}
+              ></govee-colour-picker>
+            </div>` : nothing}
             ${content.kind === "accumulation" ? html`<label class="field">
               <span>Direction</span>
               <select .value=${String(content.direction)} ?disabled=${this.editorDisabled}

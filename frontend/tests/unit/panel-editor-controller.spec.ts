@@ -282,6 +282,12 @@ test("two-section templates keep independent palettes and save a disabled sectio
     ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null,
     dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed_min: 1, kelvin: [1000, 10000], content }],
   });
+test("fade drafts keep the cover direction and gleam background", () => {
+  const content = { kind: "section_fade", target: "cover", speed: 50, direction: "anticlockwise", background: [1, 1, 1], palette: [[1, 2, 3]] };
+  expect(decodeEffectContent(content)).toEqual(content);
+  expect(() => decodeEffectContent({ ...content, direction: 2 })).toThrow("fade direction");
+});
+
   const model = new PanelModel(() => undefined);
   model.devices = [target];
   model.selectedDeviceId = target.config_entry_id;

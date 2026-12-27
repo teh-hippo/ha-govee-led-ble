@@ -709,7 +709,11 @@ export function decodeEffectContent(value: unknown): EffectContent {
   if (kind === "source_fade" || kind === "section_fade") {
     const speed = number(content.speed, "fade speed");
     const palette = array(content.palette, "fade palette").map(colour => rgb(colour, "fade colour"));
-    return { kind, speed, palette, target: string(content.target, "fade target") };
+    return {
+      kind, speed, palette, target: string(content.target, "fade target"),
+      ...(content.direction === undefined ? {} : { direction: choice(content.direction, ["clockwise", "anticlockwise"], "fade direction") }),
+      ...(content.background === undefined ? {} : { background: rgb(content.background, "fade background") }),
+    };
   }
   if (kind === "music") {
     const music = content as unknown as import("./types").MusicProfileContent;

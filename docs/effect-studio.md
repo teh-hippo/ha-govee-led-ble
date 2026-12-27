@@ -133,7 +133,10 @@ Choose **Paint** instead to colour individual positions.
 On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
 
-H60B0 offers fades for the whole light or top and the side, depending on its controller.
+H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
+On protocol 1/1 and 1/2, choose Fade, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colourful for the whole light, or **Side fade**.
+On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side, or **Top fade**.
+Graffiti, Gleam and Diffuse accept a single colour; the others need two.  Cover turns clockwise or anticlockwise, and Gleam has a background colour.
 
 H6022 offers eleven Basic choices across Breath, Gradual, Fire, Stream, Fantasy, Colour wall and Shimmer, without Mixed.
 Gradual and Stream need at least two colours.  Only Stream, Fantasy and Colour wall allow speed zero.
