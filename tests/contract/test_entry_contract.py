@@ -253,6 +253,7 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         "set_segment_color",
         "set_segment_color_temp",
         "start_game",
+        "stop_game",
         "swap_light_bars",
     ]
 

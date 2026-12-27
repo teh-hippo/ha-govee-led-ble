@@ -77,13 +77,26 @@ def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
             details.display, details.difficulty = wire.GameDisplay(setting), difficulty
         body.zeros = [0] * (15 - 2 - (3 if difficulty is None else 2))
 
-    def start(wire: Any, command: Any) -> None:
-        command.write = wire.GameWrite.start
-        command.body = body = child(wire.GameStart, command)
-        body.status, body.seconds, body.zeros = 0, _ROUND_MS // 1000, [0] * 12
-
     frames = [_frame(settings)]
-    return [*frames, _frame(start)] if game == "clap" and setting == 1 else frames
+    return [*frames, _round("start")] if game == "clap" and setting == 1 else frames
+
+
+def _round(status: str) -> bytes:
+    def round_(wire: Any, command: Any) -> None:
+        command.write = wire.GameWrite.round
+        command.body = body = child(wire.GameRound, command)
+        body.status = wire.GameRoundStatus[status]
+        if status == "start":
+            body.seconds = _ROUND_MS // 1000
+        body.zeros = [0] * (12 if status == "start" else 14)
+
+    return _frame(round_)
+
+
+def _stop(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    if values:
+        raise ValueError("unknown game setting")
+    return [_round("stop")]
 
 
 def _attributes(game: str, sensitivity: int, setting: int, difficulty: int, remaining_ms: int) -> dict[str, object]:
@@ -137,7 +150,10 @@ def _details(value: object) -> Mapping[str, object] | None:
 
 
 OWN = OwnProtocol(
-    settings={"game": OwnSetting(_set, _shows, spec=SensorSpec("game", _GAMES, state=_state, attributes=_details))},
+    settings={
+        "game": OwnSetting(_set, _shows, spec=SensorSpec("game", _GAMES, state=_state, attributes=_details)),
+        "game_stop": OwnSetting(_stop, lambda _m, _values: {}),
+    },
     sensors={"game_result": SensorSpec("game_result", (_WON_RESULT, _LOST_RESULT), state=_state, attributes=_details)},
     queries=dict.fromkeys(("game", "game_result"), partial(standard_queries.query, "colour_mode")),
     replies={"colour_mode": _reported, "game_result": _result},

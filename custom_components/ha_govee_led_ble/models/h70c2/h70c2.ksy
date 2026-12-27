@@ -51,7 +51,10 @@ enums:
     0x01: action
   game_write:
     0x01: settings
-    0x02: start
+    0x02: round
+  game_round_status:
+    0x00: start
+    0x01: stop
 types:
   write:
     seq:
@@ -336,7 +339,7 @@ types:
             'multi_sub::static': static_cmd
             'multi_sub::game': game_cmd
   game_cmd:
-    doc: Settings choose and set up a game; start begins a timed round of the clap game's action display.
+    doc: Settings choose and set up a game; a round starts or stops a timed round of the clap game's action display.
     seq:
       - id: write
         type: u1
@@ -349,7 +352,7 @@ types:
           switch-on: write
           cases:
             'game_write::settings': game_settings
-            'game_write::start': game_start
+            'game_write::round': game_round
   game_settings:
     seq:
       - id: sensitivity
@@ -394,13 +397,16 @@ types:
         type: u1
         valid:
           max: 2
-  game_start:
+  game_round:
     seq:
       - id: status
         type: u1
-        valid: 0
+        enum: game_round_status
+        valid:
+          in-enum: true
       - id: seconds
         type: u2le
+        if: status == game_round_status::start
       - id: zeros
         type: u1
         valid: 0
