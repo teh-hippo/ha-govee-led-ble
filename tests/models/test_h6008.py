@@ -92,15 +92,19 @@ async def test_bulb_reads_tagged_or_untagged_hardware(device, lamp, prefix) -> N
     assert await device.submit(Power(True))
 
 
-@pytest.mark.parametrize("hardware", [None, b"\x03"])
-async def test_bulb_stays_unidentified_without_a_hardware_version(device, lamp, hardware) -> None:
+async def test_bulb_stays_unidentified_without_a_hardware_version(device, lamp) -> None:
     del lamp.versions[Domain.hardware]
-    if hardware is not None:
-        lamp.versions[Domain.hardware] = hardware
     with pytest.raises(UnansweredError, match="hardware"):
         await device.submit(Power(True))
     assert device.identity.missing == ["hardware version"]
     assert frame(0x33, 1, 1) not in lamp.written
+
+
+async def test_bulb_reads_an_empty_hardware_version_as_reported(device, lamp) -> None:
+    lamp.versions[Domain.hardware] = b"\x03"
+    assert await device.submit(Power(True))
+    assert device.identity.hardware == ""
+    assert frame(0x33, 1, 1) in lamp.written
 
 
 async def test_bulb_selects_white_light_without_an_upload_but_forest_waits_for_the_ack(device, lamp) -> None:
