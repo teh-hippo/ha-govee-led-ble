@@ -272,7 +272,7 @@ H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x 
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
 Below firmware 1.03.01, every H6102 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 Its palette uploads then wait 300 ms before each packet on any hardware.
-From firmware 1.03.01, a name-chosen H6102 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+From firmware 1.03.01, a name-chosen H6102 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 A name-chosen H6102 no longer queries Gradual on connect.
 H6102 then waits 120 ms before each A1 palette upload packet and each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
@@ -301,7 +301,7 @@ On H6125, protocol 10/3 uses 2000–9000 K even on early firmware.
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
 Below firmware 1.03.01, every H6125 controller offers only its own music, palettes and scenes 4, 5, 7–10, 15, 16, 21 and 22,
 without Paint or layer templates.
-From firmware 1.03.01, a name-chosen H6125 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+From firmware 1.03.01, a name-chosen H6125 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 Except on protocol 10/x, H6125 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01, before and after firmware 1.03.01.
 From firmware 1.03.01 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
@@ -314,7 +314,7 @@ Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
 Before that switch, protocol 10/3 supports blending, and every H6127 controller offers only its own music, palettes and scenes,
 without Paint or layer templates.
-From firmware 1.03.01, a name-chosen H6127 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+From firmware 1.03.01, a name-chosen H6127 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 A name-chosen H6127 from firmware 1.03.01 offers Gradual with the standard command and no recovery query.
 With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800.
 Except on protocol 10/x, H6127 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01, before and after firmware 1.03.01.
@@ -575,7 +575,7 @@ Remove `white_balance_position` from saved Video profiles before applying them o
 H6117 uses a 6–254 brightness register on 1.x hardware and percentages otherwise, including when the hardware version is unknown.
 Below hardware 1.00.02, H6117 supports up to eight colours and offers Mixed palettes from firmware 1.02.03.
 Below hardware 1.00.02, every H6117 controller offers only its own music, palettes and scenes, without Paint or layer templates.
-From hardware 1.00.02, a name-chosen H6117 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+From hardware 1.00.02, a name-chosen H6117 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 On protocol 1/x, H6117 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01.
 From hardware 1.00.02 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
