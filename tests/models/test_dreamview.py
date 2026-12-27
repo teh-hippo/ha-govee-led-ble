@@ -62,6 +62,15 @@ async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> No
         assert device.state.reported(Read.DREAMVIEW_SAMPLE.value) == ("part", content)
 
 
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "same"),
+    [("1.09.00", "3.02.01", True), ("1.08.99", "3.02.01", False), ("bad", "3.02.01", True), ("1.08.99", "bad", True)],
+)
+def test_h6199_offers_same_brightness_unless_both_versions_say_it_is_too_old(firmware, hardware, same) -> None:
+    model = resolve_for(MODELS["H6199"], protocol="2/1", firmware=firmware, hardware=hardware)
+    assert model.dreamview is not None and bool(model.dreamview.same_brightness) is same
+
+
 def test_music_group_limits() -> None:
     groups = {
         sku: group.max_members

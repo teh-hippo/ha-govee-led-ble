@@ -80,7 +80,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=(0, 99),
     )
     yield from _describe_video(unit, spec, via, read, protocol_1_1, uploads_scenes_and_plays_video_sound)
-    one_brightness = fw.value is None or hw.value is None or (fw.at_least("1.09.00") and hw.at_least("3.02.01"))
+    unread = (fw.value or 0) <= 0 or (hw.value or 0) <= 0  # as in the reference, a version not above 0 is unknown
+    one_brightness = unread or (fw.at_least("1.09.00") and hw.at_least("3.02.01"))
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.palettes(combined=True, video_only=True),
