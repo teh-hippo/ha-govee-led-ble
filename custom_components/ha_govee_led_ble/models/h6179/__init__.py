@@ -4,21 +4,20 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, NameForm, listed_rules, name_form, unnamed
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection
 from ..vocab import (
-    BLOOM,
-    DYNAMIC_AND_SOFT,
-    SHINY,
-    WHOLE_BASIC_PALETTE,
     signed,
     style_by_code,
     style_by_flag,
     white_or_its_reported_rgb,
     white_swatch_sent_with_kelvin,
 )
+from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 from .music import capped_styled_music
 
 protocols = ("1/1", "10/1", "10/2")
 name_chosen = False
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
