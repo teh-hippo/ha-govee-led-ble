@@ -445,6 +445,9 @@ Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 2
 Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
 Paint lists its styles in each lamp's own order: Clockwise, Counterclockwise, Cycle, Gradient, Twinkle, Breathe.
 Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
+H1AB2 Paint starts on a white background, as the lamp's own Paint page does.
+H66A0 Paint speed runs from 1 to 100.  Saved H66A0 Paint designs with speed 0 no longer apply; set speed 1 or higher.
+H60A6 Paint offers a background brightness from 1 to 100.  Saved H60A6 Paint designs without it no longer apply; open them, set the background brightness, and save.
 The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
