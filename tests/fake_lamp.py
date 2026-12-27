@@ -86,6 +86,7 @@ def _open_v2(key: bytes, nonce: bytes, sealed: bytes, header: bytes, tag_length:
 WHITE = (255, 255, 255)
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
+WHOLE_METRES = 5  # cut_length.ksy action whole_metres
 _MODE_SUBS = {
     Cmd.MultiSub.scene,
     Cmd.MultiSub.music,
@@ -402,6 +403,9 @@ class Lamp:
             if _named(write.body.opcode) == "light_count":
                 self._handle_light_count(client, write.body.body)
                 return
+            if _named(write.body.opcode) == "cut_length":
+                self._handle_light_count(client, write.body.body, int(write.body.opcode))
+                return
             if not self._apply_setting(write.body):
                 self.apply_command(write.body, data)
             if _named(write.body.opcode) == "low_blue_light" and self.low_blue_light_ack != "accepted":
@@ -491,15 +495,17 @@ class Lamp:
         ):
             client.notify(bulk_frame)
 
-    def _handle_light_count(self, client: FakeClient, op: Any) -> None:
+    def _handle_light_count(self, client: FakeClient, op: Any, opcode: int = 0x46) -> None:
         action = int(op.action)
         mode = self.light_count_reply.get(action, "accepted")
         if mode == "unanswered":
             return
         if mode == "refused":
-            client.notify(frame(COMMAND_PREFIX, 0x46, 1))
+            client.notify(frame(COMMAND_PREFIX, opcode, 1))
             return
-        if action == 0:
+        if action == WHOLE_METRES:
+            self._set_lights(int(op.payload.count))
+        elif action == 0:
             self._calibrating = True
             self._pending_lights = None
         elif action == 1 and self._calibrating:
@@ -512,7 +518,7 @@ class Lamp:
             self._calibrating = False
             self._pending_lights = None
         if mode != "applied_unanswered":
-            client.notify(frame(COMMAND_PREFIX, 0x46, 0))
+            client.notify(frame(COMMAND_PREFIX, opcode, 0))
 
     def _set_lights(self, lights: int) -> None:
         self.lights = lights

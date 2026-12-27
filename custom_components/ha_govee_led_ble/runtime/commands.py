@@ -1289,5 +1289,7 @@ class Commands:
         raise UnansweredError("relative brightness needs a fresh complete edge reply")
 
     async def _cancel_light_count(self, m: Resolved) -> None:
+        if (cancel := intents.cancel_light_count(m)) is None:
+            return
         with suppress(BleakError, TimeoutError, RejectedError, UnansweredError):
-            await self._exchange.send([intents.cancel_light_count(m)], m.pacing.reply)
+            await self._exchange.send([cancel], m.pacing.reply)

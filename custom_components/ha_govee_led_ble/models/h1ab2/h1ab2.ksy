@@ -4,6 +4,7 @@ meta:
   -builds-messages: true
   endian: le
   imports:
+    - ../../protocol/blocks/cut_length
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/shared_values
@@ -23,6 +24,7 @@ enums:
     0x04: brightness
     0x05: multi
     0x41: power_on_behaviour
+    0x5a: cut_length
     0x60: dreamview_module
     0x7c: delete_preset
     0xa3: gradual
@@ -238,6 +240,7 @@ types:
             'command_op::power_on_behaviour': setting
             'command_op::delete_preset': delete_preset
             'command_op::gradual': flag_cmd
+            'command_op::cut_length': cut_length::operation(true)
             'command_op::dreamview_module': music_group_command
   music_group_command:
     seq:

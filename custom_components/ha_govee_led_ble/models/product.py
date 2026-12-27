@@ -11,7 +11,9 @@ from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, 
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
+    cut_length,
     early_commands,
+    light_count,
     masked_music,
     paired_music,
     parts,
@@ -373,9 +375,13 @@ class Lights:
 
 @dataclass(frozen=True, slots=True)
 class Installation:
+    """How many lights are installed, the counts a user may choose and how the lamp is told."""
+
     lights: Lights
     counts: Sequence[int]
     per_string: int | None = None
+    calibrate: Callable[[int], list[bytes]] | None = None
+    cancel: Callable[[], bytes] | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -537,9 +543,21 @@ class Operations(SceneRoutes):
         return Installation(lights, counts, bulbs)
 
     def light_count(self, minimum: int, maximum: int, *, nominal: int) -> Installation:
+        """Calibrate any count by locating the last light, which a cancel abandons."""
         counts = range(minimum, maximum + 1)
         count = self.reports.physical
-        return Installation(Lights(count if count in counts else nominal, maximum), counts)
+        lights = Lights(count if count in counts else nominal, maximum)
+        return Installation(lights, counts, calibrate=light_count.direct_calibration, cancel=light_count.direct_cancel)
+
+    @staticmethod
+    def cut_length(lights: Lights, whole_metres: range, form: cut_length.CutLength.Form) -> Installation:
+        """Set a whole-metre length directly, or any shorter one by showing those metres and locating the last light."""
+        return Installation(
+            lights,
+            range(1, whole_metres[-1] + 1),
+            calibrate=cut_length.Calibrate(form, whole_metres),
+            cancel=cut_length.Cancel(form),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1058,6 +1076,10 @@ class Resolved:
     @property
     def settings(self) -> tuple[Operation | Installation, ...]:
         return tuple(route for item in self.declarations if isinstance(item, Settings) for route in item.writable)
+
+    @property
+    def installation(self) -> Installation | None:
+        return next((route for route in self.settings if isinstance(route, Installation)), None)
 
     @property
     def setting_operations(self) -> tuple[Operation, ...]:

@@ -191,6 +191,20 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
 
 
 @pytest.mark.parametrize(
+    ("firmware", "hardware", "limit"),
+    [
+        ("1.01.19", "1.00.02", False),
+        ("1.01.20", "1.00.01", False),
+        ("1.03.00", "1.00.02", True),
+        ("1.03.01", "1.00.02", False),
+    ],
+)
+def test_h6102_current_limit_belongs_to_its_own_page(firmware: str, hardware: str, limit: bool) -> None:
+    model = resolve_for(registry.MODELS["H6102"], protocol="1/1", firmware=firmware, hardware=hardware)
+    assert (Control.CURRENT_LIMIT in model.controls) is limit
+
+
+@pytest.mark.parametrize(
     ("slug", "count", "parameters", "body"),
     [
         ("rhythm", 1, (("soft", True),), "030101010203"),
@@ -1527,11 +1541,29 @@ def test_every_declared_scene_mode_and_read_builds(model: Product) -> None:
                 )
                 assert frames(resolved, PartPower(part.key, on, mask))
         if Control.LIGHT_COUNT in resolved.controls:
-            capacity = resolved.light_capacity
-            assert capacity is not None
-            for count in (1, capacity):
+            installation = resolved.installation
+            assert installation is not None
+            for count in (installation.counts[0], installation.counts[-1]):
                 assert frames(resolved, SetLightCount(count))
-            assert cancel_light_count(resolved)
+            assert (cancel_light_count(resolved) is None) is (installation.cancel is None)
+
+
+@pytest.mark.parametrize(
+    ("sku", "count", "expected"),
+    [
+        ("H61F5", 50, ["33 46 05 00 00 32"]),
+        ("H61F5", 37, ["33 46 06 00 00 28", "33 46 00 00 00 00", "33 46 01 00 00 25", "33 46 04 00 00 00"]),
+        ("H1A42", 12, ["33 5a 05 01 00 0c"]),
+        ("H1A43", 3, ["33 5a 06 01 00 04", "33 5a 00 00 00 00", "33 5a 01 00 00 03", "33 5a 04 00 00 00"]),
+        ("H1AB2", 30, ["33 5a 05 01 00 1e"]),
+    ],
+)
+def test_cut_length_is_whole_metres_or_the_last_light_within_them(sku: str, count: int, expected: list[str]) -> None:
+    resolved = resolve_for(registry.MODELS[sku])
+    assert [written.hex(" ")[:17] for written in frames(resolved, SetLightCount(count))] == expected
+    assert (cancel := cancel_light_count(resolved)) is not None and cancel[:3] == bytes.fromhex(expected[0][:5] + " 03")
+    with pytest.raises(ValueError, match="light count must be one of 1 to"):
+        frames(resolved, SetLightCount(resolved.installation.counts[-1] + 1))
 
 
 def test_counted_layer_upload_starts_with_its_format_scene_code() -> None:
@@ -1728,8 +1760,8 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
         for register in m.registers:
             if not _needs_reading(m, register):
                 ops.add(frames(m, SetRegister(register, min(m.register_values(register))))[0][1])
-        if Control.LIGHT_COUNT in m.controls:
-            ops.add(frames(m, SetLightCount(1))[0][1])
+        if Control.LIGHT_COUNT in m.controls and (installation := m.installation) is not None:
+            ops.add(frames(m, SetLightCount(installation.counts[0]))[0][1])
         if "logo" in m.controls:
             ops.add(frames(m, SetOwn("logo", {"colour": None, "brightness": None}))[0][1])
         ops.update(frame[1] for action in m.actions for frame in action.frames() if frame[0] == COMMAND_PREFIX)

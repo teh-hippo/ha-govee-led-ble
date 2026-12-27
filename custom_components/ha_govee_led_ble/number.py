@@ -1,5 +1,7 @@
 """Installation numbers, such as the light count of a cuttable strip."""
 
+from collections.abc import Sequence
+
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -51,7 +53,25 @@ class GoveeNumber(GoveeEntity, NumberEntity):
         self._attr_entity_registry_enabled_default = spec.enabled_default
 
     @property
+    def _counts(self) -> Sequence[int] | None:
+        if self._register is not None or (installation := self.coordinator.resolved.installation) is None:
+            return None
+        return installation.counts
+
+    @property
+    def native_min_value(self) -> float:
+        counts = self._counts
+        return float(counts[0]) if counts else self._attr_native_min_value
+
+    @property
+    def native_step(self) -> float:
+        counts = self._counts
+        return float(counts.step) if isinstance(counts, range) else self._attr_native_step
+
+    @property
     def native_max_value(self) -> float:
+        if counts := self._counts:
+            return float(counts[-1])
         if self._bounds:
             return float(self._bounds[1])
         capacity = self.coordinator.resolved.light_capacity

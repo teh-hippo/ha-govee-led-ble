@@ -4,7 +4,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Unbuilt features and known defects
 
-- **H1A42, H1A43, H1AB2 and H61F5:** Home Assistant reads the installed length but cannot recalibrate a cut strip.
 - **H60B0:** Studio cannot edit Family 8, advanced ripple or bottom colour-temperature layers on protocol 1/3.
 - **H60A6:** Studio cannot author multi-part effects.  Multi-layer Paint and point-group DIY require native content.
 - **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.

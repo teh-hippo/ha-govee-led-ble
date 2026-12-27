@@ -1,6 +1,6 @@
 """Build light controls, device settings and status queries."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from ...models.own_protocol import OwnSetting, Recall
 from ...models.product import Part, Resolved
@@ -15,7 +15,6 @@ from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     bulk_status,
-    light_count,
     standard_commands,
     standard_queries,
 )
@@ -46,9 +45,11 @@ from .requests import (
 )
 
 
-def cancel_light_count(m: Resolved) -> bytes:
-    """Build the guarded cancel frame that exits cuttable-strip calibration mode."""
-    return guard(m.schema, [light_count.direct_cancel()], m.transfers)[0]
+def cancel_light_count(m: Resolved) -> bytes | None:
+    """Build the guarded frame that exits the lamp's light-count calibration, where it has one."""
+    if (installation := m.installation) is None or installation.cancel is None:
+        return None
+    return guard(m.schema, [installation.cancel()], m.transfers)[0]
 
 
 def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
@@ -89,15 +90,23 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case SetRegister():
             return _register_frames(m, intent)
         case SetLightCount(count):
-            if Control.LIGHT_COUNT not in m.controls:
+            installation = m.installation
+            if Control.LIGHT_COUNT not in m.controls or installation is None or installation.calibrate is None:
                 raise ValueError(f"{m.sku} with this identity has no light count setting")
-            capacity = m.light_capacity
-            if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
-                raise ValueError(f"light count must be between 1 and {capacity}")
-            return light_count.direct_calibration(count)
+            counts = installation.counts
+            if isinstance(count, bool) or count not in counts:
+                raise ValueError(f"light count must be one of {_counts_text(counts)}")
+            return installation.calibrate(count)
         case SetOwn():
             return own_setting(m, intent).write(m, intent.values)
     raise ValueError(f"unknown intent {intent!r}")
+
+
+def _counts_text(counts: Sequence[int]) -> str:
+    if not isinstance(counts, range):
+        return ", ".join(map(str, counts))
+    steps = f" in steps of {counts.step}" if counts.step != 1 else ""
+    return f"{counts[0]} to {counts[-1]}{steps}"
 
 
 def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:

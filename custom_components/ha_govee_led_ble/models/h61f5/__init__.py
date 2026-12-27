@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from ...protocol.writers.cut_length import CutLength
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
@@ -19,6 +20,7 @@ protocols = ("2/2", "3/1", "4/1")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count")
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+_WHOLE_METRES = range(20, 101, 10)  # ten lights a metre, 2 to 10 m
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -32,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(
         lights.groups(5, limit=56, round_up=True), rgb=colour, brightness=via.set_section_levels, white=white
     )
-    yield spec.settings(via.gradual, via.power_return)
+    yield spec.settings(via.gradual, via.power_return, via.cut_length(lights, _WHOLE_METRES, CutLength.Form.channel))
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(music, via.music, sensitivity=(0, 99))

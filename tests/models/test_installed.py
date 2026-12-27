@@ -117,6 +117,20 @@ async def test_every_section_stays_controllable_after_calibration(hass, lamp, qu
         await device.release()
 
 
+@pytest.mark.parametrize(
+    ("lamp", "count"), [("H61F5", 30), ("H61F5", 23), ("H1AB2", 20), ("H1AB2", 7)], indirect=["lamp"]
+)
+async def test_cut_length_is_confirmed_by_the_count_the_lamp_reports(hass, lamp, count) -> None:
+    device = heard(Device(hass, ADDRESS, MODELS[lamp.speaks.model.sku]))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    try:
+        await device.refresh()
+        assert await device.submit(SetLightCount(count))
+        assert lamp.lights == device.identity.current.lights == count
+    finally:
+        await device.release()
+
+
 @pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
 async def test_missing_bulk_count_cannot_authorise_old_segments(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, MODELS["H7046"]))
