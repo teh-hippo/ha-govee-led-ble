@@ -1,4 +1,4 @@
-"""Music replies of the original controller."""
+"""Music replies on protocol 1/1."""
 
 from dataclasses import replace
 from typing import Any
