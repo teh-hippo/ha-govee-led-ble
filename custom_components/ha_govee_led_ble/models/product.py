@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from enum import IntEnum
 from functools import cached_property, partial
 from itertools import product
 from types import MappingProxyType
@@ -544,7 +545,7 @@ class Operations(SceneRoutes):
         return Installation(lights, counts, calibrate=light_count.direct_calibration, cancel=light_count.direct_cancel)
 
     @staticmethod
-    def cut_length(lights: Lights, whole_metres: range, form: cut_length.CutLength.Form) -> Installation:
+    def cut_length(lights: Lights, whole_metres: range, form: IntEnum) -> Installation:
         """Set a whole-metre length directly, or any shorter one by showing those metres and locating the last light."""
         return Installation(
             lights,

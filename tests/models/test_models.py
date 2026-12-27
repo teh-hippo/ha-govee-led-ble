@@ -1561,8 +1561,10 @@ def test_cut_length_is_whole_metres_or_the_last_light_within_them(sku: str, coun
     resolved = resolve_for(registry.MODELS[sku])
     assert [written.hex(" ")[:17] for written in frames(resolved, SetLightCount(count))] == expected
     assert (cancel := cancel_light_count(resolved)) is not None and cancel[:3] == bytes.fromhex(expected[0][:5] + " 03")
+    installation = resolved.installation
+    assert installation is not None
     with pytest.raises(ValueError, match="light count must be one of 1 to"):
-        frames(resolved, SetLightCount(resolved.installation.counts[-1] + 1))
+        frames(resolved, SetLightCount(installation.counts[-1] + 1))
 
 
 def test_counted_layer_upload_starts_with_its_format_scene_code() -> None:

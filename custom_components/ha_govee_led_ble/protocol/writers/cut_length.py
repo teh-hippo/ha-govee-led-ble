@@ -1,6 +1,7 @@
 """Tell a cuttable strip its length: a whole-metre length directly, or any shorter one by locating its last light."""
 
 from dataclasses import dataclass
+from enum import IntEnum
 
 from .. import load_generated_class
 from ..frame import child, serialize_frame
@@ -13,7 +14,7 @@ _CHANNEL_0 = bytes((0,))
 _ONE_LENGTH = bytes((1,))
 
 
-def _frame(form: CutLength.Form, action: CutLength.Action, count: int | None = None) -> bytes:
+def _frame(form: IntEnum, action: IntEnum, count: int | None = None) -> bytes:
     root = CutLength()
     root.opcode = form
     listed = form == CutLength.Form.listed
@@ -40,7 +41,7 @@ def _frame(form: CutLength.Form, action: CutLength.Action, count: int | None = N
 
 @dataclass(frozen=True, slots=True)
 class Calibrate:
-    form: CutLength.Form
+    form: IntEnum
     whole_metres: range
 
     def __call__(self, count: int) -> list[bytes]:
@@ -57,7 +58,7 @@ class Calibrate:
 
 @dataclass(frozen=True, slots=True)
 class Cancel:
-    form: CutLength.Form
+    form: IntEnum
 
     def __call__(self) -> bytes:
         return _frame(self.form, CutLength.Action.cancel)
