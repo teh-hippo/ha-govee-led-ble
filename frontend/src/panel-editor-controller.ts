@@ -368,6 +368,8 @@ export class PanelEditorController {
     const next = this.model.content.kind === "painted" ? this.switchedCustomMode("palette") : this.model.content;
     if (next?.kind === "palette") {
       const { secondary, line_width, enabled, ...current } = next;
+      const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
+      for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
       const pair = { family: family.family, variant: family.variations[0].variant };
       const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent({

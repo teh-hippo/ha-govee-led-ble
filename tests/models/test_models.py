@@ -488,7 +488,7 @@ def test_indexed_parts_are_written_independently() -> None:
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_brightness_reports_use_the_resolved_register(model: Product) -> None:
-    for resolved in (variant for variant in model.variants if variant.status.reads_unasked):
+    for resolved in model.variants:
         offset = b"\x02" if model.sku == "H607C" else b""  # its report puts another byte first
         raw = (bytes([0xEE, 0x20]) + offset + bytes([resolved.commands.brightness(50)])).ljust(19, b"\0")
         packet = raw + bytes([xor_checksum(raw)])

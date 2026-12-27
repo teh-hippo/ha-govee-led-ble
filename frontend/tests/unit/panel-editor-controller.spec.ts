@@ -8,7 +8,7 @@ import { blankAdvancedContent } from "../../src/advanced-effect-model";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
 import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, paletteBounds } from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
-import type { LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
+import type { EffectContent, LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
 
 test("scene compositions are authored, saved and reopened in group order", async () => {
@@ -479,7 +479,10 @@ test("actual paint and single controller paths use target defaults on open, rese
   Object.assign(catalogue.palette!, { palette_min: 2, palette_max: 2 });
   catalogue.palette!.effects = [
     { ...catalogue.palette!.effects[0], id: "slow", family: 0, rate_min: 0, multi_rate_min: 12, rate_max: 10 },
-    { ...catalogue.palette!.effects[0], id: "fast", family: 1, rate_min: 80, rate_max: 90 },
+    {
+      ...catalogue.palette!.effects[0], id: "fast", family: 1, rate_min: 80, rate_max: 90,
+      settings: [{ name: "quantity", label: "Quantity", min: 1, max: 10, default: 5 }],
+    },
   ];
   expect(blankCustomEffect("palette_combined", catalogue, 0, 0)).toMatchObject({
     kind: "palette_combined",
@@ -514,8 +517,10 @@ test("actual paint and single controller paths use target defaults on open, rese
   controller.selectSingleEffect("fast");
   expect(model.content).toMatchObject({ kind: "palette", family: 1, speed: 80 });
   expect(model.previewCapability).toBeUndefined();
+  model.patch({ content: { ...model.content, quantity: 7 } as EffectContent });
   controller.selectSingleEffect("slow");
   expect(model.content).toMatchObject({ family: 0, speed: 10 });
+  expect(model.content).not.toHaveProperty("quantity");
   expect(model.previewCapability).toBeUndefined();
   controller.selectSingleEffect("paint");
   expect(model.content).toMatchObject({ kind: "painted", brightness: 60, speed: 30, segments: Array(23).fill(null) });

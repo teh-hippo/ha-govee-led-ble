@@ -345,6 +345,20 @@ function decodeModeOptions(value: unknown, name: string): EffectStudioModeOption
   });
 }
 
+function decodeDiyEffectSetting(value: unknown, name: string): import("./types").DiyEffectSetting {
+  const setting = record(value, name);
+  return {
+    name: string(setting.name, `${name}.name`),
+    label: string(setting.label, `${name}.label`),
+    min: number(setting.min, `${name}.min`),
+    max: number(setting.max, `${name}.max`),
+    default: number(setting.default, `${name}.default`),
+    ...(setting.options === undefined ? {} : {
+      options: array(setting.options, `${name}.options`).map((option, index) => string(option, `${name}.options[${index}]`)),
+    }),
+  };
+}
+
 function decodeDiyEffectFamily(value: unknown, name: string): import("./types").DiyEffectFamily {
   const effect = record(value, name);
   const secondary = effect.secondary === undefined ? undefined : array(effect.secondary, `${name}.secondary`);
@@ -352,6 +366,9 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     ...(secondary ? { secondary: [number(secondary[0], `${name}.secondary[0]`), number(secondary[1], `${name}.secondary[1]`)] as [number, number] } : {}),
     ...(effect.secondary_default === undefined ? {} : { secondary_default: rgb(effect.secondary_default, `${name}.secondary_default`) }),
     ...(effect.line_width === undefined ? {} : { line_width: boolean(effect.line_width, `${name}.line_width`) }),
+    ...(effect.settings === undefined ? {} : {
+      settings: array(effect.settings, `${name}.settings`).map((item, index) => decodeDiyEffectSetting(item, `${name}.settings[${index}]`)),
+    }),
     ...(effect.grouped === undefined ? {} : { grouped: boolean(effect.grouped, `${name}.grouped`) }),
     ...(effect.rate_default === undefined ? {} : { rate_default: number(effect.rate_default, `${name}.rate_default`) }),
     ...(effect.palette_default === undefined ? {} : {

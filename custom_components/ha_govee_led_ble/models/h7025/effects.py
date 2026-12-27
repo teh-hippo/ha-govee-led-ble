@@ -28,9 +28,21 @@ _HEAD_SIZE = 4  # effect, speed, variant and colour count
 
 @dataclass(frozen=True)
 class _Setting:
+    label: str
     default: int
     low: int
     high: int
+    choices: tuple[str, ...] = ()  # labels for low to high
+
+    def studio(self, name: str) -> dict[str, Any]:
+        return {
+            "name": name,
+            "label": self.label,
+            "min": self.low,
+            "max": self.high,
+            "default": self.default,
+            **({"options": list(self.choices)} if self.choices else {}),
+        }
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -40,7 +52,7 @@ class _BulbFamily(OwnPaletteFamily):
     variant_setting: str | None = None  # sent in place of the variant
 
     def studio(self) -> dict[str, Any]:
-        return {}
+        return {"settings": [spec.studio(name) for name, spec in self.settings.items()]} if self.settings else {}
 
     def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         settings = {
@@ -93,8 +105,8 @@ def _family(
     )
 
 
-_DIRECTION = {"direction": _Setting(1, 1, 2)}
-_SPRAY = {"spray_width": _Setting(3, 1, 5), "spray_gap": _Setting(3, 2, 5)}
+_DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Anticlockwise"))}
+_SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Setting("Spot interval", 3, 2, 5)}
 
 PALETTE = replace(
     STANDARD_PALETTE,
@@ -105,10 +117,16 @@ PALETTE = replace(
         PALETTE_MARQUEE,
         PALETTE_FLOW,
         PALETTE_STREAM,
-        _family(12, "Retrace", 5, variant_setting="quantity", settings={"quantity": _Setting(5, 1, 10)}),
+        _family(12, "Retrace", 5, variant_setting="quantity", settings={"quantity": _Setting("Quantity", 5, 1, 10)}),
         _family(13, "Spray", 1, 2, settings=_SPRAY),
         _family(14, "Streamer", 0, 1, second_min=2, settings=_DIRECTION),
-        _family(15, "Glimmer", 1, variant_setting="density", settings={"density": _Setting(1, 0, 2)}),
+        _family(
+            15,
+            "Glimmer",
+            1,
+            variant_setting="density",
+            settings={"density": _Setting("Density", 1, 0, 2, ("Small", "Medium", "Big"))},
+        ),
         replace(_family(16, "Star Flash", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
         _family(17, "Pile Up", 0, 1, second_min=2, settings=_DIRECTION),
     ),

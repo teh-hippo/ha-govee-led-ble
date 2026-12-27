@@ -99,7 +99,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     else:
         yield SCENES_BELOW_1_03_01
-        yield spec.reports(read.mode(unused=_MODES_FROM_1_03_01), read.nothing_unasked)
+        yield spec.reports(read.mode(unused=_MODES_FROM_1_03_01))
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations) -> Iterator[Declaration]:

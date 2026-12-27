@@ -185,6 +185,24 @@ async def test_bulb_ack_checks_status_after_prefix_before_activation(setup_entry
         assert activations == ([] if status else [bytes.fromhex("33050a1700")])
 
 
+def test_studio_offers_bulb_settings() -> None:
+    effects = catalogue(lamp_for("H7025").model)["palette"]["effects"]
+    offered = {
+        item["family"]: [
+            (s["name"], s["min"], s["max"], s["default"], len(s.get("options", []))) for s in item["settings"]
+        ]
+        for item in effects
+        if "settings" in item
+    }
+    assert offered == {
+        12: [("quantity", 1, 10, 5, 0)],
+        13: [("spray_width", 1, 5, 3, 0), ("spray_gap", 2, 5, 3, 0)],
+        14: [("direction", 1, 2, 1, 2)],
+        15: [("density", 0, 2, 1, 3)],
+        17: [("direction", 1, 2, 1, 2)],
+    }
+
+
 @pytest.mark.parametrize("family", [14, 17])
 @pytest.mark.parametrize(("variant", "minimum"), [(0, 1), (1, 2)])
 def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) -> None:

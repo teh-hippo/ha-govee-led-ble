@@ -151,6 +151,7 @@ export class GoveeCustomEffectEditor extends LitElement {
         <div class="parameter-stack">
           ${this.renderSingleVariation()}
           ${this.content.kind === "palette" ? this.renderPaletteSwitch(this.content) : nothing}
+          ${this.content.kind === "palette" ? this.renderPaletteSettings(this.content) : nothing}
           <div class="parameter-group">
             <span class="parameter-label">Colours</span>
             ${this.renderPalette()}
@@ -231,6 +232,30 @@ export class GoveeCustomEffectEditor extends LitElement {
         @change=${(event: Event) => this.emitContent({ ...content, enabled: (event.target as HTMLInputElement).checked })}>
       ${family.switch_label}
     </label>`;
+  }
+
+  private renderPaletteSettings(content: PaletteContent) {
+    const values = content as unknown as Record<string, unknown>;
+    const update = (name: string, value: number, interaction?: LivePreviewInteraction) =>
+      this.emitContent({ ...content, [name]: value } as PaletteContent, interaction);
+    return (this.effectFamily(content)?.settings ?? []).map(setting => {
+      const value = typeof values[setting.name] === "number" ? values[setting.name] as number : setting.default;
+      if (!setting.options) {
+        return html`<govee-slider-control .label=${setting.label} .value=${value} .minimum=${setting.min} .maximum=${setting.max}
+          .disabled=${this.disabled}
+          @value-changed=${(event: CustomEvent<SliderControlChange>) => update(setting.name, event.detail.value, event.detail.interaction)}
+        ></govee-slider-control>`;
+      }
+      return html`<label class="field parameter-group">
+        <span class="parameter-label">${setting.label}</span>
+        <select aria-label=${setting.label} ?disabled=${this.disabled}
+          @change=${(event: Event) => update(setting.name, Number((event.target as HTMLSelectElement).value))}>
+          ${setting.options.map((label, index) => html`
+            <option value=${setting.min + index} .selected=${value === setting.min + index}>${label}</option>
+          `)}
+        </select>
+      </label>`;
+    });
   }
 
   private renderSecondary(content: PaletteContent) {
