@@ -59,7 +59,7 @@ def test_signed_video_values_survive_saturation_edit(raw: int, saturation: int, 
 
 @pytest.mark.parametrize(
     ("sku", "protocol"),
-    [("H605C", "1/1"), ("H6097", "1/1"), ("H6097", "2/1"), ("H6099", "1/1"), ("H6099", "2/1")],
+    [("H605C", "1/1"), ("H605C", "1/2"), ("H6097", "1/1"), ("H6097", "2/1"), ("H6099", "1/1"), ("H6099", "2/1")],
 )
 def test_camera_mixed_palette_speed(sku: str, protocol: str) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol)
@@ -73,7 +73,7 @@ def test_camera_mixed_palette_speed(sku: str, protocol: str) -> None:
     "lamp",
     [
         replace(lamp_for("H605C"), advertised=advertised)
-        for advertised in ({}, {0x8803: bytes.fromhex("ec000102")}, {0x8803: bytes.fromhex("ec000901")})
+        for advertised in ({}, {0x8803: bytes.fromhex("ec000103")}, {0x8803: bytes.fromhex("ec000901")})
     ],
     indirect=True,
 )

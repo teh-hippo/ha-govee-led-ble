@@ -165,7 +165,7 @@ async def test_release_h605c_entry_keeps_data(lamp, setup_entry) -> None:
     entry = await setup_entry("H605C", version=8, data=data.copy(), options=options.copy())
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data == data and entry.options == options
-    assert entry.runtime_data.device.identity.protocol_id == (1, 1)
+    assert entry.runtime_data.device.identity.protocol_id == (1, 2)
 
 
 @pytest.mark.parametrize(

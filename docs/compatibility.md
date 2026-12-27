@@ -149,8 +149,8 @@ Switching to video on a held connection does not itself trigger recovery.  Recon
 Skipped reads do not erase a known status.  On H66A0, an unanswered white balance calibration
 diagnostic no longer blocks setup.  The sensor keeps its last report or shows `unknown` if none has arrived.
 
-H605C requires an advertised 1/1 pair.  Existing entries keep their data and options but cannot connect
-on 1/2, an unknown pair or a missing ID.  The 1/2 registration covers setup and calibration, not light control.
+H605C requires an advertised 1/1 or 1/2 pair.  Both pairs open the same controls.  Existing entries keep their data and
+options but cannot connect on an unknown pair or a missing ID.
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 

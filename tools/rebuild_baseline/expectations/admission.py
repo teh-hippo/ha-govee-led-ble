@@ -16,7 +16,10 @@ NOT_READY_PINNED = {
         ("H6181", label): "the controller and scene rules require firmware and hardware before replay"
         for label in ("original-controller-name", "pact10.1", "unidentified")
     },
-    ("H605C", "pact1.1"): "capture and brightness require firmware, absent from this pair-only record",
+    **{
+        ("H605C", label): "capture and brightness require firmware, absent from this pair-only record"
+        for label in ("pact1.1", "pact1.2")
+    },
     ("H6072", "pact1.1-fw1.03.00"): "protocol ID selects music but cannot replace hardware for the segment layout",
     ("H6159", "original-controller-name"): "the original name supplies neither controller firmware nor hardware",
     ("H6159", "pact1.1"): "setup requires firmware and hardware; this identity supplies neither",

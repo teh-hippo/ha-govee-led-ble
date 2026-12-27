@@ -14,7 +14,7 @@ from tests.fake_lamp import ADDRESS
 @pytest.mark.parametrize(
     ("sku", "data"),
     [
-        ("H605C", {0x8803: bytes.fromhex("ec000102")}),
+        ("H605C", {0x8803: bytes.fromhex("ec000103")}),
         ("H6144", {}),
         ("H6179", {}),
         ("H7046", {0x8803: bytes.fromhex("ec000901")}),

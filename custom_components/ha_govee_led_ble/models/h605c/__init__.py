@@ -15,7 +15,7 @@ from ..vocab import (
 from .effects import PALETTE
 from .video import WHITE_BALANCE, video
 
-protocols = ("1/1",)
+protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 # Its mode reply carries the zone levels too, so an earlier separate reading must not stand in for them.
