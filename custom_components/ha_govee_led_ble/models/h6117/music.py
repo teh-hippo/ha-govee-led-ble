@@ -2,12 +2,18 @@
 
 from ...protocol.writers.masked_music import Music as MaskedMusic
 from ...protocol.writers.plain_music import Music as PlainMusic
+from ..authoring import PALETTE_MUSIC
 from ..vocab import (
     MUSIC_PALETTE,
+    PALETTE_BLINKING,
+    PALETTE_FADE,
+    PALETTE_JUMPING,
+    PALETTE_MARQUEE,
     RED,
     MusicCode,
     MusicMode,
     MusicPreset,
+    PaletteSpec,
     capped_day_and_night,
     capped_piano_keys,
     fountain,
@@ -72,3 +78,6 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             },
         ),
     )
+
+
+PALETTE = PaletteSpec(families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC))

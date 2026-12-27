@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 
-from ..authoring import PALETTE_MUSIC
 from ..identity import (
     Advertised,
     Decision,
@@ -17,11 +16,6 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Pacing
 from ..vocab import (
-    PALETTE_BLINKING,
-    PALETTE_FADE,
-    PALETTE_JUMPING,
-    PALETTE_MARQUEE,
-    PaletteSpec,
     StaticColour,
     colour_from_section_pages,
     colour_from_section_pages_not_mode_0b,
@@ -31,10 +25,8 @@ from ..vocab import (
     send_whole_early,
     white_or_its_reported_rgb,
 )
-from .music import MASKED_MUSIC, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
+from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .templates import templates
-
-PALETTE = PaletteSpec(families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC))
 
 protocols = ("1/1", "1/2", "2/1", "2/2", "3/1")
 name_chosen = True

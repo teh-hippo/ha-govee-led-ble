@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 
-from ..authoring import PALETTE_MUSIC
 from ..identity import (
     Advertised,
     Decision,
@@ -18,10 +17,6 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection
 from ..vocab import (
     MUSIC_PALETTE,
-    PALETTE_BLINKING,
-    PALETTE_FADE,
-    PALETTE_JUMPING,
-    PALETTE_MARQUEE,
     PaletteSpec,
     StaticColour,
     colour_from_section_pages_not_mode_0b,
@@ -33,12 +28,11 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .identity import hardware as hardware
-from .music import MASKED_MUSIC, PLAIN_MUSIC, STANDARD_MUSIC, music_reply, retained_selector, uploaded_effects
+from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, music_reply, retained_selector, uploaded_effects
 from .scenes import SCENES_BELOW_1_03_01
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
-PALETTE = PaletteSpec(families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC))
 FOUR_COLOUR_PALETTE = PaletteSpec(
     families=tuple(replace(family, palette_max=4) for family in PALETTE.families), default_colours=MUSIC_PALETTE[:4]
 )
