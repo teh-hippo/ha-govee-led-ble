@@ -23,7 +23,7 @@ from ..vocab import (
 
 _WIRE = schema_root("h7025")
 _RGB_SIZE = 3
-_HEAD_SIZE = 4  # effect, speed, variant and colour count
+_HEAD_SIZE = 4  # effect, speed, substyle and colour count
 
 
 @dataclass(frozen=True)
@@ -49,19 +49,19 @@ class _Setting:
 class _BulbFamily(OwnPaletteFamily):
     controls: ClassVar[frozenset[str]] = frozenset({"quantity", "density", "direction", "spray_width", "spray_gap"})
     settings: Mapping[str, _Setting] = field(default_factory=dict)
-    variant_setting: str | None = None  # sent in place of the variant
+    substyle_setting: str | None = None  # sent in place of the substyle
 
     def studio(self) -> dict[str, Any]:
         return {"settings": [spec.studio(name) for name, spec in self.settings.items()]} if self.settings else {}
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, substyle: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         settings = {
             name: integer(content, name, spec.low, spec.high) if name in content else spec.default
             for name, spec in self.settings.items()
         }
         root = _WIRE.BulbPaletteBody()
         root.family, root.speed = _WIRE.Effect(self.code), speed
-        root.variant = settings.pop(self.variant_setting) if self.variant_setting else variant
+        root.substyle = settings.pop(self.substyle_setting) if self.substyle_setting else substyle
         for name, value in settings.items():
             setattr(root, name, value)
         root.num_colours = len(palette)
@@ -86,9 +86,9 @@ class _BulbFamily(OwnPaletteFamily):
 def _family(
     code: int,
     label: str,
-    *variants: int,
+    *substyles: int,
     second_min: int = 1,
-    variant_setting: str | None = None,
+    substyle_setting: str | None = None,
     settings: Mapping[str, _Setting] | None = None,
 ) -> _BulbFamily:
     return _BulbFamily(
@@ -97,11 +97,11 @@ def _family(
         label,
         tuple(
             PaletteSubstyle(value, str(index), str(index), 1 if index == 1 else second_min)
-            for index, value in enumerate(variants, 1)
+            for index, value in enumerate(substyles, 1)
         ),
         supports_multi=False,
         settings=settings or {},
-        variant_setting=variant_setting,
+        substyle_setting=substyle_setting,
     )
 
 
@@ -117,14 +117,14 @@ PALETTE = replace(
         PALETTE_MARQUEE,
         PALETTE_FLOW,
         PALETTE_STREAM,
-        _family(12, "Retrace", 5, variant_setting="quantity", settings={"quantity": _Setting("Quantity", 5, 1, 10)}),
+        _family(12, "Retrace", 5, substyle_setting="quantity", settings={"quantity": _Setting("Quantity", 5, 1, 10)}),
         _family(13, "Spray", 1, 2, settings=_SPRAY),
         _family(14, "Streamer", 0, 1, second_min=2, settings=_DIRECTION),
         _family(
             15,
             "Glimmer",
             1,
-            variant_setting="density",
+            substyle_setting="density",
             settings={"density": _Setting("Density", 1, 0, 2, ("Small", "Medium", "Big"))},
         ),
         replace(_family(16, "Star Flash", 3), secondary_bounds=(1, 1), secondary_default=BLUE),

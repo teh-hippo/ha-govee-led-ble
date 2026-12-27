@@ -19,7 +19,7 @@ class _Strike(OwnPaletteFamily):
     def studio(self) -> dict[str, Any]:
         return {}
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, substyle: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         root = _WIRE.PaletteDiy()
         root.family = self.code
         body = root.body = child(_WIRE.StrikeDiy, root)

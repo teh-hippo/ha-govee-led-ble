@@ -844,7 +844,7 @@ types:
         size: _parent.mask_size
       - id: mode
         contents: [0x0a]
-      - id: unknown_extra
+      - id: unknown_catalogue_value
         type: u2
         doc: Some catalogue scenes fill this in; it is always sent as zero.
       - id: len_effect

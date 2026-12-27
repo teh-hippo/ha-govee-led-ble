@@ -53,18 +53,18 @@ def rewrite_scene(body: bytes) -> bytes:
 
 
 def _palette_body(content: Mapping[str, Any]) -> bytes:
-    code, variant = integer(content, "family", 0, _CODE_MAX), integer(content, "variant", 0, _CODE_MAX)
+    code, substyle = integer(content, "family", 0, _CODE_MAX), integer(content, "variant", 0, _CODE_MAX)
     family = next((item for item in _PALETTE.families if item.code == code), None)
-    if not isinstance(family, ChromaticFamily) or variant not in {style.code for style in family.substyles}:
-        raise EffectError(f"effect {code}/{variant} is not in the catalogue")
+    if not isinstance(family, ChromaticFamily) or substyle not in {style.code for style in family.substyles}:
+        raise EffectError(f"effect {code}/{substyle} is not in the catalogue")
     if not family.grouped:
         raise EffectError(f"{family.label} cannot be used in bulb groups")
     colours = content.get("palette")
-    low, high = _PALETTE.colour_bounds(((code, variant),))
+    low, high = _PALETTE.colour_bounds(((code, substyle),))
     if not isinstance(colours, Sequence) or not low <= len(colours) <= high:
         raise EffectError(f"palette must contain {low} to {high} colours")
     speed = integer(content, "speed", _PALETTE.minimum_speed(family), _SPEED_MAX)
-    return family.body(variant, speed, tuple(rgb(colour, "palette colour") for colour in colours), content)
+    return family.body(substyle, speed, tuple(rgb(colour, "palette colour") for colour in colours), content)
 
 
 def _drawing_body(content: Mapping[str, Any]) -> bytes:
