@@ -430,7 +430,6 @@ enums:
     0x56: section_palette
     0x58: native_layers
     0x5a: ripple_scene
-    0x5c: curtain_gif
     0x62: grouped_effect
     0xa4: scene_group
   paint_effect:

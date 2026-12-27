@@ -53,9 +53,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     shared_reader = segmented or pair == "10/3"
     levels = ten or ((protocol_1 or pair is None) and extended)
-    # From 1.03.01 the lamp's scenes, music and custom effects follow its protocol ID, and without one it has none.
+    # From 1.03.01 music and custom effects follow the protocol ID; without one only the older DIY list remains.
     own_editors = not segmented
-    editors = own_editors or not unit.name_chosen
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if standard or extended else send_section_rgb,
@@ -87,8 +86,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
-    if editors:
+    if own_editors or not unit.name_chosen:
         yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights)
+    else:
+        yield _older_diy(unit, spec, via)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_SHARED_READER_MODES))
@@ -96,6 +97,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.reports(
             read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )
+
+
+def _older_diy(unit: Unit, spec: Specification, via: Operations) -> Declaration:
+    """The device page's older DIY list, uploaded over A1 as on protocol 1/x."""
+    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
+    return spec.design(
+        unit.menu.palettes(combined=True), via.early_upload_then_start.with_before_write_interval(upload_wait)
+    )
 
 
 def _editors(

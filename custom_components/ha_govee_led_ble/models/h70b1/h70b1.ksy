@@ -140,7 +140,6 @@ types:
             - effect_bodies::upload_subtype::palette_scene
             - effect_bodies::upload_subtype::curtain_picture
             - effect_bodies::upload_subtype::curtain_animation
-            - effect_bodies::upload_subtype::curtain_gif
             - effect_bodies::upload_subtype::music_body
       - id: body
         size-eos: true
@@ -149,7 +148,6 @@ types:
           cases:
             'effect_bodies::upload_subtype::palette_scene': palette_scene
             'effect_bodies::upload_subtype::curtain_animation': curtain_effect
-            'effect_bodies::upload_subtype::curtain_gif': gif_batch
             'effect_bodies::upload_subtype::music_body': curtain
   power_cmd:
     seq:
@@ -579,42 +577,6 @@ types:
         type: u1
       - id: duration
         type: u2
-  gif_batch:
-    doc: One numbered part of a `curtain_gif`; every part repeats the same check bytes.
-    seq:
-      - id: num_batches
-        type: u1
-        valid:
-          min: 1
-      - id: batch
-        type: u1
-        valid:
-          min: 1
-          max: num_batches
-      - id: check
-        size: 8
-      - id: part
-        size-eos: true
-  curtain_gif:
-    doc: An imported GIF, sent in `gif_batch` parts.
-    seq:
-      - id: num_frames
-        type: u1
-        valid:
-          min: 1
-      - id: frames
-        type: gif_frame
-        repeat: expr
-        repeat-expr: num_frames
-  gif_frame:
-    seq:
-      - id: duration
-        doc: Tens of milliseconds.
-        type: u2
-      - id: len_image
-        type: u2
-      - id: image
-        size: len_image
   curtain_effect:
     doc: An effect the curtain builds from its own settings.
     seq:

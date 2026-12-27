@@ -953,6 +953,24 @@ def test_rgb_palette_controller_and_saved_slot(sku, protocol, transport) -> None
         assert sent[-1][:5] == bytes.fromhex("33050a1100")
 
 
+@pytest.mark.parametrize(
+    ("sku", "firmware", "hardware"),
+    [
+        ("H6102", "1.04.00", "1.00.04"),
+        ("H6125", "1.03.01", "1.00.04"),
+        ("H6127", "1.04.00", "1.00.04"),
+        ("H6117", "1.06.00", "1.00.02"),
+    ],
+)
+def test_name_chosen_controller_keeps_the_older_diy_list(sku: str, firmware: str, hardware: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=None, firmware=firmware, hardware=hardware)
+    assert not model.music
+    for combined in (False, True):
+        sent = frames(model, compile_content(model, _saved_palette(combined), diy_code=17).intent)
+        assert sent[0][0] == 0xA1
+        assert sent[-1][:5] == bytes.fromhex("33050a1100")
+
+
 def test_h607c_sketch_is_not_a_saved_palette() -> None:
     model = resolve_for(registry.MODELS["H607C"], protocol="1/1")
     content = {"kind": "painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [[255, 0, 0]] * 144}
@@ -1478,7 +1496,7 @@ def test_h6125_editors_follow_the_controller(
     model = resolve_for(registry.MODELS["H6125"], protocol=protocol, firmware=firmware, hardware="1.00.04")
     catalogue = projection.catalogue(model)
     assert bool(model.music) is editors
-    assert bool(catalogue["palette"]) is editors
+    assert catalogue["palette"]
     assert bool(catalogue["painted"]) is painted
     assert bool(catalogue["layered"]) is layered
     assert model.scenes is not None
@@ -1511,7 +1529,7 @@ def test_editors_follow_the_controller(
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     catalogue = projection.catalogue(model)
     assert bool(model.music) is editors
-    assert bool(catalogue["palette"]) is editors
+    assert catalogue["palette"]
     assert bool(catalogue["painted"]) is painted
     assert bool(catalogue["layered"]) is layered
 

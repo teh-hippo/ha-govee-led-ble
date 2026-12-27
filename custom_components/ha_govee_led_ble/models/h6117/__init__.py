@@ -79,10 +79,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ),
             via.select_scene,
         )
-    # From hardware 1.00.02 the lamp's music and custom effects follow its protocol ID, and without one it has none.
+    # From hardware 1.00.02 the lamp's music and custom effects follow its protocol ID; without one only the older DIY
+    # list remains.
     if not shared_reader:
         yield from _own_editors(unit, spec, via, protocol_2_or_3=protocol_2_or_3)
-    elif not unit.name_chosen:
+    elif unit.name_chosen:
+        yield _older_diy(unit, spec, via)
+    else:
         yield from _editors(unit, spec, via, protocol_2_or_3=protocol_2_or_3, levels=levels, lights=lights)
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_SHARED_READER_MODES))
     if not shared_reader and segmented:
@@ -102,6 +105,14 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
         via.strip_palette_upload
         if protocol_2_or_3
         else via.early_upload_then_start.with_before_write_interval(upload_wait),
+    )
+
+
+def _older_diy(unit: Unit, spec: Specification, via: Operations) -> Declaration:
+    """The device page's older DIY list, uploaded over A1 as on protocol 1/x."""
+    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
+    return spec.design(
+        unit.menu.palettes(combined=True), via.early_upload_then_start.with_before_write_interval(upload_wait)
     )
 
 
