@@ -14,6 +14,7 @@ from ..vocab import (
 )
 from .boards import bk_01
 from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
+from .paint import PAINT
 from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
@@ -69,7 +70,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     # The sketch tab starts Paint as number 800 on every firmware; with section brightness the DIY page offers any slot.
     paint = via.upload_then_start if levels else via.upload_then_start(fixed=800)
-    yield spec.design(unit.menu.paint(lights), paint.with_before_write_interval(wait_on_1x))
+    yield spec.design(unit.menu.paint(lights, PAINT), paint.with_before_write_interval(wait_on_1x))
     if levels or fw.at_least("1.04.00") or pair == "1/2":
         layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
         if levels:

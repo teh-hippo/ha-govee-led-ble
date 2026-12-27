@@ -136,6 +136,7 @@ PAINT = PaintSpec(
     body=painted,
     background=(255, 255, 255),
     default_style="flash",
+    brightness_bounds=(0, 100),
     styles=(
         PaintStyle(1, "flash", "Flash"),
         PaintStyle(2, "breathe", "Breathe"),

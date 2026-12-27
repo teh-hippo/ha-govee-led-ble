@@ -27,7 +27,6 @@ from ..protocol.writers import (
 from . import section_colour
 from .actions import Action
 from .appearance import Appearance
-from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
 from .design_routes import Choices, Editors, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
@@ -579,7 +578,7 @@ class Menus:
     native_paint = Menu("native_paint")
 
     @staticmethod
-    def paint(lights: Lights | int, choices: PaintSpec = PHYSICAL_IC_PAINT) -> Menu:
+    def paint(lights: Lights | int, choices: PaintSpec) -> Menu:
         count = lights.count if isinstance(lights, Lights) else lights
         if count is None or count < 1:
             raise ValueError("Paint requires a known light count")

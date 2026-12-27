@@ -13,6 +13,7 @@ from ..vocab import (
 )
 from .effects import PALETTE
 from .music import MUSIC
+from .paint import PAINT
 from .video import WHITE_BALANCE, video
 
 protocols = ("1/1", "1/2")
@@ -58,7 +59,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.sync(via.separate_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(

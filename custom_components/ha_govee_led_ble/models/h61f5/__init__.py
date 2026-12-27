@@ -13,6 +13,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .music import music
+from .paint import PAINT
 from .palette import PALETTE
 from .templates import templates
 
@@ -42,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.device_presets(limit=6)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
     yield spec.design(unit.menu.layers(templates), via.fixed_workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))

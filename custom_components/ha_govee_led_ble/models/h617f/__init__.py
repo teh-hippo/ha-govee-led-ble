@@ -12,6 +12,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .music import music
+from .paint import PAINT
 from .templates import templates
 
 protocols = ("10/1",)
@@ -45,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.music(music, via.music, sensitivity=(0, 99), before_write_interval=0.3 if unit.hardware_1x else 0.0)
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
     yield spec.design(unit.menu.layers(templates), layers)
 

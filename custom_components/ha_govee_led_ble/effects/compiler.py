@@ -200,7 +200,7 @@ def _paint(content: Mapping[str, Any], model: Resolved, speed: int, code: int) -
     names = {style.key: style.code for style in paint.styles}
     if content.get("effect") not in names:
         raise EffectError(f"unknown painted effect {content.get('effect')!r}")
-    level = integer(content, "brightness", 0, PERCENT_MAX)
+    level = integer(content, "brightness", *paint.brightness_bounds)
     segments = content.get("segments")
     capacity = model.paint_count
     if not isinstance(segments, Sequence) or len(segments) != capacity:

@@ -29,6 +29,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
+from .paint import PAINT
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
@@ -155,7 +156,9 @@ def _editors(
 def _paint(unit: Unit, spec: Specification, via: Operations, *, any_slot: bool, lights: int) -> Declaration:
     """The sketch tab always starts Paint as number 800; with section brightness the DIY page offers any slot."""
     upload = via.upload_then_start if any_slot else via.upload_then_start(fixed=800)
-    return spec.design(unit.menu.paint(lights), upload.with_before_write_interval(0.12 if unit.hardware_1x else 0.0))
+    return spec.design(
+        unit.menu.paint(lights, PAINT), upload.with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

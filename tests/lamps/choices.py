@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from custom_components.ha_govee_led_ble.models.authoring import PaintSpec
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
 from custom_components.ha_govee_led_ble.models.editing import Editor
 from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
@@ -24,6 +25,17 @@ def editor(name: str) -> Choices:
         for model in _shipped()
         for design in model.designs
         if design.editor.name == name and design.editor.choices
+    )
+
+
+def paint() -> PaintSpec:
+    return next(
+        spec
+        for model in _shipped()
+        for design in model.designs
+        if isinstance(spec := design.editor.choices, PaintSpec)
+        and spec.body is None
+        and spec.background == (255, 255, 255)
     )
 
 

@@ -9,6 +9,7 @@ from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_an
 from .brightness import BRIGHTNESS_MODE
 from .effects import LAYERED_PRESETS, MUSIC, PALETTE, TEMPLATES
 from .groups import GROUPS, OWN
+from .paint import PAINT
 
 protocols = ("1/1", "1/2", "2/1")
 layer_templates = TEMPLATES
@@ -42,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
     yield spec.design(unit.menu.layers(LAYERED_PRESETS), via.fixed_workshop_then_start)
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))

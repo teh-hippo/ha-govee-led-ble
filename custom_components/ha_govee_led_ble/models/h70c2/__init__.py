@@ -14,6 +14,7 @@ from ..vocab import (
 from .effects import PALETTE, PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE
 from .game import OWN as GAMES
 from .music import music, music_with_sprawl_and_graffiti
+from .paint import PAINT
 from .templates import TEMPLATES, templates
 
 protocols = ("1/1", "2/1")
@@ -46,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ),
         via.upload_then_start,
     )
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start(fixed=800))
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start(fixed=800))
     yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))

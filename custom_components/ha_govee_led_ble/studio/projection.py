@@ -132,8 +132,8 @@ def _painted(model: Resolved) -> dict[str, Any] | None:
         },
         "speed_min": 0,
         "speed_max": PERCENT_MAX,
-        "brightness_min": 0,
-        "brightness_max": 100,
+        "brightness_min": model.paint.brightness_bounds[0],
+        "brightness_max": model.paint.brightness_bounds[1],
     }
 
 

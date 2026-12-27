@@ -7,6 +7,12 @@ from ..vocab import (
     MUSIC_PALETTE,
     NATIVE_BODY_SUBTYPE,
     ORANGE,
+    PAINT_BREATHE,
+    PAINT_CLOCKWISE,
+    PAINT_COUNTER_CLOCKWISE,
+    PAINT_CYCLE,
+    PAINT_GRADIENT,
+    PAINT_TWINKLE,
     PALETTE_BLINKING,
     PALETTE_FADE,
     PALETTE_FLOW,
@@ -62,7 +68,11 @@ _SPIN = preset_layer(
 
 _REVERSE = replace(_SPIN.selected_movement, direction=1)
 
-PAINT = PaintSpec(addressing="lights")
+PAINT = PaintSpec(
+    addressing="lights",
+    styles=(PAINT_CYCLE, PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_TWINKLE, PAINT_GRADIENT, PAINT_BREATHE),
+    brightness_bounds=(0, 100),
+)
 
 PALETTE = PaletteSpec(
     families=(

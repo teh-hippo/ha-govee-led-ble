@@ -8,6 +8,7 @@ from ..status import Connection
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import PALETTE
 from .music import MUSIC
+from .paint import PAINT
 from .parts import PARTS
 from .presets import PRESETS
 from .scenes import SCENES
@@ -34,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start("a3", fixed=800))
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start("a3", fixed=800))
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield PARTS

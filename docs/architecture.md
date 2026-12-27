@@ -503,9 +503,10 @@ configured lamp only, and Studio holds no second list of what a model can do.
 
 **One owner for each fact.** The model's mapping says what the lamp can do: scenes, music modes and settings, video
 settings, segment count, light sources and zones, Kelvin range, and which effect kinds it uploads with their routes.
-Shared Python in `models/` says how to author for each kind a route declares: the standard paint styles, palette style
+Shared Python in `models/` says how to author for each kind a route declares: the named paint styles, palette style
 table and colour limits, and layer fields by name. They attach to the route automatically, and a model overrides single
-fields where the reference differs. A model repeats nothing shared. There are no starter drafts: Studio offers what the
+fields where the reference differs. Paint has no shared choice: each lamp declares its own styles, in order, and its
+brightness range. A model repeats nothing shared. There are no starter drafts: Studio offers what the
 reference offers that lamp, nothing invented.
 
 **Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a

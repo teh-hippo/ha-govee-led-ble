@@ -15,6 +15,7 @@ from ..vocab import (
 )
 from .effects import PALETTE
 from .music import MUSIC, music_with_uploaded_palettes
+from .paint import PAINT
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -53,7 +54,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(

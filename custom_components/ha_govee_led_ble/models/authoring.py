@@ -19,30 +19,26 @@ class PaintStyle:
     label: str
 
 
-STANDARD_PAINT_STYLES = (
-    PaintStyle(2, "cycle", "Cycle"),
-    PaintStyle(9, "clockwise", "Clockwise"),
-    PaintStyle(10, "counter_clockwise", "Counterclockwise"),
-    PaintStyle(15, "twinkle", "Twinkle"),
-    PaintStyle(19, "gradient", "Gradient"),
-    PaintStyle(20, "breathe", "Breathe"),
-)
+PAINT_CYCLE = PaintStyle(2, "cycle", "Cycle")
+PAINT_CLOCKWISE = PaintStyle(9, "clockwise", "Clockwise")
+PAINT_COUNTER_CLOCKWISE = PaintStyle(10, "counter_clockwise", "Counterclockwise")
+PAINT_TWINKLE = PaintStyle(15, "twinkle", "Twinkle")
+PAINT_GRADIENT = PaintStyle(19, "gradient", "Gradient")
+PAINT_BREATHE = PaintStyle(20, "breathe", "Breathe")
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class PaintSpec:
+    styles: tuple[PaintStyle, ...]
+    brightness_bounds: tuple[int, int]
     addressing: Literal["segments", "lights"] = "segments"
     wire_indices: tuple[int, ...] = ()
     background: Rgb = (0, 0, 0)
-    styles: tuple[PaintStyle, ...] = STANDARD_PAINT_STYLES
     default_style: str = "clockwise"
     default_speed: int = 50
     default_brightness: int = 100
     # The lamp's own upload: effect, speed, brightness, background, then each colour with its positions.
     body: Callable[[int, int, int, Rgb, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None = None
-
-
-PHYSICAL_IC_PAINT = PaintSpec(addressing="lights", background=(255, 255, 255))
 
 
 @dataclass(frozen=True)

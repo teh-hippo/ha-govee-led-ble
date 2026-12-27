@@ -8,6 +8,7 @@ from ..status import Connection
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import PALETTE
 from .music import music
+from .paint import PAINT
 from .presets import TEMPLATES, layers
 from .video import BLANK_SCREEN_TIMERS, CALIBRATE_WHITE_BALANCE, CONTRAST, OWN, OWN_WITH_CALIBRATION, VIDEO
 
@@ -46,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield OWN_WITH_CALIBRATION if wifi.at_least("1.01.16") else OWN
     yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
     yield spec.design(unit.menu.layers(layers), via.fixed_workshop_then_start)
 
     sections = read.sections(4, colour=read.steady_reply_fills_sections_white)
