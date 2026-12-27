@@ -165,15 +165,25 @@ async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_ent
     assert entry.runtime_data.device.state.reported(Read.APPEARANCE.value) == edited
 
 
-async def test_later_projectors_keep_their_copy_across_a_restart(hass, lamp, setup_entry) -> None:
+async def test_later_projectors_restore_the_newest_copy_when_a_source_saved_a_stale_one(
+    hass, lamp, setup_entry
+) -> None:
     kept = bytes.fromhex("01 32 00 32 00 32 00 00 64 04 00 00 01 01 02 03")
     entity = "light.govee_h6093_aurora"
-    mock_restore_cache_with_extra_data(hass, [(State(entity, "off"), {"appearance": kept.hex()})])
+    stale = bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00 01 01 02 03")
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (State("light.govee_h6093_stars", "on"), {"appearance": kept.hex(), "appearance_edits": 2}),
+            (State(entity, "on"), {"appearance": stale.hex(), "appearance_edits": 1}),
+        ],
+    )
     lamp.power, lamp.mode = True, b"\x0c"
     entry = await setup_entry(LAMP_SKU)
     assert hass.states.get(entity).state == "off"
     await entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6)))
     assert list(uploads(lamp.written))[-1][1][3:19] == bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00 01 04 05 06")
+    assert entry.runtime_data.device.state.remembered["appearance_edits"] == 3
 
 
 @pytest.mark.parametrize(

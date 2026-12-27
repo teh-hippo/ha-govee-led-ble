@@ -36,7 +36,7 @@ from .models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from .models.vocab import Capability, EffectKind, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
-from .runtime.commands import CompiledSubmission, DeviceCommandError
+from .runtime.commands import APPEARANCE_EDITS, CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
 from .runtime.status import UNKNOWN_MODE, FieldKey, is_static_mode
 from .storage import StorageError
@@ -90,9 +90,10 @@ async def async_setup_entry(
 @dataclass(frozen=True)
 class _KeptAppearance(ExtraStoredData):
     body: bytes
+    edits: int
 
     def as_dict(self) -> dict[str, Any]:
-        return {"appearance": self.body.hex()}
+        return {"appearance": self.body.hex(), APPEARANCE_EDITS: self.edits}
 
 
 class GoveeSourceLight(GoveeEntity, RestoreEntity, LightEntity):
@@ -122,21 +123,30 @@ class GoveeSourceLight(GoveeEntity, RestoreEntity, LightEntity):
     @property
     def extra_restore_state_data(self) -> ExtraStoredData | None:
         body = self._value(Read.APPEARANCE.value)
+        edits = self.coordinator.device.state.remembered.get(APPEARANCE_EDITS, 0)
         kept = self.coordinator.resolved.appearance
-        return _KeptAppearance(body) if kept and kept.remembered and isinstance(body, bytes) else None
+        if kept and kept.remembered and isinstance(body, bytes) and isinstance(edits, int):
+            return _KeptAppearance(body, edits)
+        return None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         state = self.coordinator.device.state
         if (kept := self.coordinator.resolved.appearance) is None or kept.remembered is None:
             return
+        # Each source saves the copy; a source disabled for a while saved an older one.
         extra = await self.async_get_last_extra_data()
-        if extra is not None and isinstance(saved := extra.as_dict().get("appearance"), str):
+        saved = extra.as_dict() if extra is not None else {}
+        newest = state.remembered.get(APPEARANCE_EDITS, -1)
+        body, edits = saved.get("appearance"), saved.get(APPEARANCE_EDITS)
+        if isinstance(body, str) and type(edits) is int and isinstance(newest, int) and edits > newest:
             with suppress(ValueError, EOFError, KaitaiStructError):
-                state.remembered.update(kept.observe(bytes.fromhex(saved)))
+                state.remembered.update(kept.observe(bytes.fromhex(body)))
+                state.remembered[APPEARANCE_EDITS] = edits
                 return
         if Read.APPEARANCE.value not in state.remembered:
             state.remembered.update(kept.observe(kept.remembered()))
+            state.remembered[APPEARANCE_EDITS] = 0
 
     @property
     def is_on(self) -> bool:

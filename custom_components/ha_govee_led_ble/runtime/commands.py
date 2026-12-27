@@ -92,6 +92,9 @@ class CompiledSubmission:
             raise ValueError("effect identity changed; retry")
 
 
+APPEARANCE_EDITS = "appearance_edits"  # orders saved copies of an appearance the lamp cannot report
+
+
 class Commands:
     """One operation at a time per device. The first request starts at once; queued requests for the
     same control are skipped when a newer one arrives before their turn, so the latest wins."""
@@ -905,7 +908,9 @@ class Commands:
         frames = guard(m.schema, appearance.activate(changed), m.transfers)
         await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
         if kept:
+            edits = self.state.remembered.get(APPEARANCE_EDITS)
             self.state.remembered.update(appearance.observe(changed))
+            self.state.remembered[APPEARANCE_EDITS] = (edits if isinstance(edits, int) else 0) + 1
         observed = await self.read(queries, once=True)
         shown = changed if kept else observed.get(Read.APPEARANCE.value)
         if not required.items() <= observed.items() or shown != changed:
