@@ -59,7 +59,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     elif type_two and fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     else:
-        yield spec.scenes(unit.menu.scenes, via.select_scene)
+        yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     if type_two and unit.picker_palettes:
         music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
     elif type_two:

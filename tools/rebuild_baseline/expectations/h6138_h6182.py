@@ -88,13 +88,15 @@ FAILURES: tuple[Failure, ...] = (
             "H6182",
             "original-controller-name-hw2.",
             name,
-            "refused",
-            "The original controller cannot upload catalogue scenes even on second-generation hardware.",
+            "differs",
+            "The original controller cannot upload catalogue scenes even on second-generation hardware; "
+            "it selects each by its code alone.",
         )
         for name in ("scene.disco", "scene.dusk")
     ),
     *(
-        ("H6181", "pact10.1-fw1.02.99-hw2.01.00", name, "extra", "Without uploads this controller selects every catalogue scene by its code alone.")
+        (sku, label, name, "extra", "Without uploads this controller selects every catalogue scene by its code alone.")
+        for sku, label in (("H6181", "pact10.1-fw1.02.99-hw2.01.00"), ("H6182", "pact2.1-fw1.02.99-hw2.01.00"))
         for name in ("scene.disco", "scene.dusk")
     ),
     ("H6181", "original-controller-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),

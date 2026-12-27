@@ -9,7 +9,7 @@ from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, IdentityUnresolvedError
-from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, Scene, frames
 from tests.fake_lamp import Domain, lamp_for
 
 MODEL = MODELS["H6182"]
@@ -29,7 +29,7 @@ def _lamp(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", har
     return identity.current
 
 
-def _sent(model: Resolved, intent: Brightness | ColourTemp) -> list[str]:
+def _sent(model: Resolved, intent: Brightness | ColourTemp | Scene) -> list[str]:
     return [frame.hex() for frame in frames(model, intent)]
 
 
@@ -54,6 +54,7 @@ def test_an_original_name_opens_the_original_controller_whatever_id_it_advertise
     model = _lamp(name, ProtocolId(2, 1))
     assert model.music is not None and [mode.slug for mode in model.music.modes] == ["dynamic"]
     assert model.scenes is not None and not model.scenes.uploads
+    assert _sent(model, Scene("dusk")) == [_hex("3305047b")]
 
 
 def test_only_a_gbk_name_supplies_the_protocol_id() -> None:
