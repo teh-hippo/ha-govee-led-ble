@@ -2,7 +2,7 @@
 
 from ...protocol.frame import schema_root
 from ..music import music_for_parts
-from ..vocab import MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h60b0")
 
@@ -27,7 +27,7 @@ _MODES = (
         MusicPreset(
             MUSIC_PALETTE,
             {
-                "base_colour": (0, 0, 0),
+                "base_colour": NO_COLOUR,
                 "relative_brightness": 25,
                 "speed": 98,
                 "length_min": 1,
@@ -36,6 +36,10 @@ _MODES = (
                 "count_max": 4,
             },
         ),
+        parameters={
+            "base_colour": MusicParameterSpec("colour", NO_COLOUR),
+            "relative_brightness": MusicParameterSpec("number", 25, minimum=0, maximum=50),
+        },
     ),
 )
 

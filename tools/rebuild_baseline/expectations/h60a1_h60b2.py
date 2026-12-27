@@ -14,14 +14,10 @@ CATALOGUE_MARKER = (
     "master sent the catalogue's leading 50; the reference checks it, drops it and sends the rest.  An H60A6 owner "
     "saw paint drawn one byte early with it and correctly without it (#862)"
 )
+HOPPING_BASE = "The reference starts Hopping with base RGB 1,1,1; master sent black."
 FAILURES: tuple[Failure, ...] = (
-    (
-        "H60B2",
-        "unidentified",
-        "music.hopping",
-        "differs",
-        "The reference starts Hopping with base RGB 1,1,1; master sent black.",
-    ),
+    ("H60B2", "unidentified", "music.hopping", "differs", HOPPING_BASE),
+    ("H60B0", "", "music.hopping", "differs", HOPPING_BASE),
     (
         "H60B2",
         "unidentified",
