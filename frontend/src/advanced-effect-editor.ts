@@ -130,6 +130,11 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${maximum ?? 8} .disabled=${this.disabled}
             @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ palettes: grouped.palettes.map((p, i) => i === index ? event.detail.palette : p) })}>
           </govee-palette-editor>`)}
+        ${editor.directions ? html`<h3>Direction</h3>
+          <govee-segmented-control label="Direction" .hideLabel=${true} .value=${grouped.direction ?? editor.directions[0]}
+            .options=${editor.directions.map(value => ({ value, label: value }))} .disabled=${this.disabled}
+            @value-changed=${(event: CustomEvent<SegmentedControlChange<string>>) => change({ direction: event.detail.value })}>
+          </govee-segmented-control>` : nothing}
         ${editor.control ? renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: editor.maximum ?? 255 }) : nothing}
       </section>`;
     }

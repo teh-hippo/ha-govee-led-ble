@@ -155,6 +155,26 @@ def test_meteor_shower_spreads_colours_and_lights_over_its_layers() -> None:
     assert body[: len(expected)] == expected and not any(body[len(expected) :])
 
 
+@pytest.mark.parametrize(
+    ("preset_id", "direction", "sent"),
+    [
+        (23, "Anticlockwise", ["2c2901000a0201ff0a00", "0000fa1201fd"]),
+        (24, "Anticlockwise", ["290100280201ff0a00", "250100280201ff0a00", "220100280201ff0a00", "0000fa1201fd"]),
+        (26, "Clockwise", ["2c000100c8", "1400ff00000001", "1a00010001", "010000001400ff00000000"]),
+        (26, "Anticlockwise", ["2c000100c8", "1600ff00000001", "1a00010001", "010000001600ff00000000"]),
+        (27, "Anticlockwise", ["1400ce00000001", "1600ff00000000"]),
+    ],
+)
+def test_templates_move_the_way_chosen(preset_id: int, direction: str, sent: list[str]) -> None:
+    model = _at("1.00.14")
+    content = layered_template(model, preset_id)
+    content["grouped"]["direction"] = direction
+
+    _, body = next(uploads(frames(model, compile_content(model, content).intent)))
+
+    assert all(bytes.fromhex(part) in body for part in sent)
+
+
 def test_brilliant_keeps_its_random_range_unfitted() -> None:
     model = _at("1.00.14")
     _, body = next(uploads(frames(model, compile_content(model, layered_template(model, 21)).intent)))
@@ -168,6 +188,8 @@ def test_brilliant_keeps_its_random_range_unfitted() -> None:
         (25, {"palettes": [[[255, 0, 0]], [[0, 0, 0], [1, 1, 1]]]}, "Background needs 1 to 1 colours"),
         (25, {"value": 199}, "value must be an integer from 200 to 245"),
         (21, {"palettes": [[[255, 0, 0]] * 3, [[0, 0, 255]]]}, "Colours needs 4 to 8 colours"),
+        (21, {"direction": "Clockwise"}, "cannot move that way"),
+        (27, {"direction": "Two-way"}, "cannot move that way"),
     ],
 )
 def test_templates_keep_the_app_limits(preset_id: int, change: dict[str, Any], message: str) -> None:

@@ -261,11 +261,12 @@ export interface GroupedTemplate {
   lights?: number;
   value: number;
   palettes: RGB[][];
+  direction?: string;
 }
 
 export interface LayeredContent {
   grouped?: GroupedTemplate;
-  editor?: { groups: [string, number, number?][]; control?: string; minimum: number; maximum?: number };
+  editor?: { groups: [string, number, number?][]; control?: string; minimum: number; maximum?: number; directions?: string[] };
   kind: "layered";
   preset_id?: number;
   layers: EffectLayer[];

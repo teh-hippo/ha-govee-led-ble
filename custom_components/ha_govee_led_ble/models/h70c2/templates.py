@@ -191,7 +191,11 @@ _STACK = (
 _LIGHTS_MAX = 0xFFFF
 _RECIPE = "h70c2_templates"
 type Palettes = tuple[tuple[Rgb, ...], ...]
-type Apply = Callable[[tuple[LayeredLayerSpec, ...], Palettes, int, int], tuple[LayeredLayerSpec, ...]]
+type Apply = Callable[[tuple[LayeredLayerSpec, ...], Palettes, int, int, str], tuple[LayeredLayerSpec, ...]]
+_CLOCKWISE = "Clockwise"
+_ANTICLOCKWISE = "Anticlockwise"
+_TWO_WAY = "Two-way"
+_TURNS = (_CLOCKWISE, _ANTICLOCKWISE)
 
 
 @dataclass(frozen=True)
@@ -202,6 +206,7 @@ class _Editor:
     palettes: Palettes
     speeds: tuple[int, int, int] | None  # lowest, highest and starting speed
     apply: Apply
+    directions: tuple[str, ...] = ()  # the first is where the editor starts
 
 
 def _halves(colours: tuple[Rgb, ...]) -> tuple[tuple[Rgb, ...], tuple[Rgb, ...]]:
@@ -225,8 +230,21 @@ def _changing(layer: LayeredLayerSpec, speed: int) -> LayeredLayerSpec:
     return replace(layer, colour_speed=speed, brightness_blocks=blocks)
 
 
+def _moved(movement: LayeredMovementSpec, direction: int) -> LayeredMovementSpec:
+    return replace(movement, direction=direction)
+
+
+def _anticlockwise(layer: LayeredLayerSpec, start: int) -> LayeredLayerSpec:
+    return replace(
+        layer,
+        area=replace(layer.area, start_tenths=start),
+        brightness_blocks=tuple(replace(block, order=0) for block in layer.brightness_blocks),
+        overall_movement=_moved(layer.overall_movement, 2),
+    )
+
+
 def _brilliant(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int, _direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
     adorn, (background,) = palettes
     found = _coloured(layers, ((background,), *_halves(adorn)))
@@ -234,7 +252,7 @@ def _brilliant(
 
 
 def _starry_sky(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int, _direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
     (colours,) = palettes
     split = (colours, colours) if len(colours) == 1 else _halves(colours)
@@ -242,21 +260,25 @@ def _starry_sky(
 
 
 def _meteor(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int, direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
-    return tuple(_overall(layer, speed) for layer in _coloured(layers, palettes))
+    found = tuple(_overall(layer, speed) for layer in _coloured(layers, palettes))
+    return found if direction == _CLOCKWISE else tuple(_anticlockwise(layer, 9) for layer in found)
 
 
 def _meteor_shower(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, lights: int, direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
     (colours,) = palettes
     found = _coloured(layers, tuple(colours[index :: len(layers)] for index in range(len(layers))))
-    return tuple(_counted(_overall(layer, speed), lights // 5) for layer in found)
+    counted = tuple(_counted(_overall(layer, speed), lights // 5) for layer in found)
+    if direction == _CLOCKWISE:
+        return counted
+    return tuple(_anticlockwise(layer, start) for layer, start in zip(counted, (9, 5, 2), strict=True))
 
 
 def _sparkle(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, speed: int, _lights: int, _direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
     colours, background = palettes
     sparkle, dark = _coloured(layers, (colours, background))
@@ -265,17 +287,35 @@ def _sparkle(
 
 
 def _bloom(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, _speed: int, lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, _speed: int, lights: int, direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
     blooms, moving = palettes
-    found = _coloured(layers, (*_halves(blooms), *_halves(moving)))
-    return (*found[:2], *(_counted(layer, lights // 2) for layer in found[2:]))
+    if direction == _TWO_WAY:
+        found = _coloured(layers, (*_halves(blooms), *_halves(moving)))
+        return (*found[:2], *(_counted(layer, lights // 2) for layer in found[2:]))
+    found = _coloured(layers, (*_halves(blooms), moving, (_BLACK,)))
+    turn = 0 if direction == _CLOCKWISE else 2
+    whole = tuple(
+        replace(
+            layer,
+            area=replace(layer.area, start_tenths=0, width_tenths=0),
+            selected_movement=_moved(layer.selected_movement, turn),
+        )
+        for layer in found[2:]
+    )
+    return (*found[:2], replace(_counted(whole[0], lights), priority=1), _counted(whole[1], 1))
 
 
 def _stack(
-    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, _speed: int, _lights: int
+    layers: tuple[LayeredLayerSpec, ...], palettes: Palettes, _speed: int, _lights: int, direction: str
 ) -> tuple[LayeredLayerSpec, ...]:
-    return tuple(_coloured(layers, palettes))
+    found = _coloured(layers, palettes)
+    if direction == _CLOCKWISE:
+        return tuple(found)
+    return tuple(
+        replace(layer, selected_movement=_moved(layer.selected_movement, turn))
+        for layer, turn in zip(found, (0, 2), strict=True)
+    )
 
 
 _COLOURS = (("Colours", 1, MUSIC_PALETTE_MAX),)
@@ -296,7 +336,7 @@ _EDITORS = {
         (0, 255, 250),
         _starry_sky,
     ),
-    23: _Editor("Colorful meteor", _METEOR, _COLOURS, (MUSIC_PALETTE,), (200, 255, 253), _meteor),
+    23: _Editor("Colorful meteor", _METEOR, _COLOURS, (MUSIC_PALETTE,), (200, 255, 253), _meteor, _TURNS),
     24: _Editor(
         "Colorful meteor shower",
         _METEOR_SHOWER,
@@ -304,6 +344,7 @@ _EDITORS = {
         (MUSIC_PALETTE,),
         (200, 255, 253),
         _meteor_shower,
+        _TURNS,
     ),
     25: _Editor(
         "Sparkle",
@@ -320,6 +361,7 @@ _EDITORS = {
         (MUSIC_PALETTE, MUSIC_PALETTE),
         None,
         _bloom,
+        (_TWO_WAY, *_TURNS),
     ),
     27: _Editor(
         "Stack",
@@ -328,12 +370,19 @@ _EDITORS = {
         (MUSIC_PALETTE, (RED,)),
         None,
         _stack,
+        _TURNS,
     ),
 }
 
 
-def _layers(editor: _Editor, palettes: Palettes, speed: int, lights: int) -> tuple[LayeredLayerSpec, ...]:
-    return tuple(editor.apply(editor.layers, palettes, speed, lights))
+def _layers(
+    editor: _Editor, palettes: Palettes, speed: int, lights: int, direction: str = ""
+) -> tuple[LayeredLayerSpec, ...]:
+    return tuple(editor.apply(editor.layers, palettes, speed, lights, direction or _first(editor)))
+
+
+def _first(editor: _Editor) -> str:
+    return editor.directions[0] if editor.directions else ""
 
 
 def _start(editor: _Editor) -> int:
@@ -352,6 +401,8 @@ def _template(preset_id: int, lights: int) -> dict[str, Any]:
     control = (
         {} if editor.speeds is None else {"control": "Speed", "minimum": editor.speeds[0], "maximum": editor.speeds[1]}
     )
+    turning = {"directions": list(editor.directions)} if editor.directions else {}
+    direction = {"direction": _first(editor)} if editor.directions else {}
     return {
         "kind": "layered",
         "preset_id": preset_id,
@@ -361,8 +412,9 @@ def _template(preset_id: int, lights: int) -> dict[str, Any]:
             "lights": lights,
             "value": _start(editor),
             "palettes": [[list(colour) for colour in palette] for palette in editor.palettes],
+            **direction,
         },
-        "editor": {"groups": editor.groups, "minimum": 0, **control},
+        "editor": {"groups": editor.groups, "minimum": 0, **control, **turning},
     }
 
 
@@ -383,7 +435,10 @@ def _expand(content: Mapping[str, Any], installed: int | None) -> tuple[LayeredL
         if not isinstance(palette, list) or not fewest <= len(palette) <= most:
             raise EffectError(f"{label} needs {fewest} to {most} colours")
         chosen.append(tuple(rgb(colour, label) for colour in palette))
-    return _layers(editor, tuple(chosen), speed, lights)
+    direction = draft.get("direction", _first(editor))
+    if direction not in (editor.directions or ("",)):
+        raise EffectError("this template cannot move that way")
+    return _layers(editor, tuple(chosen), speed, lights, direction)
 
 
 TEMPLATES = LayerTemplates(_RECIPE, _template, _expand)
