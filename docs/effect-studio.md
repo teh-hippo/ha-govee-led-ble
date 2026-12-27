@@ -207,14 +207,14 @@ The range spans at least 10 rows and 5 more than the block length.  With **Group
 Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect**.
 **Spin** plays as **Lollipop** or **Windmill** with 2 to 10 **Equal Portions**.  Windmill turns around a corner or the centre of the curtain.
 **Flow** plays as **Flexing**, **Layer**, **Fill** or **Alternate**, each with a **Direction**.
-Flexing and Alternate move towards the middle or in and out around a point.  Layer and Fill move up, down, left, right, into a point or out of one.
+Flexing, Layer and Fill take at least 2 colours.  Flexing and Alternate move towards the middle or in and out around a point.  Layer and Fill move up, down, left, right, into a point or out of one.
 A point direction also sets the **Point Shape** and one of nine **Effect Center Point** positions.
 Flexing sets **Progressive Brightness**, Layer sets the **Color Block Length** and Fill sets **Circuit**.  Layer, Fill and Alternate offer a **Gradient Effect**.
 **Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Geometry**.
-Bouncing Ball takes 2 to 8 colours and sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans and Candy Crush a **Rectangle Size**.
-Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 1 to 15.
+Bouncing Ball takes 2 to 8 colours and sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans.  Candy Crush takes 3 to 8 colours and sets a **Rectangle Size**.
+Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 5 to 15.
 Geometry draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
-Fireworks has no speed.  Bloom and Fireworks play on a **Background color**, black unless another is chosen.
+Fireworks has no speed.  Bloom and Fireworks play on a **Background color**, the dimmest white unless another is chosen.
 **Stacking** plays as **Layer**, **Fill**, **Fade** or **Release** with the Layer directions, **Color Block Length** and **Gradient Effect**.
 Fade and Release also choose whether the blocks share a **Colour**.
 **Linearity** plays as **Pixel**, **Splice**, **Padding** or **Vibrate**, snaking from a corner or converging and spreading in either rotation.

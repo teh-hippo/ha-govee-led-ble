@@ -113,25 +113,25 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
 @pytest.mark.parametrize(
     ("content", "settings"),
     [
-        ({"family": 1, "variant": 1}, "01 00 03 01 1a 01 00"),
-        ({"family": 1, "variant": 1, "start_x": 20, "start_y": 6, "end_y": 16}, "01 14 03 06 10 01 00"),
+        ({"family": 1, "variant": 1}, "01 00 05 01 1a 03 01"),
+        ({"family": 1, "variant": 1, "start_x": 20, "start_y": 6, "end_y": 16}, "01 14 05 06 10 03 01"),
         ({"family": 1, "variant": 2}, "1a 03 00"),
         ({"family": 1, "variant": 2, "max_point": 10, "frequency": 1, "same_colour": 1}, "0a 01 01"),
         ({"family": 1, "variant": 4}, "04 02"),
         ({"family": 6, "variant": 2}, "03 0a 0d"),
         ({"family": 6, "variant": 2, "portions": 4, "centre": 0}, "04 00 19"),
         ({"family": 6, "variant": 2, "centre": 4}, "03 13 00"),
-        ({"family": 2, "variant": 1}, "01 09"),
-        ({"family": 2, "variant": 2, "direction": 5, "point": 0, "point_shape": 2}, "01 0e 02 00 19 01"),
+        ({"family": 2, "variant": 1}, "01 0b 00 0a 0d"),
+        ({"family": 2, "variant": 2, "direction": 5, "point": 0, "point_shape": 2}, "02 0e 02 00 19 01"),
         ({"family": 2, "variant": 3, "circuit": 0, "direction": 3, "gradient": 0}, "00 04 00"),
         ({"family": 2, "variant": 4, "middle_direction": 2}, "0b 00 0a 0d 01"),
         ({"family": 3, "variant": 1}, "03 01"),
-        ({"family": 4, "variant": 2, "direction": 4}, "01 0d 00 0a 0d 01"),
-        ({"family": 4, "variant": 4, "block_length": 5, "same_colour": 1, "gradient": 0}, "05 01 01 00"),
+        ({"family": 4, "variant": 2, "direction": 4}, "02 0d 00 0a 0d 01"),
+        ({"family": 4, "variant": 4, "block_length": 5, "same_colour": 1, "gradient": 0}, "05 01 0e 00 0a 0d 00"),
         ({"family": 5, "variant": 1}, "0a 0f 01"),
-        ({"family": 5, "variant": 2, "block_length": 3, "same_colour": 1, "direction": 1}, "1e 01 10 01"),
+        ({"family": 5, "variant": 2, "block_length": 3, "same_colour": 1, "direction": 1}, "1e 01 10 00"),
         ({"family": 5, "variant": 4, "direction": 7}, "01 16"),
-        ({"family": 3, "variant": 2, "bloom_quantity": 4, "brightness": 15}, "01 01 04 00 00 00 00 0f"),
+        ({"family": 3, "variant": 2, "bloom_quantity": 4, "brightness": 15}, "03 01 04 00 01 01 01 0f"),
         ({"family": 3, "variant": 6, "shapes": 2, "shape_2": 2, "radius_2": 6}, "02 00 03 02 06 01"),
     ],
 )
@@ -145,7 +145,7 @@ def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
 def test_individual_rhythm_writes_each_group_with_its_own_colours() -> None:
     content = {"family": 1, "variant": 1, "speed": 50, "grouping": 2, "second_start_x": 5, "second_end_y": 20}
     sent = _uploaded({**content, "palette": [[1, 2, 3]], "secondary": [[4, 5, 6], [7, 8, 9]]})
-    expected = bytes.fromhex("01 01 32 02 00 03 01 1a 01 00 01 010203 05 03 01 14 01 00 02 040506 070809")
+    expected = bytes.fromhex("01 01 32 02 00 05 01 1a 03 01 01 010203 05 03 01 14 01 00 02 040506 070809")
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
 
 
@@ -173,7 +173,7 @@ def test_flow_carries_the_point_its_direction_moves_around() -> None:
 
 def test_fireworks_has_no_speed_and_a_dark_background_unless_one_is_chosen() -> None:
     sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]]})
-    assert sent[1:13] == bytes.fromhex("09 00 03 05 00 00 00 01 01 02 03 00")
+    assert sent[1:13] == bytes.fromhex("09 00 03 05 01 01 01 01 01 02 03 00")
     sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]], "secondary": [[7, 8, 9]]})
     assert sent[1:13] == bytes.fromhex("09 00 03 05 07 08 09 01 01 02 03 00")
 

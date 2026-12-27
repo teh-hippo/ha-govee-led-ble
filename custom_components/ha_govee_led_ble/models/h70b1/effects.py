@@ -66,7 +66,9 @@ class _Variant:
     options: str | None = None  # the field holding this variant's own settings
     options_type: Any = None
     settings: Mapping[str, _Setting] = field(default_factory=dict)
-    implied: Callable[[Any, Mapping[str, Any], _Colours], int] | None = None  # writes implied fields, sized
+    implied: Callable[[Any, Mapping[str, Any], _Colours, Mapping[str, _Setting]], int] | None = (
+        None  # writes implied fields, sized
+    )
     timed: bool = True
     secondary: bool = False  # takes the family's secondary colours
 
@@ -136,7 +138,7 @@ class _CurtainFamily(OwnPaletteFamily):
                     setattr(options, attribute, wire)
                     written += 1
             if chosen.implied is not None:
-                written += chosen.implied(options, content, colours)
+                written += chosen.implied(options, content, colours, chosen.settings)
         body.palette = _palette(body, colours.palette)
         size = _HEAD_SIZE + written + _palette_size(colours.palette)
         root.len_effect = size - 2
@@ -147,21 +149,62 @@ def _palette_size(colours: tuple[Rgb, ...]) -> int:
     return _PALETTE_HEAD + _RGB_SIZE * len(colours)
 
 
-def _style(variant: Any, label: str, palette_min: int = 1) -> PaletteSubstyle:
+def _style(variant: Any, label: str, palette_min: int) -> PaletteSubstyle:
     return PaletteSubstyle(int(variant), variant.name, label, palette_min)
 
 
-def _enum(enum: Callable[[int], Any], name: str) -> Callable[[int], dict[str, Any]]:
-    return lambda value: {name: enum(value)}
+@dataclass(frozen=True)
+class _Enum:
+    enum: Callable[[int], Any]
+    name: str
+
+    def __call__(self, value: int) -> dict[str, Any]:
+        return {self.name: self.enum(value)}
+
+
+@dataclass(frozen=True)
+class _Pick:
+    name: str
+    values: tuple[Any, ...]
+
+    def __call__(self, value: int) -> dict[str, Any]:
+        return {self.name: self.values[value]}
+
+
+def _unwritten(_value: int) -> dict[str, Any]:
+    return {}
 
 
 _UP_DOWN = ("Up", "Down")
+_ON_OFF = ("Off", "On")
 _TRAIL = ("Off", "Weak", "Strong")
-_SAME_COLOUR = _Setting("Colour", 0, 0, 1, ("Different color", "Same color"))
-_FREQUENCY = _Setting("Frequency", 1, 1, 4)
+_COLOUR_CHOICES = ("Different color", "Same color")
 _CENTRES = ("Top left", "Top right", "Centre", "Bottom left", "Bottom right")
 _CENTRE_POINTS = ((0, _ROWS - 1), (_COLUMNS - 1, _ROWS - 1), (_COLUMNS // 2, _ROWS // 2), (0, 0), (_COLUMNS - 1, 0))
-_PORTIONS = _Setting("Equal Portions", 3, 2, 10)
+
+
+def _switch(label: str, default: int) -> _Setting:
+    return _Setting(label, default, 0, 1, _ON_OFF)
+
+
+def _same_colour(default: int) -> _Setting:
+    return _Setting("Colour", default, 0, 1, _COLOUR_CHOICES)
+
+
+def _gradient(default: int) -> _Setting:
+    return _switch("Gradient Effect", default)
+
+
+def _frequency(default: int) -> _Setting:
+    return _Setting("Frequency", default, 1, 4)
+
+
+def _portions(default: int) -> _Setting:
+    return _Setting("Equal Portions", default, 2, 10)
+
+
+def _block_length(default: int, high: int) -> _Setting:
+    return _Setting("Color Block Length", default, 1, high)
 
 
 def _centre(value: int) -> dict[str, Any]:
@@ -178,47 +221,56 @@ _SMUDGE = _CurtainFamily(
     body_type=_WIRE.Smudge,
     variant_type=_WIRE.SmudgeVariant,
     variants=(
-        _Variant(_style(_WIRE.SmudgeVariant.graffiti, "Graffiti")),
+        _Variant(_style(_WIRE.SmudgeVariant.graffiti, "Graffiti", 1)),
         _Variant(
-            _style(_WIRE.SmudgeVariant.cover, "Cover"),
+            _style(_WIRE.SmudgeVariant.cover, "Cover", 1),
             "cover",
             _WIRE.SmudgeCover,
             {
-                "colourful": _Setting("Colorful", 1, 0, 1, ("Off", "On")),
-                "direction": _Setting("Direction", 2, 1, 2, _UP_DOWN, _enum(_WIRE.CoverDirection, "direction")),
+                "colourful": _switch("Colorful", 1),
+                "direction": _Setting("Direction", 2, 1, 2, _UP_DOWN, _Enum(_WIRE.CoverDirection, "direction")),
             },
         ),
     ),
 )
 
-_RHYTHM_AREA = {
-    "start_x": _Setting("Abscissa of the Starting Point", 0, 0, _COLUMNS),
-    "block_length": _Setting("Color Block Length", 3, 1, _ROWS - 6),
-    "start_y": _Setting("Y-axis Range Start", 1, 1, _ROWS),
-    "end_y": _Setting("Y-axis Range End", _ROWS, 1, _ROWS),
-    "frequency": _FREQUENCY,
-    "same_colour": _SAME_COLOUR,
-}
+
+def _rhythm_area(
+    start_x: int, block_length: int, start_y: int, end_y: int, frequency: int, same_colour: int
+) -> dict[str, _Setting]:
+    return {
+        "start_x": _Setting("Abscissa of the Starting Point", start_x, 0, _COLUMNS),
+        "block_length": _block_length(block_length, _ROWS - 6),
+        "start_y": _Setting("Y-axis Range Start", start_y, 1, _ROWS),
+        "end_y": _Setting("Y-axis Range End", end_y, 1, _ROWS),
+        "frequency": _frequency(frequency),
+        "same_colour": _same_colour(same_colour),
+    }
+
+
 _INDIVIDUAL = int(_WIRE.RhythmGrouping.individual)
+_RHYTHM_AREA = _rhythm_area(start_x=0, block_length=5, start_y=1, end_y=_ROWS, frequency=3, same_colour=1)
 _SECOND_GROUP = {
-    f"second_{name}": replace(spec, label=f"Group 2 {spec.label}", wire=lambda _: {}, when=("grouping", _INDIVIDUAL))
-    for name, spec in _RHYTHM_AREA.items()
+    f"second_{name}": replace(spec, label=f"Group 2 {spec.label}", wire=_unwritten, when=("grouping", _INDIVIDUAL))
+    for name, spec in _rhythm_area(
+        start_x=20, block_length=3, start_y=1, end_y=_ROWS, frequency=1, same_colour=0
+    ).items()
 }
 _RHYTHM = {
-    "grouping": _Setting("Group Effect", 1, 1, 2, ("Unified", "Individual"), _enum(_WIRE.RhythmGrouping, "grouping")),
+    "grouping": _Setting("Group Effect", 1, 1, 2, ("Unified", "Individual"), _Enum(_WIRE.RhythmGrouping, "grouping")),
     **_RHYTHM_AREA,
     **_SECOND_GROUP,
 }
 
 
-def _rhythm_area(area: Any, group: str) -> None:
+def _check_rhythm_area(area: Any, group: str) -> None:
     if area.end_y - area.start_y < max(10, area.block_length + 5):
         raise EffectError(f"{group}'s Y-axis range must span at least 10 rows and 5 more than the block length")
 
 
-def _rhythm(options: Any, content: Mapping[str, Any], colours: _Colours) -> int:
+def _rhythm(options: Any, content: Mapping[str, Any], colours: _Colours, settings: Mapping[str, _Setting]) -> int:
     individual = options.grouping == _WIRE.RhythmGrouping.individual
-    _rhythm_area(options, "group 1" if individual else "Rhythm")
+    _check_rhythm_area(options, "group 1" if individual else "Rhythm")
     if not individual:
         if hidden := sorted(_SECOND_GROUP.keys() & content.keys()):
             raise EffectError(f"unified Rhythm has no {', '.join(hidden)}")
@@ -226,8 +278,8 @@ def _rhythm(options: Any, content: Mapping[str, Any], colours: _Colours) -> int:
     group = options.group = child(_WIRE.RhythmGroup, options)
     setattr(group, "first_palette", _palette(group, colours.palette))  # noqa: B010  # a wire field nothing reads back
     for name in _RHYTHM_AREA:
-        setattr(group, name, _value(content, f"second_{name}", _SECOND_GROUP[f"second_{name}"]))
-    _rhythm_area(group, "group 2")
+        setattr(group, name, _value(content, f"second_{name}", settings[f"second_{name}"]))
+    _check_rhythm_area(group, "group 2")
     written = _palette_size(colours.palette) + len(_RHYTHM_AREA)
     colours.palette = colours.secondary
     return written
@@ -246,29 +298,29 @@ _UNDULATE = _CurtainFamily(
     secondary_when=("grouping", _INDIVIDUAL),
     variants=(
         _Variant(
-            _style(_WIRE.UndulateVariant.rhythm, "Rhythm"), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm, secondary=True
+            _style(_WIRE.UndulateVariant.rhythm, "Rhythm", 1), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm, secondary=True
         ),
         _Variant(
-            _style(_WIRE.UndulateVariant.wave_crest, "Wave Crest"),
+            _style(_WIRE.UndulateVariant.wave_crest, "Wave Crest", 1),
             "wave_crest",
             _WIRE.WaveCrest,
             {
                 "max_point": _Setting("Max Point", _ROWS, 10, _ROWS),
-                "frequency": _Setting("Frequency", 3, 1, 4),
-                "same_colour": _Setting("Colour", 0, 0, 1, ("Different color", "Same color")),
+                "frequency": _frequency(3),
+                "same_colour": _same_colour(0),
             },
         ),
         _Variant(
-            _style(_WIRE.UndulateVariant.flame, "Flame"),
+            _style(_WIRE.UndulateVariant.flame, "Flame", 1),
             "flame",
             _WIRE.Flame,
-            {"direction": _Setting("Direction", 1, 1, 2, _UP_DOWN, _enum(_WIRE.CoverDirection, "direction"))},
+            {"direction": _Setting("Direction", 1, 1, 2, _UP_DOWN, _Enum(_WIRE.CoverDirection, "direction"))},
         ),
         _Variant(
             _style(_WIRE.UndulateVariant.double_helix, "Double Helix", 2),
             "double_helix",
             _WIRE.DoubleHelix,
-            {"frequency": _Setting("Frequency", 4, 1, 4), "trail": _Setting("Trail Effect", 2, 0, 2, _TRAIL)},
+            {"frequency": _frequency(4), "trail": _Setting("Trail Effect", 2, 0, 2, _TRAIL)},
         ),
     ),
 )
@@ -283,13 +335,13 @@ _SPIN = _CurtainFamily(
     variant_type=_WIRE.SpinVariant,
     variants=(
         _Variant(
-            _style(_WIRE.SpinVariant.lollipop, "Lollipop", 2), "lollipop", _WIRE.Lollipop, {"portions": _PORTIONS}
+            _style(_WIRE.SpinVariant.lollipop, "Lollipop", 1), "lollipop", _WIRE.Lollipop, {"portions": _portions(3)}
         ),
         _Variant(
-            _style(_WIRE.SpinVariant.windmill, "Windmill", 2),
+            _style(_WIRE.SpinVariant.windmill, "Windmill", 1),
             "windmill",
             _WIRE.Windmill,
-            {"portions": _PORTIONS, "centre": _Setting("Effect Center Point", 2, 0, 4, _CENTRES, _centre)},
+            {"portions": _portions(3), "centre": _Setting("Effect Center Point", 2, 0, 4, _CENTRES, _centre)},
         ),
     ),
 )
@@ -297,7 +349,6 @@ _SPIN = _CurtainFamily(
 _D = _WIRE.EffectDirection
 _POINTED = frozenset((_D.around_point, _D.into_point, _D.out_of_point))
 _POINT_SIZE = 3
-_POINT_SHAPE = _Setting("Point Shape", 0, 0, 2, ("Round", "Rectangle", "Diamond"), lambda _: {})
 _POINT_NAMES = (
     "Top left",
     "Top",
@@ -309,18 +360,23 @@ _POINT_NAMES = (
     "Bottom",
     "Bottom right",
 )
-_POINT = _Setting("Effect Center Point", 4, 0, len(_POINT_NAMES) - 1, _POINT_NAMES, lambda _: {})
-_POINT_SETTINGS = {"point_shape": _POINT_SHAPE, "point": _POINT}
+
+
+def _point_settings(shape: int, point: int) -> dict[str, _Setting]:
+    return {
+        "point_shape": _Setting("Point Shape", shape, 0, 2, ("Round", "Rectangle", "Diamond"), _unwritten),
+        "point": _Setting("Effect Center Point", point, 0, len(_POINT_NAMES) - 1, _POINT_NAMES, _unwritten),
+    }
 
 
 def _value(content: Mapping[str, Any], name: str, spec: _Setting) -> int:
     return integer(content, name, spec.low, spec.high) if name in content else spec.default
 
 
-def _point(options: Any, content: Mapping[str, Any], _colours: _Colours) -> int:
+def _point(options: Any, content: Mapping[str, Any], _colours: _Colours, settings: Mapping[str, _Setting]) -> int:
     if options.direction not in _POINTED:
         return 0
-    shape, index = (_value(content, name, spec) for name, spec in _POINT_SETTINGS.items())
+    shape, index = (_value(content, name, settings[name]) for name in ("point_shape", "point"))
     point = options.point = child(_WIRE.DirectionPoint, options)
     point.shape = _WIRE.PointShape(shape)
     point.x = (0, _COLUMNS // 2, _COLUMNS - 1)[index % 3]
@@ -349,23 +405,19 @@ _DIRECTION_NAMES = {
 }
 
 
-def _directions(*directions: Any) -> _Setting:
+def _directions(default: Any, directions: tuple[Any, ...]) -> _Setting:
     return _Setting(
         "Direction",
-        0,
+        directions.index(default),
         0,
         len(directions) - 1,
         tuple(_DIRECTION_NAMES[direction] for direction in directions),
-        lambda value: {"direction": directions[value]},
+        _Pick("direction", directions),
     )
 
 
-_FLOWING = _directions(_D.to_middle_vertically, _D.to_middle_horizontally, _D.around_point)
-_LAYERING = _directions(_D.up, _D.down, _D.left, _D.right, _D.into_point, _D.out_of_point)
-_ON_OFF = ("Off", "On")
-_GRADIENT = _Setting("Gradient Effect", 1, 0, 1, _ON_OFF)
-_BLOCK_LENGTH = _Setting("Color Block Length", 1, 1, 50)
-_LAYERED = {"block_length": _BLOCK_LENGTH, "direction": _LAYERING, **_POINT_SETTINGS, "gradient": _GRADIENT}
+_FLOWING = (_D.to_middle_vertically, _D.to_middle_horizontally, _D.around_point)
+_LAYERING = (_D.up, _D.down, _D.left, _D.right, _D.into_point, _D.out_of_point)
 
 _FLOW = _CurtainFamily(
     code=int(_WIRE.CurtainEffectType.flow),
@@ -377,72 +429,80 @@ _FLOW = _CurtainFamily(
     variant_type=_WIRE.FlowVariant,
     variants=(
         _Variant(
-            _style(_WIRE.FlowVariant.flexing, "Flexing"),
+            _style(_WIRE.FlowVariant.flexing, "Flexing", 2),
             "flexing",
             _WIRE.Flexing,
             {
-                "progressive_brightness": _Setting("Progressive Brightness", 1, 0, 1, _ON_OFF),
-                "middle_direction": _FLOWING,
-                **_POINT_SETTINGS,
+                "progressive_brightness": _switch("Progressive Brightness", 1),
+                "middle_direction": _directions(_D.around_point, _FLOWING),
+                **_point_settings(shape=0, point=4),
             },
             _point,
         ),
         _Variant(
-            _style(_WIRE.FlowVariant.layer, "Layer"),
+            _style(_WIRE.FlowVariant.layer, "Layer", 2),
             "layer",
             _WIRE.Layer,
-            _LAYERED,
+            {
+                "block_length": _block_length(2, 30),
+                "direction": _directions(_D.out_of_point, _LAYERING),
+                **_point_settings(shape=0, point=4),
+                "gradient": _gradient(1),
+            },
             _point,
         ),
         _Variant(
-            _style(_WIRE.FlowVariant.fill, "Fill"),
+            _style(_WIRE.FlowVariant.fill, "Fill", 2),
             "fill",
             _WIRE.Fill,
             {
-                "circuit": _Setting("Circuit", 1, 0, 1, _ON_OFF),
-                "direction": _LAYERING,
-                **_POINT_SETTINGS,
-                "gradient": _GRADIENT,
+                "circuit": _switch("Circuit", 1),
+                "direction": _directions(_D.into_point, _LAYERING),
+                **_point_settings(shape=0, point=4),
+                "gradient": _gradient(1),
             },
             _point,
         ),
         _Variant(
-            _style(_WIRE.FlowVariant.alternate, "Alternate"),
+            _style(_WIRE.FlowVariant.alternate, "Alternate", 1),
             "alternate",
             _WIRE.Alternate,
-            {"middle_direction": _FLOWING, **_POINT_SETTINGS, "gradient": _GRADIENT},
+            {
+                "middle_direction": _directions(_D.around_point, _FLOWING),
+                **_point_settings(shape=0, point=4),
+                "gradient": _gradient(1),
+            },
             _point,
         ),
     ),
 )
 
 
-def _background(options: Any, _content: Mapping[str, Any], colours: _Colours) -> int:
+def _background(options: Any, _content: Mapping[str, Any], colours: _Colours, _settings: Mapping[str, _Setting]) -> int:
     options.background = rgb_node(options, colours.secondary[0])
     return _RGB_SIZE
 
 
 _GEOMETRY_SHAPE_SIZE = 2
-_SHAPE_COUNT = _Setting("Number of Shape", 1, 1, 3, wire=lambda value: {"num_shapes": value})
-_SHAPE_SETTINGS = {
-    f"{name}_{index}": spec
-    for index in range(1, _SHAPE_COUNT.high + 1)
-    for name, spec in (
-        ("shape", _Setting(f"Shape {index}", 0, 0, 2, ("Round", "Rectangle", "Rhomb"), lambda _: {})),
-        ("radius", _Setting(f"Shape {index} Radius", 3, 3, 6, wire=lambda _: {})),
-    )
-}
+_GEOMETRY_SHAPES = 3
 
 
-def _shapes(options: Any, content: Mapping[str, Any], _colours: _Colours) -> int:
-    count = _value(content, "shapes", _SHAPE_COUNT)
+def _shapes(options: Any, content: Mapping[str, Any], _colours: _Colours, settings: Mapping[str, _Setting]) -> int:
+    count = _value(content, "shapes", settings["shapes"])
     options.shapes = []
     for index in range(1, count + 1):
         shape = child(_WIRE.GeometryShape, options)
         for name, wire in (("shape", _WIRE.PointShape), ("radius", int)):
-            setattr(shape, name, wire(_value(content, f"{name}_{index}", _SHAPE_SETTINGS[f"{name}_{index}"])))
+            setattr(shape, name, wire(_value(content, f"{name}_{index}", settings[f"{name}_{index}"])))
         options.shapes.append(shape)
     return _GEOMETRY_SHAPE_SIZE * count
+
+
+def _geometry_shape(index: int, shape: int, radius: int) -> dict[str, _Setting]:
+    return {
+        f"shape_{index}": _Setting(f"Shape {index}", shape, 0, 2, ("Round", "Rectangle", "Rhomb"), _unwritten),
+        f"radius_{index}": _Setting(f"Shape {index} Radius", radius, 3, 6, wire=_unwritten),
+    }
 
 
 _QUANTITY = "Quantity"
@@ -456,7 +516,7 @@ _RANDOM = _CurtainFamily(
     body_type=_WIRE.Random,
     variant_type=_WIRE.RandomVariant,
     secondary_bounds=(1, 1),
-    secondary_default=(0, 0, 0),
+    secondary_default=(1, 1, 1),
     secondary_label="Background color",
     variants=(
         _Variant(
@@ -466,27 +526,27 @@ _RANDOM = _CurtainFamily(
             {"quantity": _Setting(_QUANTITY, 3, 1, 3), "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},
         ),
         _Variant(
-            _style(_WIRE.RandomVariant.bloom, "Bloom"),
+            _style(_WIRE.RandomVariant.bloom, "Bloom", 1),
             "bloom",
             _WIRE.Bloom,
             {
-                "radius": _Setting("Radius", 1, 1, 5),
-                "bloom_all": _Setting("Bloom All", 1, 0, 1, _ON_OFF),
-                "bloom_quantity": _Setting(_QUANTITY, 1, 1, 10, wire=lambda value: {"quantity": value}),
-                "same_colour": _SAME_COLOUR,
-                "brightness": _Setting("Brightness", 10, 1, 15),
+                "radius": _Setting("Radius", 3, 1, 5),
+                "bloom_all": _switch("Bloom All", 1),
+                "bloom_quantity": _Setting(_QUANTITY, 8, 1, 10, wire=lambda value: {"quantity": value}),
+                "same_colour": _same_colour(0),
+                "brightness": _Setting("Brightness", 10, 5, 15),
             },
             _background,
             secondary=True,
         ),
         _Variant(
-            _style(_WIRE.RandomVariant.greedy_snake, "Greedy Snake"),
+            _style(_WIRE.RandomVariant.greedy_snake, "Greedy Snake", 1),
             "greedy_snake",
             _WIRE.GreedySnake,
-            {"bean_quantity": _Setting(_QUANTITY, 1, 1, 15, wire=lambda value: {"quantity": value})},
+            {"bean_quantity": _Setting(_QUANTITY, 15, 1, 15, wire=lambda value: {"quantity": value})},
         ),
         _Variant(
-            _style(_WIRE.RandomVariant.candy_crush, "Candy Crush"),
+            _style(_WIRE.RandomVariant.candy_crush, "Candy Crush", 3),
             "candy_crush",
             _WIRE.CandyCrush,
             {
@@ -496,12 +556,12 @@ _RANDOM = _CurtainFamily(
                     0,
                     2,
                     ("Small", "Medium", "Large"),
-                    _enum(_WIRE.RectangleSize, "rectangle_size"),
+                    _Enum(_WIRE.RectangleSize, "rectangle_size"),
                 )
             },
         ),
         _Variant(
-            _style(_WIRE.RandomVariant.fireworks, "Fireworks"),
+            _style(_WIRE.RandomVariant.fireworks, "Fireworks", 1),
             "fireworks",
             _WIRE.Fireworks,
             {},
@@ -510,16 +570,31 @@ _RANDOM = _CurtainFamily(
             secondary=True,
         ),
         _Variant(
-            _style(_WIRE.RandomVariant.geometry, "Geometry"),
+            _style(_WIRE.RandomVariant.geometry, "Geometry", 1),
             "geometry",
             _WIRE.Geometry,
-            {"shapes": _SHAPE_COUNT, **_SHAPE_SETTINGS, "solid": _Setting("Solid", 1, 0, 1, _ON_OFF)},
+            {
+                "shapes": _Setting("Number of Shape", 3, 1, _GEOMETRY_SHAPES, wire=lambda value: {"num_shapes": value}),
+                **_geometry_shape(1, shape=0, radius=3),
+                **_geometry_shape(2, shape=1, radius=3),
+                **_geometry_shape(3, shape=2, radius=3),
+                "solid": _switch("Solid", 1),
+            },
             _shapes,
         ),
     ),
 )
 
-_FADING = {"block_length": _BLOCK_LENGTH, "same_colour": _SAME_COLOUR, **_LAYERED}
+
+def _stacked(block_length: int, direction: Any, gradient: int, same_colour: int | None = None) -> dict[str, _Setting]:
+    return {
+        "block_length": _block_length(block_length, _ROWS),
+        **({} if same_colour is None else {"same_colour": _same_colour(same_colour)}),
+        "direction": _directions(direction, _LAYERING),
+        **_point_settings(shape=0, point=4),
+        "gradient": _gradient(gradient),
+    }
+
 
 _STACKING = _CurtainFamily(
     code=int(_WIRE.CurtainEffectType.stacking),
@@ -530,19 +605,45 @@ _STACKING = _CurtainFamily(
     body_type=_WIRE.Stacking,
     variant_type=_WIRE.StackingVariant,
     variants=(
-        _Variant(_style(_WIRE.StackingVariant.layer, "Layer"), "layer", _WIRE.Layer, _LAYERED, _point),
-        _Variant(_style(_WIRE.StackingVariant.fill, "Fill"), "fill", _WIRE.Layer, _LAYERED, _point),
-        _Variant(_style(_WIRE.StackingVariant.fade, "Fade"), "fade", _WIRE.Fade, _FADING, _point),
-        _Variant(_style(_WIRE.StackingVariant.release, "Release"), "release", _WIRE.Fade, _FADING, _point),
+        _Variant(
+            _style(_WIRE.StackingVariant.layer, "Layer", 1),
+            "layer",
+            _WIRE.Layer,
+            _stacked(2, _D.out_of_point, 1),
+            _point,
+        ),
+        _Variant(
+            _style(_WIRE.StackingVariant.fill, "Fill", 1), "fill", _WIRE.Layer, _stacked(2, _D.out_of_point, 1), _point
+        ),
+        _Variant(
+            _style(_WIRE.StackingVariant.fade, "Fade", 1),
+            "fade",
+            _WIRE.Fade,
+            _stacked(2, _D.out_of_point, 1, same_colour=0),
+            _point,
+        ),
+        _Variant(
+            _style(_WIRE.StackingVariant.release, "Release", 1),
+            "release",
+            _WIRE.Fade,
+            _stacked(2, _D.out_of_point, 1, same_colour=0),
+            _point,
+        ),
     ),
 )
 
-_TRACING = _directions(*(_D(code) for code in range(int(_D.snake_from_bottom_left), int(_D.spread_clockwise) + 1)))
+_TRACING = tuple(_D(code) for code in range(int(_D.snake_from_bottom_left), int(_D.spread_clockwise) + 1))
 _BLOCK_STEP = 10
 _LINE_LENGTHS = tuple(str(length) for length in range(_BLOCK_STEP, 6 * _BLOCK_STEP, _BLOCK_STEP))
-_LINE_LENGTH = _Setting(
-    "Color Block Length", 1, 1, len(_LINE_LENGTHS), _LINE_LENGTHS, lambda value: {"block_length": value * _BLOCK_STEP}
-)
+
+
+def _line_wire(value: int) -> dict[str, Any]:
+    return {"block_length": value * _BLOCK_STEP}
+
+
+def _line_length(length: int) -> _Setting:
+    return _Setting("Color Block Length", length // _BLOCK_STEP, 1, len(_LINE_LENGTHS), _LINE_LENGTHS, _line_wire)
+
 
 _LINEARITY = _CurtainFamily(
     code=int(_WIRE.CurtainEffectType.linearity),
@@ -554,28 +655,40 @@ _LINEARITY = _CurtainFamily(
     variant_type=_WIRE.LinearityVariant,
     variants=(
         _Variant(
-            _style(_WIRE.LinearityVariant.pixel, "Pixel"),
+            _style(_WIRE.LinearityVariant.pixel, "Pixel", 1),
             "pixel",
             _WIRE.Pixel,
-            {"block_length": _LINE_LENGTH, "direction": _TRACING, "gradient": _GRADIENT},
+            {
+                "block_length": _line_length(10),
+                "direction": _directions(_D.snake_from_bottom_left, _TRACING),
+                "gradient": _gradient(1),
+            },
         ),
         _Variant(
-            _style(_WIRE.LinearityVariant.splice, "Splice"),
+            _style(_WIRE.LinearityVariant.splice, "Splice", 1),
             "splice",
             _WIRE.Splice,
-            {"block_length": _LINE_LENGTH, "same_colour": _SAME_COLOUR, "direction": _TRACING, "gradient": _GRADIENT},
+            {
+                "block_length": _line_length(10),
+                "same_colour": _same_colour(0),
+                "direction": _directions(_D.converge_anticlockwise, _TRACING),
+                "gradient": _gradient(0),
+            },
         ),
         _Variant(
-            _style(_WIRE.LinearityVariant.padding, "Padding"),
+            _style(_WIRE.LinearityVariant.padding, "Padding", 1),
             "padding",
             _WIRE.Padding,
-            {"progressive_brightness": _Setting("Progressive Brightness", 1, 0, 1, _ON_OFF), "direction": _TRACING},
+            {
+                "progressive_brightness": _switch("Progressive Brightness", 1),
+                "direction": _directions(_D.snake_from_bottom_left, _TRACING),
+            },
         ),
         _Variant(
-            _style(_WIRE.LinearityVariant.vibrate, "Vibrate"),
+            _style(_WIRE.LinearityVariant.vibrate, "Vibrate", 1),
             "vibrate",
             _WIRE.Vibrate,
-            {"block_length": _LINE_LENGTH, "direction": _TRACING},
+            {"block_length": _line_length(10), "direction": _directions(_D.snake_from_bottom_left, _TRACING)},
         ),
     ),
 )
