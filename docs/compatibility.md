@@ -245,13 +245,13 @@ H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x 
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
 Below firmware 1.03.01, every H6102 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 From firmware 1.03.01, a name-chosen H6102 offers no music or custom effects, and a listed ID offers the editors that ID selects.
-H6102 then waits 300 ms after each byte-index palette and scene upload packet.
+H6102 then uploads palettes without gaps and waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
 where it offers section brightness.
 From firmware 1.03.01, an unsolicited H6102 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
-H6144 waits 300 ms after each byte-index palette and scene upload packet.
+H6144 uploads palettes without gaps and waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
 where it offers section brightness.
@@ -268,7 +268,7 @@ Other registered protocols change from 2700–6500 K to 2000–9000 K at firmwar
 Below firmware 1.03.01, every H6125 controller offers only its own music, palettes and scenes 4, 5, 7–10, 15, 16, 21 and 22,
 without Paint or layer templates, and uploads palettes without gaps.
 From firmware 1.03.01, a name-chosen H6125 offers no music or custom effects, and a listed ID offers the editors that ID selects.
-H6125 then waits 300 ms after each byte-index palette and scene upload packet.
+H6125 then uploads palettes without gaps and waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
 where it offers section brightness.
@@ -280,7 +280,7 @@ The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to 
 Before that switch, protocol 10/3 supports blending, and every H6127 controller offers only its own music, palettes and scenes,
 without Paint or layer templates, and uploads palettes without gaps.
 From firmware 1.03.01, a name-chosen H6127 offers no music or custom effects, and a listed ID offers the editors that ID selects.
-H6127 then waits 300 ms after each byte-index palette and scene upload packet.
+H6127 then uploads palettes without gaps and waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
 where it offers section brightness.
@@ -516,7 +516,7 @@ H6117 uses a 6–254 brightness register on 1.x hardware and percentages otherwi
 Below hardware 1.00.02, H6117 supports up to eight colours and offers Mixed palettes from firmware 1.02.03.
 Below hardware 1.00.02, every H6117 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 From hardware 1.00.02, a name-chosen H6117 offers no music or custom effects, and a listed ID offers the editors that ID selects.
-H6117 then waits 300 ms after each byte-index palette and scene upload packet.
+H6117 then uploads palettes without gaps and waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
 where it offers section brightness.

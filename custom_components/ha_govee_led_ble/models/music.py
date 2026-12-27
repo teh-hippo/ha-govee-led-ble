@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from ..protocol.writers import effect_bodies
 from ..protocol.writers.early_commands import Early
-from ..protocol.writers.masked_music import Music as MaskedMusic
-from ..protocol.writers.plain_music import Music as PlainMusic
 from ..protocol.writers.standard_commands import Selectors
 
 if TYPE_CHECKING:
@@ -139,30 +137,6 @@ def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, .
     )
 
 
-PLAIN_MUSIC_MODES = (
-    MusicMode("energetic", PlainMusic.MusicMode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", PlainMusic.MusicMode.rhythm, colour_modes=(), default_colour_mode=None),
-    MusicMode(
-        "spectrum",
-        PlainMusic.MusicMode.spectrum,
-        colour_modes=("specified",),
-        default_colour_mode="specified",
-        default_colour=RED,
-    ),
-    MusicMode(
-        "rolling",
-        PlainMusic.MusicMode.rolling,
-        colour_modes=("specified",),
-        default_colour_mode="specified",
-        default_colour=RED,
-    ),
-)
-MASKED_MUSIC_MODES = (
-    MusicMode("energetic", MaskedMusic.MusicMode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", MaskedMusic.MusicMode.rhythm, supports_calm=True),
-    MusicMode("spectrum", MaskedMusic.MusicMode.spectrum),
-    MusicMode("rolling", MaskedMusic.MusicMode.rolling),
-)
 DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (MusicMode("dynamic", MusicCode.dynamic), MusicMode("soft", MusicCode.soft))
 STANDARD_MUSIC_MODES = (
     MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),

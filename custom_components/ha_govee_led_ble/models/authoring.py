@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal
 
 from ..protocol.writers import effect_bodies
@@ -252,13 +252,6 @@ FLOOR_LAMP_PALETTE = PaletteSpec(
     ),
     basic_speed_min=0,
     combined_speed_min=0,
-)
-EARLY_STRIP_PALETTE = PaletteSpec(
-    families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC)
-)
-EARLY_STRIP_FOUR_COLOURS = PaletteSpec(
-    families=tuple(replace(family, palette_max=4) for family in EARLY_STRIP_PALETTE.families),
-    default_colours=MUSIC_PALETTE[:4],
 )
 
 WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
