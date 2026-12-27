@@ -2,7 +2,6 @@
 
 from ...protocol.frame import schema_root
 from ..vocab import (
-    BLOOM,
     MUSIC_PALETTE,
     MusicCode,
     MusicMode,
@@ -11,7 +10,6 @@ from ..vocab import (
     counted_palette,
     fountain,
     hopping,
-    replace,
     scaled_day_and_night,
     scaled_piano_keys,
     sensitivity_alone,
@@ -19,6 +17,15 @@ from ..vocab import (
 )
 
 _WIRE = schema_root("h66a0")
+
+_BLOOM = MusicMode(
+    "bloom",
+    MusicCode.bloom,
+    MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
+    supports_calm=True,
+    default_calm=True,
+    calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
+)
 
 _CHANGE = _WIRE.ColourChange
 
@@ -67,7 +74,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             scaled_piano_keys(lights),
             fountain(lights, fewest_pieces=0),
             scaled_day_and_night(lights),
-            replace(BLOOM, default_calm=True),
+            _BLOOM,
         ),
         *_OWN,
     )
