@@ -7,7 +7,7 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
-from ..editing import EffectError, integer
+from ..editing import EffectError, integer, rgb
 from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h70b1")
@@ -47,8 +47,9 @@ class _Variant:
     options: str | None = None  # the field holding this variant's own settings
     options_type: Any = None
     settings: Mapping[str, _Setting] = field(default_factory=dict)
-    implied: Callable[[Any, Mapping[str, Any]], int] | None = None  # writes fields the settings imply, sized
+    implied: Callable[[Any, Mapping[str, Any], tuple[Rgb, ...]], int] | None = None  # writes implied fields, sized
     timed: bool = True
+    secondary: bool = False  # takes the family's secondary colours
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -56,6 +57,8 @@ class _CurtainFamily(OwnPaletteFamily):
     body_type: Any
     variant_type: Callable[[int], Any]
     variants: tuple[_Variant, ...] = ()
+    secondary_label: str | None = None
+    secondary_when: tuple[str, int] | None = None  # the setting and value that show the secondary colours
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "substyles", tuple(variant.style for variant in self.variants))
@@ -69,12 +72,35 @@ class _CurtainFamily(OwnPaletteFamily):
         for variant in self.variants:
             for name, spec in variant.settings.items():
                 settings.setdefault((name, spec), []).append(variant.style.code)
-        return {"settings": [spec.studio(name, codes) for (name, spec), codes in settings.items()]} if settings else {}
+        studio: dict[str, Any] = {"settings": [spec.studio(name, codes) for (name, spec), codes in settings.items()]}
+        if secondary := [variant.style.code for variant in self.variants if variant.secondary]:
+            studio["secondary_variants"] = secondary
+            if self.secondary_label:
+                studio["secondary_label"] = self.secondary_label
+            if self.secondary_when:
+                studio["secondary_when"] = dict(zip(("setting", "value"), self.secondary_when, strict=True))
+        return studio if settings else {}
+
+    def _secondary(self, chosen: _Variant, content: Mapping[str, Any]) -> tuple[Rgb, ...]:
+        shown = chosen.secondary and self.secondary_bounds is not None
+        if shown and self.secondary_when is not None:
+            name, value = self.secondary_when
+            shown = _value(content, name, chosen.settings[name]) == value
+        if not shown or self.secondary_bounds is None:
+            if "secondary" in content:
+                raise EffectError(f"this {self.label} variant has no secondary colours")
+            return ()
+        low, high = self.secondary_bounds
+        colours = content.get("secondary", [self.secondary_default] if self.secondary_default else [])
+        if not isinstance(colours, list) or not low <= len(colours) <= high:
+            raise EffectError(f"{chosen.style.label} requires {low} to {high} secondary colours")
+        return tuple(rgb(colour, "secondary") for colour in colours)
 
     def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         chosen = next(entry for entry in self.variants if entry.style.code == variant)
         if extra := sorted(name for name in self.controls & content.keys() if name not in chosen.settings):
             raise EffectError(f"this {self.label} variant has no {', '.join(extra)}")
+        secondary = self._secondary(chosen, content)
         root = _WIRE.CurtainEffect()
         root.effect = _WIRE.CurtainEffectType(self.code)
         body = root.settings = child(self.body_type, root)
@@ -91,7 +117,7 @@ class _CurtainFamily(OwnPaletteFamily):
                     setattr(options, attribute, wire)
                     written += 1
             if chosen.implied is not None:
-                written += chosen.implied(options, content)
+                written += chosen.implied(options, content, secondary)
         body.palette = child(_WIRE.CurtainPalette, body)
         body.palette.num_colours = len(palette)
         body.palette.colours = [rgb_node(body.palette, colour) for colour in palette]
@@ -154,7 +180,7 @@ _RHYTHM = {
 }
 
 
-def _rhythm(options: Any, _content: Mapping[str, Any]) -> int:
+def _rhythm(options: Any, _content: Mapping[str, Any], _secondary: tuple[Rgb, ...]) -> int:
     if options.end_y - options.start_y < max(10, options.block_length + 5):
         raise EffectError("the brightness interval must span at least 10 rows and 5 more than the block length")
     options.grouping = _WIRE.RhythmGrouping.individual
@@ -240,7 +266,7 @@ def _value(content: Mapping[str, Any], name: str, spec: _Setting) -> int:
     return integer(content, name, spec.low, spec.high) if name in content else spec.default
 
 
-def _point(options: Any, content: Mapping[str, Any]) -> int:
+def _point(options: Any, content: Mapping[str, Any], _secondary: tuple[Rgb, ...]) -> int:
     if options.direction not in _POINTED:
         return 0
     shape, index = (_value(content, name, spec) for name, spec in _POINT_SETTINGS.items())
@@ -340,8 +366,8 @@ _FLOW = _CurtainFamily(
 )
 
 
-def _dark(options: Any, _content: Mapping[str, Any]) -> int:
-    options.background = rgb_node(options, (0, 0, 0))
+def _background(options: Any, _content: Mapping[str, Any], secondary: tuple[Rgb, ...]) -> int:
+    options.background = rgb_node(options, secondary[0])
     return _RGB_SIZE
 
 
@@ -357,13 +383,13 @@ _SHAPE_SETTINGS = {
 }
 
 
-def _shapes(options: Any, content: Mapping[str, Any]) -> int:
+def _shapes(options: Any, content: Mapping[str, Any], _secondary: tuple[Rgb, ...]) -> int:
     count = _value(content, "shapes", _SHAPE_COUNT)
     options.shapes = []
     for index in range(1, count + 1):
         shape = child(_WIRE.GeometryShape, options)
-        shape.shape = _WIRE.PointShape(_value(content, f"shape_{index}", _SHAPE_SETTINGS[f"shape_{index}"]))
-        shape.radius = _value(content, f"radius_{index}", _SHAPE_SETTINGS[f"radius_{index}"])
+        for name, wire in (("shape", _WIRE.PointShape), ("radius", int)):
+            setattr(shape, name, wire(_value(content, f"{name}_{index}", _SHAPE_SETTINGS[f"{name}_{index}"])))
         options.shapes.append(shape)
     return _GEOMETRY_SHAPE_SIZE * count
 
@@ -378,6 +404,9 @@ _RANDOM = _CurtainFamily(
     speed_default=50,
     body_type=_WIRE.Random,
     variant_type=_WIRE.RandomVariant,
+    secondary_bounds=(1, 1),
+    secondary_default=(0, 0, 0),
+    secondary_label="Background color",
     variants=(
         _Variant(
             _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball"),
@@ -396,7 +425,8 @@ _RANDOM = _CurtainFamily(
                 "same_colour": _SAME_COLOUR,
                 "brightness": _Setting("Brightness", 10, 1, 15),
             },
-            _dark,
+            _background,
+            secondary=True,
         ),
         _Variant(
             _style(_WIRE.RandomVariant.greedy_snake, "Greedy Snake"),
@@ -420,7 +450,13 @@ _RANDOM = _CurtainFamily(
             },
         ),
         _Variant(
-            _style(_WIRE.RandomVariant.fireworks, "Fireworks"), "fireworks", _WIRE.Fireworks, {}, _dark, timed=False
+            _style(_WIRE.RandomVariant.fireworks, "Fireworks"),
+            "fireworks",
+            _WIRE.Fireworks,
+            {},
+            _background,
+            timed=False,
+            secondary=True,
         ),
         _Variant(
             _style(_WIRE.RandomVariant.geometry, "Geometry"),

@@ -149,6 +149,20 @@ def test_flow_carries_the_point_its_direction_moves_around() -> None:
     assert _uploaded(content)[: len(body) + 1] == b"\x54" + body
 
 
-def test_fireworks_has_no_speed_and_a_dark_background() -> None:
+def test_fireworks_has_no_speed_and_a_dark_background_unless_one_is_chosen() -> None:
     sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]]})
     assert sent[1:13] == bytes.fromhex("09 00 03 05 00 00 00 01 01 02 03 00")
+    sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]], "secondary": [[7, 8, 9]]})
+    assert sent[1:13] == bytes.fromhex("09 00 03 05 07 08 09 01 01 02 03 00")
+
+
+@pytest.mark.parametrize(
+    ("content", "error"),
+    [
+        ({"family": 3, "variant": 1}, "no secondary colours"),
+        ({"family": 3, "variant": 2, "secondary": [[1, 1, 1], [2, 2, 2]]}, "requires 1 to 1 secondary colours"),
+    ],
+)
+def test_random_takes_a_background_colour_only_where_it_has_one(content, error) -> None:
+    with pytest.raises(EffectError, match=error):
+        _uploaded({"speed": 50, "palette": [[1, 2, 3]], "secondary": [[0, 0, 0]], **content})
