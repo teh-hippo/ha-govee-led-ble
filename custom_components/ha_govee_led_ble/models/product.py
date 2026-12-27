@@ -453,6 +453,11 @@ class Reports:
     switch_mask = Observation("switch_mask")
     video = Observation("video")
 
+    @property
+    def reported_lights(self) -> int:
+        """The light count the lamp reported, or 0 before it reports one."""
+        return self.physical or 0
+
     def installed_lights(
         self, *, nominal: int, maximum: int | None = None, physical_limit: int | None = None
     ) -> Lights:
