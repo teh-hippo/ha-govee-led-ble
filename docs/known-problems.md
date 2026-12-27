@@ -26,7 +26,8 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 - **Scene and music settings:** An effect name alone cannot restore speed, sensitivity or colour.
   On H6072, H6076, H607C and H60B2, an externally started preset may be identifiable without its settings.
-- **H60B0:** Without the original colour selection, Home Assistant cannot always distinguish RGB white from a colour temperature.
+- **H60B0:** The top and side lights report a colour temperature as its RGB tint, the same bytes as that RGB colour.
+  Without the original selection, Home Assistant shows the tint as RGB.
 - **H60B2:** If Home Assistant starts during an effect and the original white temperature is missing, **Effect Off** restores the tint as RGB.
 
 ## Device and connection limits
