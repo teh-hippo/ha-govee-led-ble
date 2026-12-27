@@ -689,6 +689,14 @@ def test_h60a6_native_paint_uses_its_own_family() -> None:
         compile_content(model, {**preset, "family": 774})
 
 
+def test_h60a6_offers_whole_lamp_white_except_on_1_2() -> None:
+    offered = {
+        pair: Capability.COLOUR_TEMP in resolve_for(registry.MODELS["H60A6"], protocol=pair).capabilities
+        for pair in ("1/1", "1/2", "1/3", "1/4")
+    }
+    assert offered == {"1/1": True, "1/2": False, "1/3": True, "1/4": True}
+
+
 def test_h60a6_ring_calibration_follows_part_colour() -> None:
     assert not resolve_for(registry.MODELS["H60A6"], protocol="1/1").actions
     model = resolve_for(registry.MODELS["H60A6"], protocol="1/2")

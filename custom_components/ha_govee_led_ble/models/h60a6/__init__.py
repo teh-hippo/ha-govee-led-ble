@@ -33,9 +33,9 @@ connection = Connection(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     pair = unit.protocol
     levels = pair in ("1/2", "1/3", "1/4")
-    white = via.kelvin(2700, 6500)
+    white = via.kelvin(2700, 6500) if pair != "1/2" else None
     part_rgb = via.fill_sections if levels else None
-    part_white = white if levels and pair != "1/2" else None
+    part_white = white if levels else None
     one_colour = StaticColour(
         send_whole, colour_from_section_pages if levels else colour_from_mode_reply, white_or_its_reported_rgb
     )
@@ -65,7 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.sections(
             13,
             rgb=sections,
-            white=white if pair != "1/2" else None,
+            white=white,
             brightness=via.set_section_levels,
         )
         yield from map(spec.actions, RING_CALIBRATION)
