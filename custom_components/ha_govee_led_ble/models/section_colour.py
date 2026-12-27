@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from ..protocol.converters import temperature_tint
+from ..protocol.converters import kelvin_report_rgb
 
 type SectionField = tuple[str, int]
 # What sections show other than their own reported colour, given every section's latest report.
@@ -31,13 +31,13 @@ class SectionColour:
 
 
 def _tint(white: WhiteReport) -> Mapping[SectionField, object]:
-    return {} if white.combined else dict.fromkeys(white.keys, temperature_tint(white.kelvin))
+    return {} if white.combined else dict.fromkeys(white.keys, kelvin_report_rgb(white.kelvin))
 
 
 def _refill(white: WhiteReport) -> Mapping[SectionField, object]:
     if not white.from_mode:
         return {}
-    shown = {"colour": temperature_tint(white.kelvin), "level": 100}
+    shown = {"colour": kelvin_report_rgb(white.kelvin), "level": 100}
     return {(field, n): value for n in range(1, white.sections + 1) for field, value in shown.items()}
 
 

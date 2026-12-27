@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     white_or_its_reported_rgb,
 )
 from custom_components.ha_govee_led_ble.models.status import Pacing
-from custom_components.ha_govee_led_ble.protocol.converters import Rgb, shown_rgb, temperature_tint
+from custom_components.ha_govee_led_ble.protocol.converters import Rgb, kelvin_report_rgb, shown_rgb
 from custom_components.ha_govee_led_ble.protocol.writers import paired_music, standard_commands
 from tests.frames import frame
 from tests.identified import synthetic
@@ -31,7 +31,7 @@ def _pair_read(data: Any) -> Reading:
     colours: dict[Any, object] = {}
     for n, source in enumerate(data.mode_body.legacy.sources, 1):
         kelvin = int(source.kelvin)
-        known = not kelvin or temperature_tint(kelvin) is not None
+        known = not kelvin or kelvin_report_rgb(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None
     return Reading(fields=colours)
 
