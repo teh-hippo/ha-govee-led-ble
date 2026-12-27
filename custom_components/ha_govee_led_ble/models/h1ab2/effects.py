@@ -70,7 +70,7 @@ _REVERSE = replace(_SPIN.selected_movement, direction=1)
 
 PAINT = PaintSpec(
     addressing="lights",
-    styles=(PAINT_CYCLE, PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_TWINKLE, PAINT_GRADIENT, PAINT_BREATHE),
+    styles=(PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_CYCLE, PAINT_GRADIENT, PAINT_TWINKLE, PAINT_BREATHE),
     brightness_bounds=(0, 100),
 )
 
