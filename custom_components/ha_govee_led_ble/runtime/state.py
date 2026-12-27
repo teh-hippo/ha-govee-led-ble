@@ -7,7 +7,6 @@ from itertools import count
 from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
 from ..models.section_colour import WhiteReport
-from ..models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from ..models.vocab import Capability, Read
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
 from .status import (
@@ -391,7 +390,7 @@ class DeviceState:
                 if item.confirmed and not self.matches(key, item.requested, value):
                     item.requested = None
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
-                self._baseline[key] = None if value is WHITE_WITHOUT_TEMPERATURE else value
+                self._baseline[key] = value
         self._prune_segments()
         return changed
 

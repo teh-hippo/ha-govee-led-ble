@@ -88,6 +88,7 @@ Name-chosen H6159 controllers now report numeric colour temperatures instead of 
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 Name-chosen H6181 controllers outside hardware 1.x and H6181 on 10/1 below firmware 1.03.00 offer every catalogue scene and select each by its code, without an upload.
 H6182 does the same on name-chosen controllers outside hardware 1.x and on 2/1 below firmware 1.03.00.
+Name-chosen H6181 controllers read a white report whose companion colour is not one of their whites as 2000 K, as the app does.
 H617A, H618A, H6076 and H61E5 offer speed on every scene whose catalogue supports it, as the app does.  These scenes now play at their default speed until you choose another.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.

@@ -16,7 +16,7 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import (
-    flagged,
+    flagged_or_lowest,
     send_whole_early,
     signed,
     style_by_code,
@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
         if type_ten
         else white_swatch_sent_as_kelvin(
-            send_whole_early, white.kelvin, read=flagged, agrees=white_or_its_reported_rgb
+            send_whole_early, white.kelvin, read=flagged_or_lowest(white.kelvin), agrees=white_or_its_reported_rgb
         ),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,

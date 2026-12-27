@@ -222,13 +222,6 @@ types:
         value: colour.companion
       is_kelvin:
         value: colour.is_kelvin
-      white_without_temperature:
-        value: >-
-          colour.is_kelvin and (
-            rgb.red == 255 and rgb.green == 255 and rgb.blue == 255 and
-            companion.red == 0 and companion.green == 0 and companion.blue == 0
-          )
-        doc: A white direct colour with a zero companion reports white, not a measured temperature.
   music_selector:
     seq:
       - id: selector

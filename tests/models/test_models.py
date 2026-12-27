@@ -44,7 +44,11 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     Video,
 )
-from custom_components.ha_govee_led_ble.models.static_colour import colour_from_mode_reply_not_mode_0b, flagged
+from custom_components.ha_govee_led_ble.models.static_colour import (
+    FlaggedOrLowest,
+    colour_from_mode_reply_not_mode_0b,
+    flagged,
+)
 from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -1626,7 +1630,7 @@ def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
             continue
         kelvin_body = (
             "ffffff01ffd5a1000000000000000000"
-            if resolved.static_colour.read is flagged
+            if resolved.static_colour.read is flagged or isinstance(resolved.static_colour.read, FlaggedOrLowest)
             else "ffffff0fa0ffd5a10000000000000000"
         )
         for body, expected in (

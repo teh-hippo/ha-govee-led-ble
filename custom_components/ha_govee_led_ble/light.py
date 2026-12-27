@@ -32,13 +32,12 @@ from .models.appearance import LightSource, SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
-from .models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from .models.vocab import Capability, EffectKind, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.commands import APPEARANCE_EDITS, CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import UNKNOWN_MODE, FieldKey, is_static_mode
+from .runtime.status import DAY_SYNC, UNKNOWN_MODE, FieldKey, is_static_mode
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
@@ -265,8 +264,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if self._effect_active:  # colour attributes are hidden while an effect runs
             return ColorMode.BRIGHTNESS if self.effect not in (None, EFFECT_OFF) else ColorMode.UNKNOWN
         colours = self._colours()
-        if colours == [WHITE_WITHOUT_TEMPERATURE]:
-            return ColorMode.COLOR_TEMP
         if None in colours:
             return ColorMode.UNKNOWN
         first = colours[0]
@@ -286,8 +283,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if self.color_mode != ColorMode.COLOR_TEMP:
             return None
         first = self._colours()[0]
-        if first is WHITE_WITHOUT_TEMPERATURE:
-            return None
         return first if isinstance(first, int) else self._kelvin_hint
 
     @property
@@ -313,7 +308,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     def effect(self) -> str | None:
         if not supported_categories(self.coordinator.resolved):
             return None
-        if (mode := self._mode) == UNKNOWN_MODE:
+        if (mode := self._mode) in (UNKNOWN_MODE, DAY_SYNC):
             return None
         listed = self.coordinator.effect_entries()
         applied = self._applied(mode) if mode is not None else None
@@ -352,7 +347,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             attrs["unknown_scene_code"] = mode[1]
         colours = self._colours()
         levels = [self._value(("level", n)) for n in self._segments]
-        known = None not in colours and WHITE_WITHOUT_TEMPERATURE not in colours and not self._effect_active
+        known = None not in colours and not self._effect_active
         attrs["segment_colors"] = [self._rgb(value) for value in colours] if known else None
         attrs["segment_brightness"] = levels if known and None not in levels else None
         attrs["segment_state_source"] = (

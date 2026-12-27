@@ -2,7 +2,6 @@ from dataclasses import replace
 
 import pytest
 from homeassistant.components import bluetooth
-from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
@@ -12,7 +11,6 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.exchange import DeviceCommandError
@@ -28,7 +26,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, govee_entry
 from tests.fake_lamp import ADDRESS, lamp_for
-from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 MODEL = MODELS["H6181"]
@@ -57,24 +54,12 @@ def test_advertised_brightness_preserves_zero_only_on_query(protocol: tuple[int,
 
 
 @pytest.mark.parametrize("tag", ["02", "0d"])
-def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
-    known_companion = _frame(f"aa05{tag}ffffff01ffeede")
-    assert decode(resolve_for(MODEL, None), known_companion) == Reply(
-        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500}
-    )
+def test_a_flagged_companion_outside_the_lamps_whites_reads_as_its_lowest(tag: str) -> None:
     model = _lamp("ihoment_")
-    white = model.light.white
-    assert white is not None
-    light = replace(model.light, white=replace(white, kelvin=replace(white.kelvin, high=5000)))
-    model = replace(model, declarations=tuple(light if item is model.light else item for item in model.declarations))
-    assert decode(model, known_companion) == Reply(("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500})
-    assert decode(model, _frame(f"aa05{tag}ffffff01ffd1a3")) == Reply(
-        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 4000}
-    )
-    assert decode(model, _frame(f"aa05{tag}ffffff01")) == Reply(
-        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): WHITE_WITHOUT_TEMPERATURE}
-    )
-    assert decode(model, _frame(f"aa05{tag}ffffff01010203")) == Reply(("colour_mode", 0), {"mode": ("static", None)})
+    for companion, kelvin in (("ffeede", 5500), ("ffd1a3", 4000), ("ff3300", 2000), ("000000", 2000), ("010203", 2000)):
+        assert decode(model, _frame(f"aa05{tag}ffffff01{companion}")) == Reply(
+            ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): kelvin}
+        )
 
 
 @pytest.mark.parametrize("protocol", [(10, 1), (10, 2)])
@@ -304,29 +289,6 @@ async def test_style_report_before_music_ack_cannot_replace_it(
     state = coordinator.device.state
     assert state.value("mode") == ("music", 0 if ack == 1 else 1)
     assert state.field("mode").confirmed is (ack is not None)
-
-
-@pytest.mark.parametrize("lamp", [replace(lamp_for("H6181"), name="ihoment_H6181_EEFF", advertised={})], indirect=True)
-async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replaying_rgb(
-    hass, lamp, setup_entry
-) -> None:
-    lamp.power = True
-    entry = await setup_entry("H6181", data={"model": "H6181"})
-    device = entry.runtime_data.device
-    lamp.clients[-1].notify(_frame("aa0502ffffff01ffeede"))
-    assert device.static_snapshot() is not None
-    white = bytes.fromhex("aa0502ffffff0100000000000000000000000053")
-    lamp.clients[-1].notify(white)
-    await hass.async_block_till_done()
-    attrs = hass.states.get("light.govee_h6181").attributes
-    assert attrs["color_mode"] == ColorMode.COLOR_TEMP
-    assert attrs.get("color_temp_kelvin") is None and attrs.get("rgb_color") is None
-    assert device.static_snapshot() is None
-    key = ("colour", 1)
-    device.state.finish(device.state.request({key: (255, 255, 255)}))
-    lamp.clients[-1].notify(white)
-    assert not device.state.field(key).confirmed
-    assert device.static_snapshot() is None
 
 
 def test_a_pairless_gbk_name_neither_establishes_nor_replaces_a_controller() -> None:

@@ -8,7 +8,6 @@ from ..protocol.converters import KelvinRange, Rgb
 from ..protocol.writers import early_whole_colour, masked_colour, standard_commands, whole_colour
 from .status import ColourMode
 
-WHITE_WITHOUT_TEMPERATURE = object()
 _FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
 
 
@@ -74,6 +73,26 @@ def flagged(data: Any) -> Reading:
     return _selected(data, "flagged")
 
 
+@dataclass(frozen=True, slots=True)
+class FlaggedOrLowest:
+    """A flagged companion stands for a temperature; one outside the lamp's whites reads as its lowest."""
+
+    whites: KelvinRange
+
+    def __call__(self, data: Any) -> Reading:
+        if data.mode != ColourMode.whole_static:
+            return colour_from_mode_reply(data)
+        body = data.mode_body.flagged
+        whites = replace(self.whites, palette_aliases=True)
+        companion = whites.kelvin_of(rgb(body.companion))
+        colour = (whites.low if companion is None else companion) if body.is_kelvin else rgb(body.rgb)
+        return Reading(None, {("colour", 1): colour}, shown_only=getattr(data, "colour_only", False))
+
+
+def flagged_or_lowest(whites: KelvinRange) -> Read:
+    return FlaggedOrLowest(whites)
+
+
 def _selected(data: Any, layout: str) -> Reading:
     if data.mode != ColourMode.whole_static:
         return colour_from_mode_reply(data)
@@ -92,8 +111,6 @@ def _whole_colour(body: Any, kelvin: int) -> object:
         return kelvin
     if kelvin < 0 and hasattr(body, "companion"):
         return rgb(body.companion)
-    if getattr(body, "white_without_temperature", False):
-        return WHITE_WITHOUT_TEMPERATURE
     if getattr(body, "is_kelvin", 0):
         return _FLAGGED_WHITES.kelvin_of(rgb(body.companion))
     return rgb(body.rgb) if hasattr(body, "rgb") else None
