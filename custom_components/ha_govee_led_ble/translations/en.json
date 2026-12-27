@@ -627,6 +627,7 @@
           "charging": "Charging",
           "charged": "Charged",
           "standby": "Standby",
+          "energy_saving_standby": "Energy-saving standby",
           "level_1": "Empty",
           "level_2": "Low",
           "level_3": "Half",

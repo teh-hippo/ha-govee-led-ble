@@ -330,7 +330,7 @@ def test_speaker_report_updates_both_switches() -> None:
         ("80", "charging", "normal"),
         ("81", "charging", "normal"),
         ("88", "charged", "normal"),
-        ("09", "standby", "normal"),
+        ("0d", "standby", "normal"),
         ("08", "charged", "normal"),
         ("10", "level_1", "normal"),
         ("32", "level_3", "too_hot"),
@@ -347,6 +347,23 @@ def test_battery_report_and_combined_reply_show_the_app_state(status: str, charg
     combined = decode(model, _frame(f"ac 00 0100 05 0300 4203 0000 {status}"))
     assert isinstance(combined, Reply)
     assert {key: combined.fields[key] for key in expected} == expected
+
+
+@pytest.mark.parametrize(
+    ("flags", "status", "charge"),
+    [("04", "09", "energy_saving_standby"), ("04", "0d", "standby"), ("00", "09", "standby"), ("04", "81", "charging")],
+)
+def test_energy_saving_standby_follows_the_plain_standby_bit(flags: str, status: str, charge: str) -> None:
+    model = resolve_for(MODEL, protocol="1/1")
+    combined = decode(model, _frame(f"ac 00 0100 05 0300 4203 00{flags} {status}"))
+    assert isinstance(combined, Reply)
+    assert combined.fields["battery"] == charge
+
+
+def test_a_standby_report_without_the_plain_bit_keeps_the_battery_state() -> None:
+    report = decode(resolve_for(MODEL, protocol="1/1"), _frame("ee 30 03 09"))
+    assert isinstance(report, Reply)
+    assert report.fields == {"temperature": "normal"}
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)

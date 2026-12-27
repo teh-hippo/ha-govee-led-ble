@@ -5,7 +5,6 @@ from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.frame import child, parse, schema_root, serialize_frame
-from ...protocol.writers import standard_commands
 from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..part_status import packed_switches
@@ -19,23 +18,32 @@ if TYPE_CHECKING:
 
 _WIRE = schema_root("h6020")
 _SWITCH_PADDING = 15
+
+
+def _phone_command(name: str) -> bytes:
+    root = _WIRE.Write()
+    root.header = schema_root("framing").Prefix.command
+    root.body = child(_WIRE.CommandWrite, root)
+    root.body.opcode = _WIRE.CommandOp[name]
+    root.body.body = body = child(_WIRE.ZeroBody, root.body)
+    body.zeros = [0] * 17
+    return serialize_frame(root)
+
+
 DISCONNECT_SPEAKER = Action(
-    "disconnect_speaker", partial(standard_commands.signal, "disconnect_speaker"), while_reported="phone_connected"
+    "disconnect_speaker", partial(_phone_command, "disconnect_speaker"), while_reported="phone_connected"
 )
-FORGET_PHONE = Action(
-    "forget_phone", partial(standard_commands.signal, "forget_phone"), while_reported="phone_connected"
-)
+FORGET_PHONE = Action("forget_phone", partial(_phone_command, "forget_phone"), while_reported="phone_connected")
 
 
 def _switch(numbers: tuple[int, ...], value: int) -> list[bytes]:
     """Turning one on may turn on another with it."""
-    commands = schema_root("standard_commands")
     frames = []
     for number in numbers if value else numbers[:1]:
         root = _WIRE.Write()
         root.header = schema_root("framing").Prefix.command
         root.body = child(_WIRE.CommandWrite, root)
-        root.body.opcode = commands.CommandOp.strip_direction
+        root.body.opcode = _WIRE.CommandOp.strip_direction
         root.body.body = body = child(_WIRE.SwitchCmd, root.body)
         body.selector, body.value, body.padding = number, value, [0] * _SWITCH_PADDING
         frames.append(serialize_frame(root))
@@ -88,25 +96,31 @@ def _phone(status: Any) -> Mapping[Any, object]:
 
 
 _LEVELS = ("level_5", "level_1", "level_2", "level_3", "level_4")
-_CHARGE = ("charging", "charged", "standby", *sorted(_LEVELS))
+_CHARGE = ("charging", "charged", "standby", "energy_saving_standby", *sorted(_LEVELS))
 _HEAT = ("normal", "too_hot")
 
 
-def _battery(battery: Any) -> Mapping[Any, object]:
-    """As the app shows it: charging, then standby, then a full charge, hide the level."""
+def _battery(battery: Any, energy_saving: bool | None) -> Mapping[Any, object]:
+    """As the app shows it: charging, then standby, then a full charge, hide the level.
+    With energy saving on, standby is either plain or energy-saving; a report alone cannot tell which."""
+    heat = {"temperature": _HEAT[battery.too_hot]}
     if battery.charging:
         charge = "charged" if battery.charged else "charging"
-    elif battery.standby or battery.charged:
-        charge = "standby" if battery.standby else "charged"
+    elif battery.standby:
+        if energy_saving is None and not battery.plain_standby:
+            return heat
+        charge = "energy_saving_standby" if energy_saving and not battery.plain_standby else "standby"
+    elif battery.charged:
+        charge = "charged"
     else:
         charge = _LEVELS[battery.level] if battery.level < len(_LEVELS) else _LEVELS[0]
-    return {"battery": charge, "temperature": _HEAT[battery.too_hot]}
+    return {"battery": charge, **heat}
 
 
 def _detail(m: Resolved, detail: Any) -> Mapping[Any, object]:
     kind = getattr(detail.kind, "name", None)
     if kind == "battery":
-        return _battery(detail.body)
+        return _battery(detail.body, None)
     if kind != "speaker_status":
         return {}
     return {**_switches(m, detail.body), **_phone(detail.body)}
@@ -154,7 +168,7 @@ OWN_PROTOCOL = OwnProtocol(
         "device_settings": lambda m, status: {
             **packed_switches(m, status),
             **_switches(m, status),
-            **_battery(status.battery),
+            **_battery(status.battery, status.energy_saving),
         },
         "player_state": lambda _m, status: _phone(status),
         "detail": _detail,

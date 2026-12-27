@@ -17,6 +17,16 @@ meta:
     - ../../protocol/blocks/dreamview_module
 doc: A colour-changing table lamp with a built-in JBL speaker.
 enums:
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x30: strip_direction
+    0x34: forget_phone  # disconnects the phone and drops its pairing
+    0x37: disconnect_speaker  # disconnects the phone and keeps its pairing
+    0x60: dreamview_module
+    0x7c: delete_preset
+    0xa3: gradual
   detail_kind:
     0x01: light_status
     0x02: speaker_status
@@ -191,32 +201,23 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
-          any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
-            - standard_commands::command_op::gradual
-            - standard_commands::command_op::strip_direction
-            - standard_commands::command_op::delete_preset
-            - standard_commands::command_op::disconnect_speaker
-            - standard_commands::command_op::forget_phone
-            - standard_commands::command_op::dreamview_module
+          in-enum: true
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi
-            'standard_commands::command_op::gradual': flag_cmd
-            'standard_commands::command_op::strip_direction': switch_cmd
-            'standard_commands::command_op::delete_preset': delete_preset
-            'standard_commands::command_op::disconnect_speaker': zero_body
-            'standard_commands::command_op::forget_phone': zero_body
-            'standard_commands::command_op::dreamview_module': music_group_command
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi
+            'command_op::gradual': flag_cmd
+            'command_op::strip_direction': switch_cmd
+            'command_op::delete_preset': delete_preset
+            'command_op::disconnect_speaker': zero_body
+            'command_op::forget_phone': zero_body
+            'command_op::dreamview_module': music_group_command
   multi:
     seq:
       - id: sub
@@ -1245,6 +1246,9 @@ types:
         value: (flags >> 4) & 7
       charged:
         value: (flags & 0x08) != 0
+      plain_standby:
+        doc: With energy saving on, the app shows standby while this is set and energy-saving standby while it is clear.
+        value: (flags & 0x04) != 0
       too_hot:
         doc: The app warns that the lamp is too hot while this is set.
         value: (flags & 0x02) != 0

@@ -645,17 +645,11 @@ def parts(model: Resolved) -> list[str]:
     if model.status.part_status.individual and (
         not model.parts
         or any(type(p.enable) is not int or not 0 <= p.enable < 3 for p in model.parts)
-        or model.commands.writers.part_enable
-        is not (
-            part_writers.enable
-            if "device_settings" in model.status.bulk_connect
-            or model.status.part_status.query is part_writers.device_info
-            else part_writers.indexed_enable
-        )
+        or model.commands.writers.part_enable not in (part_writers.enable, part_writers.indexed_enable)
         or model.commands.writers.part_mask is not None
         or Read.PARTS in model.status.bulk
     ):
-        errors.append("indexed parts need indices 0..2, the matching writer and no combined part read or write")
+        errors.append("indexed parts need indices 0..2, a part writer and no combined part read or write")
     return errors
 
 
