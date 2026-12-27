@@ -8,7 +8,6 @@ from typing import Any
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, speed_pages
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import layered_scene
 
-EXCLUDED = {"H1A42": {(13256, 41587), (13257, 41584)}}
 RASTER_FAMILIES = ([764], [770])
 EMBEDDED_DEFAULTS = {"H6076", "H61E5", "H617A"}
 RENAMED = {("H6179", SceneType.PLAIN, 8): "Blinking"}  # the name the original controller already shows
@@ -27,8 +26,6 @@ def normalise(sku: str, categories: list[dict[str, Any]], effects: list[dict[str
     for effect in effects:
         if (sku, effect["scene_type"], effect["code"]) in RENAMED:
             effect["name"] = RENAMED[sku, effect["scene_type"], effect["code"]]
-    excluded = EXCLUDED.get(sku, set())
-    effects[:] = [e for e in effects if (e["scene_id"], e["effect_id"]) not in excluded]
     for effect in effects:
         if effect["scene_type"] == SceneType.NATIVE and effect.get("diy_effect_codes") in RASTER_FAMILIES:
             body = base64.b64decode(effect["param"], validate=True)
