@@ -38,8 +38,37 @@ _UPLOAD_PREFIXES = (
 )
 
 
+_PACKETS_PER_WINDOW = 4
+_UPLOAD_WINDOW = 3.0
+
+
 def _upload_ack(key: ReplyKey | None) -> bool:
     return key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
+
+
+class _UploadClock:
+    """As the reference allows, an upload's acknowledgement may come up to 3 s for every four packets or part of four
+    after its first packet was written."""
+
+    def __init__(self, frames: list[bytes], keys: tuple[ReplyKey | None, ...]) -> None:
+        self._firsts: dict[int, int] = {}
+        for end, key in enumerate(keys):
+            if _upload_ack(key):
+                first = end
+                while first and frames[first - 1][0] in _UPLOAD_PREFIXES:
+                    first -= 1
+                self._firsts[end] = first
+        self._started: dict[int, float] = {}
+
+    def mark(self, index: int) -> None:
+        if index in self._firsts.values():
+            self._started[index] = asyncio.get_running_loop().time()
+
+    def wait(self, index: int, wait: float) -> float:
+        if (first := self._firsts.get(index)) is None:
+            return wait
+        window = -(-(index + 1 - first) // _PACKETS_PER_WINDOW) * _UPLOAD_WINDOW
+        return max(0.0, window - (asyncio.get_running_loop().time() - self._started[first]))
 
 
 class DeviceCommandError(Exception):
@@ -294,7 +323,9 @@ class Exchange:
         for key in keys:
             if key is not None and _upload_ack(key):
                 await self._settle(key, wait)
+        clock = _UploadClock(frames, keys)
         for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
+            clock.mark(index)
             previous = frames[index - 1][0] if index else None
             follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
             if interval := self._write_interval(previous, before_write_interval):
@@ -318,7 +349,7 @@ class Exchange:
                     key, on_ack if final else None, wait, before_write if final else None, geometry
                 )
                 await self.write(frame)
-                event = await self._wait_for_reply(waiter, wait)
+                event = await self._wait_for_reply(waiter, clock.wait(index, wait))
                 if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):
                     event = Ack(event.key, event.template_ok is True)
                 self._trace_reply(event, waiter, frame[0], index)
