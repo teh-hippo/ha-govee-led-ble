@@ -8,4 +8,4 @@ _FIRST_HARDWARE = "1.00.00"
 
 def hardware(firmware: str | None, reported: str | None) -> str | None:
     limit, version = parse(_FIRST_REPORTED_HARDWARE), parse(firmware)
-    return _FIRST_HARDWARE if limit and version and version < limit else reported
+    return _FIRST_HARDWARE if limit is not None and version is not None and version < limit else reported

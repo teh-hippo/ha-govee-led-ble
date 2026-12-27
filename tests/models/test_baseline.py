@@ -126,17 +126,13 @@ DREAMVIEW_INTENTS: dict[str, Callable[[dict[str, Any]], Intent]] = {
 
 def _installed(model: Resolved, *, lights: int | None = None, configured_strings: int | None = None) -> Resolved:
     unit = model.unit
-
-    def version(value: tuple[int, ...] | None) -> str | None:
-        return f"{value[0]}.{value[1]:02}.{value[2]:02}" if value else None
-
     return resolve_for(
         model.product,
         protocol=unit.protocol,
-        firmware=version(unit.firmware.value),
-        hardware=version(unit.hardware.value),
-        wifi_firmware=version(unit.wifi_firmware.value),
-        wifi_hardware=version(unit.wifi_hardware.value),
+        firmware=unit.firmware.text,
+        hardware=unit.hardware.text,
+        wifi_firmware=unit.wifi_firmware.text,
+        wifi_hardware=unit.wifi_hardware.text,
         lights=lights,
         configured_strings=configured_strings,
     )

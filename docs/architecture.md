@@ -290,7 +290,9 @@ Seeing a reply is not by itself a grant to edit or send the corresponding effect
 Diagnostics and the setup retry message name the missing value and its source.  Every advertisement is checked
 again.  One without a protocol ID (no manufacturer data, broadcast version 0, or no magic) keeps the ID already seen
 while the name form stays the same; a name of another form or SKU starts over.
-Only `x.yy.zz` versions parse; anything else leaves that value unknown.
+A version reads as the reference reads it: its dots are dropped and the rest is one signed 32-bit number.
+So `1.0.25` is 1025 and orders below `1.00.25` (10025).  Anything else leaves that value unknown.
+1.x hardware also needs exactly seven characters in three dot-separated parts, the first being `1`.
 
 **Select only what the evidence decides.** Write ordinary Python conditions in `describe`.
 For example, H618A reads three sections per page except on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11,

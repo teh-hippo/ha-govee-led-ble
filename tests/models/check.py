@@ -668,7 +668,7 @@ def _version_checks(model: Product) -> set[Read]:
             (Read.WIFI_FIRMWARE, variant.unit.wifi_firmware),
             (Read.WIFI_HARDWARE, variant.unit.wifi_hardware),
         )
-        if version.boundaries and version.boundaries - {None, (0, 0, 0)}
+        if version.boundaries and version.boundaries - {None, "0.00.00"}
     }
 
 

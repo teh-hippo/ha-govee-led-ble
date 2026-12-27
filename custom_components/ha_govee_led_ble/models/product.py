@@ -76,7 +76,7 @@ from .status import (
     ReadName,
     StandardStatus,
 )
-from .versions import ReportedVersion, Version, parse
+from .versions import ReportedVersion
 from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
 from .video_routes import bind_video
@@ -695,7 +695,7 @@ class Unit:
 
     @property
     def hardware_1x(self) -> bool:
-        return self.hardware.in_half_open_range("1.00.00", "2.00.00")
+        return self.hardware.seven_characters_with_major("1")
 
     @property
     def picker_palettes(self) -> bool:
@@ -797,8 +797,8 @@ class Product:
         if self.name_chosen:
             protocols.append(None)
         for protocol in protocols:
-            points: list[set[Version | None]] = [{None, (0, 0, 0)} for _ in range(4)]
-            visited: set[tuple[Version | None, ...]] = set()
+            points: list[set[str | None]] = [{None, "0.00.00"} for _ in range(4)]
+            visited: set[tuple[str | None, ...]] = set()
             while True:
                 pending = set(product(*points)) - visited
                 if not pending:
@@ -831,10 +831,10 @@ class Product:
         unit = Unit(
             self.sku,
             self._rules(identified),
-            ReportedVersion(parse(firmware)),
-            ReportedVersion(parse(self.hardware(firmware, hardware))),
-            ReportedVersion(parse(wifi_firmware)),
-            ReportedVersion(parse(wifi_hardware)),
+            ReportedVersion(firmware),
+            ReportedVersion(self.hardware(firmware, hardware)),
+            ReportedVersion(wifi_firmware),
+            ReportedVersion(wifi_hardware),
             Menus(SceneMenu(self.folder)),
         )
         return self._describe(unit, Reports(lights, configured_strings), scene_groups)
