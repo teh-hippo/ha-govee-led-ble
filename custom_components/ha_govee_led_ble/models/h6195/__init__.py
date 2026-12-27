@@ -24,20 +24,10 @@ connection = Connection(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
+    fw, pair = unit.firmware, unit.protocol
     protocol_2_1 = pair == "2/1"
-    hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     upload = via.strip_palette_upload if pair == "2/1" else via.early_upload_then_start
-    palettes = (
-        fw.at_least("2.04.00")
-        and (
-            hw.in_half_open_range("2.01.00", "2.02.00")
-            or hw.in_half_open_range("3.00.00", "3.04.00")
-            or hw.in_half_open_range("3.05.00", "4.00.00")
-        )
-        if protocol_2_1
-        else hardware_1x and fw.at_least("1.07.00")
-    )
+    palettes = unit.picker_palettes if protocol_2_1 else unit.hardware_1x and fw.at_least("1.07.00")
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
