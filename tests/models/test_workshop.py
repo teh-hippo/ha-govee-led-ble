@@ -1,5 +1,6 @@
 """Count-first uploads must be accepted before the lamp starts the scene."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -9,8 +10,10 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy
 from tests.fake_lamp import ADDRESS, lamp_for
 
 
@@ -100,5 +103,52 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
         assert any(packet.startswith(b"\xa3\xff") for packet in lamp.written)
         starts = [packet[:5] for packet in lamp.written if packet.startswith(b"\x33\x05\x04")]
         assert starts == ([b"\x33\x05\x04" + selector.to_bytes(2, "little")] if response == "accepted" else [])
+    finally:
+        await device.release()
+
+
+@pytest.mark.parametrize(
+    ("lamp", "pause"),
+    [
+        pytest.param(_h6199(2, b"1.07.02", b"1.00.05"), 0.12, id="hardware-1x"),
+        pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), None, id="hardware-3x"),
+    ],
+    indirect=["lamp"],
+)
+async def test_h6199_waits_before_every_palette_and_layer_write_on_paced_hardware(hass, lamp, monkeypatch, pause):
+    lamp.white_balance_position = bytes([50])
+    base = lamp.speaks.model.product
+    device = Device(
+        hass, ADDRESS, replace(base, connection=replace(base.connection, pacing=replace(base.pacing, reply=0.1)))
+    )
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    await device.refresh()
+    handle, sleep, events = lamp.handle, asyncio.sleep, []
+
+    def write(client, data: bytes) -> None:
+        if data[0] != QUERY_PREFIX:
+            events.append("write")
+        handle(client, data)
+
+    async def record(delay: float) -> None:
+        if delay:
+            events.append(delay)
+        await sleep(0)
+
+    monkeypatch.setattr(lamp, "handle", write)
+    monkeypatch.setattr(asyncio, "sleep", record)
+    layered = compile_content(
+        device.identity.current, {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
+    )
+    try:
+        for intent in (PaletteDiy(((0, 0),), 50, ((255, 0, 0),) * 8, combined=True, code=1), layered.intent):
+            events.clear()
+            await device.submit(intent)
+            writes = [index for index, event in enumerate(events) if event == "write"]
+            assert len(writes) > 1
+            if pause:
+                assert all(index and events[index - 1] == pause for index in writes)
+            else:
+                assert not [event for event in events if event != "write"]
     finally:
         await device.release()

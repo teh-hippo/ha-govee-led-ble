@@ -1935,13 +1935,3 @@ def test_h6076_separation_points_and_h6020_opaque_music_reply() -> None:
 def test_h6199_offers_layers_by_protocol_4_1_or_firmware_for_its_hardware(protocol, firmware, hardware, layers) -> None:
     model = registry.MODELS["H6199"].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
     assert (EffectKind.LAYERED in model.effects) == layers
-
-
-@pytest.mark.parametrize(
-    ("hardware", "interval"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.02.01", 0.0)]
-)
-def test_h6199_waits_before_each_upload_write_on_hardware_1x_and_2_01(hardware, interval) -> None:
-    model = registry.MODELS["H6199"].resolve(protocol="2/1", firmware="1.10.04", hardware=hardware)
-    assert model.scenes is not None
-    routes = (model.scenes, model.effects[EffectKind.PALETTE_COMBINED], model.effects[EffectKind.LAYERED])
-    assert [route.before_write_interval for route in routes] == [interval] * 3

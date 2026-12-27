@@ -27,7 +27,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         return
     original = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
-    expanded = (
+    uploads_scenes_and_plays_video_sound = (
         unit.protocol in ("3/1", "4/1")
         or (fw.at_least("1.06.01") and hw.at_least("1.00.00") and hw.below("2.00.00"))
         or (
@@ -55,31 +55,35 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         brightness=None if original else via.set_section_levels,
     )
-    wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
+    wait_before_each_write = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.settings(via.camera_position("top", "bottom"), GRADIENT, STRIP_DIRECTION)
-    if expanded:
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait))
+    if uploads_scenes_and_plays_video_sound:
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_before_each_write))
     else:
         yield spec.scenes(
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
-            via.select_scene.with_before_write_interval(wait),
+            via.select_scene.with_before_write_interval(wait_before_each_write),
         )
     yield spec.music(
         ORIGINAL if original else STANDARD_MUSIC_MODES,
         early_selector if original else via.music,
         sensitivity=(0, 99),
     )
-    yield from _describe_video(unit, spec, via, read, original, expanded)
+    yield from _describe_video(unit, spec, via, read, original, uploads_scenes_and_plays_video_sound)
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.palettes(combined=True, video_only=True),
-        via.early_upload_then_start if original else via.upload_then_start.with_before_write_interval(wait),
+        via.early_upload_then_start
+        if original
+        else via.upload_then_start.with_before_write_interval(wait_before_each_write),
     )
-    hardware_1x_from_1_06_01 = unit.hardware_1x and fw.at_least("1.06.01")
-    other_hardware_from_1_07_02 = not unit.hardware_1x and hw.at_least("0.00.01") and fw.at_least("1.07.02")
-    if unit.protocol == "4/1" or hardware_1x_from_1_06_01 or other_hardware_from_1_07_02:
-        yield spec.design(unit.menu.layers, via.workshop_then_start.with_before_write_interval(wait))
+    hardware_reported = hw.at_least("0.00.01")
+    offers_layers = unit.protocol == "4/1" or (
+        fw.at_least("1.06.01") if unit.hardware_1x else hardware_reported and fw.at_least("1.07.02")
+    )
+    if offers_layers:
+        yield spec.design(unit.menu.layers, via.workshop_then_start.with_before_write_interval(wait_before_each_write))
     yield spec.reports(
         read.mode,
         read.camera_status,
@@ -90,7 +94,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def _describe_video(
-    unit: Unit, spec: Specification, via: Operations, read: Reports, original: bool, expanded: bool
+    unit: Unit,
+    spec: Specification,
+    via: Operations,
+    read: Reports,
+    original: bool,
+    uploads_scenes_and_plays_video_sound: bool,
 ) -> Iterator[Declaration]:
     fw, hw = unit.firmware, unit.hardware
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
@@ -122,7 +131,7 @@ def _describe_video(
     yield spec.video(
         ("movie", "game"),
         video(offers_brightness=inline),
-        sound=expanded,
+        sound=uploads_scenes_and_plays_video_sound,
         edges=via.edge_levels(preserve_pair=True) if edges else None,
         brightness=whole,
         white_balance=white_balance(adjustable=balance and not original),
