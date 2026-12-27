@@ -167,6 +167,7 @@ class StaticColour:
     swatches: KelvinRange | None = None  # the whites a picked colour is stored as, where it matches one
     write_bulbs: Callable[..., bytes] | None = None  # sets the three bulbs of a section apart
     white_bars: tuple[tuple[int, ...], ...] = ()  # the sections of each bar that reports its own temperature
+    write_whole: Write | None = None  # the whole-lamp write, where it differs from writing every section
 
     def white_of(self, colour: Rgb) -> int | None:
         return self.swatches.kelvin_of(colour) if self.swatches else None

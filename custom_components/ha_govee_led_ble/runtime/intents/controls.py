@@ -62,7 +62,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Brightness(percent):
             return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
-            return [m.settable_colour.write(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
+            colour = m.settable_colour
+            return [(colour.write_whole or colour.write)(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
