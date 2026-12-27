@@ -284,6 +284,7 @@ types:
         valid:
           any-of:
             - effect_bodies::upload_subtype::compose_scene
+            - effect_bodies::upload_subtype::layered_effect
             - effect_bodies::upload_subtype::lamp_presets
             - effect_bodies::upload_subtype::section_palette
             - effect_bodies::upload_subtype::paint_diy
@@ -294,6 +295,7 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::compose_scene': layered_effect
+            'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::lamp_presets': preset_edit
             'effect_bodies::upload_subtype::section_palette': section_palette_body
             'effect_bodies::upload_subtype::paint_diy': paint_diy
