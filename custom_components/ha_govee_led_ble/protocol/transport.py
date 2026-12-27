@@ -30,7 +30,6 @@ _WORD_INDEX_ENVELOPE_HEADER_SIZE = 4  # marker, sixteen-bit count, subtype
 FINAL_BYTE_INDEX = Framing.FinalIndex.byte_index
 EARLY_UPLOAD_PREFIX = Framing.Prefix.early_upload
 EARLY_UPLOAD_COMMAND = load_generated_class("early_upload", "EarlyUpload").FrameBody.command[0]
-EARLY_UPLOAD_DELAY = 0.120  # seconds before each upload frame and its activation
 _EARLY_HEADER_SIZE = 3  # prefix, command and frame index
 _EARLY_CHUNK_SIZE = FRAME_SIZE - _EARLY_HEADER_SIZE - 1
 _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index

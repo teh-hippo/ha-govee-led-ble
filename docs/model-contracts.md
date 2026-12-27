@@ -154,8 +154,9 @@ against its schema, including reports the lamp sends without a request.
 - **Modes a controller does not use:** when one schema serves two controllers, a controller that never reports a tag names it
   in `read.mode(unused=...)`.
 - **Upload acknowledgement:** models wait for the final upload acknowledgement before sending the start
-  command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
-  before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
+  command; a refused or unanswered upload is never started. A1 waits as the device page does: 120 ms before
+  each upload frame and before starting the item on hardware 1.x and 2.01, and no delay otherwise. The trailer
+  waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
   A3 strip palette uploads add no delay before upload frames or activation, regardless of hardware.
 
 ## Model structure and reusable features

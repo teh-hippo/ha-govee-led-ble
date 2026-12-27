@@ -100,6 +100,7 @@ def _editors(
     unit: Unit, spec: Specification, via: Operations, *, own: bool, ten: bool, levels: bool, lights: int
 ) -> Iterator[Declaration]:
     """Music and custom effects, from the lamp's own editors below 1.03.01 or the protocol ID's from then on."""
+    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     protocol_1 = pair in ("1/1", "1/2")
     standard = ten and not own
@@ -121,7 +122,9 @@ def _editors(
         before_write_interval=0.3 if unit.hardware_1x and not own else 0.0,
     )
     if not ten:
-        yield spec.design(unit.menu.palettes(combined=True), via.early_upload_then_start)
+        yield spec.design(
+            unit.menu.palettes(combined=True), via.early_upload_then_start.with_before_write_interval(upload_wait)
+        )
     elif own:
         yield spec.design(unit.menu.palettes(combined=True), via.strip_palette_upload)
     else:

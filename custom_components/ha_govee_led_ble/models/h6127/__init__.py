@@ -101,19 +101,24 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations, *, ten: bool) -> Iterator[Declaration]:
     """The lamp's own music and palettes, with four colours a palette below 1.01.20."""
+    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.music(PLAIN_MUSIC, via.plain_music, sensitivity=(0, 99))
     palettes = (
         unit.menu.palettes(PALETTE, combined=True)
         if unit.firmware.at_least("1.01.20")
         else unit.menu.palettes(FOUR_COLOUR_PALETTE)
     )
-    yield spec.design(palettes, via.strip_palette_upload if ten else via.early_upload_then_start)
+    yield spec.design(
+        palettes,
+        via.strip_palette_upload if ten else via.early_upload_then_start.with_before_write_interval(upload_wait),
+    )
 
 
 def _editors(
     unit: Unit, spec: Specification, via: Operations, *, ten: bool, levels: bool, lights: int
 ) -> Iterator[Declaration]:
     """Music and custom effects that the protocol ID selects."""
+    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     uploaded_music = (
         (not ten and fw.at_least("1.07.00"))
@@ -131,7 +136,10 @@ def _editors(
         sensitivity=(0, 99),
         before_write_interval=0.3 if unit.hardware_1x else 0.0,
     )
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start if ten else via.early_upload_then_start)
+    yield spec.design(
+        unit.menu.palettes(combined=True),
+        via.upload_then_start if ten else via.early_upload_then_start.with_before_write_interval(upload_wait),
+    )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:
         yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_before_write_interval(wait_on_1x))

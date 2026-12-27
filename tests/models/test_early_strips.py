@@ -29,7 +29,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, heard, lamp_for
 from tests.frames import frame
-from tests.identified import resolve_for
+from tests.identified import protocol_ids, resolve_for
 
 
 @pytest.mark.parametrize(
@@ -208,3 +208,24 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
     interval = before_write_interval(model, palette)
     assert (interval if interval is not None else model.pacing.byte_index_upload_interval) == 0
+
+
+@pytest.mark.parametrize(
+    "sku",
+    "H6053 H6102 H6117 H6125 H6127 H6138 H6139 H613B H613C H613D H613E H6144 H6159 H6179 H6181 H6182 H6195 "
+    "H6199".split(),
+)
+@pytest.mark.parametrize(("hardware", "wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
+def test_early_palette_uploads_wait_as_the_device_page_does(sku: str, hardware: str, wait: float) -> None:
+    palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
+    early = set()
+    for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
+        for firmware in ("1.02.00", "1.04.00", "1.08.00"):
+            model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware=hardware)
+            try:
+                sent = frames(model, palette)
+            except ValueError:
+                continue
+            if sent[0][0] == EARLY_UPLOAD_PREFIX:
+                early.add(before_write_interval(model, palette))
+    assert early in ({wait}, set())

@@ -66,7 +66,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         before_write_interval=0.3 if unit.hardware_1x else 0.0,
     )
     yield spec.design(
-        unit.menu.palettes(combined=True), via.early_upload_then_start if protocol_1 else via.upload_then_start
+        unit.menu.palettes(combined=True),
+        via.early_upload_then_start.with_before_write_interval(scene_wait) if protocol_1 else via.upload_then_start,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:

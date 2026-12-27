@@ -19,7 +19,6 @@ from ..protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_DELAY,
     EARLY_UPLOAD_PREFIX,
     QUERY_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
@@ -265,9 +264,7 @@ class Exchange:
         elif isinstance(event, Ack) and not event.ok:
             trace.failure(generation, "wait_ended", "rejected", prefix=prefix, position=position)
 
-    def _write_interval(self, prefix: int, previous: int | None, interval: float | None) -> float:
-        if prefix == EARLY_UPLOAD_PREFIX or (previous == EARLY_UPLOAD_PREFIX and prefix == COMMAND_PREFIX):
-            return EARLY_UPLOAD_DELAY
+    def _write_interval(self, previous: int | None, interval: float | None) -> float:
         if interval is not None:
             return interval
         if previous != BYTE_INDEX_UPLOAD_PREFIX:
@@ -300,7 +297,7 @@ class Exchange:
         for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
             previous = frames[index - 1][0] if index else None
             follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
-            if interval := self._write_interval(frame[0], previous, before_write_interval):
+            if interval := self._write_interval(previous, before_write_interval):
                 await asyncio.sleep(interval)
             if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
                 self.link.trace.stage(
