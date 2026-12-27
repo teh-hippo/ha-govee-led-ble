@@ -62,12 +62,6 @@ def gradual(value: int) -> bytes:
     return flag("gradual", value)
 
 
-def signal(name: str) -> bytes:
-    """A command that is only its name."""
-    root, _ = _frame(Cmd.CommandOp[name], Cmd.EmptyCmd)
-    return serialize_frame(root)
-
-
 def configured_strings(count: int) -> bytes:
     root, body = _frame(Cmd.CommandOp.configured_strings, Cmd.ConfiguredStringsCmd, 24)
     body.count = count

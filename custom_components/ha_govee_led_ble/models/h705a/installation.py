@@ -1,13 +1,18 @@
 """The recount of installed lights that this lamp offers on request."""
 
-from functools import partial
-
-from ...protocol.writers import standard_commands
+from ...protocol.frame import child, schema_root, serialize_frame
 from ..actions import Action
 from ..status import Read
 
-REFRESH_INSTALLATION = Action(
-    "refresh_installation",
-    partial(standard_commands.signal, "refresh_installation"),
-    then=(Read.PHYSICAL_IC_COUNT,),
-)
+
+def _refresh_installation() -> bytes:
+    wire = schema_root("h705a")
+    root = wire.Write()
+    root.header = schema_root("framing").Prefix.command
+    root.body = child(wire.CommandWrite, root)
+    root.body.opcode = wire.CommandOp.refresh_installation
+    root.body.body = child(wire.RefreshInstallationCmd, root.body)
+    return serialize_frame(root)
+
+
+REFRESH_INSTALLATION = Action("refresh_installation", _refresh_installation, then=(Read.PHYSICAL_IC_COUNT,))

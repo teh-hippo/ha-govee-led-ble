@@ -58,22 +58,18 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
-          any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
-            - standard_commands::command_op::curtain_direction
+          in-enum: true
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi_cmd
-            'standard_commands::command_op::curtain_direction': flag_cmd
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi_cmd
+            'command_op::curtain_direction': flag_cmd
   status_query:
     seq:
       - id: domain
@@ -1192,6 +1188,11 @@ types:
         repeat: expr
         repeat-expr: num_colours
 enums:
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x39: curtain_direction
   curtain_effect_type:
     1: undulate
     2: flow

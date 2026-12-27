@@ -2,6 +2,7 @@ meta:
   id: h705a
   title: Govee H705A BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/selectors

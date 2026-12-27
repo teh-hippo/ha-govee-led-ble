@@ -26,12 +26,9 @@ seq:
         'command_op::brightness': brightness_cmd
         'command_op::multi': multi_cmd
         'command_op::gradual': flag_cmd
-        'command_op::curtain_direction': flag_cmd
         'command_op::gradual_early': flag_cmd
         'command_op::current_limit': flag_cmd
         'command_op::configured_strings': configured_strings_cmd(24)
-        'command_op::refresh_installation': empty_cmd
-        'command_op::brightness_mode': flag_cmd
   - id: checksum
     type: u1
 enums:
@@ -44,11 +41,8 @@ enums:
     0x14: gradual_early  # the gradual register where the early command language keeps it
     0x30: strip_direction  # camera_controls uses this opcode without a selector
     0x31: camera_position
-    0x39: curtain_direction
     0x7c: delete_preset
-    0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw
-    0x45: brightness_mode
     0x46: scene_group_editor  # light_count uses this opcode for its calibration
     0x48: scene_group_layout
     0x50: dreamview_brightness
@@ -79,10 +73,6 @@ enums:
     0x02: brightness
     0x05: gradient
 types:
-  empty_cmd:
-    seq:
-      - id: padding
-        contents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   configured_strings_cmd:
     params:
       - id: maximum
