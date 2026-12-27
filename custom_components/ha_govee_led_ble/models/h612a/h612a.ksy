@@ -918,18 +918,26 @@ types:
       - id: text_bytes
         size-eos: true
   physical_ic_count_reply:
+    doc: |
+      Lights and sections on each output.  A first count of 0x1000 or more means the
+      lamp sent it one byte late, so it is read again from byte 1.
     seq:
-      - id: first_count
-        type: u2be
+      - id: first_sent
+        type: s2be
       - id: first_sections
         type: s1
       - id: second_count
-        type: u2be
+        type: s2be
       - id: second_sections
         type: s1
       - id: unknown_tail
         size-eos: true
     instances:
+      first_shifted:
+        pos: 1
+        type: s2be
+      first_count:
+        value: 'first_sent < 0x1000 ? first_sent : first_shifted'
       count:
         value: first_count + second_count
   installed_light_count_reply:

@@ -291,6 +291,12 @@ def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() ->
     assert decode(model, frame(0xEE, 0x22, 0, 21)) is None
 
 
+def test_h612a_reads_a_late_first_count_from_byte_one() -> None:
+    model = _current("H612A")
+    late = decode(model, frame(0xAA, 0x40, 0x20, 0, 8, 0, 6, 3))
+    assert isinstance(late, Reply) and late.identity == {"physical_ic_count": "14"}
+
+
 def test_h607c_brightness_report_is_its_second_byte() -> None:
     model = resolve_for(MODELS["H607C"], firmware="3.02.01", hardware="3.04.01", protocol="2/1")
     event = decode(model, frame(0xEE, 0x20, 0x02, 0x3C))
