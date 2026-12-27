@@ -9,6 +9,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H1A42:** Illumination and White Light are offered as in the reference, but an owner's lamp on
   firmware 1.01.07 refused both ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
+- **H60A6:** Studio cannot yet build Paint or point-group designs that span more than one part or layer.
 - **H6093:** Protocols 1/2 and 2/1 do not report their appearance,
   so **Stars** and **Aurora** edits change the last look edited in Home Assistant.  Before any, that is green and blue
   aurora with flickering, moving stars.
