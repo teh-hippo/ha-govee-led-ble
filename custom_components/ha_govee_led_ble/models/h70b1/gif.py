@@ -76,25 +76,30 @@ def _frames(raw: Mapping[str, Any]) -> list[_Frame]:
     return decoded
 
 
-def _fitted(frames: list[_Frame], count: int) -> list[_Frame]:
-    """Spread `count` frames evenly through the GIF, each lasting until the next, fewer while over the budget."""
+def _thinned(images: list[bytes], delays: list[int], count: int) -> list[_Frame]:
+    """Keep `count` frames spread evenly through the GIF, fewer while over the budget.
+
+    Each kept frame lasts until the next, and like the app that lasting is written over the frame's own delay,
+    so a retry after overflowing the budget adds up delays already added.
+    """
     if count < 1:
         raise EffectError("a frame of this GIF is too detailed for the curtain")
     if count == 1:
-        return frames[:1] if len(frames[0][0]) + _FRAME_HEAD <= _BUDGET else _fitted(frames, 0)
-    step = len(frames) // (count - 1)
+        return [(images[0], delays[0])] if len(images[0]) + _FRAME_HEAD <= _BUDGET else _thinned(images, delays, 0)
+    step = len(images) // (count - 1)
     spread = (count - 1) * step
-    chosen: list[_Frame] = []
+    kept: list[int] = []
     used = 0
     for start in range(0, spread, step):
-        used += len(frames[start][0]) + _FRAME_HEAD
+        used += len(images[start]) + _FRAME_HEAD
         if used > _BUDGET:
-            return _fitted(frames, len(chosen))
-        chosen.append((frames[start][0], sum(delay for _, delay in frames[start : start + step])))
-    last = frames[-1][0]
-    if used + len(last) + _FRAME_HEAD > _BUDGET:
-        return _fitted(frames, count - 1)
-    return [*chosen, (last, sum(delay for _, delay in frames[spread:]))]
+            return _thinned(images, delays, len(kept))
+        delays[start] = sum(delays[start : start + step])
+        kept.append(start)
+    if used + len(images[-1]) + _FRAME_HEAD > _BUDGET:
+        return _thinned(images, delays, count - 1)
+    delays[-1] = sum(delays[spread:])
+    return [(images[index], delays[index]) for index in (*kept, len(images) - 1)]
 
 
 def encode(raw: Mapping[str, Any]) -> bytes:
@@ -102,7 +107,7 @@ def encode(raw: Mapping[str, Any]) -> bytes:
     root = _WIRE.CurtainGif()
     root.frames = []
     size = 1
-    for image, delay in _fitted(frames, len(frames)):
+    for image, delay in _thinned([image for image, _ in frames], [delay for _, delay in frames], len(frames)):
         node = child(_WIRE.GifFrame, root)
         node.duration, node.len_image, node.image = min(delay // 10, _MAX_DURATION), len(image), image
         root.frames.append(node)

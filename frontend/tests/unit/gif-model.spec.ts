@@ -55,6 +55,17 @@ describe("GIF import", () => {
     expect(fitted.map(frame => frame.duration)).toStrictEqual([100, 100, 100, 100, 100, 200]);
   });
 
+  it("gives the first of two frames both delays and the last none, like the app", () => {
+    const frames = [{ image: new Uint8Array(96), duration: 100 }, { image: new Uint8Array(96), duration: 200 }];
+    expect(fitFrames(frames, { budget: 200, frame_head: 4 }).map(frame => frame.duration)).toStrictEqual([300, 0]);
+    expect(fitFrames(frames, { budget: 199, frame_head: 4 }).map(frame => frame.duration)).toStrictEqual([300]);
+  });
+
+  it("adds up delays already added when retrying fewer frames, like the app", () => {
+    const frames = Array.from({ length: 7 }, (_, index) => ({ image: new Uint8Array(index === 6 ? 196 : 96), duration: 10 * (index + 1) }));
+    expect(fitFrames(frames, { budget: 450, frame_head: 4 }).map(frame => frame.duration)).toStrictEqual([120, 210, 70]);
+  });
+
   it("refuses a file that is not a GIF", () => {
     expect(() => decodeGif(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))).toThrow("not a GIF");
   });

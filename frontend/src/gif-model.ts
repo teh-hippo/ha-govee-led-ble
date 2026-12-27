@@ -230,24 +230,30 @@ export async function pngFrame(pixels: Uint8Array, width: number): Promise<Uint8
 
 type Picture = { image: Uint8Array; duration: number };
 
-/** Spreads `count` frames evenly through the GIF, each lasting until the next, fewer while the pictures overflow one upload. */
-export function fitFrames(frames: Picture[], catalogue: Pick<GifCatalogue, "budget" | "frame_head">, count = frames.length): Picture[] {
+/** Spreads frames evenly through the GIF, each lasting until the next, fewer while the pictures overflow one upload. */
+export function fitFrames(frames: Picture[], catalogue: Pick<GifCatalogue, "budget" | "frame_head">): Picture[] {
+  return thinFrames(frames, frames.map(frame => frame.duration), catalogue, frames.length);
+}
+
+/** Each kept frame's lasting is written over its own delay, as the app does, so a retry after overflowing adds up delays already added. */
+function thinFrames(frames: Picture[], delays: number[], catalogue: Pick<GifCatalogue, "budget" | "frame_head">, count: number): Picture[] {
   const size = (frame: Picture) => frame.image.length + catalogue.frame_head;
   if (count < 1) throw new GifError("A frame of this GIF is too detailed for the light.");
-  if (count === 1) return size(frames[0]) <= catalogue.budget ? frames.slice(0, 1) : fitFrames(frames, catalogue, 0);
+  if (count === 1) return size(frames[0]) <= catalogue.budget ? [{ image: frames[0].image, duration: delays[0] }] : thinFrames(frames, delays, catalogue, 0);
   const step = Math.floor(frames.length / (count - 1));
   const spread = (count - 1) * step;
-  const lasting = (start: number, end: number) => frames.slice(start, end).reduce((total, frame) => total + frame.duration, 0);
-  const chosen: Picture[] = [];
+  const lasting = (start: number, end: number) => delays.slice(start, end).reduce((total, delay) => total + delay, 0);
+  const kept: number[] = [];
   let used = 0;
   for (let start = 0; start < spread; start += step) {
     used += size(frames[start]);
-    if (used > catalogue.budget) return fitFrames(frames, catalogue, chosen.length);
-    chosen.push({ image: frames[start].image, duration: lasting(start, start + step) });
+    if (used > catalogue.budget) return thinFrames(frames, delays, catalogue, kept.length);
+    delays[start] = lasting(start, start + step);
+    kept.push(start);
   }
-  const last = frames[frames.length - 1];
-  if (used + size(last) > catalogue.budget) return fitFrames(frames, catalogue, count - 1);
-  return [...chosen, { image: last.image, duration: lasting(spread, frames.length) }];
+  if (used + size(frames[frames.length - 1]) > catalogue.budget) return thinFrames(frames, delays, catalogue, count - 1);
+  delays[frames.length - 1] = lasting(spread, frames.length);
+  return [...kept, frames.length - 1].map(index => ({ image: frames[index].image, duration: delays[index] }));
 }
 
 /** The crop of every frame as the light's pictures, keeping as many as fit in one upload. */

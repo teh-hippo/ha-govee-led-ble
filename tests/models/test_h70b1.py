@@ -248,6 +248,11 @@ def test_gif_frames_keep_their_pictures_and_timing() -> None:
     assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
 
 
+def test_a_two_frame_gif_plays_both_frames_in_the_first_like_the_app() -> None:
+    _, pictures = _gif_upload((_png(*[(255, 0, 0)] * 520), 300), (_png(*[(0, 0, 255)] * 520), 10))
+    assert [duration for duration, _ in pictures] == [31, 0]
+
+
 def _noisy(count: int) -> list[str]:
     return [_png(*(tuple(os.urandom(3)) for _ in range(520))) for _ in range(count)]
 
