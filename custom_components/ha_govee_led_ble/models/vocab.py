@@ -21,6 +21,7 @@ from ..protocol.writers import (
     standard_queries,
 )
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
+from ..protocol.writers.cut_length import CutLength
 from ..protocol.writers.effect_bodies import (
     QuantitySelection,
     RandomSelection,
@@ -466,6 +467,7 @@ __all__ = [
     "WHOLE_LIGHT_PALETTE",
     "YELLOW",
     "BarMask",
+    "CutLength",
     "BlankScreenTimerChoices",
     "Capability",
     "Clock",

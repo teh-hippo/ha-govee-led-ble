@@ -2,11 +2,16 @@
 
 from collections.abc import Iterator
 
-from ...protocol.writers.cut_length import CutLength
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
+from ..vocab import (
+    CutLength,
+    StaticColour,
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+)
 from .effects import LAYERS, NATIVE, PAINT, PALETTE
 from .music import music
 
