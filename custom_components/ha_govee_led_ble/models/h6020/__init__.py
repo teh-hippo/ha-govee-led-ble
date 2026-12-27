@@ -44,6 +44,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         SWITCHES["speaker_pairing"],
         SWITCHES["pairing_sound"],
         SWITCHES["pairing_effect"],
+        SWITCHES["silent_power_up"],
         SWITCHES["energy_saving"],
     )
     if unit.firmware.at_least("1.00.25"):

@@ -25,6 +25,7 @@ _SPEAKER_AND_ENERGY = {
     "speaker_pairing",
     "pairing_sound",
     "pairing_effect",
+    "silent_power_up",
     "energy_saving",
 }
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
@@ -253,6 +254,7 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
         ("speaker_pairing", 2, "00400000"),
         ("pairing_sound", 3, "00100000"),
         ("pairing_effect", 4, "00200000"),
+        ("silent_power_up", 5, "00080000"),
         ("bluetooth_speaker", 6, "00800000"),
         ("energy_saving", 7, "00040000"),
         ("indicator_light", 8, "00020000"),

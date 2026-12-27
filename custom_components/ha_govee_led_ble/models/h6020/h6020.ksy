@@ -872,7 +872,7 @@ types:
         doc: The switch number. 0 selects the light, 1 the base; the model names the others.
         type: u1
         valid:
-          any-of: [0, 1, 2, 3, 4, 6, 7, 8, 0x0a, 0x0b]
+          any-of: [0, 1, 2, 3, 4, 5, 6, 7, 8, 0x0a, 0x0b]
       - id: value
         type: u1
         valid:
@@ -1197,6 +1197,8 @@ types:
         value: (speaker_flags & 0x20) != 0
       pairing_sound:
         value: (speaker_flags & 0x10) != 0
+      silent_power_up:
+        value: (speaker_flags & 0x08) != 0
       energy_saving:
         value: (speaker_flags & 0x04) != 0
       indicator_light:

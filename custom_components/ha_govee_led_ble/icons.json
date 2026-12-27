@@ -167,6 +167,9 @@
       "touch_wake": {
         "default": "mdi:gesture-tap"
       },
+      "silent_power_up": {
+        "default": "mdi:volume-off"
+      },
       "touch_key": {
         "default": "mdi:gesture-tap-button"
       },

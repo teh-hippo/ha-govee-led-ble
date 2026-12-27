@@ -645,6 +645,9 @@
       "touch_wake": {
         "name": "Wake on touch"
       },
+      "silent_power_up": {
+        "name": "Silent power-up"
+      },
       "touch_key": {
         "name": "Touch key"
       },
