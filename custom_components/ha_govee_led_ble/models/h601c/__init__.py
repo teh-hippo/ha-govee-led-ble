@@ -6,11 +6,11 @@ from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Read
 from ..vocab import (
-    WHOLE_LIGHT_PALETTE,
     colour_from_mode_reply_not_mode_0b,
     exactly,
     white_swatch_sent_with_kelvin,
 )
+from .effects import PALETTE
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -30,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(wait))
     upload = via.upload_then_start.with_before_write_interval(wait)
-    yield spec.design(unit.menu.palettes(WHOLE_LIGHT_PALETTE, combined=True), upload)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), upload)
 
     yield spec.reports(read.power, read.brightness, read.static_mode, read.scene, read.external_music)
 
