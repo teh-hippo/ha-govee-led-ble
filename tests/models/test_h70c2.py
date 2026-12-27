@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.content import PALETTE_COMBINED_KIND, PALETTE_KIND
+from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
@@ -119,3 +119,23 @@ def test_strike_sends_its_brightness_limits_and_no_variant() -> None:
     content = {"kind": PALETTE_KIND, "family": 140, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
     sent = frames(_at("1.00.14"), compile_content(_at("1.00.14"), content, diy_code=37).intent)
     assert sent[0][4:13] == bytes.fromhex("048c3203ff00001450")
+
+
+@pytest.mark.parametrize("slot", [None, 800])
+def test_paint_always_starts_as_number_800(slot: int | None) -> None:
+    model = _at("1.00.14")
+    content = _paint()
+    sent = frames(model, compile_content(model, content, diy_code=slot).intent)
+    assert sent[0][:1] == b"\xa3" and sent[-1][:5] == bytes.fromhex("33050a2003")
+
+
+def test_paint_refuses_another_slot() -> None:
+    model = _at("1.00.14")
+    content = _paint()
+    with pytest.raises(EffectError, match="code 800"):
+        compile_content(model, content, diy_code=37)
+
+
+def _paint() -> dict:
+    segments = [[255, 0, 0]] + [None] * 199
+    return {"kind": PAINTED_KIND, "effect": "clockwise", "speed": 50, "brightness": 100, "segments": segments}

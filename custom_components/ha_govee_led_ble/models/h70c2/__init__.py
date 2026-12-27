@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.palettes(EXTENDED_PALETTE if unit.firmware.at_least("1.00.14") else PALETTE, combined=True),
         via.upload_then_start,
     )
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights), via.upload_then_start(fixed=800))
     yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4))
