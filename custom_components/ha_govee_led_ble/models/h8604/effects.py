@@ -34,7 +34,13 @@ PALETTE = PaletteSpec(
         PaletteFamily(8, "stream", "Stream", _DIRECTIONS),
         PaletteFamily(9, "flow", "Flow", _DIRECTIONS),
         PaletteFamily(
-            10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
+            10,
+            "chase",
+            "Chase",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=3,
+            supports_multi=False,
+            speed_default=100,
         ),
         PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False, fixed_speed=50),
     ),

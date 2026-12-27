@@ -66,6 +66,7 @@ class PaletteFamily:
     fixed_speed: int | None = None
     secondary_default: Rgb | None = None
     speed_min: int | None = None
+    speed_default: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

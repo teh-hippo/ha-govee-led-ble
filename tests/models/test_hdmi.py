@@ -31,6 +31,14 @@ def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, variant: int) 
     assert intent.speed == 37
 
 
+@pytest.mark.parametrize(("sku", "chase_speed"), [(LAMP_SKU, 100), ("H605C", None), ("H6097", None), ("H6099", None)])
+def test_new_chase_starts_at_the_lamps_own_speed(sku: str, chase_speed: int | None) -> None:
+    effects = {
+        effect["family"]: effect for effect in catalogue(resolve_for(MODELS[sku], protocol="1/1"))["palette"]["effects"]
+    }
+    assert effects[10].get("rate_default") == chase_speed
+
+
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1"])
 @pytest.mark.parametrize("kind", ["palette", "palette_combined"])
 def test_hdmi_palette_minimum_speed(protocol: str, kind: str) -> None:
