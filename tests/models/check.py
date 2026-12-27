@@ -720,6 +720,7 @@ def _identity(model: Product) -> list[str]:
     readable = {step.read for step in reads if step.read in IDENTITY_READS}
     if model.connection.bulk_connect:
         readable.update((Read.FIRMWARE, Read.HARDWARE))
+        readable.update(used & {Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE})
         if Read.PHYSICAL_IC_COUNT in model.connection.bulk_connect:
             readable.add(Read.PHYSICAL_IC_COUNT)
     readable.add(Read.PROTOCOL_ID)
