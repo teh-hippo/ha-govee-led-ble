@@ -5,12 +5,11 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 ## Unbuilt features and known defects
 
 - **H1A42, H1A43, H1AB2 and H61F5:** Home Assistant reads the installed length but cannot recalibrate a cut strip.
-- **H7025:** Studio cannot edit original native effect documents or adjust every palette setting, including spray spacing and streamer direction.
 - **H60B0:** Studio cannot edit Family 8, advanced ripple or bottom colour-temperature layers on protocol 1/3.
   It also cannot compose separate top and side effects in the lamp's advanced editor on any protocol.
 - **H60A6:** Studio cannot author multi-part effects.  Multi-layer Paint and point-group DIY require native content.
-- **H70B1:** Studio supports a single curtain.  Joining or separating panels requires a network service.
-  If a drawing exceeds the 97-frame upload limit, reduce the number of colours or layers.
+- **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.
+  The lamp holds at most 97 frames in a drawing.  Reduce the number of colours or layers in a longer drawing.
 - **H6020 and H6022:** Drawings are not interchangeable.  Studio previews frame order and timing, not motion effects.
   File import is unavailable.
 - **H6008:** Home Assistant cannot start music.
@@ -44,7 +43,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **DreamView:** Home Assistant can manage existing groups but cannot create, clear or delete them.
   Hold mode can prevent DreamView from connecting to a member.  Release the member's Bluetooth connection first.
 - **H6195:** Only one Bluetooth connection is available.  Close the other connection if Home Assistant cannot connect.
-- **H7025:** Setup can complete without a hardware version when the lamp does not report one.
 - **H6159 and H6182:** Features that require a firmware version stay unavailable until the lamp reports it.
 - **Large uploads:** An acknowledgement arriving more than six seconds after the last packet can cause the upload to fail.
 - **Segment reads:** A lamp that returns the wrong page number can cause the read to time out.
