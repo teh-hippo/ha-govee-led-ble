@@ -534,6 +534,8 @@ def _advanced(
     records = [scenes.layer_from_content(layer) for layer in layers]
     if preset is not None and preset.refit is not None and model.lights:
         records = preset.refit(records, model.lights)
+    if preset is None and route.authored_brightness_algorithm is not None:
+        records = [scenes.with_brightness_algorithm(record, route.authored_brightness_algorithm) for record in records]
     return intents.LayeredEffect(
         tuple(records),
         code,

@@ -282,6 +282,10 @@ class Upload:
             raise ValueError("a packet gap applies to byte-index uploads")
         return Upload(replace(self.route, packet_gap=seconds))
 
+    def with_authored_brightness_algorithm(self, algorithm: int) -> Upload:
+        """Layers authored without a template travel with this brightness algorithm, whatever the content says."""
+        return Upload(replace(self.route, authored_brightness_algorithm=algorithm))
+
 
 @dataclass(frozen=True, slots=True)
 class Design:

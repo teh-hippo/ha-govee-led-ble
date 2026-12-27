@@ -93,6 +93,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
     Colour,
     ColourTemp,
+    LayeredEffect,
     MusicIntent,
     PaintDiy,
     PaletteDiy,
@@ -1298,6 +1299,17 @@ def test_h617a_templates_start_their_scene_and_another_while_edited() -> None:
     assert applied == [501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507]
     assert editing == {2002}
     assert len(uploads) == len(applied)
+
+
+def test_h617a_authored_layers_travel_with_brightness_algorithm_1_and_templates_keep_theirs() -> None:
+    model = registry.MODELS["H617A"].resolve(protocol="10/1")
+    template = layered_template(model, model.layered_presets[0].preset_id)
+    layers = [{**layer, "brightness_algorithm": 3} for layer in template["layers"]]
+    authored = compile_content(model, {"kind": template["kind"], "layers": layers}).intent
+    applied = compile_content(model, {**template, "layers": layers}).intent
+    assert isinstance(authored, LayeredEffect) and isinstance(applied, LayeredEffect)
+    assert {layer.layer_flags >> 4 for layer in authored.layers} == {1}
+    assert {layer.layer_flags >> 4 for layer in applied.layers} == {3}
 
 
 @pytest.mark.parametrize(
