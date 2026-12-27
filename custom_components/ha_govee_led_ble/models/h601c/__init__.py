@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 
-from ...protocol.frame import child, schema_root, serialize_frame
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
@@ -11,24 +10,13 @@ from ..vocab import (
     exactly,
     white_swatch_sent_with_kelvin,
 )
+from .commands import light_end
 from .effects import PALETTE
 
 protocols = ("1/1", "2/1")
 name_chosen = False
 
-
-def _light_end() -> bytes:
-    wire = schema_root("h601c")
-    root = wire.Write()
-    root.header = schema_root("framing").Prefix.command
-    root.body = child(wire.CommandWrite, root)
-    root.body.opcode = wire.CommandOp.light_end
-    root.body.body = body = child(wire.LightEndCmd, root.body)
-    body.value, body.padding = 1, [0] * 16
-    return serialize_frame(root)
-
-
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, after_connect=(_light_end(),))
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, after_connect=(light_end(),))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
