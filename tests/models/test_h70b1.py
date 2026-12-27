@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.protocol.writers.drawing import png
 from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, Scene, frames
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
 
@@ -145,8 +146,24 @@ def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
 def test_individual_rhythm_writes_each_group_with_its_own_colours() -> None:
     content = {"family": 1, "variant": 1, "speed": 50, "grouping": 2, "second_start_x": 5, "second_end_y": 20}
     sent = _uploaded({**content, "palette": [[1, 2, 3]], "secondary": [[4, 5, 6], [7, 8, 9]]})
-    expected = bytes.fromhex("01 01 32 02 00 05 01 1a 03 01 01 010203 05 03 01 14 01 00 02 040506 070809")
+    expected = bytes.fromhex("01 01 32 02 00 03 01 1a 01 00 01 010203 05 03 01 14 01 00 02 040506 070809")
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
+
+
+def test_rhythm_offers_each_grouping_its_own_start() -> None:
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="2/1")
+    undulate = next(family for family in catalogue(model)["palette"]["effects"] if family["label"] == "Undulate")
+    starts = {
+        (setting["name"], setting.get("when", {}).get("value")): setting["default"] for setting in undulate["settings"]
+    }
+    assert [starts[name, grouping] for grouping in (1, 2) for name in ("block_length", "frequency", "same_colour")] == [
+        5,
+        3,
+        1,
+        3,
+        1,
+        0,
+    ]
 
 
 @pytest.mark.parametrize(

@@ -26,12 +26,21 @@ class _Setting:
     choices: tuple[str, ...] = ()  # labels for low to high
     wire: Callable[[int], dict[str, Any]] | None = None  # the fields a value writes, when not one of its own name
     when: tuple[str, int] | None = None  # the setting and value that show this one
+    starts: tuple[str, tuple[tuple[int, int], ...]] | None = (
+        None  # the setting whose value picks this one's start, and each start
+    )
 
     def fields(self, name: str, value: int) -> dict[str, Any]:
         return {name: value} if self.wire is None else self.wire(value)
 
-    def studio(self, name: str, variants: list[int]) -> dict[str, Any]:
-        return {
+    def start(self, content: Mapping[str, Any], settings: Mapping[str, _Setting]) -> int:
+        if self.starts is None:
+            return self.default
+        name, starts = self.starts
+        return dict(starts)[_value(content, name, settings[name])]
+
+    def studio(self, name: str, variants: list[int]) -> list[dict[str, Any]]:
+        entry = {
             "name": name,
             "label": self.label,
             "min": self.low,
@@ -41,6 +50,10 @@ class _Setting:
             **({"options": list(self.choices)} if self.choices else {}),
             **({"when": _condition(self.when)} if self.when else {}),
         }
+        if self.starts is None:
+            return [entry]
+        picker, starts = self.starts
+        return [{**entry, "default": start, "when": _condition((picker, value))} for value, start in starts]
 
 
 def _condition(when: tuple[str, int]) -> dict[str, Any]:
@@ -93,7 +106,9 @@ class _CurtainFamily(OwnPaletteFamily):
         for variant in self.variants:
             for name, spec in variant.settings.items():
                 settings.setdefault((name, spec), []).append(variant.style.code)
-        studio: dict[str, Any] = {"settings": [spec.studio(name, codes) for (name, spec), codes in settings.items()]}
+        studio: dict[str, Any] = {
+            "settings": [entry for (name, spec), codes in settings.items() for entry in spec.studio(name, codes)]
+        }
         if secondary := [variant.style.code for variant in self.variants if variant.secondary]:
             studio["secondary_variants"] = secondary
             if self.secondary_label:
@@ -134,7 +149,9 @@ class _CurtainFamily(OwnPaletteFamily):
             options = child(chosen.options_type, body)
             setattr(body, chosen.options, options)
             for name, spec in chosen.settings.items():
-                for attribute, wire in spec.fields(name, _value(content, name, spec)).items():
+                for attribute, wire in spec.fields(
+                    name, _value(content, name, spec, spec.start(content, chosen.settings))
+                ).items():
                     setattr(options, attribute, wire)
                     written += 1
             if chosen.implied is not None:
@@ -248,8 +265,24 @@ def _rhythm_area(
     }
 
 
+_UNIFIED = int(_WIRE.RhythmGrouping.unified)
 _INDIVIDUAL = int(_WIRE.RhythmGrouping.individual)
-_RHYTHM_AREA = _rhythm_area(start_x=0, block_length=5, start_y=1, end_y=_ROWS, frequency=3, same_colour=1)
+
+
+def _by_grouping(unified: _Setting, first_group: _Setting) -> _Setting:
+    if unified.default == first_group.default:
+        return unified
+    return replace(unified, starts=("grouping", ((_UNIFIED, unified.default), (_INDIVIDUAL, first_group.default))))
+
+
+_RHYTHM_AREA = {
+    name: _by_grouping(unified, first_group)
+    for (name, unified), first_group in zip(
+        _rhythm_area(start_x=0, block_length=5, start_y=1, end_y=_ROWS, frequency=3, same_colour=1).items(),
+        _rhythm_area(start_x=0, block_length=3, start_y=1, end_y=_ROWS, frequency=1, same_colour=0).values(),
+        strict=True,
+    )
+}
 _SECOND_GROUP = {
     f"second_{name}": replace(spec, label=f"Group 2 {spec.label}", wire=_unwritten, when=("grouping", _INDIVIDUAL))
     for name, spec in _rhythm_area(
@@ -257,7 +290,14 @@ _SECOND_GROUP = {
     ).items()
 }
 _RHYTHM = {
-    "grouping": _Setting("Group Effect", 1, 1, 2, ("Unified", "Individual"), _Enum(_WIRE.RhythmGrouping, "grouping")),
+    "grouping": _Setting(
+        "Group Effect",
+        _UNIFIED,
+        _UNIFIED,
+        _INDIVIDUAL,
+        ("Unified", "Individual"),
+        _Enum(_WIRE.RhythmGrouping, "grouping"),
+    ),
     **_RHYTHM_AREA,
     **_SECOND_GROUP,
 }
@@ -369,8 +409,10 @@ def _point_settings(shape: int, point: int) -> dict[str, _Setting]:
     }
 
 
-def _value(content: Mapping[str, Any], name: str, spec: _Setting) -> int:
-    return integer(content, name, spec.low, spec.high) if name in content else spec.default
+def _value(content: Mapping[str, Any], name: str, spec: _Setting, start: int | None = None) -> int:
+    if name in content:
+        return integer(content, name, spec.low, spec.high)
+    return spec.default if start is None else start
 
 
 def _point(options: Any, content: Mapping[str, Any], _colours: _Colours, settings: Mapping[str, _Setting]) -> int:
