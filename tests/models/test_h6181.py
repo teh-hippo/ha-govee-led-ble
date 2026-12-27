@@ -95,7 +95,7 @@ def test_advertised_id_selects_explicit_kelvin_for_either_static_tag(tag: str, p
     ("name", "protocol", "firmware", "hardware", "plain", "upload"),
     [
         ("ihoment_", (10, 2), "4.00.00", "1.99.99", None, False),
-        ("ihoment_", (10, 2), "4.00.00", "2.00.00", None, False),
+        ("ihoment_", (10, 2), "4.00.00", "2.00.00", "breathe", False),
         ("GBK_", (10, 2), "4.00.00", "1.99.99", None, False),
         ("GBK_", (10, 1), "1.02.99", "2.01.00", "breathe", False),
         ("GBK_", (10, 1), "1.03.00", "2.01.00", "breathe", True),
