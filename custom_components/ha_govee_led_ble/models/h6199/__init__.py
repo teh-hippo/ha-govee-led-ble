@@ -82,7 +82,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fw.at_least("1.06.01") if unit.hardware_1x else hardware_reported and fw.at_least("1.07.02")
     )
     if offers_layers:
-        yield spec.design(unit.menu.layers, via.workshop_then_start.with_before_write_interval(wait_before_each_write))
+        layers_wait = 0.12 if unit.hardware_1x else 0.0
+        yield spec.design(unit.menu.layers, via.workshop_then_start.with_before_write_interval(layers_wait))
     yield spec.reports(
         read.mode,
         read.camera_status,

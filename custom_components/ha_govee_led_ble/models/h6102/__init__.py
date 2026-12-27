@@ -99,7 +99,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     else:
         yield SCENES_BELOW_1_03_01
-        yield spec.reports(read.mode(unused=_MODES_FROM_1_03_01))
+        yield spec.reports(read.mode(unused=_MODES_FROM_1_03_01), read.nothing_unasked)
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations) -> Iterator[Declaration]:
@@ -135,10 +135,11 @@ def _editors(
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
     )
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start if ten else via.early_upload_then_start)
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_before_write_interval(wait_on_1x))
     if fw.at_least("1.04.00") or ten or pair == "1/2":
-        layers = via.workshop_then_start.with_packet_gap(0.1)
+        layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers)
