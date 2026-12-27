@@ -54,6 +54,7 @@ UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
 DAY_SYNC: tuple[str, None] = ("day_sync", None)
 COLOUR_FALLBACK = "colour_fallback"
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
+_UNREADABLE_COUNT = 0x1000  # the app's reread of so large a count always fails, so the count it had stands
 
 
 @dataclass(frozen=True)
@@ -197,7 +198,11 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
         if isinstance(sections, SectionLayout)
         else geometry.lights
     )
-    reported = count
+    reported: int | None = count
+    if count >= _UNREADABLE_COUNT:
+        if key[0] == REPORT:
+            return None
+        count, reported = geometry.lights or 0, None
     limit = geometry.physical_limit or most
     if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
         if count < 1:

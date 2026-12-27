@@ -1158,6 +1158,14 @@ def test_installed_length_can_exceed_nominal_without_adding_sections(sku: str, s
     assert (model.paint_count, model.segments) == (101, sections)
 
 
+@pytest.mark.parametrize("sku", ["H1A42", "H1AB2", "H8604"])
+def test_a_count_of_0x1000_or_more_leaves_the_count_as_it_was(sku: str) -> None:
+    model = resolve_for(MODELS[sku], protocol="1/1")
+    reply = decode(model, frame(0xAA, 0x40, 0x10, 0x00))
+    assert isinstance(reply, Reply) and reply.fields["physical_ic_count"] is None
+    assert reply.identity == {"physical_ic_count": str(model.geometry.lights)}
+
+
 @pytest.mark.parametrize("lamp", ["H6042"], indirect=True)
 async def test_bar_power_recovery_reads_mode_brightness_then_both_pages(setup_entry, lamp) -> None:
     device = (await setup_entry("H6042")).runtime_data.device
