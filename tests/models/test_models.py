@@ -1265,7 +1265,7 @@ def test_ordinary_layered_menu_uses_installed_count_and_starts_each_preset(curre
     )
 
 
-@pytest.mark.parametrize("sku", ["H617A", "H617C", "H617E", "H617F", "H619A"])
+@pytest.mark.parametrize("sku", ["H617C", "H617E", "H617F", "H619A"])
 def test_advanced_variants_keep_distinct_uploads_and_shared_selectors(sku: str) -> None:
     model = registry.MODELS[sku].resolve(protocol="2/1" if sku == "H619A" else "10/1")
     uploads = set()
@@ -1282,6 +1282,22 @@ def test_advanced_variants_keep_distinct_uploads_and_shared_selectors(sku: str) 
     assert reverse["area"] == {"start_tenths": 9, "width_tenths": 2}
     assert reverse["overall_movement"]["direction"] == 2
     assert reverse["brightness_patterns"][0]["order"] == 0
+
+
+def test_h617a_templates_start_their_scene_and_another_while_edited() -> None:
+    model = registry.MODELS["H617A"].resolve(protocol="10/1")
+    uploads, applied, editing = set(), [], set()
+    for preset in model.layered_presets:
+        content = layered_template(model, preset.preset_id)
+        draft = frames(model, compile_content(model, content, draft=True).intent)
+        final = frames(model, compile_content(model, content).intent)
+        assert draft[:-1] == final[:-1]
+        applied.append(int.from_bytes(final[-1][3:5], "little"))
+        editing.add(int.from_bytes(draft[-1][3:5], "little"))
+        uploads.add(b"".join(final[:-1]))
+    assert applied == [501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507]
+    assert editing == {2002}
+    assert len(uploads) == len(applied)
 
 
 @pytest.mark.parametrize(

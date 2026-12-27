@@ -182,7 +182,7 @@ function decodeLayeredCatalogue(value: unknown, name: string): NonNullable<Devic
       return {
         id: string(template.id, `${name}.templates[${index}].id`),
         label: string(template.label, `${name}.templates[${index}].label`),
-        category: choice(template.category, ["advanced"], `${name}.templates[${index}].category`),
+        category: choice(template.category, ["effects", "advanced"], `${name}.templates[${index}].category`),
       };
     }),
   };

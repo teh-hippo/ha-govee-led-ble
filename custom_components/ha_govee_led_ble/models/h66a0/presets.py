@@ -68,13 +68,13 @@ _MENU = {
 def layers(lights: int) -> tuple[LayeredPreset, ...]:
     if type(lights) is not int or not 1 <= lights <= _MAX_SELECTION_WIDTH:
         raise ValueError("template geometry needs a positive two-byte IC count")
-    bloom = bloom_layers(lights)
+    bloom = bloom_layers(lights, sweep=MUSIC_PALETTE)
     patterns = {
         _METEOR: meteor_layers(),
         _SHOWER: shower_layers(lights),
         _BLOOM: bloom,
         _BLOOM_TWO_WAY: bloom,
-        _STACK: stack_layers(),
+        _STACK: stack_layers(sweep=MUSIC_PALETTE),
     }
     presets = []
     for identifier, (name, family, direction) in _MENU.items():

@@ -15,7 +15,7 @@ from .layered_presets import (
     refit_bloom,
     rgbic_layers,
 )
-from .music import MUSIC_PALETTE, Rgb
+from .music import BLUE, MUSIC_PALETTE, Rgb
 
 _STILL = LayeredMovementSpec(0, 0, False, False, 0)
 
@@ -68,7 +68,83 @@ def shower_layers(lights: int) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     return shower, _reverse_meteors(shower, (9, 5, 2))
 
 
-def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
+def brilliant_layers(*, gradual: bool) -> tuple[LayeredLayerSpec, ...]:
+    """Twinkles over a blue background; gradual keeps half of each colour as the next arrives."""
+    layers = (
+        _layer(
+            palette=(BLUE,),
+            selection=QuantitySelection(1),
+            brightness_blocks=_brightness(0, 0, 0, 1, 25, 25),
+            colour_speed=250,
+            colour_retention=0,
+            distribution=(False, 2),
+        ),
+        _layer(
+            palette=MUSIC_PALETTE[::2],
+            selection=RandomSelection(10, 5),
+            brightness_blocks=_brightness(0, 200, 0, 1, 255, 25),
+            colour_speed=250,
+            colour_retention=10,
+            distribution=(False, 2),
+            priority=1,
+        ),
+        _layer(
+            palette=MUSIC_PALETTE[1::2],
+            selection=RandomSelection(30, 10),
+            brightness_blocks=_brightness(0, 200, 0, 1, 255, 25),
+            colour_speed=250,
+            colour_retention=10,
+            distribution=(False, 1),
+            priority=2,
+        ),
+    )
+    return tuple(replace(layer, colour_retention=50) for layer in layers) if gradual else layers
+
+
+def starry_sky_layers(lights: int) -> tuple[LayeredLayerSpec, ...]:
+    """Two sets of stars, up to two in five lights each."""
+    star_max = max(1, min(25, lights * 2 // 5))
+    return tuple(
+        _layer(
+            palette=palette,
+            selection=RandomSelection(star_max, 1),
+            brightness_blocks=_brightness(retention, 200, retention, 1, 255, low),
+            colour_speed=200,
+            colour_retention=50,
+            distribution=(False, 2),
+            selected_movement=LayeredMovementSpec(0, 0, False, False, 0),
+            priority=priority,
+        )
+        for palette, retention, low, priority in ((MUSIC_PALETTE[::2], 50, 0, 1), (MUSIC_PALETTE[1::2], 20, 50, 0))
+    )
+
+
+def sparkle_layers() -> tuple[LayeredLayerSpec, ...]:
+    """Rainbow sparkles sweeping over a dim blue background."""
+    return (
+        _layer(
+            palette=MUSIC_PALETTE,
+            selection=RandomSelection(20, 10),
+            brightness_blocks=_brightness(0, 240, 0, 0, 255, 0),
+            colour_speed=240,
+            colour_retention=0,
+            distribution=(False, 1),
+            brightness_gradient=True,
+            selected_movement=LayeredMovementSpec(0, 0, False, False, 240),
+            overall_movement=LayeredMovementSpec(0, 1, True, False, 240),
+            priority=1,
+        ),
+        _layer(
+            palette=(BLUE,),
+            selection=QuantitySelection(0, continuous=True),
+            brightness_blocks=_brightness(0, 0, 0, 0, 20, 20),
+            colour_speed=0,
+            colour_retention=50,
+        ),
+    )
+
+
+def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...]) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     colours = MUSIC_PALETTE
     bloom_twinkles = tuple(
         _layer(
@@ -113,7 +189,7 @@ def bloom_layers(lights: int, *, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tupl
     return (*bloom_twinkles, *bloom_sweep), (*bloom_twinkles, *bloom_reverse), (*bloom_twinkles, *bloom_out)
 
 
-def stack_layers(*, sweep: tuple[Rgb, ...] = MUSIC_PALETTE) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
+def stack_layers(*, sweep: tuple[Rgb, ...]) -> tuple[tuple[LayeredLayerSpec, ...], ...]:
     stack = tuple(
         _layer(
             palette=palette,
@@ -144,7 +220,7 @@ def _reverse_stack(stack: tuple[LayeredLayerSpec, ...]) -> tuple[LayeredLayerSpe
 
 def rgbic_layers_with_variants(lights: int) -> tuple[LayeredPreset, ...]:
     brilliant, sky, meteor, shower, shine, bloom, stack = rgbic_layers(lights)
-    forward, reverse, _ = bloom_layers(lights)
+    forward, reverse, _ = bloom_layers(lights, sweep=MUSIC_PALETTE)
     gradual = tuple(replace(layer, colour_retention=50) for layer in brilliant.layers)
     return (
         LayeredPreset(5011, "Brilliant / Colorful (gradual)", "advanced", gradual, scene_code=501),

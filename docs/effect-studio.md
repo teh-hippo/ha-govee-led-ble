@@ -32,7 +32,8 @@ See [known limits](known-problems.md) for what the light cannot report.
 
 ## Editors
 
-On H617A, H617C, H617E, H617F and H619A, **Advanced** offers 13 starting points across seven families.
+On H617A, **Effects** offers 13 layer templates across seven families.
+On H617C, H617E, H617F and H619A, **Advanced** offers 13 starting points across seven families.
 Choose a reverse template to start a moving pattern near the far end of the strip.
 Variants share a playback number, so the strip cannot report which variant is playing.
 

@@ -60,7 +60,8 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
       kind: "preset" as const,
       key: template.id,
       label: template.label,
-      category: template.category === "multi-layer" ? "multi-layer" as const :
+      category: template.category === "effects" ? "single-layer" as const :
+        template.category === "multi-layer" ? "multi-layer" as const :
         template.category === "advanced" ? "advanced" as const : "single-layer" as const,
     })) ?? []),
     ...(catalogue?.painted?.effects.length ? [{ kind: "paint" as const, key: "template:paint", label: "Paint", category: "single-layer" as const }] : []),
@@ -113,7 +114,8 @@ export function customEffectCategoryAvailable(context: CustomEffectListContext, 
       context.catalogue.custom_kinds.includes("layered")));
   if (category === "single-layer") {
     return Boolean(context.catalogue?.painted?.effects.length || context.catalogue?.palette?.effects.length ||
-      context.catalogue?.accumulations?.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length);
+      context.catalogue?.accumulations?.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length ||
+      context.catalogue?.layered?.templates.some(template => template.category === "effects"));
   }
   if (category === "multi-layer") {
     return ["palette_combined", "scene_groups"].some(kind => customEffectKindAvailable(context, kind));

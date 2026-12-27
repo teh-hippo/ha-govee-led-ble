@@ -70,7 +70,7 @@ class LayeredLayerSpec:
 class LayeredPreset:
     preset_id: int
     name: str
-    category: Literal["multi-layered", "advanced"]
+    category: Literal["effects", "multi-layered", "advanced"]
     layers: tuple[LayeredLayerSpec, ...]
     scene_code: int | None = None
     editor_scene_code: int | None = None

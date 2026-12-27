@@ -295,6 +295,7 @@ H6053 bars advertising without a protocol ID now offer all eight music modes eve
 H617A offers music, palettes, Paint and layer templates only when it reports protocol 10/1.
 It now waits 300 ms after each scene and palette upload packet, 100 ms after each Paint and layer upload packet,
 and 300 ms before each music write on hardware 1.x.
+Its 13 layer templates now appear under **Effects** with the lamp's own names and send the settings the lamp expects.
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
