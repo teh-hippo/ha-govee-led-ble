@@ -569,7 +569,7 @@ export interface EffectStudioModeOption { id: string; label: string }
 export interface CatalogueTemplate {
   id: string;
   label: string;
-  category: "effects" | "single-layer" | "multi-layer" | "music" | "video" | "advanced";
+  category: "effects" | "advanced";
 }
 export type CatalogueTemplateContent = EffectContent;
 export interface CatalogueTemplateDefaultDetail {

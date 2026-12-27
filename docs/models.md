@@ -160,7 +160,7 @@ A name says what happens on the wire or to state, so the lamp's folder reads wit
 | Unclear | Says what happens |
 |---|---|
 | `colour_from_section_pages_tag_0b_unconfirmed` | `colour_from_section_pages_not_mode_0b` |
-| `white_or_its_reported_rgb` | `white_or_its_reported_rgb` |
+| `retained_palette` | `section_pages_report_static_appearance_in_any_mode` |
 | `rgbic_layers_with_variants` | A menu in the lamp's folder, named for its entries |
 
 New and renamed shared names pass a [gate review](review.md).

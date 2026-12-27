@@ -112,7 +112,7 @@ def starry_sky_layers(lights: int) -> tuple[LayeredLayerSpec, ...]:
             colour_speed=200,
             colour_retention=50,
             distribution=(False, 2),
-            selected_movement=LayeredMovementSpec(0, 0, False, False, 0),
+            selected_movement=_STILL,
             priority=priority,
         )
         for palette, retention, low, priority in ((MUSIC_PALETTE[::2], 50, 0, 1), (MUSIC_PALETTE[1::2], 20, 50, 0))

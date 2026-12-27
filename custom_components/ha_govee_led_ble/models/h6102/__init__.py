@@ -12,7 +12,7 @@ from ..vocab import (
     PLAIN_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     flagged,
     normal_layers,
     send_section_rgb,
@@ -56,7 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     colour = (
         StaticColour(
             send_section_rgb_and_kelvin if levels else send_section_rgb,
-            colour_from_section_pages_tag_0b_unconfirmed,
+            colour_from_section_pages_not_mode_0b,
             white_or_its_reported_rgb,
         )
         if segmented or levels

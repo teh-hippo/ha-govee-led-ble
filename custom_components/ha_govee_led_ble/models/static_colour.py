@@ -48,8 +48,8 @@ def colour_from_section_pages(data: Any) -> Reading:
     return Reading(_kelvin(data.mode_body))
 
 
-def colour_from_section_pages_tag_0b_unconfirmed(data: Any) -> Reading:
-    """The same, for a controller that also answers with the early tag outside steady colour."""
+def colour_from_section_pages_not_mode_0b(data: Any) -> Reading:
+    """The same, but a mode reply of 0x0B does not confirm steady colour; the lamp also sends it in other modes."""
     body = getattr(data.mode_body, "modern", data.mode_body)
     return Reading(_kelvin(body), confirms_mode=_tag(data) != ColourMode.early_static.value)
 
@@ -59,7 +59,8 @@ def colour_from_mode_reply(data: Any) -> Reading:
     return _whole(data, getattr(data.mode_body, "modern", data.mode_body))
 
 
-def colour_from_mode_reply_tag_0b_unconfirmed(data: Any) -> Reading:
+def colour_from_mode_reply_not_mode_0b(data: Any) -> Reading:
+    """The mode reply carries the colour, but a mode reply of 0x0B does not confirm steady colour."""
     return replace(colour_from_mode_reply(data), confirms_mode=_tag(data) != ColourMode.early_static.value)
 
 

@@ -7,7 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
     WHOLE_LIGHT_PALETTE,
-    colour_from_mode_reply_tag_0b_unconfirmed,
+    colour_from_mode_reply_not_mode_0b,
     exactly,
     white_swatch_sent_with_kelvin,
 )
@@ -23,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=white_swatch_sent_with_kelvin(white.kelvin, read=colour_from_mode_reply_tag_0b_unconfirmed, agrees=exactly),
+        rgb=white_swatch_sent_with_kelvin(white.kelvin, read=colour_from_mode_reply_not_mode_0b, agrees=exactly),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,

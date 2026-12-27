@@ -1434,6 +1434,26 @@ async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypat
     ]
 
 
+def timeline(lamp, monkeypatch) -> list[float | int]:
+    """Each write's prefix and each requested pause, in order."""
+    handle, sleep = lamp.handle, asyncio.sleep
+    events: list[float | int] = []
+
+    def write(client, data: bytes) -> None:
+        if data[0] != QUERY_PREFIX:
+            events.append(data[0])
+        handle(client, data)
+
+    async def pause(delay: float) -> None:
+        if delay:
+            events.append(delay)
+        await sleep(delay)
+
+    monkeypatch.setattr(lamp, "handle", write)
+    monkeypatch.setattr(asyncio, "sleep", pause)
+    return events
+
+
 async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, monkeypatch) -> None:
     def music_interval(unit, spec, via, read):
         for item in MODEL.describe(unit, spec, via, read):
@@ -1441,21 +1461,14 @@ async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, 
 
     device = Device(hass, ADDRESS, replace(FAST, describe=music_interval))
     await device.refresh()
-    handle, sent = lamp.handle, []
-
-    def timed(client, data: bytes) -> None:
-        if data[0] != QUERY_PREFIX:
-            sent.append(monotonic())
-        handle(client, data)
-
-    monkeypatch.setattr(lamp, "handle", timed)
+    events = timeline(lamp, monkeypatch)
     try:
-        submitted = monotonic()
         await device.submit(MusicIntent("separation", power_on=False))
     finally:
         await device.release()
-    assert len(sent) > 2
-    assert all(after - before >= 0.02 for before, after in pairwise([submitted, *sent]))
+    writes = [index for index, event in enumerate(events) if event != 0.02]
+    assert len(writes) > 2
+    assert all(index and events[index - 1] == 0.02 for index in writes)
 
 
 async def test_a_route_packet_gap_follows_each_upload_packet(hass, lamp, monkeypatch) -> None:
@@ -1468,22 +1481,14 @@ async def test_a_route_packet_gap_follows_each_upload_packet(hass, lamp, monkeyp
 
     device = Device(hass, ADDRESS, replace(FAST, describe=gapped))
     await device.refresh()
-    handle, sent = lamp.handle, []
-
-    def timed(client, data: bytes) -> None:
-        if data[0] != QUERY_PREFIX:
-            sent.append((monotonic(), data[0]))
-        handle(client, data)
-
-    monkeypatch.setattr(lamp, "handle", timed)
+    events = timeline(lamp, monkeypatch)
     try:
-        submitted = monotonic()
         await device.submit(PaletteDiy(((0, 0),), 50, ((255, 0, 0),) * 8, combined=False, code=1))
     finally:
         await device.release()
-    assert len(sent) > 2 and sent[0][0] - submitted < 0.02
-    assert [prefix for _, prefix in sent][-1] == COMMAND_PREFIX
-    assert all(after - before >= 0.02 for (before, _), (after, _) in pairwise(sent))
+    writes = [event for event in events if event != 0.02]
+    assert len(writes) > 2 and events[0] != 0.02 and writes[-1] == COMMAND_PREFIX
+    assert events == [item for prefix in writes for item in (prefix, 0.02)][:-1]
 
 
 @pytest.mark.parametrize("fragment", [0, 1, 255])

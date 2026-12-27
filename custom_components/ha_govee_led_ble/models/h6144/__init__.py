@@ -9,7 +9,7 @@ from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     normal_layers,
     send_section_rgb,
     send_section_rgb_and_kelvin,
@@ -32,7 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000)
     colour = StaticColour(
         send_section_rgb_and_kelvin if levels else send_section_rgb,
-        colour_from_section_pages_tag_0b_unconfirmed,
+        colour_from_section_pages_not_mode_0b,
         white_or_its_reported_rgb,
     )
     lights = 50

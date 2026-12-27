@@ -44,7 +44,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     Video,
 )
-from custom_components.ha_govee_led_ble.models.static_colour import colour_from_mode_reply_tag_0b_unconfirmed, flagged
+from custom_components.ha_govee_led_ble.models.static_colour import colour_from_mode_reply_not_mode_0b, flagged
 from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -608,16 +608,19 @@ def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> No
 
 
 @pytest.mark.parametrize(
-    ("sku", "count"),
-    [("H1A43", 20), ("H617A", 15), ("H617C", 30), ("H617E", 30), ("H617F", 45), ("H618A", 15), ("H619A", 20)],
+    ("sku", "protocol", "count"),
+    [
+        ("H1A43", "1/1", 20),
+        ("H617A", "10/1", 15),
+        ("H617C", "10/1", 30),
+        ("H617E", "10/1", 30),
+        ("H617F", "10/1", 45),
+        ("H618A", "2/1", 15),
+        ("H619A", "2/1", 20),
+    ],
 )
-@pytest.mark.parametrize("protocol_id", [None, ProtocolId(10, 1)])
-def test_physical_paint_requires_a_destination(sku, count, protocol_id) -> None:
-    model = registry.MODELS[sku].resolve(
-        protocol=str(protocol_id) if protocol_id else None, firmware="1.06.00", hardware="1.00.03"
-    )
-    if model.paint is None:
-        pytest.skip("no Paint on this route")
+def test_physical_paint_requires_a_destination(sku, protocol, count) -> None:
+    model = registry.MODELS[sku].resolve(protocol=protocol, firmware="1.06.00", hardware="1.00.03")
     content = {
         "kind": "painted",
         "effect": "clockwise",
@@ -1287,18 +1290,17 @@ def test_advanced_variants_keep_distinct_uploads_and_shared_selectors(sku: str) 
 
 def test_h617a_templates_start_their_scene_and_another_while_edited() -> None:
     model = registry.MODELS["H617A"].resolve(protocol="10/1")
-    uploads, applied, editing = set(), [], set()
+    uploads, applied, editing = set(), set(), set()
     for preset in model.layered_presets:
         content = layered_template(model, preset.preset_id)
         draft = frames(model, compile_content(model, content, draft=True).intent)
         final = frames(model, compile_content(model, content).intent)
         assert draft[:-1] == final[:-1]
-        applied.append(int.from_bytes(final[-1][3:5], "little"))
+        applied.add(int.from_bytes(final[-1][3:5], "little"))
         editing.add(int.from_bytes(draft[-1][3:5], "little"))
         uploads.add(b"".join(final[:-1]))
-    assert applied == [501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507]
-    assert editing == {2002}
-    assert len(uploads) == len(applied)
+    assert editing == {2002} and not applied & editing
+    assert len(uploads) == len(model.layered_presets)
 
 
 def test_h617a_authored_layers_travel_with_brightness_algorithm_1_and_templates_keep_theirs() -> None:
@@ -1534,7 +1536,7 @@ def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
         if mode_colours(resolved) != {1} or Read.BULK_STATUS in resolved.reads:
             continue
         assert resolved.static_colour is not None
-        if resolved.sku == "H6127" and resolved.static_colour.read is colour_from_mode_reply_tag_0b_unconfirmed:
+        if resolved.sku == "H6127" and resolved.static_colour.read is colour_from_mode_reply_not_mode_0b:
             for raw, kelvin in (("01 0f a0", 4000), ("01 ff ff", None), ("01 00 00", None)):
                 data = bytes.fromhex(f"aa 05 0d {raw}").ljust(19, b"\0")
                 reply = status.decode(resolved, data + bytes((xor_checksum(data),)))

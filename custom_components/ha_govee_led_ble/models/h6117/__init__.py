@@ -12,7 +12,7 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     flagged,
     normal_layers,
     send_section_rgb,
@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload = via.strip_palette_upload if later else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
     if shared_reader or segmented:
-        reads = colour_from_section_pages_tag_0b_unconfirmed if shared_reader else colour_from_section_pages
+        reads = colour_from_section_pages_not_mode_0b if shared_reader else colour_from_section_pages
         colour = StaticColour(
             send_section_rgb_and_kelvin if shared_reader and fw.at_least("1.06.00") else send_section_rgb,
             reads,

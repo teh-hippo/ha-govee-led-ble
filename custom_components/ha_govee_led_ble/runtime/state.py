@@ -375,7 +375,7 @@ class DeviceState:
                     item.confirmed = matches
                 elif item.pending_match is not None:
                     item.pending_match = matches
-        # Segment pages show the static appearance in static mode, or always where the palette is retained.
+        # Section pages report the static appearance in static mode, or in any mode where the lamp says so.
         segments = self.section_pages_report_static_appearance_in_any_mode or self._observed_static
         baseline = evidence if self.colour_fallback else values
         for key, value in baseline.items():

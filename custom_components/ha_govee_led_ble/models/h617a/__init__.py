@@ -6,7 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
@@ -25,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin,
         white.kelvin,
-        read=colour_from_section_pages_tag_0b_unconfirmed,
+        read=colour_from_section_pages_not_mode_0b,
         agrees=white_or_its_reported_rgb,
     )
     lights = 15
@@ -38,7 +38,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes,
         via.layered_scenes(any_scene_format=unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.03")),
     )
-    if unit.listed:
+    reports_protocol_10_1 = unit.listed
+    if reports_protocol_10_1:
         yield spec.music(music, via.music, sensitivity=(0, 99), before_write_interval=0.3 if unit.hardware_1x else 0.0)
         yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
         yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))

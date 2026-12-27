@@ -6,7 +6,7 @@ from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     rgbic_layers_with_variants,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -23,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin,
         white.kelvin,
-        read=colour_from_section_pages_tag_0b_unconfirmed,
+        read=colour_from_section_pages_not_mode_0b,
         agrees=white_or_its_reported_rgb,
     )
     lights = 30

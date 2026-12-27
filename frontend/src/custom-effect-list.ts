@@ -29,7 +29,7 @@ export type CustomEffectListEntry =
   | { kind: "paint"; key: string; label: string; category: "single-layer" }
   | { kind: "spatial"; key: string; label: string; category: "single-layer" | "advanced"; motion: SpatialContent["motion"] }
   | { kind: "saved"; key: string; label: string; category: Exclude<CustomEffectCategory, "all">; item: LibrarySummary }
-  | { kind: "preset"; key: string; label: string; category: "single-layer" | "multi-layer" | "advanced" }
+  | { kind: "preset"; key: string; label: string; category: "single-layer" | "advanced" }
   | { kind: "single"; key: string; label: string; category: "single-layer"; family: number; variant: number }
   | { kind: "music"; key: string; label: string; category: "music"; mode: string };
 
@@ -60,9 +60,7 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
       kind: "preset" as const,
       key: template.id,
       label: template.label,
-      category: template.category === "effects" ? "single-layer" as const :
-        template.category === "multi-layer" ? "multi-layer" as const :
-        template.category === "advanced" ? "advanced" as const : "single-layer" as const,
+      category: template.category === "advanced" ? "advanced" as const : "single-layer" as const,
     })) ?? []),
     ...(catalogue?.painted?.effects.length ? [{ kind: "paint" as const, key: "template:paint", label: "Paint", category: "single-layer" as const }] : []),
     ...(catalogue?.palette?.effects.map(effect => ({

@@ -680,7 +680,7 @@ def _identity(model: Product) -> list[str]:
         for m in variants
     }
     if len(fixed) != 1:
-        errors.append("rules must not change identity reads or retained palette")
+        errors.append("rules must not change identity reads or what section pages report")
     reads = model.identity.reads
     if any(step.read not in IDENTITY_READS for step in reads):
         errors.append("identity.reads must not request state before resolving the model")

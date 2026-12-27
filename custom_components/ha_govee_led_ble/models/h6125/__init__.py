@@ -10,7 +10,7 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     normal_layers,
     send_section_rgb,
     send_section_rgb_and_kelvin,
@@ -48,7 +48,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if standard or extended else send_section_rgb,
-        colour_from_section_pages_tag_0b_unconfirmed if shared_reader else colour_from_section_pages,
+        colour_from_section_pages_not_mode_0b if shared_reader else colour_from_section_pages,
         white_or_its_reported_rgb,
     )
     lights = 50

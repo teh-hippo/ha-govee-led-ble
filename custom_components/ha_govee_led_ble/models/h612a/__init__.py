@@ -7,7 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
     StaticColour,
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_section_pages_not_mode_0b,
     normal_layers,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -25,9 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = installation.lights
     white = via.kelvin(2700, 6500)
 
-    colour = StaticColour(
-        send_section_rgb_and_kelvin, colour_from_section_pages_tag_0b_unconfirmed, white_or_its_reported_rgb
-    )
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
     yield spec.layout(lights=lights)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(2, limit=10, round_up=True), rgb=colour, brightness=via.set_section_levels)

@@ -12,8 +12,8 @@ from ..vocab import (
     PLAIN_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
     StaticColour,
-    colour_from_mode_reply_tag_0b_unconfirmed,
-    colour_from_section_pages_tag_0b_unconfirmed,
+    colour_from_mode_reply_not_mode_0b,
+    colour_from_section_pages_not_mode_0b,
     flagged,
     normal_layers,
     rgbic_layers,
@@ -48,9 +48,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if levels else send_section_rgb if segmented else send_whole_early,
-        colour_from_section_pages_tag_0b_unconfirmed
+        colour_from_section_pages_not_mode_0b
         if segmented
-        else colour_from_mode_reply_tag_0b_unconfirmed
+        else colour_from_mode_reply_not_mode_0b
         if shared_reader
         else flagged,
         white_or_its_reported_rgb,
