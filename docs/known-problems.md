@@ -22,7 +22,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Brightness and segment controls
 
-- **H60A1:** Home Assistant requests panel brightness on connection, but a physical reply is unconfirmed.  Individual segment brightness is unavailable: an owner's lamp accepted the command without dimming.
 - **Invalid installed length:** If the lamp reports zero or fewer lights, Home Assistant uses the model's normal count.
   Segment controls may not match the strip.
 - **H6125:** Before firmware 1.03.01 or when firmware is unknown, only protocol 10/3 reads back segment colours.

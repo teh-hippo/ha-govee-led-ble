@@ -97,12 +97,14 @@ types:
         valid:
           any-of:
             - standard_commands::static_sub::colour
+            - standard_commands::static_sub::brightness
       - id: static_body
         size: 15
         type:
           switch-on: static_sub
           cases:
             'standard_commands::static_sub::colour': static_colour
+            'standard_commands::static_sub::brightness': static_brightness
   status_query:
     seq:
       - id: domain
@@ -207,6 +209,14 @@ types:
         type: u2be
       - id: rgb_preview
         type: shared_values::rgb
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  static_brightness:
+    doc: Segment-relative brightness; it compounds with master brightness.
+    seq:
+      - id: percent
+        type: u1
       - id: mask
         type: segment_mask
         size-eos: true

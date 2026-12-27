@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
-from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Query, SegmentBrightness, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import frame, lamp_for
@@ -25,6 +25,15 @@ def test_startup_reads_panel_brightness(protocol: str) -> None:
     [query] = frames(model, Query(Read.BRIGHTNESS))
     assert query == frame(0xAA, 4)
     assert decode(model, frame(0xAA, 4, 50, 90)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 50})
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_segment_brightness_writes_the_static_level_and_reads_it_back(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol)
+    [write] = frames(model, SegmentBrightness((1, 2, 14), 40))
+    assert write == frame(0x33, 0x05, 0x15, 0x02, 40, 0x03, 0x20)
+    reply = decode(model, frame(0xAA, 0xA5, 1, 40, 1, 2, 3, 50, 4, 5, 6, 60, 7, 8, 9, 70, 10, 11, 12))
+    assert [reply.fields[("level", index)] for index in range(1, 5)] == [40, 50, 60, 70]
 
 
 def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:

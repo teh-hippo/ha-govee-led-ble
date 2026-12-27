@@ -22,7 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         white=via.kelvin(minimum, 6500),
     )
-    yield spec.sections(14, rgb=colour)
+    yield spec.sections(14, rgb=colour, brightness=via.set_section_levels)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
