@@ -1,11 +1,10 @@
 """The panel's music effects, for its light count."""
 
 from ..vocab import (
-    BLOOM,
-    SHINY,
-    STANDARD_MUSIC_MODES,
+    MUSIC_PALETTE,
     MusicCode,
     MusicMode,
+    MusicPreset,
     counted_palette,
     fountain,
     hopping,
@@ -16,19 +15,42 @@ from ..vocab import (
     separation,
 )
 
+_LIVE = (
+    MusicMode("energetic", MusicCode.energetic),
+    MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
+    MusicMode("spectrum", MusicCode.spectrum),
+    MusicMode("rolling", MusicCode.rolling),
+)
+
+_BLOOM = MusicMode(
+    "bloom",
+    MusicCode.bloom,
+    MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
+    supports_calm=True,
+    calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
+)
+_SHINY = MusicMode(
+    "shiny",
+    MusicCode.shiny,
+    MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
+    supports_calm=True,
+    calm_settings={
+        True: {"minimum_brightness": 20, "maximum_brightness": 70},
+        False: {"minimum_brightness": 5, "maximum_brightness": 100},
+    },
+)
+
 
 def music(lights: int) -> tuple[MusicMode, ...]:
-    _energetic, *inline = STANDARD_MUSIC_MODES
     return (
-        MusicMode("energetic", MusicCode.energetic),
-        *inline,
+        *_LIVE,
         separation(lights),
         hopping(lights),
         replace(scaled_piano_keys(lights), code=MusicCode.piano_keys_alternate),
         fountain(lights, fewest_pieces=0),
         scaled_day_and_night(lights),
-        BLOOM,
-        SHINY,
+        _BLOOM,
+        _SHINY,
         *counted_palette(
             panel_effect("splash"),
             panel_effect("orbit"),
