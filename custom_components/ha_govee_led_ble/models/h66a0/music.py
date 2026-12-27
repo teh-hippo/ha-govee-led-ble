@@ -37,6 +37,7 @@ _LIVE = (
 )
 _OWN = counted_palette(
     MusicMode("splash", _WIRE.CameraMode.splash, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode("spring", _WIRE.CameraMode.spring, MusicPreset(MUSIC_PALETTE, {})),
     MusicMode(
         "painting",
         _WIRE.CameraMode.painting,
