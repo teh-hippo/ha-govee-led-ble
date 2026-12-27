@@ -155,6 +155,9 @@ music DreamView group: switch it, set each member's brightness and connection, o
 H7020, H7029, H705F and H70C2 can now set a white temperature on selected sections, as H7025 and H705A already do.
 H70C2 Paint now always starts as number 800, as the lamp's own sketch control does.  Remove any explicit slot from H70C2 Paint automations.
 H70C2 with firmware 1.00.10 or later can play its sound wave and clap games with the new `start_game` action, and start or stop a clap round with `start_game_round` and `stop_game_round`.
+H70B1 Studio now builds the curtain's own effects: Smudge, Spin, Undulate, Flow, Random, Stacking and Linearity, with their variants.
+H70B1 Rhythm offers Individual groups, each with its own area and colours.  Bloom and Fireworks offer a background colour.
+On protocol 2/1, H70B1 can import a GIF.  Studio fits as many frames as the curtain can hold, spread evenly through the GIF.
 
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
