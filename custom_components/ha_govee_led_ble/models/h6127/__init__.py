@@ -94,6 +94,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield from _own_editors(unit, spec, via, ten=ten)
     elif not unit.name_chosen:
         yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
+    yield _paint(unit, spec, via, any_slot=levels and not own_editors and not unit.name_chosen, lights=lights)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
         yield spec.reports(
@@ -144,13 +145,17 @@ def _editors(
         via.upload_then_start if ten else via.early_upload_then_start.with_before_write_interval(upload_wait),
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
-    if levels or fw.at_least("1.04.00"):
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_before_write_interval(wait_on_1x))
     if fw.at_least("1.04.00") or ten or pair == "1/2":
         layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers)
+
+
+def _paint(unit: Unit, spec: Specification, via: Operations, *, any_slot: bool, lights: int) -> Declaration:
+    """The sketch tab always starts Paint as number 800; with section brightness the DIY page offers any slot."""
+    upload = via.upload_then_start if any_slot else via.upload_then_start(fixed=800)
+    return spec.design(unit.menu.paint(lights), upload.with_before_write_interval(0.12 if unit.hardware_1x else 0.0))
 
 
 def identify(evidence: Advertised) -> Decision:

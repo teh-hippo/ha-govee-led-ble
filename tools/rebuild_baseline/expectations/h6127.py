@@ -78,6 +78,23 @@ H6127_REFERENCE_DIFFERENCES = (
         DIY_DESTINATION_FROM_ONE,
     ),
     (
+        (
+            "fw1.01.16",
+            "fw1.03.00",
+            "fw1.03.01",
+            "pact1.1-fw1.01.15",
+            "pact1.1-fw1.01.16",
+            "pact1.1-fw1.01.19",
+            "pact1.1-fw1.01.20",
+            "pact1.1-fw1.03.00",
+            "pact1.2-fw1.03.00",
+            *H6127_MASKED,
+        ),
+        ("effect.single-layer.template:paint",),
+        "extra",
+        "the device page's sketch tab starts Paint as number 800 on every firmware",
+    ),
+    (
         H6127_REMAP,
         ("brightness.1", "brightness.50", "query.brightness", "query.colour_mode", "rgb.", "scene.sunrise"),
         "extra",

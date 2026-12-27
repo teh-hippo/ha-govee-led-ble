@@ -256,13 +256,24 @@ def test_h6102_early_palettes_wait_as_its_old_or_shared_page_does(
     assert before_write_interval(model, palette) == wait
 
 
-@pytest.mark.parametrize(("sku", "protocol"), [("H6127", "1/1"), ("H6127", "1/2"), ("H6144", "1/1"), ("H6144", "2/1")])
-@pytest.mark.parametrize(("firmware", "paints"), [("1.03.05", False), ("1.04.00", True), ("1.08.00", True)])
-def test_strips_paint_from_the_firmware_their_sketch_tab_needs(
-    sku: str, protocol: str, firmware: str, paints: bool
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "hardware", "fixed"),
+    [
+        ("H6127", None, "1.01.16", "1.00.03", 800),
+        ("H6127", None, "1.03.01", "1.00.03", 800),
+        ("H6127", "1/1", "1.03.05", "1.00.01", 800),
+        ("H6127", "1/1", "1.06.00", "1.00.03", None),
+        ("H6127", "10/1", "1.03.01", "1.00.03", None),
+        ("H6144", "1/1", "1.03.05", "1.00.01", 800),
+        ("H6144", "1/1", "1.06.00", "1.00.01", None),
+        ("H6144", "2/1", "1.03.05", "2.00.00", None),
+    ],
+)
+def test_strips_paint_from_their_sketch_tab_as_800_unless_their_diy_page_offers_any_slot(
+    sku: str, protocol: str | None, firmware: str, hardware: str, fixed: int | None
 ) -> None:
-    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.01")
-    assert (model.paint is not None) is paints
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
+    assert [design.apply.route.fixed_code for design in model.designs if design.editor.name == "paint"] == [fixed]
 
 
 @pytest.mark.parametrize(

@@ -1127,7 +1127,7 @@ def test_readme_support_matches_registered_models() -> None:
         ("1.06.00", "1.00.00", ProtocolId(2, 1), False, True),
         ("1.06.00", "1.00.01", ProtocolId(2, 1), True, True),
         ("1.04.00", "2.01.00", ProtocolId(1, 1), True, True),
-        ("0.00.00", "2.01.00", ProtocolId(2, 1), False, False),
+        ("0.00.00", "2.01.00", ProtocolId(2, 1), False, True),
         ("1.06.00", "0.00.00", ProtocolId(2, 1), False, True),
     ],
 )
@@ -1478,12 +1478,12 @@ def test_h6125_editors_follow_the_controller(
     [
         *(
             case
-            for sku in ("H6102", "H6127")
+            for sku, sketch in (("H6102", False), ("H6127", True))
             for case in (
-                (sku, "10/2", "1.03.00", "1.00.04", True, False, False),
+                (sku, "10/2", "1.03.00", "1.00.04", True, sketch, False),
                 (sku, "10/2", "1.03.01", "1.00.04", True, True, True),
-                (sku, None, "1.03.00", "1.00.04", True, False, False),
-                (sku, None, "1.04.00", "1.00.04", False, False, False),
+                (sku, None, "1.03.00", "1.00.04", True, sketch, False),
+                (sku, None, "1.04.00", "1.00.04", False, sketch, False),
             )
         ),
         ("H6117", "2/1", "1.06.00", "1.00.01", True, False, False),

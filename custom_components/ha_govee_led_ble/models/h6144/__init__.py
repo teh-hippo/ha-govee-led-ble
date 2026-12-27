@@ -67,8 +67,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.early_upload_then_start.with_before_write_interval(scene_wait) if protocol_1 else via.upload_then_start,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
-    if levels or fw.at_least("1.04.00"):
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    # The sketch tab starts Paint as number 800 on every firmware; with section brightness the DIY page offers any slot.
+    paint = via.upload_then_start if levels else via.upload_then_start(fixed=800)
+    yield spec.design(unit.menu.paint(lights), paint.with_before_write_interval(wait_on_1x))
     if levels or fw.at_least("1.04.00") or pair == "1/2":
         layers = via.workshop_then_start.with_before_write_interval(wait_on_1x)
         if levels:
