@@ -126,10 +126,15 @@ def _raw() -> dict[str, Any]:
     }
 
 
-def test_shorter_variant_uses_only_matching_inherited_speed_pages() -> None:
+@pytest.mark.parametrize("inherited", [False, True])
+def test_speed_pages_beyond_the_layers_are_skipped(inherited: bool) -> None:
     raw = _raw()
     entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
-    entry.update(scenceParam=_layered_param(2), specialEffect=[{"supportSku": [SKU], "scenceParam": _layered_param()}])
+    entry["scenceParam"] = _layered_param()
+    if inherited:
+        entry.update(
+            scenceParam=_layered_param(2), specialEffect=[{"supportSku": [SKU], "scenceParam": _layered_param()}]
+        )
     entry["speedInfo"]["config"] = json.dumps(
         [{"page": page, "defaultIndex": 0, "moveIn": [1, 2]} for page in range(2)]
     )

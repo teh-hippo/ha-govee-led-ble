@@ -85,9 +85,7 @@ def _matrix_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
     return {"minimum": low, "maximum": high, "default": default}
 
 
-def _layered_speed(
-    config: list[dict[str, Any]], param: str, label: str, *, compose: bool, inherited: bool
-) -> dict[str, Any] | None:
+def _layered_speed(config: list[dict[str, Any]], param: str, label: str, *, compose: bool) -> dict[str, Any] | None:
     data_bytes = base64.b64decode(param, validate=True)
     ripple = compose and data_bytes.startswith(b"\x51")
     fields = (*_PAGE_FIELDS, *_RIPPLE_FIELDS) if ripple else _PAGE_FIELDS
@@ -107,15 +105,14 @@ def _layered_speed(
             else parse(EffectBodies.LayeredEffect, data_bytes)
         )
     records = root.records
-    # Shorter layered variants can inherit speed pages for absent trailing layers.
-    if inherited and not compose and any(0 <= int(entry["page"]) < len(records) for entry in entries):
-        entries = [entry for entry in entries if int(entry["page"]) < len(records)]
+    # A page beyond the scene's layers has nothing to adjust; the remaining pages still apply.
+    entries = [entry for entry in entries if 0 <= int(entry["page"]) < len(records)]
+    if not entries:
+        return None
     pages = []
     counts: set[int] = set()
     for entry in entries:
         page = int(entry["page"])
-        if not 0 <= page < len(records):
-            return None  # a page beyond the scene's layers cannot be applied; the scene keeps its built-in speed
         brightness: list[dict[str, Any]] = [
             {"block": int(item["brightPage"]), "values": [int(value) for value in item["brightValue"]]}
             for item in entry.get("bright", [])
@@ -139,7 +136,7 @@ def _layered_speed(
     return {"default_index": default, "pages": pages}
 
 
-def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bool) -> dict[str, Any] | None:
+def _speed(effect: dict[str, Any], scene_type: int, label: str) -> dict[str, Any] | None:
     if not effect.get("speedInfo", {}).get("supSpeed"):
         return None
     config = json.loads(effect["speedInfo"].get("config") or "[]")
@@ -160,9 +157,7 @@ def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bo
             config = {**config, "speeds": [[value] for value in values]}
         return _native_speed(config, label)
     if scene_type in {SceneType.LAYERED, SceneType.COMPOSE} and isinstance(config, list):
-        return _layered_speed(
-            config, str(effect["scenceParam"]), label, compose=scene_type == SceneType.COMPOSE, inherited=inherited
-        )
+        return _layered_speed(config, str(effect["scenceParam"]), label, compose=scene_type == SceneType.COMPOSE)
     raise ValueError(f"{label}: speed config does not suit scene type {scene_type}")
 
 
@@ -205,12 +200,7 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                         entry["param"] = param
                     if codes := effect.get("diyEffectCode"):
                         entry["diy_effect_codes"] = [int(code) for code in codes]
-                    if speed := _speed(
-                        effect,
-                        scene_type,
-                        f"{name}-{variant}" if variant else name,
-                        inherited=param != source.get("scenceParam"),
-                    ):
+                    if speed := _speed(effect, scene_type, f"{name}-{variant}" if variant else name):
                         entry["speed"] = speed
                 effects.append(entry)
     normalise(sku, categories, effects)

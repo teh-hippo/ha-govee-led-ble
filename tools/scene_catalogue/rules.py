@@ -5,14 +5,11 @@ from __future__ import annotations
 import base64
 from typing import Any
 
-from custom_components.ha_govee_led_ble.models.catalogue import SceneType, speed_pages
-from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import layered_scene
+from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 
 RASTER_FAMILIES = ([764], [770])
-EMBEDDED_DEFAULTS = {"H6076", "H61E5", "H617A"}
 RENAMED = {("H6179", SceneType.PLAIN, 8): "Blinking"}  # the name the original controller already shows
 SHARED_CANDLELIGHT = {("H617A", 1042, 1104), ("H6199", 153, 135)}
-METADATA_DEFAULTS = {("H617A", 1026, 1088)}  # Glacier rewrites its embedded movement fields.
 
 
 def annotations_for(sku: str, scene_id: int, effect_id: int) -> dict[str, int | str]:
@@ -34,11 +31,3 @@ def normalise(sku: str, categories: list[dict[str, Any]], effects: list[dict[str
             effect["param"] = base64.b64encode(body[1:]).decode()
             if effect.get("command_version") == 1:
                 del effect["command_version"]
-        if (sku, effect["scene_id"], effect["effect_id"]) in METADATA_DEFAULTS:
-            continue
-        if sku in EMBEDDED_DEFAULTS and effect["scene_type"] == SceneType.LAYERED and "speed" in effect:
-            speed = effect["speed"]
-            pages = speed_pages(speed)
-            param = base64.b64decode(effect["param"], validate=True)
-            if layered_scene(param, pages, None) != layered_scene(param, pages, speed["default_index"]):
-                del effect["speed"]
