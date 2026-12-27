@@ -56,10 +56,8 @@ class InlineVideo(FreshVideo):
         return InlineVideoState(VideoSubmode.ZERO, source, VIDEO_START, False, VIDEO_START, (0, 0, 0, 0))
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> InlineVideoState | None:
-        if draft:
+        if draft or (last is not None and not same_lamp):
             return None
-        if last is not None and not same_lamp:
-            raise ValueError("inline video needs a fresh complete video reply after an identity change")
         return last or self.first(source)
 
     def check(self, asked: VideoRequest) -> None:

@@ -229,7 +229,7 @@ async def test_studio_live_preserves_omissions_and_does_not_save(hass, lamp, stu
 
 
 @pytest.mark.parametrize(
-    "fresh", [bytes([0, 7, 8, 35, 1, 2, 25]), bytes([0, 0, 8, 35, 1, 2, 0]), bytes([0, 0, 8, 35, 1, 2, 127])]
+    "fresh", [None, bytes([0, 7, 8, 35, 1, 2, 25]), bytes([0, 0, 8, 35, 1, 2, 0]), bytes([0, 0, 8, 35, 1, 2, 127])]
 )
 async def test_studio_live_partial_refuses_unusable_fresh_reply_before_write(hass, lamp, studio, fresh) -> None:
     model, entry, client = studio

@@ -54,7 +54,7 @@ async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -
             assert lamp.mode == bytes([0, 1, wire, 45, 1, 2, 28])
         lamp.mode = None
         assert await device.submit(VideoIntent("movie"))
-        assert lamp.mode == bytes([0, 0, 8, 50, 0, 2, 50])
+        assert lamp.mode == bytes([0, 0, 11, 45, 1, 2, 28])
         lamp.ignore_writes = True
         assert not await device.submit(compile_content(model, {**template, key: "solid"}).intent)
         assert not device.state.field("video_picture_style").confirmed

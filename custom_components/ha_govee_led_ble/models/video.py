@@ -54,8 +54,9 @@ class FreshVideo(ABC):
         """What the mode starts with when the lamp has not shown its settings."""
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> Any | None:
-        """What a request starts from while another mode runs; it fills the settings the request leaves out."""
-        return self.first(source)
+        """What a request starts from while another mode runs; it fills the settings the request leaves out.
+        None for a draft, which must bring every setting."""
+        return None if draft else self.first(source)
 
     @abstractmethod
     def check(self, asked: VideoRequest) -> None:
@@ -299,7 +300,9 @@ class PictureVideo(FreshVideo):
     def first(self, source: int) -> PictureSettings:
         return PictureSettings(self.start, VIDEO_START, False, VIDEO_START)
 
-    def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> PictureSettings:
+    def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> PictureSettings | None:
+        if draft:
+            return None
         return last if self.remembers and last is not None and same_lamp else self.first(source)
 
     def check(self, asked: VideoRequest) -> None:

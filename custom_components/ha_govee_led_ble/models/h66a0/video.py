@@ -62,7 +62,7 @@ def compose(source: int, settings: PictureSettings) -> bytes:
 
 VIDEO = VideoContract(
     observe=_observe,
-    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, compose),
+    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, compose, remembers=True),
     captures=Captures(
         tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
     ),

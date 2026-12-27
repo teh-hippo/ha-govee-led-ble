@@ -131,6 +131,11 @@ async def test_native_video_resumes_last_reported_settings_after_static(
         with pytest.raises(ServiceValidationError):
             await call(hass, entity, effect="Movie")
         assert not any(packet[:2] == b"\x33\x05" for packet in lamp.written[mark:])
+        complete = VideoIntent(
+            "movie", capture=VideoSubmode.TWO, saturation=5, sound_effects=True, softness=24, zones=(10, 20, 30, 40)
+        )
+        assert await device.submit(complete)
+        assert lamp.mode is not None and lamp.mode[:2] == bytes([0, 2])
         return
     state = await call(hass, entity, effect="Movie")
     assert state.attributes["effect"] == "Movie"
