@@ -703,6 +703,8 @@ def test_h60a6_offers_no_colour_only_on_chosen_sections() -> None:
         frames(model, Colour((1, 1, 1)))
     assert frames(model, Colour((0, 0, 0)))[0][3:10].hex() == "01000000000000"
     assert frames(model, SegmentColour((((13,), (1, 1, 1)),)))[0][3:12].hex() == "010101010000000000"
+    every = frames(model, SegmentColour(((tuple(range(1, 14)), (1, 1, 1)),)))[0]
+    assert every[3:7].hex() == "01010101" and every[12:14].hex() == "ff1f"
     assert frames(resolve_for(registry.MODELS["H60A6"], protocol="1/1"), Colour((1, 1, 1)))[0][2:6].hex() == "0d010101"
 
 
