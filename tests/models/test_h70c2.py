@@ -138,7 +138,7 @@ def test_paint_refuses_another_slot() -> None:
         compile_content(model, content, diy_code=37)
 
 
-def _paint() -> dict:
+def _paint() -> dict[str, object]:
     segments = [[255, 0, 0]] + [None] * 199
     return {"kind": PAINTED_KIND, "effect": "clockwise", "speed": 50, "brightness": 100, "segments": segments}
 
@@ -177,7 +177,7 @@ def test_games_start_at_firmware_1_00_10() -> None:
         ({"speed": 1}, "unknown"),
     ],
 )
-def test_games_refuse_settings_out_of_range(value: dict, message: str) -> None:
+def test_games_refuse_settings_out_of_range(value: dict[str, object], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         frames(_at("1.00.10"), _game("sound_wave", **value))
 
@@ -193,7 +193,7 @@ def test_games_refuse_settings_out_of_range(value: dict, message: str) -> None:
         ("320205", ("sound_wave", (("sensitivity", 50), ("level", 5)))),
     ],
 )
-def test_games_read_from_the_mode_reply(body: str, game: tuple) -> None:
+def test_games_read_from_the_mode_reply(body: str, game: tuple[str, tuple[tuple[str, object], ...]]) -> None:
     reply = decode(_at("1.00.10"), frame(0xAA, 0x05, 0x14, bytes.fromhex(body.ljust(16, "0")[:32])))
     assert isinstance(reply, Reply)
     assert reply.fields["mode"] == ("game", None) and reply.fields["game"] == game
@@ -205,6 +205,6 @@ def test_other_modes_leave_the_game_alone() -> None:
 
 
 @pytest.mark.parametrize(("body", "result"), [("02983a00", ("won", (("seconds", 15.0),))), ("01", ("lost", ()))])
-def test_clap_rounds_report_their_result(body: str, result: tuple) -> None:
+def test_clap_rounds_report_their_result(body: str, result: tuple[str, tuple[tuple[str, float], ...]]) -> None:
     reply = decode(_at("1.00.10"), frame(0xEE, 0x35, bytes.fromhex(body)))
     assert isinstance(reply, Reply) and reply.fields["game_result"] == result
