@@ -61,6 +61,8 @@ class EffectRoute:
     upload_reply: LayeredReply = field(default="status", kw_only=True)
     confirm_start: bool = field(default=False, kw_only=True)
     before_write_interval: float | None = field(default=None, kw_only=True)
+    # Seconds after each byte-index upload packet; None: the lamp's pacing.
+    packet_gap: float | None = field(default=None, kw_only=True)
     editor: Editor | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:

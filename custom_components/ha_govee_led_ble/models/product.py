@@ -276,6 +276,12 @@ class Upload:
             )
         )
 
+    def with_packet_gap(self, seconds: float) -> Upload:
+        """The lamp waits this long after each byte-index upload packet."""
+        if self.route.transfer is not Transfer.BYTE_INDEX:
+            raise ValueError("a packet gap applies to byte-index uploads")
+        return Upload(replace(self.route, packet_gap=seconds))
+
 
 @dataclass(frozen=True, slots=True)
 class Design:

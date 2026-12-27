@@ -256,12 +256,14 @@ class Exchange:
         elif isinstance(event, Ack) and not event.ok:
             trace.failure(generation, "wait_ended", "rejected", prefix=prefix, position=position)
 
-    def _write_interval(self, prefix: int, previous: int | None, interval: float | None) -> float:
+    def _write_interval(self, prefix: int, previous: int | None, interval: float | None, gap: float | None) -> float:
         if prefix == EARLY_UPLOAD_PREFIX or (previous == EARLY_UPLOAD_PREFIX and prefix == COMMAND_PREFIX):
             return EARLY_UPLOAD_DELAY
         if interval is not None:
             return interval
-        return self.identity.current.pacing.byte_index_upload_interval if previous == BYTE_INDEX_UPLOAD_PREFIX else 0.0
+        if previous != BYTE_INDEX_UPLOAD_PREFIX:
+            return 0.0
+        return gap if gap is not None else self.identity.current.pacing.byte_index_upload_interval
 
     async def send(
         self,
@@ -273,6 +275,7 @@ class Exchange:
         keys: tuple[ReplyKey | None, ...] | None = None,
         upload_reply: LayeredReply = "status",
         before_write_interval: float | None = None,
+        packet_gap: float | None = None,
         activation: bool = False,
         required: frozenset[FieldKey] = frozenset(),
         before_write: Callable[[], None] | None = None,
@@ -289,7 +292,7 @@ class Exchange:
         for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
             previous = frames[index - 1][0] if index else None
             follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
-            if interval := self._write_interval(frame[0], previous, before_write_interval):
+            if interval := self._write_interval(frame[0], previous, before_write_interval, packet_gap):
                 await asyncio.sleep(interval)
             if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
                 self.link.trace.stage(

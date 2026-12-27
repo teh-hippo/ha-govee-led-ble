@@ -1147,7 +1147,12 @@ class Commands:
             self.state.fields.pop(Read.APPEARANCE.value, None)
             generation = self.link.generation
             events = await self._exchange.send(
-                frames[:-1], m.pacing.reply, keys=op.keys[:-1], ack_each=ack_each, upload_reply=op.upload_reply
+                frames[:-1],
+                m.pacing.reply,
+                keys=op.keys[:-1],
+                ack_each=ack_each,
+                upload_reply=op.upload_reply,
+                packet_gap=intents.packet_gap(m, intent),
             )
             if self.link.generation != generation or self.identity.current is not m:
                 raise UnansweredError("identity changed before activation")
@@ -1175,6 +1180,7 @@ class Commands:
             before_write=before_write,
             upload_reply=op.upload_reply,
             before_write_interval=intents.before_write_interval(m, intent),
+            packet_gap=intents.packet_gap(m, intent),
             geometry=m.geometry if guard_layout else None,
         )
         if guard_layout and self.identity.current.geometry != m.geometry:

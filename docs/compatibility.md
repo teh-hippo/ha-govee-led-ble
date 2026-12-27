@@ -293,7 +293,8 @@ On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uplo
 H6053 bars advertising without a protocol ID now offer all eight music modes even below firmware 1.08.00.
 
 H617A offers music, palettes, Paint and layer templates only when it reports protocol 10/1.
-It now waits 300 ms between upload packets, and before each music write on hardware 1.x.
+It now waits 300 ms after each scene and palette upload packet, 100 ms after each Paint and layer upload packet,
+and 300 ms before each music write on hardware 1.x.
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
