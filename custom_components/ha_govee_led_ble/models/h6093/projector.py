@@ -1,4 +1,4 @@
-"""Projection settings and explicit first-use appearance."""
+"""Projection settings, appearance and scenes."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
@@ -7,7 +7,6 @@ from functools import partial
 from ...protocol.converters import PERCENT_MAX, brightness_percent
 from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
 from ...protocol.transport import Upload, fragment_byte_indexed
-from ...protocol.writers import parts, standard_commands
 from ..actions import Action
 from ..appearance import Appearance, LightSource, SourceEdit
 from ..catalogue import SceneOperation
@@ -105,42 +104,6 @@ def appearance_query() -> bytes:
     return serialize_frame(query)
 
 
-_COLOUR_FLOW_PATTERN = 4  # colour flow, not steady: the single blue colour makes it look still
-
-
-FIRST_BRIGHTNESS = 100
-
-
-def first_appearance(*, expanded: bool = False) -> bytes:
-    root = Wire()
-    appearance = child(Wire.Appearance, root, expanded)
-    appearance.stars, appearance.star_brightness = 1, 50
-    appearance.flicker, appearance.flicker_speed = 0, 50
-    appearance.movement, appearance.movement_speed = 0, 50
-    appearance.aurora, appearance.aurora_speed, appearance.brightness = 1, 0, 100
-    appearance.pattern, appearance.effect_speed = _COLOUR_FLOW_PATTERN, 0
-    appearance.opaque_tail = b""
-    if expanded:
-        appearance.split = 1
-    for name in ("coarse", "fine") if expanded else ("coarse",):
-        palette = child(Wire.Palette, appearance, expanded)
-        if expanded:
-            palette.enabled = 1
-        palette.num_colours = 1
-        palette.colours = [rgb_node(palette, (0, 0, 255))]
-        setattr(appearance, name, palette)
-    return serialize(appearance, 22 if expanded else 15)
-
-
-def initialise(*, expanded: bool = False) -> list[bytes]:
-    return [
-        standard_commands.power(True),
-        parts.enable(PROJECTION, True),
-        standard_commands.brightness(FIRST_BRIGHTNESS),
-        *activate(first_appearance(expanded=expanded)),
-    ]
-
-
 def activate(body: bytes) -> list[bytes]:
     command = Wire.Command()
     command.opcode = Wire.CommandOp.multi
@@ -175,19 +138,6 @@ def scene(param: bytes) -> Upload:
     return Upload(Wire.UploadKind.scene, param[1:])
 
 
-INITIALISE = Action(
-    "initialise_projector",
-    initialise,
-    then=(Read.POWER, Read.PARTS, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.APPEARANCE),
-    shows={
-        "power": True,
-        ("part", PROJECTION): True,
-        "brightness": FIRST_BRIGHTNESS,
-        "mode": ("appearance", None),
-    },
-    rearranges=True,
-)
-INITIALISE_SPLIT = replace(INITIALISE, write=partial(initialise, expanded=True))
 DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, offered=False)
 SWITCHES = {
     name: Setting(

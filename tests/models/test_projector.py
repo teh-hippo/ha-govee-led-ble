@@ -33,7 +33,7 @@ PRODUCT = MODELS[LAMP_SKU]
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
-def test_main_power_projection_and_initialisation_are_separate(protocol: str) -> None:
+def test_main_power_and_projection_are_separate(protocol: str) -> None:
     model = resolve_for(PRODUCT, protocol=protocol)
     assert frames(model, Power(True)) == [frame(0x33, 1, 1)]
     assert frames(model, PartPower("projection", True)) == [frame(0x33, 0x30, 1, 1)]
@@ -53,15 +53,11 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
         }
     mode = decode(model, frame(0xAA, 5, 12))
     assert isinstance(mode, Reply) and mode.fields["mode"] == ("appearance", None)
-    packets = frames(model, RunAction("initialise_projector"))
-    assert packets[:3] == [frame(0x33, 1, 1), frame(0x33, 0x30, 1, 1), frame(0x33, 4, 100)]
-    assert packets[-1] == frame(0x33, 5, 12)
-    assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
-    ((_, envelope),) = uploads(packets)
-    blue = bytes.fromhex("01 00 00 ff")
-    palette = blue if protocol == "1/1" else b"\x01\x01" + blue + b"\x01" + blue
-    assert envelope[2:].startswith(bytes.fromhex("0c 01 32 00 32 00 32 01 00 64 04 00") + palette)
     if protocol == "1/1":
+        packets = projector.activate(bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 01 00 00 ff"))
+        assert packets[-1] == frame(0x33, 5, 12)
+        assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
+        ((_, envelope),) = uploads(packets)
         assert frames(model, Query(Read.APPEARANCE)) == [frame(0xAC, 3, 5, 12)]
         bulk = BulkAssembly()
         assert decode(model, frame(0xAC, 0, 2, 0, 3, 3, 5, envelope[3:15]), bulk) is None
@@ -162,8 +158,6 @@ async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_ent
     aurora = hass.states.get("light.govee_h6093_aurora")
     assert aurora.attributes["rgb_color"] == (1, 2, 3)
     assert hass.states.get("light.govee_h6093_stars").state == "off"
-    assert await entry.runtime_data.submit(RunAction("initialise_projector"))
-    assert entry.runtime_data.device.state.reported(Read.APPEARANCE.value) == edited
 
 
 async def test_later_projectors_restore_the_newest_copy_when_a_source_saved_a_stale_one(
@@ -356,45 +350,6 @@ def test_projector_scene_upload_strips_marker_before_selection() -> None:
             assert envelope[2:6] == b"\x58" + scene.param[1:4]
 
 
-@pytest.mark.parametrize("result", ["accepted", "refused", "unanswered"])
-async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp, setup_entry, result) -> None:
-    entry = await setup_entry(LAMP_SKU)
-    coordinator = entry.runtime_data
-    assert not any(packet[0] in (0x33, 0xA3) for packet in lamp.written)
-    lamp.upload_ack_prefix = int(result == "accepted")
-    lamp.uploads = result
-    lamp.written.clear()
-    if result == "accepted":
-        await call(hass, "button.govee_h6093_initialise_projector_replace_appearance", "press", domain="button")
-        assert frame(0x33, 5, 12) in lamp.written
-    else:
-        with pytest.raises(RejectedError if result == "refused" else UnansweredError):
-            await coordinator.submit(RunAction("initialise_projector"))
-        assert frame(0x33, 5, 12) not in lamp.written
-    assert lamp.written.count(frame(0x33, 0x30, 1, 1)) == 1
-
-
-@pytest.mark.parametrize(("domain", "wrong"), [(1, 0), (0x34, 0), (4, 99), (5, 4)])
-@pytest.mark.parametrize("missing", [False, True])
-async def test_initialisation_needs_all_fresh_observations(
-    lamp, setup_entry, monkeypatch, domain, wrong, missing
-) -> None:
-    entry = await setup_entry(LAMP_SKU)
-    reply = lamp.query_reply
-
-    def contradict(code, group):
-        if code == domain:
-            return None if missing else frame(0xAA, domain, wrong)
-        return reply(code, group)
-
-    monkeypatch.setattr(lamp, "query_reply", contradict)
-    lamp.written.clear()
-    with pytest.raises(UnansweredError, match="confirm initialise projector"):
-        await entry.runtime_data.submit(RunAction("initialise_projector"))
-    assert len(list(uploads(lamp.written))) == 1
-    assert lamp.written.count(frame(0x33, 5, 12)) == 1
-
-
 @pytest.mark.parametrize("result", ["refused", "unanswered"])
 async def test_projector_catalogue_requires_upload_verdict(lamp, setup_entry, result) -> None:
     entry = await setup_entry(LAMP_SKU)
@@ -469,7 +424,7 @@ async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, mon
 
     monkeypatch.setattr(lamp, "handle", wrong_verdict)
     with pytest.raises(UnansweredError):
-        await entry.runtime_data.submit(RunAction("initialise_projector"))
+        await entry.runtime_data.submit(SourceEdit("aurora", True, 80, (1, 2, 3)))
     assert frame(0x33, 5, 12) not in lamp.written
 
 
