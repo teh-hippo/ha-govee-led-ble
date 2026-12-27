@@ -31,6 +31,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 66
 
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(8)
     colour = StaticColour(
         send_section_rgb_and_kelvin if levels else static_colour, colour_from_section_pages, white_or_its_reported_rgb
     )

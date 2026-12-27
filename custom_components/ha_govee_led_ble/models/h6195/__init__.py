@@ -35,6 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     palettes = unit.picker_palettes if protocol_2_1 else unit.hardware_1x and fw.at_least("1.07.00")
     white = via.kelvin(2000, 9000)
 
+    yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
         brightness=via.percent if protocol_2_1 else via.scaled(6, 254),

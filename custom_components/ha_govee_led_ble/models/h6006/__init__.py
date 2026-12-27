@@ -20,6 +20,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500)
+    yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
         brightness=via.percent,

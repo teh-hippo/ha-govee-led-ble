@@ -52,6 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_or_its_reported_rgb,
     )
 
+    yield spec.colour_pieces(15)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,

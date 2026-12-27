@@ -36,6 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 50
 
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(15)
     yield spec.light(
         power=via.power, brightness=via.scaled(20, 254) if unit.hardware_1x else via.percent, rgb=colour, white=white
     )

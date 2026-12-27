@@ -18,6 +18,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     minimum = 2700 if unit.hardware.at_least("1.04.03") else 2200
 
     yield spec.layout(lights=14)
+    yield spec.colour_pieces(14)
     yield spec.light(
         power=via.power,
         brightness=via.percent,

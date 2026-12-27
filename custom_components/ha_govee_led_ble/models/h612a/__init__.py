@@ -1,6 +1,7 @@
 """H612A RGBIC+W Strip Light."""
 
 from collections.abc import Iterator
+from math import ceil
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
@@ -34,6 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(min(max(ceil((lights.count or 0) / 2), 1), 10))
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(2, limit=10, round_up=True), rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return)

@@ -18,6 +18,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     live = unit.protocol == "1/1"
 
+    yield spec.colour_pieces(1)
     yield spec.light(power=via.power, brightness=via.percent)
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(

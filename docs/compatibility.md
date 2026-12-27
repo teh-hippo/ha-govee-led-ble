@@ -510,6 +510,7 @@ On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring cal
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
 Lamps the app colours in more than one piece refuse RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
 H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 with firmware 1.00.12 or later, so other bars on 1/1 still take no colour for the whole lamp.
+H60B0 now takes no colour for the whole lamp, because the app fills every piece of its top and side lights with any colour.
 H60A6 offers no music.  The light has no music modes of its own; the app's music tab uses the phone's microphone.
 H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
 Saved designs keep their names and templates.  These names are now reserved for new saves.

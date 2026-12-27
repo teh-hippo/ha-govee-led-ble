@@ -23,6 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 144
 
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(13)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.part("pole", 0, power=via.part_switch)
     yield spec.part("base", 1, power=via.part_switch)

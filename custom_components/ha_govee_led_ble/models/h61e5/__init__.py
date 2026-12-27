@@ -1,6 +1,7 @@
 """H61E5 RGBIC COB Strip Light Pro."""
 
 from collections.abc import Iterator
+from math import ceil
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
@@ -29,6 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0))
 
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(ceil((lights.count or 0) / 3))
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(3, limit=12, round_up=True), rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return)

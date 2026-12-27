@@ -19,6 +19,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000)
     colour = white_by_bar(send_section_rgb_and_kelvin, bars.members)
 
+    yield spec.colour_pieces(5)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield bars.controls(
         power=via.bar_switch(left_bar=0, right_bar=4),

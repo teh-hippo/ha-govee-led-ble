@@ -23,6 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2700, 6500)
 
     yield spec.layout(lights=bulbs)
+    yield spec.colour_pieces(15)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(bulbs, rgb=colour, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.power_return)

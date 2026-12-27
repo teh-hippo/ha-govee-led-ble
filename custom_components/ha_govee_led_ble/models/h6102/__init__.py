@@ -70,6 +70,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 60
 
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(15 if segmented else 1)
     yield spec.light(
         power=via.power,
         brightness=via.percent if segmented and not unit.hardware_1x else via.scaled(20, 254),

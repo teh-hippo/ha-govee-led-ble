@@ -52,6 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     white = via.kelvin(2000, 9000)
 
+    yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
         brightness=via.percent if listed else via.scaled(6, 254),

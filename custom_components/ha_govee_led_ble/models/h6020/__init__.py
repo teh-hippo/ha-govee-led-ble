@@ -36,6 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield OWN_PROTOCOL
     yield spec.layout(lights=250)
+    yield spec.colour_pieces(6)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.part("top", 0, power=via.part_switch)
     yield spec.part("base", 1, power=via.part_switch)

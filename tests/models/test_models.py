@@ -697,7 +697,7 @@ def test_h60a6_offers_whole_lamp_white_except_on_1_2() -> None:
     assert offered == {"1/1": True, "1/2": False, "1/3": True, "1/4": True}
 
 
-def test_whole_lamp_takes_no_colour_only_with_one_section() -> None:
+def test_whole_lamp_takes_no_colour_only_with_one_colour_piece() -> None:
     model = resolve_for(registry.MODELS["H60A6"], protocol="1/2")
     with pytest.raises(ValueError, match="chosen sections"):
         frames(model, Colour((1, 1, 1)))
@@ -722,6 +722,24 @@ def test_whole_lamp_takes_no_colour_only_with_one_section() -> None:
                 frames(model, Colour((1, 1, 1)))
         else:
             assert frames(model, Colour((1, 1, 1)))
+    for lamp, kwargs, refused in (
+        ("H1A42", {"lights": 1}, False),
+        ("H1A42", {"lights": 12}, True),
+        ("H612A", {"lights": 2}, False),
+        ("H612A", {"lights": 4}, True),
+        ("H6127", {"protocol": "1/1", "firmware": "1.03.00"}, False),
+        ("H6127", {"protocol": "1/1", "firmware": "1.03.01"}, True),
+        ("H6125", {"protocol": "1/1", "firmware": "1.03.00"}, True),
+        ("H6181", {}, False),
+    ):
+        model = resolve_for(registry.MODELS[lamp], **kwargs)
+        if refused:
+            with pytest.raises(ValueError, match="chosen sections"):
+                frames(model, Colour((1, 1, 1)))
+        else:
+            assert frames(model, Colour((1, 1, 1)))
+    with pytest.raises(ValueError, match="chosen sections"):
+        frames(resolve_for(HRGBIC, protocol="10/1"), Colour((1, 1, 1)))
 
 
 def test_h60a6_ring_calibration_follows_part_colour() -> None:

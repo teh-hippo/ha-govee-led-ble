@@ -20,6 +20,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     white = via.kelvin(*KELVIN, palette_aliases=True)
 
+    yield spec.colour_pieces(4)
     yield spec.light(
         power=via.power,
         brightness=via.percent,
