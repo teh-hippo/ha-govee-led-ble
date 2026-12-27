@@ -615,6 +615,8 @@ def test_physical_paint_requires_a_destination(sku, count, protocol_id) -> None:
     model = registry.MODELS[sku].resolve(
         protocol=str(protocol_id) if protocol_id else None, firmware="1.06.00", hardware="1.00.03"
     )
+    if model.paint is None:
+        pytest.skip("no Paint on this route")
     content = {
         "kind": "painted",
         "effect": "clockwise",

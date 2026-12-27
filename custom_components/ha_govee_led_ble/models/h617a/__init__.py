@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     colour_from_section_pages_tag_0b_unconfirmed,
     rgbic_layers_with_variants,
@@ -15,7 +15,7 @@ from ..vocab import (
 from .music import music
 
 identity = product_identity(protocols=("10/1",))
-connection = Connection(retained_palette=True)
+connection = Connection(retained_palette=True, pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -34,9 +34,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes,
         via.layered_scenes(versioned=unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.03")),
     )
-    yield spec.music(music, via.music, sensitivity=(0, 99), before_write_interval=0.3 if hardware_1x else 0.0)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.layers(rgbic_layers_with_variants), via.workshop_then_start)
+    if unit.listed:
+        yield spec.music(music, via.music, sensitivity=(0, 99), before_write_interval=0.3 if hardware_1x else 0.0)
+        yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start)
+        yield spec.design(unit.menu.layers(rgbic_layers_with_variants), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(3, colour=read.sections_show_white_rgb))
