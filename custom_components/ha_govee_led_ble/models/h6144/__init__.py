@@ -6,15 +6,13 @@ from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
-    MASKED_MUSIC_MODES,
-    STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages_not_mode_0b,
     send_section_rgb,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .music import short_energetic_selector, uploaded_effects
+from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
 from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
@@ -55,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     uploaded_music = (protocol_1 and fw.at_least("1.07.00") and unit.hardware_1x) or (
         pair == "2/1" and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")
     )
-    inline = MASKED_MUSIC_MODES if protocol_1 else STANDARD_MUSIC_MODES
+    inline = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if protocol_1 else via.music,

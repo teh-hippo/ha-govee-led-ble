@@ -4,13 +4,19 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ..music_replies import MusicReading, described
-from ..vocab import EARLY_COMMANDS, EarlyMusicCode, MusicMode
+from ..vocab import EARLY_COMMANDS, EarlyMusicCode, MusicCode, MusicMode
 
 PROTOCOL_1_1_MUSIC = (
     MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
     MusicMode("rhythm", EarlyMusicCode.rhythm, supports_calm=True),
     MusicMode("spectrum", EarlyMusicCode.spectrum),
     MusicMode("rolling", EarlyMusicCode.rolling),
+)
+STANDARD_MUSIC = (
+    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
+    MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
+    MusicMode("spectrum", MusicCode.spectrum),
+    MusicMode("rolling", MusicCode.rolling),
 )
 
 

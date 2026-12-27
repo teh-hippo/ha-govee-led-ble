@@ -6,14 +6,19 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
 from ..vocab import (
-    STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .colour import send_shown_rgb_and_kelvin
-from .music import PROTOCOL_1_1_MUSIC, protocol_1_1_music_reply, reversed_rhythm_style_selector, styled_music_reply
+from .music import (
+    PROTOCOL_1_1_MUSIC,
+    STANDARD_MUSIC,
+    protocol_1_1_music_reply,
+    reversed_rhythm_style_selector,
+    styled_music_reply,
+)
 from .settings import GRADIENT, STRIP_DIRECTION
 from .video import video, white_balance
 
@@ -64,7 +69,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.select_scene.with_before_write_interval(wait_before_each_write),
         )
     yield spec.music(
-        PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES,
+        PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC,
         reversed_rhythm_style_selector if protocol_1_1 else via.music,
         sensitivity=(0, 99),
     )

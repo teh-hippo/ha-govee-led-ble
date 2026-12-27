@@ -16,8 +16,6 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection, Read
 from ..vocab import (
-    MASKED_MUSIC_MODES,
-    STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
     colour_from_section_pages_not_mode_0b,
@@ -25,7 +23,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
-from .music import RHYTHM_WITHOUT_STYLE_MUSIC, uploaded_effects
+from .music import MASKED_MUSIC, RHYTHM_WITHOUT_STYLE_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
@@ -117,7 +115,7 @@ def _editors(
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    inline = STANDARD_MUSIC_MODES if standard else MASKED_MUSIC_MODES if masked else RHYTHM_WITHOUT_STYLE_MUSIC
+    inline = STANDARD_MUSIC if standard else MASKED_MUSIC if masked else RHYTHM_WITHOUT_STYLE_MUSIC
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if standard else via.masked_music if masked else via.early_music,

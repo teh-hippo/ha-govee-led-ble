@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from ..authoring import PALETTE_MUSIC
 from ..identity import (
     Advertised,
     Decision,
@@ -16,24 +17,31 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import ColourMode, Connection
 from ..vocab import (
-    EARLY_STRIP_FOUR_COLOURS,
-    EARLY_STRIP_PALETTE,
-    MASKED_MUSIC_MODES,
-    PLAIN_MUSIC_MODES,
-    STANDARD_MUSIC_MODES,
+    MUSIC_PALETTE,
+    PALETTE_BLINKING,
+    PALETTE_FADE,
+    PALETTE_JUMPING,
+    PALETTE_MARQUEE,
+    PaletteSpec,
     StaticColour,
     colour_from_section_pages_not_mode_0b,
     flagged,
+    replace,
     send_section_rgb,
     send_section_rgb_and_kelvin,
     send_whole_early,
     white_or_its_reported_rgb,
 )
 from .identity import hardware as hardware
-from .music import music_reply, retained_selector, uploaded_effects
+from .music import MASKED_MUSIC, PLAIN_MUSIC, STANDARD_MUSIC, music_reply, retained_selector, uploaded_effects
 from .scenes import SCENES_BELOW_1_03_01
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
+
+PALETTE = PaletteSpec(families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC))
+FOUR_COLOUR_PALETTE = PaletteSpec(
+    families=tuple(replace(family, palette_max=4) for family in PALETTE.families), default_colours=MUSIC_PALETTE[:4]
+)
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
@@ -107,11 +115,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations) -> Iterator[Declaration]:
     """The lamp's own music and palettes, with four colours a palette below 1.01.20."""
-    yield spec.music(PLAIN_MUSIC_MODES, retained_selector, keeps_sensitivity=True)
+    yield spec.music(PLAIN_MUSIC, retained_selector, keeps_sensitivity=True)
     palettes = (
-        unit.menu.palettes(EARLY_STRIP_PALETTE, combined=True)
+        unit.menu.palettes(PALETTE, combined=True)
         if unit.firmware.at_least("1.01.20")
-        else unit.menu.palettes(EARLY_STRIP_FOUR_COLOURS)
+        else unit.menu.palettes(FOUR_COLOUR_PALETTE)
     )
     yield spec.design(palettes, via.early_upload_then_start(numbered=True))
 
@@ -130,7 +138,7 @@ def _editors(
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    inline = STANDARD_MUSIC_MODES if ten else MASKED_MUSIC_MODES
+    inline = STANDARD_MUSIC if ten else MASKED_MUSIC
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if ten else via.masked_music,
