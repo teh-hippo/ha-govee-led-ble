@@ -22,7 +22,7 @@ _BLUE_BACKGROUND = ((0, 0, 255),)
 _PRESETS = (
     NativePreset(
         1,
-        "Native preset 1",
+        "Flow1",
         797,
         bodies.DiyBody(
             (
@@ -35,7 +35,7 @@ _PRESETS = (
     ),
     NativePreset(
         2,
-        "Native preset 2",
+        "Flow2",
         797,
         bodies.DiyBody(
             (bodies.LineFlowLayer(50, MUSIC_PALETTE, 8, 1, (1, 61)),),
@@ -45,7 +45,7 @@ _PRESETS = (
     ),
     NativePreset(
         3,
-        "Native preset 3",
+        "Flow3",
         797,
         bodies.DiyBody(
             (bodies.LineFlowLayer(50, MUSIC_PALETTE, 9, 1, (1, 61)),),
@@ -55,7 +55,7 @@ _PRESETS = (
     ),
     NativePreset(
         4,
-        "Native preset 4",
+        "Flow4",
         797,
         bodies.DiyBody(
             (bodies.LineFlowLayer(50, MUSIC_PALETTE, 10, 1, (1, 61)),),
@@ -65,67 +65,67 @@ _PRESETS = (
     ),
     NativePreset(
         5,
-        "Native preset 5",
+        "Diffuse",
         797,
         bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 6),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         6,
-        "Native preset 6",
+        "Gather",
         797,
         bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 5),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         7,
-        "Native preset 7",
+        "Scanning1",
         797,
         bodies.DiyBody((bodies.RotationLayer(50, MUSIC_PALETTE, 8, 90, 0),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         8,
-        "Native preset 8",
+        "Scanning2",
         797,
         bodies.DiyBody((bodies.RotationLayer(50, MUSIC_PALETTE, 8, 90, 1),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         9,
-        "Native preset 9",
+        "Breathe1",
         797,
         bodies.DiyBody((bodies.RandomBreathingLayer(100, MUSIC_PALETTE, 10, 1),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         10,
-        "Native preset 10",
+        "Breathe2",
         797,
         bodies.DiyBody((bodies.RandomBreathingLayer(50, MUSIC_PALETTE, 10, 0),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         11,
-        "Native preset 11",
+        "Spin1",
         797,
         bodies.DiyBody((bodies.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 1),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         12,
-        "Native preset 12",
+        "Spin2",
         797,
         bodies.DiyBody((bodies.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 0),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         13,
-        "Native preset 13",
+        "Gradient Block",
         797,
         bodies.DiyBody((bodies.RandomGradientLayer(50, MUSIC_PALETTE, 1, 12),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         14,
-        "Native preset 14",
+        "Fade",
         797,
         bodies.DiyBody((bodies.SingleParameterLayer(8, 50, MUSIC_PALETTE),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         15,
-        "Color Painting",
+        "Finger sketch",
         798,
         bodies.PaintBody((bodies.PaintLayer((), 1, 50, 100, 1, 0),), (0, 0, 0), 100, 1),
     ),

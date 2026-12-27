@@ -490,12 +490,14 @@ the advertised protocol ID; **IC** installed light count; **S** configured strin
 [Saved content](../custom_components/ha_govee_led_ble/effects/content.py) retains the three scene kind names.
 Older Paint, music and native documents are not converted for playback.
 
-H60A6 native preset 15 (Color Painting) uses family 798 and selector 254.  Direct Paint uses selector 800.
+H60A6 native preset 15 (Finger sketch) uses family 798 and selector 254.  Direct Paint uses selector 800.
 Spatial saves motion settings separately from native imports.  Existing native DIY imports keep selector 254.  Unsupported motions are not substituted.
 H60A6 Spatial motions now save a background colour and offer Spin 1 and Spin 2.  Graffiti saves as a drawing.
 H60A6 Graffiti drawings saved on v10.0.0-rc.1 to rc.5 use the old 144-pixel layout without layer brightness and are now rejected.  Recreate them in Studio.
 On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring calibration**, **Turn ring left** or **Turn ring right** until the ring lines up, then **Finish ring calibration** or **Cancel ring calibration**.
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
+H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
+Saved designs keep their names and templates.  These names are now reserved for new saves.
 The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
 Earlier rebuilds offered preset 15 as family 774, which belongs to H70Dx.
 Studio saved copies as authored content without a source template or model, so even a matching preset ID
