@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
-import { blankCustomEffect, fitPalette, paletteBounds } from "./effect-editor-model";
+import { blankCustomEffect, fitPalette, normalisePaletteContent, paletteBounds, secondaryBounds, visibleSettings } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import "./palette-editor";
 import type { SliderControlChange } from "./slider-control";
@@ -234,15 +234,11 @@ export class GoveeCustomEffectEditor extends LitElement {
     </label>`;
   }
 
-  private variantSettings(content: PaletteContent, variant: number) {
-    return (this.effectFamily(content)?.settings ?? []).filter(setting => setting.variants?.includes(variant) ?? true);
-  }
-
   private renderPaletteSettings(content: PaletteContent) {
     const values = content as unknown as Record<string, unknown>;
     const update = (name: string, value: number, interaction?: LivePreviewInteraction) =>
       this.emitContent({ ...content, [name]: value } as PaletteContent, interaction);
-    return this.variantSettings(content, content.variant).map(setting => {
+    return visibleSettings(this.effectFamily(content), content).map(setting => {
       const value = typeof values[setting.name] === "number" ? values[setting.name] as number : setting.default;
       if (!setting.options) {
         return html`<govee-slider-control .label=${setting.label} .value=${value} .minimum=${setting.min} .maximum=${setting.max}
@@ -263,10 +259,11 @@ export class GoveeCustomEffectEditor extends LitElement {
   }
 
   private renderSecondary(content: PaletteContent) {
-    const bounds = this.effectFamily(content)?.secondary;
+    const family = this.effectFamily(content);
+    const bounds = secondaryBounds(family, content);
     if (!bounds || !content.secondary) return nothing;
     return html`
-      <span class="parameter-label">${bounds[1] === 1 ? "Background" : "Secondary colours"}</span>
+      <span class="parameter-label">${family?.secondary_label ?? (bounds[1] === 1 ? "Background" : "Secondary colours")}</span>
       <govee-palette-editor .palette=${content.secondary} .minColours=${bounds[0]} .maxColours=${bounds[1]}
         .disabled=${this.disabled}
         @palette-changed=${(event: CustomEvent<{palette: RGB[]; interaction: LivePreviewInteraction}>) =>
@@ -301,12 +298,7 @@ export class GoveeCustomEffectEditor extends LitElement {
             const variant = Number(
               (event.target as HTMLSelectElement).value,
             );
-            const next: Record<string, unknown> = { ...content, variant };
-            const kept = new Set(this.variantSettings(content, variant).map(setting => setting.name));
-            for (const setting of this.effectFamily(content)?.settings ?? []) {
-              if (!kept.has(setting.name)) delete next[setting.name];
-            }
-            this.emitContent(next as unknown as PaletteContent);
+            this.emitContent({ ...content, variant });
           }}
         >
           ${knownVariation
@@ -852,6 +844,7 @@ export class GoveeCustomEffectEditor extends LitElement {
       : paletteBounds(catalogue, content.kind === "palette" ? [content] : content.effects);
     if (bounds.min > bounds.max) return;
     content = { ...content, palette: fitPalette(content.palette, bounds, catalogue.default_palette) };
+    if (content.kind === "palette") content = normalisePaletteContent(this.effectFamily(content), content);
     this.dispatchEvent(
       new CustomEvent<{
         content: PaletteContent | PaletteCombinedContent;

@@ -216,6 +216,9 @@ its own part of the lamp, `combined_names` names those parts and each has its ow
 `PaletteSubstyle.palette_min` can increase the family minimum for a specific variation.
 `PaletteFamily.secondary_default` supplies a single initial background colour for new palettes.
 An `OwnPaletteFamily` in the lamp's folder checks its own settings, builds its body and tells Studio its controls.
+Its `studio()` can limit a setting to some variations (`variants`) or to another setting's value (`when`).
+It can do the same for the secondary colours with `secondary_variants` and `secondary_when`, and name them with `secondary_label`.
+Studio drops hidden settings and secondary colours from the saved content.
 Its saved editor ID can differ from the wire effect and style.
 The same effect can have different palette limits, fixed settings and group eligibility in different presets.
 Use the resolved family's settings for both standalone and grouped uploads, not another string's matching numeric effect.

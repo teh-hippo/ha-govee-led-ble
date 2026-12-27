@@ -13,8 +13,8 @@ import {
   isAdvancedEditableContent,
   isCustomEffectContent,
   isEditableEffectContent,
+  normalisePaletteContent,
   paletteBounds,
-  secondaryPalette,
   serialiseEditable,
   uniquePaintedPalette,
   updateAdvancedEditorContent,
@@ -372,13 +372,12 @@ export class PanelEditorController {
       for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
       const pair = { family: family.family, variant: family.variations[0].variant };
       const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
-      this.installEditedContent({
+      this.installEditedContent(normalisePaletteContent(family, {
         ...current,
         ...pair,
         palette,
-        ...secondaryPalette(family.secondary, palette, family.secondary_default),
         speed: Math.max(family.rate_min, Math.min(next.speed, family.rate_max)),
-      });
+      }));
     }
   }
   public setSegmentColour(index: number, interaction: LivePreviewInteraction): boolean {

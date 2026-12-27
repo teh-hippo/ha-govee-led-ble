@@ -359,7 +359,13 @@ function decodeDiyEffectSetting(value: unknown, name: string): import("./types")
     ...(setting.variants === undefined ? {} : {
       variants: array(setting.variants, `${name}.variants`).map((variant, index) => number(variant, `${name}.variants[${index}]`)),
     }),
+    ...(setting.when === undefined ? {} : { when: decodeDiyEffectCondition(setting.when, `${name}.when`) }),
   };
+}
+
+function decodeDiyEffectCondition(value: unknown, name: string): import("./types").DiyEffectCondition {
+  const condition = record(value, name);
+  return { setting: string(condition.setting, `${name}.setting`), value: number(condition.value, `${name}.value`) };
 }
 
 function decodeDiyEffectFamily(value: unknown, name: string): import("./types").DiyEffectFamily {
@@ -368,6 +374,12 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
   return {
     ...(secondary ? { secondary: [number(secondary[0], `${name}.secondary[0]`), number(secondary[1], `${name}.secondary[1]`)] as [number, number] } : {}),
     ...(effect.secondary_default === undefined ? {} : { secondary_default: rgb(effect.secondary_default, `${name}.secondary_default`) }),
+    ...(effect.secondary_label === undefined ? {} : { secondary_label: string(effect.secondary_label, `${name}.secondary_label`) }),
+    ...(effect.secondary_variants === undefined ? {} : {
+      secondary_variants: array(effect.secondary_variants, `${name}.secondary_variants`).map((variant, index) =>
+        number(variant, `${name}.secondary_variants[${index}]`)),
+    }),
+    ...(effect.secondary_when === undefined ? {} : { secondary_when: decodeDiyEffectCondition(effect.secondary_when, `${name}.secondary_when`) }),
     ...(effect.line_width === undefined ? {} : { line_width: boolean(effect.line_width, `${name}.line_width`) }),
     ...(effect.settings === undefined ? {} : {
       settings: array(effect.settings, `${name}.settings`).map((item, index) => decodeDiyEffectSetting(item, `${name}.settings[${index}]`)),

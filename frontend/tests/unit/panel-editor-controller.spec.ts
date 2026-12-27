@@ -6,7 +6,7 @@ import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
-import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, paletteBounds } from "../../src/effect-editor-model";
+import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paletteBounds } from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
 import type { EffectContent, LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
@@ -108,6 +108,31 @@ test("Star Flash starts with an independent blue secondary colour", () => {
   const catalogue = decodeModelEffectCatalogue(source);
   const draft = blankCustomEffect("palette", catalogue, 16);
   expect(draft).toMatchObject({ secondary: [[0, 0, 255]] });
+});
+
+test("conditional settings and secondary colours follow the variation and the setting they depend on", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  palette.effects = [{
+    ...palette.effects[0], family: 30, secondary: [1, 8], secondary_label: "Group 2 colors", secondary_variants: [1],
+    secondary_when: { setting: "grouping", value: 2 },
+    settings: [
+      { name: "grouping", label: "Group Effect", min: 1, max: 2, default: 1, variants: [1] },
+      { name: "second_start", label: "Group 2 Start", min: 0, max: 20, default: 0, variants: [1], when: { setting: "grouping", value: 2 } },
+    ],
+    variations: [{ id: "first", label: "First", variant: 0 }, { id: "second", label: "Second", variant: 1 }],
+  }];
+  const catalogue = decodeModelEffectCatalogue(source);
+  const family = catalogue.palette!.effects[0];
+  const draft = blankCustomEffect("palette", catalogue, 30, 1);
+  if (draft.kind !== "palette") throw new Error("missing single mode");
+  expect(draft.secondary).toBeUndefined();
+  const grouped = normalisePaletteContent(family, { ...draft, grouping: 2, second_start: 4 } as typeof draft);
+  expect(grouped).toMatchObject({ grouping: 2, second_start: 4, secondary: draft.palette });
+  expect(normalisePaletteContent(family, { ...grouped, grouping: 1 } as typeof draft)).not.toHaveProperty("second_start");
+  const other = normalisePaletteContent(family, { ...grouped, variant: 0 });
+  expect(other).not.toHaveProperty("grouping");
+  expect(other).not.toHaveProperty("secondary");
 });
 
 test("an effect with its own starting colours uses them instead of the lamp palette", () => {

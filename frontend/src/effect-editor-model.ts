@@ -10,6 +10,9 @@ import { sceneGroupsCatalogue } from "./scene-groups-editor";
 import type {
   CustomEffectContent,
   DeviceCatalogue,
+  DiyEffectCondition,
+  DiyEffectFamily,
+  DiyEffectSetting,
   EffectContent,
   LayeredContent,
   LayeredSceneContent,
@@ -20,6 +23,7 @@ import type {
   MusicProfileContent,
   PaintedContent,
   PaletteCatalogue,
+  PaletteContent,
   EffectPair,
   RGB,
   StaticRgbContent,
@@ -141,12 +145,39 @@ export function blankCustomEffect(
   const colours = fitPalette(selected.palette_default ?? defaultPalette(catalogue), bounds, palette.default_palette);
   return kind === "palette_combined"
     ? { kind, effects: [pair], speed, palette: colours }
-    : { kind, ...pair, speed, palette: colours, ...secondaryPalette(selected.secondary, colours, selected.secondary_default) };
+    : normalisePaletteContent(selected, { kind: "palette", ...pair, speed, palette: colours });
 }
 
-export function secondaryPalette(bounds: [number, number] | undefined, palette: RGB[], initial?: RGB): { secondary?: RGB[] } {
-  if (!bounds) return {};
-  return { secondary: bounds[1] === 1 ? [cloneRgb(initial ?? [1, 1, 1])] : clonePalette(palette.slice(0, bounds[1])) };
+function settingHolds(family: DiyEffectFamily, content: PaletteContent, condition?: DiyEffectCondition): boolean {
+  if (!condition) return true;
+  const value = (content as unknown as Record<string, unknown>)[condition.setting];
+  const current = typeof value === "number" ? value : family.settings?.find(setting => setting.name === condition.setting)?.default;
+  return current === condition.value;
+}
+
+export function visibleSettings(family: DiyEffectFamily | undefined, content: PaletteContent): DiyEffectSetting[] {
+  if (!family) return [];
+  return (family.settings ?? []).filter(setting =>
+    (setting.variants?.includes(content.variant) ?? true) && settingHolds(family, content, setting.when));
+}
+
+export function secondaryBounds(family: DiyEffectFamily | undefined, content: PaletteContent): [number, number] | undefined {
+  if (!family?.secondary || !(family.secondary_variants?.includes(content.variant) ?? true)) return undefined;
+  return settingHolds(family, content, family.secondary_when) ? family.secondary : undefined;
+}
+
+export function normalisePaletteContent(family: DiyEffectFamily | undefined, content: PaletteContent): PaletteContent {
+  if (!family) return content;
+  const next = { ...content } as Record<string, unknown>;
+  const shown = new Set(visibleSettings(family, content).map(setting => setting.name));
+  for (const setting of family.settings ?? []) if (!shown.has(setting.name)) delete next[setting.name];
+  const bounds = secondaryBounds(family, content);
+  if (!bounds) delete next.secondary;
+  else {
+    const defaults = bounds[1] === 1 ? [family.secondary_default ?? [1, 1, 1] as RGB] : content.palette;
+    next.secondary = fitPalette(content.secondary ?? defaults, { min: bounds[0], max: bounds[1] }, defaults);
+  }
+  return next as unknown as PaletteContent;
 }
 
 export function paletteBounds(catalogue: PaletteCatalogue, pairs: EffectPair[]) {
