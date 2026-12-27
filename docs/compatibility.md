@@ -47,6 +47,11 @@ Existing entries keep their settings but stay unavailable until the lamp adverti
 H613B, H613C, H613D and H613E require a complete Bluetooth advertisement with controller ID 10/1, 10/2 or 65535/255.
 If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
 
+A lamp reporting a version that is not a number now finishes setup, reading it as 0.
+A lamp reporting 4096 or more lights keeps its current light count.
+A segment read accepts whichever page the lamp returns.
+A lamp following a day-sync schedule no longer raises an unexpected-message notice.
+
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
 
 - **H6099:** Replace `set_installation_direction` and `read_installation_controls` with the
