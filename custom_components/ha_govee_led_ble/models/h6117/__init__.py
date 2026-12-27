@@ -63,7 +63,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(via.gradual(recover=shared_reader))
     if shared_reader and pair == "3/1":
         yield spec.settings(via.power_return(readable=False))
-    if shared_reader and fw.at_least("1.04.00"):
+    if shared_reader and (protocol_2_or_3 or fw.at_least("1.04.00")):
         yield spec.scenes(
             unit.menu.scenes,
             (
@@ -116,7 +116,7 @@ def _editors(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if protocol_2_or_3 else via.masked_music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x else 0.0,
     )
     yield spec.design(
         unit.menu.palettes(combined=True), via.upload_then_start if protocol_2_or_3 else via.early_upload_then_start
