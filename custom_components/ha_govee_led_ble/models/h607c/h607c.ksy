@@ -726,7 +726,7 @@ types:
       - id: family
         type: u1
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
