@@ -46,7 +46,7 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
     { kind: "scene_groups", key: SCENE_GROUPS_ENTRY, label: "New scene composition", category: "multi-layer" },
     ...catalogue?.projection?.map(preset => ({
       kind: "projection" as const, preset, label: projectionLabel(preset),
-      key: preset.mode === "advanced" ? "draft:projection:advanced" : `draft:projection:${preset.motion}:${preset.variant}`,
+      key: preset.mode === "advanced" ? "draft:projection:advanced" : `draft:projection:${preset.motion}:${preset.layer}`,
       category: preset.mode === "advanced" ? "advanced" as const : "single-layer" as const,
     })) ?? [],
     ...Array.from(new Set(catalogue?.spatial?.map(option => option.motion)), motion => ({

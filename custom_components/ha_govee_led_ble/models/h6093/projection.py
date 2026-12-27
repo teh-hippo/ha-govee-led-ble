@@ -71,12 +71,12 @@ _RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255),
 def defaults() -> list[dict[str, Any]]:
     documents: list[dict[str, Any]] = []
     for motion in (*PATTERNS, "sky"):
-        for variant in _STARS if motion in ("stream", "sky") else _CHANNELS:
+        for layer in _STARS if motion in ("stream", "sky") else _CHANNELS:
             document: dict[str, Any] = {
                 "kind": "projection",
                 "mode": "simple",
                 "motion": motion,
-                "variant": variant,
+                "layer": layer,
                 "speed": 10,
                 "colours": [[0, 0, 255]] if motion == "sky" else [list(c) for c in _RAINBOW],
             }
@@ -136,13 +136,13 @@ def _colours(value: object) -> tuple[Rgb, ...]:
 
 def _simple(content: Mapping[str, Any]) -> bytes:
     motion = _choice(content, "motion", (*PATTERNS, "sky"))
-    fields = ("kind", "mode", "motion", "variant", "speed", "colours")
+    fields = ("kind", "mode", "motion", "layer", "speed", "colours")
     _fields(content, *(fields if motion == "sky" else (*fields, "direction")))
     direction = "up" if motion == "sky" else _choice(content, "direction", DIRECTIONS)
     speed = integer(content, "speed", 0, 100)
     colours = _colours(content["colours"])
     if motion in ("stream", "sky"):
-        flicker = _choice(content, "variant", _STARS) == "flicker"
+        flicker = _choice(content, "layer", _STARS) == "flicker"
         stars = Stars(True, 100, flicker, speed if flicker else 10, not flicker, 1 if flicker else speed)
         if motion == "stream":
             return _body(speed, direction, stars, Aurora(True, 100, motion, 99 if speed else 0, colours), None)
@@ -150,13 +150,13 @@ def _simple(content: Mapping[str, Any]) -> bytes:
         coarse, fine = (Aurora(True, 100, pattern, speed, colours) for pattern in patterns)
         return _body(speed, direction, stars, coarse, fine)
 
-    variant = _choice(content, "variant", _CHANNELS)
+    layer = _choice(content, "layer", _CHANNELS)
     active = Aurora(True, 100, motion, speed, colours)
     stars = Stars(False, 1, True, 1, True, 1)
-    if variant == "fine":
+    if layer == "fine":
         coarse = Aurora(False, 100, "fade", 10, ((0, 199, 203), (254, 241, 255)))
         return _body(speed, direction, stars, coarse, active)
-    inactive = Aurora(False, 1, "fade", 1, ()) if variant == "coarse" else None
+    inactive = Aurora(False, 1, "fade", 1, ()) if layer == "coarse" else None
     return _body(speed, direction, stars, active, inactive)
 
 

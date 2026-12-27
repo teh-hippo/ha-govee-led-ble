@@ -91,7 +91,7 @@ def test_advanced_projection_retains_inactive_settings() -> None:
     [
         ("speed", True),
         ("speed", 101),
-        ("variant", "fine"),
+        ("layer", "fine"),
         ("direction", "up"),
         ("colours", []),
         ("colours", [[0, 0, 0]] * 9),
