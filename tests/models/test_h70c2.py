@@ -203,6 +203,7 @@ def _game(game: str, **values: object) -> SetOwn:
     [
         (_game("sound_wave", sensitivity=60, level=3), ["330514013c00032a0000"]),
         (_game("sound_wave", level=7), ["330514013200077e0000"]),
+        (_game("sound_wave", sensitivity=0), ["330514010000021c0000"]),
         (_game("clap", difficulty="high"), ["33051401320100000000"]),
         (_game("clap", display="action", difficulty="medium"), ["33051401320101010000"]),
         (SetOwn("game_round", {"status": "start"}), ["33051402002c01000000"]),
@@ -222,7 +223,7 @@ def test_games_start_at_firmware_1_00_10() -> None:
     ("value", "message"),
     [
         ({"level": 8}, "between 1 and 7"),
-        ({"sensitivity": 0}, "between 1 and 100"),
+        ({"sensitivity": 100}, "between 0 and 99"),
         ({"display": "flash"}, "unknown"),
         ({"speed": 1}, "unknown"),
     ],

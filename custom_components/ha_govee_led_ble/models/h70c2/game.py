@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
@@ -17,6 +16,7 @@ _GAMES = ("sound_wave", "clap")
 _DISPLAYS = ("cycle", "action")
 _DIFFICULTIES = ("low", "medium", "high")
 _LEVELS = 7
+_SENSITIVITY_MAX = 99
 _INTERVALS = (14, 28, 42, 56, 70, 98, 126)
 _ROUND_MS = 300_000
 _UNSET = 0xFF
@@ -55,7 +55,7 @@ def _settings(chosen: Mapping[str, Any]) -> tuple[str, int, int, int | None]:
     game, display = values.get("game"), values["display"]
     if game not in _GAMES or display not in _DISPLAYS or values["difficulty"] not in _DIFFICULTIES:
         raise ValueError("unknown game setting")
-    sensitivity = _whole(values["sensitivity"], 1, PERCENT_MAX)
+    sensitivity = _whole(values["sensitivity"], 0, _SENSITIVITY_MAX)
     if game == "sound_wave":
         return game, sensitivity, _whole(values["level"], 1, _LEVELS), None
     action = display == "action"

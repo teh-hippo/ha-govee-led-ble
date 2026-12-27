@@ -358,8 +358,8 @@ types:
       - id: sensitivity
         type: u1
         valid:
-          min: 1
-          max: 100
+          min: 0
+          max: 99
       - id: game
         type: u1
         enum: game

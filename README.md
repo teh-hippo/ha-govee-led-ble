@@ -121,7 +121,7 @@ Available controls depend on the model and firmware.
 - On H6042, target the main light with `ha_govee_led_ble.set_logo` to change the logo effect independently.
   Supply both `color: [255, 80, 0]` and `brightness: 40` (1–100%) for a custom logo, or omit both for automatic mode.
   Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.
-- On H70C2 with firmware 1.00.10 or later, `start_game` starts `game: sound_wave` or `game: clap` at `sensitivity` 1–100% (default 50).
+- On H70C2 with firmware 1.00.10 or later, `start_game` starts `game: sound_wave` or `game: clap` at `sensitivity` 0–99 (default 50).
   The sound wave game takes `level` 1–7 (default 2).
   The clap game takes `display: cycle` (default) or `display: action` at `difficulty` `low` (default), `medium` or `high`.
   In the action display, `start_game_round` starts a five-minute round and `stop_game_round` ends it early.
