@@ -189,9 +189,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
 @pytest.mark.parametrize("reported", [-1, 0, 0x7FFF])
 async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
     speaks = lamp.speaks
-    full_range = speaks.model.sku in {"H8604", "H1A42", "H1A43", "H1AB2"}
-    limit = 0x7FFF if full_range else speaks.model.light_capacity
-    expected = limit if reported > 0 else speaks.lights
+    expected = speaks.lights  # 0x1000 or more leaves the count as it was, as in the reference; below 1 reads as nominal
     sections = speaks.model.geometry.sections
     lamp.white_balance_position = b"\x01"  # the HDMI-free video lamps report a position before setup completes
     lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2, signed=True)
@@ -204,4 +202,4 @@ async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, la
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     identity = entry.runtime_data.device.identity
     assert identity.physical_ic_count == expected
-    assert reported > 0 or identity.factory_geometry().lights == expected
+    assert identity.factory_geometry().lights == expected
