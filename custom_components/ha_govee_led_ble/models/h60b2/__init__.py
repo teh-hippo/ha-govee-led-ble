@@ -1,10 +1,9 @@
 """H60B2 three-head floor lamp."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..section_colour import SectionColour, SectionField, WhiteReport
 from ..status import Connection, Read
 from ..vocab import (
     INDIVIDUAL_SWITCHES,
@@ -16,22 +15,12 @@ from ..vocab import (
 )
 from .effects import PALETTE
 from .music import MUSIC
+from .sections import WHITE_SECTIONS
 
 protocols = ("1/1",)
 name_chosen = False
 identity_reads = connect_reads(hardware_wait_seconds=6)
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True, optional_reads=(Read.PARTS,))
-
-
-def _white_sections(white: WhiteReport) -> Mapping[SectionField, object]:
-    """A steady temperature report fills every head with its tint at full level; pages keep that tint."""
-    return {
-        **Reports.sections_show_white_rgb.show(white),
-        **Reports.steady_reply_fills_sections_white.show(white),
-    }
-
-
-WHITE_SECTIONS = SectionColour(_white_sections)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
