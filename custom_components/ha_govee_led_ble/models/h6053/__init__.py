@@ -12,7 +12,7 @@ from .music import music, protocol_1_1_selector
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-connection = Connection(part_poll=Clock.EVERY_POLL)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, part_poll=Clock.EVERY_POLL)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -54,6 +54,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.palettes(PALETTE, combined=True),
         via.early_upload_then_start if protocol_1_1 else via.upload_then_start,
     )
+    if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
+        yield spec.design(unit.menu.layers, via.workshop_then_start)
 
     yield spec.reports(
         read.switch_mask,
