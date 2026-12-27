@@ -33,6 +33,7 @@ def test_segment_brightness_writes_the_static_level_and_reads_it_back(protocol: 
     [write] = frames(model, SegmentBrightness((1, 2, 14), 40))
     assert write == frame(0x33, 0x05, 0x15, 0x02, 40, 0x03, 0x20)
     reply = decode(model, frame(0xAA, 0xA5, 1, 40, 1, 2, 3, 50, 4, 5, 6, 60, 7, 8, 9, 70, 10, 11, 12))
+    assert isinstance(reply, Reply)
     assert [reply.fields[("level", index)] for index in range(1, 5)] == [40, 50, 60, 70]
 
 
