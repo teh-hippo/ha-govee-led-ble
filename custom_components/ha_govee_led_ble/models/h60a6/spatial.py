@@ -91,7 +91,7 @@ def controls() -> dict[str, dict[str, Any]]:
                 "trail": {"min": 2, "max": 6},
                 "interval": {"min": 1, "max": 30},
             },
-            "labels": {"count": "Lights", "trail": "Trail length", "interval": "Interval (s)"},
+            "labels": {"count": "Lights", "trail": "Trail length", "interval": "Duration (s)"},
         },
     }
     base = {"speed_min": 0, "palette_min": 1, "advanced": False, "options": {}, "ranges": {}, "labels": {}}

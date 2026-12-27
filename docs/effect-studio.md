@@ -129,7 +129,7 @@ On H60B2, turn on the bottom, middle or top light to wake just that head.
 Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block, Fade or Spin.
-Spin 1 and Spin 2 send meteors around the ring; set their lights, trail length and interval.
+Spin 1 and Spin 2 send meteors around the ring; set their lights, trail length and duration.
 Each Spatial motion also has a background colour, blue by default.
 Choose **Paint** instead to colour individual positions.
 Choose **Canvas layers and frames** for Graffiti: up to five painted layers, shown together or in turn, each with its own motion, speed and brightness.
