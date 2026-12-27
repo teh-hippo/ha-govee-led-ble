@@ -136,10 +136,26 @@ def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
 
 
-def test_rhythm_refuses_a_brightness_interval_too_short_for_its_blocks() -> None:
-    content = {"family": 1, "variant": 1, "speed": 50, "block_length": 6, "start_y": 6, "end_y": 16}
-    with pytest.raises(EffectError, match="brightness interval"):
-        _uploaded({**content, "palette": [[1, 2, 3]]})
+def test_individual_rhythm_writes_each_group_with_its_own_colours() -> None:
+    content = {"family": 1, "variant": 1, "speed": 50, "grouping": 2, "second_start_x": 5, "second_end_y": 20}
+    sent = _uploaded({**content, "palette": [[1, 2, 3]], "secondary": [[4, 5, 6], [7, 8, 9]]})
+    expected = bytes.fromhex("01 01 32 02 00 03 01 1a 01 00 01 010203 05 03 01 14 01 00 02 040506 070809")
+    assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
+
+
+@pytest.mark.parametrize(
+    ("content", "error"),
+    [
+        ({"block_length": 6, "start_y": 6, "end_y": 16}, "Rhythm's Y-axis range must span"),
+        ({"grouping": 2, "second_end_y": 10, "secondary": [[4, 5, 6]]}, "group 2's Y-axis range must span"),
+        ({"second_start_x": 5}, "unified Rhythm has no second_start_x"),
+        ({"secondary": [[4, 5, 6]]}, "no secondary colours"),
+        ({"grouping": 2}, "requires 1 to 8 secondary colours"),
+    ],
+)
+def test_rhythm_refuses_settings_its_groups_cannot_play(content, error) -> None:
+    with pytest.raises(EffectError, match=error):
+        _uploaded({"family": 1, "variant": 1, "speed": 50, "palette": [[1, 2, 3]], **content})
 
 
 def test_flow_carries_the_point_its_direction_moves_around() -> None:

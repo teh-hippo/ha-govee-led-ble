@@ -659,7 +659,7 @@ types:
           max: 1
       - id: group
         type: rhythm_group
-        if: grouping == rhythm_grouping::grouped
+        if: grouping == rhythm_grouping::individual
   rhythm_group:
     doc: The first group's colours, then the area of the second, whose colours follow as the palette.
     seq:
@@ -1219,8 +1219,8 @@ enums:
     1: lollipop
     2: windmill
   rhythm_grouping:
-    1: individual
-    2: grouped
+    1: unified
+    2: individual
   smudge_variant:
     1: graffiti
     2: cover
