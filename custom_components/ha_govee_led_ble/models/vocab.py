@@ -28,7 +28,6 @@ from ..protocol.writers.effect_bodies import (
     Subtype,
 )
 from .authoring import (
-    FLOOR_LAMP_PALETTE,
     PALETTE_BLINKING,
     PALETTE_CHASE,
     PALETTE_FADE,
@@ -39,7 +38,6 @@ from .authoring import (
     STANDARD_PALETTE,
     STRIP_NON_MUSIC_FAMILIES,
     WHOLE_BASIC_PALETTE,
-    WHOLE_LIGHT_PALETTE,
     OwnPaletteFamily,
     PaintSpec,
     PaintStyle,
@@ -426,7 +424,6 @@ __all__ = [
     "DISPLAY_SETTING_READS",
     "DYNAMIC_AND_SOFT",
     "EARLY_COMMANDS",
-    "FLOOR_LAMP_PALETTE",
     "GAME",
     "GREEN",
     "IDENTITY_READS",
@@ -454,7 +451,6 @@ __all__ = [
     "VERSION_READS",
     "VIOLET",
     "WHOLE_BASIC_PALETTE",
-    "WHOLE_LIGHT_PALETTE",
     "YELLOW",
     "BarMask",
     "BlankScreenTimerChoices",

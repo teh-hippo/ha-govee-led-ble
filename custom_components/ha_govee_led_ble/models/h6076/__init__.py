@@ -6,7 +6,6 @@ from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read, ReadName
 from ..vocab import (
-    FLOOR_LAMP_PALETTE,
     StaticColour,
     colour_from_section_pages,
     described_music,
@@ -14,6 +13,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
+from .effects import PALETTE
 from .music import MUSIC, extended_music
 
 protocols = ("1/1", "2/1")
@@ -51,7 +51,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=(0, 99),
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(FLOOR_LAMP_PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights), via.upload_then_start)
 
     yield spec.reports(

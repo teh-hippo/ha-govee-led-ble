@@ -200,14 +200,6 @@ WHOLE_BASIC_FAMILIES = (
     PaletteFamily(1, "jumping", "Jumping", (PaletteSubstyle(0, "whole", "Whole light"),)),
     PaletteFamily(2, "blinking", "Blinking", (PaletteSubstyle(0, "whole", "Whole light"),)),
 )
-WHOLE_LIGHT_PALETTE = PaletteSpec(
-    families=(
-        *WHOLE_BASIC_FAMILIES,
-        PaletteFamily(5, "breathe", "Breathe", (PaletteSubstyle(0, "whole", "Whole light"),)),
-    ),
-    basic_speed_min=0,
-)
-
 FLOOR_LAMP_PALETTE = PaletteSpec(
     families=(
         PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(1, "1", "Fade 1"), PaletteSubstyle(0, "2", "Fade 2"))),
