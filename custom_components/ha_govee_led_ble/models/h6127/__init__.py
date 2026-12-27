@@ -31,28 +31,28 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .music import uploaded_effects
+from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
-# Tags that only the later controller uses.
-_LATER_MODES = frozenset(
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+# Tags that only the section controller uses.
+_SECTION_CONTROLLER_MODES = frozenset(
     {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
-    early = pair in ("1/1", "1/2")
+    one = pair in ("1/1", "1/2")
     segmented = fw.at_least("1.03.01")
-    ten = not unit.name_chosen and not early
-    standard = pair == "10/3" or (ten and segmented)
+    ten = not unit.name_chosen and not one
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
-    layers = fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
     shared_reader = segmented or pair == "10/3"
     levels = (ten and segmented) or extended
-    upload = via.strip_palette_upload if ten else via.early_upload_then_start
+    # From 1.03.01 the lamp's scenes, music and custom effects follow its protocol ID, and without one it has none.
+    own_editors = not segmented
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if levels else send_section_rgb if segmented else send_whole_early,
@@ -75,18 +75,43 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if segmented:
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     if pair == "10/3" or (segmented and not unit.name_chosen):
-        yield spec.settings(via.early_gradual if early else via.gradual)
+        yield spec.settings(via.early_gradual if one else via.gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
         yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
+    elif segmented:
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     else:
-        yield spec.scenes(
-            unit.menu.scenes.only(
-                *((0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22) if segmented else (0, 1, 4, 5, 7, 8, 9, 15))
-            ),
-            via.select_scene,
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15), via.select_scene)
+    if own_editors:
+        yield from _own_editors(unit, spec, via, ten=ten)
+    elif not unit.name_chosen:
+        yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
+    if segmented:
+        yield BRIGHTNESS_REPORTS_FLOOR_ZERO
+        yield spec.reports(
+            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )
+    yield spec.reports(read.mode if shared_reader else read.mode(unused=_SECTION_CONTROLLER_MODES))
+
+
+def _own_editors(unit: Unit, spec: Specification, via: Operations, *, ten: bool) -> Iterator[Declaration]:
+    """The lamp's own music and palettes, with four colours a palette below 1.01.20."""
+    yield spec.music(PLAIN_MUSIC_MODES, via.plain_music, sensitivity=(0, 99))
+    palettes = (
+        unit.menu.palettes(EARLY_STRIP_PALETTE, combined=True)
+        if unit.firmware.at_least("1.01.20")
+        else unit.menu.palettes(EARLY_STRIP_FOUR_COLOURS)
+    )
+    yield spec.design(palettes, via.strip_palette_upload if ten else via.early_upload_then_start)
+
+
+def _editors(
+    unit: Unit, spec: Specification, via: Operations, *, ten: bool, levels: bool, lights: int
+) -> Iterator[Declaration]:
+    """Music and custom effects that the protocol ID selects."""
+    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     uploaded_music = (
-        (early and fw.at_least("1.07.00"))
+        (not ten and fw.at_least("1.07.00"))
         or (ten and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
         or (
             ten
@@ -94,29 +119,21 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    inline = STANDARD_MUSIC_MODES if standard else MASKED_MUSIC_MODES if segmented else PLAIN_MUSIC_MODES
+    inline = STANDARD_MUSIC_MODES if ten else MASKED_MUSIC_MODES
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
-        via.music if standard else via.masked_music if segmented else via.plain_music,
+        via.music if ten else via.masked_music,
         sensitivity=(0, 99),
+        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
     )
-    palettes = (
-        unit.menu.palettes(combined=True)
-        if segmented
-        else unit.menu.palettes(EARLY_STRIP_PALETTE, combined=True)
-        if fw.at_least("1.01.20")
-        else unit.menu.palettes(EARLY_STRIP_FOUR_COLOURS)
-    )
-    yield spec.design(palettes, upload)
+    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start if ten else via.early_upload_then_start)
     if levels:
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
-    if layers:
-        yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
-    if segmented:
-        yield spec.reports(
-            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
-        )
-    yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))
+    if fw.at_least("1.04.00") or ten or pair == "1/2":
+        layers = via.workshop_then_start.with_packet_gap(0.1)
+        if levels:
+            layers = layers.with_authored_brightness_algorithm(1)
+        yield spec.design(unit.menu.layers(templates), layers)
 
 
 def identify(evidence: Advertised) -> Decision:

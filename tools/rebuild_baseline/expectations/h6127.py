@@ -79,9 +79,15 @@ H6127_REFERENCE_DIFFERENCES = (
     ),
     (
         H6127_REMAP,
-        ("brightness.1", "brightness.50", "query.brightness", "query.colour_mode", *H6102_RGB_MUSIC, "scene.sunrise"),
+        ("brightness.1", "brightness.50", "query.brightness", "query.colour_mode", "rgb.", "scene.sunrise"),
         "extra",
         "master limited these to power; firmware 1.03.01 selects the sectioned controller independently of music",
+    ),
+    (
+        H6127_FULL,
+        tuple(name for name in H6102_RGB_MUSIC if name != "rgb."),
+        "extra",
+        "master limited these to power; a listed ID selects music from firmware 1.03.01",
     ),
     (
         H6127_REMAP,

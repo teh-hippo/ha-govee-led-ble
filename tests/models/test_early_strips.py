@@ -35,8 +35,9 @@ from tests.identified import resolve_for
     [
         (replace(lamp_for("H6125"), firmware=b"1.03.00"), 0.0),
         ("H6125", 0.3),
-        (replace(lamp_for("H6127"), hardware=b"2.01.09"), 0.0),
-        (replace(lamp_for("H6127"), hardware=b"2.02.00"), 0.0),
+        (replace(lamp_for("H6127"), firmware=b"1.03.00"), 0.0),
+        (replace(lamp_for("H6127"), hardware=b"2.01.09"), 0.3),
+        (replace(lamp_for("H6127"), hardware=b"2.02.00"), 0.3),
     ],
     indirect=["lamp"],
 )
@@ -99,6 +100,14 @@ def test_h6125_zero_brightness_report_floors_from_sections(firmware, brightness,
     assert status.decode(model, frame(0xAA, 4, 0)) == status.Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
 
 
+@pytest.mark.parametrize(("firmware", "brightness"), [("1.03.00", 0), ("1.03.01", 1)])
+@pytest.mark.parametrize(("protocol", "hardware"), [("10/3", "1.00.04"), ("1/1", "2.01.00"), (None, "2.01.00")])
+def test_h6127_zero_brightness_report_floors_from_sections(firmware, brightness, protocol, hardware) -> None:
+    model = resolve_for(MODELS["H6127"], firmware=firmware, hardware=hardware, protocol=protocol)
+    report = status.decode(model, frame(0xEE, 0x20, 0))
+    assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness})
+
+
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
 @pytest.mark.parametrize(("hardware", "raw"), [(None, 100), ("1.00.02", 254), ("2.01.00", 100)])
 def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
@@ -117,13 +126,11 @@ def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
     assert reply.fields.get(("colour", 1)) == (kelvin if kelvin > 0 else None)
 
 
-def test_early_10_3_blending_keeps_one_section_with_standard_music_and_uploads() -> None:
+def test_early_10_3_blending_keeps_one_section_with_own_music_and_uploads() -> None:
     model = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     assert model.segments == 1
     assert frames(model, Query(Read.COLOUR_MODE)) == [frame(0xAA, 5, 1)]
-    assert frames(model, MusicIntent("energetic", sensitivity=50, power_on=False)) == [
-        frame(0x33, 5, 0x13, 5, 50, 0, 0)
-    ]
+    assert frames(model, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
     assert frames(model, palette)[0][0] == BYTE_INDEX_UPLOAD_PREFIX
     reply = status.decode(model, frame(0xAA, 5, 1, 0, 50))

@@ -1346,6 +1346,26 @@ def test_h6125_editors_follow_the_controller(
     assert codes.issubset({4, 5, 7, 8, 9, 10, 15, 16, 21, 22}) is (firmware == "1.03.00")
 
 
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "editors", "painted", "layered"),
+    [
+        ("10/3", "1.03.00", True, False, False),
+        ("10/3", "1.03.01", True, True, True),
+        (None, "1.03.00", True, False, False),
+        (None, "1.04.00", False, False, False),
+    ],
+)
+def test_h6127_editors_follow_the_controller(
+    protocol: str | None, firmware: str, editors: bool, painted: bool, layered: bool
+) -> None:
+    model = resolve_for(registry.MODELS["H6127"], protocol=protocol, firmware=firmware, hardware="1.00.04")
+    catalogue = projection.catalogue(model)
+    assert bool(model.music) is editors
+    assert bool(catalogue["palette"]) is editors
+    assert bool(catalogue["painted"]) is painted
+    assert bool(catalogue["layered"]) is layered
+
+
 def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
     base = registry.MODELS["H6127"]
     assert (
