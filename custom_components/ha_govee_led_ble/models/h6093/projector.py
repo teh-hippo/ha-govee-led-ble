@@ -52,7 +52,7 @@ def remembered_observed(data: bytes) -> dict[str, object]:
 
 
 def edit(data: bytes, request: SourceEdit, *, expanded: bool = False) -> bytes:
-    """The original protocol supplies a complete, freshly editable body; later ones edit the copy last written."""
+    """Protocol 1/1 reports a complete, freshly editable body; 1/2 and 2/1 edit the copy last edited."""
     body, error = parse_partly(Wire.Appearance, data, expanded, root=Wire())
     if error:
         raise ValueError("invalid projector appearance for editing") from error
