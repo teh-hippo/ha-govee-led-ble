@@ -16,7 +16,6 @@ from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from custom_components.ha_govee_led_ble.models.vocab import (
     BLOOM,
-    ENERGETIC_WITH_PALETTE,
     SHINY,
     STANDARD_MUSIC_MODES,
     MusicMode,
@@ -30,7 +29,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import twinkles
-from tests.lamps.music import strip_music
+from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
 
 
 def _forest_menu() -> SceneMenu:

@@ -48,7 +48,6 @@ from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
-    ENERGETIC_WITH_PALETTE,
     MUSIC_PALETTE,
     STANDARD_PALETTE,
     Capability,
@@ -116,7 +115,7 @@ from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame, mode_colours
 from tests.identified import protocol_ids, resolve_for
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
-from tests.lamps.music import strip_music
+from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
 lazy from tests.models.check import check
 
 RGBIC_LOCAL_SCENES = {0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}

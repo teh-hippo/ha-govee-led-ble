@@ -9,7 +9,6 @@ from .music import (
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
     NO_COLOUR,
-    RED,
     MusicCode,
     MusicMode,
     MusicParameterSpec,
@@ -27,9 +26,6 @@ _PIECE_SPEED_MAX = 50
 _CHANNEL_MAX = 0xFF
 _RGB_CHANNELS = 3
 
-ENERGETIC_WITH_PALETTE = MusicMode(
-    "energetic", MusicCode.energetic, MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
-)
 BLOOM = MusicMode(
     "bloom",
     MusicCode.bloom,

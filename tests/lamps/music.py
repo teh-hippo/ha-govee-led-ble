@@ -2,14 +2,22 @@
 
 from custom_components.ha_govee_led_ble.models.vocab import (
     BLOOM,
+    MUSIC_PALETTE,
+    RED,
     SHINY,
     STANDARD_MUSIC_MODES,
+    MusicCode,
     MusicMode,
+    MusicPreset,
     capped_day_and_night,
     capped_piano_keys,
     fountain,
     hopping,
     separation,
+)
+
+ENERGETIC_WITH_PALETTE = MusicMode(
+    "energetic", MusicCode.energetic, MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
 )
 
 

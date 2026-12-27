@@ -97,7 +97,6 @@ from .music import (
 )
 from .music_effects import (
     BLOOM,
-    ENERGETIC_WITH_PALETTE,
     SHINY,
     SeparationGradient,
     capped_day_and_night,
@@ -433,7 +432,6 @@ __all__ = [
     "EARLY_COMMANDS",
     "EARLY_STRIP_FOUR_COLOURS",
     "EARLY_STRIP_PALETTE",
-    "ENERGETIC_WITH_PALETTE",
     "FLOOR_LAMP_PALETTE",
     "GAME",
     "GREEN",
