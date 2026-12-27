@@ -245,7 +245,9 @@ def test_other_modes_leave_the_game_alone() -> None:
     assert isinstance(reply, Reply) and "game" not in reply.fields
 
 
-@pytest.mark.parametrize(("body", "result"), [("02983a00", ("won", (("seconds", 15.0),))), ("01", ("lost", ()))])
-def test_clap_rounds_report_their_result(body: str, result: tuple[str, tuple[tuple[str, float], ...]]) -> None:
+@pytest.mark.parametrize(
+    ("body", "result"), [("02983a00", ("won", (("seconds", 15.0),))), ("00", ("lost", ())), ("01", None), ("03", None)]
+)
+def test_clap_rounds_report_their_result(body: str, result: tuple[str, tuple[tuple[str, float], ...]] | None) -> None:
     reply = decode(_at("1.00.10"), frame(0xEE, 0x35, bytes.fromhex(body)))
     assert isinstance(reply, Reply) and reply.fields["game_result"] == result

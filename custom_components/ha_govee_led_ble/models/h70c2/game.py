@@ -21,7 +21,7 @@ _INTERVALS = (14, 28, 42, 56, 70, 98, 126)
 _ROUND_MS = 300_000
 _UNSET = 0xFF
 _DEFAULTS = {"sensitivity": 50, "level": 2, "display": "cycle", "difficulty": "low"}
-_WON = 2
+_LOST, _WON = 0, 2
 _WON_RESULT, _LOST_RESULT = "won", "lost"
 
 
@@ -121,8 +121,10 @@ def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
 
 
 def _result(_m: Resolved, data: Any) -> Mapping[Any, object]:
-    if data.status != _WON:
+    if data.status == _LOST:
         return {"game_result": (_LOST_RESULT, ())}
+    if data.status != _WON:
+        return {"game_result": None}
     return {"game_result": (_WON_RESULT, (("seconds", round(data.elapsed_ms / 1000, 1)),))}
 
 
