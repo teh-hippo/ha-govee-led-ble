@@ -32,6 +32,8 @@ BLOOM = MusicMode(
     MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
     supports_calm=True,
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
+    colour_modes=(),
+    default_colour_mode=None,
 )
 SHINY = MusicMode(
     "shiny",
@@ -42,6 +44,8 @@ SHINY = MusicMode(
         True: {"minimum_brightness": 20, "maximum_brightness": 70},
         False: {"minimum_brightness": 5, "maximum_brightness": 100},
     },
+    colour_modes=(),
+    default_colour_mode=None,
 )
 
 
@@ -70,6 +74,9 @@ def separation(lights: int) -> MusicMode:
             "point": MusicParameterSpec("number", 3, 1, 5),
             "gradient": MusicParameterSpec("switch", False, writes=gradient),
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -101,6 +108,9 @@ def hopping(lights: int) -> MusicMode:
             "background": MusicParameterSpec("colour", None, allow_none=True, writes=_hopping_background),
             "relative_brightness": MusicParameterSpec("number", 25, 0, 50, writes=_hopping_brightness),
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -139,6 +149,9 @@ def _piano_keys(lights: int, *, keys: int, speed: int) -> MusicMode:
         MusicCode.piano_keys,
         MusicPreset(MUSIC_PALETTE, {"gradient": 0, "speed": speed, **count(keys)}),
         parameters={"gradient": _SWITCH_OFF, "key_count": MusicParameterSpec("number", keys, *limits, writes=count)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -182,6 +195,9 @@ def fountain(lights: int, *, fewest_pieces: int) -> MusicMode:
                 "select", "two_way", options=("clockwise", "counterclockwise", "two_way"), writes=direction
             )
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -199,6 +215,9 @@ def _day_and_night(pieces: int, *, speed: int, fastest: int, **count: MusicParam
         MusicCode.day_and_night,
         MusicPreset(MUSIC_PALETTE, {"piece_count": pieces, "speed": speed, "gradient": 0}),
         parameters={**count, "speed": MusicParameterSpec("number", speed, 1, fastest), "gradient": _SWITCH_OFF},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -241,7 +260,15 @@ def day_and_night_by_speed(lights: int) -> MusicMode:
 
 def panel_effect(slug: str, *, fewest_colours: int = 1) -> MusicMode:
     code = CountedPaletteMusic.PanelMode[slug]
-    return MusicMode(slug, code, MusicPreset(MUSIC_PALETTE, {}), palette_range=(fewest_colours, MUSIC_PALETTE_MAX))
+    return MusicMode(
+        slug,
+        code,
+        MusicPreset(MUSIC_PALETTE, {}),
+        palette_range=(fewest_colours, MUSIC_PALETTE_MAX),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    )
 
 
 def _check_byte_settings(mode: MusicMode) -> None:

@@ -69,6 +69,9 @@ def _mode(
         MusicPreset(palette, settings),
         parameters=parameters or {},
         palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 

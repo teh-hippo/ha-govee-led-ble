@@ -30,6 +30,9 @@ def _vertical(slug: str) -> MusicMode:
         MusicPreset(_PRIMARY, {"direction": _WIRE.Direction.down}),
         palette_range=(2, 8),
         parameters={"direction": _VERTICAL},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -39,6 +42,9 @@ def _switched(slug: str, setting: str) -> MusicMode:
         _WIRE.ModeCode[slug],
         MusicPreset(MUSIC_PALETTE, {setting: 0}),
         parameters={setting: MusicParameterSpec("switch", False)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
@@ -50,20 +56,45 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
 
 
 MUSIC = counted_palette(
-    MusicMode("cover", _WIRE.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),
+    MusicMode(
+        "cover",
+        _WIRE.ModeCode.cover,
+        MusicPreset(_PRIMARY, {}),
+        palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
     _vertical("flowing_light"),
     _switched("color_painting", "scatter"),
-    MusicMode("fire", _WIRE.ModeCode.fire, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "fire",
+        _WIRE.ModeCode.fire,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
     _switched("light_waves", "sync"),
     _vertical("smudge"),
     _switched("rhythm", "soft"),
-    MusicMode("sway", _WIRE.ModeCode.sway, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "sway",
+        _WIRE.ModeCode.sway,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
     MusicMode(
         "hopping",
         _WIRE.ModeCode.hopping,
         MusicPreset(MUSIC_PALETTE, {"background": NO_COLOUR}),
         palette_range=(4, 8),
         parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
     MusicMode(
         "flow",
@@ -73,6 +104,9 @@ MUSIC = counted_palette(
             "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
             "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3),
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
     MusicMode(
         "separation",
@@ -80,7 +114,18 @@ MUSIC = counted_palette(
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.SeparationDirection.spread}),
         palette_range=(2, 8),
         parameters={"direction": MusicParameterSpec.choice(_WIRE.SeparationDirection.spread)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
-    MusicMode("luminous", _WIRE.ModeCode.luminous, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)),
+    MusicMode(
+        "luminous",
+        _WIRE.ModeCode.luminous,
+        MusicPreset(MUSIC_PALETTE, {}),
+        palette_range=(4, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
     upload=_write_body,
 )

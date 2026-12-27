@@ -7,16 +7,48 @@ from ..music_replies import MusicReading, described
 from ..vocab import EARLY_COMMANDS, EarlyMusicCode, MusicCode, MusicMode
 
 PROTOCOL_1_1_MUSIC = (
-    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", EarlyMusicCode.rhythm, supports_calm=True),
-    MusicMode("spectrum", EarlyMusicCode.spectrum),
-    MusicMode("rolling", EarlyMusicCode.rolling),
+    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "rhythm",
+        EarlyMusicCode.rhythm,
+        supports_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+    ),
+    MusicMode(
+        "spectrum",
+        EarlyMusicCode.spectrum,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling",
+        EarlyMusicCode.rolling,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
 )
 STANDARD_MUSIC = (
-    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
-    MusicMode("spectrum", MusicCode.spectrum),
-    MusicMode("rolling", MusicCode.rolling),
+    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "rhythm", MusicCode.rhythm, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto"
+    ),
+    MusicMode(
+        "spectrum",
+        MusicCode.spectrum,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling",
+        MusicCode.rolling,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
 )
 
 

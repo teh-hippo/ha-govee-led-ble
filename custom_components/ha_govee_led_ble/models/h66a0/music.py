@@ -25,42 +25,95 @@ _BLOOM = MusicMode(
     supports_calm=True,
     default_calm=True,
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
+    colour_modes=(),
+    default_colour_mode=None,
 )
 
 _CHANGE = _WIRE.ColourChange
 
 _LIVE = (
-    MusicMode("energetic", MusicCode.energetic),
-    MusicMode("rhythm", MusicCode.rhythm, supports_calm=True, default_calm=True),
-    MusicMode("spectrum", MusicCode.spectrum),
-    MusicMode("rolling", MusicCode.rolling),
+    MusicMode(
+        "energetic",
+        MusicCode.energetic,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rhythm",
+        MusicCode.rhythm,
+        supports_calm=True,
+        default_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+    ),
+    MusicMode(
+        "spectrum",
+        MusicCode.spectrum,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling",
+        MusicCode.rolling,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
 )
 _OWN = counted_palette(
-    MusicMode("splash", _WIRE.CameraMode.splash, MusicPreset(MUSIC_PALETTE, {})),
-    MusicMode("spring", _WIRE.CameraMode.spring, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "splash",
+        _WIRE.CameraMode.splash,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
+    MusicMode(
+        "spring",
+        _WIRE.CameraMode.spring,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
     MusicMode(
         "painting",
         _WIRE.CameraMode.painting,
         MusicPreset(MUSIC_PALETTE, {"colour_change": _CHANGE.multi}),
         parameters={"colour_change": MusicParameterSpec.choice(_CHANGE.multi, _CHANGE.single, _CHANGE.multi)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
     MusicMode(
         "beat",
         _WIRE.CameraMode.beat,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.BeatDirection.clockwise}),
         parameters={"direction": MusicParameterSpec.choice(_WIRE.BeatDirection.clockwise)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
     MusicMode(
         "windmill",
         _WIRE.CameraMode.windmill,
         MusicPreset(MUSIC_PALETTE, {}),
         palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
     MusicMode(
         "flowing_light",
         _WIRE.CameraMode.flowing_light,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.right}),
         parameters={"direction": MusicParameterSpec.choice(_WIRE.FlowDirection.right)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
 )
 

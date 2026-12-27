@@ -21,10 +21,40 @@ MUSIC = counted_palette(
         _WIRE.BacklightMode.rhythm,
         MusicPreset(MUSIC_PALETTE, {"style": _WIRE.BacklightStyle.soft}),
         parameters=_STYLE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
-    MusicMode("expansion", _WIRE.BacklightMode.expansion, _PALETTE),
-    MusicMode("piano", _WIRE.BacklightMode.piano, _PALETTE, palette_range=(2, 8)),
-    MusicMode("pulse", _WIRE.BacklightMode.pulse, _PALETTE),
-    MusicMode("flowing", _WIRE.BacklightMode.flowing, _PALETTE, palette_range=(2, 8)),
-    MusicMode("rolling", _WIRE.BacklightMode.rolling, _PALETTE),
+    MusicMode(
+        "expansion",
+        _WIRE.BacklightMode.expansion,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
+    MusicMode(
+        "piano",
+        _WIRE.BacklightMode.piano,
+        _PALETTE,
+        palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
+    MusicMode(
+        "pulse", _WIRE.BacklightMode.pulse, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+    ),
+    MusicMode(
+        "flowing",
+        _WIRE.BacklightMode.flowing,
+        _PALETTE,
+        palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling", _WIRE.BacklightMode.rolling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+    ),
 )

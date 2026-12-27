@@ -17,7 +17,12 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 )
 
 ENERGETIC_WITH_PALETTE = MusicMode(
-    "energetic", MusicCode.energetic, MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]})
+    "energetic",
+    MusicCode.energetic,
+    MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
+    colour_modes=(),
+    default_colour_mode=None,
+    supports_calm=False,
 )
 
 

@@ -24,6 +24,7 @@ def _mode(slug: str, limits: tuple[int, int] = (1, 8), **settings: int | tuple[i
         palette_range=limits,
         colour_modes=(),
         default_colour_mode=None,
+        supports_calm=False,
     )
 
 

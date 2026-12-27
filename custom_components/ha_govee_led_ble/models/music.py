@@ -82,10 +82,7 @@ class MusicMode:
     slug: str
     code: int
     preset: MusicPreset | None = None
-    colour_modes: tuple[Literal["auto", "specified"], ...] = ("auto", "specified")
-    default_colour_mode: Literal["auto", "specified"] | None = "auto"
     default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for
-    supports_calm: bool = False
     default_calm: bool = False
     calm_settings: Mapping[bool, Mapping[str, int]] = field(default_factory=dict)  # what each style uploads
     sensitivity_alone: bool = False  # the reference changes it without a new upload
@@ -95,6 +92,9 @@ class MusicMode:
     upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = effect_bodies.music_body
     starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] | None = None  # None: the lamp's start command
     parts: Mapping[str, tuple[MusicMode, ...]] = field(default_factory=dict)  # what each part can play in this mode
+    colour_modes: tuple[Literal["auto", "specified"], ...] = field(kw_only=True)  # () with a preset
+    default_colour_mode: Literal["auto", "specified"] | None = field(kw_only=True)
+    supports_calm: bool = field(kw_only=True)
 
     def __post_init__(self) -> None:
         minimum, maximum = self.palette_range
@@ -113,8 +113,8 @@ class MusicMode:
         if self.preset is not None:
             if not minimum <= len(self.preset.palette) <= maximum:
                 raise ValueError("music preset palette is outside its mode's range")
-            object.__setattr__(self, "colour_modes", ())
-            object.__setattr__(self, "default_colour_mode", None)
+            if self.colour_modes or self.default_colour_mode is not None:
+                raise ValueError("a music preset carries its colours, so the mode offers no colour choice")
 
 
 def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, ...]], **defaults: str) -> MusicMode:
@@ -134,15 +134,43 @@ def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, .
             for part, modes in parts.items()
         },
         parts=parts,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
 
 
-DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (MusicMode("dynamic", MusicCode.dynamic), MusicMode("soft", MusicCode.soft))
+DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
+    MusicMode(
+        "dynamic",
+        MusicCode.dynamic,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "soft", MusicCode.soft, colour_modes=("auto", "specified"), default_colour_mode="auto", supports_calm=False
+    ),
+)
 STANDARD_MUSIC_MODES = (
-    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", MusicCode.rhythm, supports_calm=True),
-    MusicMode("spectrum", MusicCode.spectrum),
-    MusicMode("rolling", MusicCode.rolling),
+    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "rhythm", MusicCode.rhythm, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto"
+    ),
+    MusicMode(
+        "spectrum",
+        MusicCode.spectrum,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling",
+        MusicCode.rolling,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
 )
 
 

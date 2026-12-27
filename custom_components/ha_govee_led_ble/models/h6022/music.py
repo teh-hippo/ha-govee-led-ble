@@ -27,6 +27,7 @@ def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours:
         default_colour_mode=None,
         parameters=parameters,
         palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
+        supports_calm=False,
     )
 
 

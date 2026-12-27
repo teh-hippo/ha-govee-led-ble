@@ -58,10 +58,28 @@ _PROTOCOLS = ("1/1", "2/1", "3/1", "4/1")
 _READS = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 
 _ORIGINAL_MUSIC = (
-    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None),
-    MusicMode("rhythm", EarlyMusicCode.rhythm, supports_calm=True),
-    MusicMode("spectrum", EarlyMusicCode.spectrum),
-    MusicMode("rolling", EarlyMusicCode.rolling),
+    MusicMode("energetic", EarlyMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "rhythm",
+        EarlyMusicCode.rhythm,
+        supports_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+    ),
+    MusicMode(
+        "spectrum",
+        EarlyMusicCode.spectrum,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling",
+        EarlyMusicCode.rolling,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+    ),
 )
 
 

@@ -12,8 +12,18 @@ _STYLE = MusicPreset(MUSIC_PALETTE, {"style": _WIRE.MusicStyle.dynamic})
 _STYLE_PARAMETERS = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.dynamic)}
 
 MUSIC = counted_palette(
-    MusicMode("stippling", _WIRE.HeadsMode.stippling, _PALETTE),
-    MusicMode("rhythm", _WIRE.HeadsMode.rhythm, _STYLE, parameters=_STYLE_PARAMETERS),
+    MusicMode(
+        "stippling", _WIRE.HeadsMode.stippling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+    ),
+    MusicMode(
+        "rhythm",
+        _WIRE.HeadsMode.rhythm,
+        _STYLE,
+        parameters=_STYLE_PARAMETERS,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
     MusicMode(
         "hopping",
         _WIRE.HeadsMode.hopping,
@@ -22,15 +32,39 @@ MUSIC = counted_palette(
             "base_colour": MusicParameterSpec("colour", NO_COLOUR),
             "relative_brightness": MusicParameterSpec("number", 25, minimum=1, maximum=100),
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
-    MusicMode("colourful", _WIRE.HeadsMode.colourful, _PALETTE, palette_range=(2, 8)),
-    MusicMode("luminous", _WIRE.HeadsMode.luminous, _PALETTE, palette_range=(4, 8)),
-    MusicMode("rolling", _WIRE.HeadsMode.rolling, _PALETTE),
+    MusicMode(
+        "colourful",
+        _WIRE.HeadsMode.colourful,
+        _PALETTE,
+        palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
+    MusicMode(
+        "luminous",
+        _WIRE.HeadsMode.luminous,
+        _PALETTE,
+        palette_range=(4, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+    ),
+    MusicMode(
+        "rolling", _WIRE.HeadsMode.rolling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+    ),
     MusicMode(
         "bloom",
         _WIRE.HeadsMode.bloom,
         _STYLE,
         parameters=_STYLE_PARAMETERS,
         palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     ),
 )

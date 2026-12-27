@@ -1991,6 +1991,9 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         "piano_keys",
         0x34,
         MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 9, "speed": 35, "off_minimum": 1, "off_maximum": 10}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
     )
     model = _music_model((custom,), 30)
 
