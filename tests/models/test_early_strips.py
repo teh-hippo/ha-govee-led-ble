@@ -31,15 +31,16 @@ from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize(
-    "lamp",
+    ("lamp", "gap"),
     [
-        "H6125",
-        replace(lamp_for("H6127"), hardware=b"2.01.09"),
-        replace(lamp_for("H6127"), hardware=b"2.02.00"),
+        (replace(lamp_for("H6125"), firmware=b"1.03.00"), 0.0),
+        ("H6125", 0.3),
+        (replace(lamp_for("H6127"), hardware=b"2.01.09"), 0.0),
+        (replace(lamp_for("H6127"), hardware=b"2.02.00"), 0.0),
     ],
     indirect=["lamp"],
 )
-async def test_modern_strip_palette_adds_no_delay_through_activation(hass, lamp) -> None:
+async def test_strip_palette_upload_paces_through_activation(hass, lamp, gap: float) -> None:
     effect = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
     device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
@@ -62,7 +63,7 @@ async def test_modern_strip_palette_adds_no_delay_through_activation(hass, lamp)
         with patch("custom_components.ha_govee_led_ble.runtime.exchange.asyncio", wraps=asyncio) as clock:
             clock.sleep = sleep
             await device.submit(effect)
-        assert writes == [(BYTE_INDEX_UPLOAD_PREFIX, 0.0)] * 2 + [(COMMAND_PREFIX, 0.0)]
+        assert writes == [(BYTE_INDEX_UPLOAD_PREFIX, 0.0), (BYTE_INDEX_UPLOAD_PREFIX, gap), (COMMAND_PREFIX, gap)]
     finally:
         await device.release()
 

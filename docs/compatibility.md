@@ -240,6 +240,12 @@ keeps the active white temperature.  When the lamp reports zero Kelvin, fresh se
 
 On H6125, protocol 10/3 uses 2000–9000 K even on early firmware.
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
+Below firmware 1.03.01, every H6125 controller offers only its own music, palettes and scenes 4, 5, 7–10, 15, 16, 21 and 22,
+without Paint or layer templates, and uploads palettes without gaps.
+From firmware 1.03.01, a name-chosen H6125 offers no music or custom effects, and a listed ID offers the editors that ID selects.
+H6125 then waits 300 ms after each byte-index palette and scene upload packet and 100 ms after each Paint and layer upload packet.
+It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
+where it offers section brightness.
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 
@@ -292,7 +298,7 @@ H612A, H617A, H617C, H617E, H617F, H618A and H619A now wait 300 ms after each by
 and 300 ms before each music write on hardware 1.x.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects are sent with brightness algorithm 1.
-H1A42, H1A43, H6102, H6117, H6125, H6127, H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
+H1A42, H1A43, H6102, H6117, H6125 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6127, H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
 Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant 1 and 2,
 Colorful starry sky, Colorful meteor 1 and 2, Colorful meteor shower 1 and 2 and Sparkle.
 H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.

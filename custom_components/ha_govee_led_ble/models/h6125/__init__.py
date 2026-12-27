@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection, Read
+from ..status import ColourMode, Connection, Pacing, Read
 from ..vocab import (
     MASKED_MUSIC_MODES,
     STANDARD_MUSIC_MODES,
@@ -30,7 +30,9 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(byte_index_upload_interval=0.3)
+)
 # Tags that only the later controller uses.
 _LATER_MODES = frozenset(
     {
@@ -50,10 +52,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     ten = not unit.name_chosen and not early
     standard = ten and segmented
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
-    layers = pair == "10/3" or fw.at_least("1.04.00") or (segmented and (ten or pair == "1/2"))
     shared_reader = segmented or pair == "10/3"
     levels = ten or ((early or pair is None) and extended)
-    upload = via.strip_palette_upload if ten else via.early_upload_then_start
+    # From 1.03.01 the lamp's scenes, music and custom effects follow its protocol ID, and without one it has none.
+    own_editors = not segmented
+    editors = own_editors or not unit.name_chosen
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if standard or extended else send_section_rgb,
@@ -75,14 +78,32 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(via.gradual(recover=False))
     else:
         yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
+
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
         yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
-    elif pair == "10/3" or (segmented and ten):
+    elif standard:
         yield spec.scenes(unit.menu.scenes, via.select_scene)
     elif segmented:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+    if editors:
+        yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights)
+    yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
+    if shared_reader:
+        yield spec.reports(
+            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
+        )
+
+
+def _editors(
+    unit: Unit, spec: Specification, via: Operations, *, own: bool, ten: bool, levels: bool, lights: int
+) -> Iterator[Declaration]:
+    """Music and custom effects, from the lamp's own editors below 1.03.01 or the protocol ID's from then on."""
+    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
+    early = pair in ("1/1", "1/2")
+    standard = ten and not own
+    masked = early and not own
     uploaded_music = (
         (early and fw.at_least("1.07.00"))
         or (ten and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
@@ -92,24 +113,28 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    shared = standard or pair == "10/3"
-    masked = early and segmented
-    inline = STANDARD_MUSIC_MODES if shared else MASKED_MUSIC_MODES if masked else ORIGINAL
+    inline = STANDARD_MUSIC_MODES if standard else MASKED_MUSIC_MODES if masked else ORIGINAL
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
-        via.music if shared else via.masked_music if masked else via.early_music,
+        via.music if standard else via.masked_music if masked else via.early_music,
         sensitivity=(0, 99),
+        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
     )
-    yield spec.design(unit.menu.palettes(combined=True), upload)
+    if not ten:
+        yield spec.design(unit.menu.palettes(combined=True), via.early_upload_then_start)
+    elif own:
+        yield spec.design(unit.menu.palettes(combined=True), via.strip_palette_upload)
+    else:
+        yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    if own:
+        return
     if levels:
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    if layers:
-        yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
-    yield spec.reports(read.mode if shared_reader else read.mode(unused=_LATER_MODES))
-    if shared_reader:
-        yield spec.reports(
-            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
-        )
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))
+    if fw.at_least("1.04.00") or ten or pair == "1/2":
+        layers = via.workshop_then_start.with_packet_gap(0.1)
+        if levels:
+            layers = layers.with_authored_brightness_algorithm(1)
+        yield spec.design(unit.menu.layers(templates), layers)
 
 
 def identify(evidence: Advertised) -> Decision:
