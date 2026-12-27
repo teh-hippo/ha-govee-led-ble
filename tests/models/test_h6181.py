@@ -119,6 +119,8 @@ def test_plain_scene_and_upload_gates_are_independent(
             _frame("a3ff"),
             _frame("3305047b00"),
         ]
+    elif plain is not None:
+        assert frames(model, Scene("dusk")) == [_frame("3305047b00")]
     else:
         with pytest.raises(ValueError, match="scene"):
             frames(model, Scene("dusk"))

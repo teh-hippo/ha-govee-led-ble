@@ -93,6 +93,10 @@ FAILURES: tuple[Failure, ...] = (
         )
         for name in ("scene.disco", "scene.dusk")
     ),
+    *(
+        ("H6181", "pact10.1-fw1.02.99-hw2.01.00", name, "extra", "Without uploads this controller selects every catalogue scene by its code alone.")
+        for name in ("scene.disco", "scene.dusk")
+    ),
     ("H6181", "original-controller-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6181", "original-controller-versions-plaintext", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     *(
