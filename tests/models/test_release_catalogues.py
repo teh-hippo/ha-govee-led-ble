@@ -177,7 +177,7 @@ async def test_release_h605c_entry_keeps_data(lamp, setup_entry) -> None:
     ],
     indirect=True,
 )
-async def test_release_h1a42_installed_sections_and_refused_scenes(lamp, setup_entry) -> None:
+async def test_release_h1a42_installed_sections_and_offered_scenes(lamp, setup_entry) -> None:
     entry = await setup_entry("H1A42", version=8, data={"model": "H1A42"})
     assert entry.state is ConfigEntryState.LOADED
     model = entry.runtime_data.device.identity.current
@@ -187,7 +187,7 @@ async def test_release_h1a42_installed_sections_and_refused_scenes(lamp, setup_e
     assert int.from_bytes(colour[12:19], "little") == (0x0F if lamp.lights == 4 else 0x1F)
     assert {frame[2] for frame in lamp.written if frame[:2] == b"\xaa\xa5"} == ({1} if lamp.lights == 4 else {1, 2})
     assert model.scenes is not None
-    assert {42, 43}.isdisjoint(scene.code for scene in model.scenes.by_name.values())
+    assert {42, 43} <= {scene.code for scene in model.scenes.by_name.values()}
 
 
 @pytest.mark.parametrize("lamp", ["H1771", "H1A42", "H60B0", "H6125", "H6181", "H7025"], indirect=True)
