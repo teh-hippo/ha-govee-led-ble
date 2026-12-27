@@ -190,7 +190,8 @@ types:
           selector == 0x02 or selector == 0x0b or selector == 0x0d ? standard_status::colour_mode::whole_static : selector == 0x15 ? standard_status::colour_mode::static :
           selector == 0x14 ? standard_status::colour_mode::big_endian_static :
           selector == 0x04 ? standard_status::colour_mode::scene :
-          selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music
+          selector == 0x0a ? standard_status::colour_mode::diy :
+          selector == 0xf0 ? standard_status::colour_mode::day_sync : standard_status::colour_mode::music
   static_indicator:
     doc: Selects static mode without supplying a colour.
     seq:
