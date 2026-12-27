@@ -604,7 +604,7 @@ def _authoring(model: Resolved) -> list[str]:
     for kind, route in model.effects.items():
         destination = route.destination_range is not None and route.fixed_code is None
         if route.editor is not None and (
-            route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX) or not destination
+            route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX, Transfer.BATCHED) or not destination
         ):
             errors.append(f"{kind} encoded upload needs A3 or A4 and a selectable destination")
         if kind == EffectKind.LAYERED:
