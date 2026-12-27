@@ -6,6 +6,7 @@ from ...models.own_protocol import OwnSetting, Recall
 from ...models.product import Part, Resolved
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
+    NO_COLOUR,
     Control,
     Read,
     ReadName,
@@ -62,8 +63,9 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Brightness(percent):
             return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
-            colour = m.settable_colour
-            return [(colour.write_whole or colour.write)(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
+            if rgb == NO_COLOUR and m.segments > 1:
+                raise ValueError("no colour is taken only by chosen sections on a lamp with more than one")
+            return [m.settable_colour.write(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):

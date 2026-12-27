@@ -697,15 +697,18 @@ def test_h60a6_offers_whole_lamp_white_except_on_1_2() -> None:
     assert offered == {"1/1": True, "1/2": False, "1/3": True, "1/4": True}
 
 
-def test_h60a6_offers_no_colour_only_on_chosen_sections() -> None:
+def test_whole_lamp_takes_no_colour_only_with_one_section() -> None:
     model = resolve_for(registry.MODELS["H60A6"], protocol="1/2")
-    with pytest.raises(ValueError, match="whole lamp"):
+    with pytest.raises(ValueError, match="chosen sections"):
         frames(model, Colour((1, 1, 1)))
     assert frames(model, Colour((0, 0, 0)))[0][3:10].hex() == "01000000000000"
     assert frames(model, SegmentColour((((13,), (1, 1, 1)),)))[0][3:12].hex() == "010101010000000000"
     every = frames(model, SegmentColour(((tuple(range(1, 14)), (1, 1, 1)),)))[0]
     assert every[3:7].hex() == "01010101" and every[12:14].hex() == "ff1f"
     assert frames(resolve_for(registry.MODELS["H60A6"], protocol="1/1"), Colour((1, 1, 1)))[0][2:6].hex() == "0d010101"
+    with pytest.raises(ValueError, match="chosen sections"):
+        frames(resolve_for(registry.MODELS["H705A"], lights=8), Colour((1, 1, 1)))
+    assert frames(resolve_for(registry.MODELS["H705A"], lights=4), Colour((1, 1, 1)))
 
 
 def test_h60a6_ring_calibration_follows_part_colour() -> None:
