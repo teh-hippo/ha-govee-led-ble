@@ -4,8 +4,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Unbuilt features and known defects
 
-- **H60B0:** Studio cannot edit Family 8, advanced ripple or bottom colour-temperature layers on protocol 1/3.
-- **H60A6:** Studio cannot author multi-part effects.  Multi-layer Paint and point-group DIY require native content.
+- **H60A6:** Multi-layer Paint requires native content.
 - **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.
   The lamp holds at most 97 frames in a drawing.  Reduce the number of colours or layers in a longer drawing.
 - **H6020 and H6022:** Drawings are not interchangeable.  Studio previews frame order and timing, not motion effects.

@@ -128,7 +128,8 @@ On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 
 On H60B2, turn on the bottom, middle or top light to wake just that head.
 Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
-On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
+On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block, Fade or Spin.
+Spin 1 and Spin 2 send meteors around the ring; set their lights, trail length and interval.
 Each Spatial motion also has a background colour, blue by default.
 Choose **Paint** instead to colour individual positions.
 On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
@@ -138,6 +139,7 @@ H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
 On protocol 1/1 and 1/2, choose Fade, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colourful for the whole light, or **Side fade**.
 On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side, or **Top fade**.
 Graffiti, Gleam and Diffuse accept a single colour; the others need two.  Cover turns clockwise or anticlockwise, and Gleam has a background colour.
+On protocol 1/3, Top breathe, Top twinkle and Top jump also accept a single colour, and Meteor can be colourful with or without a top effect.
 
 H6022 offers eleven Basic choices across Breath, Gradual, Fire, Stream, Fantasy, Colour wall and Shimmer, without Mixed.
 Gradual and Stream need at least two colours.  Only Stream, Fantasy and Colour wall allow speed zero.

@@ -52,6 +52,10 @@ def test_spatial_reuse_requires_exact_support() -> None:
         ({"variant": 9, "count": 30}, "01010000ff05 080005321e0101010203"),
         ({"variant": 13, "block_min": 3, "count": 7}, "01010000ff0f 08000732030701010203"),
         ({"variant": 14}, "01010000ff0f 070008320101010203"),
+        (
+            {"variant": 12, "direction": 9, "count": 30, "trail": 6, "interval": 1},
+            "01010000ff05 0b000632091e060100 01010203",
+        ),
     ],
 )
 def test_basic_records(controls: dict[str, Any], payload: str) -> None:
@@ -74,6 +78,7 @@ def test_line_replay() -> None:
         {"variant": 11},
         {"variant": 7, "direction": 1},
         {"variant": 13, "block_min": 3},
+        {"variant": 11, "direction": 8, "count": 5, "trail": 7, "interval": 5},
         {"palette": []},
     ],
 )

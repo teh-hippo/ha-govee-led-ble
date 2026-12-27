@@ -13,7 +13,7 @@ _OFFSETS = {1: (0, -50), 2: (0, 50), 3: (50, 0), 4: (-50, 0)}
 _MAX_COLOURS = 8
 _POINT_LIMIT = 120
 _GAP = 5
-_SYNC_BREATHING = 9
+_DIM_BACKGROUND = (9, 11, 12)
 _BACKGROUND = (0, 0, 255)
 _FLOW = ("up", "down", "left", "right")
 _SCAN = ("clockwise", "anticlockwise")
@@ -27,10 +27,15 @@ _CONTROLS: dict[int, dict[str, Any]] = {
     6: {"motion": "gather", "count": 5, "rebound": True},
     7: {"motion": "scanning", "direction": "clockwise", "angle": 90, "rebound": False},
     8: {"motion": "scanning", "direction": "clockwise", "angle": 90, "rebound": True},
-    9: {"motion": "breathe", "count": 10, "synchronised": True},
+    9: {"motion": "breathe", "count": 10, "synchronised": True, "speed": 100},
     10: {"motion": "breathe", "count": 10, "synchronised": False},
     13: {"motion": "gradient_block", "block_min": 1, "count": 12},
     14: {"motion": "fade"},
+    **{
+        index: {"motion": "spin", "style": f"spin_{index - 10}", "direction": "clockwise", "speed": 100}
+        | {"count": 5, "trail": 3, "interval": 5}
+        for index in (11, 12)
+    },
 }
 
 
@@ -50,7 +55,7 @@ def defaults() -> list[dict[str, Any]]:
             "kind": "spatial",
             "palette": [list(colour) for colour in MUSIC_PALETTE],
             "background": list(_BACKGROUND),
-            "speed": 100 if choice.get("synchronised") else 50,
+            "speed": 50,
             **choice,
         }
         for choice in choices
@@ -79,6 +84,15 @@ def controls() -> dict[str, dict[str, Any]]:
             "labels": {"block_min": "Minimum blocks", "count": "Maximum blocks"},
         },
         "fade": {},
+        "spin": {
+            "options": {"style": ("spin_1", "spin_2"), "direction": _SCAN},
+            "ranges": {
+                "count": {"min": 1, "max": 30},
+                "trail": {"min": 2, "max": 6},
+                "interval": {"min": 1, "max": 30},
+            },
+            "labels": {"count": "Lights", "trail": "Trail length", "interval": "Interval (s)"},
+        },
     }
     base = {"speed_min": 0, "palette_min": 1, "advanced": False, "options": {}, "ranges": {}, "labels": {}}
     return {name: base | own for name, own in motions.items()}
@@ -106,6 +120,10 @@ def encode(content: Mapping[str, Any]) -> NativeDesign:
             values.update(direction=_SCAN.index(direction) + 8, count=angle // 30)
         elif variant in (9, 10) and content["synchronised"] is not controls["synchronised"]:
             continue
+        elif variant in (11, 12):
+            if content["style"] != controls["style"] or direction not in _SCAN:
+                continue
+            values["direction"] = _SCAN.index(direction) + 8
         return NativeDesign(FAMILY, body(values))
     raise EffectError("This light does not support these spatial settings")
 
@@ -186,9 +204,21 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
             layers = (native.RandomGradientLayer(speed, palette, lower, upper),)
         case 14:
             layers = (native.SingleParameterLayer(8, speed, palette),)
+        case 11 | 12:
+            layers = (
+                native.MeteorLayer(
+                    speed,
+                    palette,
+                    integer(content, "direction", 8, 9),
+                    integer(content, "count", 1, 30),
+                    integer(content, "trail", 2, 6),
+                    integer(content, "interval", 1, 30),
+                    12 - variant,
+                ),
+            )
         case _:
             raise EffectError("Unsupported ceiling variant")
-    return native.DiyBody(layers, (background,), 5 if variant == _SYNC_BREATHING else 15)
+    return native.DiyBody(layers, (background,), 5 if variant in _DIM_BACKGROUND else 15)
 
 
 SPATIAL = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode)
