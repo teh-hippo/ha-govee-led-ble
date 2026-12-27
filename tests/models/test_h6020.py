@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.h6020.status import SWITCHES
@@ -311,7 +311,7 @@ def test_speaker_report_updates_both_switches() -> None:
     model = resolve_for(MODEL, protocol="1/1")
     reply = decode(model, _frame("ee 30 02 01 01 00"))
     assert isinstance(reply, Reply)
-    assert reply.fields == {"bluetooth_speaker": 1, "speaker_pairing": 0}
+    assert reply.fields == {"bluetooth_speaker": 1, "speaker_pairing": 0, "phone_connected": 1}
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
@@ -325,9 +325,18 @@ async def test_only_speaker_and_energy_saving_are_shown(hass, setup_entry, lamp)
     assert (await call(hass, "switch.govee_h6020_energy_saving", domain="switch")).state == STATE_ON
     assert (await call(hass, "switch.govee_h6020_bluetooth_speaker", domain="switch")).state == STATE_ON
     assert hass.states.get("switch.govee_h6020_speaker_pairing").state == STATE_ON
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_disconnect_speaker_works_while_a_phone_plays(hass, setup_entry, lamp) -> None:
+    lamp.bulk_settings[0x71] = bytes.fromhex("02000000")
+    await setup_entry(MODEL.sku)
     button = "button.govee_h6020_disconnect_speaker"
-    entry = registry.async_get(button)
-    assert entry and entry.hidden
+    entry = er.async_get(hass).async_get(button)
+    assert entry and not entry.hidden
     lamp.written.clear()
     await call(hass, button, "press", domain="button")
     assert _frame("33 37") in lamp.written
+    lamp.clients[-1].notify(_frame("ee 30 02 01 00 00"))
+    await hass.async_block_till_done()
+    assert hass.states.get(button).state == STATE_UNAVAILABLE

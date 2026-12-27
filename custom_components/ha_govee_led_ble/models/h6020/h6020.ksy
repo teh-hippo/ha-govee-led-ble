@@ -141,6 +141,7 @@ types:
         0x05: colour_mode
         0x07: device_info
         0x42: touch_key
+        0x71: player_state
         0xa5: section_chunk
     seq:
       - id: domain
@@ -158,6 +159,7 @@ types:
             'field::colour_mode': colour_mode_body
             'field::device_info': device_info_reply
             'field::touch_key': touch_key_reply
+            'field::player_state': player_state_reply
             'field::section_chunk': section_chunk
   section_chunk:
     doc: Concatenate the payloads in reply order before reading the section records.
@@ -1100,6 +1102,8 @@ types:
         value: speaker == 1
       speaker_pairing:
         value: pairing == 1
+      phone_connected:
+        value: connected == 1
   light_status_reply:
     doc: The light and the base switch separately; the lamp is on while either is.
     seq:
@@ -1168,6 +1172,17 @@ types:
       template_success:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+  player_state_reply:
+    doc: What the speaker is playing.
+    seq:
+      - id: source
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      phone_connected:
+        doc: A phone plays through the speaker.
+        value: source == 2
   touch_key_reply:
     seq:
       - id: switches

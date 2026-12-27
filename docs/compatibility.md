@@ -332,8 +332,8 @@ H6022 now offers the Gradual switch and sends `#FFF9FD` as RGB rather than white
 H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.
 H6020 still checks section changes with standalone page reads.  Only protocol 1/3 offers the touch-key switch.
 H6020 now offers **Bluetooth speaker** and **Energy saving** switches.  Pairing, pairing sound, pairing light effect,
-silent power-up, indicator light (firmware 1.00.25 or later), wake on touch (firmware 1.00.39 or later), shield mode
-and **Disconnect speaker** are available but hidden.
+silent power-up, indicator light (firmware 1.00.25 or later), wake on touch (firmware 1.00.39 or later) and shield mode
+are available but hidden.  **Disconnect speaker** is shown and works only while a phone is connected to the speaker.
 Shield mode needs firmware 1.00.36, hardware 3.06.02, Wi-Fi firmware 1.02.21 and Wi-Fi hardware 1.05.04 or later.
 Switching the speaker on also starts pairing.
 H6020 now offers its built-in music effects, with colours and settings in Studio.  Firmware 1.00.25 replaces Rhythm

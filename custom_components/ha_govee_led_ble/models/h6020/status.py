@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 _WIRE = schema_root("h6020")
 _SWITCH_PADDING = 15
 DISCONNECT_SPEAKER = Action(
-    "disconnect_speaker", partial(standard_commands.signal, "disconnect_speaker"), offered=False
+    "disconnect_speaker", partial(standard_commands.signal, "disconnect_speaker"), while_reported="phone_connected"
 )
 
 
@@ -80,8 +80,14 @@ def _switches(m: Resolved, status: Any) -> Mapping[Any, object]:
     return {name: int(value) for name, value in values.items() if value is not None}
 
 
+def _phone(status: Any) -> Mapping[Any, object]:
+    return {"phone_connected": int(status.phone_connected)}
+
+
 def _speaker(m: Resolved, detail: Any) -> Mapping[Any, object]:
-    return _switches(m, detail.body) if getattr(detail.kind, "name", None) == "speaker_status" else {}
+    if getattr(detail.kind, "name", None) != "speaker_status":
+        return {}
+    return {**_switches(m, detail.body), **_phone(detail.body)}
 
 
 def _palette(m: Resolved, records: Sequence[Any]) -> Mapping[Any, object]:
@@ -114,6 +120,10 @@ KEPT_PALETTE = SectionColour(_keep_palette)
 
 OWN_PROTOCOL = OwnProtocol(
     queries=dict.fromkeys((Read.BULK_STATUS, "touch_key"), combined_query),
-    replies={"touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)}, "detail": _speaker},
+    replies={
+        "touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)},
+        "player_state": lambda _m, status: _phone(status),
+        "detail": _speaker,
+    },
     gathered=_palette,
 )

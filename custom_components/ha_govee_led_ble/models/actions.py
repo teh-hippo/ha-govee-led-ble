@@ -17,6 +17,7 @@ class Action:
     rearranges: bool = False  # the appearance known before no longer holds
     button: bool = True
     offered: bool = True  # whether its button shows without being asked for
+    while_reported: str | None = None  # the field that must be reported true for its button to work
 
     @property
     def words(self) -> str:
