@@ -100,3 +100,14 @@ def test_scene_and_palette_uploads_wait_only_on_hardware_the_app_paces(sku: str,
     model = resolve_for(registry.MODELS[sku], hardware=hardware)
     palette = PaletteDiy(((5, 0),), 50, ((17, 34, 51),), False, 23)
     assert before_write_interval(model, Scene("forest")) == before_write_interval(model, palette) == wait
+
+
+@pytest.mark.parametrize(("lamp", "after_reads"), [("H6006", []), ("H601C", [frame(0x33, 0x25, 1)])], indirect=["lamp"])
+async def test_only_the_downlight_ends_its_connect_reads_with_a_command(device, lamp, after_reads) -> None:
+    await device.refresh()
+    commands = [packet for packet in lamp.written if packet[0] != QUERY_PREFIX]
+    assert commands == after_reads
+    assert lamp.written[len(lamp.written) - len(after_reads) :] == after_reads
+    lamp.written.clear()
+    await device.refresh()
+    assert not [packet for packet in lamp.written if packet[0] != QUERY_PREFIX]

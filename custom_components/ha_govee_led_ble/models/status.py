@@ -95,6 +95,7 @@ class Connection:
     bulk_partial: bool = False
     fresh_only: frozenset[ReadName] = frozenset()  # settings an earlier reading says nothing about
     sections_to_read: SectionsToRead | None = None  # None: all that the lamp has
+    after_connect: tuple[bytes, ...] = ()  # commands sent once per connection, after its state reads
 
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)

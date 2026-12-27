@@ -2,6 +2,7 @@ meta:
   id: h601c
   title: Govee H601C BLE protocol
   endian: le
+  -builds-messages: true
   imports:
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/shared_values
@@ -13,6 +14,12 @@ meta:
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
 doc: A recessed ceiling downlight with adjustable colour and white light.
+enums:
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x25: light_end
 types:
   write:
     seq:
@@ -57,20 +64,18 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
-          any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
+          in-enum: true
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi
+            'command_op::light_end': light_end_cmd
   multi:
     seq:
       - id: sub
@@ -155,6 +160,16 @@ types:
     seq:
       - id: is_on
         type: u1
+  light_end_cmd:
+    doc: Sent once after the connect reads, as the reference does for this lamp.
+    seq:
+      - id: value
+        type: u1
+        valid: 1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   brightness_cmd:
     seq:
       - id: percent

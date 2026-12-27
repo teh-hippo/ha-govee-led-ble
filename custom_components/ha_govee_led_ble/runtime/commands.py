@@ -113,6 +113,7 @@ class Commands:
         self._output_reply: Reply | None = None
         self._session_sections: int | None = None
         self._previous_total: int | None = None
+        self._after_connect_link: int | None = None
         # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
         self.owner: object = None
         self.saved: intents.Saved = intents.unsaved
@@ -626,6 +627,7 @@ class Commands:
             return
         m = self.identity.current
         await self._recover_settings(m, done, fresh, poll=poll)
+        await self._after_connect(m)
         now = time.monotonic()
         self._next_state_poll = now + m.pacing.state_poll
         self._next_segment_poll = now + m.pacing.segment_poll
@@ -652,6 +654,12 @@ class Commands:
             # A held link does not reconnect to ask again, so ask once more now.
             if self.link.hold:
                 await self.read([Query(read)], poll=poll)
+
+    async def _after_connect(self, m: Resolved) -> None:
+        if not (frames := m.product.connection.after_connect) or self._after_connect_link == self.link.generation:
+            return
+        self._after_connect_link = self.link.generation
+        await self._exchange.send(list(frames), m.pacing.reply)
 
     async def _command_identity(self, new: bool, intent: Intent) -> None:
         if new:
