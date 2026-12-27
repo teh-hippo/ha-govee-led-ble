@@ -33,6 +33,13 @@ def test_sprawl_and_graffiti_start_at_firmware_1_00_09() -> None:
     assert {"sprawl", "graffiti"} <= after
 
 
+def test_sprawl_starts_from_the_bottom_by_default() -> None:
+    model = _at("1.00.14")
+    sent = frames(model, compile_content(model, music_template(model, "sprawl")).intent)
+
+    assert sent[2].startswith(bytes.fromhex("a3ff0000ff00ffff8b00ff02"))
+
+
 @pytest.mark.parametrize("firmware", ["1.00.08", "1.00.09"])
 def test_only_new_music_programmes_accept_sensitivity_selectors(firmware: str) -> None:
     model = _at(firmware)

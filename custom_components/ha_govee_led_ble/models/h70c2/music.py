@@ -18,8 +18,8 @@ from ..vocab import (
 _SPRAWL = MusicMode(
     "sprawl",
     MusicCode.sprawl,
-    MusicPreset(MUSIC_PALETTE, {"start_point": "out"}),
-    parameters={"start_point": MusicParameterSpec("select", "out", options=("up", "out", "down"))},
+    MusicPreset(MUSIC_PALETTE, {"start_point": "down"}),
+    parameters={"start_point": MusicParameterSpec("select", "down", options=("up", "out", "down"))},
     palette_range=(2, 8),
 )
 _GRAFFITI = MusicMode("graffiti", MusicCode.graffiti, MusicPreset(MUSIC_PALETTE, {}), palette_range=(2, 8))
