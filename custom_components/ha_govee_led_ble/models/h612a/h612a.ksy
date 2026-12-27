@@ -886,7 +886,7 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::single_music': standard_status::styled_music_reply(false)
-            'standard_status::colour_mode::early_music': standard_status::styled_music_reply(false)
+            'standard_status::colour_mode::music_0c': standard_status::styled_music_reply(false)
             'standard_status::colour_mode::styled_music': standard_status::styled_music_reply(false)
             'standard_status::colour_mode::masked_music': standard_status::styled_music_reply(false)
             'standard_status::colour_mode::music': standard_status::styled_music_reply(false)

@@ -93,7 +93,7 @@ _MODE_SUBS = {
     Cmd.MultiSub.rhythm_flag_music,
     Cmd.MultiSub.diy,
     Cmd.MultiSub.video,
-    Cmd.MultiSub.early_music,
+    Cmd.MultiSub.music_0c,
 }
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 _VIDEO_ECHO = slice(2, 9)  # sub-command, source and settings

@@ -42,7 +42,7 @@ name_chosen = True
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 # Tags that only the section controller uses.
 _SECTION_CONTROLLER_MODES = frozenset(
-    {ColourMode.single_music, ColourMode.early_music, ColourMode.styled_music, ColourMode.big_endian_static}
+    {ColourMode.single_music, ColourMode.music_0c, ColourMode.styled_music, ColourMode.big_endian_static}
 )
 
 

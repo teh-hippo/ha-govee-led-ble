@@ -489,7 +489,7 @@ class Operations(SceneRoutes):
     early_gradual = Setting(
         "gradual", writer=partial(standard_commands.flag, "gradual_early"), query=standard_queries.gradual_early
     )
-    early_music = staticmethod(early_commands.music_selector)
+    music_0c = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")

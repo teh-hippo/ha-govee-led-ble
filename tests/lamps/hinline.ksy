@@ -185,7 +185,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::video': inline_zone_video_reply
-            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::music_0c': music_reply
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply

@@ -124,7 +124,7 @@ def describe(
         yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
         _ORIGINAL_MUSIC if original else STANDARD_MUSIC_MODES,
-        via.early_music if original else via.music,
+        via.music_0c if original else via.music,
         sensitivity=(0, 99 if original else 100),
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware

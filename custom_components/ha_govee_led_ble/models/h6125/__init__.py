@@ -128,7 +128,7 @@ def _editors(
     inline = STANDARD_MUSIC if standard else MASKED_MUSIC if masked else RHYTHM_WITHOUT_STYLE_MUSIC
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
-        via.music if standard else via.masked_music if masked else via.early_music,
+        via.music if standard else via.masked_music if masked else via.music_0c,
         sensitivity=(0, 99),
         before_write_interval=0.3 if unit.hardware_1x and masked and fw.at_least("1.07.00") else 0.0,
     )

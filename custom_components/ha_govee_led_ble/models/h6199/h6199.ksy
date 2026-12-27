@@ -137,7 +137,7 @@ types:
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
             - standard_commands::multi_sub::early_static_colour
-            - standard_commands::multi_sub::early_music
+            - standard_commands::multi_sub::music_0c
       - id: sub_body
         size: 16
         type:
@@ -149,7 +149,7 @@ types:
             'standard_commands::multi_sub::music': music_selector
             'standard_commands::multi_sub::static': static_cmd
             'standard_commands::multi_sub::early_static_colour': shown_rgb_and_kelvin
-            'standard_commands::multi_sub::early_music': protocol_1_1_music_selector
+            'standard_commands::multi_sub::music_0c': protocol_1_1_music_selector
   video_command:
     doc: >
       Every setting travels together, so an edit repeats the others as the lamp reported them. The fields repeated
@@ -328,7 +328,7 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::music': music_reply
-            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::music_0c': music_reply
   group_scene_reply:
     seq:
       - id: composite_id

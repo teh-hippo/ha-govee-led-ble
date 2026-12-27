@@ -18,7 +18,7 @@ from ..vocab import (
 
 _WIRE = schema_root("h6053")
 _PROTOCOL_1_1_CODES = _WIRE.Protocol11MusicMode
-_PROTOCOL_1_1_SUB = Cmd.MultiSub.early_music
+_PROTOCOL_1_1_SUB = Cmd.MultiSub.music_0c
 
 _TARGETS = {target.name: target for target in BarMask}
 

@@ -56,7 +56,7 @@ enums:
     0x03: single_music
     0x0b: early_static
     0x14: big_endian_static
-    0x0c: early_music
+    0x0c: music_0c
     0x0d: whole_static
     0x0e: styled_music
     0x15: static

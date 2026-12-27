@@ -90,7 +90,7 @@ types:
           any-of:
             - standard_commands::multi_sub::scene
             - standard_commands::multi_sub::diy
-            - standard_commands::multi_sub::early_music
+            - standard_commands::multi_sub::music_0c
             - standard_commands::multi_sub::whole_static
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
@@ -101,7 +101,7 @@ types:
           cases:
             'standard_commands::multi_sub::scene': scene_with_music
             'standard_commands::multi_sub::diy': diy_selector
-            'standard_commands::multi_sub::early_music': music_write(sub.to_i)
+            'standard_commands::multi_sub::music_0c': music_write(sub.to_i)
             'standard_commands::multi_sub::whole_static': colour_write
             'standard_commands::multi_sub::music': music_write(sub.to_i)
             'standard_commands::multi_sub::static': static_cmd
@@ -281,7 +281,7 @@ types:
           cases:
             'standard_status::colour_mode::whole_static': ambiguous_reply
             'standard_status::colour_mode::static': ambiguous_reply
-            'standard_status::colour_mode::early_music': standard_status::bar_music_reply(true)
+            'standard_status::colour_mode::music_0c': standard_status::bar_music_reply(true)
             'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
@@ -392,11 +392,11 @@ types:
         value: '14 - (is_rhythm ? 1 : 0) - (is_base ? 1 : 0) - (is_base and fixed == 1 ? 4 : 0)'
       is_rhythm:
         value: >-
-          (selector == standard_commands::multi_sub::early_music.to_i and mode == protocol_1_1_music_mode::rhythm.to_i) or
+          (selector == standard_commands::multi_sub::music_0c.to_i and mode == protocol_1_1_music_mode::rhythm.to_i) or
           (selector == standard_commands::multi_sub::music.to_i and mode == selectors::music_mode::rhythm.to_i)
       is_base:
         value: >-
-          is_rhythm or (selector == standard_commands::multi_sub::early_music.to_i and
+          is_rhythm or (selector == standard_commands::multi_sub::music_0c.to_i and
             (mode == protocol_1_1_music_mode::energetic.to_i or mode == protocol_1_1_music_mode::impact.to_i or mode ==
           protocol_1_1_music_mode::spray.to_i)) or
           (selector == standard_commands::multi_sub::music.to_i and
@@ -414,7 +414,7 @@ types:
       - id: header
         contents: [0x33, 0x05, 0x0c]
       - id: body
-        type: music_write(standard_commands::multi_sub::early_music.to_i)
+        type: music_write(standard_commands::multi_sub::music_0c.to_i)
       - id: checksum
         type: u1
   colour_write:

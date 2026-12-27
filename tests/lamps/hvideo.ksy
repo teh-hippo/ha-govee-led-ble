@@ -144,7 +144,7 @@ types:
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
-            - standard_commands::multi_sub::early_music
+            - standard_commands::multi_sub::music_0c
       - id: sub_body
         size: 16
         type:
@@ -155,7 +155,7 @@ types:
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
             'standard_commands::multi_sub::static': standard_commands::static_cmd
-            'standard_commands::multi_sub::early_music': early_commands::music_selector
+            'standard_commands::multi_sub::music_0c': early_commands::music_selector
   status_query:
     seq:
       - id: domain
@@ -330,7 +330,7 @@ types:
           cases:
             'standard_status::colour_mode::video': video_reply
             'standard_status::colour_mode::early_static': named_mode_reply
-            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::music_0c': music_reply
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply

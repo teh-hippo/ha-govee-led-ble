@@ -31,7 +31,7 @@ def brightness(register: int) -> bytes:
 
 
 def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
-    root, body = _multi(Early.MultiSub.early_music, Early.MusicSelector)
+    root, body = _multi(Early.MultiSub.music_0c, Early.MusicSelector)
     body.mode_id = Early.MusicMode(mode_id)
     body.sensitivity = sensitivity
     if body.mode_id == Early.MusicMode.rhythm:

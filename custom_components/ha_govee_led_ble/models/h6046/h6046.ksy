@@ -170,7 +170,7 @@ types:
             'standard_status::colour_mode::static': segmented_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::early_music': standard_status::bar_music_reply(true)
+            'standard_status::colour_mode::music_0c': standard_status::bar_music_reply(true)
             'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
   whole_mode:
     seq:

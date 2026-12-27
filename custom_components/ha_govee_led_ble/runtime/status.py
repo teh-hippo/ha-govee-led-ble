@@ -380,7 +380,7 @@ _MODE_NAMES = {
     "big_endian_static": "static",
     "whole_static": "static",
     "single_music": "music",
-    "early_music": "music",
+    "music_0c": "music",
     "styled_music": "music",
     "masked_music": "music",
     "rhythm_flag_music": "music",
