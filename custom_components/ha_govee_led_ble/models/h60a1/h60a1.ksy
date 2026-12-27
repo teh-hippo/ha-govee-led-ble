@@ -4,6 +4,7 @@ meta:
   endian: le
   imports:
     - ../../protocol/blocks/framing
+    - ../../protocol/blocks/power_on
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
@@ -57,20 +58,18 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
-          any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
+          in-enum: true
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi
+            'command_op::power_on_behaviour': power_on::setting
   multi:
     seq:
       - id: sub
@@ -118,6 +117,7 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::segments
+            - standard_queries::domain::power_on_behaviour
       - id: body
         size: 17
         type:
@@ -129,6 +129,7 @@ types:
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::segments': segment_query_body(4)
+            'standard_queries::domain::power_on_behaviour': power_on::query_body
   status_reply:
     params:
       - id: segment_count
@@ -147,6 +148,7 @@ types:
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::segments
+            - standard_status::domain::power_on_behaviour
       - id: body
         size: 17
         type:
@@ -158,6 +160,7 @@ types:
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
+            'standard_status::domain::power_on_behaviour': power_on_reply
   upload_body:
     seq:
       - id: header
@@ -526,6 +529,15 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
+  power_on_reply:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: state
+        type: u1
+        enum: power_on::power_on_state
+      - id: unknown_tail
+        size-eos: true
   colour_mode_reply:
     doc: The modes this lamp reports. Any other mode is left opaque.
     seq:
@@ -729,3 +741,9 @@ types:
       template_success:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+enums:
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x41: power_on_behaviour

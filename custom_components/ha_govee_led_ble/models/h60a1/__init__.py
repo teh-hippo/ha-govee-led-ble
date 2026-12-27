@@ -27,6 +27,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(14, rgb=colour, brightness=via.set_section_levels)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.settings(via.power_return)
 
     yield spec.reports(read.mode)
     yield spec.reports(read.sections(4))
