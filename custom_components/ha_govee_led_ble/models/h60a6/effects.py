@@ -1,5 +1,8 @@
-"""Native effects and painting on the ceiling light."""
+"""Native effects, painting and Graffiti on the ceiling light."""
 
+from ...protocol.converters import Rgb
+from ...protocol.writers.drawing import Layer
+from ..drawing import Canvas, Drawing
 from ..vocab import (
     MUSIC_PALETTE,
     NATIVE_BODY_SUBTYPE,
@@ -180,3 +183,32 @@ _FAMILIES = {
 }
 
 NATIVE = NativeEffects(_FAMILIES, _PRESETS)
+
+_ACTIONS = {style.code: style.label for style in PAINT.styles}
+
+
+def _groups(layer: Layer) -> tuple[bodies.PaintGroup, ...]:
+    cells: dict[Rgb, list[int]] = {}
+    for index, colour in enumerate(layer.pixels):
+        if colour is not None:
+            cells.setdefault(colour, []).append(PAINT.wire_indices[index])
+    return tuple(bodies.PaintGroup(colour, tuple(indices)) for colour, indices in cells.items())
+
+
+def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
+    painted = tuple(
+        bodies.PaintLayer(_groups(layer), layer.action, layer.speed, 100, priority, layer.duration)
+        for priority, layer in enumerate(layers, 1)
+    )
+    return bodies.PaintBody(painted, background, brightness, int(mode)).encode()
+
+
+DRAWING = Drawing(
+    Canvas(12, 12, 5, cells=len(PAINT.wire_indices)),
+    _body,
+    duration=(10000, 30000),
+    actions={"all": tuple(_ACTIONS)},
+    action_names=_ACTIONS,
+    slowest=0,
+    modes=("overlay", "animation"),
+).editor

@@ -299,7 +299,11 @@ class DrawingEditor extends LitElement {
   }
 
   private motion(layer: DrawingLayer) {
-    return this.catalogue.still && !layer.speed ? "Still" : actionNames[layer.action];
+    return this.catalogue.still && !layer.speed ? "Still" : this.actionName(layer.action);
+  }
+
+  private actionName(action: number) {
+    return this.catalogue.action_names[String(action)] ?? actionNames[action];
   }
 
   private get frameDefault() {
@@ -366,7 +370,7 @@ class DrawingEditor extends LitElement {
         }}>
           ${this.catalogue.still ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
           ${actions(target, this.catalogue, mode === "overlay" && layers.length === 1)
-            .map(id => html`<option value=${id} .selected=${!still && action === id}>${actionNames[id]}</option>`)}
+            .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>
       </label>
       ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.catalogue.speed_min)}

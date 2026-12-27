@@ -55,6 +55,7 @@ class Drawing:
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
     duration: tuple[int, int]  # default and longest
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
+    action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
     speed: int = 50
     slowest: int = 1  # the least speed the editor offers
@@ -75,7 +76,7 @@ class Drawing:
         layer = {
             "role": "overlay",
             "target": "all",
-            "action": 0,
+            "action": min(self.actions["all"]),
             "speed": self.speed,
             "duration": duration,
             "priority": 1,
@@ -93,6 +94,7 @@ class Drawing:
                 "modes": list(self.modes),
                 "roles": dict(self.mixed),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
+                "action_names": {str(action): name for action, name in self.action_names.items()},
                 "targets": {target: list(covers) for target, covers in self.targets.items()},
                 "single_actions": sorted(self.single_actions),
                 "ordered": [list(pair) for pair in self.ordered],

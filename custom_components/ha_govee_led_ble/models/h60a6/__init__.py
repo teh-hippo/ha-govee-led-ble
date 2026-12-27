@@ -13,7 +13,7 @@ from ..vocab import (
     send_whole,
     white_or_its_reported_rgb,
 )
-from .effects import NATIVE, PAINT
+from .effects import DRAWING, NATIVE, PAINT
 from .spatial import SPATIAL
 
 protocols = ("1/1", "1/2", "1/3", "1/4")
@@ -71,6 +71,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.native_diy(NATIVE), via.upload_then_start("a3", fixed=254))
     yield spec.design(unit.menu.native_paint, via.upload_then_start("a4", fixed=254))
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start("a4", fixed=800))
+    yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4"))
     yield spec.design(unit.menu.spatial(editor=SPATIAL), via.upload_then_start)
 
     yield PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))

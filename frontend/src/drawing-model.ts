@@ -33,6 +33,7 @@ export interface DrawingCatalogue {
   modes: Mode[];
   roles: Partial<Record<Role, number>>;
   actions: Record<Target, number[]>;
+  action_names: Record<string, string>;
   targets: Record<Target, [first: number, end: number]>;
   single_actions: number[];
   ordered: [Mode, Role][];
@@ -199,7 +200,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "modes", "roles",
-    "actions", "targets", "single_actions", "ordered", "content"]);
+    "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
   integer(value.speed_min, 0, 100);
@@ -222,6 +223,8 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(Array.isArray(choices) && (target === "all" || Object.hasOwn(value.targets as object, target)));
     for (const action of choices) integer(action, 0, actionMax);
   }
+  check(typeof value.action_names === "object" && value.action_names !== null
+    && Object.entries(value.action_names).every(([action, name]) => /^\d+$/.test(action) && typeof name === "string"));
   check(Array.isArray(value.ordered) && value.ordered.every(pair =>
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
   const content = decodeDrawing(value.content);

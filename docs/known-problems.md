@@ -4,7 +4,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Unbuilt features and known defects
 
-- **H60A6:** Multi-layer Paint requires native content.
+- **H60A6:** Graffiti layers play at full brightness.  Studio does not yet offer each layer's own brightness.
 - **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.
   The lamp holds at most 97 frames in a drawing.  Reduce the number of colours or layers in a longer drawing.
 - **H6020:** Studio cannot import a picture or GIF into a drawing, as the app can.

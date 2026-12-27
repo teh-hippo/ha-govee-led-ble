@@ -1,4 +1,4 @@
-"""Spatial authoring and native layer records for H60A6."""
+"""Spatial and Graffiti authoring and native layer records for H60A6."""
 
 from typing import Any
 
@@ -6,6 +6,8 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h60a6.effects import DRAWING
+from custom_components.ha_govee_led_ble.models.h60a6.native import painted
 from custom_components.ha_govee_led_ble.models.h60a6.spatial import body, defaults
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import frames
@@ -94,3 +96,36 @@ def test_background_colour() -> None:
     assert body(fade | {"variant": 14}).upload()[2:8] == bytes.fromhex("0101 090807 0f")
     with pytest.raises(EffectError):
         compile_content(MODEL, fade | {"background": [1, 2]}, diy_code=37)
+
+
+_PIXELS: list[Any] = [[255, 0, 0], [0, 255, 0], [255, 0, 0], *([None] * 141)]
+
+
+def _content(mode: str = "overlay", *layers: dict[str, Any]) -> dict[str, Any]:
+    base = DRAWING.studio()["drawing"]["content"]
+    layer = dict(base["layers"][0], pixels=_PIXELS, speed=50)
+    return dict(base, mode=mode, background=[255, 255, 255], layers=[layer | changes for changes in layers or ({},)])
+
+
+def test_one_layer_matches_paint() -> None:
+    expected = painted(1, 50, 100, (255, 255, 255), [((255, 0, 0), (132, 124)), ((0, 255, 0), (125,))])
+    assert DRAWING.encode(_content()) == expected
+    with pytest.raises(EffectError, match="destination"):
+        compile_content(MODEL, _content())
+    sent = frames(MODEL, compile_content(MODEL, _content(), diy_code=37).intent)
+    assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
+
+
+def test_carousel_orders_layers() -> None:
+    content = _content("animation", {"role": "frame"}, {"role": "frame", "action": 3, "duration": 900})
+    assert DRAWING.encode(content).hex() == (
+        "20ffffff640102"
+        "1c00030f0002000200ff0000847c010000ff007d01326401102700000000"
+        "1c00030f0002000200ff0000847c010000ff007d03326402840300000000"
+    )
+
+
+@pytest.mark.parametrize("changes", [{"action": 0}, {"action": 8}, {"pixels": [None, *_PIXELS[:132], [1, 2, 3]]}])
+def test_invalid_layers(changes: dict[str, Any]) -> None:
+    with pytest.raises(EffectError):
+        DRAWING.encode(_content("overlay", changes))

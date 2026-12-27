@@ -2,7 +2,7 @@ import type { DrawingCatalogue, DrawingContent } from "../src/drawing-model";
 
 const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const plain = {
-  speed_min: 1, still: false, cells: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions },
+  speed_min: 1, still: false, cells: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: {},
   targets: {}, single_actions: [], ordered: [], duration_max: 30000,
 } satisfies Partial<DrawingCatalogue>;
 

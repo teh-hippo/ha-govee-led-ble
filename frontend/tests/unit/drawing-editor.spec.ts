@@ -119,3 +119,10 @@ it("normalises priorities when mixed overlays become animation frames", () => {
   expect(decodeDrawing(result).layers[0]).toMatchObject({ role: "frame", priority: 1 });
   expect(content.layers[0].priority).toBe(3);
 });
+
+it("keeps the lamp's own action names and refuses malformed ones", () => {
+  const catalogue = { ...bulb(drawing(10, 6)), action_names: { 1: "Breathe" } };
+  expect(decodeDrawingCatalogue(catalogue).action_names).toEqual({ 1: "Breathe" });
+  expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { up: "Breathe" } })).toThrow();
+  expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { 1: 2 } })).toThrow();
+});
