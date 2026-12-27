@@ -139,7 +139,7 @@ PAINT = PaintSpec(
     default_style="flash",
     speed=Slider(0, 100, 50),
     brightness=Slider(0, 100, 100),
-    background_brightness=None,
+    background_brightness=Slider(1, 100, 100),
     styles=(
         PaintStyle(1, "flash", "Flash"),
         PaintStyle(2, "breathe", "Breathe"),

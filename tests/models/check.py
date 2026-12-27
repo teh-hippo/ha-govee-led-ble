@@ -243,6 +243,8 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
                 "brightness": model.paint.brightness.start,
                 "segments": [None] * capacity,
             }
+            if model.paint.background_brightness is not None:
+                authored["painted"]["background_brightness"] = model.paint.background_brightness.start
     if model.palette is not None and EffectKind.PALETTE in model.effects:
         family = model.palette.families[0]
         style = family.substyles[0]

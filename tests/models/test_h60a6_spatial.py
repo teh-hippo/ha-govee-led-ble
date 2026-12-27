@@ -109,7 +109,7 @@ def _content(mode: str = "overlay", *layers: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_one_layer_matches_paint() -> None:
-    expected = painted(1, 50, 100, (255, 255, 255), None, [((255, 0, 0), (132, 124)), ((0, 255, 0), (125,))])
+    expected = painted(1, 50, 100, (255, 255, 255), 100, [((255, 0, 0), (132, 124)), ((0, 255, 0), (125,))])
     assert DRAWING.encode(_content()) == expected
     with pytest.raises(EffectError, match="destination"):
         compile_content(MODEL, _content())

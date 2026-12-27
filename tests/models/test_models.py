@@ -799,6 +799,10 @@ def test_paint_maps_the_centre_and_each_ring() -> None:
     )
     parse(schema_root(model.schema).WordIndexedUploadBody, envelope)
     assert sent[-1] == standard_commands.diy_selector(800)
+    dimmed = frames(model, compile_content(model, {**content, "background_brightness": 1}).intent)
+    assert next(word_indexed_uploads(dimmed))[1][3:9] == bytes.fromhex("58 20 ffffff 01")
+    with pytest.raises(EffectError, match="background_brightness"):
+        compile_content(model, {**content, "background_brightness": 0})
     with pytest.raises(EffectError, match="133 lights"):
         compile_content(model, {**content, "segments": segments[:-1]})
     with pytest.raises(EffectError, match="only from code 800"):

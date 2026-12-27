@@ -198,6 +198,8 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
                     "brightness": resolved.paint.brightness.start,
                     "segments": [None] * capacity,
                 }
+                if resolved.paint.background_brightness is not None:
+                    authored["template:paint"]["background_brightness"] = resolved.paint.background_brightness.start
                 if sku == "H6072":
                     authored["template:paint"]["background"] = [255, 255, 255]
         if resolved.palette is not None:
