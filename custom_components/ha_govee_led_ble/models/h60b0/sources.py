@@ -4,11 +4,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
+from ...protocol.converters import PERCENT_MAX, KelvinRange, Rgb, segment_mask_lsb, temperature_tint
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
 from ..part_status import packed_switches
+from ..static_colour import rgb, white_or_its_reported_rgb
 from ..status import PartStatus, Read
 
 if TYPE_CHECKING:
@@ -18,6 +19,7 @@ _WIRE = schema_root("h60b0")
 Light = _WIRE.Light
 Setting = _WIRE.SourceSetting
 _TOP, _BOTTOM = 1, 3
+_TINTS = KelvinRange(1000, 10000)
 
 
 def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask: int = 0) -> bytes:
@@ -98,6 +100,23 @@ def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
     }
 
 
+def _section_whites(m: Resolved, data: Any) -> Mapping[Any, object]:
+    """A section showing a colour temperature reports that temperature's tint."""
+    sections = enumerate(data.segments, (data.group - 1) * m.status.page_size + 1)
+    return {
+        ("colour", n): kelvin
+        for n, record in sections
+        if n <= m.segments and (kelvin := _TINTS.kelvin_of(rgb(record.colour))) is not None
+    }
+
+
+def tint_or_white(requested: object, observed: object, table: KelvinRange) -> bool:
+    """A colour picked as RGB can be the tint a section reports as its temperature."""
+    if isinstance(requested, tuple) and isinstance(observed, int):
+        return temperature_tint(observed) == requested
+    return white_or_its_reported_rgb(requested, observed, table)
+
+
 def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
     appearance = getattr(reply.mode_body, "appearance", None)
     return {} if appearance is None else _appearance(m, appearance)
@@ -125,6 +144,7 @@ OWN_PROTOCOL = OwnProtocol(
     replies={
         "source_parts": lambda m, reply: _appearance(m, reply.appearance),
         "colour_mode": _mode_appearance,
+        Read.SEGMENTS: _section_whites,
     },
 )
 

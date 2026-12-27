@@ -5,11 +5,11 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_whole, white_or_its_reported_rgb
+from ..vocab import StaticColour, colour_from_section_pages, send_whole
 from .effects import RIPPLE, SCENES, SECTION_FADES, SOURCE_FADES
 from .music import MUSIC
 from .presets import PRESETS
-from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE
+from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, tint_or_white
 
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
@@ -25,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
-    colour = StaticColour(send_whole, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_whole, colour_from_section_pages, tint_or_white)
 
     yield spec.light(
         power=via.power,

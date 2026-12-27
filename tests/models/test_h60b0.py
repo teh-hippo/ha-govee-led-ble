@@ -415,7 +415,13 @@ def test_pending_or_contradicted_colour_is_not_restored() -> None:
     _observe(state, "aa a5 03 32 00 00 ff")
     _observe(state, "aa a5 03 32 ff f9 fb")
     assert state.confirmed_colours() is None
-    assert state.value(("colour", 9)) == (255, 249, 251)
+    assert state.value(("colour", 9)) == 6500
+
+
+def test_sections_report_a_temperature_tint_as_that_temperature() -> None:
+    reply = decode(MODEL, _frame("aa a5 01 32 ff f9 fb 32 ff f9 fa 32 ff 00 00"))
+    assert isinstance(reply, Reply)
+    assert [reply.fields["colour", n] for n in (1, 2, 3)] == [6500, (255, 249, 250), (255, 0, 0)]
 
 
 @pytest.mark.parametrize(
