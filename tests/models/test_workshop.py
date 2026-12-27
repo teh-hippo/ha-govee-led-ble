@@ -33,11 +33,17 @@ def _h6199(protocol, firmware, hardware):
 
 
 @pytest.mark.parametrize(
-    ("protocol", "firmware", "hardware"),
-    [(1, "1.06.00", "1.00.00"), (2, "1.07.01", "3.02.01"), (3, "1.07.01", "3.04.00")],
+    ("sku", "protocol", "firmware", "hardware"),
+    [
+        ("H6199", "1/1", "1.06.00", "1.00.00"),
+        ("H6199", "2/1", "1.07.01", "3.02.01"),
+        ("H6199", "3/1", "1.07.01", "3.04.00"),
+        ("H6072", "2/1", "1.00.99", "1.00.01"),
+        ("H6072", "2/1", "1.06.10", "1.00.00"),
+    ],
 )
-def test_h6199_workshop_unavailable(protocol, firmware, hardware):
-    model = resolve_for(MODELS["H6199"], protocol=f"{protocol}/1", firmware=firmware, hardware=hardware)
+def test_workshop_unavailable(sku, protocol, firmware, hardware):
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
     with pytest.raises(EffectError):
         compile_content(model, content, draft=True)
@@ -70,7 +76,7 @@ def test_h6199_workshop_unavailable(protocol, firmware, hardware):
         ("H7029", 402, False),
         ("H705A", 402, False),
         ("H8604", 402, False),
-        ("H6072", 402, True),
+        ("H6072", 402, False),
         pytest.param(_h6199(1, b"1.06.01", b"1.00.00"), 402, False, id="early"),
         pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), 402, False, id="standard"),
         pytest.param(_h6199(2, b"1.07.02", b"3.05.00"), 402, False, id="standard-later-board"),
