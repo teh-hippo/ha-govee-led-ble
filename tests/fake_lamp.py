@@ -167,8 +167,16 @@ class Speaks:
         if self.wifi is not None:
             values.update({Domain.wifi_firmware: self.wifi[0], Domain.wifi_hardware: self.wifi[1]})
         if self.lights is not None:
-            values[Domain.physical_ic_count] = self.lights.to_bytes(2)
+            values[Domain.physical_ic_count] = self.count_reply(self.lights)
         return values
+
+    def count_reply(self, lights: int) -> bytes:
+        """A lamp whose count reply gives its sections reports them all on its first output."""
+        if self.model.product.connection.sections_to_read is None:
+            return lights.to_bytes(2)
+        sections = self.model.geometry.sections
+        records = sections.count(lights) if isinstance(sections, SectionLayout) else self.model.segments
+        return lights.to_bytes(2) + bytes((records, 0, 0, 0))
 
     @property
     def flagged_colour(self) -> bool:
@@ -532,7 +540,7 @@ class Lamp:
 
     def _set_lights(self, lights: int) -> None:
         self.lights = lights
-        self.versions[Domain.physical_ic_count] = lights.to_bytes(2)
+        self.versions[Domain.physical_ic_count] = self.speaks.count_reply(lights)
         if isinstance(layout := self.speaks.model.geometry.sections, SectionLayout):
             count = layout.count(lights)
             if count < len(self.segments):
