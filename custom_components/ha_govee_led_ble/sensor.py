@@ -50,6 +50,6 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
     def native_value(self) -> str | None:
         """The last reply's status: a poll without one keeps it, as the hardware state has not changed."""
         if self._spec.state:
-            return self._spec.state(self._value(self._read))
+            return self._spec.state(self._value(self._read), *map(self._value, self._spec.held))
         observed = self.coordinator.device.state.field(self._read).observed
         return observed if isinstance(observed, str) else CAMERA_UNKNOWN

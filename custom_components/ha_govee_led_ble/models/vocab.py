@@ -231,7 +231,8 @@ class SelectSpec:
 class SensorSpec:
     read: ReadName
     options: tuple[str, ...]
-    state: Callable[[object], str | None] | None = None  # the option a value stands for, where it is not one itself
+    state: Callable[..., str | None] | None = None  # the option a value stands for, where it is not one itself
+    held: tuple[str, ...] = ()  # further held values the option depends on, passed to `state` after the value
     attributes: Callable[[object], Mapping[str, object] | None] | None = None
 
 

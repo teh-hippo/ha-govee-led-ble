@@ -100,27 +100,30 @@ _CHARGE = ("charging", "charged", "standby", "energy_saving_standby", *sorted(_L
 _HEAT = ("normal", "too_hot")
 
 
-def _battery(battery: Any, energy_saving: bool | None) -> Mapping[Any, object]:
-    """As the app shows it: charging, then standby, then a full charge, hide the level.
-    With energy saving on, standby is either plain or energy-saving; a report alone cannot tell which."""
-    heat = {"temperature": _HEAT[battery.too_hot]}
+def _battery(battery: Any) -> Mapping[Any, object]:
+    """As the app shows it: charging, then standby, then a full charge, hide the level."""
     if battery.charging:
         charge = "charged" if battery.charged else "charging"
-    elif battery.standby:
-        if energy_saving is None and not battery.plain_standby:
-            return heat
-        charge = "energy_saving_standby" if energy_saving and not battery.plain_standby else "standby"
-    elif battery.charged:
-        charge = "charged"
+    elif battery.standby or battery.charged:
+        charge = "standby" if battery.standby else "charged"
     else:
         charge = _LEVELS[battery.level] if battery.level < len(_LEVELS) else _LEVELS[0]
-    return {"battery": charge, **heat}
+    return {"battery": charge, "plain_standby": int(battery.plain_standby), "temperature": _HEAT[battery.too_hot]}
+
+
+def _shown_charge(charge: object, plain_standby: object, energy_saving: object) -> str | None:
+    """With energy saving on, the app shows a standby without the plain bit as energy-saving standby."""
+    if charge != "standby" or plain_standby:
+        return _option(charge)
+    if energy_saving is None:
+        return None
+    return "energy_saving_standby" if energy_saving else "standby"
 
 
 def _detail(m: Resolved, detail: Any) -> Mapping[Any, object]:
     kind = getattr(detail.kind, "name", None)
     if kind == "battery":
-        return _battery(detail.body, None)
+        return _battery(detail.body)
     if kind != "speaker_status":
         return {}
     return {**_switches(m, detail.body), **_phone(detail.body)}
@@ -160,7 +163,7 @@ KEPT_PALETTE = SectionColour(_keep_palette)
 
 OWN_PROTOCOL = OwnProtocol(
     sensors={
-        "battery": SensorSpec("battery", _CHARGE, state=_option),
+        "battery": SensorSpec("battery", _CHARGE, state=_shown_charge, held=("plain_standby", "energy_saving")),
         "temperature": SensorSpec("temperature", _HEAT, state=_option),
     },
     queries=dict.fromkeys((Read.BULK_STATUS, "device_settings", "battery", "temperature"), combined_query),
@@ -168,7 +171,7 @@ OWN_PROTOCOL = OwnProtocol(
         "device_settings": lambda m, status: {
             **packed_switches(m, status),
             **_switches(m, status),
-            **_battery(status.battery, status.energy_saving),
+            **_battery(status.battery),
         },
         "player_state": lambda _m, status: _phone(status),
         "detail": _detail,

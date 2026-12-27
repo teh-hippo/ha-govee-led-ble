@@ -6,7 +6,7 @@ import pytest
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.ha_govee_led_ble.models.h6020.status import SWITCHES
+from custom_components.ha_govee_led_ble.models.h6020.status import OWN_PROTOCOL, SWITCHES
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, xor_checksum
@@ -29,7 +29,7 @@ _SPEAKER_AND_ENERGY = {
     "energy_saving",
 }
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
-_BATTERY_ZERO = {"battery": "level_5", "temperature": "normal"}
+_BATTERY_ZERO = {"battery": "level_5", "plain_standby": 0, "temperature": "normal"}
 
 
 _SHIELDED = {"firmware": "1.00.39", "hardware": "3.06.02", "wifi_firmware": "1.02.21", "wifi_hardware": "1.05.04"}
@@ -343,27 +343,28 @@ def test_battery_report_and_combined_reply_show_the_app_state(status: str, charg
     expected = {"battery": charge, "temperature": heat}
     report = decode(model, _frame(f"ee 30 03 {status}"))
     assert isinstance(report, Reply)
-    assert report.fields == expected
+    assert {key: report.fields[key] for key in expected} == expected
     combined = decode(model, _frame(f"ac 00 0100 05 0300 4203 0000 {status}"))
     assert isinstance(combined, Reply)
     assert {key: combined.fields[key] for key in expected} == expected
 
 
-@pytest.mark.parametrize(
-    ("flags", "status", "charge"),
-    [("04", "09", "energy_saving_standby"), ("04", "0d", "standby"), ("00", "09", "standby"), ("04", "81", "charging")],
-)
-def test_energy_saving_standby_follows_the_plain_standby_bit(flags: str, status: str, charge: str) -> None:
-    model = resolve_for(MODEL, protocol="1/1")
-    combined = decode(model, _frame(f"ac 00 0100 05 0300 4203 00{flags} {status}"))
-    assert isinstance(combined, Reply)
-    assert combined.fields["battery"] == charge
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_standby_report_uses_the_held_energy_saving_state(hass, setup_entry, lamp) -> None:
+    lamp.bulk_settings[0x42] = bytes.fromhex("00040d00")
+    await setup_entry(MODEL.sku)
+    battery = "sensor.govee_h6020_battery"
+    assert hass.states.get(battery).state == "standby"
+    lamp.clients[-1].notify(_frame("ee 30 03 09"))
+    await hass.async_block_till_done()
+    assert hass.states.get(battery).state == "energy_saving_standby"
+    await call(hass, "switch.govee_h6020_energy_saving", "turn_off", domain="switch")
+    assert hass.states.get(battery).state == "standby"
 
 
-def test_a_standby_report_without_the_plain_bit_keeps_the_battery_state() -> None:
-    report = decode(resolve_for(MODEL, protocol="1/1"), _frame("ee 30 03 09"))
-    assert isinstance(report, Reply)
-    assert report.fields == {"temperature": "normal"}
+def test_standby_without_the_plain_bit_waits_for_the_energy_saving_state() -> None:
+    spec = OWN_PROTOCOL.sensors["battery"]
+    assert spec.state("standby", 0, None) is None
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
