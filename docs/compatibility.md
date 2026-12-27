@@ -327,6 +327,8 @@ H1A42, H1A43, H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.
 Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant 1 and 2,
 Colorful starry sky, Colorful meteor 1 and 2, Colorful meteor shower 1 and 2 and Sparkle.
 H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
+On H1A42, H1A43, H61E5 and H61F5 the numbered templates are now named without a space, as the lamp's app names them:
+Brilliant1 and 2, Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
 H70C2 offers seven templates, IDs 21–27: Brilliant, Colorful starry sky, Colorful meteor, Colorful meteor shower, Sparkle,
 Bloom and Stack.  They start from the chosen DIY number.
 Automations and saved effects that name an old template must use the new name.
