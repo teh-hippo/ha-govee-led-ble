@@ -506,8 +506,11 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def async_start_game(self, game: str, **fields: Any) -> None:
         await self._submit(intents.SetOwn("game", {"game": game, **fields}))
 
-    async def async_stop_game(self) -> None:
-        await self._submit(intents.SetOwn("game_stop", {}))
+    async def async_start_game_round(self) -> None:
+        await self._submit(intents.SetOwn("game_round", {"status": "start"}))
+
+    async def async_stop_game_round(self) -> None:
+        await self._submit(intents.SetOwn("game_round", {"status": "stop"}))
 
     async def async_get_lamp_presets(self) -> dict[str, Any]:
         return await self._lamp_presets(None)

@@ -41,7 +41,8 @@ _.async_set_segment_color_temp  # light.py, entity service
 _.async_set_segment_brightness  # light.py, entity service
 _.async_set_logo  # light.py, entity service
 _.async_start_game  # light.py, entity service
-_.async_stop_game  # light.py, entity service
+_.async_start_game_round  # light.py, entity service
+_.async_stop_game_round  # light.py, entity service
 _.async_swap_light_bars  # light.py, entity service
 _.async_set_dreamview_switch  # light.py, entity service
 _.async_set_dreamview_saturation  # light.py, entity service

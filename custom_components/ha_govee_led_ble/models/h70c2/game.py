@@ -77,8 +77,7 @@ def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
             details.display, details.difficulty = wire.GameDisplay(setting), difficulty
         body.zeros = [0] * (15 - 2 - (3 if difficulty is None else 2))
 
-    frames = [_frame(settings)]
-    return [*frames, _round("start")] if game == "clap" and setting == 1 else frames
+    return [_frame(settings)]
 
 
 def _round(status: str) -> bytes:
@@ -93,10 +92,10 @@ def _round(status: str) -> bytes:
     return _frame(round_)
 
 
-def _stop(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
-    if values:
+def _set_round(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    if dict(values) not in ({"status": "start"}, {"status": "stop"}):
         raise ValueError("unknown game setting")
-    return [_round("stop")]
+    return [_round(values["status"])]
 
 
 def _attributes(game: str, sensitivity: int, setting: int, difficulty: int, remaining_ms: int) -> dict[str, object]:
@@ -129,7 +128,7 @@ def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
 
 def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
     game, sensitivity, setting, difficulty = _settings(values)
-    shown = _attributes(game, sensitivity, setting, difficulty or 0, _ROUND_MS)
+    shown = _attributes(game, sensitivity, setting, difficulty or 0, 0)
     return {"game": _value(game, shown), "mode": ("game", None)}
 
 
@@ -152,7 +151,7 @@ def _details(value: object) -> Mapping[str, object] | None:
 OWN = OwnProtocol(
     settings={
         "game": OwnSetting(_set, _shows, spec=SensorSpec("game", _GAMES, state=_state, attributes=_details)),
-        "game_stop": OwnSetting(_stop, lambda _m, _values: {}),
+        "game_round": OwnSetting(_set_round, lambda _m, _values: {}),
     },
     sensors={"game_result": SensorSpec("game_result", (_WON_RESULT, _LOST_RESULT), state=_state, attributes=_details)},
     queries=dict.fromkeys(("game", "game_result"), partial(standard_queries.query, "colour_mode")),

@@ -18,7 +18,9 @@ start_game:
       selector: {text:}
     difficulty:
       selector: {text:}
-stop_game:
+start_game_round:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+stop_game_round:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
 get_lamp_presets:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}

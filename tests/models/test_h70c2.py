@@ -197,8 +197,9 @@ def _game(game: str, **values: object) -> SetOwn:
         (_game("sound_wave", sensitivity=60, level=3), ["330514013c00032a0000"]),
         (_game("sound_wave", level=7), ["330514013200077e0000"]),
         (_game("clap", difficulty="high"), ["33051401320100000000"]),
-        (_game("clap", display="action", difficulty="medium"), ["33051401320101010000", "33051402002c01000000"]),
-        (SetOwn("game_stop", {}), ["33051402010000000000"]),
+        (_game("clap", display="action", difficulty="medium"), ["33051401320101010000"]),
+        (SetOwn("game_round", {"status": "start"}), ["33051402002c01000000"]),
+        (SetOwn("game_round", {"status": "stop"}), ["33051402010000000000"]),
     ],
 )
 def test_games_write_as_the_lamp_expects(request_: SetOwn, sent: list[str]) -> None:

@@ -123,8 +123,8 @@ Available controls depend on the model and firmware.
   Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.
 - On H70C2 with firmware 1.00.10 or later, `start_game` starts `game: sound_wave` or `game: clap` at `sensitivity` 1–100% (default 50).
   The sound wave game takes `level` 1–7 (default 2).
-  The clap game takes `display: cycle` (default) or `display: action`, which starts a five-minute round at `difficulty` `low` (default), `medium` or `high`.
-  `stop_game` ends that round early.
+  The clap game takes `display: cycle` (default) or `display: action` at `difficulty` `low` (default), `medium` or `high`.
+  In the action display, `start_game_round` starts a five-minute round and `stop_game_round` ends it early.
   The **Game** sensor shows the game the lamp last reported and its settings, and **Game result** shows whether the last round was won.
 - `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  Each effect uses its own number on the light;
   `diy_destination` is optional and overrides it.

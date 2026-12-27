@@ -52,7 +52,8 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Optional("display"): cv.string,
         vol.Optional("difficulty"): cv.string,
     },
-    "stop_game": {},
+    "start_game_round": {},
+    "stop_game_round": {},
     "paint_segments": {
         vol.Optional("rgb_scale", default=PERCENT_MAX): _whole(0, PERCENT_MAX),
         vol.Required("groups"): vol.All(
