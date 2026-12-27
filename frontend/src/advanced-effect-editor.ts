@@ -126,11 +126,11 @@ export class GoveeAdvancedEffectEditor extends LitElement {
       const { grouped, editor } = this.content;
       const change = (patch: Partial<typeof grouped>) => this.applyContentChange({ ...this.content!, grouped: { ...grouped, ...patch } });
       return html`<section class="card">
-        ${editor.groups.map(([label, minimum], index) => html`<h3>${label}</h3>
-          <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${8} .disabled=${this.disabled}
+        ${editor.groups.map(([label, minimum, maximum], index) => html`<h3>${label}</h3>
+          <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${maximum ?? 8} .disabled=${this.disabled}
             @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ palettes: grouped.palettes.map((p, i) => i === index ? event.detail.palette : p) })}>
           </govee-palette-editor>`)}
-        ${renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: editor.maximum ?? 255 })}
+        ${editor.control ? renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: editor.maximum ?? 255 }) : nothing}
       </section>`;
     }
     if (this.content.layers.length === 0) {

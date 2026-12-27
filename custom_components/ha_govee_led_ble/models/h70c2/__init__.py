@@ -14,9 +14,10 @@ from ..vocab import (
 from .effects import EXTENDED_PALETTE, PALETTE
 from .game import OWN as GAMES
 from .music import extended_music, music
-from .templates import templates
+from .templates import TEMPLATES, templates
 
 protocols = ("1/1", "2/1")
+layer_templates = TEMPLATES
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 

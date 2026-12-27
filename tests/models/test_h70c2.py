@@ -1,14 +1,15 @@
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
-from custom_components.ha_govee_led_ble.effects.templates import music_template
+from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, uploads
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, SetOwn, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.e2e.test_studio import compact_live_status
@@ -129,6 +130,39 @@ def test_paint_always_starts_as_number_800(slot: int | None) -> None:
     content = _paint()
     sent = frames(model, compile_content(model, content, diy_code=slot).intent)
     assert sent[0][:1] == b"\xa3" and sent[-1][:5] == bytes.fromhex("33050a2003")
+
+
+def test_meteor_shower_spreads_colours_and_lights_over_its_layers() -> None:
+    model = _at("1.00.14")
+    content = layered_template(model, 24)
+    content["grouped"]["palettes"] = [[[10, 20, 30], [40, 50, 60], [70, 80, 90], [100, 110, 120]]]
+    content["grouped"]["value"] = 201
+    expected = bytes.fromhex(
+        "010602031d200100280201ff0a0200000000fa64020a141e646e780000fa1001c900"
+        "1a240100280201ff0a0200000000fa640128323c0000fa1001c900"
+        "1a270100280201ff0a0200000000fa640146505a0000fa1001c900"
+    )
+
+    _, body = next(uploads(frames(model, compile_content(model, content).intent)))
+
+    assert body[: len(expected)] == expected and not any(body[len(expected) :])
+
+
+@pytest.mark.parametrize(
+    ("preset_id", "change", "message"),
+    [
+        (25, {"palettes": [[[255, 0, 0]], [[0, 0, 0], [1, 1, 1]]]}, "Background needs 1 to 1 colours"),
+        (25, {"value": 199}, "value must be an integer from 200 to 245"),
+        (21, {"palettes": [[[255, 0, 0]] * 3, [[0, 0, 255]]]}, "Colours needs 4 to 8 colours"),
+    ],
+)
+def test_templates_keep_the_app_limits(preset_id: int, change: dict[str, Any], message: str) -> None:
+    model = _at("1.00.14")
+    content = layered_template(model, preset_id)
+    content["grouped"].update(change)
+
+    with pytest.raises(EffectError, match=message):
+        compile_content(model, content)
 
 
 def test_paint_refuses_another_slot() -> None:
