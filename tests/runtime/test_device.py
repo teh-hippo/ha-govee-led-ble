@@ -2057,16 +2057,11 @@ async def test_a_reconnect_reads_identity_before_the_command_and_state_after(has
     assert queries(lamp, Domain.firmware) == 2
 
 
-async def test_an_unreadable_version_counts_as_no_answer(device, lamp) -> None:
-    device.link.hold = True
+async def test_an_unreadable_version_reads_as_0(device, lamp) -> None:
     lamp.versions[Domain.firmware] = b"1.xx.00"
-    with pytest.raises(TimeoutError, match="firmware"):
-        await device.refresh()
-    assert not device.link.connected  # the link ends, as after too many unanswered queries
-
-    lamp.versions[Domain.firmware] = b"1.05.00"
     await device.refresh()
     assert device.identity.missing == []
+    assert queries(lamp, Domain.firmware) == 1
 
 
 @COUNTED_LAMP

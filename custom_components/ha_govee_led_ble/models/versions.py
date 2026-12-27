@@ -12,11 +12,13 @@ _PARTS = 3
 
 
 def parse(value: object) -> Version | None:
-    """Drop every dot and read the rest as one signed 32-bit number; anything else is not a version."""
-    if not isinstance(value, str) or _NUMBER.fullmatch(digits := value.replace(".", "")) is None:
+    """Drop every dot and read the rest as one signed 32-bit number; reported text that is not one reads as 0."""
+    if not isinstance(value, str):
         return None
+    if _NUMBER.fullmatch(digits := value.replace(".", "")) is None:
+        return 0
     number = int(digits)
-    return number if number in _INT32 else None
+    return number if number in _INT32 else 0
 
 
 def _split(text: str) -> list[str]:
@@ -29,7 +31,7 @@ def _split(text: str) -> list[str]:
 
 @dataclass(frozen=True, slots=True)
 class ReportedVersion:
-    """An absent or malformed version satisfies no version predicate."""
+    """An absent version satisfies no version predicate; a malformed one compares as 0."""
 
     text: str | None
     boundaries: set[str | None] | None = field(default=None, compare=False, repr=False)

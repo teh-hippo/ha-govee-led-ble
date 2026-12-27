@@ -123,18 +123,14 @@ async def test_missing_optional_version_allows_picture_but_not_gated_register(ha
 
 @pytest.mark.parametrize("lamp", [lamp_for("HVIDEO")], indirect=True)
 @pytest.mark.parametrize("missing", [Domain.wifi_firmware, Domain.wifi_hardware])
-@pytest.mark.parametrize("malformed", [False, True])
-async def test_calibration_cannot_borrow_a_grant_from_the_previous_connection(hass, lamp, missing, malformed) -> None:
+async def test_calibration_cannot_borrow_a_grant_from_the_previous_connection(hass, lamp, missing) -> None:
     device = heard(Device(hass, ADDRESS, CALIBRATION))
     lamp.versions.update({Domain.wifi_firmware: b"1.00.21", Domain.wifi_hardware: b"6.01.00"})
     try:
         await device.refresh()
         assert device.identity.current.actions
         await device.release()
-        if malformed:
-            lamp.versions[missing] = b"invalid"
-        else:
-            lamp.drop[missing] = 100
+        lamp.drop[missing] = 100
         with pytest.raises(ValueError, match="calibrate white balance"):
             await device.submit(RunAction("calibrate_white_balance"))
         assert START not in lamp.written

@@ -15,12 +15,12 @@ from custom_components.ha_govee_led_ble.models.versions import ReportedVersion, 
         ("+1.00.25", 10025),
         ("-1.00", -100),
         ("2147483.647", 2147483647),
-        ("2147483.648", None),
-        ("", None),
-        ("...", None),
-        ("1.0a.25", None),
-        ("1. 00.25", None),
-        ("1_0.25", None),
+        ("2147483.648", 0),
+        ("", 0),
+        ("...", 0),
+        ("1.0a.25", 0),
+        ("1. 00.25", 0),
+        ("1_0.25", 0),
         (None, None),
     ],
 )
@@ -33,7 +33,9 @@ def test_versions_order_by_their_digits_not_by_part() -> None:
     assert ReportedVersion("1.0.25").below("1.00.00")
     assert ReportedVersion("2.1.00").in_half_open_range("2.01.00", "2.02.00") is False
     assert ReportedVersion("20.100").in_half_open_range("2.01.00", "2.02.00")
-    assert ReportedVersion("invalid").below("9.99.99") is False
+    assert ReportedVersion("invalid").below("0.00.01")
+    assert not ReportedVersion("invalid").at_least("0.00.01")
+    assert not ReportedVersion(None).below("9.99.99")
 
 
 @pytest.mark.parametrize(

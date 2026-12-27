@@ -39,7 +39,6 @@ from .exchange import (
     Exchange,
     RejectedError,
     UnansweredError,
-    answered,
 )
 from .identity import Identity
 from .intents import Intent, Query
@@ -1291,7 +1290,7 @@ class Commands:
                 (event,) = await self._exchange.send(
                     [frame], self.model.pacing.read, keys=keys, required=required, before_write=before_write
                 )
-                if answered(event) or ask_once:
+                if event is not None or ask_once:
                     break
                 if poll:
                     self._yield_poll()

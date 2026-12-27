@@ -10,12 +10,9 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 
 from ..models.geometry import Geometry
-from ..models.versions import parse
 from ..models.vocab import (
     ACK,
-    COUNT_READS,
     LayeredReply,
-    Read,
     ReadName,
 )
 from ..protocol.transport import (
@@ -337,7 +334,7 @@ class Exchange:
                         self.link.generation, "wait_ended", "unconfirmed", reason="incomplete_reply"
                     )
                     event = None
-                if answered(event):
+                if event is not None:
                     self._misses = 0
             finally:
                 if asking:
@@ -366,11 +363,3 @@ class Exchange:
                 return await waiter
         except TimeoutError:
             return None
-
-
-def answered(event: Ack | Reply | None) -> bool:
-    """An unreadable version cannot establish device identity."""
-    return event is not None and not (
-        isinstance(event, Reply)
-        and any(parse(v) is None for k, v in event.identity.items() if k not in (*COUNT_READS, Read.PROTOCOL_ID))
-    )
