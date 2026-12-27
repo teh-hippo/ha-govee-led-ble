@@ -29,7 +29,7 @@ _SPEAKER_AND_ENERGY = {
     "energy_saving",
 }
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
-_BATTERY_ZERO = {"battery": "level_5", "plain_standby": 0, "temperature": "normal"}
+_BATTERY_ZERO: dict[FieldKey, object] = {"battery": "level_5", "plain_standby": 0, "temperature": "normal"}
 
 
 _SHIELDED = {"firmware": "1.00.39", "hardware": "3.06.02", "wifi_firmware": "1.02.21", "wifi_hardware": "1.05.04"}
@@ -116,7 +116,7 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
         "wifi_firmware": "1.02.03",
         "wifi_hardware": "4.05.06",
     }
-    assert reply.fields == {
+    expected: dict[FieldKey, object] = {
         "power": power,
         ("part", 0): False,
         ("part", 1): power,
@@ -125,6 +125,7 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
         **_SPEAKER_OFF,
         **_BATTERY_ZERO,
     }
+    assert reply.fields == expected
 
 
 @pytest.mark.parametrize("identity", ["1/1", "1/2"])
@@ -151,7 +152,7 @@ def test_touch_key_confirmation(value: int, flags: str) -> None:
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
     speaker = dict.fromkeys(_SPEAKER_OFF, 1)
-    assert reply.fields == {
+    expected_on: dict[FieldKey, object] = {
         "power": True,
         ("part", 0): True,
         ("part", 1): True,
@@ -159,6 +160,7 @@ def test_touch_key_confirmation(value: int, flags: str) -> None:
         **speaker,
         **_BATTERY_ZERO,
     }
+    assert reply.fields == expected_on
     assert decode(model, _frame("ac 00 0100 04 0300 4202 ffff")) is None
 
 
@@ -226,7 +228,7 @@ def test_unrelated_device_records_are_not_device_settings() -> None:
     assert reply.fields == {}
     scene = decode(model, _frame("ac 00 0100 0b 0300 4204 00000080 0503 040301"))
     assert isinstance(scene, Reply)
-    assert scene.fields == {
+    expected_scene: dict[FieldKey, object] = {
         "power": False,
         ("part", 0): False,
         ("part", 1): False,
@@ -235,6 +237,7 @@ def test_unrelated_device_records_are_not_device_settings() -> None:
         **_SPEAKER_OFF,
         **_BATTERY_ZERO,
     }
+    assert scene.fields == expected_scene
 
 
 def test_combined_read_replaces_only_a_complete_section_palette() -> None:
@@ -364,6 +367,7 @@ async def test_standby_report_uses_the_held_energy_saving_state(hass, setup_entr
 
 def test_standby_without_the_plain_bit_is_plain_until_energy_saving_is_read() -> None:
     spec = OWN_PROTOCOL.sensors["battery"]
+    assert spec.state is not None
     assert spec.state("standby", 0, None) == "standby"
 
 

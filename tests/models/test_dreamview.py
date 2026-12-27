@@ -123,4 +123,6 @@ def test_h605c_protocol_1_2_leads_a_module_group_of_seven() -> None:
     reply = decode(model, frame(0xAA, 0x60, 0x05, *[1, 0] * 5))
     assert isinstance(reply, Reply)
     assert reply.fields == {Read.DREAMVIEW_MEMBERS.value: (1, 0) * 5}
-    assert resolve_for(MODELS["H605C"], protocol="1/1").dreamview.max_members == 5
+    dreamview = resolve_for(MODELS["H605C"], protocol="1/1").dreamview
+    assert dreamview is not None
+    assert dreamview.max_members == 5
