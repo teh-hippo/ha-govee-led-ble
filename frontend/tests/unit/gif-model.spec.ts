@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cropFrames, decodeGif, DEFAULT_CROP, fitFrames, pngFrame } from "../../src/gif-model";
 
-const curtain = { width: 20, height: 26, budget: 4907, frameHead: 4 };
+const curtain = { width: 20, height: 26, budget: 4907, frame_head: 4 };
 const pixels = (gif: ReturnType<typeof decodeGif>, crop = DEFAULT_CROP) =>
   cropFrames(gif, curtain, crop).map(frame => Array.from(frame.pixels, value => value.toString(16).padStart(2, "0")).join(""));
 const bytes = (base64: string) => Uint8Array.from(atob(base64), character => character.charCodeAt(0));
@@ -43,15 +43,15 @@ describe("GIF import", () => {
     const view = new DataView(png.buffer);
     expect([view.getUint32(16), view.getUint32(20), ...png.subarray(24, 29)]).toStrictEqual([20, 26, 8, 2, 0, 0, 0]);
     const compressed = png.subarray(41, 41 + view.getUint32(33));
-    const rows = new Uint8Array(await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    const rows = new Uint8Array(await new Response(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
     expect(rows.length).toBe(26 * 61);
     expect([...rows.subarray(0, 4)]).toStrictEqual([0, 0x9c, 0x9e, 0x9c]);
   });
 
   it("keeps every frame that fits one upload and spreads fewer once a byte over", () => {
     const frames = Array.from({ length: 7 }, (_, index) => ({ image: new Uint8Array(index ? 696 : 697), duration: 100 }));
-    expect(fitFrames(frames, { budget: 7 * 700 + 1, frameHead: 4 })).toHaveLength(7);
-    const fitted = fitFrames(frames, { budget: 7 * 700, frameHead: 4 });
+    expect(fitFrames(frames, { budget: 7 * 700 + 1, frame_head: 4 })).toHaveLength(7);
+    const fitted = fitFrames(frames, { budget: 7 * 700, frame_head: 4 });
     expect(fitted.map(frame => frame.duration)).toStrictEqual([100, 100, 100, 100, 100, 200]);
   });
 

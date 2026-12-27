@@ -1,4 +1,4 @@
-"""A GIF imported onto the curtain: Studio crops it to one light per pixel and keeps the frames that fit in one upload."""
+"""A GIF imported onto the curtain: Studio crops it to one light per pixel and keeps what fits in one upload."""
 
 import base64
 import struct

@@ -11,7 +11,7 @@ test("an imported GIF previews its frames and enables cropping", async ({ page }
   await expect(zoom).toBeDisabled();
   await page.getByLabel("GIF file").setInputFiles({ name: "halves.gif", mimeType: "image/gif", buffer: Buffer.from(halves, "base64") });
   await expect(page.getByText("3 frames, 0.5 s.")).toBeVisible();
-  await expect(page.getByLabel("GIF preview")).toBeVisible();
+  await expect(page.getByRole("img", { name: "GIF preview" })).toBeVisible();
   await expect(zoom).toBeEnabled();
   await page.getByLabel("GIF file").setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
   await expect(page.getByRole("alert")).toHaveText("This file is not a GIF Studio can read.");
