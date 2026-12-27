@@ -892,18 +892,23 @@ class Commands:
         return confirmed
 
     async def _edit_appearance(self, m: Resolved, intent: SourceEdit) -> None:
-        assert m.appearance is not None
-        queries = [Query(read) for read in (*m.appearance.reads, Read.APPEARANCE)]
+        appearance = m.appearance
+        assert appearance is not None
+        kept = appearance.remembered
+        queries = [Query(read) for read in (*appearance.reads, *(() if kept else (Read.APPEARANCE,)))]
         fresh = await self.read(queries, once=True)
-        current = fresh.get(Read.APPEARANCE.value)
-        required = m.appearance.editable
+        current = self.state.reported(Read.APPEARANCE.value) if kept else fresh.get(Read.APPEARANCE.value)
+        required = appearance.editable
         if not isinstance(current, bytes) or not required.items() <= fresh.items() or self.identity.current is not m:
             raise UnansweredError("a live appearance is required for editing")
-        changed = m.appearance.edit(current, intent)
-        frames = guard(m.schema, m.appearance.activate(changed), m.transfers)
+        changed = appearance.edit(current, intent)
+        frames = guard(m.schema, appearance.activate(changed), m.transfers)
         await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
+        if kept:
+            self.state.remembered.update(appearance.observe(changed))
         observed = await self.read(queries, once=True)
-        if not required.items() <= observed.items() or observed.get(Read.APPEARANCE.value) != changed:
+        shown = changed if kept else observed.get(Read.APPEARANCE.value)
+        if not required.items() <= observed.items() or shown != changed:
             raise UnansweredError("the lamp did not confirm the source edit")
 
     async def _run_action(self, m: Resolved, intent: intents.RunAction, op: operations.Operation) -> None:
@@ -923,6 +928,8 @@ class Commands:
             if action.rearranges and not done and self.link.connected:
                 with suppress(BleakError, TimeoutError):
                     await self.read(queries, once=True)
+        if action.rearranges and (kept := m.appearance) is not None and kept.remembered is not None:
+            self.state.remembered.update(kept.observe(kept.remembered()))
         fresh = await self.read(queries, once=action.rearranges)
         if not action.shows.items() <= fresh.items():
             raise UnansweredError(f"the lamp did not confirm {action.words}")

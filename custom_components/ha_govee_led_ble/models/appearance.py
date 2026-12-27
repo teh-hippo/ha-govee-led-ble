@@ -33,3 +33,5 @@ class Appearance:
     observe: Callable[[bytes], Mapping[str, object]]
     edit: Callable[[bytes, SourceEdit], bytes]
     activate: Callable[[bytes], list[bytes]]
+    # Unreadable: edits change Home Assistant's copy, which starts as, and a rearranging action resets to, this.
+    remembered: Callable[[], bytes] | None = None

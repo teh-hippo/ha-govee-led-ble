@@ -330,6 +330,7 @@ with Beat A and Beat B, and adds a background to Dandelion.
 The main H6093 light now switches the whole lamp, speaker included.  A new **Projection** light switches only the projection,
 and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
 H6093 now offers a hidden **Speaker pairing** switch.  Protocols 1/2 and 2/1 also offer a hidden **Disconnect speaker** button.
+On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look it wrote.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.

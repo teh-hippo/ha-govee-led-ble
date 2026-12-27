@@ -4,6 +4,8 @@ import asyncio
 from dataclasses import replace
 
 import pytest
+from homeassistant.core import State
+from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.ha_govee_led_ble.models.appearance import SourceEdit
 from custom_components.ha_govee_led_ble.models.h6093 import projector
@@ -141,12 +143,37 @@ def test_projector_audio_reports_change_only_the_reported_fields() -> None:
         }
 
 
-async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) -> None:
+async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_entry) -> None:
+    lamp.power, lamp.mode = True, b"\x0c"
     entry = await setup_entry(LAMP_SKU)
+    assert Read.APPEARANCE not in entry.runtime_data.resolved.reads
+    first = bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 01 01 01 00 00 ff 01 01 00 00 ff")
+    stars = hass.states.get("light.govee_h6093_stars")
+    assert stars.state == "on" and stars.attributes["brightness"] == 128
     lamp.written.clear()
-    with pytest.raises(ValueError, match="require a stored appearance"):
-        await entry.runtime_data.submit(SourceEdit("stars", False))
-    assert not lamp.written
+    await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6093_stars"}, blocking=True)
+    assert not any(packet.startswith(b"\xac") for packet in lamp.written)
+    assert list(uploads(lamp.written))[-1][1][3:25] == b"\x00" + first[1:]
+    assert await entry.runtime_data.submit(SourceEdit("aurora", True, 80, (1, 2, 3)))
+    written = list(uploads(lamp.written))[-1][1][3:25]
+    assert written == bytes.fromhex("00 32 00 32 00 32 01 00 50 04 00 01 01 01 01 02 03 01 01 00 00 ff")
+    await hass.async_block_till_done()
+    aurora = hass.states.get("light.govee_h6093_aurora")
+    assert aurora.attributes["rgb_color"] == (1, 2, 3)
+    assert hass.states.get("light.govee_h6093_stars").state == "off"
+    assert await entry.runtime_data.submit(RunAction("initialise_projector"))
+    assert entry.runtime_data.device.state.reported(Read.APPEARANCE.value) == first
+
+
+async def test_later_projectors_keep_their_copy_across_a_restart(hass, lamp, setup_entry) -> None:
+    kept = bytes.fromhex("01 32 00 32 00 32 00 00 64 04 00 00 01 01 02 03")
+    entity = "light.govee_h6093_aurora"
+    mock_restore_cache_with_extra_data(hass, [(State(entity, "off"), {"appearance": kept.hex()})])
+    lamp.power, lamp.mode = True, b"\x0c"
+    entry = await setup_entry(LAMP_SKU)
+    assert hass.states.get(entity).state == "off"
+    await entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6)))
+    assert list(uploads(lamp.written))[-1][1][3:19] == bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00 01 04 05 06")
 
 
 @pytest.mark.parametrize(

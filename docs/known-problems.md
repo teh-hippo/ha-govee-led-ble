@@ -13,8 +13,9 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H6008:** Home Assistant cannot start music.
 - **H1A42:** Illumination and White Light are unavailable because the lamp refuses them.
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
-- **H6093:** Initialisation replaces the current appearance.  Direct star and aurora edits require protocol 1/1.
-  Other controllers do not report their current appearance, so create a complete Projection effect in Studio instead.
+- **H6093:** Initialisation replaces the current appearance.  Protocols 1/2 and 2/1 do not report their appearance,
+  so **Stars** and **Aurora** edits start from the last look Home Assistant wrote, or the initial look before any.
+  Changes made elsewhere are not seen.
 - **White balance:** Home Assistant cannot reset the gains to the lamp's defaults.
 
 ## Brightness and segment controls

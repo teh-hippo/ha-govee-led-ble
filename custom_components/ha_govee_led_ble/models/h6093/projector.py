@@ -38,9 +38,22 @@ def observed(data: bytes) -> dict[str, object]:
     }
 
 
-def edit(data: bytes, request: SourceEdit) -> bytes:
-    """Only the original protocol supplies a complete, freshly editable body."""
-    body, error = parse_partly(Wire.Appearance, data, False, root=Wire())
+def remembered_observed(data: bytes) -> dict[str, object]:
+    body = parse(Wire.Appearance, data, True, root=Wire())
+    colours = [(rgb.red, rgb.green, rgb.blue) for rgb in body.coarse.colours]
+    return {
+        "appearance": data,
+        "stars": body.stars > 0,
+        "star_brightness": body.star_brightness,
+        "aurora": body.aurora > 0,
+        "aurora_brightness": body.brightness,
+        "aurora_rgb": colours[0] if len(colours) == 1 else None,
+    }
+
+
+def edit(data: bytes, request: SourceEdit, *, expanded: bool = False) -> bytes:
+    """The original protocol supplies a complete, freshly editable body; later ones edit the copy last written."""
+    body, error = parse_partly(Wire.Appearance, data, expanded, root=Wire())
     if error:
         raise ValueError("invalid projector appearance for editing") from error
     if not 1 <= body.coarse.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
@@ -98,7 +111,7 @@ _COLOUR_FLOW_PATTERN = 4  # colour flow, not steady: the single blue colour make
 FIRST_BRIGHTNESS = 100
 
 
-def initialise(*, expanded: bool = False) -> list[bytes]:
+def first_appearance(*, expanded: bool = False) -> bytes:
     root = Wire()
     appearance = child(Wire.Appearance, root, expanded)
     appearance.stars, appearance.star_brightness = 1, 50
@@ -116,11 +129,15 @@ def initialise(*, expanded: bool = False) -> list[bytes]:
         palette.num_colours = 1
         palette.colours = [rgb_node(palette, (0, 0, 255))]
         setattr(appearance, name, palette)
+    return serialize(appearance, 22 if expanded else 15)
+
+
+def initialise(*, expanded: bool = False) -> list[bytes]:
     return [
         standard_commands.power(True),
         parts.enable(PROJECTION, True),
         standard_commands.brightness(FIRST_BRIGHTNESS),
-        *activate(serialize(appearance, 22 if expanded else 15)),
+        *activate(first_appearance(expanded=expanded)),
     ]
 
 
@@ -193,6 +210,13 @@ APPEARANCE = Appearance(
     observe=observed,
     edit=edit,
     activate=activate,
+)
+# Later protocols do not report their appearance, so edits change the copy last written, as the reference does.
+APPEARANCE_SPLIT = replace(
+    APPEARANCE,
+    observe=remembered_observed,
+    edit=partial(edit, expanded=True),
+    remembered=partial(first_appearance, expanded=True),
 )
 
 SCENES = SceneRoute(

@@ -59,7 +59,7 @@ def _schedule(
     if model.product.connection.bulk_connect:
         reads = ()
     reads = (*reads, *parts.connect)
-    if model.appearance:
+    if model.appearance and not model.appearance.remembered:
         reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     brightness = model.light.brightness

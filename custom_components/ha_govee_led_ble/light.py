@@ -1,6 +1,7 @@
 """The main light, and a light for each part of a lamp built from separate lights. Optimistic until the model's
 declared evidence confirms, with HA restore-state."""
 
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,6 +20,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.util.color import brightness_to_value
+from kaitaistruct import KaitaiStructError
 
 from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_CUSTOM, EFFECT_OFF
@@ -36,7 +38,7 @@ from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import UNKNOWN_MODE, is_static_mode
+from .runtime.status import UNKNOWN_MODE, FieldKey, is_static_mode
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
@@ -85,7 +87,15 @@ async def async_setup_entry(
         async_add_entities([GoveeSourceLight(coordinator, main, source) for source in appearance.sources])
 
 
-class GoveeSourceLight(GoveeEntity, LightEntity):
+@dataclass(frozen=True)
+class _KeptAppearance(ExtraStoredData):
+    body: bytes
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"appearance": self.body.hex()}
+
+
+class GoveeSourceLight(GoveeEntity, RestoreEntity, LightEntity):
     """An independently editable source of a currently active native appearance."""
 
     def __init__(self, coordinator: GoveeCoordinator, main: GoveeLight, source: LightSource) -> None:
@@ -105,6 +115,28 @@ class GoveeSourceLight(GoveeEntity, LightEntity):
             and all(self._value(key) == value for key, value in appearance.editable.items())
             and isinstance(self._value(Read.APPEARANCE.value), bytes)
         )
+
+    def _value(self, key: FieldKey) -> object:
+        return self.coordinator.device.state.reported(key)
+
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData | None:
+        body = self._value(Read.APPEARANCE.value)
+        kept = self.coordinator.resolved.appearance
+        return _KeptAppearance(body) if kept and kept.remembered and isinstance(body, bytes) else None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        state = self.coordinator.device.state
+        if (kept := self.coordinator.resolved.appearance) is None or kept.remembered is None:
+            return
+        extra = await self.async_get_last_extra_data()
+        if extra is not None and isinstance(saved := extra.as_dict().get("appearance"), str):
+            with suppress(ValueError, EOFError, KaitaiStructError):
+                state.remembered.update(kept.observe(bytes.fromhex(saved)))
+                return
+        if Read.APPEARANCE.value not in state.remembered:
+            state.remembered.update(kept.observe(kept.remembered()))
 
     @property
     def is_on(self) -> bool:
