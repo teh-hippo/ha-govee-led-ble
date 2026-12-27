@@ -1,4 +1,4 @@
-"""The lamp's combined read, and the speaker and touch switches that it and the speaker report carry."""
+"""The lamp's combined read, and the switches and battery that it and the lamp's reports carry."""
 
 from collections.abc import Mapping, Sequence
 from functools import partial
@@ -12,7 +12,7 @@ from ..part_status import packed_switches
 from ..product import Setting
 from ..section_colour import SectionColour, WhiteReport
 from ..status import Read
-from ..vocab import SwitchSpec
+from ..vocab import SensorSpec, SwitchSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -84,10 +84,33 @@ def _phone(status: Any) -> Mapping[Any, object]:
     return {"phone_connected": int(status.phone_connected)}
 
 
-def _speaker(m: Resolved, detail: Any) -> Mapping[Any, object]:
-    if getattr(detail.kind, "name", None) != "speaker_status":
+_LEVELS = ("level_5", "level_1", "level_2", "level_3", "level_4")
+_CHARGE = ("charging", "charged", "standby", *sorted(_LEVELS))
+_HEAT = ("normal", "too_hot")
+
+
+def _battery(battery: Any) -> Mapping[Any, object]:
+    """As the app shows it: charging, then standby, then a full charge, hide the level."""
+    if battery.charging:
+        charge = "charged" if battery.charged else "charging"
+    elif battery.standby or battery.charged:
+        charge = "standby" if battery.standby else "charged"
+    else:
+        charge = _LEVELS[battery.level] if battery.level < len(_LEVELS) else _LEVELS[0]
+    return {"battery": charge, "temperature": _HEAT[battery.too_hot]}
+
+
+def _detail(m: Resolved, detail: Any) -> Mapping[Any, object]:
+    kind = getattr(detail.kind, "name", None)
+    if kind == "battery":
+        return _battery(detail.body)
+    if kind != "speaker_status":
         return {}
     return {**_switches(m, detail.body), **_phone(detail.body)}
+
+
+def _option(value: object) -> str | None:
+    return value if isinstance(value, str) else None
 
 
 def _palette(m: Resolved, records: Sequence[Any]) -> Mapping[Any, object]:
@@ -119,11 +142,19 @@ KEPT_PALETTE = SectionColour(_keep_palette)
 
 
 OWN_PROTOCOL = OwnProtocol(
-    queries=dict.fromkeys((Read.BULK_STATUS, "device_settings"), combined_query),
+    sensors={
+        "battery": SensorSpec("battery", _CHARGE, state=_option),
+        "temperature": SensorSpec("temperature", _HEAT, state=_option),
+    },
+    queries=dict.fromkeys((Read.BULK_STATUS, "device_settings", "battery", "temperature"), combined_query),
     replies={
-        "device_settings": lambda m, status: {**packed_switches(m, status), **_switches(m, status)},
+        "device_settings": lambda m, status: {
+            **packed_switches(m, status),
+            **_switches(m, status),
+            **_battery(status.battery),
+        },
         "player_state": lambda _m, status: _phone(status),
-        "detail": _speaker,
+        "detail": _detail,
     },
     gathered=_palette,
 )

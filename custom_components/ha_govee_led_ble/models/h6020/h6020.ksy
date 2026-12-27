@@ -17,6 +17,10 @@ meta:
     - ../../protocol/blocks/dreamview_module
 doc: A colour-changing table lamp with a built-in JBL speaker.
 enums:
+  detail_kind:
+    0x01: light_status
+    0x02: speaker_status
+    0x03: battery
   raster_capacity:
     5: outer
     10: middle
@@ -1079,14 +1083,15 @@ types:
     seq:
       - id: kind
         type: u1
-        enum: lamp_reports::detail_kind
+        enum: detail_kind
       - id: body
         size-eos: true
         type:
           switch-on: kind
           cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-            'lamp_reports::detail_kind::speaker_status': speaker_status_reply
+            'detail_kind::light_status': light_status_reply
+            'detail_kind::speaker_status': speaker_status_reply
+            'detail_kind::battery': battery_status
   speaker_status_reply:
     seq:
       - id: speaker
@@ -1189,8 +1194,8 @@ types:
         type: u1
       - id: speaker_flags
         type: u1
-      - id: unknown
-        type: u1
+      - id: battery
+        type: battery_status
       - id: flags
         type: u1
         if: _io.size >= 4
@@ -1226,6 +1231,23 @@ types:
       touch_wake:
         value: (flags & 0x40) != 0
         if: _io.size >= 4
+  battery_status:
+    seq:
+      - id: flags
+        type: u1
+    instances:
+      charging:
+        value: (flags & 0x80) != 0
+      level:
+        doc: Five steps; the app shows any other value as the highest.
+        value: (flags >> 4) & 7
+      charged:
+        value: (flags & 0x08) != 0
+      too_hot:
+        doc: The app warns that the lamp is too hot while this is set.
+        value: (flags & 0x02) != 0
+      standby:
+        value: (flags & 0x01) != 0
   matrix_motion:
     seq:
       - id: len_body

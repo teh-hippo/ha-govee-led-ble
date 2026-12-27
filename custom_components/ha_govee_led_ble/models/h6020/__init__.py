@@ -22,7 +22,8 @@ protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, bulk_connect=("device_settings", "section_chunk")
+    section_pages_report_static_appearance_in_any_mode=False,
+    bulk_connect=("device_settings", "battery", "temperature", "section_chunk"),
 )
 
 

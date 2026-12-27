@@ -29,6 +29,7 @@ _SPEAKER_AND_ENERGY = {
     "energy_saving",
 }
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
+_BATTERY_ZERO = {"battery": "level_5", "temperature": "normal"}
 
 
 _SHIELDED = {"firmware": "1.00.39", "hardware": "3.06.02", "wifi_firmware": "1.02.21", "wifi_hardware": "1.05.04"}
@@ -122,13 +123,14 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
         "brightness": 37,
         "mode": ("scene", 259),
         **_SPEAKER_OFF,
+        **_BATTERY_ZERO,
     }
 
 
 @pytest.mark.parametrize("identity", ["1/1", "1/2"])
 def test_no_touch_key_without_protocol_three(identity: str) -> None:
     model = resolve_for(MODEL, protocol=identity)
-    assert model.controls == {Control.GRADUAL} | _SPEAKER_AND_ENERGY
+    assert model.controls == {Control.GRADUAL, "battery", "temperature"} | _SPEAKER_AND_ENERGY
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
     assert isinstance(reply, Reply)
     assert "touch_key" not in reply.fields
@@ -149,7 +151,14 @@ def test_touch_key_confirmation(value: int, flags: str) -> None:
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
     speaker = dict.fromkeys(_SPEAKER_OFF, 1)
-    assert reply.fields == {"power": True, ("part", 0): True, ("part", 1): True, "touch_key": value, **speaker}
+    assert reply.fields == {
+        "power": True,
+        ("part", 0): True,
+        ("part", 1): True,
+        "touch_key": value,
+        **speaker,
+        **_BATTERY_ZERO,
+    }
     assert decode(model, _frame("ac 00 0100 04 0300 4202 ffff")) is None
 
 
@@ -224,6 +233,7 @@ def test_unrelated_device_records_are_not_device_settings() -> None:
         "touch_key": 1,
         "mode": ("scene", 259),
         **_SPEAKER_OFF,
+        **_BATTERY_ZERO,
     }
 
 
@@ -312,6 +322,31 @@ def test_speaker_report_updates_both_switches() -> None:
     reply = decode(model, _frame("ee 30 02 01 01 00"))
     assert isinstance(reply, Reply)
     assert reply.fields == {"bluetooth_speaker": 1, "speaker_pairing": 0, "phone_connected": 1}
+
+
+@pytest.mark.parametrize(
+    ("status", "charge", "heat"),
+    [
+        ("80", "charging", "normal"),
+        ("81", "charging", "normal"),
+        ("88", "charged", "normal"),
+        ("09", "standby", "normal"),
+        ("08", "charged", "normal"),
+        ("10", "level_1", "normal"),
+        ("32", "level_3", "too_hot"),
+        ("40", "level_4", "normal"),
+        ("50", "level_5", "normal"),
+    ],
+)
+def test_battery_report_and_combined_reply_show_the_app_state(status: str, charge: str, heat: str) -> None:
+    model = resolve_for(MODEL, protocol="1/1")
+    expected = {"battery": charge, "temperature": heat}
+    report = decode(model, _frame(f"ee 30 03 {status}"))
+    assert isinstance(report, Reply)
+    assert report.fields == expected
+    combined = decode(model, _frame(f"ac 00 0100 05 0300 4203 0000 {status}"))
+    assert isinstance(combined, Reply)
+    assert {key: combined.fields[key] for key in expected} == expected
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)

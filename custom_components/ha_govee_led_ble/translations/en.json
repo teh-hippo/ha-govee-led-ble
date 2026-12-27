@@ -617,6 +617,26 @@
           "incompatible": "Incompatible",
           "unknown": "Unknown"
         }
+      },
+      "battery": {
+        "name": "Battery",
+        "state": {
+          "charging": "Charging",
+          "charged": "Charged",
+          "standby": "Standby",
+          "level_1": "Empty",
+          "level_2": "Low",
+          "level_3": "Half",
+          "level_4": "High",
+          "level_5": "Full"
+        }
+      },
+      "temperature": {
+        "name": "Temperature",
+        "state": {
+          "normal": "Normal",
+          "too_hot": "Too hot"
+        }
       }
     },
     "switch": {

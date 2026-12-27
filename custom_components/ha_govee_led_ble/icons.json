@@ -131,6 +131,25 @@
       },
       "camera_status": {
         "default": "mdi:camera"
+      },
+      "battery": {
+        "default": "mdi:battery",
+        "state": {
+          "charging": "mdi:battery-charging",
+          "charged": "mdi:battery-charging-100",
+          "standby": "mdi:battery-clock",
+          "level_1": "mdi:battery-outline",
+          "level_2": "mdi:battery-30",
+          "level_3": "mdi:battery-50",
+          "level_4": "mdi:battery-70",
+          "level_5": "mdi:battery"
+        }
+      },
+      "temperature": {
+        "default": "mdi:thermometer",
+        "state": {
+          "too_hot": "mdi:thermometer-alert"
+        }
       }
     },
     "switch": {

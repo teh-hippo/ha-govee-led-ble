@@ -344,6 +344,9 @@ silent power-up, indicator light (firmware 1.00.25 or later), wake on touch (fir
 are available but hidden.  **Disconnect speaker** is shown and works only while a phone is connected to the speaker.
 Shield mode needs firmware 1.00.36, hardware 3.06.02, Wi-Fi firmware 1.02.21 and Wi-Fi hardware 1.05.04 or later.
 Switching the speaker on also starts pairing.
+H6020 now shows **Battery** and **Temperature** sensors from the combined reply and the lamp's battery reports.
+Battery shows charging, charged, standby or one of five levels, as the Govee app does.
+Temperature shows **Too hot** while the lamp warns that it is overheating.
 H6020 now offers its built-in music effects, with colours and settings in Studio.  Firmware 1.00.25 replaces Rhythm
 with Beat A and Beat B, and adds a background to Dandelion.
 The main H6093 light now switches the whole lamp, speaker included.  A new **Projection** light switches only the projection,
