@@ -29,7 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(1000, 10000)
 
     yield spec.layout(lights=lights)
-    yield spec.colour_pieces(min(lights.count or 0, 15))
+    yield spec.colour_pieces(min(read.reported_lights, 15))
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(1, limit=15), rgb=colour, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return, via.cut_length(lights, _WHOLE_METRES, CutLength.Form.listed))

@@ -519,9 +519,9 @@ H60A6 Spatial motions now save a background colour and offer Spin 1 and Spin 2. 
 H60A6 Graffiti drawings saved on v10.0.0-rc.1 to rc.5 use the old 144-pixel layout without layer brightness and are now rejected.  Recreate them in Studio.
 On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring calibration**, **Turn ring left** or **Turn ring right** until the ring lines up, then **Finish ring calibration** or **Cancel ring calibration**.
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
-Lamps the app colours in more than one piece refuse RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
+Lamps the app colours in more than one piece now refuse RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
+Lamps whose pieces follow their light count take it until they report that count.
 H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 with firmware 1.00.12 or later, so other bars on 1/1 still take no colour for the whole lamp.
-H60B0 now takes no colour for the whole lamp, because the app fills every piece of its top and side lights with any colour.
 H60A6 offers no music.  The light has no music modes of its own; the app's music tab uses the phone's microphone.
 H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
 Saved designs keep their names and templates.  These names are now reserved for new saves.

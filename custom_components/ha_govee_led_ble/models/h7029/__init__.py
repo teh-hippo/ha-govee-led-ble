@@ -20,7 +20,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     installation = via.strings((8, 16, 23, 24), bulbs=1, nominal=8)
     bulbs = installation.lights
     yield spec.layout(lights=bulbs)
-    yield spec.colour_pieces(bulbs.count or 0)
+    yield spec.colour_pieces(read.reported_lights)
     yield spec.settings(installation)
     white = via.kelvin(2000, 9000)
 
