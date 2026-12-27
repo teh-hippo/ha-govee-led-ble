@@ -19,7 +19,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.12))
+connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -28,8 +28,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = (
         fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
     ) or (fw.at_least("1.06.00") and hw.at_least("1.00.01") and hw.below("2.00.00"))
-    layers = levels or fw.at_least("1.04.00") or pair == "1/2"
-    upload = via.early_upload_then_start if early else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
     colour = StaticColour(
         send_section_rgb_and_kelvin if levels else send_section_rgb,
@@ -58,12 +56,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if early else via.music,
         sensitivity=(0, 99),
+        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
     )
-    yield spec.design(unit.menu.palettes(combined=True), upload)
+    yield spec.design(
+        unit.menu.palettes(combined=True), via.early_upload_then_start if early else via.upload_then_start
+    )
     if levels:
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start(default=800))
-    if layers:
-        yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
+        yield spec.design(unit.menu.paint(lights), via.upload_then_start.with_packet_gap(0.1))
+    if levels or fw.at_least("1.04.00") or pair == "1/2":
+        layers = via.workshop_then_start.with_packet_gap(0.1)
+        if levels:
+            layers = layers.with_authored_brightness_algorithm(1)
+        yield spec.design(unit.menu.layers(templates), layers)
     yield spec.reports(
         read.mode,
         read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels),

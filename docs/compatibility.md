@@ -238,6 +238,9 @@ It waits 300 ms before each uploaded music write on hardware 1.x, and sends auth
 where it offers section brightness.
 From firmware 1.03.01, an unsolicited H6102 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
+H6144 waits 300 ms after each byte-index palette and scene upload packet and 100 ms after each Paint and layer upload packet.
+It waits 300 ms before each uploaded music write on hardware 1.x, and sends authored layered effects with brightness algorithm 1
+where it offers section brightness.
 H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
 They use percentages on other or unknown hardware, regardless of protocol or firmware.
 

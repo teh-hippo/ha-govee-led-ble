@@ -38,6 +38,7 @@ from tests.identified import resolve_for
         (replace(lamp_for("H6127"), firmware=b"1.03.00"), 0.0),
         (replace(lamp_for("H6127"), hardware=b"2.01.09"), 0.3),
         (replace(lamp_for("H6127"), hardware=b"2.02.00"), 0.3),
+        ("H6144", 0.3),
     ],
     indirect=["lamp"],
 )
