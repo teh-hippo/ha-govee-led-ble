@@ -86,6 +86,8 @@ H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults 
 Name-chosen H6159 controllers now report numeric colour temperatures instead of showing the accompanying RGB colour.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 Name-chosen H6181 controllers outside hardware 1.x now offer the built-in scenes.
+H617A, H618A, H6076 and H61E5 offer speed on every scene whose catalogue supports it, as the app does.  These scenes now play at their default speed until you choose another.
+H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
 H618A now reads three sections per page on every protocol, firmware and hardware, as the app does.
