@@ -1440,8 +1440,8 @@ def test_strip_catalogue_on_board_two(sku: str) -> None:
         ("1/1", "1.06.00", "1.00.03", 0x14, 0xA5),
     ],
 )
-@pytest.mark.parametrize("sku", ["H6125", "H6127"])
-def test_missing_protocol_on_goods_type_17_is_not_early(
+@pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
+def test_missing_protocol_on_goods_types_17_and_18_is_not_early(
     sku: str, protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int
 ) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
