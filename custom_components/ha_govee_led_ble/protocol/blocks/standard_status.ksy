@@ -67,13 +67,14 @@ enums:
     0x13: music
     0x16: music_indicator
     0x47: scene_groups
+    0xf0: day_sync
 types:
   rgb_mode:
     seq:
       - id: selector
         type: u1
         valid:
-          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x11, 0x13, 0x14, 0x15]
+          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x11, 0x13, 0x14, 0x15, 0xf0]
     instances:
       colour_only:
         value: selector == 0x0b
@@ -82,7 +83,8 @@ types:
           selector == 0x02 or selector == 0x0b or selector == 0x0d or selector == 0x15 ? colour_mode::whole_static :
           selector == 0x14 ? colour_mode::big_endian_static :
           selector == 0x04 ? colour_mode::scene :
-          selector == 0x0a ? colour_mode::diy : colour_mode::music
+          selector == 0x0a ? colour_mode::diy :
+          selector == 0xf0 ? colour_mode::day_sync : colour_mode::music
   rgb_music_reply:
     doc: The controller, not the selector, determines the meaning of the first byte and the colour offset.
     seq:

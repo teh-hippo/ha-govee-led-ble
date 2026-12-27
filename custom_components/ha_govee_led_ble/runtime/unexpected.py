@@ -9,6 +9,7 @@ from ..protocol.transport import FRAME_SIZE, QUERY_PREFIX, REPORT_PREFIX, xor_ch
 
 _MODE = schema_root("standard_queries").Domain.colour_mode
 MODE_REPLY = bytes((QUERY_PREFIX, _MODE))
+_DAY_SYNC = schema_root("standard_status").ColourMode.day_sync.name
 _LIMIT = 32
 _KINDS = {QUERY_PREFIX: "reply", REPORT_PREFIX: "report"}
 
@@ -58,6 +59,8 @@ def explain(model: Resolved, frame: bytes) -> Unexpected | None:
 
 
 def _is_opaque_mode(body: Any) -> bool:
+    if getattr(getattr(body, "mode", None), "name", None) == _DAY_SYNC:  # carries nothing to read
+        return False
     return hasattr(body, "mode") and isinstance(getattr(body, "mode_body", None), bytes)
 
 

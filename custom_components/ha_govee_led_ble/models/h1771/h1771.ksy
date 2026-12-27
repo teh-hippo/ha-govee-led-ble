@@ -1089,6 +1089,7 @@ enums:
     0x15: observed_static
     0x0d: static
     0x13: music
+    0xf0: day_sync
   command_op:
     0x01: power
     0x04: brightness
