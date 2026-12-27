@@ -53,15 +53,15 @@ _BLOOM_TWO_WAY = _BLOOM._replace(targets=((0, 1), (2, 3)))
 
 # ID, displayed name, family and direction within that family.
 _MENU = {
-    17: ("Meteor 1", _METEOR, 0),
-    18: ("Meteor 2", _METEOR, 1),
-    19: ("Meteor Shower 1", _SHOWER, 0),
-    20: ("Meteor Shower 2", _SHOWER, 1),
-    21: ("Bloom 1", _BLOOM, 0),
-    22: ("Bloom 2", _BLOOM, 1),
-    23: ("Bloom 3", _BLOOM_TWO_WAY, 2),
-    24: ("Stack 1", _STACK, 0),
-    25: ("Stack 2", _STACK, 1),
+    17: ("Colorful meteor1", _METEOR, 0),
+    18: ("Colorful meteor2", _METEOR, 1),
+    19: ("Colorful meteor shower1", _SHOWER, 0),
+    20: ("Colorful meteor shower2", _SHOWER, 1),
+    21: ("Bloom1", _BLOOM, 0),
+    22: ("Bloom2", _BLOOM, 1),
+    23: ("Bloom3", _BLOOM_TWO_WAY, 2),
+    24: ("Stack1", _STACK, 0),
+    25: ("Stack2", _STACK, 1),
 }
 
 
