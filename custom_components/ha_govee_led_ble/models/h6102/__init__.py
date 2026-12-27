@@ -108,15 +108,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations) -> Iterator[Declaration]:
-    """The lamp's own music and palettes, with four colours a palette below 1.01.20."""
-    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
+    """The lamp's own music and palettes, with four colours a palette below 1.01.20 and 300 ms between packets."""
     yield spec.music(PLAIN_MUSIC, retained_selector, keeps_sensitivity=True)
     palettes = (
         unit.menu.palettes(PALETTE, combined=True)
         if unit.firmware.at_least("1.01.20")
         else unit.menu.palettes(FOUR_COLOUR_PALETTE)
     )
-    yield spec.design(palettes, via.early_upload_then_start(numbered=True).with_before_write_interval(upload_wait))
+    yield spec.design(palettes, via.early_upload_then_start(numbered=True).with_before_write_interval(0.3))
 
 
 def _editors(
