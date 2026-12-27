@@ -14,7 +14,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .effects import PALETTE
-from .music import MUSIC, extended_music
+from .music import MUSIC, music_with_uploaded_palettes
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -29,15 +29,15 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True,
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
-    bulk = unit.protocol == "2/1"
-    extended = unit.firmware.at_least("1.02.00")
-    white = via.kelvin(2700 if bulk else 2200, 6500)
+    protocol_2_1 = unit.protocol == "2/1"
+    palette_music = unit.firmware.at_least("1.02.00")
+    white = via.kelvin(2700 if protocol_2_1 else 2200, 6500)
     lights = 14
 
     yield spec.layout(lights=lights)
     yield spec.light(
         power=via.power,
-        brightness=via.percent(confirm=read.mode if bulk else read.brightness),
+        brightness=via.percent(confirm=read.mode if protocol_2_1 else read.brightness),
         rgb=colour,
         white=white,
     )
@@ -46,7 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        extended_music if extended else MUSIC,
+        music_with_uploaded_palettes if palette_music else MUSIC,
         via.rhythm_flag,
         sensitivity=(0, 99),
     )
@@ -58,8 +58,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.external_music,
-        read.music(described_music if extended else every_colour_inline),
-        read.sections(4, colour=read.sections_show_white_rgb, combined=bulk),
+        read.music(described_music if palette_music else every_colour_inline),
+        read.sections(4, colour=read.sections_show_white_rgb, combined=protocol_2_1),
     )
 
 
