@@ -90,6 +90,7 @@ on earlier firmware with protocol 10/3.  Only a matching music code can identify
 H6199 onboard music on 2/1, 3/1 and 4/1 accepts sensitivity 0–99 and defaults to 99.  Change saved values of 100 to 99 before applying.
 
 Name-chosen H6159 controllers now report numeric colour temperatures instead of showing the accompanying RGB colour.
+Name-chosen H6159 controllers below firmware 1.03.00 name their only music mode Dynamic, as H6138 and H6182 do.
 H6181 retains Sunrise (49, 46).  Select Shiny instead of Radiant for music mode 49.
 Name-chosen H6181 controllers outside hardware 1.x and H6181 on 10/1 below firmware 1.03.00 offer every catalogue scene and select each by its code, without an upload.
 H6182 does the same on name-chosen controllers outside hardware 1.x and on 2/1 below firmware 1.03.00.

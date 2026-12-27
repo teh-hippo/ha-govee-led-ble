@@ -17,8 +17,6 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
-    MusicCode,
-    MusicMode,
     send_whole_early,
     signed,
     single_music,
@@ -76,7 +74,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     elif fw.at_least("1.03.00"):
         music, start, reply = DYNAMIC_AND_SOFT, via.styled_music, styled_music
     else:
-        music, start, reply = (MusicMode("music", MusicCode.dynamic),), via.single_music, single_music
+        music, start, reply = DYNAMIC_AND_SOFT[:1], via.single_music, single_music
     yield spec.music(
         music,
         start,

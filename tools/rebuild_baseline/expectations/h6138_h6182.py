@@ -126,17 +126,6 @@ FAILURES: tuple[Failure, ...] = (
         for label in ("original-controller-name-fw", "original-controller-versions-fw")
     ),
     *(
-        (
-            "H6159",
-            label,
-            key,
-            "refused",
-            "The original single music control has no named style; master exposed it under dynamic.",
-        )
-        for label in ("original-controller-name-fw1.00.10", "pact1.1-fw1.02")
-        for key in ("music.dynamic", "effect.music.template:music:dynamic")
-    ),
-    *(
         ("H6159", label, key, kind, reason)
         for label in ("original-controller-name-fw1.07", "original-controller-versions-fw1.07")
         for key, kind, reason in (

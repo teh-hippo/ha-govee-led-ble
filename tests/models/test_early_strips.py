@@ -229,3 +229,11 @@ def test_early_palette_uploads_wait_as_the_device_page_does(sku: str, hardware: 
             if sent[0][0] == EARLY_UPLOAD_PREFIX:
                 early.add(before_write_interval(model, palette))
     assert early in ({wait}, set())
+
+
+@pytest.mark.parametrize("sku", ["H6138", "H6159", "H6182"])
+def test_a_name_chosen_strip_before_1_03_offers_only_dynamic_music(sku: str) -> None:
+    model = resolve_for(MODELS[sku], firmware="1.02.99", hardware="2.00.01")
+    assert frames(model, MusicIntent("dynamic", 50, power_on=False))
+    with pytest.raises(ValueError, match=r"(?i)music"):
+        frames(model, MusicIntent("soft", 50, power_on=False))

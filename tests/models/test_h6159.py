@@ -131,7 +131,7 @@ def test_styled_observation_is_independent_of_playback_catalogue(protocol, firmw
 @pytest.mark.parametrize("colour", [None, (17, 34, 51)])
 def test_singleton_music_confirms_and_resumes_without_a_wire_mode_byte(colour: tuple[int, int, int] | None) -> None:
     model = _lamp("1.02.99", "1.00.00")
-    intent = MusicIntent("music", sensitivity=73, colour=colour)
+    intent = MusicIntent("dynamic", sensitivity=73, colour=colour)
     command = frames(model, intent)[-1]
     assert command[:5] == bytes([0x33, 5, 3, int(colour is not None), 73])
     reply = _reply(model, b"\xaa" + command[1:19])
@@ -140,7 +140,7 @@ def test_singleton_music_confirms_and_resumes_without_a_wire_mode_byte(colour: t
     assert reply.fields["mode"] == expected
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     assert state.matches("mode", expected, reply.fields["mode"])
-    assert resumed(model, reply.fields["mode"], state.value) == MusicIntent("music")
+    assert resumed(model, reply.fields["mode"], state.value) == MusicIntent("dynamic")
 
 
 @pytest.mark.parametrize(
