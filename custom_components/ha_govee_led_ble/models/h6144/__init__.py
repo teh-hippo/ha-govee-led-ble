@@ -63,7 +63,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if protocol_1 else via.music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if unit.hardware_1x else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x and protocol_1 and fw.at_least("1.07.00") else 0.0,
     )
     yield spec.design(
         unit.menu.palettes(combined=True),

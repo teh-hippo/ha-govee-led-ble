@@ -119,7 +119,7 @@ def _editors(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if standard else via.masked_music if masked else via.early_music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if unit.hardware_1x and not own else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x and masked and fw.at_least("1.07.00") else 0.0,
     )
     if not ten:
         yield spec.design(

@@ -136,7 +136,7 @@ def _editors(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if ten else via.masked_music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if unit.hardware_1x else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
     )
     yield spec.design(
         unit.menu.palettes(combined=True),
