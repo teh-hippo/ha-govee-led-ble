@@ -38,7 +38,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     SectionLayout,
     SelectSpec,
     SensorSpec,
-    Start,
     SwitchSpec,
     Transfer,
     VideoSetting,
@@ -603,10 +602,7 @@ def _authoring(model: Resolved) -> list[str]:
     if model.geometry.fit_layered and EffectKind.LAYERED not in model.effects:
         errors.append("fit_layered has no layered effect route")
     for kind, route in model.effects.items():
-        if kind == "ripple_compose":  # it always plays from one scene
-            destination = route.start is Start.SCENE and route.fixed_code is not None
-        else:
-            destination = route.destination_range is not None and route.fixed_code is None
+        destination = route.destination_range is not None and route.fixed_code is None
         if route.editor is not None and (
             route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX) or not destination
         ):

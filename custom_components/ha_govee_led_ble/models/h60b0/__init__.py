@@ -6,7 +6,7 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
 from ..vocab import StaticColour, colour_from_section_pages, send_whole, white_or_its_reported_rgb
-from .effects import RIPPLE, SCENES, SECTION_FADES, SOURCE_FADES
+from .effects import SCENES, SECTION_FADES, SOURCE_FADES
 from .music import MUSIC
 from .presets import PRESETS
 from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, shown_sections
@@ -62,7 +62,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.protocol == "1/3":
         yield spec.design(Menu("section_fade", editor=SECTION_FADES), via.upload_then_start)
     else:
-        yield spec.design(Menu("ripple_compose", editor=RIPPLE), via.upload_then_scene(fixed=510))
         yield spec.design(Menu("source_fade", editor=SOURCE_FADES), via.upload_then_start)
     yield PARTS_WITH_EXCHANGE if unit.protocol == "1/1" else PARTS
     yield PRESETS

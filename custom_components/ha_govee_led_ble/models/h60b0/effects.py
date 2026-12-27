@@ -9,7 +9,7 @@ from ...protocol.converters import PERCENT_MAX, Rgb
 from ...protocol.frame import child, parse_child, parse_exact, rgb_node, schema_root, serialize
 from ...protocol.transport import Upload
 from ...protocol.writers.effect_bodies import EffectBodies, SpeedPage, Subtype, apply_speed, layered_scene
-from ..catalogue import SceneOperation, scenes
+from ..catalogue import SceneOperation
 from ..editing import Editor, EffectError, integer, rgb
 from ..scenes import SceneRoute
 
@@ -177,16 +177,6 @@ def _scene(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> Uplo
 SCENES = SceneRoute(operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}), compose=_scene)
 
 
-def _encode_ripple(content: Mapping[str, Any]) -> bytes:
-    scene = scenes("h60b0").get(str(content.get("target")))
-    if scene is None or not _is_ripple(scene.param):
-        raise EffectError("a ripple effect requires a combined scene")
-    speed = content.get("speed")
-    if speed is not None and not scene.accepts_speed(speed):
-        raise EffectError("unsupported ripple speed index")
-    return _ripple(scene.param, scene.speed_pages, speed)
-
-
 @dataclass(frozen=True)
 class _Kind:
     name: str
@@ -343,9 +333,3 @@ _SECTION = _Kind(
 )
 SOURCE_FADES = _fades(_SOURCE, _encode_fade)
 SECTION_FADES = _fades(_SECTION, _encode_section)
-RIPPLE = Editor(
-    dict,
-    _encode_ripple,
-    Subtype.ripple_scene,
-    {"template:h60b0:combined": {"kind": "ripple_compose", "target": "dracarys"}},
-)

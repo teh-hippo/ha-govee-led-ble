@@ -35,8 +35,6 @@ MODEL = _model(2)
 @pytest.mark.parametrize(
     ("revision", "content", "error"),
     [
-        (2, {"kind": "ripple_compose", "target": "missing"}, "combined scene"),
-        (2, {"kind": "ripple_compose", "target": "dracarys", "speed": 255}, "ripple speed"),
         (2, {"kind": "source_fade", "target": "top", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "target": "whole", "speed": 50}, "unsupported source fade target"),
@@ -91,7 +89,7 @@ MODEL = _model(2)
 )
 def test_source_effects_refuse_what_the_lamp_cannot_play(revision: int, content, error) -> None:
     with pytest.raises(EffectError, match=error):
-        compile_content(_model(revision), content, diy_code=None if content["kind"] == "ripple_compose" else 24)
+        compile_content(_model(revision), content, diy_code=24)
 
 
 @pytest.mark.parametrize("revision", [1, 2, 3])
@@ -99,7 +97,7 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     model = _model(revision)
     studio = catalogue(model)
     kind = "section_fade" if revision == 3 else "source_fade"
-    assert "ripple_compose" not in studio["custom_kinds"]
+    assert "ripple_compose" not in model.effects
     templates = own_templates(model)
     fades = [templates[item["id"]] for item in studio["fades"]]
     assert fades == [catalogue_template(model, item["id"]) for item in studio["fades"]]
