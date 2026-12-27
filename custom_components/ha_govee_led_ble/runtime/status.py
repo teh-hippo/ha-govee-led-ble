@@ -39,6 +39,7 @@ from ..protocol.transport import (
     xor_checksum,
 )
 from ..protocol.writers import video_settings
+from .identity import COUNT_FALLBACK
 from .unexpected import MODE_REPLY, explain, without_mode_record
 
 # A named observation, optionally indexed by segment, part, zone or member.
@@ -55,7 +56,6 @@ DAY_SYNC: tuple[str, None] = ("day_sync", None)
 COLOUR_FALLBACK = "colour_fallback"
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 _PAGES = (Read.SEGMENTS, "colour_segments")
-_UNREADABLE_COUNT = 0x1000  # the app's reread of so large a count always fails, so the count it had stands
 
 
 @dataclass(frozen=True)
@@ -110,7 +110,7 @@ def decode(
             if not model.status.reports_light_count:
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            return _installed_lights(geometry, body.body.count, key)
+            return _installed_lights(geometry, body.body, key)
         if done := next((each.name for each in model.actions if each.finished and each.finished(body)), None):
             return Reply((REPORT, done))
         return Reply(key, _report(model, body) | _own_fields(model, report, body.body))
@@ -192,18 +192,17 @@ def _unknown_mode() -> Reply:
     return Reply((Read.COLOUR_MODE.value, 0), {"mode": UNKNOWN_MODE})
 
 
-def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | None:
+def _installed_lights(geometry: Geometry, data: Any, key: ReplyKey) -> Reply | None:
+    if getattr(data, "count_unreadable", False):
+        # The count stays as it was; the nominal count stands in only while none is known.
+        return None if key[0] == REPORT else Reply(key, identity={COUNT_FALLBACK: str(geometry.lights or 0)})
+    count: int = data.count
     sections = geometry.sections
     most = (
         sections.max_lights or geometry.lights or sections.max_sections * sections.per_section
         if isinstance(sections, SectionLayout)
         else geometry.lights
     )
-    reported: int | None = count
-    if count >= _UNREADABLE_COUNT:
-        if key[0] == REPORT:
-            return None
-        count, reported = geometry.lights or 0, None
     limit = geometry.physical_limit or most
     if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
         if count < 1:
@@ -214,7 +213,7 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
         return None
     domain = Read.PHYSICAL_IC_COUNT.value
     # Observed stays what the lamp said, so an adjusted count never confirms a calibration.
-    counts: dict[FieldKey, object] = {domain: reported}
+    counts: dict[FieldKey, object] = {domain: data.count}
     if (strings := geometry.configured_strings) is not None:
         complete = count // strings.per_string
         counts[Read.CONFIGURED_STRINGS.value] = complete if complete in strings.counts else None
@@ -238,8 +237,8 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return _schema_reply(domain, data)
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            reply = _installed_lights(geometry, data.count, (domain, 0))
-            if reply and (sections := model.product.connection.sections_to_read):
+            reply = _installed_lights(geometry, data, (domain, 0))
+            if reply and reply.fields and (sections := model.product.connection.sections_to_read):
                 return replace(reply, read_sections=sections.reported(data))
             return reply
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
@@ -578,7 +577,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
         name, body = getattr(record.domain, "name", None), record.body
         if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            if installed := _installed_lights(geometry, body.count, (name, 0)):
+            if installed := _installed_lights(geometry, body, (name, 0)):
                 fields.update(installed.fields)
                 identity.update(installed.identity)
         elif name == "device_info" and model.status.bulk_connect:

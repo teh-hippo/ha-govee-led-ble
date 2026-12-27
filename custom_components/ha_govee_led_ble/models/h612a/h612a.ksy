@@ -918,7 +918,7 @@ types:
       - id: text_bytes
         size-eos: true
   physical_ic_count_reply:
-    doc: Lights and sections on each output.  A count of 0x1000 or more is out of order, so the reply counts nothing.
+    doc: Lights and sections on each output.
     seq:
       - id: first_count
         type: s2be
@@ -931,10 +931,11 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      in_order:
-        value: first_count < 0x1000 and second_count < 0x1000
+      count_unreadable:
+        value: first_count >= 0x1000 or second_count >= 0x1000
+        doc: The app's reread of so large a count fails, so the count and sections stay as they were.
       count:
-        value: 'in_order ? first_count + second_count : 0'
+        value: first_count + second_count
   installed_light_count_reply:
     seq:
       - id: count

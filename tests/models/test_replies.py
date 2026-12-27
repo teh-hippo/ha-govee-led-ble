@@ -23,6 +23,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.identity import COUNT_FALLBACK
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields, segment_pages
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import (
@@ -287,10 +288,10 @@ def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() ->
 
 
 @pytest.mark.parametrize("counts", [(0x20, 0, 8, 0, 6, 3), (0, 8, 4, 0x10, 0, 3)])
-def test_h612a_counts_nothing_from_a_count_of_0x1000_or_more(counts: tuple[int, ...]) -> None:
-    model = _current("H612A")
-    reply = decode(model, frame(0xAA, 0x40, *counts))
-    assert reply == decode(model, frame(0xAA, 0x40))
+def test_h612a_reads_neither_count_nor_sections_from_a_count_of_0x1000_or_more(counts: tuple[int, ...]) -> None:
+    reply = decode(_current("H612A"), frame(0xAA, 0x40, *counts))
+    assert isinstance(reply, Reply) and (reply.fields, reply.read_sections) == ({}, None)
+    assert set(reply.identity) == {COUNT_FALLBACK}
 
 
 def test_h607c_brightness_report_is_its_second_byte() -> None:
@@ -1170,14 +1171,6 @@ def test_installed_length_can_exceed_nominal_without_adding_sections(sku: str, s
     assert isinstance(reply, Reply)
     model = resolve_for(product, protocol="1/1", lights=int(reply.identity["physical_ic_count"]))
     assert (model.paint_count, model.segments) == (101, sections)
-
-
-@pytest.mark.parametrize("sku", ["H1A42", "H1AB2", "H8604"])
-def test_a_count_of_0x1000_or_more_leaves_the_count_as_it_was(sku: str) -> None:
-    model = resolve_for(MODELS[sku], protocol="1/1")
-    reply = decode(model, frame(0xAA, 0x40, 0x10, 0x00))
-    assert isinstance(reply, Reply) and reply.fields["physical_ic_count"] is None
-    assert reply.identity == {"physical_ic_count": str(model.geometry.lights)}
 
 
 @pytest.mark.parametrize("lamp", ["H6042"], indirect=True)

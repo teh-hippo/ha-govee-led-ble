@@ -1189,6 +1189,10 @@ types:
         type: s2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      count_unreadable:
+        value: count >= 0x1000
+        doc: The app's reread of so large a count fails, so the count stays as it was.
   power_on_reply:
     seq:
       - id: unknown_prefix

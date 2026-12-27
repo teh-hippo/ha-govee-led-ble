@@ -681,8 +681,9 @@ class Commands:
         complete = False
         try:
             if self.identity.model.connection.bulk_connect:
-                fresh = await self.read([Query(Read.BULK_STATUS)], identity=True)
-                if Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect and Read.PHYSICAL_IC_COUNT not in fresh:
+                counted = identity.count_replies
+                await self.read([Query(Read.BULK_STATUS)], identity=True)
+                if Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect and identity.count_replies == counted:
                     identity.physical_ic_count = None
             for step in identity.identity_reads:
                 if step.unless_known and getattr(identity, step.read) is not None:

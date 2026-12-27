@@ -102,6 +102,10 @@ types:
         type: u2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      count_unreadable:
+        value: count >= 0x1000
+        doc: The app's reread of so large a count fails, so the count stays as it was.
   write:
     seq:
       - id: header

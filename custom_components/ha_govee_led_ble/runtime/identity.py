@@ -20,7 +20,10 @@ from ..models.status import ConnectRead, Read, ReadName
 from ..models.versions import parse
 from ..protocol.advertisement import ProtocolId, protocol_id
 
-__all__ = ["Identity", "IdentityChangedError", "IdentityUnresolvedError"]
+__all__ = ["COUNT_FALLBACK", "Identity", "IdentityChangedError", "IdentityUnresolvedError"]
+
+# A count to use only while none is known, from a reply whose count could not be read.
+COUNT_FALLBACK = "physical_ic_count_fallback"
 
 
 class IdentityChangedError(IdentityUnresolvedError):
@@ -43,6 +46,7 @@ class Identity:
         self.wifi_hardware: str | None = None
         self._reported_wifi: dict[ReadName, str] = {}
         self.physical_ic_count: int | None = None
+        self.count_replies = 0
         self.configured_strings: int | None = None
         self.scene_groups: SceneGroupLayout = ()
         self.choice_generation = 0
@@ -69,6 +73,10 @@ class Identity:
                 self._reported_wifi[read] = values[read]
         if (count := values.get(Read.PHYSICAL_IC_COUNT)) is not None:
             self.physical_ic_count = int(count)
+        elif (fallback := values.get(COUNT_FALLBACK)) is not None and self.physical_ic_count is None:
+            self.physical_ic_count = int(fallback)
+        if Read.PHYSICAL_IC_COUNT in values or COUNT_FALLBACK in values:
+            self.count_replies += 1
         if (strings := values.get(Read.CONFIGURED_STRINGS)) is not None:
             self.configured_strings = int(strings)
 
