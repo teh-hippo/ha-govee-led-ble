@@ -5,7 +5,6 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..versions import ReportedVersion
 from ..vocab import (
     StaticColour,
     colour_from_section_pages_not_mode_0b,
@@ -13,17 +12,13 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
+from .boards import bk_01
 from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
 from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
-
-
-def _bk_01(hw: ReportedVersion) -> bool:
-    """BK boards report seven characters such as "2.01.00"."""
-    return hw.seven_characters_with_major("2") and hw.text is not None and hw.text.split(".")[1] == "01"
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -58,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
-        pair == "2/1" and _bk_01(hw) and fw.at_least("2.04.00")
+        pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")
     )
     inline = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
     yield spec.music(

@@ -5,13 +5,13 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..versions import ReportedVersion
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
+from .boards import frk_v1
 from .colour import send_shown_rgb_and_kelvin
 from .music import (
     PROTOCOL_1_1_MUSIC,
@@ -32,18 +32,13 @@ connection = Connection(
 )
 
 
-def _frk_v1(hw: ReportedVersion) -> bool:
-    """FRK boards report seven characters such as "3.01.00"; "3.04.xx" is a different board."""
-    return hw.seven_characters_with_major("3") and hw.text is not None and hw.text.split(".")[1] != "04"
-
-
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     protocol_1_1 = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
     uploads_scenes_and_plays_video_sound = (
         unit.protocol in ("3/1", "4/1")
         or (fw.at_least("1.06.01") and unit.hardware_1x)
-        or (fw.at_least("1.07.02") and _frk_v1(hw))
+        or (fw.at_least("1.07.02") and frk_v1(hw))
     )
     white = via.kelvin(2000, 9000)
     colour = StaticColour(
