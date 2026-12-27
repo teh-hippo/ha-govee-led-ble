@@ -22,7 +22,7 @@ from ..vocab import (
     flagged,
     send_section_rgb,
     send_section_rgb_and_kelvin,
-    send_whole_early,
+    send_whole_temperature_flag,
     white_or_its_reported_rgb,
 )
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
@@ -52,7 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             white_or_its_reported_rgb,
         )
     else:
-        colour = StaticColour(send_whole_early, flagged, white_or_its_reported_rgb)
+        colour = StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
     lights = 50
 
     yield spec.layout(lights=lights)

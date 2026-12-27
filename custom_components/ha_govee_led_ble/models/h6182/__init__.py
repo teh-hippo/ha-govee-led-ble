@@ -17,7 +17,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Read
 from ..vocab import (
     flagged_or_lowest,
-    send_whole_early,
+    send_whole_temperature_flag,
     signed,
     single_music,
     style_by_code,
@@ -51,7 +51,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
         if type_two
         else white_swatch_sent_as_kelvin(
-            send_whole_early, white.kelvin, read=flagged_or_lowest(white.kelvin), agrees=white_or_its_reported_rgb
+            send_whole_temperature_flag,
+            white.kelvin,
+            read=flagged_or_lowest(white.kelvin),
+            agrees=white_or_its_reported_rgb,
         ),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,

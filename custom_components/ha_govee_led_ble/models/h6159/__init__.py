@@ -17,7 +17,7 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
-    send_whole_early,
+    send_whole_temperature_flag,
     signed,
     single_music,
     style_and_sensitivity,
@@ -58,7 +58,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.percent if listed else via.scaled(6, 254),
         rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
         if listed
-        else white_swatch_sent_as_kelvin(send_whole_early, white.kelvin, read=signed, agrees=white_or_its_reported_rgb),
+        else white_swatch_sent_as_kelvin(
+            send_whole_temperature_flag, white.kelvin, read=signed, agrees=white_or_its_reported_rgb
+        ),
         white=white,
     )
     if listed or fw.at_least("1.03.00"):

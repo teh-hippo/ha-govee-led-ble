@@ -25,7 +25,7 @@ from ..vocab import (
     replace,
     send_section_rgb,
     send_section_rgb_and_kelvin,
-    send_whole_early,
+    send_whole_temperature_flag,
     white_or_its_reported_rgb,
 )
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
@@ -59,7 +59,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     own_editors = not segmented
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = StaticColour(
-        send_section_rgb_and_kelvin if levels else send_section_rgb if segmented else send_whole_early,
+        send_section_rgb_and_kelvin if levels else send_section_rgb if segmented else send_whole_temperature_flag,
         colour_from_section_pages_not_mode_0b
         if segmented
         else colour_from_mode_reply_not_mode_0b

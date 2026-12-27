@@ -24,7 +24,7 @@ from ..vocab import (
     replace,
     send_section_rgb,
     send_section_rgb_and_kelvin,
-    send_whole_early,
+    send_whole_temperature_flag,
     white_or_its_reported_rgb,
 )
 from .identity import hardware as hardware
@@ -66,7 +66,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             white_or_its_reported_rgb,
         )
         if segmented or levels
-        else StaticColour(send_whole_early, flagged, white_or_its_reported_rgb)
+        else StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
     )
     lights = 60
 

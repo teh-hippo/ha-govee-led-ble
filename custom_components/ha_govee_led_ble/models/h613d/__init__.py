@@ -8,8 +8,8 @@ from ..status import Connection, Pacing, Read
 from ..vocab import (
     StaticColour,
     flagged_or_lowest,
-    send_whole_early,
     send_whole_preview_in_direct,
+    send_whole_temperature_flag,
     signed,
     single_music,
     style_and_sensitivity,
@@ -40,7 +40,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.percent if ten else via.scaled(6, 254),
         rgb=StaticColour(send_whole_preview_in_direct, signed, white_or_its_reported_rgb)
         if ten
-        else StaticColour(send_whole_early, flagged_or_lowest(white.kelvin), white_or_its_reported_rgb),
+        else StaticColour(send_whole_temperature_flag, flagged_or_lowest(white.kelvin), white_or_its_reported_rgb),
         white=white,
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
