@@ -38,6 +38,13 @@ H6053_SCENES_WITHOUT_PROTOCOL_ID = (
 _H6053_NO_ID = ("fw1.00.10-hw0.00.00", "fw1.00.12-hw1.00.00", "fw1.01.00-hw0.00.00")
 FAILURES: tuple[Failure, ...] = (
     ("H605C", "pact1.1-fw1.00.12-wifi-fw1.00.08-", "=video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
+    (
+        "H605C",
+        "",
+        "boolean.gradual.",
+        "refused",
+        "The reference offers no gradual switch and never reads gradual over Bluetooth for this lamp.",
+    ),
     *(
         (
             "H605C",
