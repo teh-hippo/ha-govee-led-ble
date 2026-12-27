@@ -52,7 +52,7 @@ def describe(
         white=white,
         confirm_white=Read.SEGMENTS if confirm_white else None,
     )
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.scenes(_SCENES, via.layered_scenes(versioned=versioned))
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)

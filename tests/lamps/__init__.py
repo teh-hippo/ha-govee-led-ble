@@ -45,7 +45,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     white = via.kelvin(2000, 9000)
     yield spec.layout(lights=15)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15), via.upload_then_start)

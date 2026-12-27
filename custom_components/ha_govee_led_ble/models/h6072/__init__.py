@@ -34,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         send_sections if levels else static_colour, colour_from_section_pages, white_or_its_reported_rgb
     )
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
-    yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
+    yield spec.sections(8, rgb=colour, brightness=via.set_section_levels if levels else None)
     yield spec.settings(via.gradual)
     if unit.firmware.at_least("2.04.07"):
         yield LOW_BLUE_LIGHT

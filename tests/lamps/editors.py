@@ -69,7 +69,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     white = via.kelvin(2000, 9000)
     yield spec.layout(lights=15)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.scenes(
         _FOREST, via.select_or_upload if unit.firmware.at_least("1.06.00") else via.layered_scenes(versioned=False)
     )

@@ -92,7 +92,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
     white = via.kelvin(2700, 6500)
     colour = white_by_bar(send_sections, bars.members) if kelvin else SECTIONED
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(10, rgb=colour, white=white, brightness=via.relative_level)
+    yield spec.sections(10, rgb=colour, white=white, brightness=via.set_section_levels)
     for name, index in (("panel", 0), ("ring", 4)):
         yield spec.part(
             name,
@@ -131,7 +131,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     white = via.kelvin(2700, 6500)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(
-        14 if fixed else lights.groups(2, limit=10), rgb=SECTIONED, white=white, brightness=via.relative_level
+        14 if fixed else lights.groups(2, limit=10), rgb=SECTIONED, white=white, brightness=via.set_section_levels
     )
     yield spec.reports(read.mode, read.sections(3))
 
@@ -1179,7 +1179,7 @@ async def test_group_brightness_expands_the_write_and_requires_every_section(has
     def describe(unit, spec, via, read):
         for item in FAST.describe(unit, spec, via, read):
             if isinstance(item, Sections):
-                yield replace(item, brightness=via.relative_level.together(*groups))
+                yield replace(item, brightness=via.set_section_levels.together(*groups))
                 continue
             yield item
 

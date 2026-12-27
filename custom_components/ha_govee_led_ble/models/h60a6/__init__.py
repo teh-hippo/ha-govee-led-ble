@@ -62,7 +62,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if split:
         yield spec.sections(
-            13, rgb=sections, white=white if pair != "1/2" else None, brightness=via.relative_level if levels else None
+            13,
+            rgb=sections,
+            white=white if pair != "1/2" else None,
+            brightness=via.set_section_levels if levels else None,
         )
     yield spec.settings(via.power_return)
 

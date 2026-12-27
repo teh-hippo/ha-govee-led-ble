@@ -35,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.bar_switch(left_bar=0, right_bar=4), rgb=via.fill_sections, brightness=via.part_level, white=white
     )
     if split:
-        yield spec.sections(12, rgb=rgb, brightness=via.relative_level, white=white.together(bars))
+        yield spec.sections(12, rgb=rgb, brightness=via.set_section_levels, white=white.together(bars))
     else:
         yield spec.sections(2, rgb=rgb, white=white, confirm=Read.COLOUR_MODE)
     yield spec.actions(via.swap_bars)

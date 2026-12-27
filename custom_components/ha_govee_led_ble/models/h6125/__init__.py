@@ -61,7 +61,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_white=Read.SEGMENTS if shared_reader else None,
     )
-    yield spec.sections(15, rgb=colour, brightness=via.relative_level if levels else None)
+    yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     if pair is None and segmented:
         yield spec.settings(via.gradual(recover=False))
     else:

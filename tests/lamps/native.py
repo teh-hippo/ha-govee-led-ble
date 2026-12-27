@@ -50,7 +50,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if not whole:
         yield spec.sections(
-            13, rgb=SECTIONED if split else None, white=part_white, brightness=via.relative_level if levels else None
+            13,
+            rgb=SECTIONED if split else None,
+            white=part_white,
+            brightness=via.set_section_levels if levels else None,
         )
     yield spec.part(
         "panel",

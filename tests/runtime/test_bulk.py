@@ -35,7 +35,7 @@ def _gradual(
     yield spec.light(
         power=via.power, brightness=via.percent(confirm=read.brightness if strict else read.mode), rgb=colour
     )
-    yield spec.sections(sections, rgb=colour, brightness=via.relative_level)
+    yield spec.sections(sections, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
     yield spec.reports(read.mode, read.sections(3, combined=True))
 

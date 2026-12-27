@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000)
     yield spec.layout(lights=30)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
     yield spec.scenes(_SCENES, via.layered_scenes(versioned=versioned))
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))

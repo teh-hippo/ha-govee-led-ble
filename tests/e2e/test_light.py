@@ -432,7 +432,7 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(
         yield spec.light(power=via.power, brightness=via.percent if dim else None, rgb=SECTIONED if rgb else None)
         if sections:
             yield spec.layout(lights=15)
-            yield spec.sections(15, brightness=via.relative_level)
+            yield spec.sections(15, brightness=via.set_section_levels)
             yield spec.reports(read.sections(3))
         elif rgb:
             yield spec.reports(read.mode)

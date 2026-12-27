@@ -480,7 +480,6 @@ class Operations(SceneRoutes):
     power = staticmethod(standard_commands.power)
     power_return = Setting("power_on_behaviour", writer=power_on.setting, query=standard_queries.power_on_behaviour)
     power_return_state = Setting("power_on_behaviour", writer=power_on.setting, query=standard_queries.power_on_state)
-    relative_level = Operation("relative_level")
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
     @staticmethod

@@ -47,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if unit.firmware.at_least("1.00.39"):
             yield spec.settings(SWITCHES["touch_wake"])
         yield spec.actions(DISCONNECT_SPEAKER)
-    yield spec.sections(6, rgb=colour, brightness=via.relative_level)
+    yield spec.sections(6, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":
         yield spec.settings(SWITCHES["touch_key"])

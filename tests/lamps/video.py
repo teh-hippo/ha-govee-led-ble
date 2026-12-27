@@ -95,7 +95,7 @@ def describe(
         15,
         white=white,
         rgb=SECTIONED,
-        brightness=None if original else via.relative_level,
+        brightness=None if original else via.set_section_levels,
     )
     yield spec.settings(
         via.camera_position("top", "bottom"),
@@ -142,7 +142,7 @@ def describe(
 
 def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=via.kelvin(2000, 9000))
-    yield spec.sections(15, rgb=SECTIONED, brightness=via.relative_level)
+    yield spec.sections(15, rgb=SECTIONED, brightness=via.set_section_levels)
     yield spec.video(
         ("movie", "game"),
         _CAMERA.contract,

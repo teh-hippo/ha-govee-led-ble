@@ -31,7 +31,7 @@ def describe(
 ) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.early_gradual if early else via.gradual)
     yield spec.reports(read.mode, read.sections(3))
     if later and not unit.firmware.at_least("1.01.00"):

@@ -51,7 +51,7 @@ def _counted(
         installation.lights.groups(4, limit=56, round_up=round_up),
         rgb=SECTIONED,
         white=white,
-        brightness=via.relative_level,
+        brightness=via.set_section_levels,
     )
     yield spec.reports(read.mode, read.sections(3))
 

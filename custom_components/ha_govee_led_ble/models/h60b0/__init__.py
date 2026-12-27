@@ -51,7 +51,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         9,
         rgb=colour,
         white=white,
-        brightness=via.relative_level,
+        brightness=via.set_section_levels,
     )
     yield spec.settings(via.power_return)
 

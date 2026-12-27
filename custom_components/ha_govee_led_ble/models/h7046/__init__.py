@@ -33,7 +33,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     yield spec.sections(
-        lights.groups(55, limit=20, round_up=False), rgb=colour, white=white, brightness=via.relative_level
+        lights.groups(55, limit=20, round_up=False), rgb=colour, white=white, brightness=via.set_section_levels
     )
     yield spec.settings(via.power_return)
 

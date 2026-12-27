@@ -51,7 +51,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(
         15,
         rgb=colour,
-        brightness=None if original else via.relative_level,
+        brightness=None if original else via.set_section_levels,
     )
     yield spec.settings(via.camera_position("top", "bottom"), GRADIENT, STRIP_DIRECTION)
     if expanded:

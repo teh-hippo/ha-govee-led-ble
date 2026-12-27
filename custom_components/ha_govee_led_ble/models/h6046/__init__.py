@@ -25,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.set_section_levels,
         white=white,
     )
-    yield spec.sections(10, rgb=colour, brightness=via.relative_level, white=white.together(bars))
+    yield spec.sections(10, rgb=colour, brightness=via.set_section_levels, white=white.together(bars))
     yield spec.actions(via.swap_bars)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)

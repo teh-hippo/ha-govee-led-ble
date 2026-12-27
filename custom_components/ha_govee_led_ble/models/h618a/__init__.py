@@ -29,7 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(15, rgb=colour, brightness=via.relative_level)
+    yield spec.sections(15, rgb=colour, brightness=via.set_section_levels)
 
     yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=versioned))
     yield spec.music(music, via.music, sensitivity=(0, 99))

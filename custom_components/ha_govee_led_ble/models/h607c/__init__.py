@@ -25,7 +25,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.part("pole", 0, power=via.part_switch)
     yield spec.part("base", 1, power=via.part_switch)
-    yield spec.sections(13, rgb=colour, brightness=via.relative_level)
+    yield spec.sections(13, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return)
 
     yield spec.scenes(unit.menu.scenes, SCENES)
