@@ -138,7 +138,7 @@ export function blankCustomEffect(
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
   const speed = Math.max(minRate, Math.min(selected.rate_default ?? 50, selected.rate_max));
   const bounds = paletteBounds(palette, [pair]);
-  const colours = fitPalette(defaultPalette(catalogue), bounds, palette.default_palette);
+  const colours = fitPalette(selected.palette_default ?? defaultPalette(catalogue), bounds, palette.default_palette);
   return kind === "palette_combined"
     ? { kind, effects: [pair], speed, palette: colours }
     : { kind, ...pair, speed, palette: colours, ...secondaryPalette(selected.secondary, colours, selected.secondary_default) };

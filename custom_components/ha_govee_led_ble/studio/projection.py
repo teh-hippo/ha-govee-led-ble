@@ -172,6 +172,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "rate": "sensitivity" if family.key == "music" else "speed",
             "rate_min": family.fixed_speed or palette.minimum_speed(family),
             **({"rate_default": family.speed_default} if family.speed_default is not None else {}),
+            **({"palette_default": [*map(list, family.colours_default)]} if family.colours_default else {}),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or PERCENT_MAX,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),

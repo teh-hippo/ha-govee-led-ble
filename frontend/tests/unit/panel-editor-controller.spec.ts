@@ -110,6 +110,14 @@ test("Star Flash starts with an independent blue secondary colour", () => {
   expect(draft).toMatchObject({ secondary: [[0, 0, 255]] });
 });
 
+test("an effect with its own starting colours uses them instead of the lamp palette", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  palette.effects = [{ ...palette.effects[0], family: 10, palette_max: 3, palette_default: [[255, 0, 0], [0, 255, 0], [0, 0, 255]] }];
+  const catalogue = decodeModelEffectCatalogue(source);
+  expect(blankCustomEffect("palette", catalogue, 10)).toMatchObject({ palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]] });
+});
+
 test("family bounds survive decoding and intersect across selected effects", () => {
   const catalogue = structuredClone(testCatalogue());
   const palette = catalogue.palette!;

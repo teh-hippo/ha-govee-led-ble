@@ -296,7 +296,7 @@ H6046 selects White Light directly without uploading an effect first.
 H605C and H6199 Video profiles accept blank-screen delays of 5–59 seconds or 1–5 minutes for low brightness, and
 2–30 whole minutes for same tone.  H8604 accepts 15–300 seconds.  Change other saved delays before applying.
 H605C, H6097, H6099 and H8604 accept palette speeds from 1 to 100 for both Basic and Mixed.  Change saved speeds of zero to 1 before applying.
-They list Music last, after Chase.  A new H8604 Chase starts at speed 100, as the lamp's editor does.
+They list Music last, after Chase.  A new Chase starts with red, green and blue, and on H8604 at speed 100, as the lamp's editor does.
 H6042 and H6046 palette effects accept speeds from 0 to 100 for both Basic and Mixed.  H6042 lists Jumping before Breathe.
 Basic Music hides the sensitivity slider on H605C, H6097, H6099 and H8604.  New designs use 50 and saved designs keep their stored value.
 On H70C2, Stacking and Colorful are Basic-only and require a speed of at least 1.  Other Basic styles accept zero.

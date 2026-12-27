@@ -32,11 +32,12 @@ def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, variant: int) 
 
 
 @pytest.mark.parametrize(("sku", "chase_speed"), [(LAMP_SKU, 100), ("H605C", None), ("H6097", None), ("H6099", None)])
-def test_new_chase_starts_at_the_lamps_own_speed(sku: str, chase_speed: int | None) -> None:
+def test_new_chase_starts_with_the_lamps_own_speed_and_colours(sku: str, chase_speed: int | None) -> None:
     effects = {
         effect["family"]: effect for effect in catalogue(resolve_for(MODELS[sku], protocol="1/1"))["palette"]["effects"]
     }
     assert effects[10].get("rate_default") == chase_speed
+    assert effects[10]["palette_default"] == [[255, 0, 0], [0, 255, 0], [0, 0, 255]]
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "3/1"])

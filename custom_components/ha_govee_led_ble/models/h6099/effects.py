@@ -1,6 +1,6 @@
 """Palette effects for the backlight."""
 
-from ..vocab import PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..vocab import BLUE, GREEN, RED, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
 
@@ -34,7 +34,13 @@ PALETTE = PaletteSpec(
         PaletteFamily(8, "stream", "Stream", _DIRECTIONS),
         PaletteFamily(9, "flow", "Flow", _DIRECTIONS),
         PaletteFamily(
-            10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
+            10,
+            "chase",
+            "Chase",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=3,
+            supports_multi=False,
+            colours_default=(RED, GREEN, BLUE),
         ),
         PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False, fixed_speed=50),
     ),

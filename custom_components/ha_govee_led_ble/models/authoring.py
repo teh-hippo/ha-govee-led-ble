@@ -67,6 +67,7 @@ class PaletteFamily:
     secondary_default: Rgb | None = None
     speed_min: int | None = None
     speed_default: int | None = None
+    colours_default: tuple[Rgb, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

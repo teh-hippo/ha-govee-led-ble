@@ -369,7 +369,7 @@ export class PanelEditorController {
     if (next?.kind === "palette") {
       const { secondary, line_width, enabled, ...current } = next;
       const pair = { family: family.family, variant: family.variations[0].variant };
-      const palette = fitPalette(current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
+      const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent({
         ...current,
         ...pair,

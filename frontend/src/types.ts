@@ -547,6 +547,7 @@ export interface SceneDetail {
 export interface PaintedEffectTemplate { id: string; label: string }
 export interface DiyEffectFamily {
   rate_default?: number;
+  palette_default?: RGB[];
   grouped?: boolean;
   switch_label?: string;
   switch_default?: boolean;

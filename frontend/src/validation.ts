@@ -323,6 +323,10 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     ...(effect.line_width === undefined ? {} : { line_width: boolean(effect.line_width, `${name}.line_width`) }),
     ...(effect.grouped === undefined ? {} : { grouped: boolean(effect.grouped, `${name}.grouped`) }),
     ...(effect.rate_default === undefined ? {} : { rate_default: number(effect.rate_default, `${name}.rate_default`) }),
+    ...(effect.palette_default === undefined ? {} : {
+      palette_default: array(effect.palette_default, `${name}.palette_default`).map((colour, index) =>
+        rgb(colour, `${name}.palette_default[${index}]`)),
+    }),
     ...(effect.switch_label === undefined ? {} : {
       switch_label: string(effect.switch_label, `${name}.switch_label`),
       switch_default: boolean(effect.switch_default, `${name}.switch_default`),
