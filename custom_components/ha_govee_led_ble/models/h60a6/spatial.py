@@ -221,4 +221,9 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
     return native.DiyBody(layers, (background,), 5 if template in _DIM_BACKGROUND else 15)
 
 
-SPATIAL = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode)
+def studio() -> dict[str, Any]:
+    """Offer the motions and what Studio may change on each."""
+    return {"spatial": defaults(), "spatial_controls": controls()}
+
+
+SPATIAL = Editor(studio, encode)
