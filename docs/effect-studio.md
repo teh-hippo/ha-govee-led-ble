@@ -99,8 +99,8 @@ The H613B (10 m), H613C (15 m), H613D (20 m) and H613E (30 m) are Bluetooth RGB 
 Power, brightness, colour, scenes, music and palette effects apply to the whole strip.
 Pick a scene or onboard music mode from the light's **Effect** list.
 In Studio, use **Basic** or **Mixed** to make a whole-strip palette effect.
-Before firmware 1.03.00, protocol 65535/255 offers seven scenes and protocol 10/1 adds Sunrise and Sunset.
-Protocol 10/2 offers the full catalogue even on earlier firmware.
+Before firmware 1.03.00, protocol 65535/255 offers seven scenes.
+Protocols 10/1 and 10/2 offer the full catalogue even on earlier firmware.
 
 The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
 Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
