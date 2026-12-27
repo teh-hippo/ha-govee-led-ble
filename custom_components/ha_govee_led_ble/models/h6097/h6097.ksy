@@ -512,7 +512,7 @@ types:
       - id: unknown_tail
         size-eos: true
   control_value:
-    doc: Strip direction clockwise (0) or anticlockwise (1); camera at the top (0) or bottom (1); gradient off (0) or on (1).
+    doc: Installation diagrams one to four written 3, 4, 2 and 5; camera at the top (0) or bottom (1).
     seq:
       - id: value
         type: u1
@@ -1246,7 +1246,7 @@ types:
       - id: colour
         type: shared_values::rgb
   control_value_reply:
-    doc: Strip direction clockwise (0) or anticlockwise (1); camera at the top (0) or bottom (1); gradient off (0) or on (1).
+    doc: Installation diagrams one to four written 3, 4, 2 and 5; camera at the top (0) or bottom (1).
     seq:
       - id: value
         type: u1

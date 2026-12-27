@@ -587,7 +587,7 @@ types:
       - id: seconds
         type: u2
   control_value:
-    doc: Installation diagram 2 through 5, as the lamp's direction diagrams number them.
+    doc: Installation diagrams one to four as the settings page shows them, written 3, 4, 2 and 5.
     seq:
       - id: value
         type: u1
