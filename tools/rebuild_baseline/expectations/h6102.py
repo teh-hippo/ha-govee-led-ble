@@ -84,7 +84,14 @@ H6102_REFERENCE_DIFFERENCES = (
         "the original screen offers current limiting from firmware 1.01.20 on hardware 1.00.02 or later",
     ),
     (
-        (*H6102_LATER, "configured-firmware-pact10."),
+        (
+            *(
+                f"pact10.{code}-fw{versions}"
+                for code in (1, 2)
+                for versions in ("2.03.", "2.04.00-hw1.00.02", "2.04.00-hw2.", "3.", "4.")
+            ),
+            "configured-firmware-pact10.",
+        ),
         ("boolean.limit.",),
         "refused",
         "master offered current limiting on the remapped screen; only the original screen below 1.03.01 offers it",
