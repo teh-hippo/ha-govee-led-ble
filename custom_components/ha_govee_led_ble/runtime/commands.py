@@ -928,8 +928,6 @@ class Commands:
             if action.rearranges and not done and self.link.connected:
                 with suppress(BleakError, TimeoutError):
                     await self.read(queries, once=True)
-        if action.rearranges and (kept := m.appearance) is not None and kept.remembered is not None:
-            self.state.remembered.update(kept.observe(kept.remembered()))
         fresh = await self.read(queries, once=action.rearranges)
         if not action.shows.items() <= fresh.items():
             raise UnansweredError(f"the lamp did not confirm {action.words}")

@@ -211,12 +211,14 @@ APPEARANCE = Appearance(
     edit=edit,
     activate=activate,
 )
-# Later protocols do not report their appearance, so edits change the copy last written, as the reference does.
+# Stars, flicker and movement on; aurora green and blue, unsplit.
+_UNEDITED = bytes.fromhex("01 64 01 5a 01 5a 01 0a 64 01 32 00 02 00 ff 00 00 00 ff")
+# Later protocols do not report their appearance, so edits change the copy last edited, as the reference does.
 APPEARANCE_SPLIT = replace(
     APPEARANCE,
     observe=remembered_observed,
     edit=partial(edit, expanded=True),
-    remembered=partial(first_appearance, expanded=True),
+    remembered=lambda: _UNEDITED,
 )
 
 SCENES = SceneRoute(

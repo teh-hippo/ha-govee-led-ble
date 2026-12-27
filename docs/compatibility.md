@@ -185,7 +185,7 @@ Paint can address the first 256 positions, with up to 255 colours and 255 positi
 Section reads and writes use the installed count up to 5, 15 and 10 sections respectively.
 
 On H1A42 (1/1 and 1/2), use editor variants 20–32 instead of selector 501 as a template ID.
-Fire and Forest apply catalogue speed defaults.  Leave codes 42 and 43 out on catalogue refresh (issue #769).
+Fire and Forest apply catalogue speed defaults.  Illumination (42) and White Light (43) are offered again, as in the reference.
 
 H6093 replays main power, the projection switch, packed settings, brightness, RGB and catalogue selectors.
 Only protocol 2/1 grants DreamView laser participation.  Track selection starts local playback;
@@ -330,7 +330,7 @@ with Beat A and Beat B, and adds a background to Dandelion.
 The main H6093 light now switches the whole lamp, speaker included.  A new **Projection** light switches only the projection,
 and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
 H6093 now offers a hidden **Speaker pairing** switch.  Protocols 1/2 and 2/1 also offer a hidden **Disconnect speaker** button.
-On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look it wrote.
+On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look edited.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.

@@ -11,10 +11,12 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H6020 and H6022:** Drawings are not interchangeable.  Studio previews frame order and timing, not motion effects.
   File import is unavailable.
 - **H6008:** Home Assistant cannot start music.
-- **H1A42:** Illumination and White Light are unavailable because the lamp refuses them.
+- **H1A42:** Illumination and White Light are offered as in the reference, but an owner's lamp on
+  firmware 1.01.07 refused both ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
 - **H6093:** Initialisation replaces the current appearance.  Protocols 1/2 and 2/1 do not report their appearance,
-  so **Stars** and **Aurora** edits start from the last look Home Assistant wrote, or the initial look before any.
+  so **Stars** and **Aurora** edits change the last look edited in Home Assistant.  Before any, that is green and blue
+  aurora with flickering, moving stars.  Initialisation does not change it.
   Changes made elsewhere are not seen.
 - **White balance:** Home Assistant cannot reset the gains to the lamp's defaults.
 

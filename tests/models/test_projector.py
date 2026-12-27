@@ -147,22 +147,22 @@ async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_ent
     lamp.power, lamp.mode = True, b"\x0c"
     entry = await setup_entry(LAMP_SKU)
     assert Read.APPEARANCE not in entry.runtime_data.resolved.reads
-    first = bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 01 01 01 00 00 ff 01 01 00 00 ff")
+    first = bytes.fromhex("01 64 01 5a 01 5a 01 0a 64 01 32 00 02 00 ff 00 00 00 ff")
     stars = hass.states.get("light.govee_h6093_stars")
-    assert stars.state == "on" and stars.attributes["brightness"] == 128
+    assert stars.state == "on" and stars.attributes["brightness"] == 255
     lamp.written.clear()
     await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6093_stars"}, blocking=True)
     assert not any(packet.startswith(b"\xac") for packet in lamp.written)
-    assert list(uploads(lamp.written))[-1][1][3:25] == b"\x00" + first[1:]
+    assert list(uploads(lamp.written))[-1][1][3:22] == b"\x00" + first[1:]
     assert await entry.runtime_data.submit(SourceEdit("aurora", True, 80, (1, 2, 3)))
-    written = list(uploads(lamp.written))[-1][1][3:25]
-    assert written == bytes.fromhex("00 32 00 32 00 32 01 00 50 04 00 01 01 01 01 02 03 01 01 00 00 ff")
+    edited = bytes.fromhex("00 64 01 5a 01 5a 01 0a 50 01 32 00 01 01 02 03")
+    assert list(uploads(lamp.written))[-1][1][3:19] == edited
     await hass.async_block_till_done()
     aurora = hass.states.get("light.govee_h6093_aurora")
     assert aurora.attributes["rgb_color"] == (1, 2, 3)
     assert hass.states.get("light.govee_h6093_stars").state == "off"
     assert await entry.runtime_data.submit(RunAction("initialise_projector"))
-    assert entry.runtime_data.device.state.reported(Read.APPEARANCE.value) == first
+    assert entry.runtime_data.device.state.reported(Read.APPEARANCE.value) == edited
 
 
 async def test_later_projectors_keep_their_copy_across_a_restart(hass, lamp, setup_entry) -> None:
