@@ -677,12 +677,19 @@ def test_physical_paint_upload_uses_direction_not_catalogue_id(
     assert sent[-1][:5] == bytes((0x33, 5, 0x0A, start, 0))
 
 
-def test_paint_brightness_follows_each_lamps_slider() -> None:
+def test_paint_follows_each_lamps_sliders() -> None:
     model = resolve_for(registry.MODELS["H1A42"], protocol="1/2")
-    content = {"kind": "painted", "effect": "clockwise", "speed": 50, "segments": [None] * 11 + [[255, 0, 0]]}
+    content = {"kind": "painted", "effect": "clockwise", "speed": 0, "segments": [None] * 11 + [[255, 0, 0]]}
     with pytest.raises(EffectError, match="brightness"):
         compile_content(model, {**content, "brightness": 0}, diy_code=24)
     assert frames(model, compile_content(model, {**content, "brightness": 1}, diy_code=24).intent)[0][7] == 1
+
+    h66a0 = resolve_for(registry.MODELS["H66A0"], protocol="1/1")
+    paint = projection.catalogue(h66a0)["painted"]
+    painted = {"kind": "painted", **paint["defaults"], "segments": [[1, 2, 3]] + [None] * (paint["count"] - 1)}
+    with pytest.raises(EffectError, match="speed"):
+        compile_content(h66a0, {**painted, "speed": 0}, diy_code=24)
+    compile_content(h66a0, {**painted, "speed": 1}, diy_code=24)
 
     h60a6 = resolve_for(registry.MODELS["H60A6"], protocol="1/1")
     paint = projection.catalogue(h60a6)["painted"]
