@@ -22,10 +22,16 @@ from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
 
 
-@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H8604", "H66A0"])
+@pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H66A0"])
 def test_installed_count_sizes_paint_not_sections(sku: str) -> None:
     model = resolve_for(MODELS[sku], lights=17)
     assert model.paint_count == 17
+    assert model.segments == 14
+
+
+def test_h8604_offers_no_paint() -> None:
+    model = resolve_for(MODELS["H8604"], lights=101)
+    assert model.paint is None
     assert model.segments == 14
 
 

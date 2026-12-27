@@ -1155,7 +1155,7 @@ def test_corrected_reports_and_replies(sku: str, reply: str, fields: dict[str, o
     assert {key: decoded.fields.get(key) for key in fields} == fields
 
 
-@pytest.mark.parametrize(("sku", "sections"), [("H8604", 14), ("H1A42", 5), ("H1A43", 15), ("H1AB2", 10)])
+@pytest.mark.parametrize(("sku", "sections"), [("H1A42", 5), ("H1A43", 15), ("H1AB2", 10)])
 def test_installed_length_can_exceed_nominal_without_adding_sections(sku: str, sections: int) -> None:
     product = MODELS[sku]
     reply = decode(resolve_for(product, protocol="1/1"), frame(0xAA, 0x40, 0, 101))

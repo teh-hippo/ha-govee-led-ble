@@ -193,6 +193,7 @@ With HDR firmware, H8604 has a **Calibrate HDR colours** button.  The lamp picks
 values, which replace the current ones.
 
 H8604 has a 240-entry catalogue and replays both HDMI video encodings.
+H8604 no longer offers Paint, which the lamp does not list among its designs.  Saved H8604 Paint designs no longer apply.
 The six historical Wi-Fi identities reverse firmware and hardware in the saturation gate.
 None exercises the positive case of firmware 2.02.11 or later with hardware 2.01.11.
 Separate admission and readback cases exercise the corrected gate, not the historical transposition.
