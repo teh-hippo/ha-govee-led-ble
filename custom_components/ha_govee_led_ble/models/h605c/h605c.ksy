@@ -31,6 +31,7 @@ enums:
     0x53: dreamview_sound
     0x54: dreamview
     0x60: dreamview_module
+    0xa3: gradual
     0xa9: display_setting
     0xae: relative_brightness
 types:
@@ -97,6 +98,7 @@ types:
             'command_op::dreamview': flag
             'command_op::strip_direction': control_value
             'command_op::camera_position': control_value
+            'command_op::gradual': flag_cmd
             'command_op::display_setting': display_setting
             'command_op::relative_brightness': relative_brightness
   display_setting:
@@ -172,6 +174,7 @@ types:
             - standard_queries::domain::wifi_firmware
             - standard_queries::domain::wifi_hardware
             - standard_queries::domain::physical_ic_count
+            - standard_queries::domain::gradual
             - standard_queries::domain::segments
             - standard_queries::domain::camera_position
             - standard_queries::domain::dreamview_module
@@ -231,6 +234,7 @@ types:
             - standard_status::domain::wifi_firmware
             - standard_status::domain::wifi_hardware
             - standard_status::domain::physical_ic_count
+            - standard_status::domain::gradual
             - standard_status::domain::segments
             - standard_status::domain::camera_position
             - standard_status::domain::dreamview_module
@@ -257,6 +261,7 @@ types:
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
+            'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::camera_position': control_value_reply
             'standard_status::domain::dreamview_module': module_reply
@@ -481,6 +486,15 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
+  flag_cmd:
+    doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
+    seq:
+      - id: value
+        type: u1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   white_balance:
     doc: >
       A position on the lamp's white-balance scale, sent as its red and blue gains. Not manual (0) leaves the gains to the
@@ -1145,6 +1159,13 @@ types:
     seq:
       - id: count
         type: s2be
+      - id: unknown_tail
+        size-eos: true
+  flag_reply:
+    doc: Only the first byte is the value.
+    seq:
+      - id: value
+        type: u1
       - id: unknown_tail
         size-eos: true
   segment_page_reply:
