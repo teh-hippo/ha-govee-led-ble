@@ -1,6 +1,7 @@
 """Normal templates have their own scene, identity grant and upload acknowledgement."""
 
 import json
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -197,3 +198,16 @@ async def test_strip_gradual_requires_fresh_ble_readback(hass, lamp) -> None:
         assert not device.state.field("gradual").confirmed
     finally:
         await device.release()
+
+
+def test_an_edited_template_is_fitted_like_a_built_effect() -> None:
+    model = resolve_for(MODELS["H61E5"], firmware="1.06.10", hardware="1.00.05", protocol="1/1", lights=36)
+    content = layered_template(model, 20)
+    unedited = compile_content(model, content).intent
+    content["layers"][0]["selection"]["param_1"] = 200
+    edited = compile_content(model, content).intent
+    built = compile_content(model, {"kind": "layered", "layers": content["layers"]}, diy_code=37).intent
+    assert isinstance(unedited, LayeredEffect) and isinstance(edited, LayeredEffect)
+    assert unedited.template and not edited.template
+    assert frames(model, edited)[:-1] == frames(model, built)[:-1]
+    assert frames(model, edited)[0] != frames(model, replace(edited, template=True))[0]

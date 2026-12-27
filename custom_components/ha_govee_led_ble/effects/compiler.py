@@ -35,6 +35,7 @@ from .content import (
     STATIC_RGB_KIND,
     VIDEO_KIND,
 )
+from .layers import preset_layer_content
 
 _PAINT_COUNT_MAX = 0xFF
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
@@ -525,6 +526,10 @@ def _advanced(
     if not isinstance(layers, Sequence) or not layers:
         raise EffectError("advanced effects need layers")
     records = [scenes.layer_from_content(layer) for layer in layers]
+    template = preset is not None and (
+        "grouped" in content
+        or records == [scenes.layer_from_content(preset_layer_content(layer)) for layer in preset.layers]
+    )
     if preset is not None and preset.refit is not None and model.lights:
         records = preset.refit(records, model.lights)
     if preset is None and route.authored_brightness_algorithm is not None:
@@ -534,7 +539,7 @@ def _advanced(
         code,
         scene_code is not None,
         preset.reply if preset and preset.reply else route.upload_reply,
-        template=scene_code is not None or (preset is not None and "grouped" in content),
+        template=template,
     )
 
 

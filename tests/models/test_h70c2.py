@@ -183,13 +183,14 @@ def test_brilliant_keeps_its_random_range_unfitted() -> None:
     assert bytes.fromhex("012000021e0a0001ff") in body
 
 
-@pytest.mark.parametrize("keeps_preset", [False, True])
-def test_an_effect_built_from_brilliant_is_fitted_to_the_strip(keeps_preset: bool) -> None:
+@pytest.mark.parametrize("edited_preset", [False, True])
+def test_an_effect_built_from_brilliant_is_fitted_to_the_strip(edited_preset: bool) -> None:
     model = _at("1.00.14")
     template = layered_template(model, 21)
     built = {"kind": template["kind"], "layers": grouped.materialise(template, model)["layers"]}
-    if keeps_preset:
+    if edited_preset:
         built["preset_id"] = 21
+        built["layers"][0]["colour_speed"] += 1
     _, body = next(uploads(frames(model, compile_content(model, built, diy_code=37).intent)))
 
     assert bytes.fromhex("01200002190a0001ff") in body
