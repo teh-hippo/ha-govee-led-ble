@@ -132,7 +132,7 @@ def _piano_keys(lights: int, *, keys: int, speed: int) -> MusicMode:
     if lights >= LONG_STRIP_LIGHTS:
         limits = _LONG_PIANO_KEYS_MIN, (lights * 3 + 4) // 5
     else:
-        limits = min(keys, max(1, (lights + 1) // 2)), lights
+        limits = (lights + 1) // 2, lights
     count = PianoKeyCount(piano_off_minimum(lights))
     return MusicMode(
         "piano_keys",

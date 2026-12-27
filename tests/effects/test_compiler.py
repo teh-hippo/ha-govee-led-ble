@@ -882,6 +882,16 @@ def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
         compile_content(model, {**day_content, "parameters": {**day_content["parameters"], "speed": 51}})
 
 
+def test_a_one_light_strip_starts_its_piano_at_no_keys_but_only_offers_one() -> None:
+    strip = _music_product(lambda lights: (capped_piano_keys(lights),), sections=SectionLayout(2, 100), lights=1)
+    model = resolve_for(strip, lights=1)
+    assert model.music is not None
+    piano = next(mode for mode in model.music.modes if mode.slug == "piano_keys")
+    count = piano.parameters["key_count"]
+    assert (count.default, count.minimum, count.maximum) == (0, 1, 1)
+    assert bytes([0, 0, 10]) in b"".join(frames(model, MusicIntent("piano_keys")))
+
+
 @pytest.mark.parametrize(("lights", "pieces", "speed"), [(29, 14, 14), (30, 5, 5), (60, 9, 9), (300, 42, 42)])
 def test_day_and_night_speed_can_follow_the_piece_count(lights, pieces, speed) -> None:
     strip = _music_product(
