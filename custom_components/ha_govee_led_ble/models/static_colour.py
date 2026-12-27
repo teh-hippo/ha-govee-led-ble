@@ -153,7 +153,7 @@ def white_or_its_reported_rgb(requested: object, observed: object, table: Kelvin
 send_section_rgb_and_kelvin = standard_commands.static_colour
 send_section_rgb = masked_colour.static_colour
 send_whole = whole_colour.static_colour
-send_whole_tinted = whole_colour.companion_static_colour
+send_whole_preview_in_direct = whole_colour.companion_static_colour
 send_whole_early = early_whole_colour.static_colour
 
 

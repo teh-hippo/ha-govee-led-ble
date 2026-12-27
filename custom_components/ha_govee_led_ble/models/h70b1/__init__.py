@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Read
-from ..vocab import StaticColour, colour_from_mode_reply, send_whole_tinted, white_or_its_reported_rgb
+from ..vocab import StaticColour, colour_from_mode_reply, send_whole_preview_in_direct, white_or_its_reported_rgb
 from .direction import CURTAIN_DIRECTION
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -26,7 +26,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent,
-        rgb=StaticColour(send_whole_tinted, colour_from_mode_reply, white_or_its_reported_rgb),
+        rgb=StaticColour(send_whole_preview_in_direct, colour_from_mode_reply, white_or_its_reported_rgb),
         white=white,
     )
     yield spec.settings(CURTAIN_DIRECTION)

@@ -21,7 +21,7 @@ from ..vocab import (
     StaticColour,
     flagged_or_lowest,
     send_whole_early,
-    send_whole_tinted,
+    send_whole_preview_in_direct,
     signed,
     single_music,
     style_and_sensitivity,
@@ -49,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.percent if listed else via.scaled(6, 254),
-        rgb=StaticColour(send_whole_tinted, signed, white_or_its_reported_rgb)
+        rgb=StaticColour(send_whole_preview_in_direct, signed, white_or_its_reported_rgb)
         if listed
         else StaticColour(send_whole_early, flagged_or_lowest(white.kelvin), white_or_its_reported_rgb),
         white=white,
