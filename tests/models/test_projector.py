@@ -4,6 +4,7 @@ import asyncio
 from dataclasses import replace
 
 import pytest
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import State
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
@@ -436,10 +437,15 @@ def test_later_controllers_disconnect_the_speaker(protocol: str, offered: bool) 
         assert frames(model, RunAction("disconnect_speaker")) == [frame(0x33, 0x33)]
 
 
-async def test_disconnect_speaker_button(hass, setup_entry, lamp) -> None:
-    await setup_entry(LAMP_SKU)
+async def test_disconnect_speaker_button_works_while_a_speaker_is_connected(hass, setup_entry, lamp) -> None:
+    button = "button.govee_h6093_disconnect_speaker"
+    entry = await setup_entry(LAMP_SKU)
+    assert hass.states.get(button).state == STATE_UNAVAILABLE
+    lamp.bluetooth_speaker = True
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
     lamp.written.clear()
-    await call(hass, "button.govee_h6093_disconnect_speaker", "press", domain="button")
+    await call(hass, button, "press", domain="button")
     assert frame(0x33, 0x33) in lamp.written
 
 

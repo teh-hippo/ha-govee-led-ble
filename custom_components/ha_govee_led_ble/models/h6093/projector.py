@@ -138,7 +138,7 @@ def scene(param: bytes) -> Upload:
     return Upload(Wire.UploadKind.scene, param[1:])
 
 
-DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, offered=False)
+DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, while_reported="bluetooth_speaker")
 SWITCHES = {
     name: Setting(
         name,
