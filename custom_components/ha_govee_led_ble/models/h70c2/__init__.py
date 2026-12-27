@@ -13,7 +13,7 @@ from ..vocab import (
 )
 from .effects import EXTENDED_PALETTE, PALETTE
 from .game import OWN as GAMES
-from .music import extended_music, music
+from .music import music, music_with_sprawl_and_graffiti
 from .templates import TEMPLATES, templates
 
 protocols = ("1/1", "2/1")
@@ -34,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
-        extended_music if unit.firmware.at_least("1.00.09") else music,
+        music_with_sprawl_and_graffiti if unit.firmware.at_least("1.00.09") else music,
         via.music,
         sensitivity=(0, 99),
     )

@@ -65,5 +65,5 @@ def music(lights: int) -> tuple[MusicMode, ...]:
     )
 
 
-def extended_music(lights: int) -> tuple[MusicMode, ...]:
+def music_with_sprawl_and_graffiti(lights: int) -> tuple[MusicMode, ...]:
     return *music(lights), *sensitivity_alone(_SPRAWL, _GRAFFITI)

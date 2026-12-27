@@ -22,7 +22,7 @@ def _at(firmware: str) -> Resolved:
     return resolve_for(MODELS["H70C2"], firmware=firmware, hardware="1.00.00", protocol="1/1")
 
 
-def test_extended_music_modes_start_at_firmware_1_00_09() -> None:
+def test_sprawl_and_graffiti_start_at_firmware_1_00_09() -> None:
     before_model = _at("1.00.08")
     after_model = _at("1.00.09")
     assert before_model.music is not None and after_model.music is not None

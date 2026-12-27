@@ -103,7 +103,7 @@ CHOICE = MusicMode(
 )
 
 
-def _extended_music(lights: int) -> tuple[MusicMode, ...]:
+def _music_with_sprawl(lights: int) -> tuple[MusicMode, ...]:
     return *strip_music(lights), CHOICE
 
 
@@ -1045,15 +1045,15 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
         strip_music,
         sections=sections,
         lights=50,
-        newer=_extended_music,
+        newer=_music_with_sprawl,
         threshold="1.00.09",
     )
     at_13 = resolve_for(strip, firmware="1.06.00", lights=13)
     at_45 = resolve_for(strip, firmware="1.06.00", lights=45)
 
     assert at_13.music is not None and at_45.music is not None
-    assert at_13.music.modes == _extended_music(13)
-    assert at_45.music.modes == _extended_music(45)
+    assert at_13.music.modes == _music_with_sprawl(13)
+    assert at_45.music.modes == _music_with_sprawl(45)
     sprawl = compile_content(
         at_13,
         {
@@ -1078,7 +1078,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
 
 def test_music_resolution_is_idempotent() -> None:
     strip = _music_product(
-        _extended_music,
+        _music_with_sprawl,
         sections=SectionLayout(2, 15),
         lights=20,
     )
