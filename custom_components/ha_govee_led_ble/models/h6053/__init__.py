@@ -26,6 +26,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2200, 6500)
     rgb = white_by_bar(send_section_rgb_and_kelvin, bars.members) if split else BARS
 
+    six_pieces = not protocol_1_1 or (unit.hardware.one_of("1.00.00") and unit.firmware.at_least("1.00.12"))
+    yield spec.colour_pieces(6 if six_pieces else 1)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,

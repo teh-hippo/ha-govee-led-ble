@@ -27,6 +27,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2000, 9000)
 
     yield spec.layout(lights=lights)
+    if lights.count is not None:
+        yield spec.colour_pieces(lights.count // 4)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(
         lights.groups(4, limit=56, round_up=False), rgb=colour, white=white, brightness=via.set_section_levels

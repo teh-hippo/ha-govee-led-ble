@@ -709,6 +709,19 @@ def test_whole_lamp_takes_no_colour_only_with_one_section() -> None:
     with pytest.raises(ValueError, match="chosen sections"):
         frames(resolve_for(registry.MODELS["H705A"], lights=8), Colour((1, 1, 1)))
     assert frames(resolve_for(registry.MODELS["H705A"], lights=4), Colour((1, 1, 1)))
+    bars = registry.MODELS["H6053"]
+    for protocol, firmware, hardware, refused in (
+        ("1/1", "1.00.12", "1.00.00", True),
+        ("1/1", "1.00.12", "1.00.01", False),
+        ("1/1", "1.00.11", "1.00.00", False),
+        ("2/1", "1.00.11", "1.00.00", True),
+    ):
+        model = resolve_for(bars, protocol=protocol, firmware=firmware, hardware=hardware)
+        if refused:
+            with pytest.raises(ValueError, match="chosen sections"):
+                frames(model, Colour((1, 1, 1)))
+        else:
+            assert frames(model, Colour((1, 1, 1)))
 
 
 def test_h60a6_ring_calibration_follows_part_colour() -> None:
