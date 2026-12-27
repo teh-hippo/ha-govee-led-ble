@@ -54,6 +54,7 @@ UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
 DAY_SYNC: tuple[str, None] = ("day_sync", None)
 COLOUR_FALLBACK = "colour_fallback"
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
+_PAGES = (Read.SEGMENTS, "colour_segments")
 _UNREADABLE_COUNT = 0x1000  # the app's reread of so large a count always fails, so the count it had stands
 
 
@@ -248,12 +249,12 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             chosen = data.count if data.count in layout.counts else None
             return Reply((domain, 0), {domain: chosen}, identity={domain: str(data.count)})
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:
-            return Reply((domain, data.group), _segment_fields(model, data))
+            return Reply((domain, 0), _segment_fields(model, data))
         case Read.PARTS if model.status.part_mask_reply:
             return _parts_reply(model, data.mask)
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(data.group_size, data.group))
-            return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
+            return Reply((domain, 0), {("colour", n): _rgb(colour) for n, colour in colours})
         case Read.GRADUAL | "gradual_early":
             return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
@@ -518,7 +519,9 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
             if domain in model.status.part_status.replies and (domain != Read.HARDWARE or light_status):
                 domain = Read.PARTS.value
             selected = "selector" if domain == Read.HARDWARE and light_status else "setting"
-            key = (domain, int(getattr(query.body, "group", getattr(query.body, selected, 0))))
+            # Like the reference, the next page reply answers a page query whichever page it carries.
+            group = 0 if domain in _PAGES else getattr(query.body, "group", None)
+            key = (domain, int(group if group is not None else getattr(query.body, selected, 0)))
         else:
             opcode = write.body.opcode
             selector = write.body.body.setting if opcode.name == "dreamview_module" else None

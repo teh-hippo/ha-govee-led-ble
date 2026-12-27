@@ -25,7 +25,14 @@ from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields, segment_pages
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from custom_components.ha_govee_led_ble.runtime.status import DAY_SYNC, SCENE_ASSIGNMENTS, FieldKey, Reply, decode
+from custom_components.ha_govee_led_ble.runtime.status import (
+    DAY_SYNC,
+    SCENE_ASSIGNMENTS,
+    FieldKey,
+    Reply,
+    decode,
+    reply_keys,
+)
 from custom_components.ha_govee_led_ble.runtime.unexpected import UnexpectedMessages, explain, explain_combined
 from tests.fake_lamp import bulk_frames, frame
 from tests.identified import protocol_ids, resolve_for
@@ -260,6 +267,13 @@ def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: 
         assert isinstance(reply, Reply)
         for section in range(page * 3 - 2, page * 3 + 1):
             assert reply.fields["colour", section] == (1, 2, 3)
+
+
+def test_a_page_query_takes_the_next_page_reply_and_reads_the_page_it_carries() -> None:
+    model = resolve_for(MODELS["H618A"], protocol="3/1", firmware="1.00.12", hardware="3.08.02")
+    reply = decode(model, frame(0xAA, 0xA5, 5, bytes((31, 1, 2, 3)) * 3))
+    assert isinstance(reply, Reply) and reply_keys(model, [frame(0xAA, 0xA5, 2)]) == [reply.key]
+    assert {key for key in reply.fields if key[0] == "colour"} == {("colour", n) for n in (13, 14, 15)}
 
 
 def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() -> None:
