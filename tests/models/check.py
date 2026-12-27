@@ -648,7 +648,8 @@ def parts(model: Resolved) -> list[str]:
         or model.commands.writers.part_enable
         is not (
             part_writers.enable
-            if "touch_key" in model.status.bulk_connect or model.status.part_status.query is part_writers.device_info
+            if "device_settings" in model.status.bulk_connect
+            or model.status.part_status.query is part_writers.device_info
             else part_writers.indexed_enable
         )
         or model.commands.writers.part_mask is not None

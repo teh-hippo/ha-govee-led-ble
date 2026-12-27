@@ -52,7 +52,7 @@ SWITCHES = {
     name: Setting(
         name,
         writer=partial(_switch, numbers),
-        spec=SwitchSpec(name, visible_default=name not in _HIDDEN, reported_in="touch_key"),
+        spec=SwitchSpec(name, visible_default=name not in _HIDDEN, reported_in="device_settings"),
     )
     for name, numbers in {
         "bluetooth_speaker": (6, 2),
@@ -70,8 +70,8 @@ SWITCHES = {
 
 
 def combined_query() -> bytes:
-    root = _WIRE.TouchKeyQuery()
-    root.body = child(_WIRE.TouchKeyQueryBody, root)
+    root = _WIRE.DeviceSettingsQuery()
+    root.body = child(_WIRE.DeviceSettingsQueryBody, root)
     return serialize_frame(root)
 
 
@@ -119,9 +119,9 @@ KEPT_PALETTE = SectionColour(_keep_palette)
 
 
 OWN_PROTOCOL = OwnProtocol(
-    queries=dict.fromkeys((Read.BULK_STATUS, "touch_key"), combined_query),
+    queries=dict.fromkeys((Read.BULK_STATUS, "device_settings"), combined_query),
     replies={
-        "touch_key": lambda m, status: {**packed_switches(m, status), **_switches(m, status)},
+        "device_settings": lambda m, status: {**packed_switches(m, status), **_switches(m, status)},
         "player_state": lambda _m, status: _phone(status),
         "detail": _speaker,
     },

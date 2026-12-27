@@ -140,12 +140,12 @@ def test_no_touch_key_without_protocol_three(identity: str) -> None:
 @pytest.mark.parametrize(("value", "flags"), [(0, "7f"), (1, "80")])
 def test_touch_key_confirmation(value: int, flags: str) -> None:
     model = resolve_for(MODEL, protocol="1/3")
-    assert "touch_key" in model.setting_reads
+    assert "device_settings" in model.setting_reads
     assert intents.frames(model, intents.Query(Read.COLOUR_MODE)) == [_frame("aa 05 01")]
     write = intents.SetRegister("touch_key", value)
     assert intents.frames(model, write) == [_frame(f"33 30 0a {value:02x}")]
-    assert intents.evidence(model, write) == "touch_key"
-    assert intents.frames(model, intents.Query("touch_key")) == [_frame(_GROUP)]
+    assert intents.evidence(model, write) == "device_settings"
+    assert intents.frames(model, intents.Query("device_settings")) == [_frame(_GROUP)]
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 ffff00 {flags}"))
     assert isinstance(reply, Reply)
     speaker = dict.fromkeys(_SPEAKER_OFF, 1)
@@ -210,7 +210,7 @@ def test_static_reply_reports_gradual_and_signed_kelvin(protocol: str) -> None:
         assert reply.fields == {"mode": ("static", -1), "gradual": gradual}
 
 
-def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
+def test_unrelated_device_records_are_not_device_settings() -> None:
     model = resolve_for(MODEL, protocol="1/3")
     reply = decode(model, _frame("ac 00 0100 09 0300 3604 ffffff80 4101 01"))
     assert isinstance(reply, Reply)
@@ -268,7 +268,7 @@ def test_combined_read_replaces_only_a_complete_section_palette() -> None:
 def test_speaker_and_energy_switches(register: Register, number: int, flags: str) -> None:
     model = resolve_for(MODEL, protocol="1/1", **_SHIELDED)
     assert intents.frames(model, intents.SetRegister(register, 0)) == [_frame(f"33 30 {number:02x} 00")]
-    assert intents.evidence(model, intents.SetRegister(register, 0)) == "touch_key"
+    assert intents.evidence(model, intents.SetRegister(register, 0)) == "device_settings"
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 {flags}"))
     assert isinstance(reply, Reply)
     switches = {name: value for name, value in reply.fields.items() if name in SWITCHES}

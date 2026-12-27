@@ -107,7 +107,7 @@ types:
             'framing::prefix::word_index_upload': upload16::frame_body
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
-            'framing::prefix::bulk': touch_key_query_body
+            'framing::prefix::bulk': device_settings_query_body
       - id: checksum
         type: u1
   notify:
@@ -140,7 +140,7 @@ types:
         0x04: brightness
         0x05: colour_mode
         0x07: device_info
-        0x42: touch_key
+        0x42: device_settings
         0x71: player_state
         0xa5: section_chunk
     seq:
@@ -158,7 +158,7 @@ types:
             'field::brightness': brightness_reply
             'field::colour_mode': colour_mode_body
             'field::device_info': device_info_reply
-            'field::touch_key': touch_key_reply
+            'field::device_settings': device_settings_reply
             'field::player_state': player_state_reply
             'field::section_chunk': section_chunk
   section_chunk:
@@ -915,15 +915,15 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  touch_key_query:
+  device_settings_query:
     seq:
       - id: header
         contents: [0xac]
       - id: body
-        type: touch_key_query_body
+        type: device_settings_query_body
       - id: checksum
         type: u1
-  touch_key_query_body:
+  device_settings_query_body:
     seq:
       - id: command
         contents: [0x03, 0x07]
@@ -1183,7 +1183,7 @@ types:
       phone_connected:
         doc: A phone plays through the speaker.
         value: source == 2
-  touch_key_reply:
+  device_settings_reply:
     seq:
       - id: switches
         type: u1
