@@ -230,6 +230,7 @@ class Lamp:
     logo = bytes(5)
     first_part = 0  # the number of its first part
     upload_ack_prefix = 0
+    upload_ack_delay = 0.0  # seconds before a finished byte-index upload is answered
     layered_reply_prefix: int | None = None
     missing_light_characteristic: str | None = None
     defer_notifications = False
@@ -379,7 +380,11 @@ class Lamp:
                 )
                 if self._upload == Subtype.layered_effect and self.layered_reply_prefix is not None:
                     prefix = [self.layered_reply_prefix]
-                client.notify(frame(BYTE_INDEX_UPLOAD_PREFIX, self._upload, *prefix, self.uploads == "refused"))
+                answer = frame(BYTE_INDEX_UPLOAD_PREFIX, self._upload, *prefix, self.uploads == "refused")
+                if self.upload_ack_delay:
+                    asyncio.get_running_loop().call_later(self.upload_ack_delay, client.notify, answer)
+                else:
+                    client.notify(answer)
             return
         if write.header == BULK_PREFIX:
             if hasattr(write.body, "selector"):

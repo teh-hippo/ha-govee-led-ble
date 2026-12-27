@@ -25,7 +25,6 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
 from custom_components.ha_govee_led_ble.models.vocab import (
-    ACK,
     VERSION_READS,
     ConnectRead,
     Music,
@@ -46,7 +45,6 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.exchange import _UploadClock
 from custom_components.ha_govee_led_ble.runtime.identity import IdentityUnresolvedError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
@@ -1427,15 +1425,13 @@ async def test_an_upload_the_lamp_does_not_accept_is_never_started(device, lamp,
     assert device.state.field("mode").requested is None
 
 
-@pytest.mark.parametrize(("packets", "window"), [(1, 3.0), (4, 3.0), (5, 6.0), (9, 9.0)])
-async def test_an_upload_ack_may_come_3_s_for_every_four_packets_after_the_first(packets: int, window: float) -> None:
-    frames = [bytes((BYTE_INDEX_UPLOAD_PREFIX,))] * packets + [bytes((COMMAND_PREFIX,))]
-    keys = (*[None] * (packets - 1), (ACK, BYTE_INDEX_UPLOAD_PREFIX, 1), None)
-    clock = _UploadClock(frames, keys)
-    for index in range(len(frames)):
-        clock.mark(index)
-    assert window - 1 < clock.wait(packets - 1, 0.05) <= window
-    assert clock.wait(packets, 0.05) == 0.05
+async def test_an_upload_ack_may_come_well_after_the_reply_wait(device, lamp) -> None:
+    await device.refresh()
+    lamp.upload_ack_delay = 0.3
+    before = len(lamp.written)
+    assert await device.submit(PaletteDiy(((0, 0),), 50, ((255, 0, 0),), combined=False, code=1))
+    assert lamp.written[before][0] == BYTE_INDEX_UPLOAD_PREFIX
+    assert any(data[0] == COMMAND_PREFIX for data in lamp.written[before:])
 
 
 async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypatch) -> None:
