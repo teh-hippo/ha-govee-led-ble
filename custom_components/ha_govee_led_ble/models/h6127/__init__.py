@@ -79,7 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     if pair == "10/3" or (segmented and not unit.name_chosen):
         yield spec.settings(via.early_gradual if one else via.gradual)
-    if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
+    if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
         yield spec.scenes(
             unit.menu.scenes, via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait)
         )
@@ -129,7 +129,7 @@ def _editors(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if ten else via.masked_music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x else 0.0,
     )
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start if ten else via.early_upload_then_start)
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0

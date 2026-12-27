@@ -77,12 +77,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
 
-    if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
+    if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
         yield spec.scenes(
             unit.menu.scenes, via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait)
         )
-    elif standard:
-        yield spec.scenes(unit.menu.scenes, via.select_scene)
     elif segmented:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     else:
@@ -120,7 +118,7 @@ def _editors(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if standard else via.masked_music if masked else via.early_music,
         sensitivity=(0, 99),
-        before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
+        before_write_interval=0.3 if unit.hardware_1x and not own else 0.0,
     )
     if not ten:
         yield spec.design(unit.menu.palettes(combined=True), via.early_upload_then_start)
