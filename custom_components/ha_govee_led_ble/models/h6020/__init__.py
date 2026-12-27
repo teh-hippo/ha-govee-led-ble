@@ -8,7 +8,7 @@ from ..status import Connection
 from ..vocab import (
     INDIVIDUAL_SWITCHES,
     colour_from_section_pages,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
@@ -25,7 +25,7 @@ connection = Connection(bulk_connect=("touch_key", "section_chunk"))
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500, palette_aliases=True)
     colour = white_swatch_sent_as_kelvin(
-        send_sections, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
 
     yield OWN_PROTOCOL

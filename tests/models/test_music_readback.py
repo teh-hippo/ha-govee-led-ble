@@ -34,7 +34,7 @@ def test_h6042_sensitivity_precedes_music_code(protocol) -> None:
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
 def test_h607c_music_tail_does_not_change_live_ownership(protocol) -> None:
     model = MODELS["H607C"].resolve(protocol=protocol)
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     revisions = []
     for tail in (bytes(5), bytes([1, 1, 2, 3, 4])):
         reply = decode(model, frame(0xAA, 5, 0x13, 4, 255, tail))
@@ -289,7 +289,7 @@ def test_rhythm_flag_music_readback_ignores_write_limits(sku: str, body: tuple[i
 @pytest.mark.parametrize("sku", ["H6072", "H6076"])
 def test_same_floor_preset_invalidates_retained_settings_only_when_changed(sku: str) -> None:
     model = MODELS[sku].resolve(protocol="1/1")
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     for sensitivity, changed in ((50, False), (51, True)):
         reply = decode(model, frame(0xAA, 5, 0x0F, 0x4D, sensitivity))
         assert isinstance(reply, Reply)
@@ -303,7 +303,7 @@ def test_same_floor_preset_invalidates_retained_settings_only_when_changed(sku: 
 @pytest.mark.parametrize("selector", [0x0F, 0x13])
 def test_combined_music_preserves_matching_detail_but_detects_sensitivity_changes(selector: int) -> None:
     model = MODELS["H6076"].resolve(protocol="2/1")
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     standalone = decode(model, frame(0xAA, 5, 0x0F, 4, 50, 1, 1, 12, 34, 56))
     assert isinstance(standalone, Reply)
     state.observe(standalone.fields, standalone.inline_music, source=standalone.key[0])

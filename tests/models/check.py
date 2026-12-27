@@ -675,7 +675,10 @@ def _identity(model: Product) -> list[str]:
     errors: list[str] = []
     # Identity is read, and the restored state shaped, before any rule applies. Other reads and capabilities may vary.
     variants = model.variants
-    fixed = {(m.identity, m.status.bulk_connect, m.status.retained_palette) for m in variants}
+    fixed = {
+        (m.identity, m.status.bulk_connect, m.product.connection.section_pages_report_static_appearance_in_any_mode)
+        for m in variants
+    }
     if len(fixed) != 1:
         errors.append("rules must not change identity reads or retained palette")
     reads = model.identity.reads

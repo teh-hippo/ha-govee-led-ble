@@ -11,8 +11,8 @@ from ..vocab import (
     StaticColour,
     colour_from_section_pages_tag_0b_unconfirmed,
     normal_layers,
-    send_masked_sections,
-    send_sections,
+    send_section_rgb,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import short_energetic_selector, uploaded_effects
@@ -31,7 +31,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload = via.early_upload_then_start if early else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
     colour = StaticColour(
-        send_sections if levels else send_masked_sections,
+        send_section_rgb_and_kelvin if levels else send_section_rgb,
         colour_from_section_pages_tag_0b_unconfirmed,
         white_or_its_reported_rgb,
     )
@@ -39,15 +39,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.light(
-        power=via.power, brightness=via.scaled(20, 254) if unit.first_board else via.percent, rgb=colour, white=white
+        power=via.power, brightness=via.scaled(20, 254) if unit.hardware_1x else via.percent, rgb=colour, white=white
     )
     yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     yield spec.settings(via.gradual)
     if fw.at_least("1.04.00") or pair == "1/2":
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload if levels else via.layered_scenes(versioned=False))
+        yield spec.scenes(
+            unit.menu.scenes, via.select_or_upload if levels else via.layered_scenes(any_scene_format=False)
+        )
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
-    uploaded_music = (early and fw.at_least("1.07.00") and unit.first_board) or (
+    uploaded_music = (early and fw.at_least("1.07.00") and unit.hardware_1x) or (
         pair == "2/1" and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")
     )
     inline = MASKED_MUSIC_MODES if early else STANDARD_MUSIC_MODES

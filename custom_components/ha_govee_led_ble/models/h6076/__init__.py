@@ -11,7 +11,7 @@ from ..vocab import (
     colour_from_section_pages,
     described_music,
     every_colour_inline,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import MUSIC, extended_music
@@ -23,11 +23,11 @@ def _mode_and_pages(_on: bool) -> tuple[ReadName, ...]:
     return Read.COLOUR_MODE, Read.SEGMENTS
 
 
-connection = Connection(retained_palette=True, power_refresh=_mode_and_pages)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, power_refresh=_mode_and_pages)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     bulk = unit.protocol == "2/1"
     extended = unit.listed and unit.firmware.at_least("1.02.00")
     white = via.kelvin(2700 if bulk else 2200, 6500)

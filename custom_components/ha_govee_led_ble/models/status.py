@@ -85,7 +85,9 @@ class Pacing:
 @dataclass(frozen=True, slots=True)
 class Connection:
     pacing: Pacing = Pacing()
-    retained_palette: bool = False
+    section_pages_report_static_appearance_in_any_mode: bool = (
+        False  # section and part fields set the static baseline in any mode
+    )
     power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()
@@ -193,7 +195,6 @@ class StandardStatus:
     bulk: frozenset[ReadName] = frozenset()
     bulk_connect: BulkReads = ()
     bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
-    retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
     reports_light_count: bool = False
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use

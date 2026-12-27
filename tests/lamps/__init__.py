@@ -57,7 +57,12 @@ def _receiver(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.light(power=via.power)
 
 
-HRGBIC = Product("HRGBIC", product_identity(protocols=("10/1",)), _strip, Connection(retained_palette=True))
+HRGBIC = Product(
+    "HRGBIC",
+    product_identity(protocols=("10/1",)),
+    _strip,
+    Connection(section_pages_report_static_appearance_in_any_mode=True),
+)
 HTRANSFER = Product("HTRANSFER", product_identity(protocols=(), versions=()), _receiver)
 EARLY_RECEIVER = Product("HVIDEO", product_identity(protocols=(), versions=()), _receiver)
 SYNTHETIC_MODELS = {

@@ -190,7 +190,7 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
     )
     assert isinstance(reply, Reply)
     assert reply.fields == {"mode": ("static", None), ("colour", 1): RED, ("colour", 2): 4000}
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     generations = state.request({("colour", 2): 4000})
     state.finish(generations)
     state.observe(reply.fields)
@@ -228,7 +228,7 @@ def test_segmented_bar_kelvin_is_authoritative_over_page_colours(selector: int) 
         ("colour", 1): 4000,
         ("colour", 2): 4000,
     }
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     state.observe(reply.fields)
     page = {("colour", 1): RED, ("colour", 2): RED, ("colour", 3): BLUE}
     assert state.overlay_bar_kelvin(page) == {("colour", 1): 4000, ("colour", 2): 4000, ("colour", 3): BLUE}

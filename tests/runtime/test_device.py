@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Sections, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import send_sections, white_by_bar
+from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
 from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
     ConnectRead,
@@ -90,7 +90,7 @@ SLOW = paced(MODEL, Pacing(reply=0.05, read=0.1))
 def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
     bars = spec.parts(panel=tuple(range(1, 6)), ring=tuple(range(6, 11)))
     white = via.kelvin(2700, 6500)
-    colour = white_by_bar(send_sections, bars.members) if kelvin else SECTIONED
+    colour = white_by_bar(send_section_rgb_and_kelvin, bars.members) if kelvin else SECTIONED
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(10, rgb=colour, white=white, brightness=via.set_section_levels)
     for name, index in (("panel", 0), ("ring", 4)):

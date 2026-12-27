@@ -72,7 +72,7 @@ ADDR = address_id(ADDRESS)
 
 def test_expansion_does_not_restore_removed_sections_without_new_pages() -> None:
     model = COUNTED.resolve(lights=8)
-    state = DeviceState(lambda: model, retained_palette=True)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     red = (255, 0, 0)
     state.observe(
         {("colour", 1): red, ("level", 1): 50, ("colour", 2): red, ("level", 2): 80, ("gradient", 2): (red, red, red)}

@@ -5,15 +5,21 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, colour_from_section_pages, normal_layers, send_sections, white_or_its_reported_rgb
+from ..vocab import (
+    StaticColour,
+    colour_from_section_pages,
+    normal_layers,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+)
 from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "2/1"))
-connection = Connection(retained_palette=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     installation = via.light_count(1, 36, nominal=36)
     yield spec.settings(installation)
     lights = installation.lights

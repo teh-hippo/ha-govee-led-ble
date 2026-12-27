@@ -5,16 +5,16 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
+from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import LAYERS, NATIVE, PAINT, PALETTE
 from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2"))
-connection = Connection(retained_palette=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     lights = read.installed_lights(nominal=50, physical_limit=32767)
     white = via.kelvin(1000, 10000)
 

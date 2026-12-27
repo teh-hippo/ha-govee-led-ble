@@ -8,7 +8,7 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .effects import LAYERS, PALETTE
@@ -19,7 +19,7 @@ identity = product_identity(query="configured_strings", protocols=("1/1", "2/1")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     installation = via.strings((1, 2), bulbs=15, nominal=15)
     bulbs = installation.lights
     yield spec.layout(lights=bulbs)

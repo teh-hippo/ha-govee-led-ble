@@ -225,7 +225,7 @@ def test_unrelated_device_records_are_not_touch_key_evidence() -> None:
 
 def test_combined_read_replaces_only_a_complete_section_palette() -> None:
     model = MODEL.resolve(protocol="1/3")
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     first = bytes.fromhex("a5 0d 01") + bytes((20, 1, 2, 3)) * 3
     second = bytes.fromhex("a5 0d 02") + bytes((30, 4, 5, 6)) * 3
     for chunks in (first + second, second, first + second + bytes.fromhex("a5 02 03 1f")):

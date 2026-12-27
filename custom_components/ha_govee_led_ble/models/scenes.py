@@ -9,8 +9,8 @@ from ..protocol.writers.effect_bodies import SpeedPage
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
-ORIGINAL_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_ORIGINAL}
-ALL_LAYERED_OPERATIONS = ORIGINAL_LAYERED_OPERATIONS | {SceneOperation.LAYERED_VERSIONED}
+FORMAT_ZERO_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_FORMAT_ZERO}
+ALL_LAYERED_OPERATIONS = FORMAT_ZERO_LAYERED_OPERATIONS | {SceneOperation.LAYERED_FORMAT_NONZERO}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -74,8 +74,8 @@ class SceneRoutes:
     select_or_upload_palette = SceneRoute(operations=RGB_SCENE_OPERATIONS)
 
     @staticmethod
-    def layered_scenes(*, versioned: bool) -> SceneRoute:
-        return SceneRoute(operations=ALL_LAYERED_OPERATIONS if versioned else ORIGINAL_LAYERED_OPERATIONS)
+    def layered_scenes(*, any_scene_format: bool) -> SceneRoute:
+        return SceneRoute(operations=ALL_LAYERED_OPERATIONS if any_scene_format else FORMAT_ZERO_LAYERED_OPERATIONS)
 
 
 def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = ()) -> Scenes:

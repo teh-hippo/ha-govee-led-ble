@@ -27,7 +27,7 @@ EARLY = VIDEO_MODEL.resolve(firmware="1.05.00", hardware="1.00.05", protocol="1/
 
 
 def _state(model: Resolved) -> DeviceState:
-    state = DeviceState(lambda: model, retained_palette=True)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     state.observe({"power": True, "brightness": 60})
     return state
 
@@ -54,7 +54,7 @@ def test_sections_without_section_brightness_restore_colours_only() -> None:
 
 def test_baseline_needs_neither_power_nor_brightness() -> None:
     model = SECTIONS
-    state = DeviceState(lambda: model, retained_palette=True)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     before = state.baseline
     expected = {("colour", n): RED for n in range(1, model.segments + 1)}
     state.observe(expected)
@@ -108,7 +108,7 @@ def test_direct_and_music_power_follow_the_resolved_writer() -> None:
 
 def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identity() -> None:
     model = SECTIONS
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     observed = InlineMusicObservation(37, RED)
     mode = {"mode": ("music", 0)}
     state.observe(mode, observed)

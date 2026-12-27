@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
-from ..vocab import send_sections, white_by_bar
+from ..vocab import send_section_rgb_and_kelvin, white_by_bar
 from .colour import BARS
 from .effects import PALETTE
 from .music import early_selector, music
@@ -23,7 +23,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else spec.parts(left_bar=(1,), right_bar=(2,))
     )
     white = via.kelvin(2200, 6500)
-    rgb = white_by_bar(send_sections, bars.members) if split else BARS
+    rgb = white_by_bar(send_section_rgb_and_kelvin, bars.members) if split else BARS
 
     yield spec.light(
         power=via.power,

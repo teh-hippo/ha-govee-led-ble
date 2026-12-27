@@ -282,7 +282,7 @@ We wait for firmware, hardware and any other required identity read. If a rule t
 the model does not query it, we also wait for an advertisement, whether or not it contains an ID.
 An unreported optional version satisfies no condition;
 if a later reply changes the rule outcomes, the entry reloads. Rules may change status reads but not identity reads
-or the retained palette read.
+or the section page reads that set the static baseline.
 
 **A model's reads.** Keep the fixed identity plan separate from the state it selects:
 
@@ -455,11 +455,11 @@ An acknowledged master switch sets all heads together.  Later reports replace th
 Home Assistant, Studio and static restoration use the appearance that `DeviceState` reconciles from those fields.
 For example, a page can report a new brightness while the previous colour still applies.
 The model's [section colour policy](model-contracts.md#status-and-confirmation) decides which colour to use.
-A tint calculated from Kelvin is not a reported RGB value and cannot confirm an RGB write.
+An RGB calculated from Kelvin is not a reported RGB value and cannot confirm an RGB write.
 
 **Static baseline** is owned by `DeviceState` with three sources: an
-observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
-runs (`Connection.retained_palette`). A disconnect keeps it: the reads after a new connection correct it,
+observed reply, a delivered-and-acknowledged write, or a declared cold read of the section pages while an effect
+runs (`Connection.section_pages_report_static_appearance_in_any_mode`). A disconnect keeps it: the reads after a new connection correct it,
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
 and reload. It holds only what this identity can be told: section colours where it takes them,
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has

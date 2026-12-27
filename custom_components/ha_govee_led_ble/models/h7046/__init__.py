@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
+from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .colour import BULB_COLOURS, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -22,7 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
 
     colour = StaticColour(
-        send_sections, colour_from_section_pages, white_or_its_reported_rgb, write_bulbs=three_per_bulb
+        send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb, write_bulbs=three_per_bulb
     )
 
     yield spec.layout(lights=lights)

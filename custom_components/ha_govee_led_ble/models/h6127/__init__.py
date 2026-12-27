@@ -17,8 +17,8 @@ from ..vocab import (
     flagged,
     normal_layers,
     rgbic_layers,
-    send_masked_sections,
-    send_sections,
+    send_section_rgb,
+    send_section_rgb_and_kelvin,
     send_whole_early,
     white_or_its_reported_rgb,
 )
@@ -47,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload = via.strip_palette_upload if ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
     colour = StaticColour(
-        send_sections if levels else send_masked_sections if segmented else send_whole_early,
+        send_section_rgb_and_kelvin if levels else send_section_rgb if segmented else send_whole_early,
         colour_from_section_pages_tag_0b_unconfirmed
         if segmented
         else colour_from_mode_reply_tag_0b_unconfirmed
@@ -60,7 +60,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(6, 254) if unit.first_board else via.percent,
+        brightness=via.scaled(6, 254) if unit.hardware_1x else via.percent,
         rgb=colour,
         white=white,
     )
@@ -69,7 +69,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if pair == "10/3" or (segmented and unit.listed):
         yield spec.settings(via.early_gradual if early else via.gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=extended))
+        yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
     else:
         yield spec.scenes(
             unit.menu.scenes.only(

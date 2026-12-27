@@ -9,14 +9,14 @@ from ..vocab import (
     StaticColour,
     colour_from_section_pages_tag_0b_unconfirmed,
     normal_layers,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import music
 from .outputs import SECTIONS_TO_READ
 
 identity = product_identity(query="physical_ic_count", protocols=("1/1", "1/2", "2/1"))
-connection = Connection(retained_palette=True, sections_to_read=SECTIONS_TO_READ)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, sections_to_read=SECTIONS_TO_READ)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -25,7 +25,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = installation.lights
     white = via.kelvin(2700, 6500)
 
-    colour = StaticColour(send_sections, colour_from_section_pages_tag_0b_unconfirmed, white_or_its_reported_rgb)
+    colour = StaticColour(
+        send_section_rgb_and_kelvin, colour_from_section_pages_tag_0b_unconfirmed, white_or_its_reported_rgb
+    )
     yield spec.layout(lights=lights)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(2, limit=10, round_up=True), rgb=colour, brightness=via.set_section_levels)

@@ -52,7 +52,7 @@ def test_h61e5_kelvin_uses_black_only_for_the_whole_strip(protocol) -> None:
 )
 def test_static_reply_reports_blending_independently_of_signed_temperature(sku, protocol, blending) -> None:
     model = MODELS[sku].resolve(protocol=protocol)
-    state = DeviceState(lambda: model, retained_palette=True)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     for payload, temperature, gradual in (("aa050d000fa0", 4000, 0), ("aa050d01ffff", -1, 1)):
         reply = decode(model, frame(bytes.fromhex(payload)))
         assert isinstance(reply, Reply)

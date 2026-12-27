@@ -10,18 +10,18 @@ from ..vocab import (
     StaticColour,
     colour_from_section_pages,
     every_colour_inline,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .effects import PALETTE
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1",), hardware_wait_seconds=6)
-connection = Connection(retained_palette=True, optional_reads=(Read.PARTS,))
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, optional_reads=(Read.PARTS,))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     white = via.kelvin(2700, 6500)
 
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)

@@ -4,14 +4,14 @@ from collections.abc import Iterator
 
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
+from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import LAYERS, PALETTE
 
 identity = product_identity(query="configured_strings", protocols=("1/1",))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     bulbs = read.strings(range(1, 25), bulbs=1, nominal=8)
     yield spec.layout(lights=bulbs)
     if not unit.listed:

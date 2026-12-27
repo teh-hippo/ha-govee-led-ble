@@ -12,8 +12,8 @@ from ..vocab import (
     colour_from_section_pages,
     colour_from_section_pages_tag_0b_unconfirmed,
     normal_layers,
-    send_masked_sections,
-    send_sections,
+    send_section_rgb,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import ORIGINAL, uploaded_effects
@@ -21,7 +21,7 @@ from .music import ORIGINAL, uploaded_effects
 identity = product_identity(
     protocols=("1/1", "1/2", "10/1", "10/2", "10/3"), protocol_names=("ihoment_", "Govee_", "Minger_", "GBK_")
 )
-connection = Connection(retained_palette=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 # Tags that only the later controller uses.
 _LATER_MODES = frozenset(
     {
@@ -47,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload = via.strip_palette_upload if ten else via.early_upload_then_start
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
-        send_sections if standard or extended else send_masked_sections,
+        send_section_rgb_and_kelvin if standard or extended else send_section_rgb,
         colour_from_section_pages_tag_0b_unconfirmed if shared_reader else colour_from_section_pages,
         white_or_its_reported_rgb,
     )
@@ -56,7 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(6, 254) if unit.first_board else via.percent,
+        brightness=via.scaled(6, 254) if unit.hardware_1x else via.percent,
         rgb=colour,
         white=white,
         confirm_white=Read.SEGMENTS if shared_reader else None,
@@ -67,7 +67,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
     if fw.at_least("1.04.00") or (segmented and pair in ("1/2", "10/2")):
-        yield spec.scenes(unit.menu.scenes, via.layered_scenes(versioned=extended))
+        yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=extended))
     elif pair == "10/3" or (segmented and ten):
         yield spec.scenes(unit.menu.scenes, via.select_scene)
     elif segmented:

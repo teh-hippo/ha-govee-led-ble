@@ -566,7 +566,7 @@ def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, ta
     reply = decode(model, frame(0xAA, 5, tag, bytes.fromhex("112233ffff445566")))
     kind = "colour_fallback" if tag == 0x0B else "static"
     assert reply == Reply(("colour_mode", 0), {"mode": (kind, -1), ("colour", 1): (68, 85, 102)})
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     state.observe({("colour", 1): (255, 0, 0), "mode": ("static", 0)})
     state.observe(reply.fields)
     assert state.baseline is not None
@@ -678,7 +678,7 @@ def test_strips_read_every_static_mode_with_one_layout(sku: str, mode: int) -> N
     kind = "colour_fallback" if mode == 0x0B else "static"
     event = decode(model, frame(0xAA, 5, mode, 1, 0x0B, 0xB8))
     assert isinstance(event, Reply) and event.fields["mode"] == (kind, 3000)
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     state.observe(event.fields, source=event.key[0])
     assert state.value(("colour", 1)) == (255, 185, 105)
     negative = decode(model, frame(0xAA, 5, mode, 1, 255, 255))
@@ -706,7 +706,7 @@ def test_shared_page_distinguishes_music_and_static_without_colour(sku: str) -> 
 @pytest.mark.parametrize("firmware", ["1.04.00", "1.06.00"])
 def test_shared_strip_keeps_mode_tint_until_fresh_rgb(sku: str, firmware: str) -> None:
     model = MODELS[sku].resolve(firmware=firmware, hardware="1.00.03", protocol="1/1")
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
 
     def observe(packet: bytes) -> None:
         reply = decode(model, packet)
@@ -735,7 +735,7 @@ def test_shared_strip_keeps_mode_tint_until_fresh_rgb(sku: str, firmware: str) -
 
 def test_dedicated_h6117_reader_keeps_page_rgb_without_synthesising_tint() -> None:
     model = MODELS["H6117"].resolve(firmware="1.03.18", hardware="1.00.01", protocol="1/1")
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
     assert state.value(("colour", 1)) is None
     page = decode(model, frame(0xAA, 0xA2, 1, bytes((1, 2, 3)) * 4))
@@ -1168,7 +1168,7 @@ async def test_bar_power_recovery_reads_mode_brightness_then_both_pages(setup_en
 @pytest.mark.parametrize("sku", ["H1A43", "H1AB2"])
 def test_each_white_report_refills_sections_until_their_page_arrives(sku: str) -> None:
     model = _current(sku)
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     event = decode(model, frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0))
     assert isinstance(event, Reply)
     for _ in range(2):
@@ -1210,7 +1210,7 @@ def test_matching_bars_refill_colour_and_reuse_last_matching_kelvin(listening_de
 @pytest.mark.parametrize("reconnect", [False, True])
 def test_restoration_waits_for_fresh_rgb_after_kelvin(sku: str, temperature: int, reconnect: bool) -> None:
     model = _current(sku)
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     last = ("colour", model.segments)
     state.observe({"mode": ("static", 4000)}, source=Read.COLOUR_MODE)
     size = model.status.page_size
@@ -1245,7 +1245,7 @@ def test_restoration_waits_for_fresh_rgb_after_kelvin(sku: str, temperature: int
 
 def test_rgb_mode_retires_acknowledged_kelvin_before_any_page() -> None:
     model = _current("H6020")
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
 
     def acknowledge(values: dict[FieldKey, object]) -> None:
         accepted = state.request(values)

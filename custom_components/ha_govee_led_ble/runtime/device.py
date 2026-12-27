@@ -34,7 +34,9 @@ class Device:
         self._bulk = BulkAssembly(asking=False)
         self.model = model
         self.identity = Identity(model)
-        self.state = DeviceState(lambda: self.identity.current, model.connection.retained_palette)
+        self.state = DeviceState(
+            lambda: self.identity.current, model.connection.section_pages_report_static_appearance_in_any_mode
+        )
         self.link = Link(
             hass,
             address,

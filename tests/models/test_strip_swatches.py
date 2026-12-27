@@ -17,7 +17,7 @@ from tests.frames import frame
 
 def test_restore_section_swatch_without_section_temperature() -> None:
     model = MODELS["H6020"].resolve(protocol="1/1")
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     alias = (255, 169, 87)
     rgb = (1, 2, 3)
     state.observe({"mode": ("static", 0)})
@@ -33,7 +33,7 @@ def test_restore_section_swatch_without_section_temperature() -> None:
 @pytest.mark.parametrize("sku", ["H617A", "H619A", "H6020"])
 def test_section_swatch_confirms_only_matching_temperature(sku: str) -> None:
     model = MODELS[sku].resolve()
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     key = ("colour", 1)
     alias = (255, 169, 87)
     requested = requested_fields(model, SegmentColour((((1,), alias),)))

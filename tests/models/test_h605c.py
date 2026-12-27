@@ -23,7 +23,7 @@ from tests.fake_lamp import Domain, frame, lamp_for
 @pytest.mark.parametrize(("sku", "protocol"), [("H605C", "1/1"), ("H1A42", "1/1"), ("H1A42", "1/2")])
 def test_white_replaces_stale_section_display_without_confirming_a_page(sku: str, protocol: str) -> None:
     model = MODELS[sku].resolve(protocol=protocol)
-    state = DeviceState(lambda: model, model.status.retained_palette)
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
     page = decode(model, frame(QUERY_PREFIX, Domain.segments, 1, 55, 1, 2, 3))
     white = decode(model, frame(QUERY_PREFIX, Domain.colour_mode, 0x15, 1, 0x0F, 0xA0))
     assert isinstance(page, Reply)

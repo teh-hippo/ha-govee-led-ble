@@ -9,7 +9,7 @@ from ..vocab import (
     StaticColour,
     colour_from_mode_reply,
     colour_from_section_pages,
-    send_sections,
+    send_section_rgb_and_kelvin,
     send_whole,
     white_or_its_reported_rgb,
 )
@@ -38,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     one_colour = StaticColour(
         send_whole, colour_from_section_pages if split else colour_from_mode_reply, white_or_its_reported_rgb
     )
-    sections = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    sections = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     lights = 133
 
     yield spec.layout(lights=lights)

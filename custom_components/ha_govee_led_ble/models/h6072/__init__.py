@@ -11,7 +11,7 @@ from ..vocab import (
     colour_from_section_pages,
     described_music,
     every_colour_inline,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .colour import WHITE, static_colour
@@ -19,7 +19,7 @@ from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, extended_music
 
 identity = product_identity(protocols=("1/1", "2/1"))
-connection = Connection(retained_palette=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -31,7 +31,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     colour = StaticColour(
-        send_sections if levels else static_colour, colour_from_section_pages, white_or_its_reported_rgb
+        send_section_rgb_and_kelvin if levels else static_colour, colour_from_section_pages, white_or_its_reported_rgb
     )
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
     yield spec.sections(8, rgb=colour, brightness=via.set_section_levels if levels else None)

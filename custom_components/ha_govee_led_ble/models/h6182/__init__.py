@@ -33,13 +33,13 @@ identity = product_identity(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     type_two = pair == "2/1"
-    first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
+    hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     upload = via.strip_palette_upload if type_two else via.early_upload_then_start
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(20, 254) if first_board and not type_two else via.percent,
+        brightness=via.scaled(20, 254) if hardware_1x and not type_two else via.percent,
         rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
         if type_two
         else white_swatch_sent_as_kelvin(
@@ -49,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
     )
-    if first_board:
+    if hardware_1x:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
     elif type_two and fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)

@@ -37,8 +37,8 @@ connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     type_two = pair == "2/1"
-    first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
-    upload = via.early_upload_then_start if first_board and not type_two else via.strip_palette_upload
+    hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
+    upload = via.early_upload_then_start if hardware_1x and not type_two else via.strip_palette_upload
     white = via.kelvin(2000, 9000)
 
     yield spec.light(

@@ -54,9 +54,9 @@ class MusicSelection:
 
 
 class DeviceState:
-    def __init__(self, model: Callable[[], Resolved], retained_palette: bool) -> None:
+    def __init__(self, model: Callable[[], Resolved], section_pages_report_static_appearance_in_any_mode: bool) -> None:
         self._model = model
-        self.retained_palette = retained_palette
+        self.section_pages_report_static_appearance_in_any_mode = section_pages_report_static_appearance_in_any_mode
         self.fields: dict[FieldKey, Field] = {}
         self._generations = count(1)
         self.appearance_revision = 0
@@ -376,7 +376,7 @@ class DeviceState:
                 elif item.pending_match is not None:
                     item.pending_match = matches
         # Segment pages show the static appearance in static mode, or always where the palette is retained.
-        segments = self.retained_palette or self._observed_static
+        segments = self.section_pages_report_static_appearance_in_any_mode or self._observed_static
         baseline = evidence if self.colour_fallback else values
         for key, value in baseline.items():
             part = isinstance(key, tuple) and key[0] == "part"

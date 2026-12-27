@@ -5,18 +5,18 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection
-from ..vocab import send_sections, white_by_bar
+from ..vocab import send_section_rgb_and_kelvin, white_by_bar
 from .effects import PALETTE
 from .music import MUSIC
 
 identity = product_identity(protocols=("1/1", "2/1", "2/2"))
-connection = Connection(retained_palette=True, part_poll=Clock.EVERY_POLL)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, part_poll=Clock.EVERY_POLL)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     bars = spec.parts(left_bar=(1, 2, 3, 4, 5), right_bar=(6, 7, 8, 9, 10))
     white = via.kelvin(2000, 9000)
-    colour = white_by_bar(send_sections, bars.members)
+    colour = white_by_bar(send_section_rgb_and_kelvin, bars.members)
 
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield bars.controls(

@@ -9,7 +9,7 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .music import selector
@@ -21,7 +21,7 @@ identity = product_identity(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     hdr = unit.wifi_firmware.at_least("2.02.11") and unit.wifi_hardware.one_of("2.01.11")
     white = via.kelvin(2000, 9000)
     lights = read.installed_lights(nominal=90, physical_limit=32767)

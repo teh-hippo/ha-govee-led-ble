@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_sections, white_or_its_reported_rgb
+from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import NATIVE
 from .music import MUSIC
 from .parts import OWN_PROTOCOL, PARTS
@@ -16,7 +16,7 @@ connection = Connection(bulk_partial=True, fresh_only=frozenset({Read.GRADUAL}))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     white = via.kelvin(*KELVIN, palette_aliases=True)
 
     yield spec.light(

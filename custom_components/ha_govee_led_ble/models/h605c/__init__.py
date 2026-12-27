@@ -10,7 +10,7 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .video import WHITE_BALANCE, video
@@ -23,7 +23,7 @@ connection = Connection(fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     fw, wifi = unit.firmware, unit.wifi_firmware
     edges = fw.at_least("1.00.12") and wifi.at_least("1.00.08")
     whole = not edges and fw.at_least("1.00.09") and wifi.at_least("1.00.04") and unit.wifi_hardware.at_least("1.03.30")

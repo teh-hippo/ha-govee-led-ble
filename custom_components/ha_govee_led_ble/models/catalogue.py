@@ -37,8 +37,8 @@ class SceneOperation(IntEnum):
 
     PLAIN = SceneType.PLAIN
     PALETTE = SceneType.PALETTE
-    LAYERED_ORIGINAL = SceneType.LAYERED
-    LAYERED_VERSIONED = 3
+    LAYERED_FORMAT_ZERO = SceneType.LAYERED
+    LAYERED_FORMAT_NONZERO = 3
     GRAFFITI = 4
     NATIVE = SceneType.NATIVE
     COMPOSE = SceneType.COMPOSE
@@ -75,7 +75,7 @@ class Scene:
     def operation(self) -> SceneOperation:
         """Catalogue operation used by lamps that filter by operation rather than command version."""
         if self.scene_type is SceneType.LAYERED and self.scene_format:
-            return SceneOperation.LAYERED_VERSIONED
+            return SceneOperation.LAYERED_FORMAT_NONZERO
         if self.scene_type is SceneType.GRAFFITI:
             return SceneOperation.GRAFFITI
         return SceneOperation(self.scene_type)

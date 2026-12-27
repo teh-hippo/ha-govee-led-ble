@@ -5,15 +5,21 @@ from collections.abc import Iterator
 from ..identity import product_identity
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import StaticColour, colour_from_section_pages, normal_layers, send_sections, white_or_its_reported_rgb
+from ..vocab import (
+    StaticColour,
+    colour_from_section_pages,
+    normal_layers,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+)
 from .music import music
 
 identity = product_identity(query="physical_ic_count", protocols=("2/2", "3/1", "4/1"))
-connection = Connection(retained_palette=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     # The calibration menu ends at 100, but the reply can span the full section mask.
     lights = read.installed_lights(nominal=50, maximum=100, physical_limit=56 * 5)
     white = via.kelvin(1000, 10000) if unit.protocol == "4/1" else via.kelvin(2700, 6500)

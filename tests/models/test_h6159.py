@@ -139,7 +139,7 @@ def test_singleton_music_confirms_and_resumes_without_a_wire_mode_byte(colour: t
     expected = leaves(model, intent)
     assert expected == ("music", 0)
     assert reply.fields["mode"] == expected
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     assert state.matches("mode", expected, reply.fields["mode"])
     assert resumed(model, reply.fields["mode"], state.value) == MusicIntent("music")
 

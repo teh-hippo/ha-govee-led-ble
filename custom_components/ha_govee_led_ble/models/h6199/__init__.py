@@ -9,7 +9,7 @@ from ..vocab import (
     STANDARD_MUSIC_MODES,
     StaticColour,
     colour_from_section_pages,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
 )
 from .colour import original_colour
@@ -39,7 +39,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     white = via.kelvin(2000, 9000)
     colour = StaticColour(
-        original_colour if original else send_sections, colour_from_section_pages, white_or_its_reported_rgb
+        original_colour if original else send_section_rgb_and_kelvin,
+        colour_from_section_pages,
+        white_or_its_reported_rgb,
     )
 
     yield spec.light(

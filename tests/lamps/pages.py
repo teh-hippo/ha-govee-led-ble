@@ -53,7 +53,7 @@ def describe(
         confirm_white=Read.SEGMENTS if confirm_white else None,
     )
     yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
-    yield spec.scenes(_SCENES, via.layered_scenes(versioned=versioned))
+    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned))
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15), via.upload_then_start)
@@ -61,4 +61,9 @@ def describe(
     yield spec.reports(read.mode, read.sections(4 if four else 3))
 
 
-HPAGES = Product("HPAGES", product_identity(protocols=("2/1", "3/1")), describe, Connection(retained_palette=True))
+HPAGES = Product(
+    "HPAGES",
+    product_identity(protocols=("2/1", "3/1")),
+    describe,
+    Connection(section_pages_report_static_appearance_in_any_mode=True),
+)

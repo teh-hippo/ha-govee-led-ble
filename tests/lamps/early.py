@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
-    yield spec.scenes(_SCENES, via.layered_scenes(versioned=versioned))
+    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned))
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(30), via.upload_then_start)
@@ -51,4 +51,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode, read.sections(3))
 
 
-HEARLY = Product("HEARLY", product_identity(protocols=("10/1",)), describe, Connection(retained_palette=True))
+HEARLY = Product(
+    "HEARLY",
+    product_identity(protocols=("10/1",)),
+    describe,
+    Connection(section_pages_report_static_appearance_in_any_mode=True),
+)

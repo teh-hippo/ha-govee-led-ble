@@ -8,20 +8,23 @@ from ..status import Connection
 from ..vocab import (
     colour_from_section_pages_tag_0b_unconfirmed,
     rgbic_layers_with_variants,
-    send_sections,
+    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
 from .music import music
 
 identity = product_identity(protocols=("10/1",))
-connection = Connection(retained_palette=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     white = via.kelvin(2000, 9000, palette_aliases=True)
     colour = white_swatch_sent_as_kelvin(
-        send_sections, white.kelvin, read=colour_from_section_pages_tag_0b_unconfirmed, agrees=white_or_its_reported_rgb
+        send_section_rgb_and_kelvin,
+        white.kelvin,
+        read=colour_from_section_pages_tag_0b_unconfirmed,
+        agrees=white_or_its_reported_rgb,
     )
     lights = 45
 
@@ -32,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(
         unit.menu.scenes,
-        via.layered_scenes(versioned=unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.03")),
+        via.layered_scenes(any_scene_format=unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.03")),
     )
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)

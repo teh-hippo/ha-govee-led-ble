@@ -15,8 +15,8 @@ from ..vocab import (
     colour_from_section_pages_tag_0b_unconfirmed,
     flagged,
     normal_layers,
-    send_masked_sections,
-    send_sections,
+    send_section_rgb,
+    send_section_rgb_and_kelvin,
     send_whole_early,
     white_or_its_reported_rgb,
 )
@@ -43,7 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if shared_reader or segmented:
         reads = colour_from_section_pages_tag_0b_unconfirmed if shared_reader else colour_from_section_pages
         colour = StaticColour(
-            send_sections if shared_reader and fw.at_least("1.06.00") else send_masked_sections,
+            send_section_rgb_and_kelvin if shared_reader and fw.at_least("1.06.00") else send_section_rgb,
             reads,
             white_or_its_reported_rgb,
         )
@@ -53,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.light(
-        power=via.power, brightness=via.scaled(6, 254) if unit.first_board else via.percent, rgb=colour, white=white
+        power=via.power, brightness=via.scaled(6, 254) if unit.hardware_1x else via.percent, rgb=colour, white=white
     )
     if segmented:
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
@@ -62,7 +62,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(via.power_return(readable=False))
     if shared_reader and fw.at_least("1.04.00"):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(versioned=False)
+            unit.menu.scenes,
+            via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=False),
         )
     else:
         yield spec.scenes(

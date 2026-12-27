@@ -641,7 +641,7 @@ class Unit:
         return self.protocol is not None and not self.unlisted
 
     @property
-    def first_board(self) -> bool:
+    def hardware_1x(self) -> bool:
         return self.hardware.in_half_open_range("1.00.00", "2.00.00")
 
     @property
