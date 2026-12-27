@@ -12,6 +12,7 @@ from ..models.part_status import packed_switches
 from ..models.product import Resolved
 from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
+from ..models.status import SCHEMA_READS
 from ..models.vocab import (
     ACK,
     BlankScreenPolicy,
@@ -119,6 +120,29 @@ def decode(
     return reply
 
 
+def decode_schema_reply(schema: str, frame: bytes) -> Reply | None:
+    """A version or protocol ID reply, read before the lamp's rules are chosen; None for anything else."""
+    if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1] or frame[0] != QUERY_PREFIX:
+        return None
+    try:
+        body = parse(schema_root(schema).Notify, frame, 0, 1).body
+    except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
+        return None
+    domain = getattr(body.domain, "name", None)
+    return _schema_reply(domain, body.body) if domain in SCHEMA_READS else None
+
+
+def _schema_reply(domain: str, data: Any) -> Reply:
+    if domain == Read.PROTOCOL_ID:
+        return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
+    if (payload := getattr(data, "version_bytes", None)) is not None:
+        text = _version_text(payload)
+        return Reply((domain, 0), identity={domain: text} if text else {})
+    if (reported := getattr(data, "text_bytes", None)) is not None:
+        return Reply((domain, 0), identity={domain: _version_text(reported)})
+    return Reply((domain, int(data.selector)))
+
+
 def _decode_bulk(
     model: Resolved, body: Any, bulk: BulkAssembly | None, factory_geometry: Callable[[], Geometry] | None
 ) -> Reply | None:
@@ -197,16 +221,11 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.COLOUR_MODE:
             return _colour_mode_reply(model, data)
         case Read.PROTOCOL_ID:
-            return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
+            return _schema_reply(domain, data)
         case _ if (switches := model.status.part_status.replies.get(domain, _no_switches)(model, data)) is not None:
             return Reply((Read.PARTS.value, 0), dict(switches))
         case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
-            if (payload := getattr(data, "version_bytes", None)) is not None:
-                text = _version_text(payload)
-                return Reply((domain, 0), identity={domain: text} if text else {})
-            if (reported := getattr(data, "text_bytes", None)) is not None:
-                return Reply((domain, 0), identity={domain: _version_text(reported)})
-            return Reply((domain, int(data.selector)))
+            return _schema_reply(domain, data)
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             reply = _installed_lights(geometry, data.count, (domain, 0))

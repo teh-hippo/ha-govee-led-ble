@@ -98,7 +98,9 @@ class Connection:
 
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
-IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, *COUNT_READS)
+# Every lamp asks and answers these alike, so they need no rules chosen for the lamp.
+SCHEMA_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE)
+IDENTITY_READS = (*SCHEMA_READS, *COUNT_READS)
 
 
 @dataclass(frozen=True)

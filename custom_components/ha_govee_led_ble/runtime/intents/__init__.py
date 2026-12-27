@@ -1,8 +1,10 @@
 """Validate requests and guard outgoing frames against the model schema."""
 
 from ...models.product import Resolved
+from ...models.status import SCHEMA_READS, ReadName
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
+from ...protocol.writers import standard_queries
 from .controls import _device_frames, _dreamview
 from .controls import brightness_segments as brightness_segments
 from .controls import cancel_light_count as cancel_light_count
@@ -84,6 +86,14 @@ from .video import check_video as check_video
 from .video import edit_video as edit_video
 from .video import fresh_video as fresh_video
 from .video import video_source as video_source
+
+
+def schema_query(schema: str, read: ReadName) -> bytes:
+    """Ask for a version or the protocol ID, the same way on every lamp, before its rules are chosen."""
+    if read not in SCHEMA_READS:
+        raise ValueError(f"{read} needs the lamp's rules")
+    (frame,) = guard(schema, [standard_queries.query(read)], frozenset())
+    return frame
 
 
 def frames(m: Resolved, intent: Intent, *, defer_edges: bool = False) -> list[bytes]:

@@ -18,7 +18,7 @@ from .identity import Identity, ProtocolConflictError
 from .intents import Intent, Snapshot
 from .link import Link
 from .state import DeviceState
-from .status import REPORT, Reply
+from .status import REPORT, Ack, Reply
 from .unexpected import UnexpectedMessages, kind
 
 
@@ -124,19 +124,26 @@ class Device:
         self.observation_revision += 1
         try:
             model = self.identity.current
-            event = status.decode(
-                model,
-                frame,
-                self._bulk,
-                factory_geometry=self.identity.factory_geometry,
-                read_sections=self.commands.read_sections,
-            )
         except ProtocolConflictError:
-            self.link.trace.record(self.link.generation, "notification_ignored", reason="identity_conflict")
-            return  # No schema is available to decode this notification.
-        self._note_unexpected(model, frame, decoded=event is not None)
-        if event is None:
+            # Without chosen rules only a version or protocol ID reply can be read.
+            reply = status.decode_schema_reply(self.model.schema, frame)
+            if reply is None:
+                self.link.trace.record(self.link.generation, "notification_ignored", reason="identity_conflict")
+            else:
+                self._reply(reply, None)
             return
+        event = status.decode(
+            model,
+            frame,
+            self._bulk,
+            factory_geometry=self.identity.factory_geometry,
+            read_sections=self.commands.read_sections,
+        )
+        self._note_unexpected(model, frame, decoded=event is not None)
+        if event is not None:
+            self._reply(event, model)
+
+    def _reply(self, event: Ack | Reply, model: Resolved | None) -> None:
         power_changed = False
         if isinstance(event, Reply):
             if self._reply_generation != self.link.generation:
@@ -147,7 +154,7 @@ class Device:
             self.identity.update(event.identity)
             if event.key == (Read.SCENE_GROUPS.value, 0):
                 self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
-            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model.white_bars:
+            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model is not None and model.white_bars:
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
             for key, value in event.display_only.items():
                 self.state.field(key).rendered = value

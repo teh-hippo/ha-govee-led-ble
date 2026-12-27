@@ -14,6 +14,7 @@ from ..models.actions import Action
 from ..models.appearance import SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
+from ..models.status import SCHEMA_READS
 from ..models.video import FreshVideo
 from ..models.vocab import (
     ACK,
@@ -44,7 +45,7 @@ from .identity import Identity
 from .intents import Intent, Query
 from .link import Link
 from .state import DeviceState, MusicSelection
-from .status import Ack, FieldKey, Reply
+from .status import Ack, FieldKey, Reply, ReplyKey
 from .trace import exception_outcome
 
 __all__ = [
@@ -114,7 +115,7 @@ class Commands:
         self.saved: intents.Saved = intents.unsaved
 
     def observe(self, event: Ack | Reply) -> bool:
-        if isinstance(event, Reply):
+        if isinstance(event, Reply) and event.fields:
             for setting in self.identity.current.own.settings.values():
                 if setting.recall and type(value := event.fields.get(setting.recall.field)) is int:
                     self._recalled[setting.recall.field] = value
@@ -678,7 +679,9 @@ class Commands:
             for step in self.model.identity.reads:
                 if step.read == Read.PROTOCOL_ID and not identity.needs_protocol_query:
                     continue
-                queries = self._queries(self.identity.current, step.read)
+                queries = (
+                    [Query(step.read)] if step.read in SCHEMA_READS else self._queries(self.identity.current, step.read)
+                )
                 if step.reply_interval is None:
                     known = step.read in (Read.FIRMWARE, Read.HARDWARE) and self.model.identity.accepts_known_version(
                         getattr(self.identity, step.read)
@@ -689,7 +692,7 @@ class Commands:
                         await asyncio.sleep(interval)
                 else:
                     for query in queries:
-                        (frame,) = intents.frames(self.identity.current, query)
+                        (frame,) = self._query_frames(query)
                         await self._exchange.wait_for_identity_reply(query.read, frame, step.reply_interval)
             # Some controllers miss the first request but respond once the hardware read has completed.
             if (
@@ -697,7 +700,7 @@ class Commands:
                 and self.identity.firmware_optional
                 and self.identity.firmware is None
             ):
-                await self.read(self._queries(self.identity.current, Read.FIRMWARE), once=True)
+                await self.read([Query(Read.FIRMWARE)], once=True)
             complete = True
         except asyncio.CancelledError:
             await self.link.release()
@@ -763,6 +766,11 @@ class Commands:
             return False
         reported = self.state.field(Read.PHYSICAL_IC_COUNT.value).observed
         return isinstance(reported, int) and reported < minimum
+
+    def _query_frames(self, query: Query) -> list[bytes]:
+        if query.read in SCHEMA_READS:
+            return [intents.schema_query(self.model.schema, query.read)]
+        return intents.frames(self.identity.current, query)
 
     def _queries(self, m: Resolved, read: ReadName) -> list[Query]:
         if read == Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
@@ -1233,29 +1241,32 @@ class Commands:
         """Send queries and return the fields their replies carried. An unanswered query is sent again until it is
         answered; too many misses in a row end the link, so setup or the next poll retries.
         Sent `once`, or where the model may leave it unanswered, a query is asked only once."""
-        # Use the base model until the identity reads finish.
-        sends = [(query, frame) for query in queries for frame in intents.frames(self.identity.current, query)]
+        # Versions and the protocol ID are asked the same way on every lamp, so they need no chosen rules.
+        sends = [(query, frame) for query in queries for frame in self._query_frames(query)]
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
             before_write: Callable[[], None] | None = self._yield_poll if poll else None
-            model = self.identity.current
-            ask_once = once or query.read in model.asked_once
-            if query.read is model.edge_evidence:
-                try:
-                    reply, _pair = await self._read_retained_edges(model, frame, before_write=before_write)
-                except UnansweredError:
-                    continue  # the pair is a setting, so it may go unanswered
-                fresh.update(reply.fields)
-                continue
-            required = (
-                frozenset({Read.FIRMWARE.value, Read.HARDWARE.value})
-                if identity
-                else operations.required_fields(model, query.read)
-            )
+            keys: tuple[ReplyKey | None, ...] | None = None
+            if query.read in SCHEMA_READS:
+                optional = (step.read for step in self.model.identity.reads if step.optional)
+                ask_once, required, keys = once or query.read in optional, frozenset[FieldKey](), ((query.read, 0),)
+            else:
+                model = self.identity.current
+                ask_once = once or query.read in model.asked_once
+                if query.read is model.edge_evidence:
+                    try:
+                        reply, _pair = await self._read_retained_edges(model, frame, before_write=before_write)
+                    except UnansweredError:
+                        continue  # the pair is a setting, so it may go unanswered
+                    fresh.update(reply.fields)
+                    continue
+                required = operations.required_fields(model, query.read)
+            if identity:
+                required = frozenset({Read.FIRMWARE.value, Read.HARDWARE.value})
             previous_total = self.identity.physical_ic_count
             while True:
                 (event,) = await self._exchange.send(
-                    [frame], self.identity.current.pacing.read, required=required, before_write=before_write
+                    [frame], self.model.pacing.read, keys=keys, required=required, before_write=before_write
                 )
                 if answered(event) or ask_once:
                     break

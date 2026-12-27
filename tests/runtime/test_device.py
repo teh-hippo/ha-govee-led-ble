@@ -46,6 +46,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.identity import ProtocolConflictError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     Brightness,
@@ -346,6 +347,17 @@ async def test_a_late_part_reply_cannot_answer_the_next_part_read(hass, lamp, mo
     assert device.state.value(("part", 0)) is False
     assert device.state.value(("part", 4)) is False
     assert lamp.parts == [False, False]
+    await device.release()
+
+
+async def test_a_version_reply_is_read_while_no_rules_can_be_chosen(hass, lamp) -> None:
+    device = Device(hass, ADDRESS, HRGBIC)
+    await device.refresh()
+    device.advertisement({0x8803: bytes.fromhex("ec000a01"), 0x8802: bytes.fromhex("ec000b01")})
+    with pytest.raises(ProtocolConflictError):
+        _ = device.identity.current
+    lamp.clients[-1].notify(frame(QUERY_PREFIX, Domain.firmware, b"1.07.02"))
+    assert device.identity.firmware == "1.07.02"
     await device.release()
 
 
