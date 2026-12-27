@@ -356,7 +356,7 @@ H6020 now offers its built-in music effects, with colours and settings in Studio
 with Beat A and Beat B, and adds a background to Dandelion.
 The main H6093 light now switches the whole lamp, speaker included.  A new **Projection** light switches only the projection,
 and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
-H6093 now offers a hidden **Speaker pairing** switch.  Protocols 1/2 and 2/1 also offer a hidden **Disconnect speaker** button.
+H6093 now offers a hidden **Speaker pairing** switch.  On protocols 1/2 and 2/1, a hidden **Disconnect speaker** button is available only while a Bluetooth speaker is connected.
 On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look edited.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
@@ -390,6 +390,7 @@ On protocol 3/1 below those firmware versions, H6199 no longer offers layered ef
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
+H60B2 heads show a reported colour temperature's tint at full level, as the app does.
 H60B2 palette effects use the same Studio editor as other lamps, with direction as a variation.
 Recreate H60B2 palette effects saved from the earlier editor; there is no migration.
 Before firmware 1.03.01, H6102 and H6127 exclude Stream, Flow and Chase.
