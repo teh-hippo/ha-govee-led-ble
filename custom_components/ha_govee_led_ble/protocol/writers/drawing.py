@@ -2,6 +2,7 @@
 
 import struct
 import zlib
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -45,13 +46,13 @@ def _chunk(tag: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
 
-def png(layer: Layer, width: int) -> bytes:
+def png(pixels: Sequence[Rgb | None], width: int) -> bytes:
     # The drawing surface stores RGB565 before exporting an RGB PNG.
     rows = bytearray()
-    for index, colour in enumerate(layer.pixels):
+    for index, colour in enumerate(pixels):
         if index % width == 0:
             rows.append(0)  # unfiltered scanline
         red, green, blue = colour or (0, 0, 0)
         rows.extend((red // 8 * 8 + red // 32, green // 4 * 4 + green // 64, blue // 8 * 8 + blue // 32))
-    header = struct.pack(">IIBBBBB", width, len(layer.pixels) // width, 8, 2, 0, 0, 0)
+    header = struct.pack(">IIBBBBB", width, len(pixels) // width, 8, 2, 0, 0, 0)
     return b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", header) + _chunk(b"IDAT", zlib.compress(rows)) + _chunk(b"IEND", b"")

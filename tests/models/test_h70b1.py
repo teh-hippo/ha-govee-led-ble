@@ -1,11 +1,15 @@
 """Single-curtain catalogue playback."""
 
 import base64
+import io
 import json
+import os
+import struct
 from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
@@ -182,3 +186,61 @@ def test_fireworks_has_no_speed_and_a_dark_background_unless_one_is_chosen() -> 
 def test_random_takes_a_background_colour_only_where_it_has_one(content, error) -> None:
     with pytest.raises(EffectError, match=error):
         _uploaded({"speed": 50, "palette": [[1, 2, 3]], "secondary": [[0, 0, 0]], **content})
+
+
+def _hex(*colours: tuple[int, int, int]) -> str:
+    return bytes(channel for colour in colours for channel in colour).hex()
+
+
+def _gif_upload(*frames_in: tuple[str, int]) -> tuple[list[bytes], list[tuple[int, Image.Image]]]:
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="2/1")
+    content = {"kind": "gif", "frames": [{"pixels": pixels, "duration": duration} for pixels, duration in frames_in]}
+    sent = frames(model, compile_content(model, content, diy_code=37).intent)
+    batches = [envelope for _, envelope in uploads(sent)]
+    assert {envelope[2] for envelope in batches} == {0x5C}
+    assert [envelope[3:5] for envelope in batches] == [bytes([len(batches), n]) for n in range(1, len(batches) + 1)]
+    body = b"".join(envelope[13:] for envelope in batches)
+    pictures = []
+    position = 1
+    for _ in range(body[0]):
+        duration, size = struct.unpack_from("<HH", body, position)
+        pictures.append((duration, Image.open(io.BytesIO(body[position + 4 : position + 4 + size])).convert("RGB")))
+        position += 4 + size
+    assert not body[position:].strip(b"\0")
+    return sent, pictures
+
+
+def test_gif_import_is_offered_only_on_protocol_2_1() -> None:
+    offered = {protocol: resolve_for(MODELS["H70B1"], protocol=protocol).effects for protocol in ("1/1", "2/1")}
+    assert "gif" not in offered["1/1"] and "gif" in offered["2/1"]
+
+
+def test_gif_frames_keep_their_pictures_and_timing() -> None:
+    red, blue = (255, 0, 0), (0, 0, 255)
+    sent, pictures = _gif_upload((_hex(*[red] * 520), 300), (_hex(*[blue] * 520), 10), (_hex(blue, *[red] * 519), 50))
+    assert [duration for duration, _ in pictures] == [30, 10, 5]
+    assert {pictures[0][1].getpixel((column, row)) for column in range(20) for row in range(26)} == {(255, 0, 0)}
+    assert pictures[2][1].getpixel((0, 0)) == (0, 0, 255) and pictures[2][1].getpixel((1, 0)) == (255, 0, 0)
+    assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
+
+
+def test_a_gif_too_large_for_the_curtain_keeps_evenly_spread_frames_for_its_whole_length() -> None:
+    noisy = [(os.urandom(520 * 3).hex(), 100) for _ in range(9)]
+    _, pictures = _gif_upload(*noisy)
+    assert 1 < len(pictures) < 9
+    assert sum(duration for duration, _ in pictures) == 90
+
+
+@pytest.mark.parametrize(
+    ("frames_in", "error"),
+    [
+        ([], "1 to 500 frames"),
+        ([{"pixels": "00" * 3, "duration": 100}], "20 by 26 colours"),
+        ([{"pixels": "zz" * 1560, "duration": 100}], "20 by 26 colours"),
+        ([{"pixels": "00" * 1560}], "only pixels and duration"),
+    ],
+)
+def test_gif_import_refuses_frames_that_do_not_fit_the_curtain(frames_in, error) -> None:
+    model = resolve_for(MODELS["H70B1"], protocol="2/1")
+    with pytest.raises(EffectError, match=error):
+        compile_content(model, {"kind": "gif", "frames": frames_in}, diy_code=37)

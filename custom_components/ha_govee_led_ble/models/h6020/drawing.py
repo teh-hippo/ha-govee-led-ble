@@ -22,7 +22,7 @@ def _layer(wire: Any, parent: Any, layer: Layer, width: int) -> Any:
     node = child(wire.Layer, parent)
     record = node.record = child(wire.LayerRecord, node)
     record.kind = wire.DrawingTarget[layer.target]
-    record.image = png(layer, width)
+    record.image = png(layer.pixels, width)
     record.len_image = len(record.image)
     record.action, record.speed, record.brightness = layer.action, layer.speed, 100
     record.ordinal = len(parent.layers) + 1
