@@ -33,9 +33,8 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
+    fw, pair = unit.firmware, None if unit.name_chosen else unit.protocol
     type_ten = pair in ("10/1", "10/2")
-    hardware_1x = hw.at_least("1.00.00") and hw.below("2.00.00")
     white = via.kelvin(2000, 9000)
 
     yield spec.light(
@@ -50,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=Read.COLOUR_MODE,
         confirm_white=Read.COLOUR_MODE,
     )
-    if hardware_1x:
+    if unit.hardware_1x:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
     elif pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
