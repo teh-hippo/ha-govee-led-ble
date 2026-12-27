@@ -78,19 +78,16 @@ H6102_REFERENCE_DIFFERENCES = (
         "master withheld section controls; the remapped controller reads fifteen sections and the blending register",
     ),
     (
-        (
-            *H6102_LEGACY,
-            *H6102_SECTIONED,
-            *H6102_EXTENDED,
-            H6102_MASKED[0],
-            *H6102_UNLISTED,
-            *H6102_CONFIGURED_EARLY,
-            "configured-firmware-hardware-pact10.",
-            "configured-hardware-pact10.",
-        ),
+        H6102_LEGACY,
         ("boolean.limit.",),
         "extra",
-        "both controllers offer current limiting from effective hardware 1.00.02 regardless of version source",
+        "the original screen offers current limiting from firmware 1.01.20 on hardware 1.00.02 or later",
+    ),
+    (
+        (*H6102_LATER, "configured-firmware-pact10."),
+        ("boolean.limit.",),
+        "refused",
+        "master offered current limiting on the remapped screen; only the original screen below 1.03.01 offers it",
     ),
     (
         (*H6102_CONFIGURED_EARLY, *H6102_EXTENDED, *H6102_UNLISTED),
