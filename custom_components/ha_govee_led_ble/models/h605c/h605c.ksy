@@ -11,6 +11,7 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/dreamview
+    - ../../protocol/blocks/dreamview_module
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
@@ -428,13 +429,29 @@ types:
     seq:
       - id: setting
         type: u1
-        enum: dreamview::module_setting
+        enum: dreamview_module::selector
+        valid:
+          in-enum: true
       - id: body
         size-eos: true
         type:
           switch-on: setting
           cases:
-            'dreamview::module_setting::same_brightness': flag
+            'dreamview_module::selector::switch': switch_write
+            'dreamview_module::selector::brightness': member_level
+            'dreamview_module::selector::same_brightness': flag
+            'dreamview_module::selector::members': member_connection
+            'dreamview_module::selector::saturation': flag
+            'dreamview_module::selector::sample': sample
+            'dreamview_module::selector::sound': sound
+  switch_write:
+    seq:
+      - id: value
+        type: u1
+      - id: group_id
+        contents: [1]
+      - id: unknown_tail
+        size-eos: true
   flag:
     doc: DreamView off (0) or on (1); also saturation as a percentage.
     seq:
@@ -552,7 +569,12 @@ types:
     seq:
       - id: setting
         type: u1
-        enum: dreamview::module_setting
+        enum: dreamview_module::selector
+        valid:
+          in-enum: true
+      - id: group_id
+        contents: [1]
+        if: setting == dreamview_module::selector::switch
       - id: zeros
         type: u1
         valid: 0
@@ -1213,13 +1235,21 @@ types:
     seq:
       - id: setting
         type: u1
-        enum: dreamview::module_setting
+        enum: dreamview_module::selector
+        valid:
+          in-enum: true
       - id: body
         size-eos: true
         type:
           switch-on: setting
           cases:
-            'dreamview::module_setting::same_brightness': dreamview_flag_reply
+            'dreamview_module::selector::switch': dreamview_flag_reply
+            'dreamview_module::selector::brightness': levels_reply
+            'dreamview_module::selector::same_brightness': dreamview_flag_reply
+            'dreamview_module::selector::members': connections_reply
+            'dreamview_module::selector::saturation': dreamview_flag_reply
+            'dreamview_module::selector::sample': sample_reply
+            'dreamview_module::selector::sound': sound_reply
   dreamview_flag_reply:
     doc: DreamView off (0) or on (1); also saturation as a percentage.
     seq:

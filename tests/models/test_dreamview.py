@@ -39,7 +39,7 @@ def _group(sku: str) -> DreamView:
 
 def test_member_limits() -> None:
     assert {sku: _group(sku).max_members for sku in VIDEO_LAMPS} == {
-        "H605C": 5,
+        "H605C": 7,
         "H6097": 7,
         "H6099": 7,
         "H6199": 5,
@@ -98,3 +98,20 @@ async def test_the_last_member_can_be_dimmed_and_disconnected(lamp, setup_entry)
     for refused in (intents.DreamviewMemberBrightness(limit + 1, 40), intents.DreamviewMemberConnection(limit, True)):
         with pytest.raises(ValueError, match="member"):
             await device.submit(refused)
+
+
+def test_h605c_protocol_1_2_leads_a_module_group_of_seven() -> None:
+    model = resolve_for(MODELS["H605C"], protocol="1/2")
+    assert model.dreamview is not None
+    assert model.dreamview.max_members == 7
+    (switch,) = intents.frames(model, intents.DreamviewSwitch(True))
+    assert switch[:5] == bytes([0x33, 0x60, 0x01, 0x01, 0x01])
+    (sample,) = intents.frames(model, intents.DreamviewSample("part", "movie"))
+    assert sample[:5] == bytes([0x33, 0x60, 0x0A, 0x01, 0x01])
+    intents.frames(model, intents.DreamviewMemberBrightness(7, 40))
+    with pytest.raises(ValueError, match="member"):
+        intents.frames(model, intents.DreamviewMemberBrightness(8, 40))
+    reply = decode(model, frame(0xAA, 0x60, 0x05, *[1, 0] * 5))
+    assert isinstance(reply, Reply)
+    assert reply.fields == {Read.DREAMVIEW_MEMBERS.value: (1, 0) * 5}
+    assert resolve_for(MODELS["H605C"], protocol="1/1").dreamview.max_members == 5
