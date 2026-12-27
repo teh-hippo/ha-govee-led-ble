@@ -14,6 +14,10 @@ CATALOGUE_MARKER = (
     "master sent the catalogue's leading 50; the reference checks it, drops it and sends the rest.  An H60A6 owner "
     "saw paint drawn one byte early with it and correctly without it (#862)"
 )
+RIPPLE_SCENE_ONLY = (
+    "master offered a ripple template that replayed a catalogue ripple scene at a chosen speed; the reference builds "
+    "ripples only through its advanced design and plays catalogue ripples as scenes, and the rebuild follows it"
+)
 HOPPING_BASE = "The reference starts Hopping with base RGB 1,1,1; master sent black."
 FAILURES: tuple[Failure, ...] = (
     ("H60B2", "unidentified", "music.hopping", "differs", HOPPING_BASE),
@@ -31,6 +35,8 @@ FAILURES: tuple[Failure, ...] = (
         ("H60B0", "", f"=query.{version}", "refused", "the reference reads both BLE versions in the combined reply")
         for version in ("firmware", "hardware")
     ),
+    ("H60B0", "pact1.1", "effect.multi-layer.template:h60b0:combined", "refused", RIPPLE_SCENE_ONLY),
+    ("H60B0", "pact1.2", "effect.multi-layer.template:h60b0:combined", "refused", RIPPLE_SCENE_ONLY),
     ("H60B0", "pact1.1", "effect.advanced.template:h60b0:1:1:1", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60B0", "pact1.2", "effect.advanced.template:h60b0:1:1:1", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60B0", "pact1.1", "effect.single-layer.template:h60b0:1:single:1", "refused", DIY_DESTINATION_FROM_ONE),
