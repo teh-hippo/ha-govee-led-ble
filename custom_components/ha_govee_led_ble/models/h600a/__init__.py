@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing, Read
+from ..status import Read
 from ..vocab import (
     WHOLE_LIGHT_PALETTE,
     colour_from_mode_reply_not_mode_0b,
@@ -14,10 +14,10 @@ from ..vocab import (
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.13))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500)
     yield spec.light(
         power=via.power,
@@ -28,8 +28,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_white=Read.COLOUR_MODE,
     )
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
-    yield spec.design(unit.menu.palettes(WHOLE_LIGHT_PALETTE, combined=True), via.upload_then_start)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(wait))
+    upload = via.upload_then_start.with_before_write_interval(wait)
+    yield spec.design(unit.menu.palettes(WHOLE_LIGHT_PALETTE, combined=True), upload)
 
     yield spec.reports(read.power, read.brightness, read.static_mode, read.scene, read.external_music)
 

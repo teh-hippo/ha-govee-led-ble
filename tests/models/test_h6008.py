@@ -131,7 +131,7 @@ async def test_bulb_spaces_forest_fragments_and_activation(device, lamp, monkeyp
     monkeypatch.setattr(lamp, "handle", record)
     assert await device.submit(Scene("forest"))
     assert len(times) == 4
-    assert all(later - earlier >= 0.125 for earlier, later in pairwise(times))
+    assert all(later - earlier >= 0.115 for earlier, later in pairwise(times))
 
 
 @pytest.mark.parametrize("verdict", ["accepted", "refused", "unanswered"])

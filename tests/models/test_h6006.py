@@ -5,11 +5,19 @@ from time import monotonic
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.protocol.transport import BYTE_INDEX_UPLOAD_PREFIX, COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, PaletteDiy, Scene
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    Colour,
+    ColourTemp,
+    PaletteDiy,
+    Scene,
+    before_write_interval,
+)
 from tests.fake_lamp import ADDRESS, frame, heard
+from tests.identified import resolve_for
 
 LAMP_SKU = "H6006"
 
@@ -59,7 +67,7 @@ async def test_scene_upload_verdict_controls_activation(device, lamp, monkeypatc
         assert lamp.mode == b"\x04\x0d\x00"
         assert not any(packet[0] == COMMAND_PREFIX for packet in lamp.written)
     assert len(writes) == 3
-    assert all(later - earlier >= 0.125 for earlier, later in pairwise(writes))
+    assert all(later - earlier >= 0.115 for earlier, later in pairwise(writes))
 
 
 @pytest.mark.parametrize(
@@ -82,3 +90,13 @@ async def test_custom_palette_uses_its_own_slot_and_returns_to_white(device, lam
     assert lamp.mode == b"\x0a\x17\x00"
     assert await device.submit(ColourTemp(4000))
     assert lamp.mode is None and lamp.kelvin == 4000
+
+
+@pytest.mark.parametrize("sku", ["H6006", "H6008", "H600A", "H600B", "H601C"])
+@pytest.mark.parametrize(
+    ("hardware", "wait"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.00.01", 0.0)]
+)
+def test_scene_and_palette_uploads_wait_only_on_hardware_the_app_paces(sku: str, hardware: str, wait: float) -> None:
+    model = resolve_for(registry.MODELS[sku], hardware=hardware)
+    palette = PaletteDiy(((5, 0),), 50, ((17, 34, 51),), False, 23)
+    assert before_write_interval(model, Scene("forest")) == before_write_interval(model, palette) == wait
