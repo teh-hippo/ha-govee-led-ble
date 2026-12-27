@@ -488,7 +488,7 @@ def test_indexed_parts_are_written_independently() -> None:
 
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_brightness_reports_use_the_resolved_register(model: Product) -> None:
-    for resolved in model.variants:
+    for resolved in (variant for variant in model.variants if variant.status.reads_unasked):
         offset = b"\x02" if model.sku == "H607C" else b""  # its report puts another byte first
         raw = (bytes([0xEE, 0x20]) + offset + bytes([resolved.commands.brightness(50)])).ljust(19, b"\0")
         packet = raw + bytes([xor_checksum(raw)])
@@ -1262,11 +1262,11 @@ def test_layer_templates_start_their_scene_and_another_while_edited(sku: str, pr
 
 @pytest.mark.parametrize(("sku", "protocol"), LAYER_TEMPLATES_20_TO_32)
 @pytest.mark.parametrize(
-    ("hardware", "template_wait", "authored_wait"),
-    [("1.00.03", 0.12, 0.12), ("2.01.05", 0.0, 0.12), ("3.00.01", 0.0, 0.0)],
+    ("hardware", "layer_wait", "scene_wait", "music_wait"),
+    [("1.00.03", 0.12, 0.12, 0.3), ("2.01.05", 0.0, 0.12, 0.0), ("3.00.01", 0.0, 0.0, 0.0)],
 )
-def test_authored_layers_keep_their_brightness_algorithm_and_wait_on_their_own_boards(
-    sku: str, protocol: str, hardware: str, template_wait: float, authored_wait: float
+def test_authored_layers_keep_their_brightness_algorithm_and_wait_as_templates_do(
+    sku: str, protocol: str, hardware: str, layer_wait: float, scene_wait: float, music_wait: float
 ) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware="1.06.00", hardware=hardware)
     template = layered_template(model, model.layered_presets[0].preset_id)
@@ -1276,10 +1276,10 @@ def test_authored_layers_keep_their_brightness_algorithm_and_wait_on_their_own_b
     assert isinstance(authored, LayeredEffect) and isinstance(applied, LayeredEffect)
     assert {layer.layer_flags >> 4 for layer in authored.layers} == {3}
     assert {layer.layer_flags >> 4 for layer in applied.layers} == {3}
-    assert before_write_interval(model, applied) == template_wait
-    assert before_write_interval(model, authored) == authored_wait
-    assert model.scenes is not None
-    assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == authored_wait
+    assert before_write_interval(model, applied) == before_write_interval(model, authored) == layer_wait
+    assert model.scenes is not None and model.music_spec is not None
+    assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == scene_wait
+    assert model.music_spec.before_write_interval == music_wait
 
 
 @pytest.mark.parametrize(("lights", "offered"), [(None, False), (0, False), (-1, False), (1, True)])

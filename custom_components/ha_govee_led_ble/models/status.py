@@ -199,6 +199,7 @@ class StandardStatus:
     bulk_connect: BulkReads = ()
     bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
     reports_light_count: bool = False
+    reads_unasked: bool = True
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
     section_colour: SectionColour | None = None  # None: the section pages are always right
