@@ -276,6 +276,10 @@ class Upload:
             )
         )
 
+    def with_before_write_interval(self, seconds: float) -> Upload:
+        """The lamp waits this long before each write of the request, the first and the start included."""
+        return Upload(replace(self.route, before_write_interval=seconds))
+
     def with_packet_gap(self, seconds: float) -> Upload:
         """The lamp waits this long after each byte-index upload packet."""
         if self.route.transfer is not Transfer.BYTE_INDEX:

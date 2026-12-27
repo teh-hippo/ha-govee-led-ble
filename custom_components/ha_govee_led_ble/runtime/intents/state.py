@@ -122,6 +122,8 @@ def before_write_interval(m: Resolved, intent: Intent) -> float | None:
     """Seconds the lamp needs before each write of this request; None: its pacing decides."""
     if isinstance(intent, MusicIntent):
         return m.music_spec.before_write_interval if m.music_spec else None
+    if isinstance(intent, Scene):
+        return m.scenes.before_write_interval if m.scenes else None
     route = _route(m, intent)
     return route.before_write_interval if route else None
 

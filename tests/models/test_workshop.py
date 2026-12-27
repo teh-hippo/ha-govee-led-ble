@@ -30,7 +30,7 @@ def _h6199(protocol, firmware, hardware):
 
 @pytest.mark.parametrize(
     ("protocol", "firmware", "hardware"),
-    [(1, "1.06.00", "1.00.00"), (2, "1.07.01", "3.02.01"), (2, "1.07.02", "3.04.00")],
+    [(1, "1.06.00", "1.00.00"), (2, "1.07.01", "3.02.01"), (3, "1.07.01", "3.04.00")],
 )
 def test_h6199_workshop_unavailable(protocol, firmware, hardware):
     model = MODELS["H6199"].resolve(protocol=f"{protocol}/1", advertised=True, firmware=firmware, hardware=hardware)
@@ -70,7 +70,7 @@ def test_h6199_workshop_unavailable(protocol, firmware, hardware):
         pytest.param(_h6199(1, b"1.06.01", b"1.00.00"), 402, False, id="early"),
         pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), 402, False, id="standard"),
         pytest.param(_h6199(2, b"1.07.02", b"3.05.00"), 402, False, id="standard-later-board"),
-        pytest.param(_h6199(3, b"1.06.00", b"3.04.00"), 402, False, id="newer-3"),
+        pytest.param(_h6199(3, b"1.07.02", b"3.04.00"), 402, False, id="newer-3"),
         pytest.param(_h6199(4, b"1.06.00", b"3.04.00"), 402, False, id="newer-4"),
     ],
     indirect=["lamp"],

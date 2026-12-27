@@ -299,6 +299,10 @@ and 300 ms before each music write on hardware 1.x.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects are sent with brightness algorithm 1.
 
+H6199 offers layered effects on protocol 4/1, or from firmware 1.06.01 on hardware 1.x and 1.07.02 on other known
+hardware.  On hardware 1.x and 2.01.xx it waits 120 ms before each write of a scene, palette or layered effect request.
+Palettes on protocol 1/1 keep their fixed 120 ms wait on all hardware.
+
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
 H60B2 palette effects use the same Studio editor as other lamps, with direction as a variation.

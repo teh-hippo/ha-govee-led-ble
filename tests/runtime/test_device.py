@@ -22,6 +22,7 @@ from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.product import Design, Sections, Video
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
 from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
@@ -1468,6 +1469,25 @@ async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, 
         await device.release()
     writes = [index for index, event in enumerate(events) if event != 0.02]
     assert len(writes) > 2
+    assert all(index and events[index - 1] == 0.02 for index in writes)
+
+
+async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lamp, monkeypatch) -> None:
+    def scene_interval(unit, spec, via, read):
+        for item in MODEL.describe(unit, spec, via, read):
+            yield replace(item, before_write_interval=0.02) if isinstance(item, Scenes) else item
+
+    device = Device(hass, ADDRESS, replace(FAST, describe=scene_interval))
+    scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes.fromhex("01000000000000000100000000"))
+    monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _catalogue: {"test": scene})
+    await device.refresh()
+    events = timeline(lamp, monkeypatch)
+    try:
+        await device.submit(Scene("test"))
+    finally:
+        await device.release()
+    writes = [index for index, event in enumerate(events) if event != 0.02]
+    assert len(writes) > 2 and events[writes[-1]] == COMMAND_PREFIX
     assert all(index and events[index - 1] == 0.02 for index in writes)
 
 

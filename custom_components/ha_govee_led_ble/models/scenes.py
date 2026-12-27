@@ -23,6 +23,10 @@ class SceneRoute:
     # The lamp's own upload of a composed scene and its speed option.
     compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
     confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
+    before_write_interval: float | None = None  # seconds before each write of a scene request; None: the lamp's pacing
+
+    def with_before_write_interval(self, seconds: float) -> SceneRoute:
+        return replace(self, before_write_interval=seconds)
 
 
 @dataclass(frozen=True)
@@ -89,4 +93,5 @@ def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = 
         native_speeds=route.native_speeds,
         compose=route.compose,
         confirm_start=route.confirm_start,
+        before_write_interval=route.before_write_interval,
     )
