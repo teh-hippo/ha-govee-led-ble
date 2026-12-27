@@ -154,6 +154,17 @@
         "brightness": {"name": "Brightness", "description": "Logo brightness as a percentage."}
       }
     },
+    "start_game": {
+      "name": "Start game",
+      "description": "Start the lamp's sound wave or clap game. The clap game's action display also starts a five-minute round.",
+      "fields": {
+        "game": {"name": "Game", "description": "Which game to play."},
+        "sensitivity": {"name": "Sensitivity", "description": "How readily the microphone responds."},
+        "level": {"name": "Level", "description": "Sound wave game level."},
+        "display": {"name": "Display", "description": "How the clap game shows each clap."},
+        "difficulty": {"name": "Difficulty", "description": "Clap game difficulty with the action display."}
+      }
+    },
     "get_lamp_presets": {
       "name": "Get lamp presets",
       "description": "Read the presets stored on the lamp in their current order."
@@ -550,6 +561,14 @@
       "logo": {
         "name": "Logo",
         "state": {"auto": "Automatic", "custom": "Custom"}
+      },
+      "game": {
+        "name": "Game",
+        "state": {"sound_wave": "Sound wave", "clap": "Clap"}
+      },
+      "game_result": {
+        "name": "Game result",
+        "state": {"won": "Won", "lost": "Lost"}
       },
       "white_balance_calibrated": {
         "name": "White balance calibration",

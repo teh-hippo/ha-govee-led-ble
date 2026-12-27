@@ -24,6 +24,34 @@ enums:
     0x41: power_on_behaviour
     0x60: dreamview_module
     0xa3: gradual
+  multi_sub:
+    0x04: scene
+    0x0a: diy
+    0x13: music
+    0x14: game
+    0x15: static
+  colour_mode:
+    0x00: video
+    0x04: scene
+    0x0a: diy
+    0x13: music
+    0x14: game
+    0x15: static
+    0x16: music_indicator
+  lamp_report:
+    0x20: brightness
+    0x30: detail
+    0x35: game_result
+    0x60: dreamview
+  game:
+    0x00: sound_wave
+    0x01: clap
+  game_display:
+    0x00: cycle
+    0x01: action
+  game_write:
+    0x01: settings
+    0x02: start
 types:
   write:
     seq:
@@ -289,22 +317,94 @@ types:
     seq:
       - id: sub
         type: u1
-        enum: standard_commands::multi_sub
+        enum: multi_sub
         valid:
           any-of:
-            - standard_commands::multi_sub::scene
-            - standard_commands::multi_sub::diy
-            - standard_commands::multi_sub::music
-            - standard_commands::multi_sub::static
+            - multi_sub::scene
+            - multi_sub::diy
+            - multi_sub::music
+            - multi_sub::static
+            - multi_sub::game
       - id: sub_body
         size: 16
         type:
           switch-on: sub
           cases:
-            'standard_commands::multi_sub::scene': scene_with_music
-            'standard_commands::multi_sub::diy': diy_selector
-            'standard_commands::multi_sub::music': music_selector
-            'standard_commands::multi_sub::static': static_cmd
+            'multi_sub::scene': scene_with_music
+            'multi_sub::diy': diy_selector
+            'multi_sub::music': music_selector
+            'multi_sub::static': static_cmd
+            'multi_sub::game': game_cmd
+  game_cmd:
+    doc: Settings choose and set up a game; start begins a timed round of the clap game's action display.
+    seq:
+      - id: write
+        type: u1
+        enum: game_write
+        valid:
+          in-enum: true
+      - id: body
+        size-eos: true
+        type:
+          switch-on: write
+          cases:
+            'game_write::settings': game_settings
+            'game_write::start': game_start
+  game_settings:
+    seq:
+      - id: sensitivity
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: game
+        type: u1
+        enum: game
+        valid:
+          in-enum: true
+      - id: details
+        type:
+          switch-on: game
+          cases:
+            'game::sound_wave': sound_wave_settings
+            'game::clap': clap_settings
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  sound_wave_settings:
+    seq:
+      - id: level
+        type: u1
+        valid:
+          min: 1
+          max: 7
+      - id: interval
+        doc: Set by the level.
+        type: u2le
+  clap_settings:
+    seq:
+      - id: display
+        type: u1
+        enum: game_display
+        valid:
+          in-enum: true
+      - id: difficulty
+        doc: Zero unless the display is action.
+        type: u1
+        valid:
+          max: 2
+  game_start:
+    seq:
+      - id: status
+        type: u1
+        valid: 0
+      - id: seconds
+        type: u2le
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
   scene_with_music:
     seq:
       - id: code
@@ -945,18 +1045,19 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: standard_status::colour_mode
+        enum: colour_mode
       - id: mode_body
         size: 16
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::static': static_reply
-            'standard_status::colour_mode::scene': scene_reply
-            'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music_indicator': mode_indicator
-            'standard_status::colour_mode::video': mode_indicator
-            'standard_status::colour_mode::music': standard_status::styled_music_reply(true)
+            'colour_mode::static': static_reply
+            'colour_mode::scene': scene_reply
+            'colour_mode::diy': diy_reply
+            'colour_mode::music_indicator': mode_indicator
+            'colour_mode::video': mode_indicator
+            'colour_mode::music': standard_status::styled_music_reply(true)
+            'colour_mode::game': game_reply
   mode_indicator:
     seq:
       - id: unknown_tail
@@ -967,6 +1068,35 @@ types:
         type: u1
       - id: kelvin
         type: s2be
+      - id: unknown_tail
+        size-eos: true
+  game_reply:
+    seq:
+      - id: sensitivity
+        type: u1
+      - id: game
+        type: u1
+        enum: game
+        valid:
+          in-enum: true
+      - id: setting
+        doc: The sound wave game's level, or the clap game's display.
+        type: u1
+      - id: difficulty
+        type: u1
+      - id: elapsed_ms
+        doc: How long the clap game's round has run; all ones or zero when none is running.
+        type: b24le
+      - id: unknown_tail
+        size-eos: true
+  game_result_report:
+    seq:
+      - id: status
+        doc: Two when the round was won.
+        type: u1
+      - id: elapsed_ms
+        doc: How long the winning round took.
+        type: b24le
       - id: unknown_tail
         size-eos: true
   scene_reply:
@@ -1051,20 +1181,22 @@ types:
     seq:
       - id: report
         type: u1
-        enum: lamp_reports::report
+        enum: lamp_report
         valid:
           any-of:
-            - lamp_reports::report::brightness
-            - lamp_reports::report::detail
-            - lamp_reports::report::dreamview
+            - lamp_report::brightness
+            - lamp_report::detail
+            - lamp_report::dreamview
+            - lamp_report::game_result
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
-            'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': detail_reply
-            'lamp_reports::report::dreamview': music_group_report
+            'lamp_report::brightness': lamp_reports_brightness_reply
+            'lamp_report::detail': detail_reply
+            'lamp_report::dreamview': music_group_report
+            'lamp_report::game_result': game_result_report
   lamp_reports_brightness_reply:
     seq:
       - id: value

@@ -466,6 +466,10 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def async_set_logo(self, color: Rgb | None = None, brightness: int | None = None) -> None:
         await self._submit(intents.SetOwn("logo", {"colour": color, "brightness": brightness}))
 
+    async def async_start_game(self, game: str, sensitivity: int, level: int, display: str, difficulty: str) -> None:
+        chosen = {"sensitivity": sensitivity, "level": level, "display": display, "difficulty": difficulty}
+        await self._submit(intents.SetOwn("game", {"game": game, **chosen}))
+
     async def async_get_lamp_presets(self) -> dict[str, Any]:
         return await self._lamp_presets(None)
 

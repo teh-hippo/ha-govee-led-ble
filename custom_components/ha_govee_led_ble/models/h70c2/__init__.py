@@ -12,6 +12,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .effects import EXTENDED_PALETTE, PALETTE
+from .game import OWN as GAMES
 from .music import extended_music, music
 from .templates import templates
 
@@ -45,6 +46,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers(templates), via.workshop_then_start)
 
     yield spec.reports(read.mode, read.sections(4))
+    if unit.firmware.at_least("1.00.10"):
+        yield GAMES
 
 
 def identify(evidence: Advertised) -> Decision:

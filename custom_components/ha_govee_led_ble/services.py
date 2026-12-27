@@ -45,6 +45,13 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Inclusive("color", "custom"): vol.All(vol.ExactSequence((_whole(0, 255),) * 3), vol.Coerce(tuple)),
         vol.Inclusive("brightness", "custom"): _whole(1, PERCENT_MAX),
     },
+    "start_game": {
+        vol.Required("game"): vol.In(["sound_wave", "clap"]),
+        vol.Optional("sensitivity", default=50): _whole(1, PERCENT_MAX),
+        vol.Optional("level", default=2): _whole(1, 7),
+        vol.Optional("display", default="cycle"): vol.In(["cycle", "action"]),
+        vol.Optional("difficulty", default="low"): vol.In(["low", "medium", "high"]),
+    },
     "paint_segments": {
         vol.Optional("rgb_scale", default=PERCENT_MAX): _whole(0, PERCENT_MAX),
         vol.Required("groups"): vol.All(

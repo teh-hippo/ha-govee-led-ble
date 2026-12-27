@@ -4,6 +4,24 @@ set_logo:
     color: {selector: {color_rgb:}}
     brightness:
       selector: {number: {min: 1, max: 100, step: 1, unit_of_measurement: "%"}}
+start_game:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    game:
+      required: true
+      selector: {select: {options: [sound_wave, clap]}}
+    sensitivity:
+      default: 50
+      selector: {number: {min: 1, max: 100, step: 1}}
+    level:
+      default: 2
+      selector: {number: {min: 1, max: 7, step: 1}}
+    display:
+      default: cycle
+      selector: {select: {options: [cycle, action]}}
+    difficulty:
+      default: low
+      selector: {select: {options: [low, medium, high]}}
 get_lamp_presets:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
 edit_lamp_presets:

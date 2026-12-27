@@ -9,8 +9,10 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
-from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, SetOwn, frames
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.e2e.test_studio import compact_live_status
+from tests.frames import frame
 from tests.identified import resolve_for
 from tests.studio_client import live
 
@@ -139,3 +141,63 @@ def test_paint_refuses_another_slot() -> None:
 def _paint() -> dict:
     segments = [[255, 0, 0]] + [None] * 199
     return {"kind": PAINTED_KIND, "effect": "clockwise", "speed": 50, "brightness": 100, "segments": segments}
+
+
+_ACTION = (("sensitivity", 50), ("display", "action"))
+
+
+def _game(game: str, **values: object) -> SetOwn:
+    chosen = {"sensitivity": 50, "level": 2, "display": "cycle", "difficulty": "low"}
+    return SetOwn("game", {"game": game, **chosen, **values})
+
+
+@pytest.mark.parametrize(
+    ("request_", "sent"),
+    [
+        (_game("sound_wave", sensitivity=60, level=3), ["330514013c00032a0000"]),
+        (_game("sound_wave", level=7), ["330514013200077e0000"]),
+        (_game("clap", difficulty="high"), ["33051401320100000000"]),
+        (_game("clap", display="action", difficulty="medium"), ["33051401320101010000", "33051402002c01000000"]),
+    ],
+)
+def test_games_write_as_the_lamp_expects(request_: SetOwn, sent: list[str]) -> None:
+    assert [packet[:10].hex() for packet in frames(_at("1.00.10"), request_)] == sent
+
+
+def test_games_start_at_firmware_1_00_10() -> None:
+    with pytest.raises(ValueError, match="no game setting"):
+        frames(_at("1.00.09"), _game("clap"))
+
+
+@pytest.mark.parametrize(
+    ("value", "message"), [({"level": 8}, "between 1 and 7"), ({"sensitivity": 0}, "between 1 and 100")]
+)
+def test_games_refuse_settings_out_of_range(value: dict, message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        frames(_at("1.00.10"), _game("sound_wave", **value))
+
+
+@pytest.mark.parametrize(
+    ("body", "game"),
+    [
+        ("3c0003", ("sound_wave", (("sensitivity", 60), ("level", 3)))),
+        ("3201000000000000", ("clap", (("sensitivity", 50), ("display", "cycle")))),
+        ("3201010230750000", ("clap", (*_ACTION, ("difficulty", "high"), ("remaining_seconds", 270)))),
+        ("32010101ffffff", ("clap", (*_ACTION, ("difficulty", "medium"), ("remaining_seconds", 0)))),
+    ],
+)
+def test_games_read_from_the_mode_reply(body: str, game: tuple) -> None:
+    reply = decode(_at("1.00.10"), frame(0xAA, 0x05, 0x14, bytes.fromhex(body.ljust(16, "0")[:32])))
+    assert isinstance(reply, Reply)
+    assert reply.fields["mode"] == ("game", None) and reply.fields["game"] == game
+
+
+def test_other_modes_clear_the_game() -> None:
+    reply = decode(_at("1.00.10"), frame(0xAA, 0x05, 0x04, 0x01, 0x00))
+    assert isinstance(reply, Reply) and reply.fields["game"] is None
+
+
+@pytest.mark.parametrize(("body", "result"), [("02983a00", ("won", (("seconds", 15.0),))), ("01", ("lost", ()))])
+def test_clap_rounds_report_their_result(body: str, result: tuple) -> None:
+    reply = decode(_at("1.00.10"), frame(0xEE, 0x35, bytes.fromhex(body)))
+    assert isinstance(reply, Reply) and reply.fields["game_result"] == result

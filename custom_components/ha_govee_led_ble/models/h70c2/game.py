@@ -1,0 +1,137 @@
+"""The sound wave and clap games, and the result the lamp reports when a clap round ends."""
+
+from collections.abc import Mapping
+from functools import partial
+from typing import TYPE_CHECKING, Any
+
+from ...protocol.converters import PERCENT_MAX
+from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.writers import standard_queries
+from ..own_protocol import OwnProtocol, OwnSetting
+from ..vocab import SensorSpec
+
+if TYPE_CHECKING:
+    from ..product import Resolved
+
+_GAMES = ("sound_wave", "clap")
+_DISPLAYS = ("cycle", "action")
+_DIFFICULTIES = ("low", "medium", "high")
+_LEVELS = 7
+_INTERVALS = (14, 28, 42, 56, 70, 98, 126)
+_ROUND_MS = 300_000
+_UNSET_MS = 0xFFFFFF
+_WON = 2
+_WON_RESULT, _LOST_RESULT = "won", "lost"
+
+
+def _wire() -> Any:
+    return schema_root("h70c2")
+
+
+def _frame(game: Any) -> bytes:
+    wire = _wire()
+    root = wire.Write()
+    root.header = schema_root("framing").Prefix.command
+    root.body = child(wire.CommandWrite, root)
+    root.body.opcode = wire.CommandOp.multi
+    root.body.body = multi = child(wire.SegmentedMulti, root.body)
+    multi.sub = wire.MultiSub.game
+    multi.sub_body = command = child(wire.GameCmd, multi)
+    game(wire, command)
+    return serialize_frame(root)
+
+
+def _whole(value: object, low: int, high: int) -> int:
+    if type(value) is not int or not low <= value <= high:
+        raise ValueError(f"game setting must be between {low} and {high}")
+    return value
+
+
+def _settings(values: Mapping[str, Any]) -> tuple[str, int, int, int | None]:
+    game, display = values["game"], values["display"]
+    if game not in _GAMES or display not in _DISPLAYS or values["difficulty"] not in _DIFFICULTIES:
+        raise ValueError("unknown game setting")
+    sensitivity = _whole(values["sensitivity"], 1, PERCENT_MAX)
+    if game == "sound_wave":
+        return game, sensitivity, _whole(values["level"], 1, _LEVELS), None
+    action = display == "action"
+    return game, sensitivity, _DISPLAYS.index(display), _DIFFICULTIES.index(values["difficulty"]) if action else 0
+
+
+def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
+    game, sensitivity, setting, difficulty = _settings(values)
+
+    def settings(wire: Any, command: Any) -> None:
+        command.write = wire.GameWrite.settings
+        command.body = body = child(wire.GameSettings, command)
+        body.sensitivity, body.game = sensitivity, wire.Game[game]
+        if difficulty is None:
+            body.details = details = child(wire.SoundWaveSettings, body)
+            details.level, details.interval = setting, _INTERVALS[setting - 1]
+        else:
+            body.details = details = child(wire.ClapSettings, body)
+            details.display, details.difficulty = wire.GameDisplay(setting), difficulty
+        body.zeros = [0] * (15 - 2 - (3 if difficulty is None else 2))
+
+    def start(wire: Any, command: Any) -> None:
+        command.write = wire.GameWrite.start
+        command.body = body = child(wire.GameStart, command)
+        body.status, body.seconds, body.zeros = 0, _ROUND_MS // 1000, [0] * 12
+
+    frames = [_frame(settings)]
+    return [*frames, _frame(start)] if game == "clap" and setting == 1 else frames
+
+
+def _attributes(game: str, sensitivity: int, setting: int, difficulty: int, remaining_ms: int) -> dict[str, object]:
+    if game == "sound_wave":
+        return {"sensitivity": sensitivity, "level": setting}
+    if setting != 1:
+        return {"sensitivity": sensitivity, "display": "cycle"}
+    return {
+        "sensitivity": sensitivity,
+        "display": "action",
+        "difficulty": _DIFFICULTIES[min(difficulty, len(_DIFFICULTIES) - 1)],
+        "remaining_seconds": remaining_ms // 1000,
+    }
+
+
+def _value(game: str, attributes: Mapping[str, object]) -> tuple[str, tuple[tuple[str, object], ...]]:
+    return game, tuple(attributes.items())
+
+
+def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
+    if getattr(data.mode, "name", None) != "game":
+        return {"game": None}
+    body = data.mode_body
+    elapsed = body.elapsed_ms
+    remaining = 0 if elapsed in (0, _UNSET_MS) or elapsed > _ROUND_MS else _ROUND_MS - elapsed
+    game = body.game.name
+    return {"game": _value(game, _attributes(game, body.sensitivity, body.setting, body.difficulty, remaining))}
+
+
+def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:
+    game, sensitivity, setting, difficulty = _settings(values)
+    shown = _attributes(game, sensitivity, setting, difficulty or 0, _ROUND_MS)
+    return {"game": _value(game, shown), "mode": ("game", None)}
+
+
+def _result(_m: Resolved, data: Any) -> Mapping[Any, object]:
+    if data.status != _WON:
+        return {"game_result": (_LOST_RESULT, ())}
+    return {"game_result": (_WON_RESULT, (("seconds", round(data.elapsed_ms / 1000, 1)),))}
+
+
+def _state(value: object) -> str | None:
+    return value[0] if isinstance(value, tuple) else None
+
+
+def _details(value: object) -> Mapping[str, object] | None:
+    return dict(value[1]) if isinstance(value, tuple) else None
+
+
+OWN = OwnProtocol(
+    settings={"game": OwnSetting(_set, _shows, spec=SensorSpec("game", _GAMES, state=_state, attributes=_details))},
+    sensors={"game_result": SensorSpec("game_result", (_WON_RESULT, _LOST_RESULT), state=_state, attributes=_details)},
+    queries=dict.fromkeys(("game", "game_result"), partial(standard_queries.query, "colour_mode")),
+    replies={"colour_mode": _reported, "game_result": _result},
+)
