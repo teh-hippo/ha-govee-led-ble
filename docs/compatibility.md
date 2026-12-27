@@ -480,6 +480,7 @@ Older Paint, music and native documents are not converted for playback.
 H60A6 native preset 15 (Color Painting) uses family 798 and selector 254.  Direct Paint uses selector 800.
 Spatial saves motion settings separately from native imports.  Existing native DIY imports keep selector 254.  Unsupported motions are not substituted.
 H60A6 Spatial motions now save a background colour and offer Spin 1 and Spin 2.  Graffiti saves as a drawing.
+H60A6 Graffiti drawings saved on v10.0.0-rc.1 to rc.5 use the old 144-pixel layout without layer brightness and are now rejected.  Recreate them in Studio.
 The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
 Earlier rebuilds offered preset 15 as family 774, which belongs to H70Dx.
 Studio saved copies as authored content without a source template or model, so even a matching preset ID
