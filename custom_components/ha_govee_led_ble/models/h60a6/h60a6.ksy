@@ -76,6 +76,7 @@ types:
             'command_op::multi': multi
             'command_op::part_enable': enable
             'command_op::power_on_behaviour': setting
+            'command_op::ring_calibration': ring_calibration
   multi:
     seq:
       - id: sub
@@ -300,6 +301,24 @@ types:
           in-enum: true
       - id: unknown_tail
         size: 15
+  ring_calibration:
+    doc: Lines the ring's light positions up with the fitting, one step at a time.
+    seq:
+      - id: step
+        type: u1
+        enum: calibration_step
+        valid:
+          in-enum: true
+      - id: turn
+        type: u1
+        enum: ring_turn
+        valid:
+          in-enum: true
+        if: step == calibration_step::turn
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   zero_body:
     seq:
       - id: zeros
@@ -939,3 +958,12 @@ enums:
     0x04: brightness
     0x05: multi
     0x30: part_enable
+    0x42: ring_calibration
+  calibration_step:
+    0x00: leave
+    0x01: enter
+    0x02: turn
+    0xff: save
+  ring_turn:
+    0x01: right
+    0x02: left

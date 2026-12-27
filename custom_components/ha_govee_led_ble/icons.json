@@ -105,6 +105,21 @@
       },
       "calibrate_hdr": {
         "default": "mdi:hdr"
+      },
+      "begin_ring_calibration": {
+        "default": "mdi:rotate-orbit"
+      },
+      "turn_ring_left": {
+        "default": "mdi:rotate-left"
+      },
+      "turn_ring_right": {
+        "default": "mdi:rotate-right"
+      },
+      "finish_ring_calibration": {
+        "default": "mdi:check-circle-outline"
+      },
+      "cancel_ring_calibration": {
+        "default": "mdi:close-circle-outline"
       }
     },
     "sensor": {

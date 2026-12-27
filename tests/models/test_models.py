@@ -694,6 +694,19 @@ def test_h60a6_native_paint_uses_its_own_family() -> None:
         compile_content(model, {**preset, "family": 774})
 
 
+def test_h60a6_ring_calibration_follows_part_colour() -> None:
+    assert not resolve_for(registry.MODELS["H60A6"], protocol="1/1").actions
+    model = resolve_for(registry.MODELS["H60A6"], protocol="1/2")
+    steps = {action.name: [frame[1:4].hex() for frame in action.frames()] for action in model.actions}
+    assert steps == {
+        "begin_ring_calibration": ["420100"],
+        "turn_ring_left": ["420202"],
+        "turn_ring_right": ["420201"],
+        "finish_ring_calibration": ["42ff00", "420000"],
+        "cancel_ring_calibration": ["420000"],
+    }
+
+
 def test_paint_maps_the_centre_and_each_ring() -> None:
     model = resolve_for(registry.MODELS["H60A6"], protocol="1/1")
     paint = projection.catalogue(model)["painted"]

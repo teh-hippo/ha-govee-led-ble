@@ -564,6 +564,21 @@
       },
       "calibrate_hdr": {
         "name": "Calibrate HDR colours"
+      },
+      "begin_ring_calibration": {
+        "name": "Begin ring calibration"
+      },
+      "turn_ring_left": {
+        "name": "Turn ring left"
+      },
+      "turn_ring_right": {
+        "name": "Turn ring right"
+      },
+      "finish_ring_calibration": {
+        "name": "Finish ring calibration"
+      },
+      "cancel_ring_calibration": {
+        "name": "Cancel ring calibration"
       }
     },
     "sensor": {

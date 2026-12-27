@@ -13,6 +13,7 @@ from ..vocab import (
     send_whole,
     white_or_its_reported_rgb,
 )
+from .calibration import RING_CALIBRATION
 from .effects import DRAWING, NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -67,6 +68,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             white=white if pair != "1/2" else None,
             brightness=via.set_section_levels,
         )
+        yield from map(spec.actions, RING_CALIBRATION)
     yield spec.settings(via.power_return)
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
