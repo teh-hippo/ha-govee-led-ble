@@ -11,11 +11,20 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing
 from custom_components.ha_govee_led_ble.runtime import intents, status
 from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents.controls import brightness_segments
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Domain, frame, heard
 from tests.identified import resolve_for
 
 LAMP_SKU = "H8604"
+
+
+@pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099"])
+@pytest.mark.parametrize(
+    ("segments", "dimmed"), [((1,), (1, 2, 3)), ((7, 8), (4, 5, 6, 7, 8, 9, 10)), ((14,), (11, 12, 13, 14))]
+)
+def test_section_brightness_dims_the_whole_side(sku: str, segments: tuple[int, ...], dimmed: tuple[int, ...]) -> None:
+    assert brightness_segments(resolve_for(MODELS[sku], protocol="1/1"), segments) == dimmed
 
 
 @pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099"])

@@ -152,7 +152,7 @@ diagnostic no longer blocks setup.  The sensor keeps its last report or shows `u
 
 H605C requires an advertised 1/1 or 1/2 pair.  Both pairs open the same controls.  Existing entries keep their data and
 options but cannot connect on an unknown pair or a missing ID.
-H605C section brightness now sets the whole side holding each chosen section: sections 1–3, 4–7, 8–10 or 11–14.
+H605C, H6099 and H8604 section brightness now sets the whole side holding each chosen section: sections 1–3, 4–7, 8–10 or 11–14.
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 

@@ -19,6 +19,18 @@ HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.1
 FAILURES: tuple[Failure, ...] = (
     ("H8604", "pact", "=video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
     *(
+        (
+            "H8604",
+            "pact",
+            f"={prefix}segment.brightness.first.{level}",
+            "differs",
+            "Master addressed section 1 alone (mask 01); the reference sets the first brightness side "
+            "as sections 1 through 3 (mask 07), independent of physical light count.",
+        )
+        for prefix in ("", "geometry.ic1.", "geometry.ic30.", "geometry.ic60.")
+        for level in (1, 100)
+    ),
+    *(
         ("H8604", "pact", f"{prefix}effect.single-layer.template:{template}", "refused", DIY_DESTINATION_FROM_ONE)
         for prefix in ("", "geometry.ic1.", "geometry.ic30.", "geometry.ic60.")
         for template in ("single:0:0", "paint")

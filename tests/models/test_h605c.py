@@ -14,7 +14,6 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent, WholeRelativeBrightness, edit_video, frames
-from custom_components.ha_govee_led_ble.runtime.intents.controls import brightness_segments
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
@@ -40,13 +39,6 @@ def test_white_replaces_stale_section_display_without_confirming_a_page(sku: str
     assert state.value(("colour", 1)) == (1, 2, 3)
     assert state.value(("level", 1)) == 55
     assert state.value(("level", model.segments)) == 100
-
-
-@pytest.mark.parametrize(
-    ("segments", "dimmed"), [((1,), (1, 2, 3)), ((7, 8), (4, 5, 6, 7, 8, 9, 10)), ((14,), (11, 12, 13, 14))]
-)
-def test_section_brightness_dims_the_whole_side(segments: tuple[int, ...], dimmed: tuple[int, ...]) -> None:
-    assert brightness_segments(resolve_for(MODELS["H605C"], protocol="1/1"), segments) == dimmed
 
 
 @pytest.mark.parametrize(
