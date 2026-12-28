@@ -405,6 +405,7 @@ On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Hom
 H6093 adds live controls for flicker, movement, and the aurora's flow speed, change type and effect speed.
 On protocols 1/2 and 2/1, **Aurora channels** can be split.  **Coarse aurora** and **Fine aurora** then set the colours, and the Aurora light takes none.
 H6020 now reads its music sensitivity back from the lamp.
+H1AB2's **Sparkle** template now moves through seven colours.  **Colorful meteor shower** starts with the rainbow on its first three groups.
 H6046 and H6053 now read back a music colour shared by both bars.
 H607C and H6022 add buttons for guided breathing: **Start relaxing**, **balance**, **focus** and **quick breathing**, and **Stop breathing**.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
