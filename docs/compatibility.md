@@ -163,6 +163,7 @@ H70B1 curtain effects now start with the same values as the app.  Bloom and Fire
 H70B1 Spin accepts one colour, and Candy Crush needs three colours.
 H70B1 Lollipop and Windmill take one colour, keeping three portions round the centre.  Flexing, Layer, Fill and Bouncing Ball take one colour.
 H70B1 Bloom brightness goes down to 1.  GIF imports keep as many frames as the app does.
+H70B1 drawings can hold text layers of up to 50 English letters, digits and common punctuation, and a still picture can fill a painted layer.
 
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
