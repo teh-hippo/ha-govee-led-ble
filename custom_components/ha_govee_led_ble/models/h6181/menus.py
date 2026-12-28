@@ -47,12 +47,12 @@ SHINY = MusicMode(
     label=music_labels.SHINY,
 )
 
-_WHOLE = (PaletteSubstyle(0, "whole", "Whole light"),)
+_WHOLE = (PaletteSubstyle(0, "whole", "Whole"),)
 WHOLE_BASIC_PALETTE = PaletteSpec(
     families=(
         PaletteFamily(0, "fade", "Fade", _WHOLE),
         PaletteFamily(1, "jumping", "Jumping", _WHOLE),
-        PaletteFamily(2, "blinking", "Blinking", _WHOLE),
+        PaletteFamily(2, "blinking", "Twinkle", _WHOLE),
     ),
     basic_speed_min=0,
     combined_speed_min=0,

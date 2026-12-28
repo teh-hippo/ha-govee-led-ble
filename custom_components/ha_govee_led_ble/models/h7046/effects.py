@@ -22,6 +22,7 @@ _MEDIUM = PaletteSubstyle(2, "medium", "Medium")
 
 def _palette(
     code: int,
+    key: str,
     label: str,
     effect: int,
     style: int = 0,
@@ -38,7 +39,7 @@ def _palette(
 ) -> ChromaticFamily:
     return ChromaticFamily(
         code,
-        label.lower().replace(" ", "_"),
+        key,
         label,
         substyles,
         effect=effect,
@@ -61,10 +62,11 @@ def _palette(
 PALETTE = PaletteSpec(
     families=(
         # Keep saved editor IDs separate from other bulb strings' overlapping wire codes.
-        _palette(101, "Fade 1", Effect.fade, 1, grouped=True),
-        _palette(102, "Fade 2", Effect.fade, 2),
+        _palette(101, "fade_1", "Gradient 1", Effect.fade, 1, grouped=True),
+        _palette(102, "fade_2", "Gradient 2", Effect.fade, 2),
         _palette(
             103,
+            "rainbow_1",
             "Rainbow 1",
             Effect.rainbow,
             1,
@@ -73,17 +75,24 @@ PALETTE = PaletteSpec(
                 PaletteSubstyle(2, "counterclockwise", "Counterclockwise"),
             ),
         ),
-        _palette(104, "Rainbow 2", Effect.rainbow, 2, bounds=(2, 3), grouped=True, speed_default=70),
-        _palette(118, "Rainbow 3", Effect.rainbow, 3, bounds=(2, 5), grouped=True, speed_default=70),
-        _palette(105, "Flowing 1", Effect.flowing, substyles=(_DOWN, _UP), enabled=True, grouped=True),
-        _palette(106, "Flowing 2", Effect.flowing, substyles=(_CYCLE,), grouped=True),
-        _palette(112, "Twinkle 1", Effect.twinkle, substyles=(_DOWN,), bounds=(1, 8), enabled=True, grouped=True),
-        _palette(113, "Twinkle 2", Effect.twinkle, substyles=(_UP,), bounds=(1, 8)),
-        _palette(110, "Dyeing 1", Effect.dyeing, substyles=(_DOWN, _UP), speed_min=1, width=2, grouped=True),
-        _palette(111, "Dyeing 2", Effect.dyeing, substyles=(_CYCLE,), speed_min=1, width=3),
+        _palette(104, "rainbow_2", "Rainbow 2", Effect.rainbow, 2, bounds=(2, 3), grouped=True, speed_default=70),
+        _palette(118, "rainbow_3", "Rainbow 3", Effect.rainbow, 3, bounds=(2, 5), grouped=True, speed_default=70),
+        _palette(
+            105, "flowing_1", "Flowing Light 1", Effect.flowing, substyles=(_DOWN, _UP), enabled=True, grouped=True
+        ),
+        _palette(106, "flowing_2", "Flowing Light 2", Effect.flowing, substyles=(_CYCLE,), grouped=True),
+        _palette(
+            112, "twinkle_1", "Dream 1", Effect.twinkle, substyles=(_DOWN,), bounds=(1, 8), enabled=True, grouped=True
+        ),
+        _palette(113, "twinkle_2", "Dream 2", Effect.twinkle, substyles=(_UP,), bounds=(1, 8)),
+        _palette(
+            110, "dyeing_1", "Smudge 1", Effect.dyeing, substyles=(_DOWN, _UP), speed_min=1, width=2, grouped=True
+        ),
+        _palette(111, "dyeing_2", "Smudge 2", Effect.dyeing, substyles=(_CYCLE,), speed_min=1, width=3),
         _palette(
             107,
-            "Star Flash 1",
+            "star_flash_1",
+            "Star 1",
             Effect.star_flash,
             1,
             substyles=(_MEDIUM, PaletteSubstyle(1, "low", "Low"), PaletteSubstyle(3, "high", "High")),
@@ -93,7 +102,8 @@ PALETTE = PaletteSpec(
         ),
         _palette(
             108,
-            "Star Flash 2",
+            "star_flash_2",
+            "Star 2",
             Effect.star_flash,
             2,
             substyles=(_MEDIUM,),
@@ -101,16 +111,17 @@ PALETTE = PaletteSpec(
             speed_min=1,
             background=True,
         ),
-        _palette(109, "Firefly", Effect.firefly, speed_default=70),
-        _palette(116, "Fire", Effect.fire, substyles=(_UP, _DOWN), bounds=(1, 8), grouped=True),
-        _palette(114, "Glow 1", Effect.glow, 1, bounds=(2, 4), grouped=True),
-        _palette(115, "Glow 2", Effect.glow, 2),
-        _palette(117, "Floating Mist", Effect.mist, bounds=(1, 8), background=True),
-        _palette(119, "Stretch", Effect.stretch, speed_min=1),
-        _palette(120, "Cover", Effect.cover, speed_min=1, grouped=True),
+        _palette(109, "firefly", "Firefly", Effect.firefly, speed_default=70),
+        _palette(116, "fire", "Fire", Effect.fire, substyles=(_UP, _DOWN), bounds=(1, 8), grouped=True),
+        _palette(114, "glow_1", "Gleam 1", Effect.glow, 1, bounds=(2, 4), grouped=True),
+        _palette(115, "glow_2", "Gleam 2", Effect.glow, 2),
+        _palette(117, "floating_mist", "Floating Mist", Effect.mist, bounds=(1, 8), background=True),
+        _palette(119, "stretch", "Flexing", Effect.stretch, speed_min=1),
+        _palette(120, "cover", "Cover", Effect.cover, speed_min=1, grouped=True),
         _palette(
             121,
-            "Colour Wall",
+            "colour_wall",
+            "Graffiti",
             Effect.colour_wall,
             substyles=(
                 PaletteSubstyle(5, "both", "Both directions"),
@@ -124,11 +135,21 @@ PALETTE = PaletteSpec(
             grouped=True,
         ),
         _palette(
-            122, "Separation 1", Effect.separation, substyles=(_SPREAD,), bounds=(1, 8), speed_min=1, enabled=True
+            122,
+            "separation_1",
+            "Separation 1",
+            Effect.separation,
+            substyles=(_SPREAD,),
+            bounds=(1, 8),
+            speed_min=1,
+            enabled=True,
         ),
-        _palette(123, "Separation 2", Effect.separation, substyles=(_GATHER,), bounds=(1, 8), speed_min=1),
+        _palette(
+            123, "separation_2", "Separation 2", Effect.separation, substyles=(_GATHER,), bounds=(1, 8), speed_min=1
+        ),
         _palette(
             50,
+            "separation",
             "Separation",
             Effect.separation,
             substyles=(_SPREAD, _GATHER, PaletteSubstyle(10, "left", "Left"), PaletteSubstyle(11, "right", "Right")),
@@ -137,12 +158,23 @@ PALETTE = PaletteSpec(
             switch="Brightness change",
             enabled=True,
         ),
-        _palette(51, "Flowing", Effect.flowing, substyles=(_DOWN, _UP, _CYCLE), switch="Colourful", enabled=True),
-        _palette(10, "Dyeing", Effect.dyeing, substyles=(_UP, _DOWN, _CYCLE), speed_min=1),
-        _palette(53, "Mist", Effect.mist, bounds=(1, 8), switch="Colourful", background=True),
+        _palette(
+            51,
+            "flowing",
+            "Flowing Light",
+            Effect.flowing,
+            substyles=(_DOWN, _UP, _CYCLE),
+            switch="Colourful",
+            enabled=True,
+        ),
+        _palette(10, "dyeing", "Smudge", Effect.dyeing, substyles=(_UP, _DOWN, _CYCLE), speed_min=1),
+        _palette(
+            53, "mist", "Floating Mist (advanced)", Effect.mist, bounds=(1, 8), switch="Colourful", background=True
+        ),
         _palette(
             54,
-            "Twinkle",
+            "twinkle",
+            "Dream",
             Effect.twinkle,
             substyles=(_UP, _DOWN),
             bounds=(1, 8),

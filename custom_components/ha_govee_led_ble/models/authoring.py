@@ -100,22 +100,22 @@ class OwnPaletteFamily(PaletteFamily, ABC):
         """The controls and defaults Studio shows."""
 
 
-_WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
+_WHOLE = PaletteSubstyle(0, "whole", "Whole")
 _CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
-_SECTION_STYLES = (_WHOLE, PaletteSubstyle(1, "sections", "Sections"), _CYCLE)
+_SECTION_STYLES = (_WHOLE, PaletteSubstyle(1, "sections", "Subsection"), _CYCLE)
 _DIRECTION_STYLES = (
     PaletteSubstyle(9, "clockwise", "Clockwise"),
     PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
 )
 PALETTE_FADE = PaletteFamily(0, "fade", "Fade", _SECTION_STYLES)
 PALETTE_JUMPING = PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE))
-PALETTE_BLINKING = PaletteFamily(2, "blinking", "Blinking", _SECTION_STYLES)
+PALETTE_BLINKING = PaletteFamily(2, "blinking", "Twinkle", _SECTION_STYLES)
 PALETTE_MARQUEE = PaletteFamily(
     3,
     "marquee",
     "Marquee",
     (
-        PaletteSubstyle(3, "all", "Together"),
+        PaletteSubstyle(3, "all", "Straight"),
         PaletteSubstyle(4, "gathered", "Gather"),
         PaletteSubstyle(5, "dispersive", "Disperse"),
     ),
@@ -131,10 +131,10 @@ PALETTE_MUSIC = PaletteFamily(
     ),
     supports_multi=False,
 )
-PALETTE_STREAM = PaletteFamily(8, "stream", "Stream", _DIRECTION_STYLES)
-PALETTE_FLOW = PaletteFamily(9, "flow", "Flow", _DIRECTION_STYLES)
+PALETTE_STREAM = PaletteFamily(8, "stream", "Chasing", _DIRECTION_STYLES)
+PALETTE_FLOW = PaletteFamily(9, "flow", "Rainbow", _DIRECTION_STYLES)
 PALETTE_CHASE = PaletteFamily(
-    10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
+    10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
 )
 STRIP_NON_MUSIC_FAMILIES = (
     PALETTE_FADE,
@@ -211,9 +211,9 @@ STANDARD_PALETTE = PaletteSpec(
     )
 )
 WHOLE_BASIC_FAMILIES = (
-    PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(0, "whole", "Whole light"),)),
-    PaletteFamily(1, "jumping", "Jumping", (PaletteSubstyle(0, "whole", "Whole light"),)),
-    PaletteFamily(2, "blinking", "Blinking", (PaletteSubstyle(0, "whole", "Whole light"),)),
+    PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(0, "whole", "Whole"),)),
+    PaletteFamily(1, "jumping", "Jumping", (PaletteSubstyle(0, "whole", "Whole"),)),
+    PaletteFamily(2, "blinking", "Twinkle", (PaletteSubstyle(0, "whole", "Whole"),)),
 )
 WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
 

@@ -85,6 +85,7 @@ class _BulbFamily(OwnPaletteFamily):
 
 def _family(
     code: int,
+    key: str,
     label: str,
     *substyles: int,
     second_min: int = 1,
@@ -93,7 +94,7 @@ def _family(
 ) -> _BulbFamily:
     return _BulbFamily(
         code,
-        label.lower().replace(" ", "_"),
+        key,
         label,
         tuple(
             PaletteSubstyle(value, str(index), str(index), 1 if index == 1 else second_min)
@@ -117,17 +118,25 @@ PALETTE = replace(
         PALETTE_MARQUEE,
         PALETTE_FLOW,
         PALETTE_STREAM,
-        _family(12, "Retrace", 5, substyle_setting="quantity", settings={"quantity": _Setting("Quantity", 5, 1, 10)}),
-        _family(13, "Spray", 1, 2, settings=_SPRAY),
-        _family(14, "Streamer", 0, 1, second_min=2, settings=_DIRECTION),
+        _family(
+            12,
+            "retrace",
+            "Reverse",
+            5,
+            substyle_setting="quantity",
+            settings={"quantity": _Setting("Quantity", 5, 1, 10)},
+        ),
+        _family(13, "spray", "Vibrate", 1, 2, settings=_SPRAY),
+        _family(14, "streamer", "Flowing Light", 0, 1, second_min=2, settings=_DIRECTION),
         _family(
             15,
-            "Glimmer",
+            "glimmer",
+            "Gleam",
             1,
             substyle_setting="density",
             settings={"density": _Setting("Density", 1, 0, 2, ("Small", "Medium", "Big"))},
         ),
-        replace(_family(16, "Star Flash", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
-        _family(17, "Pile Up", 0, 1, second_min=2, settings=_DIRECTION),
+        replace(_family(16, "star_flash", "Star", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
+        _family(17, "pile_up", "Stacking", 0, 1, second_min=2, settings=_DIRECTION),
     ),
 )

@@ -63,7 +63,7 @@ def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:
 def test_h60a1_palette_whole_label_music_and_chase_limit() -> None:
     projected = projection.catalogue(MODEL)["palette"]["effects"]
     assert all(effect["id"] != "music" for effect in projected)
-    assert [effect["styles"][0]["label"] for effect in projected[:3]] == ["Whole light"] * 3
+    assert [effect["styles"][0]["label"] for effect in projected[:3]] == ["Whole"] * 3
     with pytest.raises(EffectError, match="4/8 is not in the catalogue"):
         compile_content(
             MODEL,

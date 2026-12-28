@@ -34,11 +34,11 @@ _STREAM = (PaletteSubstyle(13, "first", "1"), PaletteSubstyle(14, "second", "2")
 
 _LAVA = PaletteFamily(114, "lava", "Lava", _DEFAULT, palette_min=3)
 
-_WALL = PaletteFamily(109, "colour_wall", "Colour Wall", _DEFAULT, palette_min=2)
+_WALL = PaletteFamily(109, "colour_wall", "Graffiti", _DEFAULT, palette_min=2)
 
-_GLOW = PaletteFamily(110, "glow", "Glow", _DEFAULT, secondary_bounds=(1, 1))
+_GLOW = PaletteFamily(110, "glow", "Gleam", _DEFAULT, secondary_bounds=(1, 1))
 
-_CHASE = PaletteFamily(111, "chase", "Chase", _DEFAULT, palette_min=2)
+_CHASE = PaletteFamily(111, "chase", "Crossing", _DEFAULT, palette_min=2)
 
 
 def _palette(parent: Any, colours: tuple[Rgb, ...]) -> Any:
@@ -77,17 +77,17 @@ def _body(sections: tuple[_Section, ...], paired: bool) -> bytes:
 
 
 _WHOLE = (
-    PaletteFamily(106, "fade", "Fade", _NUMBERED_STYLES, palette_min=2),
+    PaletteFamily(106, "fade", "Gradient", _NUMBERED_STYLES, palette_min=2),
     PaletteFamily(107, "breathe", "Breathe", _NUMBERED_STYLES, palette_min=2),
-    PaletteFamily(108, "stream", "Stream", _STREAM, palette_min=2),
+    PaletteFamily(108, "stream", "Rainbow", _STREAM, palette_min=2),
     _LAVA,
     _WALL,
-    PaletteFamily(112, "shock", "Shock", _NUMBERED_STYLES, supports_multi=False),
+    PaletteFamily(112, "shock", "Strike", _NUMBERED_STYLES, supports_multi=False),
     _GLOW,
     PaletteFamily(
         113,
         "drip",
-        "Drip",
+        "Dripping",
         _DEFAULT,
         supports_multi=False,
         palette_min=2,
@@ -97,12 +97,12 @@ _WHOLE = (
     _CHASE,
 )
 _COMBINED = (
-    PaletteFamily(106, "fade", "Fade", (PaletteSubstyle(89, "initial", "Initial"), *_DEFAULT), palette_min=2),
+    PaletteFamily(106, "fade", "Gradient", (PaletteSubstyle(89, "initial", "Initial"), *_DEFAULT), palette_min=2),
     PaletteFamily(107, "breathe", "Breathe", _DEFAULT, palette_min=2),
     PaletteFamily(
         108,
         "stream",
-        "Stream",
+        "Rainbow",
         (*_STREAM, PaletteSubstyle(108, "third", "3"), PaletteSubstyle(107, "fourth", "4")),
         palette_min=2,
     ),

@@ -4,7 +4,9 @@ from ..vocab import PaletteFamily, PaletteSpec, PaletteSubstyle
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(1, "1", "Fade 1"), PaletteSubstyle(0, "2", "Fade 2"))),
+        PaletteFamily(
+            0, "fade", "Gradient", (PaletteSubstyle(1, "1", "Gradient 1"), PaletteSubstyle(0, "2", "Gradient 2"))
+        ),
         PaletteFamily(
             5,
             "breathe",
@@ -21,15 +23,15 @@ PALETTE = PaletteSpec(
             "Jumping",
             (PaletteSubstyle(2, "1", "Jumping 1"), PaletteSubstyle(0, "2", "Jumping 2")),
         ),
-        PaletteFamily(24, "accumulation", "Accumulation", (PaletteSubstyle(0, "default", "Default"),)),
-        PaletteFamily(10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),)),
+        PaletteFamily(24, "accumulation", "Stacking", (PaletteSubstyle(0, "default", "Default"),)),
+        PaletteFamily(10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),)),
         PaletteFamily(
             9,
             "stream",
-            "Stream",
-            (PaletteSubstyle(13, "1", "Stream 1"), PaletteSubstyle(14, "2", "Stream 2")),
+            "Rainbow",
+            (PaletteSubstyle(13, "1", "Rainbow 1"), PaletteSubstyle(14, "2", "Rainbow 2")),
         ),
-        PaletteFamily(25, "jet", "Jet", (PaletteSubstyle(0, "default", "Default"),)),
+        PaletteFamily(25, "jet", "Vibrate", (PaletteSubstyle(0, "default", "Default"),)),
         PaletteFamily(
             4,
             "music",

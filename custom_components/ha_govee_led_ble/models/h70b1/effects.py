@@ -347,10 +347,10 @@ _UNDULATE = _CurtainFamily(
     secondary_when=("grouping", _INDIVIDUAL),
     style_fields=(
         _StyleFields(
-            _style(_WIRE.UndulateStyle.rhythm, "Rhythm", 1), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm, secondary=True
+            _style(_WIRE.UndulateStyle.rhythm, "Ribbon", 1), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm, secondary=True
         ),
         _StyleFields(
-            _style(_WIRE.UndulateStyle.wave_crest, "Wave Crest", 1),
+            _style(_WIRE.UndulateStyle.wave_crest, "Mountain Peak", 1),
             "wave_crest",
             _WIRE.WaveCrest,
             {
@@ -496,7 +496,7 @@ _FLOW = _CurtainFamily(
             _point,
         ),
         _StyleFields(
-            _style(_WIRE.FlowStyle.layer, "Layer", 1),
+            _style(_WIRE.FlowStyle.layer, "Rippling", 1),
             "layer",
             _WIRE.Layer,
             {
@@ -508,7 +508,7 @@ _FLOW = _CurtainFamily(
             _point,
         ),
         _StyleFields(
-            _style(_WIRE.FlowStyle.fill, "Fill", 1),
+            _style(_WIRE.FlowStyle.fill, "Rise & Fall", 1),
             "fill",
             _WIRE.Fill,
             {
@@ -626,7 +626,7 @@ _RANDOM = _CurtainFamily(
             secondary=True,
         ),
         _StyleFields(
-            _style(_WIRE.RandomStyle.geometry, "Geometry", 1),
+            _style(_WIRE.RandomStyle.geometry, "Bounce", 1),
             "geometry",
             _WIRE.Geometry,
             {

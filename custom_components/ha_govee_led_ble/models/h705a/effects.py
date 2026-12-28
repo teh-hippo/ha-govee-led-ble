@@ -27,7 +27,14 @@ _DIRECTION = MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)
 
 PALETTE = replace(
     STANDARD_PALETTE,
-    families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_STREAM, PALETTE_FLOW),
+    families=(
+        replace(PALETTE_FADE, label="Gradient"),
+        PALETTE_JUMPING,
+        PALETTE_BLINKING,
+        PALETTE_MARQUEE,
+        PALETTE_STREAM,
+        PALETTE_FLOW,
+    ),
     basic_speed_min=0,
 )
 LAYERED_PRESETS = (
