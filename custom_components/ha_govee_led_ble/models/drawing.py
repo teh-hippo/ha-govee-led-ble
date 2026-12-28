@@ -108,6 +108,7 @@ class Drawing:
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
     subtype: int = Subtype.native_layers
     text: TextRules | None = None
+    pictures: bool = False  # a still picture can fill a painted layer
 
     @property
     def editor(self) -> Editor:
@@ -145,6 +146,7 @@ class Drawing:
                 "single_actions": sorted(self.single_actions),
                 "ordered": [list(pair) for pair in self.ordered],
                 "text": self.text.studio() if self.text else None,
+                "pictures": self.pictures,
                 "content": {
                     "kind": "drawing",
                     "mode": "overlay",

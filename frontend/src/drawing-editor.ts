@@ -4,8 +4,10 @@ import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import { bulbStyles } from "./bulb-styles";
 import {
   actions, banks, blankDrawing, capacity, composition, durationScale, editable, paintLine, reorder, retarget,
-  allowedText, ordered, rowOffset, rowWidth, textLayer, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
+  allowedText, ordered, picturePixels, rowOffset, rowWidth, textLayer, type DrawingCatalogue, type DrawingContent, type DrawingLayer,
+  type Picture, type Role,
 } from "./drawing-model";
+import { DEFAULT_CROP, type GifCrop } from "./gif-model";
 import "./reorderable-strip";
 import "./single-colour-field";
 import "./segmented-control";
@@ -50,6 +52,8 @@ class DrawingEditor extends LitElement {
   @state() private tool: Tool = "paint";
   @state() private ink: RGB = [255, 0, 0];
   @state() private stop: RGB = [0, 0, 255];
+  @state() private picture?: { source: Picture; crop: GifCrop; pixels: string };
+  @state() private pictureError = "";
   @state() private stroke?: { pointer: number; start: number; last: number; pixels: DrawingLayer["pixels"] };
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
@@ -81,6 +85,7 @@ class DrawingEditor extends LitElement {
     this.pendingDuration = undefined;
     this.selected = index;
     this.targetWarning = "";
+    this.pictureError = "";
     this.stroke = undefined;
   }
 
@@ -128,6 +133,47 @@ class DrawingEditor extends LitElement {
     const layers = this.content.layers.slice();
     layers[this.selected] = { ...this.layer, ...patch };
     this.commit({ layers });
+  }
+
+  private showPicture(source: Picture, crop: GifCrop) {
+    const pixels = picturePixels(source, this.catalogue, this.layer.target, crop);
+    this.picture = { source, crop, pixels: JSON.stringify(pixels) };
+    this.patch({ pixels });
+  }
+
+  private async importPicture(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    const selected = this.selected;
+    try {
+      const image = await createImageBitmap(file);
+      const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+      canvas.drawImage(image, 0, 0);
+      const { data } = canvas.getImageData(0, 0, image.width, image.height);
+      const source = { width: image.width, height: image.height, rgba: data };
+      image.close();
+      if (this.selected !== selected || this.layer.text) return;
+      this.pictureError = "";
+      this.showPicture(source, DEFAULT_CROP);
+    } catch {
+      this.pictureError = "This file is not a picture Studio can read.";
+    }
+  }
+
+  private pictureTools() {
+    // The crop stays adjustable while the layer still holds what the picture made.
+    const picture = this.picture?.pixels === JSON.stringify(this.layer.pixels) ? this.picture : undefined;
+    const slider = (field: keyof GifCrop, label: string, minimum: number) => this.slider(label, picture!.crop[field],
+      value => this.showPicture(picture!.source, { ...picture!.crop, [field]: value }), minimum);
+    return html`
+      <label class="field"><span class="parameter-label">Picture file</span>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" ?disabled=${this.disabled || this.previewFrame !== undefined}
+          @change=${this.importPicture}>
+      </label>
+      ${this.pictureError ? html`<span role="alert">${this.pictureError}</span>` : nothing}
+      ${picture ? [slider("zoom", "Picture zoom", 10), slider("x", "Picture horizontal position", 0), slider("y", "Picture vertical position", 0)] : nothing}`;
   }
 
   private draw(from: number, to: number, pixels = this.layer.pixels) {
@@ -432,6 +478,7 @@ class DrawingEditor extends LitElement {
         </div>
         ${this.tool === "erase" ? nothing : this.colour(this.tool === "gradient" ? "Start colour" : "Brush colour", this.ink, ink => this.ink = ink)}
         ${this.tool === "gradient" ? this.colour("End colour", this.stop, stop => this.stop = stop) : nothing}
+        ${this.catalogue.pictures ? this.pictureTools() : nothing}
         ${this.detail()}
       </section>`;
   }

@@ -150,7 +150,7 @@ export function decodeGif(bytes: Uint8Array): DecodedGif {
 }
 
 /** The part of the picture the light shows: its shape at the zoom, placed by percent across the rest. */
-export function cropBox(gif: Pick<DecodedGif, "width" | "height">, catalogue: GifCatalogue, crop: GifCrop) {
+export function cropBox(gif: Pick<DecodedGif, "width" | "height">, catalogue: Pick<GifCatalogue, "width" | "height">, crop: GifCrop) {
   const scale = Math.min(gif.width / catalogue.width, gif.height / catalogue.height) * crop.zoom / 100;
   const width = catalogue.width * scale;
   const height = catalogue.height * scale;

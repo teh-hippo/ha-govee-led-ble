@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, durationScale, ordered, paintLine, reorder, retarget, allowedText, textLayer, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
+import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, durationScale, ordered, paintLine, reorder, retarget, allowedText, textLayer, picturePixels, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
+import { DEFAULT_CROP } from "../../src/gif-model";
 import { bulb, cells, picture, targeted, words } from "../drawing-catalogues";
 
 it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
@@ -164,4 +165,23 @@ it("starts a text layer with the motion and time of the selected layer, where te
 it("keeps only characters the light can show, up to its length", () => {
   expect(allowedText("Hi% né!", words)).toBe("Hi n!");
   expect(allowedText("a".repeat(60), words)).toHaveLength(50);
+});
+
+it("fills each cell from the middle of the part of the picture it covers", () => {
+  const source = { width: 4, height: 2, rgba: new Uint8ClampedArray([
+    0, 0, 0, 255, 100, 0, 0, 255, 200, 0, 0, 255, 40, 0, 0, 255,
+    0, 0, 0, 255, 100, 0, 0, 255, 200, 0, 0, 255, 40, 0, 0, 0,
+  ]) };
+  const grid = { width: 2, height: 1, cells: null, rows: null, targets: {} };
+  // The whole width of two cells: between two columns and two rows, the clear pixel counting as black.
+  expect(picturePixels(source, grid, "all", DEFAULT_CROP)).toEqual([[50, 0, 0], [110, 0, 0]]);
+  // Zoomed to a quarter and moved to the right edge: between the last two columns, then on the edge.
+  expect(picturePixels(source, grid, "all", { zoom: 25, x: 100, y: 0 })).toEqual([[80, 0, 0], [40, 0, 0]]);
+});
+
+it("leaves the cells outside a picture's target unpainted", () => {
+  const source = { width: 1, height: 1, rgba: new Uint8ClampedArray([1, 2, 3, 255]) };
+  const pixels = picturePixels(source, targeted(drawing(21)), "base", DEFAULT_CROP);
+  expect(pixels.filter(Boolean)).toHaveLength(21);
+  expect(pixels[210]).toEqual([1, 2, 3]);
 });

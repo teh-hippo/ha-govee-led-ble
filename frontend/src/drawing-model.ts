@@ -1,4 +1,6 @@
+import { cropBox, type GifCrop } from "./gif-model";
 import type { RGB } from "./types";
+import { clamp } from "./ui-utils";
 
 export type Role = "overlay" | "frame" | "background" | "foreground";
 export interface DrawingLayer {
@@ -56,6 +58,7 @@ export interface DrawingCatalogue {
   single_actions: number[];
   ordered: [Mode, Role][];
   text: TextRules | null;
+  pictures: boolean;
   content: DrawingContent;
 }
 
@@ -203,6 +206,29 @@ export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: n
   return pixels;
 }
 
+/** A decoded still picture, as full RGBA. */
+export interface Picture { width: number; height: number; rgba: Uint8ClampedArray }
+
+/** Each cell is the picture's colour at the middle of the part it covers, between the four nearest pixels; clear is black. */
+export function picturePixels(picture: Picture, grid: Grid, target: Target, crop: GifCrop): DrawingLayer["pixels"] {
+  const { width, height } = grid;
+  const box = cropBox(picture, grid, crop);
+  return Array.from({ length: width * height }, (_, index) => {
+    if (!editable(target, index, grid)) return null;
+    const x = clamp(box.left + (index % width + 0.5) * box.width / width - 0.5, 0, picture.width - 1);
+    const y = clamp(box.top + (Math.floor(index / width) + 0.5) * box.height / height - 0.5, 0, picture.height - 1);
+    const colour: RGB = [0, 0, 0];
+    for (const [row, down] of [[Math.floor(y), 1 - y % 1], [Math.ceil(y), y % 1]]) {
+      for (const [column, across] of [[Math.floor(x), 1 - x % 1], [Math.ceil(x), x % 1]]) {
+        const offset = (row * picture.width + column) * 4;
+        const share = down * across * picture.rgba[offset + 3] / 255;
+        for (let channel = 0; channel < 3; channel++) colour[channel] += picture.rgba[offset + channel] * share;
+      }
+    }
+    return colour.map(Math.round) as RGB;
+  });
+}
+
 function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Malformed Effect Studio server payload: drawing is invalid.");
 }
@@ -263,7 +289,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
-    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "content"]);
+    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
   const durations = value.durations;
@@ -273,7 +299,7 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
       integer(duration, index ? Number(durations[index - 1]) + 1 : 100, Number(value.duration_max)));
   }
   integer(value.speed_min, 0, 100);
-  check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean");
+  check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean" && typeof value.pictures === "boolean");
   const size = Number(value.width) * Number(value.height);
   if (value.cells !== null) integer(value.cells, 1, size);
   if (value.rows !== null) {
