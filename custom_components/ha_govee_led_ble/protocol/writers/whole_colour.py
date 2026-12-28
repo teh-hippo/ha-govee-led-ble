@@ -30,10 +30,10 @@ def picker_static_colour(
     mask: int,
     *,
     swatches: KelvinRange = WHITE_SWATCHES,
-    repeat_tint: bool = False,
+    white_rgb_in_both_fields: bool = False,
 ) -> bytes:
     """Keep the picked RGB; an exact white-palette match also carries its temperature and canonical colour."""
-    if kelvin and repeat_tint:
+    if kelvin and white_rgb_in_both_fields:
         return companion_static_colour(rgb_direct, kelvin, preview, mask)
     if not kelvin and (value := swatches.kelvin_of(rgb_direct)) is not None:
         kelvin, preview = swatches(value)

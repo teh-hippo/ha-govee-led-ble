@@ -39,7 +39,7 @@ def _packet(prefix: str) -> bytes:
 
 
 @pytest.mark.parametrize("pair", [(1, 1), (1, 2), (2, 1)])
-def test_advertised_picker_repeats_the_kelvin_tint(pair: tuple[int, int]) -> None:
+def test_advertised_picker_sends_the_white_rgb_in_both_fields(pair: tuple[int, int]) -> None:
     model = _strip("1.07.01", "1.00.01", pair)
     assert frames(model, ColourTemp(9000)) == [_packet("33 05 0d d9 e1 ff 23 28 d9 e1 ff")]
     assert frames(model, Colour((17, 34, 51))) == [_packet("33 05 0d 11 22 33")]

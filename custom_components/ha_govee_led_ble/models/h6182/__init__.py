@@ -50,7 +50,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if unit.hardware_1x and not type_two else via.percent,
-        rgb=white_swatch_sent_with_kelvin(white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb)
+        rgb=white_swatch_sent_with_kelvin(
+            white.kelvin, white_rgb_in_both_fields=True, read=signed, agrees=white_or_its_reported_rgb
+        )
         if type_two
         else white_swatch_sent_as_kelvin(
             send_whole_temperature_flag,

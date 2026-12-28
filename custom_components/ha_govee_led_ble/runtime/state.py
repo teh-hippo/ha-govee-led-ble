@@ -478,7 +478,7 @@ class DeviceState:
                 if key[0] == "colour":
                     self._baseline.pop(("gradient", key[1]), None)  # one colour replaces all three
                     if (item := self.fields.get(key)) is not None and item.stale and item.rendered is not _USE_OBSERVED:
-                        # A later mode change must not retire this edit with the old tint.
+                        # A later mode change must not retire this edit with the previous white.
                         item.rendered = None
                 self._baseline[key] = value
 

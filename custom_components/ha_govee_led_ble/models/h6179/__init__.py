@@ -35,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
         rgb=white_swatch_sent_with_kelvin(
-            white.kelvin, repeat_tint=True, read=signed, agrees=white_or_its_reported_rgb
+            white.kelvin, white_rgb_in_both_fields=True, read=signed, agrees=white_or_its_reported_rgb
         ),
         white=white,
     )

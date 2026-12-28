@@ -80,7 +80,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     if segmented:
-        # The page for older hardware dims sections on 2/x and 3/1 but reads back only their colours.
+        # The page for hardware before 1.00.02 dims sections on 2/x and 3/1 but reads back only their colours.
         dimmed = levels or protocol_2_or_3
         section_levels = via.set_section_levels if shared_reader else via.set_section_levels(confirm=read.ack)
         yield spec.sections(15, rgb=colour, brightness=section_levels if dimmed else None)

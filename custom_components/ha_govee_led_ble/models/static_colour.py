@@ -184,11 +184,16 @@ class _WhiteSwatchSentAsKelvin:
 @dataclass(frozen=True, slots=True)
 class _WhiteSwatchSentWithKelvin:
     swatches: KelvinRange
-    repeat_tint: bool
+    white_rgb_in_both_fields: bool
 
     def __call__(self, direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
         return whole_colour.picker_static_colour(
-            direct, kelvin, preview, mask, swatches=self.swatches, repeat_tint=self.repeat_tint
+            direct,
+            kelvin,
+            preview,
+            mask,
+            swatches=self.swatches,
+            white_rgb_in_both_fields=self.white_rgb_in_both_fields,
         )
 
 
@@ -198,10 +203,12 @@ def white_swatch_sent_as_kelvin(write: Write, white: KelvinRange, **parts: Any) 
     return StaticColour(_WhiteSwatchSentAsKelvin(write, swatches), swatches=swatches, **parts)
 
 
-def white_swatch_sent_with_kelvin(white: KelvinRange, *, repeat_tint: bool = False, **parts: Any) -> StaticColour:
+def white_swatch_sent_with_kelvin(
+    white: KelvinRange, *, white_rgb_in_both_fields: bool = False, **parts: Any
+) -> StaticColour:
     """A picked colour from the white palette is sent unchanged, with its temperature alongside."""
     swatches = replace(white, palette_aliases=True)
-    return StaticColour(_WhiteSwatchSentWithKelvin(swatches, repeat_tint), swatches=swatches, **parts)
+    return StaticColour(_WhiteSwatchSentWithKelvin(swatches, white_rgb_in_both_fields), swatches=swatches, **parts)
 
 
 def white_by_bar(write: Write, bars: Mapping[str, tuple[int, ...]]) -> StaticColour:

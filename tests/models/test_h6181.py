@@ -63,7 +63,7 @@ def test_a_flagged_companion_outside_the_lamps_whites_reads_as_its_lowest(tag: s
 
 
 @pytest.mark.parametrize("protocol", [(10, 1), (10, 2)])
-def test_advertised_picker_repeats_the_kelvin_tint(protocol: tuple[int, int]) -> None:
+def test_advertised_picker_sends_the_white_rgb_in_both_fields(protocol: tuple[int, int]) -> None:
     assert frames(_lamp("GBK_", protocol), ColourTemp(5500)) == [_frame("33050dffeede157cffeede")]
 
 
