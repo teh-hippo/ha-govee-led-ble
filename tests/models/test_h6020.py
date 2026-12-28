@@ -28,6 +28,7 @@ _SPEAKER_AND_ENERGY = {
     "silent_power_up",
     "energy_saving",
 }
+_SPEAKER_CONTROLS = {"white_noise", "white_noise_enabled", "speaker_volume"}
 _SPEAKER_OFF: dict[FieldKey, object] = {str(control): 0 for control in _SPEAKER_AND_ENERGY}
 _BATTERY_ZERO: dict[FieldKey, object] = {"battery": "level_5", "plain_standby": 0, "temperature": "normal"}
 
@@ -131,7 +132,7 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
 @pytest.mark.parametrize("identity", ["1/1", "1/2"])
 def test_no_touch_key_without_protocol_three(identity: str) -> None:
     model = resolve_for(MODEL, protocol=identity)
-    assert model.controls == {Control.GRADUAL, "battery", "temperature"} | _SPEAKER_AND_ENERGY
+    assert model.controls == {Control.GRADUAL, "battery", "temperature"} | _SPEAKER_AND_ENERGY | _SPEAKER_CONTROLS
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
     assert isinstance(reply, Reply)
     assert "touch_key" not in reply.fields
@@ -285,7 +286,8 @@ def test_speaker_and_energy_switches(register: Register, number: int, flags: str
     reply = decode(model, _frame(f"ac 00 0100 06 0300 4204 {flags}"))
     assert isinstance(reply, Reply)
     switches = {name: value for name, value in reply.fields.items() if name in SWITCHES}
-    assert switches == {str(item): int(item == register) for item in model.registers if item != Register.GRADUAL}
+    others = model.registers - _SPEAKER_CONTROLS - {Register.GRADUAL}
+    assert switches == {str(item): int(item == register) for item in others}
 
 
 def test_switching_the_speaker_on_also_starts_pairing() -> None:
@@ -407,3 +409,50 @@ async def test_forget_phone_works_while_a_phone_plays(hass, setup_entry, lamp) -
     lamp.written.clear()
     await call(hass, button, "press", domain="button")
     assert _frame("33 34") in lamp.written
+
+
+@pytest.mark.parametrize(
+    ("register", "value", "command"),
+    [
+        ("white_noise", 507, "33 75 01 01 fb"),
+        ("white_noise", 0, "33 75 00"),
+        ("white_noise_enabled", 1, "33 7a 00"),
+        ("white_noise_enabled", 0, "33 7a 01"),
+        ("speaker_volume", 100, "33 79 64"),
+    ],
+)
+def test_speaker_commands(register: str, value: int, command: str) -> None:
+    model = resolve_for(MODEL, protocol="1/3")
+    assert intents.frames(model, intents.SetRegister(register, value)) == [_frame(command)]
+
+
+def test_speaker_records_report_the_white_noise_its_switch_and_the_volume() -> None:
+    model = resolve_for(MODEL, protocol="1/3")
+    payload = bytes.fromhex("01 01 01 71 04 01 02 01 fb 7a 01 00 79 01 28")
+    assembly = BulkAssembly()
+    for packet in bulk_frames(payload):
+        reply = decode(model, packet, assembly)
+    assert isinstance(reply, Reply)
+    assert reply.fields == {
+        "power": True,
+        "phone_connected": 0,
+        "white_noise": 507,
+        "white_noise_enabled": 1,
+        "speaker_volume": 40,
+    }
+
+
+@pytest.mark.parametrize(
+    ("player", "switched_off", "choose", "volume"),
+    [("00 00", 0, True, True), ("00 00", 1, True, False), ("02 00", 1, False, True)],
+)
+def test_speaker_writes_wait_on_what_is_playing(player: str, switched_off: int, choose: bool, volume: bool) -> None:
+    fresh = {"phone_connected": int(player.startswith("02")), "white_noise_enabled": int(not switched_off)}
+    settings = {each.name: each for each in resolve_for(MODEL, protocol="1/3").setting_operations}
+    for name, value, allowed in (("white_noise", 1, choose), ("speaker_volume", 40, volume)):
+        prepare = settings[name].prepare
+        if allowed:
+            assert prepare(value, fresh)
+        else:
+            with pytest.raises(ValueError, match=r"playback|playing"):
+                prepare(value, fresh)

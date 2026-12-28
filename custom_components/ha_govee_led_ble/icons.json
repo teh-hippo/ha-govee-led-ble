@@ -54,6 +54,9 @@
       }
     },
     "number": {
+      "speaker_volume": {
+        "default": "mdi:volume-high"
+      },
       "low_blue_light": {
         "default": "mdi:weather-night"
       },
@@ -65,6 +68,9 @@
       }
     },
     "select": {
+      "white_noise": {
+        "default": "mdi:waves"
+      },
       "brightness_mode": {
         "default": "mdi:brightness-auto"
       },
@@ -153,6 +159,9 @@
       }
     },
     "switch": {
+      "white_noise_enabled": {
+        "default": "mdi:speaker"
+      },
       "low_blue_light": {
         "default": "mdi:weather-night"
       },

@@ -25,6 +25,9 @@ enums:
     0x34: forget_phone  # disconnects the phone and drops its pairing
     0x37: disconnect_speaker  # disconnects the phone and keeps its pairing
     0x60: dreamview_module
+    0x75: play_white_noise
+    0x79: speaker_volume
+    0x7a: white_noise_switch
     0x7c: delete_preset
     0xa3: gradual
   detail_kind:
@@ -156,6 +159,8 @@ types:
         0x07: device_info
         0x42: device_settings
         0x71: player_state
+        0x79: speaker_volume
+        0x7a: white_noise_switch
         0xa5: section_chunk
     seq:
       - id: domain
@@ -174,6 +179,8 @@ types:
             'field::device_info': device_info_reply
             'field::device_settings': device_settings_reply
             'field::player_state': player_state_reply
+            'field::speaker_volume': speaker_volume_reply
+            'field::white_noise_switch': white_noise_switch_reply
             'field::section_chunk': section_chunk
   section_chunk:
     doc: Concatenate the payloads in reply order before reading the section records.
@@ -214,6 +221,9 @@ types:
             'command_op::multi': multi
             'command_op::gradual': flag_cmd
             'command_op::strip_direction': switch_cmd
+            'command_op::play_white_noise': play_white_noise_cmd
+            'command_op::speaker_volume': speaker_volume_cmd
+            'command_op::white_noise_switch': white_noise_switch_cmd
             'command_op::delete_preset': delete_preset
             'command_op::disconnect_speaker': zero_body
             'command_op::forget_phone': zero_body
@@ -890,6 +900,41 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  play_white_noise_cmd:
+    seq:
+      - id: state
+        doc: 1 plays the white noise that follows; 0 stops.
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: code
+        type: u2be
+        if: state == 1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  speaker_volume_cmd:
+    seq:
+      - id: level
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  white_noise_switch_cmd:
+    seq:
+      - id: disabled
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   zero_body:
     seq:
       - id: zeros
@@ -1185,12 +1230,36 @@ types:
     seq:
       - id: source
         type: u1
+      - id: state
+        type: u1
+        if: _io.size >= 2
+      - id: code
+        doc: The white noise, while the source is white noise.
+        type: u2be
+        if: source == 1 and _io.size >= 4
       - id: unknown_tail
         size-eos: true
     instances:
       phone_connected:
         doc: A phone plays through the speaker.
         value: source == 2
+      is_playing_white_noise:
+        value: "source == 1 and _io.size >= 4 ? state == 2 : false"
+  speaker_volume_reply:
+    seq:
+      - id: level
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  white_noise_switch_reply:
+    seq:
+      - id: disabled
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_enabled:
+        value: disabled == 0
   device_settings_reply:
     seq:
       - id: switches

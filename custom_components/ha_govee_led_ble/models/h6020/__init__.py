@@ -16,6 +16,7 @@ from .drawing import DRAWING
 from .effects import NATIVE
 from .motion import MOTION
 from .music import MUSIC, MUSIC_BELOW_1_00_25
+from .speaker import SPEAKER
 from .status import DISCONNECT_SPEAKER, FORGET_PHONE, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
 protocols = ("1/1", "1/2", "1/3")
@@ -60,6 +61,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         and unit.hardware.at_least("3.06.02")
     ):
         yield spec.settings(SWITCHES["shield_mode"])
+    yield spec.settings(*SPEAKER)
     yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.actions(FORGET_PHONE)
     yield spec.sections(6, rgb=colour, brightness=via.set_section_levels)

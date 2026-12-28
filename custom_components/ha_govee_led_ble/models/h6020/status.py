@@ -12,6 +12,7 @@ from ..product import Setting
 from ..section_colour import SectionColour, WhiteReport
 from ..status import Read
 from ..vocab import SensorSpec, SwitchSpec
+from .speaker import playing
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -172,7 +173,9 @@ OWN_PROTOCOL = OwnProtocol(
             **_switches(m, status),
             **_battery(status.battery),
         },
-        "player_state": lambda _m, status: _phone(status),
+        "player_state": lambda _m, status: {**_phone(status), **playing(status)},
+        "speaker_volume": lambda _m, status: {"speaker_volume": status.level},
+        "white_noise_switch": lambda _m, status: {"white_noise_enabled": int(status.is_enabled)},
         "detail": _detail,
     },
     gathered=_palette,

@@ -452,6 +452,9 @@
       }
     },
     "number": {
+      "speaker_volume": {
+        "name": "Speaker volume"
+      },
       "low_blue_light": {
         "name": "Low blue light level"
       },
@@ -463,6 +466,36 @@
       }
     },
     "select": {
+      "white_noise": {
+        "name": "White noise",
+        "state": {
+          "off": "Off",
+          "sand_grains": "Sand grains",
+          "aurora": "Aurora",
+          "bubble": "Bubble",
+          "water_drop": "Water drop",
+          "river": "River",
+          "beach_waves": "Beach waves",
+          "chirp": "Chirp",
+          "bird_chirp": "Bird chirp",
+          "space_journey": "Space journey",
+          "universe": "Universe",
+          "raindrops_in_mountains": "Raindrops in mountains",
+          "thunderstorm": "Thunderstorm",
+          "spring_wind": "Spring wind",
+          "moonlight": "Moonlight",
+          "sprinkle": "Sprinkle",
+          "soft_music": "Soft music",
+          "pitter_patter": "Pitter patter",
+          "halloween": "Halloween",
+          "christmas": "Christmas",
+          "little_train": "Little train",
+          "wind_bell": "Wind bell",
+          "happy_tune": "Happy tune",
+          "fireworks": "Fireworks",
+          "bonfire": "Bonfire"
+        }
+      },
       "brightness_mode": {
         "name": "Brightness mode",
         "state": {
@@ -641,6 +674,9 @@
       }
     },
     "switch": {
+      "white_noise_enabled": {
+        "name": "White noise enabled"
+      },
       "low_blue_light": {
         "name": "Low blue light"
       },
