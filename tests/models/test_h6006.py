@@ -30,14 +30,13 @@ async def device(hass, lamp):
 
 
 @pytest.mark.parametrize("intent", [Colour((17, 34, 51)), ColourTemp(4000)])
-async def test_static_colour_requires_matching_mode_readback(device, lamp, intent) -> None:
+async def test_static_colour_leaves_a_scene_on_its_acknowledgement(device, lamp, intent) -> None:
     await device.refresh()
     assert await device.submit(Scene("reading"))
-    lamp.ignore_writes = True
     lamp.written.clear()
-    assert not await device.submit(intent)
-    assert lamp.mode == b"\x04\x0d\x00"
-    assert any(packet[:3] == b"\xaa\x05\x01" for packet in lamp.written)
+    assert await device.submit(intent)
+    assert not any(packet[0] == QUERY_PREFIX for packet in lamp.written)
+    assert device.state.reported("mode") == ("static", None)
 
 
 @pytest.mark.parametrize("accepted", [True, False])
