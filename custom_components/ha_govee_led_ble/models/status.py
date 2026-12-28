@@ -73,7 +73,6 @@ class Pacing:
 
     reply: float = 6.0
     read: float = 3.0
-    byte_index_upload_interval: float = 0.0
     identity_interval: float = 0.0
     idle_release: float = 3.0
     hold_poll: float = 2.0

@@ -8,7 +8,6 @@ from typing import Any
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 
 RASTER_FAMILIES = ([764], [770])
-RENAMED = {("H6179", SceneType.PLAIN, 8): "Blinking"}  # the name the 1/1 controller already shows
 SHARED_CANDLELIGHT = {("H617A", 1042, 1104), ("H6199", 153, 135)}
 
 
@@ -20,9 +19,6 @@ def annotations_for(sku: str, scene_id: int, effect_id: int) -> dict[str, int | 
 
 
 def normalise(sku: str, categories: list[dict[str, Any]], effects: list[dict[str, Any]]) -> None:
-    for effect in effects:
-        if (sku, effect["scene_type"], effect["code"]) in RENAMED:
-            effect["name"] = RENAMED[sku, effect["scene_type"], effect["code"]]
     for effect in effects:
         if effect["scene_type"] == SceneType.NATIVE and effect.get("diy_effect_codes") in RASTER_FAMILIES:
             body = base64.b64decode(effect["param"], validate=True)

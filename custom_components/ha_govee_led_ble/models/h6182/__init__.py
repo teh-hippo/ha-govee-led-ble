@@ -40,10 +40,7 @@ name_chosen_reads = (ConnectRead(Read.FIRMWARE, optional=True), ConnectRead(Read
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, None if unit.name_chosen else unit.protocol
     type_two = pair == "2/1"
-    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    upload = (
-        via.strip_palette_upload if type_two else via.counted_upload_then_start.with_before_write_interval(upload_wait)
-    )
+    upload = via.strip_palette_upload if type_two else via.counted_upload_then_start.with_before_write_interval(0.12)
     white = via.kelvin(2000, 9000)
 
     yield spec.colour_pieces(1)
@@ -64,10 +61,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    scene_wait = 0.12 if unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if unit.hardware_1x:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
     elif type_two and fw.at_least("1.03.00"):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait))
     else:
         yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     if type_two and unit.picker_palettes:

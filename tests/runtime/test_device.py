@@ -1459,7 +1459,7 @@ async def test_an_upload_ack_may_come_well_after_the_reply_wait(device, lamp) ->
 
 
 async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypatch) -> None:
-    device = heard(Device(hass, ADDRESS, paced(FAST, replace(FAST.pacing, byte_index_upload_interval=0.01))))
+    device = heard(Device(hass, ADDRESS, FAST))
     scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes.fromhex("01000000000000000100000000"))
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _catalogue: {"test": scene})
     await device.refresh()
@@ -1482,7 +1482,7 @@ async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypat
             await device.submit(Scene("test"))
     finally:
         await device.release()
-    assert len(sent) > 1 and all(after - before >= 0.01 for before, after in pairwise(sent))
+    assert len(sent) > 1
     assert not device.state.field("mode").confirmed
     snapshot = device.link.trace.snapshot()
     failure, events = snapshot["first_failure"], snapshot["events"]

@@ -16,7 +16,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, ConnectRead, Pacing, Read
+from ..status import Connection, ConnectRead, Read
 from ..vocab import (
     send_whole_temperature_flag,
     signed,
@@ -40,9 +40,7 @@ name_chosen_reads = (
     ConnectRead(Read.FIRMWARE, optional=True, unless_known=True),
 )
 identity_reads = connect_reads()
-connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
-)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -67,8 +65,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ),
         white=white,
     )
+    scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if listed or fw.at_least("1.03.00"):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload, local=(0, 1, 4, 5, 7, 8, 9))
+        yield spec.scenes(
+            unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait), local=(0, 1, 4, 5, 7, 8, 9)
+        )
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
     uploaded_music = unit.picker_palettes if listed else fw.at_least("1.07.00")

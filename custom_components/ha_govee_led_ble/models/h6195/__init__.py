@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
+from ..status import Connection
 from ..vocab import (
     signed,
     style_and_sensitivity,
@@ -19,19 +19,14 @@ from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
 identity_reads = connect_reads()
-connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
-)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, unit.protocol
     protocol_2_1 = pair == "2/1"
-    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     upload = (
-        via.strip_palette_upload
-        if pair == "2/1"
-        else via.counted_upload_then_start.with_before_write_interval(upload_wait)
+        via.strip_palette_upload if pair == "2/1" else via.counted_upload_then_start.with_before_write_interval(0.12)
     )
     palettes = unit.picker_palettes if protocol_2_1 else unit.hardware_1x and fw.at_least("1.07.00")
     white = via.kelvin(2000, 9000)
@@ -47,8 +42,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if pair == "1/2" or fw.at_least("1.03.00"):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(scene_wait))
     elif protocol_2_1:
         yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     else:

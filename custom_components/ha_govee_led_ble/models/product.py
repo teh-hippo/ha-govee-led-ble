@@ -365,7 +365,7 @@ class Music:
     sensitivity: tuple[int, int] | None = None
     confirm: Observation | None = None  # None: the mode reply
     keeps_sensitivity: bool = False
-    before_write_interval: float | None = None  # seconds before each write of a music request; None: the lamp's pacing
+    before_write_interval: float | None = None  # seconds before each write of a music request
 
 
 @dataclass(frozen=True, slots=True)

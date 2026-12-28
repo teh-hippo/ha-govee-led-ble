@@ -293,13 +293,6 @@ class Exchange:
         elif isinstance(event, Ack) and not event.ok:
             trace.failure(generation, "wait_ended", "rejected", prefix=prefix, position=position)
 
-    def _write_interval(self, previous: int | None, interval: float | None) -> float:
-        if interval is not None:
-            return interval
-        if previous != BYTE_INDEX_UPLOAD_PREFIX:
-            return 0.0
-        return self.identity.current.pacing.byte_index_upload_interval
-
     async def send(
         self,
         frames: list[bytes],
@@ -328,8 +321,8 @@ class Exchange:
             clock.mark(index)
             previous = frames[index - 1][0] if index else None
             follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
-            if interval := self._write_interval(previous, before_write_interval):
-                await asyncio.sleep(interval)
+            if before_write_interval:
+                await asyncio.sleep(before_write_interval)
             if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
                 self.link.trace.stage(
                     "upload"

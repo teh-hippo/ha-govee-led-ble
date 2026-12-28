@@ -57,10 +57,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    scene_wait = 0.12 if unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if unit.hardware_1x:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
     elif pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait))
     else:
         yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     if type_ten:
@@ -72,10 +73,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm=None if palettes else read.ack,
         )
         yield spec.reports(read.music(style_by_code if palettes else style_by_flag))
-    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    upload = (
-        via.strip_palette_upload if type_ten else via.counted_upload_then_start.with_before_write_interval(upload_wait)
-    )
+    upload = via.strip_palette_upload if type_ten else via.counted_upload_then_start.with_before_write_interval(0.12)
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
     yield spec.reports(read.mode)

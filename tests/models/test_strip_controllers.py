@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
+    Colour,
     MusicIntent,
     PaletteDiy,
     Query,
@@ -222,7 +223,7 @@ def test_a_first_board_strip_gets_time_to_store_each_music_packet(sku: str, prot
     model = resolve_for(MODELS[sku], firmware="1.07.00", hardware="1.00.01", protocol=protocol)
     sent = frames(model, MusicIntent("bloom", 50, power_on=False))
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in sent) > 1
-    assert model.pacing.byte_index_upload_interval == 0.3
+    assert before_write_interval(model, MusicIntent("bloom", 50, power_on=False)) == 0.3
 
 
 @pytest.mark.parametrize(
@@ -237,16 +238,17 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
     assert model.scenes is not None
     assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == scene_wait
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
-    interval = before_write_interval(model, palette)
-    assert (interval if interval is not None else model.pacing.byte_index_upload_interval) == 0
+    assert not before_write_interval(model, palette)
 
 
 @pytest.mark.parametrize(
     "sku",
     "H6053 H6117 H6125 H6127 H6138 H6139 H613B H613C H613D H613E H6144 H6159 H6179 H6181 H6182 H6195 H6199".split(),
 )
-@pytest.mark.parametrize(("hardware", "wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
-def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware: str, wait: float) -> None:
+@pytest.mark.parametrize("hardware", ["1.00.03", "2.01.05", "3.00.01"])
+def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware: str) -> None:
+    follows_hardware = sku in {"H6117", "H6125", "H6127", "H6144", "H6199"} and hardware == "3.00.01"
+    wait = 0.0 if follows_hardware else 0.12
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
     waits = set()
     for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
@@ -354,3 +356,40 @@ def test_a_name_chosen_strip_before_1_03_offers_only_dynamic_music(sku: str) -> 
     assert frames(model, MusicIntent("dynamic", 50, power_on=False))
     with pytest.raises(ValueError, match=r"(?i)music"):
         frames(model, MusicIntent("soft", 50, power_on=False))
+
+
+@pytest.mark.parametrize("sku", "H6138 H6139 H613B H613C H613D H613E H6159 H6179 H6181 H6182 H6195".split())
+@pytest.mark.parametrize(
+    ("hardware", "wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.00.01", 0.0)]
+)
+def test_whole_colour_strips_wait_before_each_scene_upload_packet_by_hardware(
+    sku: str, hardware: str, wait: float
+) -> None:
+    waits = set()
+    for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
+        model = resolve_for(MODELS[sku], protocol, firmware="1.08.00", hardware=hardware)
+        assert model.scenes is not None
+        if model.scenes.uploads:
+            scene = next(key for key, each in model.scenes.by_name.items() if each.param and model.scenes.accepts(each))
+            waits.add(before_write_interval(model, Scene(scene)))
+    assert waits == {wait} or (sku in {"H6181", "H6182"} and hardware == "1.00.03" and not waits)
+
+
+@pytest.mark.parametrize("sku", ["H6138", "H6139", "H613B", "H613C", "H613D", "H613E"])
+@pytest.mark.parametrize(
+    ("protocol", "sent"),
+    [("10/1", "33050dff8d0b07d0ff8d0b"), ("10/2", "33050dff8d0b07d0ff8d0b"), (None, "330502ffffff01ff8d0b")],
+)
+def test_a_picked_colour_from_the_white_table_carries_its_temperature(
+    sku: str, protocol: str | None, sent: str
+) -> None:
+    if protocol is None and not MODELS[sku].name_chosen:
+        protocol = "65535/255"
+    model = resolve_for(MODELS[sku], protocol, firmware="1.08.00", hardware="3.00.01")
+    assert frames(model, Colour((255, 141, 11))) == [frame(*bytes.fromhex(sent))]
+
+
+def test_h6179_names_scene_8_as_the_app_does() -> None:
+    model = resolve_for(MODELS["H6179"], "1/1", firmware="1.08.00", hardware="3.00.01")
+    assert model.scenes is not None
+    assert [each.label for each in model.scenes.by_name.values() if each.code == 8] == ["Twinkle"]
