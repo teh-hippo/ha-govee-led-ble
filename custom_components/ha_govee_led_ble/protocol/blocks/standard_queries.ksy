@@ -101,6 +101,7 @@ enums:
     0xa3: gradual
     0xa5: segments
     0xa6: logo
+    0xa7: installation_direction
     0xa9: display_setting
     0xae: relative_brightness
     0xef: protocol_id
