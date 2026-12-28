@@ -88,9 +88,8 @@ _DANDELION = {
     "colourful_effect": MusicParameterSpec("switch", True),
 }
 
-_SHARED = (
-    _mode("energetic"),
-    _mode("fire"),
+_FIRST_TAB_BEFORE_RHYTHM = (
+    _background("ripple"),
     _mode(
         "separation",
         2,
@@ -100,27 +99,37 @@ _SHARED = (
         reserved=0,
         speed=99,
     ),
-    _background("hopping"),
-    _background("bloom", base=_BLOOM_BASE),
-    _background("gridding", 2),
-    _background("ripple"),
-    _mode("kaleidoscope", 2),
-    _background("meteor_shower"),
     _mode("flexing", 2),
+    _mode("kaleidoscope", 2),
+    _mode("energetic"),
+)
+_FIRST_TAB_AFTER_RHYTHM = (
+    _background("gridding", 2),
+    _mode("windmill", 3, parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)}, direction=_CLOCKWISE),
+)
+_SECOND_TAB = (
+    _mode("fire"),
     _mode("sky", palette=(GREEN,), parameters={"base_colour": MusicParameterSpec("colour", BLUE)}, base_colour=BLUE),
     _mode("color_painting", parameters=_base(BLUE), reserved=0, base_colour=BLUE, relative_brightness=20),
+    _background("bloom", base=_BLOOM_BASE),
+    _background("meteor_shower"),
+    _background("hopping"),
     _background("drifting", 3),
-    _mode("windmill", 3, parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)}, direction=_CLOCKWISE),
 )
 
 MUSIC_BELOW_1_00_25 = counted_palette(
-    *_SHARED,
-    _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
+    *_FIRST_TAB_BEFORE_RHYTHM,
     _mode("rhythm", style=1),
+    *_FIRST_TAB_AFTER_RHYTHM,
+    *_SECOND_TAB,
+    _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
     upload=_write_body,
 )
 MUSIC = counted_palette(
-    *_SHARED,
+    *_FIRST_TAB_BEFORE_RHYTHM,
+    _mode("beat_a", style=0),
+    *_FIRST_TAB_AFTER_RHYTHM,
+    *_SECOND_TAB,
     _mode(
         "dandelion",
         2,
@@ -130,7 +139,6 @@ MUSIC = counted_palette(
         base_colour=BLUE,
         relative_brightness=20,
     ),
-    _mode("beat_a", style=0),
     _mode("beat_b", style=1),
     upload=_write_body,
 )

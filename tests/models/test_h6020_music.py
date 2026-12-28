@@ -2,6 +2,7 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.music import bind_music
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -103,3 +104,31 @@ def test_music_palette_minimum(name: str, minimum: int) -> None:
 def test_sky_starts_green_over_blue() -> None:
     [(_, envelope)] = uploads(frames(_model(_LATER), MusicIntent("sky")))
     assert envelope[2:].startswith(bytes.fromhex("41 49 01 00ff00 0000ff"))
+
+
+@pytest.mark.parametrize(
+    ("firmware", "rhythm", "last"),
+    [("1.00.24", "rhythm", ["dandelion"]), ("1.00.25", "beat_a", ["dandelion", "beat_b"])],
+)
+def test_h6020_music_order(firmware: str, rhythm: str, last: list[str]) -> None:
+    music = bind_music(_model(firmware), lights=250)
+    assert music is not None
+
+    assert [mode.slug for mode in music.modes] == [
+        "ripple",
+        "separation",
+        "flexing",
+        "kaleidoscope",
+        "energetic",
+        rhythm,
+        "gridding",
+        "windmill",
+        "fire",
+        "sky",
+        "color_painting",
+        "bloom",
+        "meteor_shower",
+        "hopping",
+        "drifting",
+        *last,
+    ]
