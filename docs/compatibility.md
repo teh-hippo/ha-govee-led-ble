@@ -400,6 +400,7 @@ The original editor uses multipart palette transfers, even on firmware
 require 1.01.20.
 
 H60B0 combined scenes still start at scene 510.
+H60B0 whites picked for the top or side light now keep their temperature, and ripple scene speeds match the app.
 H60B0 top light, and side light when all eight sections match, that report a colour temperature's tint now show that temperature, as the app does.  Otherwise each side section shows its reported colour.
 H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade templates replace the old whole and side fade templates.
 On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Anticlockwise or Turn back direction; the old Top fade template is replaced.

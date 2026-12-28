@@ -155,13 +155,13 @@ def _ripple(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> byt
     upload.padding = []
     if option is not None:
         apply_speed([record.body for record in upload.side.records], pages, option)
-        for page in pages:
-            if 0 <= page.page < len(upload.top.records):
-                ripple = upload.top.records[page.page].body
+        # The reference reads the ripple speeds from the page numbered as the chosen speed, for every ripple.
+        if page := next((page for page in pages if page.page == option), None):
+            for record in upload.top.records:
                 if option < len(page.ripple_move):
-                    ripple.movement_speed = page.ripple_move[option]
+                    record.body.movement_speed = page.ripple_move[option]
                 if option < len(page.ripple_colour):
-                    ripple.colour_speed = page.ripple_colour[option]
+                    record.body.colour_speed = page.ripple_colour[option]
     return serialize(upload, 4 + upload.len_side + upload.len_top)
 
 

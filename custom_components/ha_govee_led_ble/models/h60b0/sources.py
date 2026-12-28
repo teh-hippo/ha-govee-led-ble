@@ -80,7 +80,11 @@ def _ripple_speed(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
 
 def _section_colours(m: Resolved, request: Any) -> list[bytes]:
     return [
-        frame for positions, rgb in request.groups for frame in palette(segment_mask_lsb(positions, m.segments), 0, rgb)
+        frame
+        for positions, rgb in request.groups
+        for frame in palette(
+            segment_mask_lsb(positions, m.segments), m.settable_colour.white_of(rgb, len(positions)) or 0, rgb
+        )
     ]
 
 

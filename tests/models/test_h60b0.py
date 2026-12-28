@@ -418,6 +418,25 @@ def test_compound_scene_speed_edits_both_engines(index: int, side: int, ripple: 
     assert [record.body.movement_speed for record in upload.top.records] == [ripple] * 4
 
 
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_ripples_take_the_page_numbered_as_the_chosen_speed(index: int) -> None:
+    def ripples(option: int | None) -> list[int]:
+        [(_, data)] = uploads(intents.frames(MODEL, intents.Scene("mars", option)))
+        return [r.body.movement_speed for r in parse(schema_root(MODEL.schema).UploadBody, data).body.top.records]
+
+    assert MODEL.scenes is not None
+    pages = {page.page: page.ripple_move for page in MODEL.scenes.by_name["mars"].speed_pages}
+    expected = [pages[index][index]] * len(ripples(None)) if index in pages else ripples(None)
+    assert ripples(index) == expected
+
+
+@pytest.mark.parametrize("revision", [1, 2, 3])
+def test_a_picked_white_keeps_its_temperature_on_the_top_and_side(revision: int) -> None:
+    top, side = intents.frames(_model(revision), intents.SegmentColour(((tuple(range(1, 10)), (255, 174, 84)),)))
+    assert top[:10] == bytes.fromhex("33 05 2c 01 01 ff ae 54 0a 8c")
+    assert side[:10] == bytes.fromhex("33 05 2c 02 01 ff ae 54 0a 8c")
+
+
 def test_pending_or_contradicted_colour_is_not_restored() -> None:
     state = DeviceState(lambda: MODEL, False)
     _observe(state, "aa 05 2c")
