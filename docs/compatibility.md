@@ -411,6 +411,7 @@ H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
 On these lamps the numbered templates are now named without a space, as the lamp's app names them:
 Brilliant1 and 2, Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
 H66A0 names its layer templates the same way: Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
+On hardware 1.x, H1A42, H1A43, H1AB2, H61E5 and H61F5 also wait 120 ms before each Paint and layered effect write.
 H1AB2 names Shine as Sparkle, Meteor Shower as Colorful meteor shower and Accumulation and Accumulation Return as Stacking1 and Stacking2.
 H70C2 offers seven templates, IDs 21–27: Brilliant, Colorful starry sky, Colorful meteor, Colorful meteor shower, Sparkle,
 Bloom and Stack.  They start from the chosen DIY number.
