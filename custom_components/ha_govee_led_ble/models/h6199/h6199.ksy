@@ -1334,6 +1334,7 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
+            - lamp_reports::report::detail
             - lamp_reports::report::members
             - lamp_reports::report::dreamview
       - id: body
@@ -1342,6 +1343,7 @@ types:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
+            'lamp_reports::report::detail': detail_reply
             'lamp_reports::report::members': members_reply
             'lamp_reports::report::dreamview': dreamview_report_reply
   lamp_reports_brightness_reply:
@@ -1349,6 +1351,20 @@ types:
       - id: value
         doc: As the model's brightness reply carries it.
         type: u1
+      - id: unknown_tail
+        size-eos: true
+  detail_reply:
+    seq:
+      - id: unknown_prefix
+        type: u1
+      - id: switches
+        type: switches_reply
+  switches_reply:
+    seq:
+      - id: unknown_flags
+        type: b7
+      - id: is_on
+        type: b1
       - id: unknown_tail
         size-eos: true
   members_reply:
