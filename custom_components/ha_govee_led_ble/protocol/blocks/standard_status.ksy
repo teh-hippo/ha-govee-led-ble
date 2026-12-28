@@ -286,7 +286,7 @@ types:
         value: mode_id == 1 or mode_id == 2
   strip_music_reply:
     doc: >
-      Early mode codes 16, 18 and 19 carry no style. Uploaded modes start at 48 and report only the mode and sensitivity.
+      Mode codes 16, 18 and 19 carry no style. Uploaded modes start at 48 and report only the mode and sensitivity.
     seq:
       - id: mode_id
         type: u1

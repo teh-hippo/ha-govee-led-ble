@@ -397,7 +397,7 @@ types:
       - id: unknown_tail
         size-eos: true
   named_mode_reply:
-    doc: The early language's colour mode.  It does not report the colour.
+    doc: The 0x0c colour mode of register_brightness_commands.  It does not report the colour.
     seq:
       - id: unknown_tail
         size-eos: true

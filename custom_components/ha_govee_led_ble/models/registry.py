@@ -49,7 +49,7 @@ def resolve_model(raw: object) -> str | None:
 
 
 def model_from_ble_name(name: str | None) -> str | None:
-    """Identify the SKU for a mismatch check, including legacy names not eligible for discovery."""
+    """Identify the SKU for a mismatch check, including names not eligible for discovery."""
     if name and (sku := discovery_model_from_ble_name(name)):
         return sku
     match = _BLE_NAME.search(name or "")

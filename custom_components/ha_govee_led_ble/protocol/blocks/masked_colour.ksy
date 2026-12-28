@@ -1,6 +1,6 @@
 meta:
   id: masked_colour
-  title: Early masked RGB command without a Kelvin field
+  title: Masked RGB command without a Kelvin field
   endian: le
   imports:
     - shared_values

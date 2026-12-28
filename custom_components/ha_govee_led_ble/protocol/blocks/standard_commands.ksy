@@ -38,7 +38,7 @@ enums:
     0x05: multi
     0x0e: current_limit
     0x0f: configured_strings
-    0x14: gradual_14  # the gradual register where the early command language keeps it
+    0x14: gradual_14  # the gradual register where register_brightness_commands lamps keep it
     0x30: strip_direction  # camera_controls uses this opcode without a selector
     0x31: camera_position
     0x7c: delete_preset
