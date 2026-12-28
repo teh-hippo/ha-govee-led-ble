@@ -216,7 +216,7 @@ H60B0 Hopping music now offers a base colour and its relative brightness from 0 
 All 48 models in the master device table at `a00d1864` are registered.
 
 H1A42, H1A43 and H1AB2 use the installed count for Paint and music, even above their nominal 12, 20 and 50 ICs respectively.
-Paint can address the first 256 positions, with up to 255 colours and 255 positions per colour.
+The paint editor shows every reported light.  A colour count, position count or position past 255 is sent as its remainder after 256, as the app does.
 Section reads and writes use the installed count up to 5, 15 and 10 sections respectively.
 
 On H1A42 (1/1 and 1/2), use editor variants 20–32 instead of selector 501 as a template ID.
@@ -590,7 +590,7 @@ Below hardware 1.00.02, every H6117 controller offers only its own music, palett
 From hardware 1.00.02, a name-chosen H6117 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 H6102, H6125, H6127 and H6117 (hardware 1.00.02 on) without a protocol ID now read power alone, every two seconds, and the mode after power changes.  Brightness, colour and section writes are confirmed by acknowledgement, and section colours are no longer read.
 Without a protocol ID, their scene, palette, Paint and music writes are confirmed by the lamp's acknowledgement, with no mode read-back.
-H6127 without a protocol ID sizes Paint from any light count the lamp reports unasked.  A colour count, position count or position past 255 is sent as its remainder after 256, as the app does.
+H6127 without a protocol ID from firmware 1.03.01 sizes Paint from any light count the lamp reports unasked.  A colour count, position count or position past 255 is sent as its remainder after 256, as the app does.  Below firmware 1.03.01, Paint keeps 50 lights, since that page never reads the reported count.  A sketch that needs more than 255 Bluetooth frames is now sent, numbered as the app numbers it, instead of being refused.
 Colour, white and section writes are confirmed without reading the mode back.  When an effect was running, it shows as off once the write is confirmed.
 A colour temperature restored from a save made before the command temperature was stored separately is read as the displayed temperature, so a translated lamp such as H6072 may show a slightly different Kelvin after its first restart.
 H6006, H6008, H600A, H600B, H601C, H6138, H6139, H613B to H613E, H6181, H6182 and H6195 confirm colour and white writes by the lamp's acknowledgement.
