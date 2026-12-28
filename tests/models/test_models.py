@@ -1515,6 +1515,22 @@ def test_missing_protocol_on_goods_types_17_to_19_reads_power_alone(sku: str, fi
 
 
 @pytest.mark.parametrize(
+    ("sku", "firmware", "hardware"),
+    [
+        ("H6102", "1.00.10", "1.00.01"),
+        ("H6102", "1.06.00", "1.00.03"),
+    ],
+)
+def test_missing_protocol_on_goods_types_17_to_19_trusts_effect_acknowledgements(
+    sku: str, firmware: str, hardware: str
+) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=None, firmware=firmware, hardware=hardware)
+    assert model.evidence(Capability.SCENE) == ACK
+    assert model.effects and all(model.evidence(kind) == ACK for kind in model.effects)
+    assert model.music_spec is None or model.evidence(Capability.MUSIC) == ACK
+
+
+@pytest.mark.parametrize(
     ("protocol", "firmware", "editors", "painted", "layered"),
     [
         ("10/3", "1.03.00", True, False, False),
