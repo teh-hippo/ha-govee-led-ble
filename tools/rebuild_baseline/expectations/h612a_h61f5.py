@@ -31,7 +31,7 @@ SCENE_FORMAT_REQUIRES_QUALIFIED_VERSIONS = (
     "live reference screen withholds format 1 there, and the rebuild follows it"
 )
 SECTIONS_WITH_LEVELS = (
-    "master read older section pages colour only, four per page, from an unrouted screen; the live reference screen "
+    "master read section pages colour only, four per page, from an unrouted screen; the live reference screen "
     "reads brightness and colour three per page on every identity, and the rebuild follows it (decided 2026-12-07)"
 )
 H61F5_SECTIONS = (

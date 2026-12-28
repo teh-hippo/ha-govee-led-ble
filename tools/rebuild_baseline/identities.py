@@ -83,12 +83,12 @@ def _identity(
     hw: str | None = None,
     *,
     wifi: tuple[str, str] | None = None,
-    original: str | None = None,
+    name_chosen: str | None = None,
     marker: bool = False,
     configured: tuple[str, ...] = (),
 ) -> Identity:
     pact_type, pact_code = pact or (None, None)
-    return Identity(pact_type, pact_code, fw, hw, wifi, original, marker, configured)
+    return Identity(pact_type, pact_code, fw, hw, wifi, name_chosen, marker, configured)
 
 
 # Hardware numbers are major * 10000 + minor * 100 + patch. A hardware band is [20100, 20200) or [30000, 40000)
@@ -122,15 +122,15 @@ def _pacts(*pacts: tuple[int, int]) -> list[Identity]:
     return [_identity(pact) for pact in pacts]
 
 
-def _original_controller(firmware: str, hardware: str, *, marker: bool = False) -> list[Identity]:
+def _name_chosen_controller(firmware: str, hardware: str, *, marker: bool = False) -> list[Identity]:
     """Master's own identifying versions: qualified by name, by versions (with the marker where one is needed),
     not qualified, and with a protocol ID missing its code."""
     return [
-        _identity(None, firmware, hardware, original="name"),
-        _identity(None, firmware, hardware, original="versions", marker=marker),
-        *([_identity(None, firmware, hardware, original="versions")] if marker else []),
+        _identity(None, firmware, hardware, name_chosen="name"),
+        _identity(None, firmware, hardware, name_chosen="versions", marker=marker),
+        *([_identity(None, firmware, hardware, name_chosen="versions")] if marker else []),
         _identity(None, firmware, hardware),
-        _identity((1, None), firmware, hardware, original="name"),
+        _identity((1, None), firmware, hardware, name_chosen="name"),
     ]
 
 
@@ -165,9 +165,9 @@ def _h6053() -> list[Identity]:
 def _h6139() -> list[Identity]:
     pact_1_1, pact_10_0, pact_10_1 = (1, 1), (10, 0), (10, 1)
     return [
-        _identity(original="name"),
-        _identity(original="name", fw="1.03.00", hw="1.00.00"),
-        *_original_controller("1.07.02", "1.00.01"),
+        _identity(name_chosen="name"),
+        _identity(name_chosen="name", fw="1.03.00", hw="1.00.00"),
+        *_name_chosen_controller("1.07.02", "1.00.01"),
         _identity(pact_1_1),
         *[_identity(pact_1_1, fw, "1.00.00") for fw in ("1.02.99", "1.03.00", "1.06.99", "1.07.00")],
         _identity(pact_10_1),
@@ -183,13 +183,13 @@ def _h6139() -> list[Identity]:
 def _h6159() -> list[Identity]:
     pact_1_1, pact_2_1 = (1, 1), (2, 1)
     return [
-        _identity(original="name"),
-        _identity(original="name", fw="1.03.00", hw="1.00.00"),
+        _identity(name_chosen="name"),
+        _identity(name_chosen="name", fw="1.03.00", hw="1.00.00"),
         _identity(pact_1_1),
         _identity(pact_2_1),
-        _identity(original="name", fw="1.00.10", hw="0.00.00"),
-        _identity(original="name", fw="1.03.00", hw="0.00.00"),
-        *_original_controller("1.07.02", "1.00.02"),
+        _identity(name_chosen="name", fw="1.00.10", hw="0.00.00"),
+        _identity(name_chosen="name", fw="1.03.00", hw="0.00.00"),
+        *_name_chosen_controller("1.07.02", "1.00.02"),
         *[
             _identity(pact_1_1, fw, "1.00.00")
             for fw in ("1.02.02", "1.02.03", "1.02.99", "1.03.00", "1.06.99", "1.07.00")
@@ -207,10 +207,10 @@ def _h6159() -> list[Identity]:
 def _h6182() -> list[Identity]:
     pact_1_1, pact_2_1 = (1, 1), (2, 1)
     return [
-        _identity(original="name"),
-        _identity(original="name", hw="1.00.00"),
-        _identity(original="name", hw="2.01.00"),
-        *_original_controller("1.02.16", "1.00.01"),
+        _identity(name_chosen="name"),
+        _identity(name_chosen="name", hw="1.00.00"),
+        _identity(name_chosen="name", hw="2.01.00"),
+        *_name_chosen_controller("1.02.16", "1.00.01"),
         _identity(pact_1_1),
         _identity(pact_2_1),
         *[_identity(pact_1_1, hw=hw) for hw in ("0.99.99", "1.00.00", "1.99.99", "2.00.00", "2.01.00")],
@@ -226,8 +226,8 @@ def _h6182() -> list[Identity]:
 def _h6181() -> list[Identity]:
     pact_1_1, pact_10_1 = (1, 1), (10, 1)
     return [
-        _identity(original="name"),
-        *_original_controller("1.03.00", "1.00.03", marker=True),
+        _identity(name_chosen="name"),
+        *_name_chosen_controller("1.03.00", "1.00.03", marker=True),
         _identity(pact_1_1),
         _identity(pact_1_1, "1.03.00", "1.00.03"),
         _identity(pact_1_1, "1.03.00", "1.00.04"),
@@ -560,8 +560,8 @@ def _build() -> dict[str, list[Identity]]:
 
 GENERATED = _build()
 
-# H617A, H618A and H6199 keep their original labels; identities added since are labelled by their values.
-LEGACY_LABELS: dict[str, dict[str, Identity]] = {
+# H617A, H618A and H6199 keep the labels they were captured under; identities added since are labelled by their values.
+CAPTURED_LABELS: dict[str, dict[str, Identity]] = {
     "H617A": {
         "unidentified": Identity(),
         "fw1.5": Identity(None, None, "1.05.00", "1.00.02"),
@@ -589,9 +589,9 @@ def identities_for(sku: str, revision_policy: str | None) -> dict[str, Identity]
 
     A SKU with a revision policy in master must be listed here, or its revisions would silently go uncaptured.
     """
-    if revision_policy is not None and sku not in GENERATED and sku not in LEGACY_LABELS:
+    if revision_policy is not None and sku not in GENERATED and sku not in CAPTURED_LABELS:
         raise KeyError(f"{sku} has master revision policy {revision_policy!r} but no identities in identities.py")
-    named = dict(LEGACY_LABELS.get(sku, {}))
+    named = dict(CAPTURED_LABELS.get(sku, {}))
     known = set(named.values())
     for identity in dict.fromkeys([UNIDENTIFIED, *GENERATED.get(sku, [])]):
         if identity not in known:

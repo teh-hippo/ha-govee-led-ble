@@ -66,7 +66,7 @@ def described_music(data: Any) -> MusicReading:
 def every_colour_inline(data: Any) -> MusicReading:
     """The same, on a lamp whose own music tag reports a fixed colour for every effect."""
     body = data.mode_body
-    fixed = body.legacy_colour if data.mode == ColourMode.rhythm_flag_music.value and body.uploaded else body
+    fixed = body.rhythm_flag_colour if data.mode == ColourMode.rhythm_flag_music.value and body.uploaded else body
     return MusicReading(_code(body), _detail(body, fixed))
 
 

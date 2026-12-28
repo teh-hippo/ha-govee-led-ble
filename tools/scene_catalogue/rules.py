@@ -8,7 +8,7 @@ from typing import Any
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 
 RASTER_FAMILIES = ([764], [770])
-RENAMED = {("H6179", SceneType.PLAIN, 8): "Blinking"}  # the name the original controller already shows
+RENAMED = {("H6179", SceneType.PLAIN, 8): "Blinking"}  # the name the 1/1 controller already shows
 SHARED_CANDLELIGHT = {("H617A", 1042, 1104), ("H6199", 153, 135)}
 
 

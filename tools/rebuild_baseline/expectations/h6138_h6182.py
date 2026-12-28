@@ -6,9 +6,9 @@ H6179_LOCAL_SCENES = (
     "The reference's reachable local scene list contains only codes 4, 5, 7, 8, 9, 10 and 16; "
     "master's sampled catalogue scenes are not in that list."
 )
-H6139_ORIGINAL_CONTROLLER = (
+H6139_NAME_CHOSEN_CONTROLLER = (
     "Rebuild uses its no-ID controller when there is no qualified protocol ID; master "
-    "refused a lamp without an ID unless its name or exact versions marked the original controller."
+    "refused a lamp without an ID unless its name or exact versions marked the name-chosen controller."
 )
 H6139_MUSIC_COMPANIONS = (
     "The reference names companion mode 0x31 shiny, not radiant, and defaults bloom and shiny to its seven-colour "
@@ -30,10 +30,10 @@ H6159_MUSIC_BODY = (
     "Bloom defaults to the seven-colour music palette; master uploaded one red entry with the same timing"
 )
 H6159_MUSIC_NAME = (
-    "the reachable 0x31 preset is Shiny; master's Radiant name is a deferred legacy alias, not a second model mode"
+    "the reachable 0x31 preset is Shiny; master's Radiant name is a deferred alias, not a second model mode"
 )
 H6181_NO_ID = (
-    "Without a qualified ID the original controller still reads brightness and mode, takes register brightness "
+    "Without a qualified ID the name-chosen controller still reads brightness and mode, takes register brightness "
     "and whole-light colour and offers built-in scenes on first-generation hardware. Master required an ID."
 )
 FAILURES: tuple[Failure, ...] = (
@@ -43,7 +43,7 @@ FAILURES: tuple[Failure, ...] = (
             label,
             name,
             "extra",
-            "Original profile grants commands master withheld for an absent controller or partial pair.",
+            "The name-chosen profile grants commands master withheld for an absent controller or partial pair.",
         )
         for label in ("fw1.02.16-", "identified-by-name-pact1.none-")
         for name in (
@@ -89,7 +89,7 @@ FAILURES: tuple[Failure, ...] = (
             "identified-by-name-hw2.",
             name,
             "differs",
-            "The original controller cannot upload catalogue scenes even on second-generation hardware; "
+            "The name-chosen controller cannot upload catalogue scenes even on second-generation hardware; "
             "it selects each by its code alone.",
         )
         for name in ("scene.disco", "scene.dusk")
@@ -129,7 +129,7 @@ FAILURES: tuple[Failure, ...] = (
         ("H6159", label, key, kind, reason)
         for label in ("identified-by-name-fw1.07", "identified-by-versions-fw1.07")
         for key, kind, reason in (
-            ("music.bloom", "differs", H6159_MUSIC_BODY + "; the original controller starts it with 0x0e, not 0x13"),
+            ("music.bloom", "differs", H6159_MUSIC_BODY + "; the name-chosen controller starts it with 0x0e, not 0x13"),
             ("music.radiant", "refused", H6159_MUSIC_NAME),
         )
     ),
@@ -141,7 +141,7 @@ FAILURES: tuple[Failure, ...] = (
             "identified-by-name-pact1.none",
             key,
             "extra",
-            "A type without a code does not select the later controller. The original SKU route still operates; "
+            "A type without a code does not select the later controller. The SKU's name-chosen route still operates; "
             "master limited the incomplete pair to power.",
         )
         for key in (
@@ -216,7 +216,7 @@ FAILURES: tuple[Failure, ...] = (
             label,
             name,
             "extra",
-            "Without a protocol ID the reference opens the original H6138 controls; master withheld these operations.",
+            "Without a protocol ID the reference opens H6138's name-chosen controls; master withheld these operations.",
         )
         for label in ("fw1.07.02-hw1.00.01", "identified-by-name-pact1.none")
         for name in (
@@ -262,28 +262,28 @@ FAILURES: tuple[Failure, ...] = (
     ("H6139", "pact10.3", "music.soft", "extra", UNLISTED_PROTOCOL),
     ("H6139", "pact10.3", "music.bloom", "extra", UNLISTED_PROTOCOL),
     ("H6139", "pact10.3", "effect.music.", "extra", UNLISTED_PROTOCOL),
-    ("H6139", "fw1.07.02", "brightness.1", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "brightness.5", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "rgb.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "color_temp.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "music.dynamic", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "music.soft", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "music.bloom", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "effect.music.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "query.brightness", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "query.colour_mode", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "fw1.07.02", "scene.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "brightness.1", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "brightness.5", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "rgb.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "color_temp.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "music.dynamic", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "music.soft", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "music.bloom", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "effect.music.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "query.brightness", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "query.colour_mode", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "identified-by-name-pact1.none", "scene.", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "fw1.07.02", "brightness.1", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "brightness.5", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "rgb.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "color_temp.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "music.dynamic", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "music.soft", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "music.bloom", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "effect.music.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "query.brightness", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "query.colour_mode", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "fw1.07.02", "scene.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "brightness.1", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "brightness.5", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "rgb.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "color_temp.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "music.dynamic", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "music.soft", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "music.bloom", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "effect.music.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "query.brightness", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "query.colour_mode", "extra", H6139_NAME_CHOSEN_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "scene.", "extra", H6139_NAME_CHOSEN_CONTROLLER),
     *(
         ("H6139", label, name, kind, H6139_MUSIC_COMPANIONS)
         for label in ("identified-by-name-fw1.07", "pact1.1-fw1.07", "pact10.0")

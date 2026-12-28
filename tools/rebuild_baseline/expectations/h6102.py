@@ -9,7 +9,7 @@ from .reasons import (
     Failure,
 )
 
-H6102_CONFIGURED_EARLY = (
+H6102_CONFIGURED_PROTOCOL_1 = (
     "configured-firmware-hardware-pact1.1-fw1.06.",
     "configured-firmware-hardware-pact1.2-",
     "configured-firmware-pact1.",
@@ -19,10 +19,10 @@ H6102_CONFIGURED_LATER = (
     "configured-firmware-pact10.",
     "configured-hardware-pact10.",
 )
-H6102_CONFIGURED = (*H6102_CONFIGURED_EARLY, *H6102_CONFIGURED_LATER)
+H6102_CONFIGURED = (*H6102_CONFIGURED_PROTOCOL_1, *H6102_CONFIGURED_LATER)
 H6102_UNLISTED = ("pact1.1-fw2.", "pact10.3-")
 H6102_LATER = ("pact10.1-", "pact10.2-")
-H6102_LEGACY = ("pact1.1-fw1.01.20", "pact1.1-fw1.03.00", "pact1.2-fw1.03.00")
+H6102_BELOW_1_03_01 = ("pact1.1-fw1.01.20", "pact1.1-fw1.03.00", "pact1.2-fw1.03.00")
 H6102_SECTIONED = ("pact1.1-fw1.03.01", "pact1.1-fw1.03.99", "pact1.1-fw1.04.", "pact1.1-fw1.05.")
 H6102_EXTENDED = ("pact1.1-fw1.06.00-hw1.00.03", "pact1.1-fw1.06.99", "pact1.1-fw1.07.00-hw1.00.03")
 H6102_MASKED = ("pact1.1-fw1.06.00-hw1.00.02", "pact1.1-fw1.07.00-hw1.00.00")
@@ -44,7 +44,7 @@ H6102_REFERENCE_DIFFERENCES = (
         NORMAL_TEMPLATES,
     ),
     (
-        (*H6102_LEGACY, *H6102_SECTIONED, *H6102_EXTENDED, *H6102_MASKED, *H6102_LATER, *H6102_CONFIGURED),
+        (*H6102_BELOW_1_03_01, *H6102_SECTIONED, *H6102_EXTENDED, *H6102_MASKED, *H6102_LATER, *H6102_CONFIGURED),
         ("effect.single-layer.template:single:0:0",),
         "refused",
         "master supplied slot zero; the normal editor allocates DIY destinations 1 through 240",
@@ -53,7 +53,7 @@ H6102_REFERENCE_DIFFERENCES = (
         ("pact1.2-fw1.03.00",),
         ("effect.advanced.template:native-diy:501",),
         "refused",
-        "master offered preset 501 on code 2 before the remap; the original editor has only palette effects",
+        "master offered preset 501 on code 2 before the remap; the editor below 1.03.01 has only palette effects",
     ),
     (
         (*H6102_CONFIGURED, *H6102_EXTENDED, *H6102_LATER),
@@ -62,7 +62,7 @@ H6102_REFERENCE_DIFFERENCES = (
         DIY_DESTINATION_FROM_ONE,
     ),
     (
-        (*H6102_SECTIONED, *H6102_EXTENDED, *H6102_MASKED, *H6102_CONFIGURED_EARLY, *H6102_UNLISTED),
+        (*H6102_SECTIONED, *H6102_EXTENDED, *H6102_MASKED, *H6102_CONFIGURED_PROTOCOL_1, *H6102_UNLISTED),
         (
             "boolean.gradual.",
             "query.segments.1",
@@ -78,10 +78,10 @@ H6102_REFERENCE_DIFFERENCES = (
         "master withheld section controls; the remapped controller reads fifteen sections and the blending register",
     ),
     (
-        H6102_LEGACY,
+        H6102_BELOW_1_03_01,
         ("boolean.limit.",),
         "extra",
-        "the original screen offers current limiting from firmware 1.01.20 on hardware 1.00.02 or later",
+        "the screen below 1.03.01 offers current limiting from firmware 1.01.20 on hardware 1.00.02 or later",
     ),
     (
         (
@@ -94,13 +94,13 @@ H6102_REFERENCE_DIFFERENCES = (
         ),
         ("boolean.limit.",),
         "refused",
-        "master offered current limiting on the remapped screen; only the original screen below 1.03.01 offers it",
+        "master offered current limiting on the remapped screen; only the screen below 1.03.01 offers it",
     ),
     (
-        (*H6102_CONFIGURED_EARLY, *H6102_EXTENDED, *H6102_UNLISTED),
+        (*H6102_CONFIGURED_PROTOCOL_1, *H6102_EXTENDED, *H6102_UNLISTED),
         ("query.segments.5", "segment.brightness."),
         "extra",
-        "firmware 1.06.00 and hardware 1.00.03 enable brightness and three records per page even on the early protocol",
+        "firmware 1.06.00 and hardware 1.00.03 enable brightness and three records per page even on protocol 1",
     ),
     (
         (*H6102_CONFIGURED_LATER, *H6102_UNLISTED),
@@ -123,16 +123,16 @@ H6102_REFERENCE_DIFFERENCES = (
         "master fell back to brightness only; both screens read mode and offer RGB, music and local scenes",
     ),
     (
-        ("pact1.1-fw1.01.19", *H6102_LEGACY, *H6102_SECTIONED, *H6102_MASKED, *H6102_UNLISTED),
+        ("pact1.1-fw1.01.19", *H6102_BELOW_1_03_01, *H6102_SECTIONED, *H6102_MASKED, *H6102_UNLISTED),
         ("color_temp.",),
         "extra",
         "temperature is available before the section-brightness gate via the flagged or masked colour controller",
     ),
     (
-        H6102_LEGACY,
+        H6102_BELOW_1_03_01,
         H6102_RGB_MUSIC,
         "differs",
-        "before firmware 1.03.01 the original screen sends colour 02 and music 01 with a retained byte, not 0B and 11",
+        "before firmware 1.03.01 the screen sends colour 02 and music 01 with a retained byte, not 0B and 11",
     ),
     (
         H6102_UNLISTED,

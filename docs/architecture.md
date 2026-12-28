@@ -53,7 +53,7 @@ Tests preserve independently established expectations; they do not establish dev
    A timer never confirms a write.
 5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
 6. Use [compatibility](compatibility.md) to assess upgrade impact, not to preserve incorrect behaviour
-   or add legacy handling to normal readers.  Only the `migration/` setup bridge may convert
+   or add handling for old saved data to normal readers.  Only the `migration/` setup bridge may convert
    pre-9 profiles.
 
 ### What is common and what belongs to a model
@@ -320,7 +320,7 @@ families. One shared helper (`models/versions.py`) parses versions; no model doe
 `Pacing` sets model defaults for timeouts, polling and connection release before identity is known.
 Keep waits specific to the operation, such as identity reads or A3 uploads.
 
-**No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of older versions.
+**No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of version thresholds.
 
 A lamp accepting a command does not establish that the reference sends it.
 

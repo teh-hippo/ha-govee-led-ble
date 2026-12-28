@@ -21,7 +21,7 @@ NOT_READY_PINNED = {
         for label in ("pact1.1", "pact1.2")
     },
     ("H6072", "pact1.1-fw1.03.00"): "protocol ID selects music but cannot replace hardware for the segment layout",
-    ("H6159", "identified-by-name"): "the original name supplies neither controller firmware nor hardware",
+    ("H6159", "identified-by-name"): "the non-GBK name supplies neither controller firmware nor hardware",
     ("H6159", "pact1.1"): "setup requires firmware and hardware; this identity supplies neither",
     ("H6159", "pact2.1"): "setup requires firmware and hardware; this identity supplies neither",
     ("H6159", "unidentified"): "setup requires firmware and hardware; this identity supplies neither",

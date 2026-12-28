@@ -12,7 +12,7 @@ from .reasons import (
     Failure,
 )
 
-H6125_ORIGINAL = ("pact1.1-fw1.03.00", "pact1.2-fw1.03.00")
+H6125_FW_1_03_00 = ("pact1.1-fw1.03.00", "pact1.2-fw1.03.00")
 H6125_LOCAL = ("pact1.1-fw1.03.01-hw1.", "pact1.1-fw1.03.99")
 H6125_FORMAT_ZERO = (
     "pact1.1-fw1.04.",
@@ -38,11 +38,11 @@ H6125_PERCENT = (
     "pact10.2-",
     "pact10.3-",
 )
-H6125_REGISTER = (*H6125_ORIGINAL, *H6125_LOCAL, *H6125_FORMAT_ZERO, *H6125_EXTENDED)
+H6125_REGISTER = (*H6125_FW_1_03_00, *H6125_LOCAL, *H6125_FORMAT_ZERO, *H6125_EXTENDED)
 H6125_REFERENCE_DIFFERENCES = (
     (H6125_FORMAT_ZERO, ("scene.awaken c", "scene.green reign"), "refused", CATALOGUE_FORMAT_ONE),
     (
-        H6125_ORIGINAL,
+        H6125_FW_1_03_00,
         ("=query.segments.1", "=query.segments.2", "=query.segments.3", "=query.segments.4"),
         "refused",
         "master queried four segment pages on 1/1 and 1/2; before firmware 1.03.01 the reference uses a composite "
@@ -56,7 +56,7 @@ H6125_REFERENCE_DIFFERENCES = (
     ),
     (H6125_REGISTER, ("boolean.gradual.",), "differs", "the 1/x controller reads and writes 14, not A3"),
     (
-        (*H6125_ORIGINAL, *H6125_LOCAL, *H6125_FORMAT_ZERO),
+        (*H6125_FW_1_03_00, *H6125_LOCAL, *H6125_FORMAT_ZERO),
         ("color_temp.",),
         "extra",
         "the masked RGB writer sends the selected white's preview colour before section brightness is available",

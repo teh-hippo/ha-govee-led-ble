@@ -135,7 +135,7 @@ H6127_REFERENCE_DIFFERENCES = (
         (*H6127_OUTSIDE_MUSIC_BANDS, "pact10.4-"),
         ("brightness.0",),
         "extra",
-        "the modern brightness register accepts zero percent",
+        "the percent brightness register accepts zero percent",
     ),
     (
         ("fw1.03.01-hw1.00.03",),

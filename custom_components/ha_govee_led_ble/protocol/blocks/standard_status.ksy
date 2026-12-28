@@ -337,7 +337,7 @@ types:
       uploaded:
         value: mode_id == 73 or (mode_id >= 80 and mode_id <= 82)
   floor_music_reply:
-    doc: Older standalone readers take a colour flag even on codes that later readers treat as uploaded.
+    doc: The rhythm-flag music tag carries a colour flag even on codes the music tag treats as uploaded.
     seq:
       - id: mode_id
         type: u1
@@ -358,7 +358,7 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      legacy_colour:
+      rhythm_flag_colour:
         pos: 2
         type: floor_music_colour
         if: uploaded and _io.size >= 6

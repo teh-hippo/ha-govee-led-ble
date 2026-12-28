@@ -35,7 +35,7 @@ H6053_BRIGHTNESS_WITHOUT_PROTOCOL_ID = (
     "1/1, and the rebuild's identity policy accepts an advertisement without an ID"
 )
 H6053_MUSIC_WITHOUT_PROTOCOL_ID = (
-    "master withheld music without a protocol ID; the reference's music constructor selects the eight modern-coded "
+    "master withheld music without a protocol ID; the reference's music constructor selects the eight standard-coded "
     "modes when no registered ID matches, and the rebuild's identity policy accepts an advertisement without an ID"
 )
 H6053_SCENES_WITHOUT_PROTOCOL_ID = (

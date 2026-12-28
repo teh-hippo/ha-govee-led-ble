@@ -27,7 +27,7 @@ FAILURES: tuple[Failure, ...] = (
         "unidentified",
         "scene.macaron colors",
         "differs",
-        "The reference uploads the current stock body unchanged; master recorded an older body for the same effect.",
+        "The reference uploads the current stock body unchanged; master recorded a stale body for the same effect.",
     ),
     ("H60B2", "unidentified", "effect.single-layer.template:native-diy:fade", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60A1", "", "effect.single-layer.template:single:0:0", "refused", DIY_DESTINATION_FROM_ONE),

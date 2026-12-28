@@ -6,8 +6,8 @@ H6117_OLD_SCREEN = (
     "master selected an RGBIC controller by protocol ID alone; the reference selects the old RGB screen below "
     "hardware 1.00.02, with music selector 01 and codes 0/3/1/2"
 )
-H6117_EARLY_MUSIC = (
-    "master reversed Spectrum and Rolling on the early RGBIC controller; the reference assigns them codes 18 and 19"
+H6117_PROTOCOL_1_MUSIC = (
+    "master reversed Spectrum and Rolling on the 1/1 RGBIC controller; the reference assigns them codes 18 and 19"
 )
 H6117_KELVIN = (
     "master withheld Kelvin on 1/1 and always used selector 15 on 2/1; the reference offers 2000..9000 K on both "
@@ -22,7 +22,7 @@ H6117_PART_BRIGHTNESS = (
     "1.00.02 before either is admitted, even on 2/1"
 )
 H6117_EXPANDED_MUSIC = (
-    "master granted companion music at firmware 1.07 on hardware 1.00.00; the reference's early RGBIC screen "
+    "master granted companion music at firmware 1.07 on hardware 1.00.00; the reference's 1/x RGBIC screen "
     "requires hardware 1.00.02 as well as firmware 1.07"
 )
 H6117_RGBIC_MUSIC = (
@@ -115,7 +115,7 @@ H6117_REFERENCE_DIFFERENCES = (
         ),
         ("music.rolling", "music.spectrum"),
         "differs",
-        H6117_EARLY_MUSIC,
+        H6117_PROTOCOL_1_MUSIC,
     ),
     (
         (

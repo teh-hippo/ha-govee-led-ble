@@ -3,7 +3,7 @@
 type Failure = tuple[str, str, str, str, str]
 """(sku, label prefix, name prefix, kind, reason): see the package docstring."""
 SCENE_AS_CATALOGUED = (
-    "master fitted a layered scene to the light count and folded its layer options on older lamps; the reference sends "
+    "master fitted a layered scene to the light count and folded its layer options on some lamps; the reference sends "
     "a catalogue scene as the catalogue gives it, at the speed chosen, and the rebuild follows it (decided 2026-12-07)"
 )
 NORMAL_TEMPLATES = (

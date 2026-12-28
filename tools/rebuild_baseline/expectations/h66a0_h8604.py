@@ -7,7 +7,7 @@ H70C2_SECTIONS = (
     "(4+4+2), which the rebuild follows"
 )
 H70C2_MUSIC = (
-    "master's H70C2 records use older defaults for the remaining companion modes; the reachable RGBIC screen scales "
+    "master's H70C2 records use stale defaults for the remaining companion modes; the reachable RGBIC screen scales "
     "Piano Keys and Day and Night to the 200 physical lights"
 )
 BULB_STOCK_GEOMETRY = (

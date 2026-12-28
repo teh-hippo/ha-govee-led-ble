@@ -215,7 +215,7 @@ FAILURES: tuple[Failure, ...] = (
     ("H6076", "", "effect.single-layer.template:single:0:1", "refused", DIY_DESTINATION_FROM_ONE),
     ("H6072", "", "query.colour_mode", "differs", LIVE_SCREEN_COLOUR_MODE_SELECTOR),
     *(
-        ("H6072", label, "color_temp.", "differs", "Legacy whole white sends ff 00, not the RGB mask 00 ff.")
+        ("H6072", label, "color_temp.", "differs", "Below 1.00.11, whole white sends ff 00, not the RGB mask 00 ff.")
         for label in (
             "=fw1.00.10-hw1.00.01",
             "=fw1.00.11-hw1.00.00",
