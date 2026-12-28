@@ -23,6 +23,7 @@ const firstScene: SceneSummary = {
   category: "Natural",
   display_name: "Glacier",
   selector_only: false,
+  directions: [],
   parameter_kind: "none",
   speed: { option_count: 3, default_index: 1 },
 };
@@ -140,6 +141,26 @@ describe("SceneBrowserWorkflow", () => {
     expect(workflow.previewRequest(true)).toMatchObject({ kind: "scene", speedIndex: null });
     workflow.setSpeedIndex(40);
     expect(workflow.previewRequest(true)).toMatchObject({ kind: "scene", speedIndex: 40 });
+  });
+  test("a chosen direction is previewed and saved with the scene", async () => {
+    const scene = { ...firstScene, directions: [{ value: 5, label: "Gather" }, { value: 4, label: "Diffuse" }] };
+    const createItem = vi.fn().mockResolvedValue(libraryItem("saved-copy", scene, "Gathering"));
+    const loaded = detail(scene);
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue({ ...catalogue, scenes: [scene] }),
+      sceneDetail: vi.fn().mockResolvedValue({ ...loaded, content: { ...loaded.content, direction: 4 } }),
+      createItem,
+    } as unknown as EffectStudioApi;
+    const { workflow } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(scene);
+    expect(workflow.sceneDefaultDirty).toBe(false);
+    workflow.setDirection(5);
+    expect(workflow.previewRequest(true)).toMatchObject({ kind: "scene", direction: 5 });
+    expect(workflow.sceneDefaultDirty).toBe(true);
+    workflow.startCopy(true);
+    await workflow.save(true);
+    expect(createItem.mock.calls[0]![1]).toMatchObject({ kind: "scene_builtin", direction: 5 });
   });
   test.each(["native_diy", "native_paint"] as const)(
     "Save As preserves %s scene content",

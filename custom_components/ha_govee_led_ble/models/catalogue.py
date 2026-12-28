@@ -57,6 +57,7 @@ class Scene:
     speed_pages: tuple[SpeedPage, ...] = ()
     native_speeds: tuple[Any, ...] = ()  # each speed option as the catalogue writes it, for the lamp to apply
     speed_range: tuple[int, int] | None = None
+    directions: tuple[int, ...] = ()  # the codes it can run in; its body holds the default
     layer_speeds: tuple[tuple[int, int, int], ...] = ()  # layer group, layer, its speed at the default
 
     def accepts_speed(self, value: object) -> bool:
@@ -155,6 +156,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             speed_pages=() if speed is None or ranged else speed_pages(speed),
             speed_range=(speed["minimum"], speed["maximum"]) if ranged else None,
             native_speeds=_native_speeds(speed or {}),
+            directions=tuple(effect.get("directions", ())),
             layer_speeds=tuple((group, layer, value) for group, layer, value in (speed or {}).get("layers", ())),
         )
     return out

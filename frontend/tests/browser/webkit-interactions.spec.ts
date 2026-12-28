@@ -39,7 +39,7 @@ const makeDevice = (model: string) => ({
 const sceneCatalogue = {
   enabled: true, categories: [{ id: 1, name: "Test" }],
   scenes: [{ scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
-    display_name: "Sunrise", selector_only: false,
+    display_name: "Sunrise", selector_only: false, directions: [],
     parameter_kind: "none", speed: null }],
 };
 const testContracts = {

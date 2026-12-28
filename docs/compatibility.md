@@ -144,6 +144,7 @@ H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene
 H6020, H60A6 and H7046 pause 15 ms before each packet of a large upload.
 H7020 music Rhythm starts in its soft style.
 H6020 built-in drawn and painted scenes have a speed setting.
+H6020 Romantic, Soothing, Stacking and Smudge scenes have a direction setting.
 H6020 has a diagnostic sensor for its Bluetooth speaker name and the connected phone, and picks up sound and volume changes made on the lamp.
 H607C and H6022 have a `start_breathing` action with optional colours for each step, including the second hold of `balance`.
 H6053, H6117, H6125, H6127, H6138, H6139, H613B, H613C, H613D, H613E, H6144, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.

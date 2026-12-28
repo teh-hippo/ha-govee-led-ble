@@ -239,6 +239,7 @@ test("external layered-scene transitions use the panel editor save", async () =>
       category: "Natural",
       display_name: "Layered",
       selector_only: false,
+      directions: [],
       parameter_kind: "layers",
       speed: null,
     },

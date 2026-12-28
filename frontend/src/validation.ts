@@ -686,6 +686,10 @@ export function decodeSceneSummary(value: unknown): SceneSummary {
     selector_only: boolean(scene.selector_only, "scene selector-only"),
     parameter_kind: choice(scene.parameter_kind, ["none", "palette", "layers", "opaque"], "scene parameter kind"),
     speed: scene.speed === null ? null : record(scene.speed, "scene speed") as unknown as SceneSummary["speed"],
+    directions: array(scene.directions, "scene directions").map(item => {
+      const direction = record(item, "scene direction");
+      return { value: number(direction.value, "scene direction code"), label: string(direction.label, "scene direction label") };
+    }),
   };
 }
 

@@ -74,6 +74,15 @@ class EffectRoute:
 
 
 @dataclass(frozen=True)
+class SceneDirections:
+    """The direction in a catalogue scene's body, for the scenes whose catalogue entry offers a choice."""
+
+    of: Callable[[bytes], int]
+    turned: Callable[[bytes, int], bytes]
+    labels: Mapping[int, str]
+
+
+@dataclass(frozen=True)
 class NativeFamily:
     """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
 
@@ -83,6 +92,7 @@ class NativeFamily:
     read: Callable[[Any, Mapping[str, Any]], OwnBody] | None = None  # saved content to its body
     open_scene: Callable[[bytes], OwnBody] | None = None  # a catalogue scene's body, to edit
     set_speeds: Callable[[bytes, Any], bytes] | None = None  # in its catalogue scenes
+    directions: SceneDirections | None = None
     writes_default_speed: bool = False  # its ranged speed is written even when nobody chose one
     rewrite_scene: Callable[[bytes], bytes] | None = None  # its catalogue body as the lamp's editor writes it
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent

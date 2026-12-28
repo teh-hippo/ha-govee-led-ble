@@ -379,6 +379,15 @@ export class SceneBrowserWorkflow {
     });
   }
 
+  public setDirection(direction: number): void {
+    const { content, saving } = this.stateValue;
+    if (saving || !this.stateUpdatesAvailable || content?.kind !== "scene_builtin") {
+      return;
+    }
+    this.contentRevision += 1;
+    this.patch({ content: { ...content, direction } });
+  }
+
   public setPalette(palette: RGB[]): void {
     if (
       this.stateValue.saving ||

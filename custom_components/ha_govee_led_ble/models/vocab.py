@@ -58,6 +58,7 @@ from .effects import (
     NativeEffects,
     NativeFamily,
     NativePreset,
+    SceneDirections,
     Start,
 )
 from .geometry import Geometry, SectionLayout
@@ -512,6 +513,7 @@ __all__ = [
     "ReadName",
     "Register",
     "RegisterName",
+    "SceneDirections",
     "Scenes",
     "SectionLayout",
     "SelectSpec",

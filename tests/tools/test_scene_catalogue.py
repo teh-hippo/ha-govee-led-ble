@@ -89,6 +89,17 @@ def test_drawn_and_painted_catalogue_speeds(family, config, expected) -> None:
     assert build_catalogue(raw, SKU)["effects"][0].get("speed") == expected
 
 
+def test_a_drawn_scene_lists_the_directions_it_offers() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    entry.update(sceneType=5, diyEffectCode=[764], scenceParam=base64.b64encode(b"\x50\x01\x00\x16").decode())
+    config = {"direction": {"defDirIndex": 1, "supportDirections": [9, 8]}}
+    entry["speedInfo"] = {"supSpeed": True, "config": json.dumps(config)}
+    effects = build_catalogue(raw, SKU)["effects"]
+    assert effects[0]["directions"] == [9, 8]
+    assert not any("directions" in effect for effect in effects[1:])
+
+
 def _layered_param(count: int = 1) -> str:
     layer = Layer(
         0,

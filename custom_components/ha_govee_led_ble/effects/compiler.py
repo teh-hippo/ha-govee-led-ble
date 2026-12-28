@@ -555,7 +555,12 @@ def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> in
     speed = content.get("speed_index")
     if speed is not None and (not isinstance(speed, int) or not found[1].accepts_speed(speed)):
         raise EffectError("scene speed index is outside its catalogue range")
-    return intents.Scene(found[0], speed, scenes.encode(model, content, found[1]) if editable else None)
+    body = (
+        scenes.encode(model, content, found[1])
+        if editable
+        else scenes.turned(model, found[1], content.get("direction"))
+    )
+    return intents.Scene(found[0], speed, body)
 
 
 def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple[str, Scene] | None:

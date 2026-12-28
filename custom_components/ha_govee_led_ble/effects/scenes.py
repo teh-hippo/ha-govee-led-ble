@@ -9,6 +9,7 @@ from kaitaistruct import KaitaiStructError, ValidationFailedError
 from ..models.catalogue import Scene, SceneType
 from ..models.editing import EffectError, integer, rgb
 from ..models.product import Resolved
+from ..models.vocab import SceneDirections
 from ..protocol.frame import SharedValues, child, pack, parse, rgb_node, serialize
 from ..protocol.writers.effect_bodies import (
     FULL_WIDTH_TENTHS,
@@ -39,6 +40,13 @@ def catalogue_content(
     template = {"scene_id": scene.template[0], "effect_id": scene.template[1]} if scene.template is not None else None
     if template is None or not param or model.scenes is None or model.scenes.by_selector(scene):
         return {"kind": SCENE_BUILTIN_KIND, "template": template, "speed_index": speed_index}
+    if (directions := scene_directions(model, scene)) is not None:
+        return {
+            "kind": SCENE_BUILTIN_KIND,
+            "template": template,
+            "speed_index": speed_index,
+            "direction": directions.of(param),
+        }
     try:
         if scene.scene_type is SceneType.PALETTE:
             return {**_decode_palette(param), "template": template, "speed_index": speed_index}
@@ -59,6 +67,25 @@ def catalogue_content(
     except EOFError, EffectError, KaitaiStructError, TypeError, ValueError, ValidationFailedError:
         pass
     return {"kind": SCENE_BUILTIN_KIND, "template": template, "speed_index": speed_index}
+
+
+def scene_directions(model: Resolved, scene: Scene) -> SceneDirections | None:
+    """How to read and change the scene's direction, when its catalogue entry offers a choice."""
+    if not scene.directions or scene.native_family is None:
+        return None
+    family = model.native_families.get(scene.native_family)
+    return None if family is None else family.directions
+
+
+def turned(model: Resolved, scene: Scene, direction: object) -> bytes | None:
+    """The scene's body in the chosen direction; None: its own."""
+    if direction is None:
+        return None
+    directions = scene_directions(model, scene)
+    if directions is None or type(direction) is not int or direction not in scene.directions:
+        raise EffectError("the scene does not offer this direction")
+    body = directions.turned(scene.param, direction)
+    return None if body == scene.param else body
 
 
 def encode(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bytes:

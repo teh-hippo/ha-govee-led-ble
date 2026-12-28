@@ -737,10 +737,13 @@ types:
         type: u1
       - id: speed
         type: u1
+      - id: direction
+        type: u1
+        doc: Kinds without a direction keep another setting here.
       - id: rest
         size-eos: true
         valid:
-          expr: _.size == len_effect - 2
+          expr: _.size == len_effect - 3
   scene_effect_payload:
     seq:
       - id: kind

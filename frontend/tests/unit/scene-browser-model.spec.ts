@@ -27,6 +27,7 @@ const scene: SceneSummary = {
   category: "Natural",
   display_name: "Glacier",
   selector_only: false,
+  directions: [],
   parameter_kind: "layers",
   speed: { option_count: 3, default_index: 2 },
 };

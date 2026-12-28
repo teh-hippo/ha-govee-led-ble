@@ -421,6 +421,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
       category: "test",
       display_name: "Scene",
       selector_only: true,
+      directions: [],
       parameter_kind: "none",
       speed: null,
     },
@@ -438,6 +439,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
     "entry-a",
     scene.scene,
     null,
+    undefined,
   );
 });
 
@@ -465,6 +467,7 @@ test("editor transitions invalidate deferred scene previews", async () => {
       category: "test",
       display_name: "Scene",
       selector_only: true,
+      directions: [],
       parameter_kind: "none",
       speed: null,
     },

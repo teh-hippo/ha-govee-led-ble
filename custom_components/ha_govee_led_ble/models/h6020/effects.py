@@ -1,7 +1,7 @@
 """Native effects on the matrix."""
 
 from ...protocol.frame import parse_exact, schema_root, serialize
-from ..vocab import NATIVE_BODY_SUBTYPE, EffectKind, NativeEffects, NativeFamily, Transfer
+from ..vocab import NATIVE_BODY_SUBTYPE, EffectKind, NativeEffects, NativeFamily, SceneDirections, Transfer
 
 
 def _number_layers(body: bytes) -> bytes:
@@ -23,6 +23,16 @@ def _sprite_speed(body: bytes, speed: int) -> bytes:
     return serialize(scene, len(body))
 
 
+def _sprite_direction(body: bytes) -> int:
+    return int(parse_exact(schema_root("h6020").SpriteScene, body).direction)
+
+
+def _turn_sprite(body: bytes, direction: int) -> bytes:
+    scene = parse_exact(schema_root("h6020").SpriteScene, body)
+    scene.direction = direction
+    return serialize(scene, len(body))
+
+
 def _painted_speeds(body: bytes, option: tuple[int, int, tuple[tuple[int, int, int], ...]]) -> bytes:
     """Each layer that follows the scene keeps its proportion of the chosen speed, to the nearest whole byte."""
     speed, default, layers = option
@@ -34,6 +44,20 @@ def _painted_speeds(body: bytes, option: tuple[int, int, tuple[tuple[int, int, i
     return serialize(drawing, len(body))
 
 
+_Movement = schema_root("h6020").Movement
+_SPRITE_DIRECTIONS = SceneDirections(
+    _sprite_direction,
+    _turn_sprite,
+    {
+        _Movement.up: "Up",
+        _Movement.down: "Down",
+        _Movement.diffuse: "Diffuse",
+        _Movement.gather: "Gather",
+        _Movement.clockwise: "Clockwise",
+        _Movement.anticlockwise: "Anticlockwise",
+    },
+)
+
 _FAMILIES = {
     764: NativeFamily(
         EffectKind.NATIVE_DIY,
@@ -41,6 +65,7 @@ _FAMILIES = {
         NATIVE_BODY_SUBTYPE,
         set_speeds=_sprite_speed,
         writes_default_speed=True,
+        directions=_SPRITE_DIRECTIONS,
     ),
     770: NativeFamily(
         EffectKind.NATIVE_PAINT,

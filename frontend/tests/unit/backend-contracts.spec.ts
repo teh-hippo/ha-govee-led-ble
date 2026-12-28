@@ -239,7 +239,7 @@ test("per-device, library, preview and scene contracts round-trip", () => {
   });
   const scene = {
     scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
-    display_name: "Flow", selector_only: false,
+    display_name: "Flow", selector_only: false, directions: [{ value: 5, label: "Gather" }],
     parameter_kind: "layers", speed: { option_count: 3, default_index: 1 },
   };
   const catalogue = decodeSceneCatalogue({ enabled: true,

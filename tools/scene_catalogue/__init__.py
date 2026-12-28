@@ -196,6 +196,14 @@ def _speed(effect: dict[str, Any], speed_info: dict[str, Any], scene_type: int, 
     raise ValueError(f"{label}: speed config does not suit scene type {scene_type}")
 
 
+def _directions(effect: dict[str, Any], speed_info: dict[str, Any]) -> list[int]:
+    """The directions a drawn scene offers; its body already holds the default."""
+    if effect.get("diyEffectCode") != [764]:
+        return []
+    config = json.loads(speed_info.get("config") or "{}")
+    return [int(code) for code in (config.get("direction") or {}).get("supportDirections", ())]
+
+
 def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
     if raw.get("status") != 200:
         raise ValueError(f"{sku}: download refused, status={raw.get('status')} message={raw.get('message')!r}")
@@ -245,6 +253,8 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                         )
                     ):
                         entry["speed"] = speed
+                    if index == 0 and (directions := _directions(effect, _speed_info(source, sku))):
+                        entry["directions"] = directions
                 effects.append(entry)
     normalise(sku, categories, effects)
     if not effects:

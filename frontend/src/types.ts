@@ -426,7 +426,7 @@ export interface VideoProfileContent {
   blank_screen_same_tone_duration_seconds?: number;
 }
 
-export interface BuiltinSceneContent { kind: "scene_builtin"; template: SceneRef; speed_index: number | null }
+export interface BuiltinSceneContent { kind: "scene_builtin"; template: SceneRef; speed_index: number | null; direction?: number }
 export interface SceneStepContent {
   colour: RGB;
   value: number;
@@ -544,6 +544,7 @@ export interface SceneSummary {
   selector_only: boolean;
   parameter_kind: SceneParameterKind;
   speed: ({ option_count: number } | { minimum: number; maximum: number }) & { default_index: number } | null;
+  directions: { value: number; label: string }[];
 }
 export interface SceneCatalogue {
   enabled: boolean;
