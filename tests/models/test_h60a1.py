@@ -6,9 +6,9 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Control, Read
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Control, Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
-from custom_components.ha_govee_led_ble.runtime.intents import Query, SegmentBrightness, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Colour, Query, SegmentBrightness, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import frame, lamp_for
@@ -42,6 +42,14 @@ def test_segment_brightness_writes_the_static_level_and_reads_it_back(protocol: 
     reply = decode(model, frame(0xAA, 0xA5, 1, 40, 1, 2, 3, 50, 4, 5, 6, 60, 7, 8, 9, 70, 10, 11, 12))
     assert isinstance(reply, Reply)
     assert [reply.fields[("level", index)] for index in range(1, 5)] == [40, 50, 60, 70]
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_offers_no_temperature_but_sends_a_picked_white_as_one(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol)
+    assert Capability.COLOUR_TEMP not in model.capabilities
+    [write] = frames(model, Colour((0xFF, 0xB9, 0x69)))
+    assert write == frame(0x33, 0x05, 0x15, 0x01, 0xFF, 0xFF, 0xFF, 0x0B, 0xB8, 0xFF, 0xB9, 0x69, 0xFF, 0x3F)
 
 
 def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:

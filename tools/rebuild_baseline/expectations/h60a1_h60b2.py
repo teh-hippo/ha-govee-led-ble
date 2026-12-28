@@ -6,6 +6,10 @@ PRODUCT_TYPE_SETTINGS = (
     "master gave the panel/ring switches and power-on behaviour only to the owner-qualified H60A6; the reference "
     "gives them to the product type whatever the identity, and the rebuild follows it (decided 2026-12-07)"
 )
+H60A1_NO_TEMPERATURE = (
+    "master offered a temperature control; the reference hides it on every H60A1 ID, and sends a temperature only "
+    "for a white picked as a colour"
+)
 H60A1_STANDARD_MODE_QUERY = (
     "master sent a bulk AC03 status query from another model's path; the live reference screen for H60A1 uses "
     "standalone AA0501 colour-mode reads with no bulk status"
@@ -43,6 +47,7 @@ FAILURES: tuple[Failure, ...] = (
     ("H60B0", "pact1.2", "effect.single-layer.template:h60b0:1:single:1", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60B0", "pact1.3", "effect.advanced.template:h60b0:3:0:2", "refused", DIY_DESTINATION_FROM_ONE),
     ("H60B0", "pact1.3", "effect.multi-layer.template:h60b0:3:1:2", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H60A1", "", "color_temp.", "refused", H60A1_NO_TEMPERATURE),
     ("H60A1", "", "query.bulk_status", "refused", H60A1_STANDARD_MODE_QUERY),
     (
         "H60A1",
