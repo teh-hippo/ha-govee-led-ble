@@ -36,9 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         brightness=via.set_section_levels.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
     )
-    yield spec.settings(
-        via.camera_position("top", "bottom"), via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state
-    )
+    yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
 
     yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=True))
     yield spec.music(
