@@ -391,7 +391,7 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
     mark = len(lamp.written)
     preview = await live(client, entry, 1, effect["content"], diy_code=23)
     assert preview["success"], preview
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert intent.payload in next(word_indexed_uploads(lamp.written[mark:]))[1]
     mark = len(lamp.written)
     await apply_custom_effect(hass, f"light.govee_{model.sku.lower()}", effect="Garden", diy_destination=23)
