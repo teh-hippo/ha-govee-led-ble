@@ -53,7 +53,7 @@ def rewrite_scene(body: bytes) -> bytes:
 
 
 def _palette_body(content: Mapping[str, Any]) -> bytes:
-    code, substyle = integer(content, "family", 0, _CODE_MAX), integer(content, "variant", 0, _CODE_MAX)
+    code, substyle = integer(content, "family", 0, _CODE_MAX), integer(content, "style", 0, _CODE_MAX)
     family = next((item for item in _PALETTE.families if item.code == code), None)
     if not isinstance(family, ChromaticFamily) or substyle not in {style.code for style in family.substyles}:
         raise EffectError(f"effect {code}/{substyle} is not in the catalogue")

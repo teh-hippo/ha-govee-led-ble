@@ -166,7 +166,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
             intent: Intent = PutBack(snapshot)
             trigger = b"\x33"
         else:
-            child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+            child = {"kind": "palette", "family": 114, "style": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
             content = {"kind": "grouped", "groups": [{"bulbs": [2], "child": child}]}
             intent = compile_content(model, content, diy_code=23).intent
             trigger = frames(model, intent)[-2]

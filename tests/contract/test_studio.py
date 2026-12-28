@@ -628,7 +628,7 @@ async def test_each_saved_effect_keeps_its_own_diy_number(hass, setup_entry, lam
     entry = await setup_entry(HVIDEO.sku)
     light = f"light.govee_{HVIDEO.sku.lower()}"
     client = await hass_ws_client(hass)
-    content = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+    content = {"kind": PALETTE_KIND, "family": 0, "style": 0, "speed": 50, "palette": [[0, 0, 255]]}
     item = await saved(client, "Blue fade", content)
     assert "Blue fade" in hass.states.get(light).attributes["effect_list"]
 

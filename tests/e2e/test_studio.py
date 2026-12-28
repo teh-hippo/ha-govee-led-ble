@@ -50,7 +50,7 @@ PAINT = {
     "brightness": 80,
     "segments": [[255, 0, 0]] * 3 + [None] * 12,
 }
-FADE = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+FADE = {"kind": PALETTE_KIND, "family": 0, "style": 0, "speed": 50, "palette": [[0, 0, 255]]}
 PRESET_DRAFT = {
     "kind": "accumulation",
     "family": 948,

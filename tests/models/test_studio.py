@@ -63,7 +63,7 @@ async def test_bulb_breathe_saved_in_both_editors(hass, setup_entry, lamp, hass_
     client = await hass_ws_client(hass)
     catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
     assert {effect["family"] for effect in catalogue["palette"]["effects"]} == {0, 1, 2, 5}
-    breathe = {"family": 5, "variant": 0}
+    breathe = {"family": 5, "style": 0}
     for choice in ({"kind": PALETTE_KIND, **breathe}, {"kind": "palette_combined", "effects": [breathe]}):
         item = await saved(client, choice["kind"], {**choice, "speed": 50, "palette": [[0, 0, 255]]})
         record = await apply_custom_effect(hass, f"light.govee_{sku.lower()}", effect=item["name"])

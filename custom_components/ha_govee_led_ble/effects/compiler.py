@@ -40,7 +40,7 @@ from .layers import preset_layer_content
 _PAINT_COUNT_MAX = 0xFF
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
 _BULB_COLOURS = 3
-_PALETTE_CONTENT = frozenset({"kind", "family", "variant", "effects", "speed", "palette", "secondary"})
+_PALETTE_CONTENT = frozenset({"kind", "family", "style", "effects", "speed", "palette", "secondary"})
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
 _BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
 _BLANK_POLICY = (
@@ -256,16 +256,11 @@ def _palette(content: Mapping[str, Any], model: Resolved, speed: int, code: int)
     for pair in raw:
         family_code = pair.get("family") if isinstance(pair, Mapping) else None
         family = families.get(family_code) if type(family_code) is int else None
-        variant = pair.get("variant") if isinstance(pair, Mapping) else None
-        variants = {style.code for style in family.substyles} if family else set()
-        if (
-            family is None
-            or type(variant) is not int
-            or variant not in variants
-            or (combined and not family.supports_multi)
-        ):
-            raise EffectError(f"effect {family_code}/{variant} is not in the catalogue")
-        pairs.append((family.code, int(variant)))
+        style = pair.get("style") if isinstance(pair, Mapping) else None
+        styles = {option.code for option in family.substyles} if family else set()
+        if family is None or type(style) is not int or style not in styles or (combined and not family.supports_multi):
+            raise EffectError(f"effect {family_code}/{style} is not in the catalogue")
+        pairs.append((family.code, int(style)))
     colours_raw = content.get("palette")
     palette_min, palette_max = palette.colour_bounds(tuple(pairs))
     if not isinstance(colours_raw, Sequence) or not palette_min <= len(colours_raw) <= palette_max:

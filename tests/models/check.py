@@ -252,7 +252,7 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
         authored["palette"] = {
             "kind": PALETTE_KIND,
             "family": family.code,
-            "variant": style.code,
+            "style": style.code,
             "speed": model.palette.basic_speed_min,
             "palette": palette,
         }
@@ -260,7 +260,7 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
             combined = next((family for family in model.palette.families if family.supports_multi), family)
             authored["palette_combined"] = {
                 "kind": PALETTE_COMBINED_KIND,
-                "effects": [{"family": combined.code, "variant": combined.substyles[0].code}],
+                "effects": [{"family": combined.code, "style": combined.substyles[0].code}],
                 "speed": model.palette.combined_speed_min,
                 "palette": [list(colour) for colour in model.palette.default_colours[: combined.palette_max]],
             }

@@ -161,7 +161,7 @@ def test_single_music_reply_preserves_unsigned_sensitivity(flag: int, raw: int) 
 @pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, destination, combined) -> None:
     model = _strip(declared, pair, "1.07.02", "1.00.01")
-    family = {"family": 0, "variant": 0}
+    family = {"family": 0, "style": 0}
     shape = {"kind": PALETTE_COMBINED_KIND, "effects": [family]} if combined else {"kind": PALETTE_KIND, **family}
     compiled = compile_content(model, {**shape, "speed": 50, "palette": [[255, 0, 0]]}, diy_code=destination)
     sent = frames(model, compiled.intent)

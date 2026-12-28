@@ -17,7 +17,7 @@ const testCatalogue = {
     effects: [{
       id: "flow", label: "Flow", family: 1, category: "single_layer", rate: "speed",
       rate_min: 0, rate_max: 100, multi_rate_min: 0, supports_multi: true,
-      variations: [{ id: "base", label: "Base", variant: 0 }],
+      variations: [{ id: "base", label: "Base", style: 0 }],
     }],
     default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],
     palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,

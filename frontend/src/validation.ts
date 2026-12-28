@@ -420,7 +420,7 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
       return {
         id: string(variation.id, `${name}.variations[${index}].id`),
         label: string(variation.label, `${name}.variations[${index}].label`),
-        variant: number(variation.variant, `${name}.variations[${index}].variant`),
+        style: number(variation.style, `${name}.variations[${index}].style`),
         ...(variation.palette_min === undefined ? {} : { palette_min: number(variation.palette_min, `${name}.variations[${index}].palette_min`) }),
       };
     }),

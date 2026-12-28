@@ -116,7 +116,7 @@ _COMBINED = (
 def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]) -> _Section:
     code = integer(data, "family", 0, 255)
     family = next((item for item in families if item.code == code), None)
-    chosen = integer(data, "variant", 0, 255)
+    chosen = integer(data, "style", 0, 255)
     if family is None or not any(style.code == chosen for style in family.substyles):
         raise EffectError("unknown section palette effect or style")
     speed = integer(data if "speed" in data else defaults, "speed", 1, 100)
@@ -155,7 +155,7 @@ def _templates() -> dict[str, dict[str, Any]]:
             content: dict[str, Any] = {
                 "kind": "palette",
                 "family": family.code,
-                "variant": style.code,
+                "style": style.code,
                 "speed": family.fixed_speed or _DEFAULT_SPEED,
                 "palette": colours[: family.palette_max],
             }
@@ -167,7 +167,7 @@ def _templates() -> dict[str, dict[str, Any]]:
         "kind": "palette_combined",
         "speed": _DEFAULT_SPEED,
         "palette": colours,
-        "effects": [{"family": first.code, "variant": first.substyles[0].code} for _ in range(_SECTIONS)],
+        "effects": [{"family": first.code, "style": first.substyles[0].code} for _ in range(_SECTIONS)],
     }
     return templates
 

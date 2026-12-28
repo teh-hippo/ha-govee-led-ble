@@ -12,8 +12,8 @@ import { sceneGroupsCatalogue } from "./scene-groups-editor";
 export const SINGLE_TEMPLATE_PREFIX = "template:single:";
 export const SCENE_GROUPS_ENTRY = "draft:scene-groups";
 
-export function singleTemplateId(family: number, variant: number): string {
-  return `${SINGLE_TEMPLATE_PREFIX}${family}:${variant}`;
+export function singleTemplateId(family: number, style: number): string {
+  return `${SINGLE_TEMPLATE_PREFIX}${family}:${style}`;
 }
 
 export interface CustomEffectListContext {
@@ -31,7 +31,7 @@ export type CustomEffectListEntry =
   | { kind: "spatial"; key: string; label: string; category: "single-layer" | "advanced"; motion: SpatialContent["motion"] }
   | { kind: "saved"; key: string; label: string; category: Exclude<CustomEffectCategory, "all">; item: LibrarySummary }
   | { kind: "preset"; key: string; label: string; category: "single-layer" | "advanced" }
-  | { kind: "single"; key: string; label: string; category: "single-layer"; family: number; variant: number }
+  | { kind: "single"; key: string; label: string; category: "single-layer"; family: number; style: number }
   | { kind: "music"; key: string; label: string; category: "music"; mode: string };
 
 function spatialCategory(context: CustomEffectListContext, motion: string) {
@@ -67,11 +67,11 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
     ...(catalogue?.painted?.effects.length ? [{ kind: "paint" as const, key: "template:paint", label: "Paint", category: "single-layer" as const }] : []),
     ...(catalogue?.palette?.effects.map(effect => ({
       kind: "single" as const,
-      key: singleTemplateId(effect.family, effect.variations[0].variant),
+      key: singleTemplateId(effect.family, effect.variations[0].style),
       label: effect.label,
       category: "single-layer" as const,
       family: effect.family,
-      variant: effect.variations[0].variant,
+      style: effect.variations[0].style,
     })) ?? []),
     ...(catalogue?.music?.modes.map(mode => ({
       kind: "music" as const,

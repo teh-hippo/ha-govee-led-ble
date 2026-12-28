@@ -48,7 +48,7 @@ def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:
     content = {
         "kind": PALETTE_KIND,
         "family": 0,
-        "variant": 0,
+        "style": 0,
         "speed": 0,
         "palette": [[255, 0, 0]],
     }
@@ -67,19 +67,19 @@ def test_h60a1_palette_whole_label_music_and_chase_limit() -> None:
     with pytest.raises(EffectError, match="4/8 is not in the catalogue"):
         compile_content(
             MODEL,
-            {"kind": PALETTE_KIND, "family": 4, "variant": 8, "speed": 50, "palette": [[255, 0, 0]]},
+            {"kind": PALETTE_KIND, "family": 4, "style": 8, "speed": 50, "palette": [[255, 0, 0]]},
             diy_code=37,
         )
     compiled = compile_content(
         MODEL,
-        {"kind": PALETTE_KIND, "family": 10, "variant": 0, "speed": 50, "palette": [[255, 0, 0]] * 8},
+        {"kind": PALETTE_KIND, "family": 10, "style": 0, "speed": 50, "palette": [[255, 0, 0]] * 8},
         diy_code=37,
     )
     assert compiled.signature == "diy:37"
     with pytest.raises(EffectError, match="to 8 colours"):
         compile_content(
             MODEL,
-            {"kind": PALETTE_KIND, "family": 10, "variant": 0, "speed": 50, "palette": [[255, 0, 0]] * 9},
+            {"kind": PALETTE_KIND, "family": 10, "style": 0, "speed": 50, "palette": [[255, 0, 0]] * 9},
             diy_code=37,
         )
 
@@ -98,7 +98,7 @@ async def test_newer_firmware_runs_a_saved_effect_from_both_actions(hass, setup_
     entity = "light.govee_h60a1"
     lamp.power = True
     await setup_entry("H60A1")
-    content = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    content = {"kind": PALETTE_KIND, "family": 0, "style": 0, "speed": 50, "palette": [[255, 0, 0]]}
     await saved(await hass_ws_client(hass), "Ambient red", content)
 
     for effect in ("Ambient red", "off"):

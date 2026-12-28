@@ -28,13 +28,13 @@ def test_section_brightness_dims_the_whole_side(sku: str, segments: tuple[int, .
 
 
 @pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099"])
-@pytest.mark.parametrize("variant", [6, 7, 8])
-def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, variant: int) -> None:
+@pytest.mark.parametrize("style", [6, 7, 8])
+def test_basic_music_hides_rate_but_replays_saved_speed(sku: str, style: int) -> None:
     model = resolve_for(MODELS[sku], protocol="1/1")
     effects = {effect["family"]: effect for effect in catalogue(model)["palette"]["effects"]}
     assert effects[4]["rate_min"] == effects[4]["rate_max"] == 50
     assert (effects[0]["rate_min"], effects[0]["rate_max"]) == (1, 100)
-    content = {"kind": "palette", "family": 4, "variant": variant, "speed": 37, "palette": [[1, 2, 3]]}
+    content = {"kind": "palette", "family": 4, "style": style, "speed": 37, "palette": [[1, 2, 3]]}
     intent = compile_content(model, content, diy_code=37).intent
     assert isinstance(intent, intents.PaletteDiy)
     assert intent.speed == 37
@@ -53,7 +53,7 @@ def test_new_chase_starts_with_the_lamps_own_speed_and_colours(sku: str, chase_s
 @pytest.mark.parametrize("kind", ["palette", "palette_combined"])
 def test_hdmi_palette_minimum_speed(protocol: str, kind: str) -> None:
     model = resolve_for(MODELS[LAMP_SKU], protocol=protocol)
-    family = {"family": 0, "variant": 0}
+    family = {"family": 0, "style": 0}
     selection = family if kind == "palette" else {"effects": [family]}
     content = {"kind": kind, "palette": [[1, 2, 3]], **selection}
     with pytest.raises(EffectError, match="speed"):

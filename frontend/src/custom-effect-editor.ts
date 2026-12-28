@@ -94,7 +94,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     if (!this.content) return;
     if (this.content.kind === "palette") {
       const variation = this.shadowRoot?.querySelector<HTMLSelectElement>("select[data-single-variation]");
-      if (variation) variation.value = String(this.content.variant);
+      if (variation) variation.value = String(this.content.style);
       return;
     }
     this.content.effects.forEach((pair, index) => {
@@ -102,7 +102,7 @@ export class GoveeCustomEffectEditor extends LitElement {
       const effect = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-effect-index="${index}"]`);
       const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-variation-index="${index}"]`);
       if (effect) effect.value = family?.id ?? `unknown:${pair.family}`;
-      if (variation) variation.value = String(pair.variant);
+      if (variation) variation.value = String(pair.style);
     });
   }
 
@@ -282,7 +282,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     const family = this.effectFamily(content);
     const variations = family?.variations ?? [];
     const knownVariation = variations.some(
-      (variation) => variation.variant === content.variant,
+      (variation) => variation.style === content.style,
     );
     if (knownVariation && variations.length <= 1) {
       return nothing;
@@ -295,24 +295,24 @@ export class GoveeCustomEffectEditor extends LitElement {
           data-single-variation
           ?disabled=${this.disabled}
           @change=${(event: Event) => {
-            const variant = Number(
+            const style = Number(
               (event.target as HTMLSelectElement).value,
             );
-            this.emitContent({ ...content, variant });
+            this.emitContent({ ...content, style });
           }}
         >
           ${knownVariation
             ? nothing
             : html`
-                <option value=${String(content.variant)} .selected=${true}>
-                  Unknown variation ${content.variant}
+                <option value=${String(content.style)} .selected=${true}>
+                  Unknown variation ${content.style}
                 </option>
               `}
           ${variations.map(
             (variation) => html`
               <option
-                value=${String(variation.variant)}
-                .selected=${variation.variant === content.variant}
+                value=${String(variation.style)}
+                .selected=${variation.style === content.style}
               >
                 ${variation.label}
               </option>
@@ -451,19 +451,19 @@ export class GoveeCustomEffectEditor extends LitElement {
               )}
           >
             ${variations.some(
-              (variation) => variation.variant === pair.variant,
+              (variation) => variation.style === pair.style,
             )
               ? nothing
               : html`
-                  <option value=${String(pair.variant)} .selected=${true}>
-                    Unknown variation ${pair.variant}
+                  <option value=${String(pair.style)} .selected=${true}>
+                    Unknown variation ${pair.style}
                   </option>
                 `}
             ${variations.map(
               (variation) => html`
                 <option
-                  value=${String(variation.variant)}
-                  .selected=${variation.variant === pair.variant}
+                  value=${String(variation.style)}
+                  .selected=${variation.style === pair.style}
                 >
                   ${variation.label}
                 </option>
@@ -560,11 +560,11 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     this.replaceEffect(index, {
       family: family.family,
-      variant: variation.variant,
+      style: variation.style,
     });
   }
 
-  private effectVariationChanged(index: number, variant: number): void {
+  private effectVariationChanged(index: number, style: number): void {
     if (this.content?.kind !== "palette_combined") {
       return;
     }
@@ -572,7 +572,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     if (!current) {
       return;
     }
-    this.replaceEffect(index, { ...current, variant });
+    this.replaceEffect(index, { ...current, style });
   }
 
   private replaceEffect(index: number, pair: EffectPair): void {
@@ -601,7 +601,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     const effects = [
       ...mixedPairs(this.content),
-      { family: next.family, variant: variation.variant },
+      { family: next.family, style: variation.style },
     ];
     this.emitContent(withMixedPairs(this.content, effects));
   }

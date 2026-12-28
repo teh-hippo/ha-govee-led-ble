@@ -184,7 +184,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
             authored["template:native-diy:fade"] = {
                 "kind": PALETTE_KIND,
                 "family": 0,
-                "variant": 0,
+                "style": 0,
                 "speed": 50,
                 "palette": [list(colour) for colour in MUSIC_PALETTE],
             }
@@ -208,7 +208,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
                     content = {
                         "kind": PALETTE_KIND,
                         "family": family.code,
-                        "variant": style.code,
+                        "style": style.code,
                         "speed": 50,
                         "palette": [list(colour) for colour in resolved.palette.default_colours[: family.palette_max]],
                     }
@@ -217,7 +217,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
                         authored[f"template:multi:{family.code}:{style.code}"] = {
                             **content,
                             "kind": PALETTE_COMBINED_KIND,
-                            "effects": [{"family": family.code, "variant": style.code}],
+                            "effects": [{"family": family.code, "style": style.code}],
                         }
         if resolved.music is not None:
             authored.update(

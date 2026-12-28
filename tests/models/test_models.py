@@ -828,7 +828,7 @@ def test_strip_palette_admission_and_transfer_are_independent(
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.01")
     for family in STANDARD_PALETTE.families:
         for style in family.substyles:
-            selection = {"family": family.code, "variant": style.code}
+            selection = {"family": family.code, "style": style.code}
             for combined in (False, True):
                 content = _saved_palette(combined)
                 if combined:
@@ -869,7 +869,7 @@ def test_h6117_legacy_palette_mix_does_not_gate_eight_colours(protocol: str) -> 
     with pytest.raises(EffectError):
         compile_content(old, _saved_palette(True), diy_code=24)
     compile_content(mix, _saved_palette(True), diy_code=24)
-    stream = {**_saved_palette(False), "family": 8, "variant": 9}
+    stream = {**_saved_palette(False), "family": 8, "style": 9}
     with pytest.raises(EffectError):
         compile_content(mix, stream, diy_code=24)
     compile_content(shared, stream, diy_code=24)
@@ -879,9 +879,9 @@ def test_h6117_legacy_palette_mix_does_not_gate_eight_colours(protocol: str) -> 
 def _saved_palette(combined: bool) -> dict[str, object]:
     content: dict[str, object] = {"kind": "palette", "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     if combined:
-        content.update(kind="palette_combined", effects=[{"family": 0, "variant": 0}, {"family": 1, "variant": 0}])
+        content.update(kind="palette_combined", effects=[{"family": 0, "style": 0}, {"family": 1, "style": 0}])
     else:
-        content.update(family=0, variant=0)
+        content.update(family=0, style=0)
     return content
 
 

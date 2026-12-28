@@ -146,12 +146,12 @@ export interface PaletteContent {
   line_width?: number;
   kind: "palette";
   family: number;
-  variant: number;
+  style: number;
   speed: number;
   palette: RGB[];
   secondary?: RGB[];
 }
-export interface EffectPair { family: number; variant: number; speed?: number; palette?: RGB[]; secondary?: RGB[] }
+export interface EffectPair { family: number; style: number; speed?: number; palette?: RGB[]; secondary?: RGB[] }
 export interface PaletteCombinedContent {
   kind: "palette_combined";
   effects: EffectPair[];
@@ -594,7 +594,7 @@ export interface DiyEffectFamily {
   supports_multi: boolean;
   palette_max?: number;
   palette_min?: number;
-  variations: { id: string; label: string; variant: number; palette_min?: number }[];
+  variations: { id: string; label: string; style: number; palette_min?: number }[];
 }
 export interface EffectStudioModeOption { id: string; label: string }
 export interface CatalogueTemplate {

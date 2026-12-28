@@ -487,7 +487,7 @@ test.each(["TEST-PAINT", "TEST-PALETTE"] as const)("turning Live off stops the p
   const saved: LibraryItem = {
     ...item(painted()),
     content: sku === "TEST-PALETTE"
-      ? { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[255, 0, 0], [0, 0, 255]] }
+      ? { kind: "palette", family: 1, style: 0, speed: 50, palette: [[255, 0, 0], [0, 0, 255]] }
       : painted(),
   };
   editorController.applyLibraryItem(saved);
@@ -984,7 +984,7 @@ test.each([
   ["another editor unlinked it first", false, 3, 2, "This effect changed elsewhere. Reload it before saving."],
   ["it changed again after the deletion", true, 4, 3, "This effect changed elsewhere. Reload it before saving."],
 ])("deleting a look adopts the open effect only at the version the deletion returned: %s", async (_case, linked, listed, adopted, notice) => {
-  const palette = (family: number) => ({ kind: "palette" as const, family, variant: 0, speed: 50, palette: [[1, 2, 3] as [number, number, number]] });
+  const palette = (family: number) => ({ kind: "palette" as const, family, style: 0, speed: 50, palette: [[1, 2, 3] as [number, number, number]] });
   const grouped = (child: ReturnType<typeof palette>, link = {}) => ({ kind: "grouped" as const, groups: [{ bulbs: [1], child, ...link }] });
   const model = new PanelModel(() => undefined);
   const { controller, editorController } = panelControllerHarness(model);

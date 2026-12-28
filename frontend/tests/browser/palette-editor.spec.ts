@@ -73,9 +73,9 @@ test("a setting shows only on the variations that have it and is dropped when le
   await editor.evaluate(element => {
     const target = element as HTMLElementTagNameMap["govee-custom-effect-editor"];
     const flow = target.catalogue!.palette!.effects.find(effect => effect.family === 1)!;
-    flow.variations = [{ id: "plain", label: "Plain", variant: 1 }, { id: "cover", label: "Cover", variant: 2 }];
+    flow.variations = [{ id: "plain", label: "Plain", style: 1 }, { id: "cover", label: "Cover", style: 2 }];
     flow.settings = [{ name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], variants: [2] }];
-    target.content = { ...target.content!, variant: 1 } as typeof target.content;
+    target.content = { ...target.content!, style: 1 } as typeof target.content;
   });
   const direction = context.getByRole("combobox", { name: "Direction" });
   const variation = context.getByRole("combobox", { name: "Variation" });
@@ -84,7 +84,7 @@ test("a setting shows only on the variations that have it and is dropped when le
   await variation.selectOption("2");
   await direction.selectOption("1");
   const content = () => editor.evaluate(element => (element as HTMLElementTagNameMap["govee-custom-effect-editor"]).content);
-  await expect.poll(content).toMatchObject({ variant: 2, direction: 1 });
+  await expect.poll(content).toMatchObject({ style: 2, direction: 1 });
 
   await variation.selectOption("1");
   await expect(direction).toHaveCount(0);

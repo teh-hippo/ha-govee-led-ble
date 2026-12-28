@@ -86,19 +86,19 @@ test("paired palette controls start with independent colours and accept a fixed-
   expect(single.secondary).not.toBe(single.palette);
 });
 
-test.each([14, 17])("family %i fits a second colour only for variant 1", family => {
+test.each([14, 17])("family %i fits a second colour only for style 1", family => {
   const source = testCatalogue();
   const palette = source.palette!;
   palette.default_palette = [[1, 2, 3]];
   palette.effects = [{
     ...palette.effects[0], family, palette_min: 1, palette_max: 8,
-    variations: [{ id: "first", label: "First", variant: 0 }, { id: "second", label: "Second", variant: 1, palette_min: 2 }],
+    variations: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1, palette_min: 2 }],
   }];
   const catalogue = decodeModelEffectCatalogue(source);
-  for (const variant of [0, 1]) {
-    expect(paletteBounds(catalogue.palette!, [{ family, variant }])).toEqual({ min: variant + 1, max: 8 });
-    expect(blankCustomEffect("palette", catalogue, family, variant)).toMatchObject({
-      palette: variant ? [[1, 2, 3], [1, 2, 3]] : [[1, 2, 3]],
+  for (const style of [0, 1]) {
+    expect(paletteBounds(catalogue.palette!, [{ family, style }])).toEqual({ min: style + 1, max: 8 });
+    expect(blankCustomEffect("palette", catalogue, family, style)).toMatchObject({
+      palette: style ? [[1, 2, 3], [1, 2, 3]] : [[1, 2, 3]],
     });
   }
 });
@@ -122,7 +122,7 @@ test("conditional settings and secondary colours follow the variation and the se
       { name: "grouping", label: "Group Effect", min: 1, max: 2, default: 1, variants: [1] },
       { name: "second_start", label: "Group 2 Start", min: 0, max: 20, default: 0, variants: [1], when: { setting: "grouping", value: 2 } },
     ],
-    variations: [{ id: "first", label: "First", variant: 0 }, { id: "second", label: "Second", variant: 1 }],
+    variations: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1 }],
   }];
   const catalogue = decodeModelEffectCatalogue(source);
   const family = catalogue.palette!.effects[0];
@@ -132,7 +132,7 @@ test("conditional settings and secondary colours follow the variation and the se
   const grouped = normalisePaletteContent(family, { ...draft, grouping: 2, second_start: 4 } as typeof draft);
   expect(grouped).toMatchObject({ grouping: 2, second_start: 4, secondary: draft.palette });
   expect(normalisePaletteContent(family, { ...grouped, grouping: 1 } as typeof draft)).not.toHaveProperty("second_start");
-  const other = normalisePaletteContent(family, { ...grouped, variant: 0 });
+  const other = normalisePaletteContent(family, { ...grouped, style: 0 });
   expect(other).not.toHaveProperty("grouping");
   expect(other).not.toHaveProperty("secondary");
 });
@@ -169,7 +169,7 @@ test("family bounds survive decoding and intersect across selected effects", () 
   palette.effects = [first, second];
   palette.default_palette = [[1, 2, 3]];
   const decoded = decodeModelEffectCatalogue(catalogue);
-  expect(paletteBounds(decoded.palette!, [{ family: 0, variant: 0 }, { family: 1, variant: 0 }])).toEqual({ min: 2, max: 3 });
+  expect(paletteBounds(decoded.palette!, [{ family: 0, style: 0 }, { family: 1, style: 0 }])).toEqual({ min: 2, max: 3 });
   expect(blankCustomEffect("palette", catalogue, 1)).toMatchObject({ palette: [[1, 2, 3], [1, 2, 3]] });
 });
 
@@ -541,7 +541,7 @@ test("actual paint and single controller paths use target defaults on open, rese
   });
   const controller = editor(model);
   const paintEntry = { kind: "paint", key: "template:paint", label: "Paint", category: "single-layer" } as const;
-  const singleEntry = { kind: "single", key: "template:single:1:0", label: "Fast", category: "single-layer", family: 1, variant: 0 } as const;
+  const singleEntry = { kind: "single", key: "template:single:1:0", label: "Fast", category: "single-layer", family: 1, style: 0 } as const;
   for (const entry of [paintEntry, singleEntry]) {
     controller.selectCustomEffectEntry(entry);
     expect(model.previewCapability).toBeUndefined();

@@ -131,7 +131,7 @@ export class PanelEditorController {
     }
     if (entry.kind === "single") {
       this.openEditableDraft(entry.label,
-        blankCustomEffect("palette", catalogue, entry.family, entry.variant),
+        blankCustomEffect("palette", catalogue, entry.family, entry.style),
         entry.key, { section: "custom", category: "single-layer" });
       return;
     }
@@ -223,9 +223,9 @@ export class PanelEditorController {
     }
     const family = catalogue.palette?.effects[0];
     if (family && this.model.customEffectKindAvailable("palette")) {
-      const variant = family.variations[0];
-      this.openEditableDraft(family.label, blankCustomEffect("palette", catalogue, family.family, variant.variant),
-        singleTemplateId(family.family, variant.variant), { section: "custom", category }, false, epoch);
+      const first = family.variations[0];
+      this.openEditableDraft(family.label, blankCustomEffect("palette", catalogue, family.family, first.style),
+        singleTemplateId(family.family, first.style), { section: "custom", category }, false, epoch);
       return;
     }
     this.clearSelection(epoch);
@@ -376,7 +376,7 @@ export class PanelEditorController {
       const { secondary, line_width, enabled, ...current } = next;
       const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
       for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
-      const pair = { family: family.family, variant: family.variations[0].variant };
+      const pair = { family: family.family, style: family.variations[0].style };
       const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent(normalisePaletteContent(family, {
         ...current,

@@ -527,7 +527,7 @@ def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
     template = {
         "kind": PALETTE_KIND,
         "family": 0,
-        "variant": 0,
+        "style": 0,
         "speed": 50,
         "palette": [[0, 0, 255]],
     }
@@ -543,7 +543,7 @@ def test_palette_shape_uses_its_kind_route() -> None:
     single = {
         "kind": PALETTE_KIND,
         "family": 0,
-        "variant": 0,
+        "style": 0,
         "speed": 50,
         "palette": [[0, 0, 255]],
     }
@@ -570,9 +570,9 @@ def test_selected_palette_family_bounds_reach_compiler_runtime_and_studio(combin
     model = _palette_model(monkeypatch, PaletteSpec(families=families))
     catalogue = projection.catalogue(model)["palette"]
     assert [family["palette_min"] for family in catalogue["effects"]] == [1, 2]
-    pair = {"family": second.code, "variant": second.substyles[0].code}
+    pair = {"family": second.code, "style": second.substyles[0].code}
     selection = (
-        {"kind": "palette_combined", "effects": [{"family": first.code, "variant": first.substyles[0].code}, pair]}
+        {"kind": "palette_combined", "effects": [{"family": first.code, "style": first.substyles[0].code}, pair]}
         if combined
         else {"kind": PALETTE_KIND, **pair}
     )

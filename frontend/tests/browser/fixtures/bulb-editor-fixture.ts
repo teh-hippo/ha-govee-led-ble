@@ -21,15 +21,15 @@ const catalogue: DeviceCatalogue = {
   drawing: location.search.includes("no-drawing") ? undefined : bulb(drawing(0)),
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({
-      id: label.toLowerCase(), label, family: i + 1, variations: i ? [{ id: "cycle", label: "Cycle", variant: 0 }]
-        : [{ id: "down", label: "Down", variant: 0 }, { id: "up", label: "Up", variant: 3 }],
+      id: label.toLowerCase(), label, family: i + 1, variations: i ? [{ id: "cycle", label: "Cycle", style: 0 }]
+        : [{ id: "down", label: "Down", style: 0 }, { id: "up", label: "Up", style: 3 }],
       supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_max: 100, category: "single_layer",
     })),
     default_palette: [[38, 215, 197], [51, 103, 238]], palette_min: 1, palette_max: 8, multi_max: 5, speed_min: 0, speed_max: 100,
   },
 };
 const grouped: GroupedContent = { kind: "grouped", groups: [
-  { bulbs: [1, 5, 9], name: "Tide", child: { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[38, 215, 197], [51, 103, 238]] } },
+  { bulbs: [1, 5, 9], name: "Tide", child: { kind: "palette", family: 1, style: 0, speed: 50, palette: [[38, 215, 197], [51, 103, 238]] } },
   { bulbs: [2, 6, 10], name: "Dusk", child: drawing(0), design_id: "dusk", design_version: 1 },
   { bulbs: [3, 7], name: "Split", child: drawing(1) },
   { bulbs: [4, 8], name: "Checks", child: drawing(2) },

@@ -115,9 +115,9 @@ def test_plain_scene_and_upload_gates_are_independent(
 @pytest.mark.parametrize("combined", [False, True])
 def test_editor_upload_keeps_its_selected_code(name: str, combined: bool) -> None:
     model = _lamp(name, hardware="2.01.00" if name == "GBK_" else "1.00.03")
-    family = {"family": 0, "variant": 0}
+    family = {"family": 0, "style": 0}
     shape = (
-        {"kind": "palette_combined", "effects": [family, {"family": 1, "variant": 0}]}
+        {"kind": "palette_combined", "effects": [family, {"family": 1, "style": 0}]}
         if combined
         else {"kind": "palette", **family}
     )

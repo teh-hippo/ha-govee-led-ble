@@ -31,7 +31,7 @@ function templateDefaultDetail(
           ? {
               kind: "palette" as const,
               family: 1,
-              variant: 0,
+              style: 0,
               speed: 50,
               palette: [[255, 0, 0] as [number, number, number]],
             }
@@ -1016,7 +1016,7 @@ test.each([
     label: "Flow",
     category: "single-layer",
     family: 1,
-    variant: 0,
+    style: 0,
   },
   { kind: "preset", key: "template:native-diy:501", label: "Native DIY 501", category: "advanced" },
 ] as const)("sidebar starter $label opens as a draft", async (entry) => {
@@ -1063,7 +1063,7 @@ test("single-layer template identity must match an offered family and variation 
     expect(model.content).toBe(before);
   }
   await controller.selectCatalogueTemplate("template:single:1:0", "Flow", owner);
-  expect(model.content).toMatchObject({ kind: "palette", family: 1, variant: 0 });
+  expect(model.content).toMatchObject({ kind: "palette", family: 1, style: 0 });
   expect(templateDefault).not.toHaveBeenCalled();
 });
 

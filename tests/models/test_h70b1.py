@@ -55,15 +55,15 @@ _RAINBOW = [[255, 0, 0], [255, 127, 0], [255, 255, 0], [0, 255, 0], [0, 0, 255],
 
 
 @pytest.mark.parametrize(
-    ("variant", "speed", "body"),
+    ("style", "speed", "body"),
     [
         (2, 50, "1b 00 07 02 32 01 02 07"),
         (1, 92, "19 00 07 01 5c 07"),
     ],
 )
-def test_smudge_uploads_the_body_of_the_matching_catalogue_scene(variant, speed, body) -> None:
+def test_smudge_uploads_the_body_of_the_matching_catalogue_scene(style, speed, body) -> None:
     model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="1/1")
-    content = {"kind": PALETTE_KIND, "family": 7, "variant": variant, "speed": speed, "palette": _RAINBOW}
+    content = {"kind": PALETTE_KIND, "family": 7, "style": style, "speed": speed, "palette": _RAINBOW}
     sent = frames(model, compile_content(model, content, diy_code=37).intent)
     [(_, envelope)] = uploads(sent)
     colours = bytes(value for colour in _RAINBOW for value in colour)
@@ -73,7 +73,7 @@ def test_smudge_uploads_the_body_of_the_matching_catalogue_scene(variant, speed,
 
 def test_smudge_graffiti_has_no_cover_settings() -> None:
     model = resolve_for(MODELS["H70B1"], protocol="1/1")
-    content = {"kind": PALETTE_KIND, "family": 7, "variant": 1, "speed": 50, "palette": _RAINBOW, "direction": 1}
+    content = {"kind": PALETTE_KIND, "family": 7, "style": 1, "speed": 50, "palette": _RAINBOW, "direction": 1}
     with pytest.raises(EffectError, match="no direction"):
         compile_content(model, content, diy_code=37)
 
@@ -94,12 +94,12 @@ def _uploaded(content: dict[str, Any]) -> bytes:
 @pytest.mark.parametrize(
     ("scene", "content"),
     [
-        ("Fire", {"family": 1, "variant": 3, "speed": 78, "direction": 1}),
-        ("Alternate", {"family": 1, "variant": 4, "speed": 45, "frequency": 4, "trail": 2}),
-        ("Lollipop", {"family": 6, "variant": 1, "speed": 50, "portions": 5}),
-        ("Greedy Snake", {"family": 3, "variant": 3, "speed": 50, "bean_quantity": 15}),
-        ("Candy Crush", {"family": 3, "variant": 4, "speed": 78, "rectangle_size": 0}),
-        ("Reverse", {"family": 5, "variant": 5, "speed": 100, "block_length": 5, "direction": 0}),
+        ("Fire", {"family": 1, "style": 3, "speed": 78, "direction": 1}),
+        ("Alternate", {"family": 1, "style": 4, "speed": 45, "frequency": 4, "trail": 2}),
+        ("Lollipop", {"family": 6, "style": 1, "speed": 50, "portions": 5}),
+        ("Greedy Snake", {"family": 3, "style": 3, "speed": 50, "bean_quantity": 15}),
+        ("Candy Crush", {"family": 3, "style": 4, "speed": 78, "rectangle_size": 0}),
+        ("Reverse", {"family": 5, "style": 5, "speed": 100, "block_length": 5, "direction": 0}),
     ],
 )
 def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, content) -> None:
@@ -114,37 +114,37 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
 @pytest.mark.parametrize(
     ("content", "settings"),
     [
-        ({"family": 1, "variant": 1}, "01 00 05 01 1a 03 01"),
-        ({"family": 1, "variant": 1, "start_x": 20, "start_y": 6, "end_y": 16}, "01 14 05 06 10 03 01"),
-        ({"family": 1, "variant": 2}, "1a 03 00"),
-        ({"family": 1, "variant": 2, "max_point": 10, "frequency": 1, "same_colour": 1}, "0a 01 01"),
-        ({"family": 1, "variant": 4}, "04 02"),
-        ({"family": 6, "variant": 2}, "03 0a 0d"),
-        ({"family": 6, "variant": 2, "portions": 4, "centre": 0}, "04 00 19"),
-        ({"family": 6, "variant": 2, "centre": 4}, "03 13 00"),
-        ({"family": 2, "variant": 1}, "01 0b 00 0a 0d"),
-        ({"family": 2, "variant": 2, "direction": 5, "point": 0, "point_shape": 2}, "02 0e 02 00 19 01"),
-        ({"family": 2, "variant": 3, "circuit": 0, "direction": 3, "gradient": 0}, "00 04 00"),
-        ({"family": 2, "variant": 4, "middle_direction": 2}, "0b 00 0a 0d 01"),
-        ({"family": 3, "variant": 1}, "03 01"),
-        ({"family": 4, "variant": 2, "direction": 4}, "02 0d 00 0a 0d 01"),
-        ({"family": 4, "variant": 4, "block_length": 5, "same_colour": 1, "gradient": 0}, "05 01 0e 00 0a 0d 00"),
-        ({"family": 5, "variant": 1}, "0a 0f 01"),
-        ({"family": 5, "variant": 2, "block_length": 3, "same_colour": 1, "direction": 1}, "1e 01 10 00"),
-        ({"family": 5, "variant": 4, "direction": 7}, "01 16"),
-        ({"family": 3, "variant": 2, "bloom_quantity": 4, "brightness": 15}, "03 01 04 00 01 01 01 0f"),
-        ({"family": 3, "variant": 6, "shapes": 2, "shape_2": 2, "radius_2": 6}, "02 00 03 02 06 01"),
+        ({"family": 1, "style": 1}, "01 00 05 01 1a 03 01"),
+        ({"family": 1, "style": 1, "start_x": 20, "start_y": 6, "end_y": 16}, "01 14 05 06 10 03 01"),
+        ({"family": 1, "style": 2}, "1a 03 00"),
+        ({"family": 1, "style": 2, "max_point": 10, "frequency": 1, "same_colour": 1}, "0a 01 01"),
+        ({"family": 1, "style": 4}, "04 02"),
+        ({"family": 6, "style": 2}, "03 0a 0d"),
+        ({"family": 6, "style": 2, "portions": 4, "centre": 0}, "04 00 19"),
+        ({"family": 6, "style": 2, "centre": 4}, "03 13 00"),
+        ({"family": 2, "style": 1}, "01 0b 00 0a 0d"),
+        ({"family": 2, "style": 2, "direction": 5, "point": 0, "point_shape": 2}, "02 0e 02 00 19 01"),
+        ({"family": 2, "style": 3, "circuit": 0, "direction": 3, "gradient": 0}, "00 04 00"),
+        ({"family": 2, "style": 4, "middle_direction": 2}, "0b 00 0a 0d 01"),
+        ({"family": 3, "style": 1}, "03 01"),
+        ({"family": 4, "style": 2, "direction": 4}, "02 0d 00 0a 0d 01"),
+        ({"family": 4, "style": 4, "block_length": 5, "same_colour": 1, "gradient": 0}, "05 01 0e 00 0a 0d 00"),
+        ({"family": 5, "style": 1}, "0a 0f 01"),
+        ({"family": 5, "style": 2, "block_length": 3, "same_colour": 1, "direction": 1}, "1e 01 10 00"),
+        ({"family": 5, "style": 4, "direction": 7}, "01 16"),
+        ({"family": 3, "style": 2, "bloom_quantity": 4, "brightness": 15}, "03 01 04 00 01 01 01 0f"),
+        ({"family": 3, "style": 6, "shapes": 2, "shape_2": 2, "radius_2": 6}, "02 00 03 02 06 01"),
     ],
 )
 def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
-    head = bytes([content["family"], content["variant"], 50])
+    head = bytes([content["family"], content["style"], 50])
     expected = head + bytes.fromhex(settings) + bytes([2]) + bytes(range(1, 7))
     sent = _uploaded({**content, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]})
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
 
 
 def test_individual_rhythm_writes_each_group_with_its_own_colours() -> None:
-    content = {"family": 1, "variant": 1, "speed": 50, "grouping": 2, "second_start_x": 5, "second_end_y": 20}
+    content = {"family": 1, "style": 1, "speed": 50, "grouping": 2, "second_start_x": 5, "second_end_y": 20}
     sent = _uploaded({**content, "palette": [[1, 2, 3]], "secondary": [[4, 5, 6], [7, 8, 9]]})
     expected = bytes.fromhex("01 01 32 02 00 03 01 1a 01 00 01 010203 05 03 01 14 01 00 02 040506 070809")
     assert sent[1 : 3 + len(expected)] == len(expected).to_bytes(2, "little") + expected
@@ -178,28 +178,28 @@ def test_rhythm_offers_each_grouping_its_own_start() -> None:
 )
 def test_rhythm_refuses_settings_its_groups_cannot_play(content, error) -> None:
     with pytest.raises(EffectError, match=error):
-        _uploaded({"family": 1, "variant": 1, "speed": 50, "palette": [[1, 2, 3]], **content})
+        _uploaded({"family": 1, "style": 1, "speed": 50, "palette": [[1, 2, 3]], **content})
 
 
 def test_flow_carries_the_point_its_direction_moves_around() -> None:
     body = _catalogue_body("Ripple")
     palette = [list(body[index : index + 3]) for index in range(11, len(body), 3)]
-    content = {"family": 2, "variant": 1, "speed": 9, "middle_direction": 2, "point": 7, "palette": palette}
+    content = {"family": 2, "style": 1, "speed": 9, "middle_direction": 2, "point": 7, "palette": palette}
     assert _uploaded(content)[: len(body) + 1] == b"\x54" + body
 
 
 def test_fireworks_has_no_speed_and_a_dark_background_unless_one_is_chosen() -> None:
-    sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]]})
+    sent = _uploaded({"family": 3, "style": 5, "speed": 50, "palette": [[1, 2, 3]]})
     assert sent[1:13] == bytes.fromhex("09 00 03 05 01 01 01 01 01 02 03 00")
-    sent = _uploaded({"family": 3, "variant": 5, "speed": 50, "palette": [[1, 2, 3]], "secondary": [[7, 8, 9]]})
+    sent = _uploaded({"family": 3, "style": 5, "speed": 50, "palette": [[1, 2, 3]], "secondary": [[7, 8, 9]]})
     assert sent[1:13] == bytes.fromhex("09 00 03 05 07 08 09 01 01 02 03 00")
 
 
 @pytest.mark.parametrize(
     ("content", "error"),
     [
-        ({"family": 3, "variant": 3}, "no secondary colours"),
-        ({"family": 3, "variant": 2, "secondary": [[1, 1, 1], [2, 2, 2]]}, "requires 1 to 1 secondary colours"),
+        ({"family": 3, "style": 3}, "no secondary colours"),
+        ({"family": 3, "style": 2, "secondary": [[1, 1, 1], [2, 2, 2]]}, "requires 1 to 1 secondary colours"),
     ],
 )
 def test_random_takes_a_background_colour_only_where_it_has_one(content, error) -> None:
@@ -209,7 +209,7 @@ def test_random_takes_a_background_colour_only_where_it_has_one(content, error) 
 
 @pytest.mark.parametrize("setting", ["portions", "centre"])
 def test_one_colour_windmill_keeps_the_basic_pages_portions_and_centre(setting) -> None:
-    windmill = {"family": 6, "variant": 2, "speed": 50, "palette": [[1, 2, 3]]}
+    windmill = {"family": 6, "style": 2, "speed": 50, "palette": [[1, 2, 3]]}
     assert _uploaded(windmill)[6:9] == bytes.fromhex("03 0a 0d")
     with pytest.raises(EffectError, match=f"1 colour.*no {setting}"):
         _uploaded({**windmill, setting: 3})

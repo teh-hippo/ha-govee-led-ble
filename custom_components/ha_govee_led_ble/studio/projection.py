@@ -187,7 +187,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
                 {
                     "id": style.key,
                     "label": style.label,
-                    "variant": style.code,
+                    "style": style.code,
                     **({"palette_min": style.palette_min} if style.palette_min > family.palette_min else {}),
                 }
                 for style in family.substyles

@@ -231,7 +231,7 @@ def test_palette_transport_and_destination(protocol: tuple[int, int] | None, har
         with pytest.raises(ValueError, match="destination"):
             compile_content(
                 model,
-                {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]},
+                {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[255, 0, 0]]},
                 diy_code=code,
             )
 

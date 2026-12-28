@@ -53,7 +53,7 @@ const CATALOGUE: ModelEffectCatalogue = {
         {
           id: "flow-base",
           label: "Base",
-          variant: 0,
+          style: 0,
         },
       ],
       supports_multi: false,
@@ -71,7 +71,7 @@ const CATALOGUE: ModelEffectCatalogue = {
         {
           id: "chase-base",
           label: "Base",
-          variant: 0,
+          style: 0,
         },
       ],
       supports_multi: true,
@@ -89,7 +89,7 @@ const CATALOGUE: ModelEffectCatalogue = {
         {
           id: "twinkle-base",
           label: "Base",
-          variant: 0,
+          style: 0,
         },
       ],
       supports_multi: true,
@@ -107,7 +107,7 @@ const CATALOGUE: ModelEffectCatalogue = {
         {
           id: "breathe-base",
           label: "Base",
-          variant: 0,
+          style: 0,
         },
       ],
       supports_multi: true,
@@ -135,7 +135,7 @@ export class GoveePaletteBrowserFixture extends LitElement {
   private customContent: PaletteContent = {
     kind: "palette",
     family: 1,
-    variant: 0,
+    style: 0,
     speed: 50,
     palette: clonePalette(INITIAL_PALETTE),
   };
@@ -143,9 +143,9 @@ export class GoveePaletteBrowserFixture extends LitElement {
   private multiContent: PaletteCombinedContent = {
     kind: "palette_combined",
     effects: [
-      { family: 2, variant: 0 },
-      { family: 3, variant: 0 },
-      { family: 4, variant: 0 },
+      { family: 2, style: 0 },
+      { family: 3, style: 0 },
+      { family: 4, style: 0 },
     ],
     speed: 50,
     palette: clonePalette(INITIAL_PALETTE),

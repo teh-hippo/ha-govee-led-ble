@@ -260,7 +260,7 @@ async def test_combined_palette_uses_the_command_language_transfer(
     client = await hass_ws_client(hass)
     content = {
         "kind": "palette_combined",
-        "effects": [{"family": 0, "variant": 0}],
+        "effects": [{"family": 0, "style": 0}],
         "speed": 50,
         "palette": [[255, 0, 0]],
     }
@@ -280,7 +280,7 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
     lamp.power, lamp.brightness = True, 20
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
-    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    content = {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[255, 0, 0]]}
     item = await saved(client, "Saved chase", content)
     result = await ws(
         client,

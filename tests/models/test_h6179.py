@@ -231,9 +231,9 @@ def test_saved_palette_upload_and_activation_follow_the_controller(
     name: str, protocol: tuple[int, int] | None, original: bool, combined: bool
 ) -> None:
     model = _lamp(name, protocol)
-    family = {"family": 0, "variant": 0}
+    family = {"family": 0, "style": 0}
     shape = (
-        {"kind": "palette_combined", "effects": [family, {"family": 1, "variant": 0}]}
+        {"kind": "palette_combined", "effects": [family, {"family": 1, "style": 0}]}
         if combined
         else {"kind": "palette", **family}
     )

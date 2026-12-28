@@ -63,7 +63,7 @@ def test_signed_video_values_survive_saturation_edit(raw: int, saturation: int, 
 )
 def test_camera_mixed_palette_speed(sku: str, protocol: str) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol)
-    content = {"kind": "palette_combined", "effects": [{"family": 3, "variant": 3}], "palette": [[1, 2, 3]]}
+    content = {"kind": "palette_combined", "effects": [{"family": 3, "style": 3}], "palette": [[1, 2, 3]]}
     with pytest.raises(EffectError, match="speed"):
         compile_content(model, {**content, "speed": 0}, diy_code=37)
     compile_content(model, {**content, "speed": 1}, diy_code=37)

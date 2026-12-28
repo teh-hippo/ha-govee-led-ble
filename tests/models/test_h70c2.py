@@ -93,17 +93,17 @@ def test_extended_palette_families_start_at_firmware_1_00_14() -> None:
     assert {138, 139, 140} <= after.keys()
 
 
-@pytest.mark.parametrize(("firmware", "family", "variant"), [("1.00.13", 0, 0), ("1.00.14", 140, 0)])
-def test_basic_palette_accepts_zero_speed(firmware: str, family: int, variant: int) -> None:
+@pytest.mark.parametrize(("firmware", "family", "style"), [("1.00.13", 0, 0), ("1.00.14", 140, 0)])
+def test_basic_palette_accepts_zero_speed(firmware: str, family: int, style: int) -> None:
     model = _at(firmware)
-    content = {"kind": PALETTE_KIND, "family": family, "variant": variant, "speed": 0, "palette": [[255, 0, 0]]}
+    content = {"kind": PALETTE_KIND, "family": family, "style": style, "speed": 0, "palette": [[255, 0, 0]]}
     assert frames(model, compile_content(model, content, diy_code=37).intent)[-1][:5] == bytes.fromhex("33050a2500")
 
 
-@pytest.mark.parametrize(("family", "variant"), [(138, 9), (139, 10)])
-def test_extended_directions_require_positive_speed_and_basic_mode(family: int, variant: int) -> None:
+@pytest.mark.parametrize(("family", "style"), [(138, 9), (139, 10)])
+def test_extended_directions_require_positive_speed_and_basic_mode(family: int, style: int) -> None:
     model = _at("1.00.14")
-    pair = {"family": family, "variant": variant}
+    pair = {"family": family, "style": style}
     basic = {"kind": PALETTE_KIND, **pair, "speed": 0, "palette": [[255, 0, 0]]}
     with pytest.raises(EffectError, match="speed"):
         compile_content(model, basic, diy_code=37)
@@ -115,11 +115,11 @@ def test_extended_directions_require_positive_speed_and_basic_mode(family: int, 
 def test_extended_palette_families_compile_for_h70c2() -> None:
     model = _at("1.00.14")
 
-    for family, variant in ((138, 9), (139, 10), (140, 0)):
+    for family, style in ((138, 9), (139, 10), (140, 0)):
         content = {
             "kind": PALETTE_KIND,
             "family": family,
-            "variant": variant,
+            "style": style,
             "speed": 50,
             "palette": [[255, 0, 0]],
         }
@@ -127,7 +127,7 @@ def test_extended_palette_families_compile_for_h70c2() -> None:
 
 
 def test_strike_sends_its_brightness_limits_and_no_variant() -> None:
-    content = {"kind": PALETTE_KIND, "family": 140, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    content = {"kind": PALETTE_KIND, "family": 140, "style": 0, "speed": 50, "palette": [[255, 0, 0]]}
     sent = frames(_at("1.00.14"), compile_content(_at("1.00.14"), content, diy_code=37).intent)
     assert sent[0][4:13] == bytes.fromhex("048c3203ff00001450")
 

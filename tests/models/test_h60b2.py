@@ -77,14 +77,14 @@ async def test_only_bare_master_on_enables_siblings(hass, setup_entry, lamp) -> 
 
 
 @pytest.mark.parametrize(
-    ("family", "variant", "header"),
+    ("family", "style", "header"),
     [
         *((family, 0, f"0900 {family:02x} 32") for family in (0, 1, 2, 3, 5, 8, 9)),
         *((family, way, f"0a00 {family:02x} {way:02x} 32") for family in (4, 6, 7) for way in (13, 14)),
     ],
 )
-def test_palette_effects_carry_their_length_and_direction(family: int, variant: int, header: str) -> None:
-    content = {"kind": "palette", "family": family, "variant": variant, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
+def test_palette_effects_carry_their_length_and_direction(family: int, style: int, header: str) -> None:
+    content = {"kind": "palette", "family": family, "style": style, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     sent = frames(MODEL, compile_content(MODEL, content, diy_code=37).intent)
     [(_, envelope)] = uploads(sent)
     assert envelope[2:].rstrip(b"\x00") == bytes.fromhex(f"58 {header} 02 010203 040506")
@@ -92,12 +92,12 @@ def test_palette_effects_carry_their_length_and_direction(family: int, variant: 
 
 
 def test_palette_effects_keep_their_own_limits() -> None:
-    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[1, 2, 3]] * 2}
+    content = {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[1, 2, 3]] * 2}
     for change in (
         {"speed": 0},
         {"palette": [[1, 2, 3]]},
         {"palette": [[1, 2, 3]] * 9},
-        {"variant": 13},
+        {"style": 13},
         {"family": 4},
     ):
         with pytest.raises(EffectError):

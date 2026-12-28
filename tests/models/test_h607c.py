@@ -112,8 +112,8 @@ def test_dual_music_checks_each_selected_mode_against_its_own_palette() -> None:
 def test_paired_section_editor_uploads_independent_settings_and_selects_saved_code() -> None:
     content = catalogue_template(MODEL, "template:native:paired")
     content["effects"] = [
-        {"family": 108, "variant": 13, "speed": 12, "palette": [[1, 2, 3], [4, 5, 6]]},
-        {"family": 110, "variant": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]},
+        {"family": 108, "style": 13, "speed": 12, "palette": [[1, 2, 3], [4, 5, 6]]},
+        {"family": 110, "style": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]},
     ]
     sent = frames(MODEL, compile_content(MODEL, content, diy_code=37).intent)
     [(_, envelope)] = uploads(sent)
@@ -213,11 +213,11 @@ def test_reported_parts_decide_whether_the_lamp_is_on(flags: int, on: bool) -> N
 
 def test_sections_are_each_checked_with_shared_defaults() -> None:
     family = PALETTE.combined_families[0]
-    part = {"family": family.code, "variant": family.substyles[0].code}
+    part = {"family": family.code, "style": family.substyles[0].code}
     draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]] * family.palette_min}
     for parts, reason in (
         ([part] * 3, "1 to 2 effects"),
-        ([part, {**part, "variant": 255}], "unknown section"),
+        ([part, {**part, "style": 255}], "unknown section"),
         ([part, {**part, "palette": []}], "section palette size"),
         ([part, {**part, "secondary": [[0, 0, 0]]}], "secondary palette size"),
     ):

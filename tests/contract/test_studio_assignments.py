@@ -18,7 +18,7 @@ from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.studio_client import ws
 
-BLUE = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+BLUE = {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[0, 0, 255]]}
 
 
 @pytest.mark.parametrize("lamp", [HRGBIC.sku], indirect=True)
