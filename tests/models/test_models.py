@@ -9,6 +9,7 @@ from enum import IntEnum
 from functools import cache
 from itertools import chain
 from pathlib import Path
+from typing import cast
 
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
@@ -929,13 +930,14 @@ def _saved_palette(combined: bool) -> dict[str, object]:
 )
 def test_preset_sensitivity_skips_upload(sku: str, protocol: str, firmware: str, hardware: str, uploads: int) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
-    assert model.music
+    assert model.music and model.music_spec and model.music_spec.start
+    selector = model.music_spec.start
     presets = [mode for mode in model.music.modes if mode.preset is not None]
     assert len(presets) == uploads
     for mode in presets:
         only = MusicIntent(mode.slug, 37, sensitivity_only=True, power_on=False)
         start = frames(model, MusicIntent(mode.slug, 37, power_on=False))[-1]
-        assert start[:4] == bytes((0x33, 0x05, model.music_spec.start(mode.code, 37)[2], mode.code))
+        assert start[:4] == bytes((0x33, 0x05, selector(mode.code, 37)[2], mode.code))
         assert frames(model, only) == [start]
 
 
@@ -947,7 +949,7 @@ def test_h1ab2_day_and_night_speed() -> None:
     assert mode.preset.settings["speed"] == 50
     assert (mode.parameters["speed"].minimum, mode.parameters["speed"].maximum) == (1, 100)
     body = b"".join(packet[2:-1] for packet in frames(model, MusicIntent(mode.slug, power_on=False))[:-1])
-    assert bytes((mode.preset.settings["piece_count"], 50, 0)) in body
+    assert bytes((cast(int, mode.preset.settings["piece_count"]), 50, 0)) in body
 
 
 @pytest.mark.parametrize(
