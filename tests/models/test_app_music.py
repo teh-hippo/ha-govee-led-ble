@@ -4,7 +4,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
-from custom_components.ha_govee_led_ble.runtime.status import decode
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
 
@@ -36,5 +36,6 @@ def test_automatic_music_carries_the_kept_style_and_colour(sku: str, start: str,
 def test_a_calm_rhythm_reply_is_kept_for_the_next_effect() -> None:
     model = resolve_for(MODELS["H605C"], protocol="1/1")
     reply = decode(model, frame(0xAA, 0x05, 0x13, 0x03, 0x63, 0x01, 0x01, 0x11, 0x22, 0x33))
+    assert isinstance(reply, Reply)
     assert reply.fields["music_calm"] is True
     assert reply.fields["music_colour_kept"] == (17, 34, 51)
