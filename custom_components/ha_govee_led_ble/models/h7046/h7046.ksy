@@ -627,7 +627,7 @@ types:
       - id: action
         type: u1
         valid:
-          max: 6
+          max: 8
       - id: priority
         type: u1
       - id: duration

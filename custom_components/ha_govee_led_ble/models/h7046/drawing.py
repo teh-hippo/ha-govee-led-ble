@@ -31,7 +31,8 @@ DRAWING = Drawing(
     Canvas(10, 6, 3, cells=55),
     _body,
     duration=(2000, 30000),
-    actions={"all": tuple(range(7))},
+    actions={"all": tuple(range(9))},
+    slowest=0,
     modes=("overlay", "animation"),
     ordered=(("animation", "frame"),),
 ).editor
