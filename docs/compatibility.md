@@ -302,6 +302,7 @@ Other H6144 controllers offer only the built-in music modes.
 On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x.
 It sends authored layered effects with brightness algorithm 1 where it offers section brightness.
 H6125 and H6127 use a 6–254 brightness register on 1.x hardware, including 1.00.04.
+H6102 and H6127 below firmware 1.01.20 no longer offer the Snow scene.
 H6125 on protocols 10/1 and 10/2 no longer offers section brightness below firmware 1.03.01.
 H6117 on protocols 2/1, 2/2 and 3/1 with hardware below 1.00.02 offers section brightness from firmware 1.03.18.  The lamp does not report it, so Home Assistant shows the last value it set.
 They use percentages on other or unknown hardware, regardless of protocol or firmware.
