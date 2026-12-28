@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
+    SHORT_LIST_NAMES,
     StaticColour,
     calm_by_default,
     colour_from_section_pages_not_mode_0b,
@@ -58,7 +59,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         upload = via.select_or_upload if levels else via.layered_scenes(any_scene_format=unfiltered)
         yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait))
     else:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+        yield spec.scenes(
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=SHORT_LIST_NAMES), via.select_scene
+        )
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
         pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")
     )

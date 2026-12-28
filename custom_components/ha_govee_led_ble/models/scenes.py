@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
 FORMAT_ZERO_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_FORMAT_ZERO}
 ALL_LAYERED_OPERATIONS = FORMAT_ZERO_LAYERED_OPERATIONS | {SceneOperation.LAYERED_FORMAT_NONZERO}
+# What a short select-only list calls the scenes that the catalogue names with a variant letter.
+SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,10 +40,21 @@ class Scenes(SceneRoute):
     catalogue: str
     selector_codes: frozenset[int] = frozenset()
     confirm: Observation | None = None  # None: the mode reply
+    names: tuple[tuple[int, str], ...] = ()  # what a short list calls the scenes it lists
 
     @property
     def by_name(self) -> Mapping[str, Scene]:
-        return scenes(self.catalogue)
+        catalogue = scenes(self.catalogue)
+        if not self.names:
+            return catalogue
+        called = {code: name for code, name in self.names if code in self.selector_codes}
+        listed: dict[str, Scene] = {}
+        for key, scene in catalogue.items():
+            if (name := called.get(scene.code)) is None:
+                listed[key] = scene
+            else:
+                listed[name.casefold()] = replace(scene, label=name)
+        return listed
 
     def by_selector(self, scene: Scene) -> bool:
         return self.selects_every_scene or scene.scene_type is SceneType.PLAIN or scene.code in self.selector_codes
@@ -74,9 +87,10 @@ class Scenes(SceneRoute):
 class SceneMenu:
     catalogue: str
     codes: frozenset[int] = frozenset()
+    names: tuple[tuple[int, str], ...] = ()
 
-    def only(self, *codes: int) -> SceneMenu:
-        return replace(self, codes=frozenset(codes))
+    def only(self, *codes: int, names: tuple[tuple[int, str], ...] = ()) -> SceneMenu:
+        return replace(self, codes=frozenset(codes), names=names)
 
 
 class SceneRoutes:
@@ -97,6 +111,7 @@ def bind_scenes(
         menu.catalogue,
         menu.codes or frozenset(local),
         confirm,
+        menu.names,
         scene_formats=route.scene_formats,
         uploads=route.uploads,
         selects_every_scene=route.selects_every_scene,

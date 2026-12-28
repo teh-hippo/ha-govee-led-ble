@@ -17,6 +17,7 @@ from ..identity import (
 from ..product import Declaration, Observation, Operations, Reports, Specification, Unit
 from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
+    SHORT_LIST_NAMES,
     StaticColour,
     calm_by_default,
     colour_from_section_pages,
@@ -110,10 +111,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     elif segmented:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene, confirm=trusted
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=SHORT_LIST_NAMES),
+            via.select_scene,
+            confirm=trusted,
         )
     else:
-        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene, confirm=trusted)
+        yield spec.scenes(
+            unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=SHORT_LIST_NAMES),
+            via.select_scene,
+            confirm=trusted,
+        )
     if own_editors or not unit.name_chosen:
         yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights, confirm=trusted)
     else:

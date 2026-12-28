@@ -18,6 +18,7 @@ from ..product import Declaration, Observation, Operations, Reports, Specificati
 from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
     MUSIC_PALETTE,
+    SHORT_LIST_NAMES,
     PaletteSpec,
     StaticColour,
     calm_by_default,
@@ -117,7 +118,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                     else (0, 1, 4, 5, 7, 8, 9, 15)
                     if fw.at_least("1.01.20")
                     else (0, 1, 4, 5, 7, 8, 9)
-                )
+                ),
+                names=SHORT_LIST_NAMES,
             ),
             via.select_scene,
             confirm=trusted,

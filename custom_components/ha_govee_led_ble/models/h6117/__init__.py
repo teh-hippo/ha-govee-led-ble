@@ -17,6 +17,7 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
+    SHORT_LIST_NAMES,
     StaticColour,
     calm_by_default,
     colour_from_section_pages,
@@ -97,7 +98,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
         yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait), confirm=trusted)
     else:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15), via.select_scene, confirm=trusted)
+        yield spec.scenes(
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=SHORT_LIST_NAMES), via.select_scene, confirm=trusted
+        )
     # From hardware 1.00.02 the lamp's music and custom effects follow its protocol ID; without one only the device
     # page's palette list remains.
     if not shared_reader:

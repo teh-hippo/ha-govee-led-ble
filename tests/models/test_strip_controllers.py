@@ -477,3 +477,23 @@ def test_protocol_editors_start_music_in_the_soft_style(sku, protocol, firmware,
     calm = {mode.slug for mode in model.music.modes if mode.default_calm}
     assert calm >= calm_modes
     assert frames(model, MusicIntent("rhythm", 50)) == frames(model, MusicIntent("rhythm", 50, calm=True))
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware"),
+    [
+        ("H6102", None, "1.01.20"),
+        ("H6102", "10/1", "1.03.00"),
+        ("H6117", "1/1", "1.03.00"),
+        ("H6125", "1/1", "1.02.00"),
+        ("H6127", "1/1", "1.03.01"),
+        ("H6144", "1/1", "1.03.00"),
+    ],
+)
+def test_short_scene_lists_use_their_own_names(sku, protocol, firmware) -> None:
+    model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware="1.00.01")
+    assert model.scenes is not None
+    names = {scene.code: scene.label for scene in model.scenes.by_name.values() if model.scenes.accepts(scene)}
+    expected = {8: "Twinkle", 15: "Snow Flake", 16: "Energetic", 22: "Rainbow"}
+    assert {code: names[code] for code in expected if code in names}.items() <= expected.items()
+    assert frames(model, Scene("twinkle")) == [frame(0x33, 5, 4, 8, 0)]

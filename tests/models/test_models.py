@@ -1834,7 +1834,7 @@ def test_every_declared_scene_mode_and_read_builds(model: Product) -> None:
     for resolved in model.variants:
         assert [frames(resolved, Query(read)) for read in identity] == initial
         if (axis := resolved.scenes) is not None and Capability.SCENE in resolved.capabilities:
-            for key, scene in scenes(axis.catalogue).items():
+            for key, scene in axis.by_name.items():
                 if axis.accepts(scene):
                     direct = frames(resolved, Scene(key))
                     assert axis.by_selector(scene) == (len(direct) == 1)
