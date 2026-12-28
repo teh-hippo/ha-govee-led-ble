@@ -182,6 +182,7 @@ _FAMILIES = {
         read_paint,
         bodies.open_paint,
         bodies.layer_speeds,
+        rewrite_scene=bodies.paint_scene,
         marked=True,
     ),
 }

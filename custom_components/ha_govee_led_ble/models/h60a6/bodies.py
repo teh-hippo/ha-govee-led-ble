@@ -200,12 +200,18 @@ class PaintBody(OwnBody):
 
 
 def open_paint(data: bytes) -> PaintBody:
+    """A painted body as the lamp's painter reads it: one group to a colour, the last one listed."""
     root = parse(Wire.PointLayersBody, data, root=Wire())
     if root._io.pos() != len(data):
         raise ValueError("native paint body has trailing bytes")
     paint_layers: tuple[PaintLayer | OpaqueLayer, ...] = tuple(
         PaintLayer(
-            tuple(PaintGroup(_rgb(group.colour), tuple(group.indices)) for group in layer.body.data.groups),
+            tuple(
+                {
+                    _rgb(group.colour): PaintGroup(_rgb(group.colour), tuple(group.indices))
+                    for group in layer.body.data.groups
+                }.values()
+            ),
             int(layer.body.action),
             layer.body.speed,
             layer.body.brightness,
@@ -226,6 +232,11 @@ def open_paint(data: bytes) -> PaintBody:
         root.show_type,
         bytes(root.unknown_tail),
     )
+
+
+def paint_scene(data: bytes) -> bytes:
+    """A painted scene as the lamp's painter writes it back."""
+    return open_paint(data).encode()
 
 
 def open_diy(data: bytes) -> DiyBody:
