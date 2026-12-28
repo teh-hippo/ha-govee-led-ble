@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, listed_rules
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
@@ -18,6 +18,7 @@ from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
+identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
 )
