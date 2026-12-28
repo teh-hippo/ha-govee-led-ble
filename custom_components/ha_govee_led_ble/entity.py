@@ -1,6 +1,7 @@
 """Shared base entity: availability, device info and command error translation."""
 
 from collections.abc import Iterator, Mapping
+from dataclasses import replace
 
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -59,7 +60,18 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
                 ):
                     raise ServiceValidationError(translation_domain=DOMAIN, translation_key="white_bar_brightness")
         submission = CompiledSubmission(resolved) if resolved.parts else None
-        await self._submit(*intents, invalid="invalid_segments", submission=submission)
+        reached = [self._reach(step) for step in intents]
+        await self._submit(*reached, invalid="invalid_segments", submission=submission)
+
+    def _reach(self, step: Intent | None) -> Intent | None:
+        """Address every section the lamp's own controls would; putting an appearance back names them exactly."""
+        sections = self.coordinator.resolved.sections
+        if sections is None or not isinstance(step, SegmentColourTemp | SegmentBrightness):
+            return step
+        reach = sections.white_reach if isinstance(step, SegmentColourTemp) else sections.brightness_reach
+        if reach is None:
+            return step
+        return replace(step, segments=reach(step.segments, lambda section: self._value(("colour", section))))
 
     async def _submit(
         self,

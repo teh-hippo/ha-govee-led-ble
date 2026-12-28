@@ -11,7 +11,7 @@ from ..vocab import (
     white_swatch_sent_with_kelvin,
 )
 from .calibration import RING_CALIBRATION
-from .colour import section_colour
+from .colour import PANEL, RING, brightness_reach, section_colour, white_reach
 from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -53,21 +53,21 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part(
         "panel",
         0,
-        sections=(13,) if levels else (),
+        sections=(PANEL,) if levels else (),
         power=via.part_switch,
         brightness=via.part_level,
         rgb=part_rgb,
         white=part_white,
     )
-    yield spec.part(
-        "ring", 1, sections=tuple(range(1, 13)) if levels else (), power=via.part_switch, rgb=part_rgb, white=part_white
-    )
+    yield spec.part("ring", 1, sections=RING if levels else (), power=via.part_switch, rgb=part_rgb, white=part_white)
     if levels:
         yield spec.sections(
             13,
             rgb=sections,
             white=white,
             brightness=via.set_section_levels,
+            white_reach=white_reach if white else None,
+            brightness_reach=brightness_reach if white else None,
         )
         yield from map(spec.actions, RING_CALIBRATION)
     yield spec.settings(via.power_return)

@@ -233,6 +233,10 @@ class Controls:
     confirm_white: ColourRead | Observation | None = None
 
 
+# The sections a chosen white or brightness goes to, from those picked and the colour each section shows.
+type Reach = Callable[[tuple[int, ...], Callable[[int], object]], tuple[int, ...]]
+
+
 @dataclass(frozen=True, slots=True)
 class Sections:
     count: int | Lights | SectionLayout
@@ -240,6 +244,8 @@ class Sections:
     white: White | None = None
     brightness: Operation | None = None
     confirm: ColourRead | None = None  # None: the section pages
+    white_reach: Reach | None = None  # None: only the sections picked
+    brightness_reach: Reach | None = None
 
 
 @dataclass(frozen=True, slots=True)

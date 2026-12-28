@@ -371,8 +371,8 @@ keeps the active white temperature.  When the lamp reports zero Kelvin, fresh se
 
 On H6125, protocol 10/3 uses 2000–9000 K even on early firmware.
 Other registered protocols change from 2700–6500 K to 2000–9000 K at firmware 1.03.01.
-Below firmware 1.03.01, every H6125 controller offers only its own music, palettes and scenes 4, 5, 7–10, 15, 16, 21 and 22,
-without Paint or layer templates.
+Below firmware 1.03.01, every H6125 controller offers only its own music, palettes and scenes 4, 5, 7–10, 15, 16, 21 and 22.
+Only protocol 10/3 also offers Paint and the 13 layer templates there.
 From firmware 1.03.01, a name-chosen H6125 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 From firmware 1.03.01 H6125 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
@@ -383,11 +383,11 @@ On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not H
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 
 The original H6127 controller uses 2700–6500 K, or 2000–9000 K on protocol 10/3.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
-Before that switch, protocol 10/3 supports blending, and every H6127 controller offers only its own music, palettes and scenes,
-without Paint or layer templates.
+Before that switch, protocol 10/3 supports blending, and every H6127 controller offers only its own music and scenes.
+Protocol 10/3 already offers all eight palette effects, mixes, Paint in any slot and the 13 layer templates; the others offer the lamp's own palettes and no templates.
 From firmware 1.03.01, a name-chosen H6127 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 Name-chosen H6102, H6125 and H6127 controllers with fifteen sections send Gradual as protocol 1 does and make no recovery query.
-With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800.
+With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800, except on protocol 10/3.
 From firmware 1.03.01 H6127 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x from firmware 1.07.00.
@@ -618,6 +618,7 @@ Saved palette and combined palette effects now store each effect's style as `sty
 Effects saved with `variant` are refused when applied.  Recreate them in Studio and save them again.
 On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring calibration**, **Turn ring left** or **Turn ring right** until the ring lines up, then **Finish ring calibration** or **Cancel ring calibration**.
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
+On protocols 1/3 and 1/4, setting a temperature on any H60A6 ring section sets the whole ring, and dimming a section of a ring showing one white dims the whole ring, as in the app.
 Lamps the app colours in more than one piece now refuse RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
 Lamps whose pieces follow their light count take it until they report that count.
 H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 or later with firmware 1.00.12 or later, so other bars on 1/1 still take no colour for the whole lamp.

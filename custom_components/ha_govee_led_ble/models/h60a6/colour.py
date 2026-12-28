@@ -1,5 +1,6 @@
 """How H60A6's steady colour is sent and shown."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from ...protocol.converters import KelvinRange
@@ -10,6 +11,23 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+
+PANEL = 13
+RING = tuple(range(1, PANEL))
+
+
+def white_reach(picked: tuple[int, ...], _shown: Callable[[int], object]) -> tuple[int, ...]:
+    """The ring takes one white: picking any of it sets all of it.  The panel follows only when picked."""
+    if set(picked).isdisjoint(RING):
+        return picked
+    return (*RING, PANEL) if PANEL in picked else RING
+
+
+def brightness_reach(picked: tuple[int, ...], shown: Callable[[int], object]) -> tuple[int, ...]:
+    """A ring showing one white dims as a whole; a coloured ring dims section by section."""
+    ring = {shown(section) for section in RING}
+    one_white = len(ring) == 1 and isinstance(next(iter(ring)), int)
+    return white_reach(picked, shown) if one_white else picked
 
 
 def section_colour(whites: KelvinRange, *, shows_whites: bool) -> StaticColour:
