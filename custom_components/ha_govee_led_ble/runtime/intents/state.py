@@ -3,7 +3,7 @@
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from ...models.product import Resolved
 from ...models.vocab import (
@@ -18,7 +18,7 @@ from ...models.vocab import (
     Register,
     Start,
 )
-from ...protocol.converters import PaletteTemperature
+from ...protocol.converters import PaletteTemperature, Rgb
 from ..status import SCENE_ASSIGNMENTS, FieldKey
 from .controls import own_setting
 from .effects import _start_code, _start_mode
@@ -323,6 +323,13 @@ def complete[I: Intent](
         and isinstance(colour := reported("music_colour"), tuple)
     ):
         intent = replace(intent, colour=colour)
+    if isinstance(intent, MusicIntent) and model is not None and model.music is not None and model.music.keeps_choices:
+        calm, colour = reported("music_calm"), reported("music_colour_kept")
+        intent = replace(
+            intent,
+            kept_calm=calm if isinstance(calm, bool) else None,
+            kept_colour=cast(Rgb, colour) if isinstance(colour, tuple) else None,
+        )
     match intent:
         case VideoIntent():
             video = model.video if model is not None else None

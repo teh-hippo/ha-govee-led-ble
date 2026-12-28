@@ -63,6 +63,10 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
         assert m.music is not None
         options = {"mask": target_mask} if target_mask is not None else {}
         level = intent.retained if m.music.keeps_sensitivity else value
+        if intent.calm is None and intent.kept_calm is not None:
+            calm = intent.kept_calm
+        if intent.kept_colour is not None:
+            options["kept_colour"] = intent.kept_colour
         selector = m.commands.writers.music_selector(mode.code, level, calm=calm, colour=colour, **options)
     if intent.sensitivity_only:
         return [selector]

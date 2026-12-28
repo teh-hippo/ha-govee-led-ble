@@ -47,6 +47,17 @@ FAILURES: tuple[Failure, ...] = (
     *(
         (
             "H6199",
+            f"pact{protocol}",
+            f"=music.{mode}",
+            "differs",
+            "Master started music in the dynamic style; the reference starts every effect with style 1, calm here.",
+        )
+        for protocol in (2, 3, 4)
+        for mode in ("energetic", "energetic.sensitivity_50", "rhythm", "rolling", "spectrum")
+    ),
+    *(
+        (
+            "H6199",
             "pact1",
             f"={name}",
             "differs",

@@ -4,6 +4,7 @@ from .reasons import (
     BLANK_SCREEN_UNREAD_SAME_TONE,
     DIY_DESTINATION_FROM_ONE,
     H6046_NO_PROTOCOL,
+    MUSIC_KEEPS_COLOUR,
     RETAINED_EDGE_PAIR,
     UNLISTED_PROTOCOL,
     Failure,
@@ -44,6 +45,11 @@ H6053_SCENES_WITHOUT_PROTOCOL_ID = (
 )
 _H6053_NO_ID = ("fw1.00.10-hw0.00.00", "fw1.00.12-hw1.00.00", "fw1.01.00-hw0.00.00")
 FAILURES: tuple[Failure, ...] = (
+    *(
+        ("H605C", "pact1.1", f"={prefix}music.{mode}", "differs", MUSIC_KEEPS_COLOUR)
+        for prefix in ("", "geometry.ic29.", "geometry.ic30.", "geometry.ic60.")
+        for mode in ("rhythm", "rolling", "spectrum")
+    ),
     ("H605C", "pact1.1-fw1.00.12-wifi-fw1.00.08-", "=video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
     *(
         (

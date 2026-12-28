@@ -58,6 +58,18 @@ def described(body: Any) -> MusicReading:
     return MusicReading(_code(body), _detail(body, body))
 
 
+def keeping_choices(reading: MusicReading, *, colour: bool = False) -> MusicReading:
+    """Note the rhythm style, and any fixed colour, for the next effect to start with."""
+    detail, fields = reading.detail, dict(reading.fields)
+    if detail is None:
+        return reading
+    if reading.mode == MusicCode.rhythm and detail.style is not None:
+        fields["music_calm"] = bool(detail.style)
+    if colour and detail.colour is not None:
+        fields["music_colour_kept"] = detail.colour
+    return replace(reading, fields=fields)
+
+
 def described_music(data: Any) -> MusicReading:
     """The lamp's schema names every field."""
     return described(data.mode_body)

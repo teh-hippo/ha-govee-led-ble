@@ -14,7 +14,7 @@ from ..vocab import (
 from .direction import OWN as DIRECTION_PROTOCOL
 from .direction import SETTING as STRIP_DIRECTION
 from .effects import PALETTE
-from .music import MUSIC
+from .music import MUSIC, music_reply, selector
 from .paint import PAINT
 from .video import WHITE_BALANCE, video
 
@@ -54,7 +54,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes,
         via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_on_1x_or_2_01),
     )
-    yield spec.music(MUSIC, via.music, sensitivity=(0, 99))
+    yield spec.music(MUSIC, selector, sensitivity=(0, 99), keeps_choices=True)
     yield spec.video(
         ("movie", "game"),
         video(three_styles=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
@@ -73,7 +73,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x))
 
     yield spec.reports(
-        read.mode, read.camera_status, read.sections(4, colour=read.steady_reply_fills_sections_white), read.video
+        read.mode,
+        read.camera_status,
+        read.sections(4, colour=read.steady_reply_fills_sections_white),
+        read.video,
+        read.music(music_reply),
     )
 
 

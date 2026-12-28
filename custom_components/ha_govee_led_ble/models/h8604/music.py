@@ -1,9 +1,12 @@
 """The H8604 music menu and selection as it accepts it."""
 
+from typing import Any
+
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from .. import music_labels
-from ..vocab import MusicCode, MusicMode
+from ..music_replies import MusicReading, described_music, keeping_choices
+from ..vocab import RED, MusicCode, MusicMode
 
 MUSIC = (
     MusicMode(
@@ -41,7 +44,10 @@ MUSIC = (
 )
 
 
-def selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def selector(
+    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, kept_colour: Rgb = RED
+) -> bytes:
+    """Automatic colour still carries the colour last chosen."""
     wire = schema_root("h8604")
     commands = schema_root("standard_commands")
     modes = schema_root("selectors").MusicMode
@@ -57,5 +63,9 @@ def selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb 
     music.style = int(calm)
     music.zero = b"\0"
     music.has_fixed_colour = int(colour is not None)
-    music.rgb = rgb_node(music, colour or (0, 0, 0))
+    music.rgb = rgb_node(music, colour or kept_colour)
     return serialize_frame(root)
+
+
+def music_reply(data: Any) -> MusicReading:
+    return keeping_choices(described_music(data), colour=True)

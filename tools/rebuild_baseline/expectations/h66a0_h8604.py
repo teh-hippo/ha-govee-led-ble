@@ -1,6 +1,6 @@
 """Known failures for H66A0 to H8604."""
 
-from .reasons import DIY_DESTINATION_FROM_ONE, H6046_NO_PROTOCOL, RETAINED_EDGE_PAIR, Failure
+from .reasons import DIY_DESTINATION_FROM_ONE, H6046_NO_PROTOCOL, MUSIC_KEEPS_COLOUR, RETAINED_EDGE_PAIR, Failure
 
 H70C2_SECTIONS = (
     "master used 15 segments and five 3-record pages; the reachable H70C2 screen has 10 sections read four per page "
@@ -17,6 +17,11 @@ BULB_STOCK_GEOMETRY = (
 H7020_SAVED_SPIN = "The reference starts saved Spin through scene 508; master starts it through the DIY slot."
 HDMI_GATE = "Master transposed Wi-Fi firmware and hardware; only hardware 2.01.11 with firmware >=2.02.11 adds HDR."
 FAILURES: tuple[Failure, ...] = (
+    *(
+        ("H8604", "pact", f"={prefix}music.{mode}", "differs", MUSIC_KEEPS_COLOUR)
+        for prefix in ("", "geometry.ic1.", "geometry.ic30.", "geometry.ic60.")
+        for mode in ("rhythm", "rolling", "spectrum")
+    ),
     ("H8604", "pact", "=video.relative_brightness", "refused", RETAINED_EDGE_PAIR),
     *(
         (

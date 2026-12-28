@@ -4,7 +4,7 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from .. import music_labels
-from ..music_replies import MusicReading, described
+from ..music_replies import MusicReading, described, keeping_choices
 from ..vocab import REGISTER_BRIGHTNESS_COMMANDS, Mode0cMusicCode, MusicCode, MusicMode
 
 PROTOCOL_1_1_MUSIC = (
@@ -41,18 +41,21 @@ PROTOCOL_1_1_MUSIC = (
         label=music_labels.ROLLING,
     ),
 )
+# Every effect starts with style 1, which is calm here.
 STANDARD_MUSIC = (
     MusicMode(
         "energetic",
         MusicCode.energetic,
         colour_modes=(),
         default_colour_mode=None,
+        default_calm=True,
         supports_calm=False,
         label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
         MusicCode.rhythm,
+        default_calm=True,
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
@@ -63,6 +66,7 @@ STANDARD_MUSIC = (
         MusicCode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
+        default_calm=True,
         supports_calm=False,
         label=music_labels.SPECTRUM,
     ),
@@ -71,6 +75,7 @@ STANDARD_MUSIC = (
         MusicCode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
+        default_calm=True,
         supports_calm=False,
         label=music_labels.ROLLING,
     ),
@@ -90,4 +95,4 @@ def protocol_1_1_music_reply(data: Any) -> MusicReading:
 
 
 def styled_music_reply(data: Any) -> MusicReading:
-    return described(data.mode_body.styled_music)
+    return keeping_choices(described(data.mode_body.styled_music))

@@ -12,7 +12,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .effects import PALETTE
-from .music import MUSIC, selector
+from .music import MUSIC, music_reply, selector
 from .video import BLANK_SCREEN, CALIBRATE_HDR, OWN, controls, video
 
 protocols = ("1/1", "2/1", "3/1")
@@ -45,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes,
         via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_on_1x_or_2_01),
     )
-    yield spec.music(MUSIC, selector, sensitivity=(0, 99))
+    yield spec.music(MUSIC, selector, sensitivity=(0, 99), keeps_choices=True)
     yield spec.video(
         ("movie",),
         video(hdr=hdr),
@@ -62,7 +62,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x))
 
-    yield spec.reports(read.mode, read.sections(4), read.video)
+    yield spec.reports(read.mode, read.sections(4), read.video, read.music(music_reply))
 
 
 def identify(evidence: Advertised) -> Decision:

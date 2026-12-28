@@ -209,7 +209,7 @@ def test_bytes_after_the_last_segment_are_ignored() -> None:
     ("mode", "calm", "colour", "sent"),
     [
         ("rhythm", True, (0x11, 0x22, 0x33), "33 05 13 03 32 01 00 01 11 22 33"),
-        ("rhythm", False, None, "33 05 13 03 32 00 00 00 00 00 00"),
+        ("rhythm", False, None, "33 05 13 03 32 00 00 00 ff 00 00"),
         ("rolling", None, (0x11, 0x22, 0x33), "33 05 13 06 32 00 00 01 11 22 33"),
         ("energetic", None, None, "33 05 13 05 32"),
     ],
