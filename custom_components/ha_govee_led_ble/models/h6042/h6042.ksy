@@ -900,14 +900,12 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
-            - lamp_reports::report::detail
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
       - id: raw
@@ -917,33 +915,6 @@ types:
     instances:
       value:
         value: 'raw == 0 ? 1 : raw'
-  detail_reply:
-    seq:
-      - id: kind
-        type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: is_on
-        type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
   ack_reply:
     params:
       - id: protocol

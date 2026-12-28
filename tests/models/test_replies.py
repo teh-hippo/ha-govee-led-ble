@@ -857,6 +857,45 @@ def test_floor_lamp_power_uses_the_low_bit_regardless_of_detail_prefix(sku: str,
         assert isinstance(event, Reply) and event.fields == {"power": power}
 
 
+@pytest.mark.parametrize(
+    "sku",
+    [
+        "H1A42",
+        "H1A43",
+        "H1AB2",
+        "H61E5",
+        "H61F5",
+        "H705A",
+        "H705F",
+        "H70B1",
+        "H60A1",
+        "H70C2",
+        "H7020",
+        "H7025",
+        "H7029",
+        "H7046",
+    ],
+)
+def test_power_report_uses_the_low_bit_whatever_its_prefix(sku: str) -> None:
+    model = resolve_for(MODELS[sku], protocol=min(protocol_ids(MODELS[sku])))
+    for prefix, flags, power in ((1, 1, True), (2, 0x81, True), (3, 0xFE, False)):
+        event = decode(model, frame(0xEE, 0x30, prefix, flags))
+        assert isinstance(event, Reply) and event.fields == {"power": power}
+
+
+def test_h60a6_power_report_carries_both_parts_whatever_its_prefix() -> None:
+    model = resolve_for(MODELS["H60A6"], protocol="1/2")
+    for prefix in (1, 2):
+        event = decode(model, frame(0xEE, 0x30, prefix, 1, 0, 1))
+        assert isinstance(event, Reply) and event.fields == {"power": True, ("part", 0): False, ("part", 1): True}
+
+
+@pytest.mark.parametrize("sku", ["H6006", "H601C", "H6042", "H6102", "H6179", "H6199"])
+def test_lamps_without_a_power_report_ignore_it(sku: str) -> None:
+    model = resolve_for(MODELS[sku], protocol=min(protocol_ids(MODELS[sku])))
+    assert decode(model, frame(0xEE, 0x30, 1, 1)) is None
+
+
 @pytest.mark.parametrize("sku", ["H6072", "H6076"])
 def test_floor_lamps_read_the_earlier_static_mode(sku: str) -> None:
     event = decode(_current(sku), frame(0xAA, 5, 0x14, 1, 0x0B, 0xB8))

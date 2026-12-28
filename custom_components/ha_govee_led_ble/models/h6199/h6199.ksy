@@ -1334,7 +1334,6 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
-            - lamp_reports::report::detail
             - lamp_reports::report::members
             - lamp_reports::report::dreamview
       - id: body
@@ -1343,7 +1342,6 @@ types:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': detail_reply
             'lamp_reports::report::members': members_reply
             'lamp_reports::report::dreamview': dreamview_report_reply
   lamp_reports_brightness_reply:
@@ -1353,33 +1351,6 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
-  detail_reply:
-    seq:
-      - id: kind
-        type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: is_on
-        type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
   members_reply:
     doc: Each DreamView member's connection, one byte per slot in group order; zero means not connected.
     seq:
