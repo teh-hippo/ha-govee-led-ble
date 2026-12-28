@@ -1,4 +1,4 @@
-"""Music for each generation of the strip's firmware."""
+"""Music modes by protocol ID and firmware boundary."""
 
 from dataclasses import replace
 from typing import Any
