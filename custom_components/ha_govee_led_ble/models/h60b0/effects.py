@@ -308,7 +308,7 @@ def _fades(kind: _Kind, encode: Callable[[Mapping[str, Any]], bytes]) -> Editor:
 
 
 _NAMES = {
-    "fade": "Fade",
+    "fade": "Gradient",
     "breathe": "Breathe",
     "twinkle": "Twinkle",
     "rainbow": "Rainbow",
@@ -317,13 +317,14 @@ _NAMES = {
     "alternate": "Alternate",
     "gleam": "Gleam",
     "cover": "Cover",
-    "colourful": "Colourful",
+    "colourful": "Colorful",
     "diffuse": "Diffuse",
     "meteor": "Meteor",
+    "jump": "Jumping",
 }
 _SIDE_TARGETS = {key: f"Side {_NAMES[key].lower()}" for key in (*_BASIC, "diffuse", "meteor")}
 _ADVANCED_SIDE = {f"side_{key}": f"Side {_NAMES[key].lower()}" for key in _BASIC}
-_TOP_TARGETS = {key: f"Top {key.removeprefix('top_')}" for key in _TOP}
+_TOP_TARGETS = {key: f"Top {_NAMES[key.removeprefix('top_')].lower()}" for key in _TOP}
 _PAIRS = {key: f"{label} and side" for key, label in _TOP_TARGETS.items()}
 _SOURCE = _Kind(
     "source_fade",
