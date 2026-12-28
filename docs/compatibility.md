@@ -536,6 +536,8 @@ H60A6 native preset 15 (Finger sketch) uses family 798 and selector 254.  Direct
 Spatial saves motion settings separately from native imports.  Existing native DIY imports keep selector 254.  Unsupported motions are not substituted.
 H60A6 Spatial motions now save a background colour and offer Spin 1 and Spin 2.  Graffiti saves as a drawing.
 H60A6 Graffiti drawings saved on v10.0.0-rc.1 to rc.5 use the old 144-pixel layout without layer brightness and are now rejected.  Recreate them in Studio.
+Saved palette and combined palette effects now store each effect's style as `style` rather than `variant`.
+Effects saved with `variant` are refused when applied.  Recreate them in Studio and save them again.
 On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring calibration**, **Turn ring left** or **Turn ring right** until the ring lines up, then **Finish ring calibration** or **Cancel ring calibration**.
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
 Lamps the app colours in more than one piece now refuse RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
