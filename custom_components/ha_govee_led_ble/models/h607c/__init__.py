@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
+from .breathing import BREATHING
 from .effects import PALETTE
 from .music import MUSIC
 from .paint import PAINT
@@ -40,6 +41,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield PARTS
     yield PRESETS
+    for action in BREATHING:
+        yield spec.actions(action)
     yield spec.reports(read.mode, read.sections(4, colour=read.sections_show_white_rgb))
 
 

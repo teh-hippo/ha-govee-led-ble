@@ -88,7 +88,7 @@ types:
         type: u1
         enum: lamp_reports::report
         valid:
-          any-of: [lamp_reports::report::brightness, lamp_reports::report::detail, lamp_reports::report::members, lamp_reports::report::dreamview]
+          any-of: [lamp_reports::report::brightness, lamp_reports::report::detail, lamp_reports::report::members, lamp_reports::report::dreamview, lamp_reports::report::breathing]
       - id: body
         size: 17
         type:
@@ -98,6 +98,7 @@ types:
             'lamp_reports::report::detail': packed_status_reply
             'lamp_reports::report::members': members_reply
             'lamp_reports::report::dreamview': dreamview_report_reply
+            'lamp_reports::report::breathing': breathing_report
   command_write:
     seq:
       - id: opcode
@@ -126,6 +127,7 @@ types:
         enum: standard_commands::multi_sub
         valid:
           any-of:
+            - standard_commands::multi_sub::breathing
             - standard_commands::multi_sub::scene
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
@@ -135,6 +137,7 @@ types:
         type:
           switch-on: sub
           cases:
+            'standard_commands::multi_sub::breathing': breathing_selector
             'standard_commands::multi_sub::scene': scene_with_music
             'standard_commands::multi_sub::diy': diy_selector
             'standard_commands::multi_sub::music': music_selector
@@ -273,6 +276,101 @@ types:
         repeat: expr
         repeat-expr: num_colours
         if: kind == 2
+  breathing_upload:
+    doc: A guided breathing programme of inhale, hold and exhale lights, then zero padding to whole frames.
+    seq:
+      - id: len_programme
+        type: u2
+      - id: programme
+        type: breathing_programme
+        size: len_programme
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  breathing_programme:
+    seq:
+      - id: brightness
+        type: u1
+        valid:
+          min: 20
+          max: 100
+      - id: rounds
+        type: u2
+      - id: unknown_first
+        type: u1
+        valid: 10
+      - id: keeps_light_on
+        type: u1
+        valid:
+          max: 1
+      - id: unknown_second
+        type: u1
+        valid: 1
+      - id: code
+        doc: 1 relaxing, 2 balance, 3 focus, 4 quick.
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: num_steps
+        type: u1
+      - id: steps
+        type: breathing_step_record
+        repeat: expr
+        repeat-expr: num_steps
+  breathing_step_record:
+    seq:
+      - id: len_step
+        type: u2
+      - id: step
+        type: breathing_step
+        size: len_step
+  breathing_step:
+    seq:
+      - id: kind
+        doc: 1 inhale, 2 hold, 3 exhale.
+        type: u1
+        valid:
+          min: 1
+          max: 3
+      - id: seconds
+        type: u1
+      - id: unknown_head
+        type: u1
+        valid: 0
+        repeat: expr
+        repeat-expr: 2
+      - id: num_colours
+        type: u1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
+      - id: unknown_tail
+        type: u1
+        valid: 0
+        repeat: expr
+        repeat-expr: 5
+  breathing_selector:
+    doc: Starts the uploaded breathing programme (1), or stops the one playing (2).
+    seq:
+      - id: action
+        type: u1
+        valid:
+          min: 1
+          max: 2
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  breathing_report:
+    doc: Sent unasked while a programme plays; 1 a step, 2 finished, 3 rounds done, 4 interrupted.
+    seq:
+      - id: kind
+        type: u1
+      - id: detail
+        size-eos: true
   upload_body:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:
@@ -289,6 +387,7 @@ types:
             - effect_bodies::upload_subtype::section_palette
             - effect_bodies::upload_subtype::paint_diy
             - effect_bodies::upload_subtype::music_body
+            - effect_bodies::upload_subtype::breathing
       - id: body
         size-eos: true
         type:
@@ -300,6 +399,7 @@ types:
             'effect_bodies::upload_subtype::section_palette': section_palette_body
             'effect_bodies::upload_subtype::paint_diy': paint_diy
             'effect_bodies::upload_subtype::music_body': music_body
+            'effect_bodies::upload_subtype::breathing': breathing_upload
   music_body:
     seq:
       - id: effect
