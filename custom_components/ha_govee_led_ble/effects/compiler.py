@@ -429,6 +429,8 @@ def _video_blank_policy(content: Mapping[str, Any], blank: BlankScreenControl | 
     if content.get("blank_screen") is None:
         raise EffectError("a blank-screen delay needs blank_screen")
     seconds = integer(content, blank.delay.key, blank.delay.minimum, blank.delay.maximum)
+    if not blank.delay.accepts(seconds):
+        raise EffectError(f"{blank.delay.key} must be one of {', '.join(map(str, blank.delay.choices))}")
     return replace(blank.policy, low_brightness_seconds=seconds)
 
 

@@ -91,13 +91,17 @@ class VideoNumber:
     default: int
     minimum: int
     maximum: int
+    choices: tuple[int, ...] = ()  # the only values offered between the limits
 
     @property
     def control(self) -> dict[str, Any]:
+        if self.choices:
+            options = [{"value": value, "label": str(value)} for value in self.choices]
+            return {"kind": "select", "default": self.default, "options": options}
         return {"kind": "number", "min": self.minimum, "max": self.maximum, "default": self.default}
 
     def accepts(self, value: object) -> bool:
-        return type(value) is int and self.minimum <= value <= self.maximum
+        return type(value) is int and self.minimum <= value <= self.maximum and value in (self.choices or (value,))
 
 
 @dataclass(frozen=True)
