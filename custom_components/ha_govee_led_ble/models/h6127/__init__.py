@@ -34,7 +34,6 @@ from .palette import PALETTE as DEVICE_PAGE_PALETTE
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
-# Four colours a palette, and no rhythm style.
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
 identity_reads = connect_reads()

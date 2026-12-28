@@ -150,7 +150,7 @@ H6144 offers speed on 90 more scenes, which play at their default speed until yo
 Speed now changes brightness in the right part of 1 to 6 scenes, such as Downpour, Thrillers and Halloween, on H1771, H1A42, H1A43, H1AB2, H6042, H607C, H6097, H6117, H6125,
 H617A, H617F, H618A, H6199, H61E5, H61F5, H66A0, H7020, H7025, H7029, H705F, H70C2 and H8604.
 A picked colour that matches a white in the lamp's range is sent as that white, and may then show as a temperature, on H1771, H6042, H6046, H605C, H6072, H6076, H607C, H6097, H6099,
-H60A1, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604.
+H60A1, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604, and on H6102, H6117, H6125, H6127 and H6144 where they take section brightness.
 Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
 Layered uploads on H6042, H6046, H6053, H6072, H6076 and H607C wait on 1.x and 2.01.
 H1771's two-section editor starts with both sections on, each breathing at 1700 K.
@@ -381,11 +381,11 @@ From firmware 1.03.01, an unsolicited H6125 brightness report of zero shows the 
 On protocol 1/1 the local scene list then includes Sunrise and Sunset, but not Halloween or Work [Legacy].
 Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 
-The original H6127 controller uses 2700–6500 K.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
+The original H6127 controller uses 2700–6500 K, or 2000–9000 K on protocol 10/3.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
 Before that switch, protocol 10/3 supports blending, and every H6127 controller offers only its own music, palettes and scenes,
 without Paint or layer templates.
 From firmware 1.03.01, a name-chosen H6127 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
-A name-chosen H6127 from firmware 1.03.01 offers Gradual with the standard command and no recovery query.
+Name-chosen H6102, H6125 and H6127 controllers with fifteen sections send Gradual as protocol 1 does and make no recovery query.
 With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800.
 From firmware 1.03.01 H6127 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
@@ -393,8 +393,7 @@ On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x
 It sends authored layered effects with brightness algorithm 1 where it offers section brightness.
 From firmware 1.03.01, an unsolicited H6127 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 Its single section reports a positive temperature but no direct RGB in the mode reply.
-Before firmware 1.01.20, the editor accepts up to four colours per palette rather than eight.
-Music palettes offer Spectrum and Rolling, with Rhythm added at 1.01.20.
+Music palettes offer Rhythm, Spectrum and Rolling.
 The original editor uses multipart palette transfers, even on firmware
 1.01.16 through 1.01.19 where historical playback used an inline four-colour command.  Mixed palettes
 require 1.01.20.
@@ -439,7 +438,7 @@ H6020 now offers its speaker's **White noise** sounds, a **White noise enabled**
 H7029 now reads the colour temperature the lamp is showing from its mode reply.
 H6102, H6117, H6125, H6127, H612A, H6144, H617A, H617C, H617E, H617F, H618A, H619A, H6199, H61E5, H61F5, H1A42 and H1A43 list
 music palettes last, and a new Chase starts with red, green and blue at speed 100.
-H6127 below firmware 1.01.20 no longer offers the Rhythm style in music palettes.
+H6127 below firmware 1.01.20 offers eight colours a palette, the Rhythm style and the Snow Flake scene, as from 1.01.20.
 H61F5 Paint covers every light the lamp reports, up to 280.
 H6020 now shows **Battery** and **Temperature** sensors from the combined reply and the lamp's battery reports.
 Battery shows charging, charged, standby, energy-saving standby or one of five levels, as the Govee app does.
@@ -495,7 +494,7 @@ H60B2 heads show a reported colour temperature's tint at full level, as the app 
 H60B2 palette effects use the same Studio editor as other lamps, with direction as a style.
 Recreate H60B2 palette effects saved from the previous editor; there is no migration.
 Before firmware 1.03.01, H6102 and H6127 exclude Stream, Flow and Chase.
-Before 1.01.20, Basic accepts up to four colours and Mixed is unavailable.  From 1.01.20, both accept up to eight colours.
+Basic accepts up to eight colours.  Mixed needs 1.01.20.
 
 On H6117, H6125, H6127 and H6195 the A1 palette upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
 On H6127, protocol 10/1, 10/2 and 10/3 use the A3 upload for custom palettes on all firmware.
@@ -674,7 +673,7 @@ H6117 uses a 6–254 brightness register on 1.x hardware and percentages otherwi
 Below hardware 1.00.02, H6117 supports up to eight colours and offers Mixed palettes from firmware 1.02.03.
 Below hardware 1.00.02, every H6117 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 From hardware 1.00.02, a name-chosen H6117 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
-H6102, H6125, H6127 and H6117 (hardware 1.00.02 on) without a protocol ID now read power alone, every two seconds, and the mode after power changes.  Brightness, colour and section writes are confirmed by acknowledgement, and section colours are no longer read.
+H6102, H6125, H6127 (from firmware 1.03.01) and H6117 (hardware 1.00.02 on) without a protocol ID now read power alone, every two seconds, and the mode after power changes.  Brightness, colour and section writes are confirmed by acknowledgement, and section colours are no longer read.
 Without a protocol ID, their scene, palette, Paint and music writes are confirmed by the lamp's acknowledgement, with no mode read-back.
 H6127 without a protocol ID from firmware 1.03.01 sizes Paint from any light count the lamp reports unasked.  A colour count, position count or position past 255 is sent as its remainder after 256, as the app does.  Below firmware 1.03.01, Paint keeps 50 lights, since that page never reads the reported count.  A sketch that needs more than 255 Bluetooth frames is now sent, numbered as the app numbers it, instead of being refused.
 Colour, white and section writes are confirmed without reading the mode back.  When an effect was running, it shows as off once the write is confirmed.
@@ -694,7 +693,7 @@ H612A reads every section after calibration without changing the logical segment
 When H612A reports lights but no sections on its outputs, it reads one section, as the app does.  With no light count it reads ten.
 On strips cut to one light, Piano Keys offers one key and starts at none.
 Below firmware 1.03.01, H6102 ignores reports it sends unasked, as the app does, and reads its state only from replies.
-H6102 offers the **Current limit** switch only below firmware 1.03.01, from firmware 1.01.20 on hardware 1.00.02 or later.
+H6102 offers the **Current limit** switch from firmware 1.01.20 on hardware 1.00.02 or later.
 When H612A reports its first output count one byte late, it is read from the next byte, as the app does.
 Version 8 uses the configured model and `effect_categories`, not the entry title or `effect_families`.
 
