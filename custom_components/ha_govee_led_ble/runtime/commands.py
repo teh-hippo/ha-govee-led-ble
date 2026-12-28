@@ -216,9 +216,7 @@ class Commands:
                                 ok = await self._execute(m, intent, steps, generations, values, choice)
                             finally:
                                 self._mark_attempted(submission, attempts)
-                            current = self.identity.current
-                            if also := intents.also_changed(current, intent, mode):
-                                await self.read([query for read in also for query in self._queries(current, read)])
+                            await self._after_write(intent, mode, ok)
                         return self._outcome(ok, attempts)
                     except BaseException as err:
                         await self._failed_submission(intent, attempts, generations, err)
@@ -1100,6 +1098,16 @@ class Commands:
         self.state.confirm(switches)
         self.state.finish(switches)
         self.state.delivered({**values, **implied})
+
+    async def _after_write(self, intent: Intent, mode: object, ok: bool) -> None:
+        """Record the effect a confirmed static write leaves, then read what the write may also have changed."""
+        current = self.identity.current
+        if ok and (left := operations.left_effect(current, intent, mode)):
+            implied = self.state.request(left)
+            self.state.confirm(implied)
+            self.state.finish(implied)
+        if also := intents.also_changed(current, intent):
+            await self.read([query for read in also for query in self._queries(current, read)])
 
     def _delivered(
         self, intent: Intent, values: Mapping[FieldKey, object], expected: Mapping[FieldKey, object]

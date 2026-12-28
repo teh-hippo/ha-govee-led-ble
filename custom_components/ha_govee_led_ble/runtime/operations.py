@@ -50,6 +50,14 @@ def expected_state(m: Resolved, intent: Intent, steps: list[Operation]) -> dict[
     return values
 
 
+def left_effect(m: Resolved, intent: Intent, mode: object) -> dict[FieldKey, object]:
+    """A confirmed static write leaves a running effect, known without reading the mode back."""
+    left = intents.leaves(m, intent)
+    if Read.COLOUR_MODE in m.reads and status.is_static_mode(left) and not status.is_static_mode(mode):
+        return {"mode": left}
+    return {}
+
+
 def indexed_power(m: Resolved, intent: Intent, value: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
     """Additional switch state implied by a successful indexed command, using confirmed siblings only."""
     if not m.status.part_status.individual:

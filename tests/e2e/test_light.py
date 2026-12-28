@@ -119,7 +119,7 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
     await call(hass, ENTITY, effect="Forest")
     mark = len(lamp.written)
     state = await call(hass, ENTITY, effect="off", rgb_color=(255, 0, 0))
-    assert writes(lamp, mark) == ["33051501ff"]  # the colour alone leaves the effect
+    assert [data.hex()[:10] for data in lamp.written[mark:]] == ["33051501ff"]  # acknowledged, with no mode read-back
     assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 0, 0))
 
 

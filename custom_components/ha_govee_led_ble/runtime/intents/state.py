@@ -19,7 +19,7 @@ from ...models.vocab import (
     Start,
 )
 from ...protocol.converters import PaletteTemperature
-from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
+from ..status import SCENE_ASSIGNMENTS, FieldKey
 from .controls import own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
@@ -131,7 +131,7 @@ def before_write_interval(m: Resolved, intent: Intent) -> float | None:
 def leaves(m: Resolved, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:
-        case SegmentColour():
+        case Colour() | ColourTemp() | SegmentColour() | SegmentColourTemp() | SegmentBrightness():
             return "static", None
         case Scene(key) if m.scenes is not None and (scene := m.scenes.by_name.get(key)) is not None:
             return Start.SCENE, scene.code
@@ -237,13 +237,10 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
     return switches
 
 
-def also_changed(m: Resolved, intent: Intent, mode: object) -> list[ReadName]:
-    """What a write may change besides what it names, read back after it: a static write leaves a running effect, a
-    lit section may switch the lamp on, and a DreamView member write moves what the members report."""
+def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
+    """What a write may change besides what it names, read back after it: a lit section may switch the lamp on, and a
+    DreamView member write moves what the members report."""
     found = []
-    static = Colour | ColourTemp | SegmentColour | SegmentColourTemp | SegmentBrightness
-    if isinstance(intent, static) and isinstance(mode, tuple) and not is_static_mode(mode):
-        found.append(Read.COLOUR_MODE)
     dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
     if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:
         found.append(Read.POWER)
