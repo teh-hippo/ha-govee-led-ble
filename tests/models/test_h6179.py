@@ -102,7 +102,7 @@ def test_advertised_music_reports_latest_inline_settings(listening_device, pair,
 
 
 @pytest.mark.parametrize(("level", "expected"), [(98, 98), (100, 99), (255, 99)])
-def test_original_music_caps_reported_sensitivity(level: int, expected: int) -> None:
+def test_protocol_1_1_music_caps_reported_sensitivity(level: int, expected: int) -> None:
     reply = decode(_lamp("ihoment_", (1, 1)), _frame(f"aa 05 0e 01 {level:02x} 01 12 34 56"))
     assert isinstance(reply, Reply) and reply.inline_music is not None
     assert reply.inline_music.sensitivity == expected
@@ -160,7 +160,7 @@ def test_brightness_scale_and_music_selector_follow_the_controller(
         ("GBK_", (10, 2), "1.02.99", True, True),
     ],
 )
-def test_original_scene_list_and_advertised_catalogue_gates(
+def test_scene_list_and_catalogue_gates_follow_protocol_and_firmware(
     name: str, protocol: tuple[int, int], firmware: str, plain: bool, upload: bool
 ) -> None:
     model = _lamp(name, protocol, firmware)
@@ -186,7 +186,7 @@ def test_original_scene_list_and_advertised_catalogue_gates(
 @pytest.mark.parametrize(
     ("name", "protocol", "limit"), [("ihoment_", (1, 1), True), ("GBK_", (10, 1), False), ("GBK_", (10, 2), False)]
 )
-def test_current_limit_belongs_to_the_original_controller(name: str, protocol: tuple[int, int], limit: bool) -> None:
+def test_current_limit_belongs_to_protocol_1_1(name: str, protocol: tuple[int, int], limit: bool) -> None:
     assert (Control.CURRENT_LIMIT in _lamp(name, protocol).controls) is limit
 
 
@@ -212,7 +212,7 @@ def test_palette_music_needs_the_qualifying_firmware_and_board_on_the_advertised
     assert slugs == ({"dynamic", "soft", "bloom", "shiny"} if palette else {"dynamic", "soft"})
 
 
-def test_the_original_controller_never_offers_palette_music() -> None:
+def test_protocol_1_1_never_offers_palette_music() -> None:
     music = _lamp("ihoment_", (1, 1), "2.04.00", "2.01.00").music
     assert music is not None
     assert {mode.slug for mode in music.modes} == {"dynamic", "soft"}
@@ -223,12 +223,12 @@ def test_advertised_brightness_report_is_a_percentage() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "protocol", "original"),
+    ("name", "protocol", "protocol_1_1"),
     [("ihoment_", (1, 1), True), ("Govee_", (1, 1), True), ("GBK_", (10, 1), False), ("GBK_", (10, 2), False)],
 )
 @pytest.mark.parametrize("combined", [False, True])
 def test_saved_palette_upload_and_activation_follow_the_controller(
-    name: str, protocol: tuple[int, int] | None, original: bool, combined: bool
+    name: str, protocol: tuple[int, int] | None, protocol_1_1: bool, combined: bool
 ) -> None:
     model = _lamp(name, protocol)
     family = {"family": 0, "style": 0}
@@ -240,7 +240,7 @@ def test_saved_palette_upload_and_activation_follow_the_controller(
     palette = [[18, 52, 86], [171, 137, 205], [101, 67, 33]] if combined else [[18, 52, 86]]
     content = {**shape, "speed": 37, "palette": palette}
     sent = frames(model, compile_content(model, content, diy_code=7).intent)
-    if original:
+    if protocol_1_1:
         upload = (
             ["a1020002", "a10201feff002509123456ab89cd6543210400", "a10202000100"]
             if combined

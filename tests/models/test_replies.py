@@ -323,7 +323,7 @@ def test_h607c_brightness_report_is_its_second_byte() -> None:
 
 
 @pytest.mark.parametrize(("calm", "style"), [(True, 0), (False, 1)])
-def test_original_h6199_rhythm_style(calm: bool, style: int) -> None:
+def test_h6199_protocol_1_1_rhythm_style(calm: bool, style: int) -> None:
     model = resolve_for(MODELS["H6199"], firmware="1.07.02", hardware="1.00.01", protocol="1/1")
     (sent,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=50, calm=calm, power_on=False))
     assert sent[:6] == bytes([0x33, 0x05, 0x0C, 0x05, 50, style])
@@ -363,7 +363,7 @@ def test_named_mode_observations(sku: str, protocol: tuple[int, int], reply: str
     assert explain(model, received) is None
 
 
-_ORIGINAL_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
+_NAME_CHOSEN_STRIPS = ("H6138", "H6139", "H613B", "H613C", "H613D", "H613E", "H6159")
 
 
 def _unstyled_id(sku: str) -> ProtocolId | None:
@@ -390,7 +390,7 @@ def test_hardware_text_with_or_without_query_tag(sku: str) -> None:
         assert decode(model, frame(0xAA, 7, 2, b"12345678")) == Reply(("hardware", 2))
 
 
-@pytest.mark.parametrize("sku", [*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"])
+@pytest.mark.parametrize("sku", [*_NAME_CHOSEN_STRIPS, "H6179", "H6181", "H6182", "H6195"])
 def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) -> None:
     pairs = [(2, 1)] if sku in {"H6159", "H6182", "H6195"} else [(10, 1), (10, 2)]
     for pair in pairs:
@@ -466,7 +466,7 @@ def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: s
         ("H6182", None, "2.00.00", 100, 1),
     ],
 )
-def test_original_brightness_keeps_its_controller_conversion(
+def test_non_gbk_brightness_keeps_its_controller_conversion(
     sku: str, protocol: str | None, hardware: str, maximum: int, notified_zero: int
 ) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.07.00", hardware=hardware)
@@ -541,7 +541,7 @@ _STATIC_REPLIES = {
         "H70C2",
         "H8604",
     ),
-    (0x02, 0x0D, 0x14, 0x15): (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182", "H6195"),
+    (0x02, 0x0D, 0x14, 0x15): (*_NAME_CHOSEN_STRIPS, "H6179", "H6181", "H6182", "H6195"),
     (0x0B, 0x15): ("H6125", "H6199"),
     (0x0D, 0x15): ("H1771", "H6020", "H6046", "H6053", "H60A1", "H60A6"),
     (0x0D, 0x2C): ("H60B0",),
@@ -793,22 +793,22 @@ def test_strip_mode_reader_changes_only_at_the_controller_boundary(sku: str) -> 
     else:
         before, after = ("1.03.00", "1.00.03"), ("1.03.01", "1.00.03")
     for pair in protocol_ids(MODELS[sku]):
-        original = resolve_for(MODELS[sku], firmware=before[0], hardware=before[1], protocol=str(pair))
+        before_boundary = resolve_for(MODELS[sku], firmware=before[0], hardware=before[1], protocol=str(pair))
         shared = resolve_for(MODELS[sku], firmware=after[0], hardware=after[1], protocol=str(pair))
-        early_shared = sku in {"H6125", "H6127"} and pair == (10, 3)
+        shared_before_boundary = sku in {"H6125", "H6127"} and pair == (10, 3)
         for selector in (0x02, 0x0B, 0x0D, 0x15):
             packet = frame(0xAA, 5, selector, 1, 0x0B, 0xB8)
             expected = ("colour_fallback" if selector == 0x0B else "static", 3000)
             assert decode(shared, packet) == Reply(("colour_mode", 0), {"mode": expected})
-            if early_shared:
-                reply = decode(original, packet)
+            if shared_before_boundary:
+                reply = decode(before_boundary, packet)
                 assert isinstance(reply, Reply) and reply.fields["mode"] == expected
                 assert reply.fields.get(("colour", 1)) == (3000 if sku == "H6127" else None)
             elif sku == "H6125" and selector in (0x02, 0x0D):
-                assert explain(original, packet) is not None
+                assert explain(before_boundary, packet) is not None
         for selector in (0x0E, 0x14):
             packet = frame(0xAA, 5, selector, 7, 50)
-            assert (explain(original, packet) is None) == early_shared
+            assert (explain(before_boundary, packet) is None) == shared_before_boundary
             assert explain(shared, packet) is None
         packet = frame(0xAA, 5, 0x07, 1, 50)
         assert decode(shared, packet) == Reply(("colour_mode", 0), {"mode": ("unknown", None)})
@@ -1024,7 +1024,7 @@ def test_mode_reply_identities(sku: str) -> None:
         for tag in selectors:
             fallback = tag == 0x0B and sku in (*_REMAPPED_STRIPS, *_STRIP_PAGE, *_BULB_PAGE)
             check(bytes((tag, 17, 34, 51, 0, 0, 0, 0)), "colour_fallback" if fallback else "static")
-    if sku in (*_ORIGINAL_STRIPS, "H6182"):
+    if sku in (*_NAME_CHOSEN_STRIPS, "H6182"):
         check(bytes.fromhex("03 01 25 11 22 33"), "music", 1)
     if sku == "H6042":
         check(bytes.fromhex("13 25 03 00 00 00 00 00"), "music", 3)
@@ -1033,7 +1033,7 @@ def test_mode_reply_identities(sku: str) -> None:
     for selector, skus in (
         (0x01, ("H6102", "H6117", "H6127")),
         (0x0C, ("H6125", "H6046", "H6053", "H6199")),
-        (0x0E, (*_ORIGINAL_STRIPS, "H6179", "H6195")),
+        (0x0E, (*_NAME_CHOSEN_STRIPS, "H6179", "H6195")),
         (0x0F, ("H6072", "H6076", "H60B2")),
         (0x11, ("H6102", "H6117", "H6125", "H6127", "H6144")),
     ):
@@ -1043,8 +1043,8 @@ def test_mode_reply_identities(sku: str) -> None:
 
 @pytest.mark.parametrize(
     ("lamp", "advertised"),
-    [(sku, False) for sku in (*_ORIGINAL_STRIPS, "H6179")]
-    + [(sku, True) for sku in (*_ORIGINAL_STRIPS, "H6179", "H6181", "H6182")],
+    [(sku, False) for sku in (*_NAME_CHOSEN_STRIPS, "H6179")]
+    + [(sku, True) for sku in (*_NAME_CHOSEN_STRIPS, "H6179", "H6181", "H6182")],
     indirect=["lamp"],
 )
 def test_music_reply_replaces_previous_settings(listening_device, advertised: bool) -> None:
@@ -1079,7 +1079,7 @@ def test_music_reply_replaces_previous_settings(listening_device, advertised: bo
         revision = device.state.appearance_revision
         notify(frame(0xAA, 5, selector, 48, 38))
         assert device.state.appearance_revision > revision
-    if not advertised and sku in _ORIGINAL_STRIPS:
+    if not advertised and sku in _NAME_CHOSEN_STRIPS:
         device.identity.update({"firmware": "1.07.00"})
         notify(frame(0xAA, 5, 0x0E, 1, 37, 1, 17, 34, 51))
         observed = device.state.inline_music
@@ -1150,7 +1150,7 @@ def test_any_nonzero_power_memory_reads_as_on() -> None:
     )
 
 
-@pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)
+@pytest.mark.parametrize("sku", _NAME_CHOSEN_STRIPS)
 def test_music_observation_is_independent_of_writer(sku: str) -> None:
     model = resolve_for(MODELS[sku], _unstyled_id(sku), firmware="1.06.99", hardware="1.00.00")
     packet = frame(0xAA, 5, 14, 0, 37, 1, 17, 34, 51)
@@ -1164,9 +1164,9 @@ def test_music_observation_is_independent_of_writer(sku: str) -> None:
         assert decode(replace(model), packet) == expected
 
 
-@pytest.mark.parametrize("sku", _ORIGINAL_STRIPS)
+@pytest.mark.parametrize("sku", _NAME_CHOSEN_STRIPS)
 @pytest.mark.parametrize("code", [0, 1])
-def test_original_music_colour_boundary(sku: str, code: int) -> None:
+def test_name_chosen_music_colour_boundary(sku: str, code: int) -> None:
     packet = frame(0xAA, 5, 14, code, 37, 1, 17, 34, 51)
     before = decode(resolve_for(MODELS[sku], _unstyled_id(sku), firmware="1.06.99", hardware="1.00.00"), packet)
     after = decode(resolve_for(MODELS[sku], _unstyled_id(sku), firmware="1.07.00", hardware="1.00.00"), packet)

@@ -79,11 +79,11 @@ def _music_product(
     sku: str = HRGBIC.sku,
     sections: SectionLayout | int = 15,
     lights: int | None = 15,
-    newer: Menu | None = None,
+    from_threshold: Menu | None = None,
     threshold: str = "2.00.00",
 ) -> Product:
     def describe(unit, spec, via, read):
-        selected = newer if newer is not None and unit.firmware.at_least(threshold) else music
+        selected = from_threshold if from_threshold is not None and unit.firmware.at_least(threshold) else music
         yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
@@ -409,7 +409,7 @@ def test_music_body_format_follows_resolved_identity() -> None:
             supports_calm=False,
         )
     )
-    model = _music_product(strip_music, newer=compact)
+    model = _music_product(strip_music, from_threshold=compact)
     standard = resolve_for(model, firmware="1.00.00")
     resolved_compact = resolve_for(replace(model, sku="MUSICCOUNTED"), firmware="2.00.00")
     intent = MusicIntent("hopping", sensitivity=50, power_on=False)
@@ -507,7 +507,7 @@ def test_explicit_blank_screen_timer_choices(low: int, same: int, offered: bool)
 
 
 def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
-    early = resolve_for(
+    protocol_1_1 = resolve_for(
         lamps.HVIDEO,
         firmware="1.06.01",
         hardware="1.00.05",
@@ -515,12 +515,12 @@ def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
         wifi_firmware="1.00.30",
         wifi_hardware="1.03.00",
     )
-    palette = next(item for item in early.designs if EffectKind.PALETTE in item.kinds)
+    palette = next(item for item in protocol_1_1.designs if EffectKind.PALETTE in item.kinds)
     model = replace(
-        early,
+        protocol_1_1,
         declarations=tuple(
             replace(item, apply=item.apply(fixed=FIXED_CODE)) if item is palette else item
-            for item in early.declarations
+            for item in protocol_1_1.declarations
         ),
     )
     fixed = model.effects[EffectKind.PALETTE]
@@ -825,7 +825,7 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
         supports_calm=False,
     )
     styled = MusicMode("rhythm", 3, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto")
-    product = _music_product((styled,), newer=(targeted,), sku="HPAIR")
+    product = _music_product((styled,), from_threshold=(targeted,), sku="HPAIR")
     model = resolve_for(product)
     content = {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3], "colour_target": "left"}
     with pytest.raises(EffectError):
@@ -925,7 +925,7 @@ def test_music_compilation_accepts_palette_for_any_identity_but_runtime_checks_t
         supports_calm=False,
     )
     narrow = replace(wide, palette_range=(4, 8))
-    model = _music_product((narrow,), newer=(wide,))
+    model = _music_product((narrow,), from_threshold=(wide,))
     content = {"kind": "music", "mode": "palette", "sensitivity": 50, "palette": [[255, 0, 0]]}
     intent = compile_content(resolve_for(model), content).intent
     assert frames(resolve_for(model, firmware="2.00.00"), intent)
@@ -1025,7 +1025,7 @@ def test_a_lamp_can_renumber_effects_by_identity_across_rebuilds() -> None:
         )
 
     strip = _music_product(
-        partial(menu, 0x05, 0x03), newer=partial(menu, 0x03, 0x05), sections=SectionLayout(2, 25), lights=20
+        partial(menu, 0x05, 0x03), from_threshold=partial(menu, 0x03, 0x05), sections=SectionLayout(2, 25), lights=20
     )
     model = resolve_for(strip, firmware="2.00.00", lights=30)
     assert model.music is not None
@@ -1155,7 +1155,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
         strip_music,
         sections=sections,
         lights=50,
-        newer=_music_with_sprawl,
+        from_threshold=_music_with_sprawl,
         threshold="1.00.09",
     )
     at_13 = resolve_for(strip, firmware="1.06.00", lights=13)

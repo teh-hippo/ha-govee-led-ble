@@ -1,4 +1,4 @@
-"""Older strips' Spectrum and Rolling have no automatic colour: they take one fixed colour, red until chosen."""
+"""Strips whose Spectrum and Rolling have no automatic colour take one fixed colour, red until chosen."""
 
 import pytest
 

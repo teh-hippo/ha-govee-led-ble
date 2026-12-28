@@ -849,7 +849,7 @@ def test_strip_palette_admission_and_transfer_are_independent(
 
 @pytest.mark.parametrize("sku", ["H6102", "H6127"])
 @pytest.mark.parametrize(("firmware", "limit"), [("1.01.19", 4), ("1.01.20", 8)])
-def test_early_strip_palette_colour_limit(sku: str, firmware: str, limit: int) -> None:
+def test_strip_palette_colour_limit_from_1_01_20(sku: str, firmware: str, limit: int) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware="1.00.01")
     content = _saved_palette(False)
     content["palette"] = [[1, 2, 3]] * limit
@@ -860,7 +860,7 @@ def test_early_strip_palette_colour_limit(sku: str, firmware: str, limit: int) -
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
-def test_h6117_legacy_palette_mix_does_not_gate_eight_colours(protocol: str) -> None:
+def test_h6117_palette_mix_from_1_02_03_does_not_gate_eight_colours(protocol: str) -> None:
     base = registry.MODELS["H6117"]
     old = resolve_for(base, protocol=protocol, firmware="1.02.02", hardware="1.00.01")
     mix = resolve_for(base, protocol=protocol, firmware="1.02.03", hardware="1.00.01")
@@ -907,7 +907,7 @@ def test_tv_backlight_sensitivity_skips_upload(sku: str) -> None:
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
-def test_h6072_legacy_whole_white_and_rgb_masks(protocol: str) -> None:
+def test_h6072_below_1_00_11_whole_white_and_rgb_masks(protocol: str) -> None:
     model = resolve_for(registry.MODELS["H6072"], protocol=protocol, firmware="1.00.10", hardware="1.00.01")
     assert frames(model, Colour((1, 2, 3)))[0][11:13] == b"\x00\xff"
     assert frames(model, SegmentColour((((1,), (1, 2, 3)),)))[0][11:13] == b"\x00\x01"
@@ -1048,15 +1048,15 @@ def test_saved_palette_destination_is_independent_of_upload_prefix(
 
 def test_h6127_temperature_range_changes_with_the_controller() -> None:
     model = registry.MODELS["H6127"]
-    original = resolve_for(model, protocol="1/1", firmware="1.03.00", hardware="1.00.03")
+    below_1_03_01 = resolve_for(model, protocol="1/1", firmware="1.03.00", hardware="1.00.03")
     remapped = resolve_for(model, protocol="1/1", firmware="1.03.01", hardware="1.00.03")
-    for lamp, bounds in ((original, (2700, 6500)), (remapped, (2000, 9000))):
+    for lamp, bounds in ((below_1_03_01, (2700, 6500)), (remapped, (2000, 9000))):
         kelvin = lamp.commands.kelvin
         assert kelvin is not None and kelvin.display_bounds == bounds
         assert (kelvin(1000)[0], kelvin(10000)[0]) == bounds
 
 
-def test_h6127_protocol_10_3_blends_on_the_modern_register() -> None:
+def test_h6127_protocol_10_3_blends_on_the_gradual_register() -> None:
     model = resolve_for(registry.MODELS["H6127"], protocol="10/3", firmware="2.04.00", hardware="2.01.00")
     assert Read.GRADUAL in model.setting_reads
     assert frames(model, Query(Read.GRADUAL))[0][:2] == bytes.fromhex("aa a3")
@@ -1183,13 +1183,13 @@ def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, 
 
 def test_h6144_colour_brightness_and_music_gates() -> None:
     model = registry.MODELS["H6144"]
-    original = resolve_for(model, protocol="1/1", firmware="1.03.99", hardware="1.00.01")
-    early = resolve_for(model, protocol="1/1", firmware="1.05.99", hardware="1.00.01")
+    below_1_04_00 = resolve_for(model, protocol="1/1", firmware="1.03.99", hardware="1.00.01")
+    below_1_06_00 = resolve_for(model, protocol="1/1", firmware="1.05.99", hardware="1.00.01")
     current = resolve_for(model, protocol="1/1", firmware="1.08.06", hardware="1.00.01")
     bk = resolve_for(model, protocol="2/1", firmware="2.04.00", hardware="2.01.00")
     assert all(m.lights == 50 and m.segments == 15 for m in model.variants)
-    assert early.status.queries.segments is COLOUR_SEGMENTS and early.status.page_size == 4
-    assert Capability.SEGMENT_BRIGHTNESS not in early.capabilities
+    assert below_1_06_00.status.queries.segments is COLOUR_SEGMENTS and below_1_06_00.status.page_size == 4
+    assert Capability.SEGMENT_BRIGHTNESS not in below_1_06_00.capabilities
     assert current.status.queries.segments is not COLOUR_SEGMENTS and current.status.page_size == 3
     assert Capability.SEGMENT_BRIGHTNESS in current.capabilities
     assert frames(current, Brightness(50)) == [frame(0x33, 4, 136)]
@@ -1202,21 +1202,21 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
         frame(0x33, 5, 0x11, 18, 50, 1, 17, 34, 51)
     ]
     assert frames(bk, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]
-    assert original.scenes is not None and not original.scenes.uploads
-    assert early.scenes is not None and early.scenes.uploads
+    assert below_1_04_00.scenes is not None and not below_1_04_00.scenes.uploads
+    assert below_1_06_00.scenes is not None and below_1_06_00.scenes.uploads
     assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == {0, 1}
     code_two = resolve_for(model, protocol="1/2", firmware="1.03.99", hardware="1.00.00")
     telink_music = resolve_for(model, protocol="1/1", firmware="1.07.00", hardware="1.00.00")
-    bk_early = resolve_for(model, protocol="2/1", firmware="1.03.99", hardware="2.01.00")
+    bk_below_1_04_00 = resolve_for(model, protocol="2/1", firmware="1.03.99", hardware="2.01.00")
     bk_no_firmware = resolve_for(model, protocol="2/1", hardware="2.01.00")
     assert code_two.scenes is not None and code_two.scenes.uploads
     assert code_two.scenes.selector_codes == frozenset()
     assert [preset.preset_id for preset in code_two.layered_presets] == list(range(20, 33))
-    assert not original.layered_presets
-    assert original.scenes is not None and original.scenes.selector_codes == RGBIC_LOCAL_SCENES
-    assert bk_early.scenes is not None and not bk_early.scenes.uploads
-    assert bk_early.scenes.selector_codes == RGBIC_LOCAL_SCENES
-    assert bk_early.layered_presets == code_two.layered_presets
+    assert not below_1_04_00.layered_presets
+    assert below_1_04_00.scenes is not None and below_1_04_00.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_below_1_04_00.scenes is not None and not bk_below_1_04_00.scenes.uploads
+    assert bk_below_1_04_00.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_below_1_04_00.layered_presets == code_two.layered_presets
     assert bk_no_firmware.scenes is not None and not bk_no_firmware.scenes.uploads
     assert bk_no_firmware.scenes.selector_codes == RGBIC_LOCAL_SCENES
     assert not bk_no_firmware.layered_presets
@@ -1246,7 +1246,7 @@ def test_ble_names_only_match_the_named_prefix_forms() -> None:
 
 
 @pytest.mark.parametrize("name", ["H6102_EEFF", "GVH_H6102_EEFF", "GV6102"])
-def test_legacy_names_still_identify_a_configured_model(name: str) -> None:
+def test_names_without_a_brand_prefix_still_identify_a_configured_model(name: str) -> None:
     assert registry.model_from_ble_name(name) == "H6102"
     assert registry.discovery_model_from_ble_name(name) is None
 
@@ -1449,7 +1449,7 @@ def test_layer_menu_needs_a_positive_light_count(lights, offered) -> None:
         ("1.06.00", "1.00.03"),
     ],
 )
-def test_original_strip_catalogue_format(sku: str, firmware: str, hardware: str) -> None:
+def test_strip_scene_format_from_1_06_00_and_hardware_1_00_03(sku: str, firmware: str, hardware: str) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware=hardware)
     assert frames(model, Scene("universe-a"))[-1].startswith(bytes.fromhex("330504c800"))
     if firmware < "1.06.00" or hardware < "1.00.03":
@@ -1602,7 +1602,7 @@ def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
 @pytest.mark.parametrize(
-    ("firmware", "hardware", "original", "versioned"),
+    ("firmware", "hardware", "unversioned", "versioned"),
     [
         ("1.03.99", "1.00.02", False, False),
         ("1.04.00", "1.00.02", True, False),
@@ -1612,12 +1612,12 @@ def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
     ],
 )
 def test_h6117_layered_scene_format_gates(
-    protocol: str, firmware: str, hardware: str, original: bool, versioned: bool
+    protocol: str, firmware: str, hardware: str, unversioned: bool, versioned: bool
 ) -> None:
     model = resolve_for(registry.MODELS["H6117"], protocol=protocol, firmware=firmware, hardware=hardware)
     assert model.scenes is not None
-    original = original or (protocol in ("2/1", "2/2", "3/1") and hardware == "1.00.02")
-    for key, accepted in (("dracarys", original), ("green reign", versioned)):
+    unversioned = unversioned or (protocol in ("2/1", "2/2", "3/1") and hardware == "1.00.02")
+    for key, accepted in (("dracarys", unversioned), ("green reign", versioned)):
         if accepted:
             *upload, activate = frames(model, Scene(key))
             assert upload
@@ -1649,16 +1649,16 @@ def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, 
     assert model.scenes is not None
     old_codes = {0, 1, 4, 5, 7, 8, 9, 15}
     new_codes = {10, 16, 21, 22}
-    modern = hardware == "1.00.02"
-    if modern and firmware == "1.10.00":
+    hardware_1_00_02 = hardware == "1.00.02"
+    if hardware_1_00_02 and firmware == "1.10.00":
         assert model.scenes.uploads and not model.scenes.selector_codes
         assert frames(model, Scene("green reign"))
         return
-    assert model.scenes.selector_codes == (old_codes | new_codes if modern else old_codes)
+    assert model.scenes.selector_codes == (old_codes | new_codes if hardware_1_00_02 else old_codes)
     for key, scene in model.scenes.by_name.items():
         if scene.code not in old_codes | new_codes:
             continue
-        if scene.code in new_codes and not modern:
+        if scene.code in new_codes and not hardware_1_00_02:
             with pytest.raises(ValueError, match="needs a scene format"):
                 frames(model, Scene(key))
         else:

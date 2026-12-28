@@ -161,7 +161,7 @@ def test_strip_music_always_reports_styled_settings(sku, protocol, selector) -> 
         (0x13, (50, 120, 1, 1, 11, 22, 33), None, None),
     ],
 )
-def test_early_and_later_strip_music_replies(sku, selector, body, style, colour) -> None:
+def test_firmware_1_08_00_strip_music_replies(sku, selector, body, style, colour) -> None:
     reply = decode(resolve_for(MODELS[sku], protocol="1/1", firmware="1.08.00"), frame(0xAA, 5, selector, *body))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", body[0])
     detail = reply.inline_music
@@ -183,7 +183,7 @@ def test_early_and_later_strip_music_replies(sku, selector, body, style, colour)
         ("H6125", 0x0C, (5, 120, 1, 1, 11, 22, 33), None, False),
     ],
 )
-def test_original_strip_music_replies(sku, selector, body, colour, complete) -> None:
+def test_firmware_1_02_00_strip_music_replies(sku, selector, body, colour, complete) -> None:
     reply = decode(resolve_for(MODELS[sku], protocol="1/1", firmware="1.02.00"), frame(0xAA, 5, selector, *body))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("music", body[0])
     detail = reply.inline_music

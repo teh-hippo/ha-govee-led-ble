@@ -47,7 +47,7 @@ def test_dual_music_keeps_part_order_lengths_and_custom_rhythm_settings() -> Non
     assert sent[-1].startswith(bytes.fromhex("330513822a"))
 
 
-def test_dual_music_legacy_shared_palette_and_independent_overrides() -> None:
+def test_dual_music_shared_palette_and_independent_overrides() -> None:
     content = {
         "kind": "music",
         "mode": "paired",
@@ -55,8 +55,8 @@ def test_dual_music_legacy_shared_palette_and_independent_overrides() -> None:
         "sensitivity": 50,
         "palette": [[1, 2, 3]],
     }
-    legacy = compile_content(MODEL, content).intent
-    [(_, envelope)] = uploads(frames(MODEL, legacy))
+    shared = compile_content(MODEL, content).intent
+    [(_, envelope)] = uploads(frames(MODEL, shared))
     pole = bytes.fromhex("4182 330d 01010203 01010119620103123a")
     assert envelope[2:].startswith(pole + bytes.fromhex("7404 01010203"))
     overrides = {"base": [[4, 5, 6], [7, 8, 9]]}

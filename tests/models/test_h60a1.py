@@ -84,7 +84,7 @@ def test_h60a1_palette_whole_label_music_and_chase_limit() -> None:
         )
 
 
-NEWER_FIRMWARE = replace(
+FIRMWARE_1_02_35 = replace(
     lamp_for("H60A1"),
     model=resolve_for(MODELS["H60A1"], firmware="1.02.35", hardware="1.04.03", protocol="2/2"),
     firmware=b"1.02.35",
@@ -93,8 +93,8 @@ NEWER_FIRMWARE = replace(
 )
 
 
-@pytest.mark.parametrize("lamp", [NEWER_FIRMWARE], indirect=True)
-async def test_newer_firmware_runs_a_saved_effect_from_both_actions(hass, setup_entry, lamp, hass_ws_client) -> None:
+@pytest.mark.parametrize("lamp", [FIRMWARE_1_02_35], indirect=True)
+async def test_firmware_1_02_35_runs_a_saved_effect_from_both_actions(hass, setup_entry, lamp, hass_ws_client) -> None:
     entity = "light.govee_h60a1"
     lamp.power = True
     await setup_entry("H60A1")

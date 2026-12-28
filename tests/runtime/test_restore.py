@@ -24,7 +24,7 @@ RED = (255, 0, 0)
 WHOLE = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/1")
 SECTIONS = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/0")
 LEVELS = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/2")
-EARLY = resolve_for(VIDEO_MODEL, firmware="1.05.00", hardware="1.00.05", protocol="1/1")
+VIDEO_PROTOCOL_1_1 = resolve_for(VIDEO_MODEL, firmware="1.05.00", hardware="1.00.05", protocol="1/1")
 
 
 def _state(model: Resolved) -> DeviceState:
@@ -44,7 +44,7 @@ def test_a_whole_colour_lamp_restores_its_one_colour() -> None:
 
 
 def test_sections_without_section_brightness_restore_colours_only() -> None:
-    for model in (SECTIONS, EARLY):
+    for model in (SECTIONS, VIDEO_PROTOCOL_1_1):
         state = _state(model)
         state.observe({("colour", n): RED for n in range(1, model.segments + 1)})
         assert state.baseline is not None, model.sku
@@ -93,7 +93,7 @@ def test_mixed_kelvin_and_rgb_restore_as_groups_when_only_whole_lamp_kelvin_is_a
 
 
 def test_direct_and_music_power_follow_the_resolved_writer() -> None:
-    model = EARLY
+    model = VIDEO_PROTOCOL_1_1
     commands = model.commands
     standard = commands.writers.power
     light = replace(model.light, power=lambda on: standard(not on))

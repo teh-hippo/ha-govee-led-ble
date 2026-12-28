@@ -63,7 +63,7 @@ def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: D
 @pytest.mark.parametrize(
     "protocol_id",
     [None, TYPE_39, ProtocolId(10, 2)],
-    ids=["original", "10-1", "10-2"],
+    ids=["no-id", "10-1", "10-2"],
 )
 @pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_product_type_chooses_brightness_scale_and_colour_writer(declared, protocol_id: ProtocolId | None) -> None:

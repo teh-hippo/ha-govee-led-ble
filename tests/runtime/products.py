@@ -29,7 +29,7 @@ def _pair_colour(rgb: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
 
 def _pair_read(data: Any) -> Reading:
     colours: dict[Any, object] = {}
-    for n, source in enumerate(data.mode_body.legacy.sources, 1):
+    for n, source in enumerate(data.mode_body.source_layout.sources, 1):
         kelvin = int(source.kelvin)
         known = not kelvin or kelvin_report_rgb(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None

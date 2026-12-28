@@ -40,7 +40,7 @@ def test_music_entry_and_reported_selector(name, code, tail) -> None:
 
 
 @pytest.mark.parametrize("firmware", [None, "1.00.22"])
-def test_early_music_excludes_later_modes(firmware) -> None:
+def test_below_1_00_23_music_excludes_later_modes(firmware) -> None:
     model = resolve_for(MODELS["H70B1"], firmware=firmware, hardware="3.04.01", protocol="1/1")
     for slug in ("colour_flip", "christmas_night"):
         with pytest.raises(ValueError, match="does not support music mode"):

@@ -79,10 +79,10 @@ def test_advertised_music_picker_uses_its_own_style_byte(firmware, hardware, pal
 
 
 def test_music_aliases_use_the_picker_layout_not_the_selector() -> None:
-    early = _strip("1.06.99", "1.00.01", (1, 1))
+    fw_1_06_99 = _strip("1.06.99", "1.00.01", (1, 1))
     later = _strip("2.04.00", "2.01.00", (2, 1))
     for selector in ("03", "0c", "0e", "11", "13"):
-        soft = status.decode(early, _packet(f"aa 05 {selector} 01 25 01 11 22 33"))
+        soft = status.decode(fw_1_06_99, _packet(f"aa 05 {selector} 01 25 01 11 22 33"))
         assert isinstance(soft, status.Reply)
         assert soft.inline_music == status.InlineMusicObservation(37, (17, 34, 51))
         unknown = status.decode(later, _packet(f"aa 05 {selector} ff 25 00 02 11 22 33"))
@@ -168,9 +168,9 @@ def test_scene_activation_changes_at_the_controller_boundary() -> None:
         assert frames(_strip("1.02.99", "1.00.01", pair), Scene("movie")) == [_packet("33 05 04 04 00")]
     with pytest.raises(ValueError, match="needs a scene format"):
         frames(_strip("1.02.99", "1.00.01", (1, 1)), Scene("dusk"))
-    early_type_two = _strip("1.02.99", "1.00.01", (2, 1))
-    assert frames(early_type_two, Scene("sunrise")) == [_packet("33 05 04 00 00")]
-    assert frames(early_type_two, Scene("dusk")) == [_packet("33 05 04 7b 00")]
+    below_1_03_00_type_2 = _strip("1.02.99", "1.00.01", (2, 1))
+    assert frames(below_1_03_00_type_2, Scene("sunrise")) == [_packet("33 05 04 00 00")]
+    assert frames(below_1_03_00_type_2, Scene("dusk")) == [_packet("33 05 04 7b 00")]
     with pytest.raises(ValueError, match="scene"):
         frames(_strip("1.02.99", "1.00.01", (1, 1)), Scene("sunrise"))
     for firmware, pair in (("1.03.00", (1, 1)), ("1.02.99", (1, 2)), ("1.03.00", (2, 1))):

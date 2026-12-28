@@ -76,7 +76,7 @@ def test_first_protocol_id_record_wins() -> None:
     [
         pytest.param(b"", Marker(0), id="empty"),
         pytest.param(b"\x00\x02\x00\x00", Marker(0), id="unrecognised-format"),
-        pytest.param(b"\xff\x01\x02", Marker(0), id="legacy-bytes"),
+        pytest.param(b"\xff\x01\x02", Marker(0), id="three-byte-ff-format"),
         pytest.param(b"\x01\x00\x00\x00", Marker(0), id="format-1-plaintext"),
         pytest.param(b"\x01\x01\x00\x00", Marker(1), id="format-1-v1"),
         pytest.param(b"\x01\x02\x00\x00", Marker(2), id="format-1-v2"),

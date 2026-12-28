@@ -120,7 +120,7 @@ async def test_setup_waits_for_identity(hass, hass_client, setup_entry, lamp, qu
 
 async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:
     entry = await setup_entry(MODEL.sku)
-    newer = hass.states.get(ENTITY).attributes["effect_list"]
+    before_update = hass.states.get(ENTITY).attributes["effect_list"]
 
     lamp.versions[Domain.firmware] = b"1.05.00"  # an update reboots the lamp, which ends the link
     lamp.clients[-1].lost(lamp.clients[-1])
@@ -128,7 +128,7 @@ async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.get(ENTITY).attributes["effect_list"] != newer  # scene format 0 runs fewer scenes
+    assert hass.states.get(ENTITY).attributes["effect_list"] != before_update  # scene format 0 runs fewer scenes
 
 
 async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> None:

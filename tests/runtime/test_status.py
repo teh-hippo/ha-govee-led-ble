@@ -236,7 +236,7 @@ def test_segmented_bar_kelvin_is_authoritative_over_page_colours(selector: int) 
 def test_a_counted_upload_waits_for_one_acknowledgement_at_its_end() -> None:
     model = resolve_for(
         HVIDEO, firmware="1.06.00", hardware="1.00.05", protocol="1/1"
-    )  # protocol 1/1 speaks the early language
+    )  # protocol 1/1 counts its uploads
     sent = frames(model, PaletteDiy(((0, 0),), 50, (RED, GREEN), combined=False, code=1))
 
     keys = reply_keys(model, sent)

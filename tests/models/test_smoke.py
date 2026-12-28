@@ -339,7 +339,7 @@ async def test_translated_kelvin_survives_a_restart(hass, setup_entry, lamp) -> 
 
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
-async def test_restore_legacy_command_kelvin(hass, setup_entry, lamp) -> None:
+async def test_restored_command_kelvin_shows_as_translated_kelvin(hass, setup_entry, lamp) -> None:
     entity = "light.govee_h6072"
     lamp.power = True
     lamp.segments = [(100, (255, 238, 222))] * 8

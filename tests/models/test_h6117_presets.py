@@ -69,13 +69,13 @@ def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: st
 def test_bloom_reapplies_saved_edits_at_the_current_light_count(
     variant: int, widths: tuple[int, int], draft: bool
 ) -> None:
-    original = resolve_for(
+    fifty_lights = resolve_for(
         STRIP, firmware="1.06.10", hardware="1.00.05", protocol=str(max(protocol_ids(STRIP))), lights=50
     )
     current = resolve_for(
         STRIP, firmware="1.06.10", hardware="1.00.05", protocol=str(max(protocol_ids(STRIP))), lights=99
     )
-    content = layered_template(original, variant)
+    content = layered_template(fifty_lights, variant)
     content["layers"][2]["colour_speed"] = 73
     content["layers"][2]["selection"]["type"] = 2
     before = json.dumps(content)

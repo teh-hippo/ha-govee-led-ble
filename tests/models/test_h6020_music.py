@@ -75,7 +75,7 @@ def test_music_settings_reach_the_upload(name: str, parameters: tuple[tuple[str,
 
 
 @pytest.mark.parametrize("firmware", [None, "1.00.24"])
-def test_early_firmware_excludes_later_effects(firmware: str | None) -> None:
+def test_below_1_00_25_excludes_later_effects(firmware: str | None) -> None:
     for name in ("beat_a", "beat_b"):
         with pytest.raises(ValueError, match="does not support music mode"):
             frames(_model(firmware), MusicIntent(name))

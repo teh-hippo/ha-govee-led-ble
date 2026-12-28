@@ -582,7 +582,7 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
         (_camera(wifi=(b"1.00.22", b"1.03.00")), set()),
     ],
     indirect=["lamp"],
-    ids=["older-wifi-firmware", "other-wifi-hardware", "oldest-wifi-firmware"],
+    ids=["wifi-firmware-1.00.29", "wifi-hardware-1.04.00", "wifi-firmware-1.00.22"],
 )
 async def test_the_wifi_chip_decides_the_video_registers(
     hass, setup_entry, lamp: Lamp, hass_ws_client, supported: set[str]

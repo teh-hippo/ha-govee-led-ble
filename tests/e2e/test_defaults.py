@@ -98,7 +98,7 @@ async def test_a_named_effect_runs_as_saved(hass, hass_storage, setup_entry, lam
     assert writes(lamp, mark)[-1] == f"33051305{SAVED_SENSITIVITY:02x}"
 
 
-async def test_newer_saved_defaults_are_preserved_while_catalogue_playback_stays_available(
+async def test_saved_defaults_from_a_later_store_version_are_preserved_while_catalogue_playback_stays_available(
     hass, hass_storage, setup_entry, lamp
 ) -> None:
     key = "catalogue_template_defaults"

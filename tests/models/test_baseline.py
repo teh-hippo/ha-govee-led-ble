@@ -98,7 +98,7 @@ CAPTURE = json.loads((Path(__file__).parents[2] / "tools/rebuild_baseline/baseli
 BASELINE = CAPTURE["full"]
 REGISTERED = frozenset(MODELS)  # Before fixtures install synthetic lamps.
 VIDEO_TEMPLATES = "effect.video."
-# A lamp newer than any rule's cut-off: the identity a model gets where master reads no version or protocol ID.
+# A lamp past every rule's cut-off: the identity a model gets where master reads no version or protocol ID.
 READY_VERSION = "99.99.99"
 LOWEST_VERSION = "0.0.0"
 QUALIFYING_BOARD = ("2.04.00", "2.01.00")  # firmware and hardware that open a board-gated rule
@@ -275,7 +275,7 @@ def _geometry_target(model: Resolved, name: str, args: dict[str, Any]) -> tuple[
         _, _, inner = rest.partition(".")
         return _installed(model, lights=geometry["ic_count"]), inner
     if model.sku == "H7020":
-        # The original unlabelled vectors address 30 bulbs, including sections 16 through 30.
+        # The unlabelled vectors address 30 bulbs, including sections 16 through 30.
         return _installed(model, configured_strings=2), name
     return model, name
 
@@ -499,7 +499,7 @@ def _effect_template(model: Resolved, template_id: str, lights: int | None) -> d
     template = _templates(model.sku.upper(), lights).get(template_id)
     if template is None:
         raise ValueError(f"{model.sku} has no template {template_id}")
-    # The SKU-wide cache can supply a newer controller's palette for an older editor.
+    # The SKU-wide cache can supply a later controller's palette for an editor that predates it.
     if template_id.startswith("template:single:") and model.palette is not None:
         for family in model.palette.families:
             if family.code == template["family"]:

@@ -160,7 +160,7 @@ types:
       - id: data
         size: 16
     instances:
-      legacy:
+      source_layout:
         pos: 0
         type: colour_reply
       colour_layout:

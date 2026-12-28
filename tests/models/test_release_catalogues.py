@@ -45,7 +45,7 @@ _RELEASE_SCENES = {
 
 
 @pytest.mark.parametrize("sku", _RELEASE_SCENES)
-def test_release_scene_names_select_original_template(sku: str) -> None:
+def test_release_scene_names_select_their_template(sku: str) -> None:
     label, template = _RELEASE_SCENES[sku]
     options = {"effect_categories": ["scenes"], "effect_families": []}
     matches = []

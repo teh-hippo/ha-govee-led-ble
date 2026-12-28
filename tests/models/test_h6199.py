@@ -22,7 +22,7 @@ from tests.identified import resolve_for
 MODEL = MODELS["H6199"]
 
 
-def _original(firmware: str) -> Speaks:
+def _protocol_1_1(firmware: str) -> Speaks:
     wifi = (b"1.00.30", b"1.03.00")
     model = resolve_for(
         MODEL,
@@ -45,8 +45,8 @@ def _original(firmware: str) -> Speaks:
     )
 
 
-@pytest.mark.parametrize("lamp", [_original("1.06.00"), _original("1.06.01")], indirect=True)
-async def test_the_original_controller_takes_its_own_brightness_and_colour(hass, setup_entry, lamp) -> None:
+@pytest.mark.parametrize("lamp", [_protocol_1_1("1.06.00"), _protocol_1_1("1.06.01")], indirect=True)
+async def test_protocol_1_1_takes_its_own_brightness_and_colour(hass, setup_entry, lamp) -> None:
     entity = "light.govee_h6199"
     lamp.power = True
     await setup_loaded(setup_entry, MODEL)
@@ -116,7 +116,7 @@ def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_
         assert intents.frames(model, intent.settings[0])[0][:7] == bytes.fromhex("33 a9 00 03 01 07 0a")
 
 
-def test_early_catalogue_uses_scene_codes() -> None:
+def test_firmware_1_06_01_catalogue_uses_scene_codes() -> None:
     model = resolve_for(MODEL, firmware="1.06.01", hardware="1.00.00", protocol="1/1")
     for name, code in (
         ("sweet", 107),

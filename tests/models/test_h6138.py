@@ -20,14 +20,14 @@ H6139 = MODELS["H6139"]
 @pytest.mark.parametrize("sku", ["H613B", "H613C", "H613D", "H613E"])
 def test_first_protocol_selects_scenes_by_code_before_firmware_upgrade(sku: str) -> None:
     declared = MODELS[sku]
-    early = resolve_for(declared, firmware="1.02.99", hardware="1.00.01", protocol="10/1")
+    below_1_03_00 = resolve_for(declared, firmware="1.02.99", hardware="1.00.01", protocol="10/1")
     reserved = resolve_for(declared, firmware="1.02.99", hardware="1.00.01", protocol="65535/255")
     for name, code in (("sunrise", 0), ("sunset", 1)):
-        assert frames(early, Scene(name)) == [frame(0x33, 5, 4, code, 0)]
+        assert frames(below_1_03_00, Scene(name)) == [frame(0x33, 5, 4, code, 0)]
         with pytest.raises(ValueError, match=r"(?i)scene"):
             frames(reserved, Scene(name))
-    assert frames(early, Scene("candlelight")) == [frame(0x33, 5, 4, b"\x09\x00")]
-    assert frames(early, Scene("karst cave")) == [frame(0x33, 5, 4, b"\xfb\x03")]
+    assert frames(below_1_03_00, Scene("candlelight")) == [frame(0x33, 5, 4, b"\x09\x00")]
+    assert frames(below_1_03_00, Scene("karst cave")) == [frame(0x33, 5, 4, b"\xfb\x03")]
     for firmware, pair in (("1.03.00", "10/1"), ("1.02.99", "10/2")):
         model = resolve_for(declared, firmware=firmware, hardware="1.00.01", protocol=pair)
         packets = frames(model, Scene("karst cave"))
@@ -86,7 +86,7 @@ def test_music_waits_before_each_write_only_with_uploaded_effects_on_hardware_1x
     ],
     indirect=True,
 )
-async def test_fresh_truncated_record_cannot_issue_an_original_controller_write(hass, lamp, pair) -> None:
+async def test_fresh_truncated_record_cannot_issue_a_name_chosen_controller_write(hass, lamp, pair) -> None:
     device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     try:
         device.advertisement({0x8803: b"\xec"}, lamp.speaks.name)
@@ -111,7 +111,7 @@ def _observed(model: Product, pair: ProtocolId) -> Resolved:
 
 @pytest.mark.parametrize("model", [H6138, H6139], ids=lambda model: model.sku)
 @pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(10, 0), ProtocolId(11, 0), ProtocolId(9, 5)])
-def test_a_type_or_code_below_10_1_runs_the_original_controller(model, pair) -> None:
+def test_a_type_or_code_below_10_1_runs_the_name_chosen_controller(model, pair) -> None:
     assert protocol_ids(model) == {ProtocolId(10, 1), ProtocolId(10, 2)}
     resolved = _observed(model, pair)
     assert resolved == resolve_for(model, firmware="1.07.00", hardware="1.00.00")

@@ -477,8 +477,8 @@ async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:
     base = MODELS["H7046"]
-    early = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol="1/1")
-    assert "drawing" not in catalogue(early)
+    protocol_1_1 = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol="1/1")
+    assert "drawing" not in catalogue(protocol_1_1)
     for protocol in ("1/2", "1/3"):
         model = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol=protocol)
         drawing = catalogue(model)["drawing"]["content"]
@@ -492,7 +492,7 @@ def test_h7046_drawing_gate_applies_to_group_children() -> None:
             "a40000 01 0300 62"
         )
         with pytest.raises(EffectError):
-            compile_content(early, grouped, diy_code=23)
+            compile_content(protocol_1_1, grouped, diy_code=23)
 
 
 @pytest.mark.parametrize(

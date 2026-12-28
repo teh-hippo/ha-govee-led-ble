@@ -131,7 +131,7 @@ def test_editor_upload_keeps_its_selected_code(name: str, combined: bool) -> Non
     assert sent == [_frame(expected), _frame("a3ff"), _frame("33050a0700")]
 
 
-def test_original_controller_has_no_inline_music_settings() -> None:
+def test_name_chosen_controller_has_no_inline_music_settings() -> None:
     reply = decode(_lamp("ihoment_"), _frame("aa051300250001112233"))
     assert isinstance(reply, Reply) and reply.inline_music is None
 
@@ -346,7 +346,7 @@ async def test_an_unlisted_advertised_pair_prevents_setup_without_connecting(has
     ],
     indirect=True,
 )
-async def test_bluetooth_discovery_loads_the_listed_or_original_controller(hass, lamp) -> None:
+async def test_bluetooth_discovery_loads_the_listed_or_name_chosen_controller(hass, lamp) -> None:
     flows = hass.config_entries.flow
     await hass.async_block_till_done()
     info = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)

@@ -57,7 +57,7 @@ _WHITE_BALANCE = replace(_CAMERA.white_balance, adjustable=True)
 _PROTOCOLS = ("1/1", "2/1", "3/1", "4/1")
 _READS = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 
-_ORIGINAL_MUSIC = (
+_PROTOCOL_1_1_MUSIC = (
     MusicMode("energetic", Mode0cMusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
     MusicMode(
         "rhythm",
@@ -86,7 +86,7 @@ _ORIGINAL_MUSIC = (
 def describe(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, diagrams: bool = False
 ) -> Iterator[Declaration]:
-    original = unit.protocol == "1/1"
+    protocol_1_1 = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
     expanded = (
         unit.protocol in ("3/1", "4/1")
@@ -103,7 +103,7 @@ def describe(
     yield spec.layout(lights=15)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(20, 254) if original else via.percent,
+        brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,
         rgb=SECTIONED,
         white=white,
     )
@@ -111,7 +111,7 @@ def describe(
         15,
         white=white,
         rgb=SECTIONED,
-        brightness=None if original else via.set_section_levels,
+        brightness=None if protocol_1_1 else via.set_section_levels,
     )
     yield spec.settings(
         via.camera_position("top", "bottom"),
@@ -123,9 +123,9 @@ def describe(
     else:
         yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     yield spec.music(
-        _ORIGINAL_MUSIC if original else STANDARD_MUSIC_MODES,
-        via.music_0c if original else via.music,
-        sensitivity=(0, 99 if original else 100),
+        _PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES,
+        via.music_0c if protocol_1_1 else via.music,
+        sensitivity=(0, 99 if protocol_1_1 else 100),
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
     edges = (
@@ -149,11 +149,11 @@ def describe(
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.palettes(combined=True, video_only=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12) if original else via.upload_then_start,
+        via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
     )
     if expanded:
         yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
-    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour_only=original), read.video)
+    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour_only=protocol_1_1), read.video)
 
 
 def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:

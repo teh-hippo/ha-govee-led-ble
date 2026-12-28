@@ -43,7 +43,7 @@ def _lamp(firmware: str, hardware: str, protocol: tuple[int, int] | None = None)
 )
 @pytest.mark.parametrize("misses", [0, 1, 3])
 @pytest.mark.usefixtures("quick_reads")
-async def test_original_firmware_recovery_preserves_scene_access(hass, lamp, setup_entry, misses: int) -> None:
+async def test_name_chosen_firmware_recovery_preserves_scene_access(hass, lamp, setup_entry, misses: int) -> None:
     lamp.drop[Domain.firmware] = misses
     entry = await setup_entry("H6159", data={"model": "H6159"})
     identity = entry.runtime_data.device.identity

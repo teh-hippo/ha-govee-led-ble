@@ -50,7 +50,7 @@ def _hex(payload: str) -> str:
         "GV6182_ABC",
     ],
 )
-def test_an_original_name_opens_the_original_controller_whatever_id_it_advertises(name: str) -> None:
+def test_a_non_gbk_name_opens_the_name_chosen_controller_whatever_id_it_advertises(name: str) -> None:
     model = _lamp(name, ProtocolId(2, 1))
     assert model.music is not None and [mode.slug for mode in model.music.modes] == ["dynamic"]
     assert model.scenes is not None and not model.scenes.uploads
@@ -94,16 +94,16 @@ def test_a_colour_temperature_carries_its_own_colour() -> None:
 
 @pytest.mark.parametrize("tag", ["02", "0d"])
 @pytest.mark.parametrize(
-    ("payload", "original", "temperature", "advertised"),
+    ("payload", "name_chosen", "temperature", "advertised"),
     [
         ("112233ffff445566", (17, 34, 51), -1, (68, 85, 102)),
         ("11223301ffeede00", 5500, 511, 511),
         ("1122330001445566", (17, 34, 51), 1, 1),
     ],
 )
-def test_controller_selects_colour_reply_layout(tag, payload, original, temperature, advertised) -> None:
+def test_controller_selects_colour_reply_layout(tag, payload, name_chosen, temperature, advertised) -> None:
     reply = bytes.fromhex(_hex(f"aa05{tag}{payload}"))
-    for name, number, colour in (("Govee", None, original), ("GBK", temperature, advertised)):
+    for name, number, colour in (("Govee", None, name_chosen), ("GBK", temperature, advertised)):
         model = _lamp(f"{name}_H6182_1234", ProtocolId(2, 1))
         assert status.decode(model, reply) == status.Reply(
             ("colour_mode", 0), {"mode": ("static", number), ("colour", 1): colour}
@@ -122,7 +122,7 @@ async def test_setup_selects_controller_from_discovery_not_entry_title(lamp, set
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H6182"), name="ihoment_H6182_EEFF", advertised={})], indirect=True)
-async def test_original_setup_with_no_firmware_reply_keeps_legacy_controls(lamp, setup_entry) -> None:
+async def test_name_chosen_setup_with_no_firmware_reply_keeps_its_controls(lamp, setup_entry) -> None:
     lamp.drop[Domain.firmware] = 10
     entry = await setup_entry("H6182", data={"model": "H6182"})
     identity = entry.runtime_data.device.identity
@@ -132,7 +132,7 @@ async def test_original_setup_with_no_firmware_reply_keeps_legacy_controls(lamp,
     assert _sent(identity.current, ColourTemp(2000)) == [_hex("330502ffffff01ff8d0b")]
 
 
-def test_original_profile_does_not_relax_other_identity_requirements() -> None:
+def test_name_chosen_profile_does_not_relax_other_identity_requirements() -> None:
     identity = Identity(MODEL)
     identity.observe(None, "Govee_H6182_EEFF")
     identity.settle()
@@ -167,7 +167,7 @@ def test_invalid_name_cannot_establish_or_replace_a_profile(name: str) -> None:
 
 
 @pytest.mark.parametrize("found", [None, ProtocolId(2, 1)])
-def test_complete_original_name_supersedes_established_protocol_id(found) -> None:
+def test_complete_non_gbk_name_supersedes_established_protocol_id(found) -> None:
     identity = _identity("GBK_H6182_1234", ProtocolId(2, 1), hardware="1.00.01")
     assert _sent(identity.current, Brightness(50)) == [_hex("330432")]
     identity.observe(found, "ihoment_H6182_1234")
