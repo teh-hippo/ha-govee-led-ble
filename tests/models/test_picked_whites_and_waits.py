@@ -110,7 +110,8 @@ def test_a_picked_white_takes_the_temperature_form_of_the_lamp(sku: str, sent: s
 @pytest.mark.parametrize("sku", ["H6042", "H6046", "H6053", "H6072", "H6076", "H607C"])
 def test_floor_lamp_layered_uploads_wait_on_the_oldest_hardware(sku: str) -> None:
     for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.12), ("2.02.00", 0.0)):
-        assert (before_write_interval(resolve_for(MODELS[sku], hardware=hardware), LAYERED) or 0.0) == wait
+        model = resolve_for(MODELS[sku], protocol="2/1", firmware="9.99.99", hardware=hardware)
+        assert (before_write_interval(model, LAYERED) or 0.0) == wait
 
 
 @pytest.mark.parametrize(

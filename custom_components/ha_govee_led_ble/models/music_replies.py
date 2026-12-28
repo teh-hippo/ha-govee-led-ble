@@ -91,8 +91,9 @@ def bar_colours(data: Any) -> MusicReading:
     """
     body = data.mode_body
     reading = described(body)
+    detail = reading.detail
     fixed = getattr(body, "has_fixed_colour", None)
-    if reading.detail is None or fixed is None:
+    if detail is None or fixed is None:
         return reading
     if not fixed:
         return replace(reading, fields={"music_colour_kept": None})
@@ -101,7 +102,7 @@ def bar_colours(data: Any) -> MusicReading:
     colours = {rgb(colour) for colour in body.bar_colours} - {_BLACK}
     if len(colours) != 1:
         return reading
-    return replace(reading, detail=replace(reading.detail, colour=colours.pop(), complete=True))
+    return replace(reading, detail=replace(detail, colour=colours.pop(), complete=True))
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:

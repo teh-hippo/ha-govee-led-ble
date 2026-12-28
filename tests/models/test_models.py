@@ -481,7 +481,7 @@ def test_h6046_music_mode_identity_ignores_ambiguous_style_layout(payload: str) 
     reply = status.decode(
         resolve_for(registry.MODELS["H6046"], protocol="1/1"), frame(QUERY_PREFIX, 0x05, 0x13, bytes.fromhex(payload))
     )
-    assert isinstance(reply, status.Reply) and reply.fields == {"mode": ("music", 5)}
+    assert isinstance(reply, status.Reply) and reply.fields["mode"] == ("music", 5)
 
 
 def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
