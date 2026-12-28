@@ -15,7 +15,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing, Read
+from ..status import Connection, Pacing
 from ..vocab import (
     ProtocolId,
     StaticColour,
@@ -55,8 +55,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if listed
         else StaticColour(send_whole_temperature_flag, flagged_or_lowest(white.kelvin), white_or_its_reported_rgb),
         white=white,
-        confirm_rgb=Read.COLOUR_MODE,
-        confirm_white=Read.COLOUR_MODE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     if listed or fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
