@@ -14,12 +14,11 @@ from ..vocab import (
     white_or_its_reported_rgb,
 )
 from .calibration import RING_CALIBRATION
-from .effects import DRAWING, NATIVE, PAINT
+from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
 from .spatial import SPATIAL
 
 protocols = ("1/1", "1/2", "1/3", "1/4")
 name_chosen = False
-_A4_FRAME_GAP = 0.015
 
 
 def _mode_when_on(on: bool) -> tuple[ReadName, ...]:
@@ -77,13 +76,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.design(unit.menu.native_diy(NATIVE), via.upload_then_start("a3", fixed=254))
     yield spec.design(
-        unit.menu.native_paint, via.upload_then_start("a4", fixed=254).with_before_write_interval(_A4_FRAME_GAP)
+        unit.menu.native_paint, via.upload_then_start("a4", fixed=254).with_before_write_interval(LARGE_PACKET_GAP)
     )
     yield spec.design(
-        unit.menu.paint(lights, PAINT), via.upload_then_start("a4", fixed=800).with_before_write_interval(_A4_FRAME_GAP)
+        unit.menu.paint(lights, PAINT),
+        via.upload_then_start("a4", fixed=800).with_before_write_interval(LARGE_PACKET_GAP),
     )
     yield spec.design(
-        unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4").with_before_write_interval(_A4_FRAME_GAP)
+        unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP)
     )
     yield spec.design(unit.menu.spatial(editor=SPATIAL), via.upload_then_start)
 

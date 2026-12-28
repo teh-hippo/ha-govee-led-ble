@@ -165,6 +165,8 @@ PAINT = PaintSpec(
     ),
 )
 
+LARGE_PACKET_GAP = 0.015  # seconds before each write of a large-packet upload
+
 _FAMILIES = {
     797: NativeFamily(
         EffectKind.NATIVE_DIY,
@@ -184,6 +186,7 @@ _FAMILIES = {
         bodies.layer_speeds,
         rewrite_scene=bodies.paint_scene,
         marked=True,
+        before_write_interval=LARGE_PACKET_GAP,
     ),
 }
 

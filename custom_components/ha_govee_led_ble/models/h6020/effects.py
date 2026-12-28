@@ -14,6 +14,9 @@ def _number_layers(body: bytes) -> bytes:
     return serialize(drawing, len(body))
 
 
+LARGE_PACKET_GAP = 0.015  # seconds before each write of a large-packet upload
+
+
 def _sprite_speed(body: bytes, speed: int) -> bytes:
     scene = parse_exact(schema_root("h6020").SpriteScene, body)
     scene.speed = speed
@@ -46,6 +49,7 @@ _FAMILIES = {
         set_speeds=_painted_speeds,
         writes_default_speed=True,
         rewrite_scene=_number_layers,
+        before_write_interval=LARGE_PACKET_GAP,
     ),
 }
 

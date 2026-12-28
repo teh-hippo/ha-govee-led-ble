@@ -11,7 +11,7 @@ from .drawing import DRAWING
 from .effects import PALETTE
 from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
 from .music import MUSIC
-from .native import NATIVE
+from .native import LARGE_PACKET_GAP, NATIVE
 
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
@@ -48,7 +48,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
     draws = unit.protocol in ("1/2", "1/3")
     groups = DRAWING_GROUPS if draws else PALETTE_GROUPS
-    yield spec.design(unit.menu.grouped(NATIVE, editor=groups), via.upload_then_start("a4"))
+    yield spec.design(
+        unit.menu.grouped(NATIVE, editor=groups),
+        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+    )
     if draws:
         yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"))
     yield BULB_COLOURS

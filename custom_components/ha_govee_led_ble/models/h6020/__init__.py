@@ -13,7 +13,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .drawing import DRAWING
-from .effects import NATIVE
+from .effects import LARGE_PACKET_GAP, NATIVE
 from .motion import MOTION
 from .music import MUSIC, MUSIC_BELOW_1_00_25
 from .speaker import SPEAKER
@@ -71,7 +71,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait))
     yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4"))
+    yield spec.design(
+        unit.menu.drawing(editor=DRAWING),
+        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+    )
     yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))
 
     yield spec.paged_presets(limit=9)
