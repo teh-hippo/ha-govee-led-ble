@@ -26,6 +26,8 @@ class ConfiguredStrings:
 
     per_string: int
     counts: tuple[int, ...]
+    reported_maximum: int
+    """The highest count the lamp's reply lays out, which can exceed the counts a user can choose."""
 
     @property
     def maximum(self) -> int:

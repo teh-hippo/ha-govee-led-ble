@@ -363,7 +363,7 @@ def _controls(model: Resolved) -> list[str]:
             or strings is None
             or min(strings.counts) < 1
             or strings.per_string < 1
-            or strings.maximum * strings.per_string != model.light_capacity
+            or strings.maximum * strings.per_string > (model.light_capacity or 0)
             or sum(
                 ConnectRead(read) in model.identity_reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )

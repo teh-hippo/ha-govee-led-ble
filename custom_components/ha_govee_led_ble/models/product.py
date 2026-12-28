@@ -501,11 +501,22 @@ class Reports:
             value = nominal
         return Lights(value, maximum, physical_limit=physical_limit)
 
-    def strings(self, counts: Sequence[int], *, bulbs: int, nominal: int, physical_limit: int | None = None) -> Lights:
+    def strings(
+        self,
+        counts: Sequence[int],
+        *,
+        bulbs: int,
+        nominal: int,
+        reported_maximum: int,
+        physical_limit: int | None = None,
+    ) -> Lights:
+        capacity = reported_maximum * bulbs
+        if physical_limit is not None:
+            capacity = min(capacity, physical_limit)
         value = self.configured
-        length = value * bulbs if value is not None and value in counts else nominal
-        lights = self.installed_lights(nominal=length, maximum=max(counts) * bulbs, physical_limit=physical_limit)
-        return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts)))
+        length = min(value * bulbs, capacity) if value is not None and 1 <= value <= reported_maximum else nominal
+        lights = self.installed_lights(nominal=length, maximum=capacity, physical_limit=physical_limit)
+        return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts), reported_maximum))
 
 
 _strip_direction = partial(camera_controls.control, "strip_direction")
@@ -578,9 +589,17 @@ class Operations(SceneRoutes):
     upload_then_start_as_scene = Upload(SCENE_START_ROUTE)
 
     def strings(
-        self, counts: Sequence[int], *, bulbs: int, nominal: int, physical_limit: int | None = None
+        self,
+        counts: Sequence[int],
+        *,
+        bulbs: int,
+        nominal: int,
+        reported_maximum: int,
+        physical_limit: int | None = None,
     ) -> Installation:
-        lights = self.reports.strings(counts, bulbs=bulbs, nominal=nominal, physical_limit=physical_limit)
+        lights = self.reports.strings(
+            counts, bulbs=bulbs, nominal=nominal, reported_maximum=reported_maximum, physical_limit=physical_limit
+        )
         return Installation(lights, counts, bulbs)
 
     def light_count(self, minimum: int, maximum: int, *, nominal: int) -> Installation:
