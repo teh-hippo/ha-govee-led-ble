@@ -406,7 +406,8 @@ strip's gradual switch (`Resolved.controls`) both write the gradual register, an
 register's entity exists while any identity of the model shows it, and is unavailable on one that does not.
 
 - **When to read:** when a link opens, and after the routine poll sees power change outside the integration (a
-  remote, the lamp's button, a schedule). The routine poll never reads settings.
+  remote, the lamp's button, a schedule). A poll on a held link never reads settings; in Release each poll
+  opens a link, so it does.
 - **How to write:** fill everything the intent leaves open from the last reported value (`intents.complete`), so a
   write changes only what it names. The model's default applies only to a value never reported.
 - **What confirms a write:** the lamp accepting it, as the reference takes it. A mode that carries settings is
