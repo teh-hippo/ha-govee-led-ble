@@ -108,7 +108,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.scenes(
             unit.menu.scenes.only(
-                *((0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22) if segmented else (0, 1, 4, 5, 7, 8, 9, 15))
+                *(
+                    (0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22)
+                    if segmented
+                    else (0, 1, 4, 5, 7, 8, 9, 15)
+                    if fw.at_least("1.01.20")
+                    else (0, 1, 4, 5, 7, 8, 9)
+                )
             ),
             via.select_scene,
             confirm=trusted,

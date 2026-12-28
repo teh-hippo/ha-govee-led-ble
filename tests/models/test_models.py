@@ -1747,6 +1747,14 @@ def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, 
             assert written[0][:5] == bytes((0x33, 0x05, 0x04, scene.code, 0))
 
 
+@pytest.mark.parametrize("sku", ["H6102", "H6127"])
+@pytest.mark.parametrize(("firmware", "last"), [("1.01.19", ()), ("1.01.20", (15,))])
+def test_first_controller_offers_its_eighth_scene_from_1_01_20(sku: str, firmware: str, last: tuple[int, ...]) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware="1.00.02")
+    assert model.scenes is not None
+    assert model.scenes.selector_codes == {0, 1, 4, 5, 7, 8, 9, *last}
+
+
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.sku)
 def test_setup_options_cover_each_identity_but_studio_offers_only_resolved_modes(model: Product) -> None:
     categories: set[str] = set()
