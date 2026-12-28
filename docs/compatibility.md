@@ -150,7 +150,7 @@ H6144 offers speed on 90 more scenes, which play at their default speed until yo
 Speed now changes brightness in the right part of 1 to 6 scenes, such as Downpour, Thrillers and Halloween, on H1771, H1A42, H1A43, H1AB2, H6042, H607C, H6097, H6117, H6125,
 H617A, H617F, H618A, H6199, H61E5, H61F5, H66A0, H7020, H7025, H7029, H705F, H70C2 and H8604.
 A picked colour that matches a white in the lamp's range is sent as that white, and may then show as a temperature, on H1771, H6042, H6046, H605C, H6072, H6076, H607C, H6097, H6099,
-H60A1, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604, and on H6102, H6117, H6125, H6127 and H6144 where they take section brightness.
+H60A1, H60A4, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604, and on H6102, H6117, H6125, H6127 and H6144 where they take section brightness.
 Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
 Layered effects built from scratch on H7020 and H7029 do not wait; their templates do on 1.x.
 Layered uploads on H6042, H6046, H6053, H6072, H6076 and H607C wait on 1.x and 2.01.
@@ -203,7 +203,7 @@ H66A0, H8604 and H607C can now set each DreamView member's brightness and connec
 H1771, H1AB2, H6020, H6053, H6072, H6076, H60B0, H60B2, H61E5, H61F5, H705F and H70C2 can now control an existing
 music DreamView group: switch it, set each member's brightness and connection, or use one brightness for them all.
 
-H1A42, H1A43, H1AB2, H61E5, H61F5, H6199, H705A, H705F, H70B1, H60A1, H70C2, H7020, H7025, H7029 and H7046 take power from the low bit of every `EE 30` report, whatever its subtype.
+H1A42, H1A43, H1AB2, H61E5, H61F5, H6199, H705A, H705F, H70B1, H60A1, H60A4, H70C2, H7020, H7025, H7029 and H7046 take power from the low bit of every `EE 30` report, whatever its subtype.
 H60A6 takes whole power and both part switches from every `EE 30` report, whatever its subtype.
 H6006, H600A, H600B, H601C, H6042, H6102, H6117, H6125, H6127, H612A, H6144, H6159, H6179, H617A, H617C, H617E, H617F, H618A and H619A ignore `EE 30` reports, as their app pages do.
 H70C2 Paint now always starts as number 800, as the lamp's own sketch control does.  Remove any explicit slot from H70C2 Paint automations.

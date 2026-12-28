@@ -1104,6 +1104,18 @@ NEW_MODELS: dict[str, NewModelEvidence] = {
         refused=SegmentColour((((16,), (17, 34, 51)),)),
         refusal_reason="segment 16 out of range 1..15",
     ),
+    "H60A4": NewModelEvidence(
+        release_history="No H60A4 registration in an earlier release candidate.",
+        branch_history="No H60A4 registration on master at b1a38af52.",
+        reference="Eleven colour sections use a two-byte mask, lowest section first.",
+        firmware="1.00.00",
+        hardware="1.00.00",
+        protocol_id=ProtocolId(1, 2),
+        accepted=SegmentColour((((11,), (17, 34, 51)),)),
+        expected_frames=(bytes.fromhex("33 05 15 01 11 22 33 00 00 00 00 00 00 04 00 00 00 00 00 26"),),
+        refused=SegmentColour((((12,), (17, 34, 51)),)),
+        refusal_reason="segment 12 out of range 1..11",
+    ),
     "H7046": NewModelEvidence(
         release_history="No H7046 registration in an earlier release candidate.",
         branch_history="No H7046 registration on master at b4e257ad.",

@@ -537,7 +537,7 @@ _STATIC_REPLIES = {
     ),
     (0x02, 0x0D, 0x14, 0x15): (*_NAME_CHOSEN_STRIPS, "H6179", "H6181", "H6182", "H6195"),
     (0x0B, 0x15): ("H6125", "H6199"),
-    (0x0D, 0x15): ("H1771", "H6020", "H6046", "H6053", "H60A1", "H60A6"),
+    (0x0D, 0x15): ("H1771", "H6020", "H6046", "H6053", "H60A1", "H60A4", "H60A6"),
     (0x0D, 0x2C): ("H60B0",),
     (0x14, 0x15): ("H6072", "H6076", "H60B2"),
     (0x02, 0x0B, 0x0D, 0x15): ("H6102", "H6117", "H6127"),
@@ -620,7 +620,7 @@ def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, ta
 @pytest.mark.parametrize(
     "sku",
     (
-        "H1A42 H1A43 H1AB2 H605C H6072 H6076 H607C H6097 H6099 H60A1 H6199 H61E5 H61F5 "
+        "H1A42 H1A43 H1AB2 H605C H6072 H6076 H607C H6097 H6099 H60A1 H60A4 H6199 H61E5 H61F5 "
         "H66A0 H7020 H7025 H7029 H705A H705F H70C2 H8604"
     ).split(),
 )

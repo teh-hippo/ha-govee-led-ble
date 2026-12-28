@@ -342,7 +342,7 @@ def test_catalogue_refuses_misidentified_or_malformed_scenes(monkeypatch, change
     "sku",
     (
         "H1771 H1A42 H1A43 H1AB2 H6006 H6008 H600A H600B H601C H6020 H6022 H6046 H6053 H605C H6072 H6076 H607C H6093 "
-        "H6097 H6099 H60A1 H60A6 H60B0 H60B2 H6102 H6117 H6125 H6127 H612A H6138 H6139 H613B H613C H613D H613E "
+        "H6097 H6099 H60A1 H60A4 H60A6 H60B0 H60B2 H6102 H6117 H6125 H6127 H612A H6138 H6139 H613B H613C H613D H613E "
         "H6159 H617A H617C H617E H617F "
         "H6181 H6182 H618A H6199 H619A H61E5 H61F5 H66A0 H7020 H7025 H7029 H705A H70C2 H8604"
     ).split(),
@@ -2047,8 +2047,12 @@ def _used_query_domains(resolved_all: tuple[Resolved, ...]) -> set[str]:
     by_code = {int(d): d.name for d in standard_queries.Query.Domain}
     domains: set[str] = set()
     for m in resolved_all:
-        for read in m.reads:
-            frame = frames(m, Query(read, group=1 if read == Read.SEGMENTS else 0))[0]
+        refresh = m.status.power_refresh
+        reread = {*refresh(True), *refresh(False)} if refresh else set()
+        queries = [(read, False) for read in m.reads] + [(read, True) for read in reread]
+        for read, standalone in queries:
+            query = Query(read, group=1 if read == Read.SEGMENTS else 0, standalone=standalone)
+            frame = frames(m, query)[0]
             if frame[0] == QUERY_PREFIX and not (read == Read.LAMP_PRESETS and frame[1] not in by_code):
                 domains.add(by_code[frame[1]])  # a lamp may number its preset list its own way
     return domains

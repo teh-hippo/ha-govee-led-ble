@@ -54,7 +54,7 @@ def test_h605c_offers_no_camera_position() -> None:
 
 
 SCENE_UPLOAD_WAITS = (
-    "H607C H6042 H6046 H6072 H6076 H60A1 H60B0 H60B2 H1771 H7020 H7025 H7029 H7046 H705A H705F H70C2"
+    "H607C H6042 H6046 H6072 H6076 H60A1 H60A4 H60B0 H60B2 H1771 H7020 H7025 H7029 H7046 H705A H705F H70C2"
 ).split()
 
 
@@ -101,7 +101,9 @@ def test_scenes_sent_as_a_diy_effect_do_not_wait(sku: str, families: tuple[int, 
     [
         *(
             (sku, "33051501ffffff0bb8ffb969")
-            for sku in "H1771 H6042 H6046 H6076 H607C H60A1 H60B2 H7020 H7025 H7029 H7046 H705A H705F H70C2".split()
+            for sku in (
+                "H1771 H6042 H6046 H6076 H607C H60A1 H60A4 H60B2 H7020 H7025 H7029 H7046 H705A H705F H70C2"
+            ).split()
         ),
         ("H6072", "330514ffffff0bb8ffb969"),
         ("H60B0", "33050dffffff0bb8ffb969"),

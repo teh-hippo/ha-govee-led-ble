@@ -74,6 +74,7 @@ PALETTE_FAMILIES = (
     ("H6072 H6076", "Breathe, Crossing, Gradient, Jumping, Music, Rainbow, Stacking, Vibrate"),
     ("H607C", "Breathe, Crossing, Dripping, Gleam, Gradient, Graffiti, Lava, None, Rainbow, Strike"),
     ("H60A1 H7020 H7029", "Chasing, Crossing, Fade, Jumping, Marquee, Rainbow, Twinkle"),
+    ("H60A4", "Chasing, Crossing, Fade, Flowing Light, Jumping, Marquee, Spin, Stacking, Starry Sky, Twinkle"),
     ("H60B2", "Bloom, Breathe, Dripping, Gleam, Gradient, Graffiti, Jumping, Marquee, Rainbow, Twinkle"),
     ("H6138 H6139 H613B H613C H613D H613E H6159 H6179 H6181 H6182 H6195", "Fade, Jumping, Twinkle"),
     ("H66A0", "Battle, Chasing, Crossing, Fade, Flexing, Jumping, Marquee, Padding, Rainbow, Smudge, Twinkle"),
@@ -105,6 +106,7 @@ PALETTE_STYLES = (
     ),
     ("H607C", "1, 2, 3, 4, Default, Initial"),
     ("H60A1 H7020 H7029", "Clockwise, Counterclockwise, Cycle, Default, Disperse, Gather, Straight, Subsection, Whole"),
+    ("H60A4", "1, 2, 3, Default"),
     ("H60B2", "Default, Down, Up"),
     (
         "H66A0",
