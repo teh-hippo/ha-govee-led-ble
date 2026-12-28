@@ -276,7 +276,9 @@ as the default for several colours.
 H6097 and H6099 Energetic can now use automatic colour or one chosen colour, starting on red.
 H617A, H617C, H617E, H617F, H618A and H619A name their layer templates as the app does, for example Brilliant1.
 H6053 on 1/1 has six colour pieces on any hardware from 1.00.00 with firmware from 1.00.12.
-H6072 offers layered effects only from firmware 1.01.01 on hardware from 1.00.01.
+H6042 takes its power from its bars: it is on while either bar is on.  Home Assistant checks the bars instead of the main power.
+H6046 and H6053 take their power from their bar switches in the same way.
+H6046, H6053 and H6072 change the sensitivity of a music preset without uploading it again.
 H66A0 Chase starts at speed 100 with red, green and blue.  Its own palette effects are named Padding, Battle1, Battle2, Flexing, Smudge1 and Smudge2.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
@@ -358,7 +360,7 @@ H605C and H6199 Video profiles accept blank-screen delays of 5–59 seconds or 1
 2–30 whole minutes for same tone.  H8604 accepts 15–300 seconds.  Change other saved delays before applying.
 H605C, H6097, H6099 and H8604 accept palette speeds from 1 to 100 for both Basic and Mixed.  Change saved speeds of zero to 1 before applying.
 They list Music last, after Chase.  A new Chase starts with red, green and blue, and on H8604 at speed 100, as the lamp's editor does.
-H6042 and H6046 palette effects accept speeds from 0 to 100 for both Basic and Mixed.  H6042 lists Jumping before Breathe.
+H6042 and H6046 palette effects accept speeds from 1 to 100 for both Basic and Mixed.  Change saved speeds of zero to 1 before applying.  H6042 lists Jumping before Breathe.
 Basic Music hides the sensitivity slider on H605C, H6097, H6099 and H8604.  New designs use 50 and saved designs keep their stored value.
 On H70C2, Stacking and Colorful are Basic-only and require a speed of at least 1.  Other Basic styles accept zero.
 H70C2 keeps saved Day and Night settings and custom Sprawl colours.
@@ -546,7 +548,7 @@ On protocols 1/2 to 1/4, H60A6 offers ring calibration buttons: **Begin ring cal
 On protocol 1/2, H60A6 no longer offers whole-lamp white, as the app does.  Choose a colour instead.
 Lamps the app colours in more than one piece now refuse RGB 1, 1, 1 (the app's no colour) for the whole lamp, as the app does.  Chosen sections still take it.
 Lamps whose pieces follow their light count take it until they report that count.
-H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 with firmware 1.00.12 or later, so other bars on 1/1 still take no colour for the whole lamp.
+H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 or later with firmware 1.00.12 or later, so other bars on 1/1 still take no colour for the whole lamp.
 H60A6 offers no music.  The light has no music modes of its own; the app's music tab uses the phone's microphone.
 H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
 Saved designs keep their names and templates.  These names are now reserved for new saves.
