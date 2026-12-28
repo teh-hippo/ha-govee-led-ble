@@ -857,9 +857,9 @@ function boolean(value: unknown, name: string): boolean {
   if (typeof value !== "boolean") throw new Error(`Malformed Effect Studio server payload: ${name} must be a boolean.`); return value;
 }
 function strings(value: unknown, name: string): string[] { return array(value, name).map((item, index) => string(item, `${name}[${index}]`)); }
-function scalarOption(value: unknown, name: string): boolean | string {
+function scalarOption(value: unknown, name: string): boolean | number | string {
   if (typeof value === "boolean") return value;
-  return string(value, name);
+  return typeof value === "number" ? number(value, name) : string(value, name);
 }
 function scalarValue(value: unknown, name: string): boolean | number | string | null {
   if (value === null || typeof value === "boolean" || typeof value === "string") return value;
