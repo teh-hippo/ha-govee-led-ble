@@ -157,7 +157,7 @@ it("starts a text layer with the motion and time of the selected layer, where te
   expect([layer.action, layer.speed, layer.duration, layer.pixels]).toEqual([3, 7, painted.duration, []]);
   expect(layer.text).toEqual({ value: "", colour: [255, 0, 0], size: "small", position: "top" });
   expect(textLayer({ ...painted, action: 4 }, words).action).toBe(4);
-  const content = { ...drawing(20, 26), layers: [painted, { ...layer, action: 255 }] };
+  const content = { ...drawing(20, 26), layers: [painted, { ...layer, speed: 0 }] };
   expect(decodeDrawing(content)).toEqual(content);
   expect(decodeDrawingCatalogue({ ...picture(drawing(20, 26)), text: words }).text).toEqual(words);
 });

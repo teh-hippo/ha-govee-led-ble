@@ -14,7 +14,7 @@ _WORD = 2
 _HEADER = RGB_SIZE + 3  # background, brightness, mode, count
 _PAINTING = 1 + _WORD + 4 + _WORD  # kind, image length, controls, duration
 _TEXT = 3 + 2 * RGB_SIZE + 1 + 4 + _WORD  # kind, position, length, two colours, size, controls, duration
-_NONE, _LEFT, _RIGHT = 255, 3, 4
+_LEFT, _RIGHT = 3, 4
 _POSITIONS = ("top", "middle", "bottom")
 _SIZES = ("small", "large")
 
@@ -80,7 +80,7 @@ DRAWING = Drawing(
         max_length=50,
         sizes=_SIZES,
         positions=_POSITIONS,
-        actions=(_NONE, _LEFT, _RIGHT),
+        actions=(_LEFT, _RIGHT),
         action=_LEFT,
         colour=(255, 0, 0),
     ),

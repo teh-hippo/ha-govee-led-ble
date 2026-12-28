@@ -108,6 +108,7 @@ def test_curtain_text_layer_shares_the_picture_with_painted_layers(words, record
         _text_layer(size="huge"),
         _text_layer(position="left"),
         _text_layer() | {"action": 0},
+        _text_layer() | {"action": 255},
         _text_layer() | {"pixels": [None] * 520},
     ],
 )
@@ -120,8 +121,10 @@ def test_curtain_text_outside_the_limits_is_refused(layer) -> None:
 
 def test_curtain_text_fills_the_length_limit_and_holds_no_motion() -> None:
     content = catalogue(CURTAIN)["drawing"]["content"]
-    content["layers"] = [_text_layer(value="x" * 50) | {"action": 255}]
-    assert _payload(CURTAIN, content)[6:8] == bytes.fromhex("4200")
+    content["layers"] = [_text_layer(value="x" * 50) | {"speed": 0}]
+    payload = _payload(CURTAIN, content)
+    assert payload[6:8] == bytes.fromhex("4200")
+    assert payload.endswith(bytes.fromhex("01 04 00 64 01 b80b"))
 
 
 @pytest.mark.parametrize("model", [RASTER, COORDINATES])

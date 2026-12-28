@@ -266,7 +266,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
     if (Object.hasOwn(layer, "brightness")) integer(layer.brightness, 0, 100);
     check(roles.includes(layer.role) && typeof layer.target === "string");
     const written = Object.hasOwn(layer, "text");
-    integer(layer.action, 0, written ? 255 : actionMax);
+    integer(layer.action, 0, actionMax);
     integer(layer.speed, 0, 100);
     integer(layer.duration, 100, durationMax);
     check(Number(layer.duration) % 10 === 0);
@@ -336,7 +336,7 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
       check(Array.isArray(names) && names.length > 0 && names.every(name => typeof name === "string"));
     }
     check(Array.isArray(text.actions) && text.actions.includes(text.action));
-    for (const action of text.actions) integer(action, 0, 255);
+    for (const action of text.actions) integer(action, 0, actionMax);
     rgb(text.colour);
   }
   const content = decodeDrawing(value.content);

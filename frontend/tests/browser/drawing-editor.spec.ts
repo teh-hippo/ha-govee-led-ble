@@ -131,7 +131,7 @@ test("paint and undo on the last row of a curtain", async ({ page }) => {
 test("a text layer takes words and settings in place of painting", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/drawing-editor.html?text");
   const layers = () => page.locator("govee-drawing-editor").evaluate((element: HTMLElement & { content: DrawingContent }) =>
-    element.content.layers.map(({ action, pixels, text }) => ({ action, painted: pixels.filter(Boolean).length, text })));
+    element.content.layers.map(({ action, speed, pixels, text }) => ({ action, speed, painted: pixels.filter(Boolean).length, text })));
   await page.getByRole("button", { name: "Add text layer" }).tap();
   const field = page.getByRole("textbox", { name: "Text" });
   await field.fill("Hi 5%!");
@@ -139,10 +139,10 @@ test("a text layer takes words and settings in place of painting", async ({ page
   await expect(field).toHaveValue("Hi !");
   await page.getByRole("group", { name: "Size" }).getByRole("button", { name: "Large" }).tap();
   await page.getByRole("group", { name: "Position" }).getByRole("button", { name: "Bottom" }).tap();
-  await page.getByRole("combobox", { name: "Effect" }).selectOption("255");
+  await page.getByRole("combobox", { name: "Effect" }).selectOption("still");
   await expect(page.getByRole("button", { name: "Paint", exact: true })).toHaveCount(0);
   await page.locator("canvas[aria-label='Drawing grid']").tap();
-  expect((await layers())[1]).toEqual({ action: 255, painted: 0, text: { value: "Hi !", colour: [255, 0, 0], size: "large", position: "bottom" } });
+  expect((await layers())[1]).toEqual({ action: 3, speed: 0, painted: 0, text: { value: "Hi !", colour: [255, 0, 0], size: "large", position: "bottom" } });
   await page.getByRole("tab", { name: "layer 1" }).tap();
   await expect(page.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
 });

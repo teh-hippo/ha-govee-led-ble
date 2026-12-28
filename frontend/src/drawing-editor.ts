@@ -30,7 +30,7 @@ const tools = [
 ] as const;
 const layerName = (role: Role) => role === "overlay" ? "layer" : role;
 const actionNames: Record<number, string> = {
-  0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None", 255: "None",
+  0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None",
 };
 
 export function renderDrawing(content: DrawingContent, catalogue: DrawingCatalogue, disabled: boolean, change: Change) {
@@ -397,9 +397,7 @@ class DrawingEditor extends LitElement {
 
   private detail() {
     const { target, role, priority, speed, action, brightness, text } = this.layer;
-    // A text layer names its own motions, "None" among them, so it is not also offered as "Still".
-    const offersStill = this.catalogue.still && !text;
-    const still = offersStill && speed === 0;
+    const still = this.catalogue.still && speed === 0;
     const shared = !Object.keys(this.catalogue.roles).length;
     const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
     const { mode, layers } = this.content;
@@ -421,7 +419,7 @@ class DrawingEditor extends LitElement {
           const value = (event.target as HTMLSelectElement).value;
           this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? 50 : speed });
         }}>
-          ${offersStill ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
+          ${this.catalogue.still ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
           ${(text ? this.catalogue.text!.actions : actions(target, this.catalogue, mode === "overlay" && layers.length === 1))
             .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>
