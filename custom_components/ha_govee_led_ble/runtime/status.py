@@ -348,8 +348,10 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
 def _dreamview_fields(commands: GroupCommands, domain: str, data: Any) -> dict[FieldKey, object]:
     """Map direct queries and module settings to the same DreamView reads."""
     match domain:
-        case Read.DREAMVIEW | Read.DREAMVIEW_SAME_BRIGHTNESS:
+        case Read.DREAMVIEW:
             return {domain: commands.is_on(data.value)}
+        case Read.DREAMVIEW_SAME_BRIGHTNESS:
+            return {domain: data.value == 1}
         case Read.DREAMVIEW_SATURATION:
             return {domain: data.value}
         case Read.DREAMVIEW_SAMPLE:

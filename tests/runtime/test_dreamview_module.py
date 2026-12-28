@@ -93,12 +93,12 @@ async def test_module_switch_write_changes_switch_only():
         assert await asyncio.wait_for(received.get(), 1) == reply
 
 
-def test_direct_model_keeps_module_brightness_ack_and_flag_semantics():
+def test_one_brightness_for_the_group_is_on_only_when_reported_as_one():
     direct = _model(DreamView(SEPARATE_GROUP, max_members=7, same_brightness=True))
     writes = intents.frames(direct, intents.DreamviewSameBrightness(True))
     assert reply_keys(direct, writes) == [("ack", 0x33, 0x60)]
     assert decode(direct, frame(0x33, 0x60, 4, 0)) == Ack(("ack", 0x33, 0x60), True)
-    for model, expected in ((MODEL, False), (direct, True)):
+    for model in (MODEL, direct):
         assert decode(model, frame(0xAA, 0x60, 4, 2)) == Reply(
-            ("dreamview_module", 4), {"dreamview_same_brightness": expected}
+            ("dreamview_module", 4), {"dreamview_same_brightness": False}
         )
