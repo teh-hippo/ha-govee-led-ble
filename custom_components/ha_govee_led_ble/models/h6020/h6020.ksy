@@ -908,7 +908,7 @@ types:
         valid:
           any-of: [0, 1]
       - id: code
-        type: u2be
+        type: u2le
         if: state == 1
       - id: padding
         type: u1
@@ -1235,7 +1235,7 @@ types:
         if: _io.size >= 2
       - id: code
         doc: The white noise, while the source is white noise.
-        type: u2be
+        type: u2le
         if: source == 1 and _io.size >= 4
       - id: unknown_tail
         size-eos: true

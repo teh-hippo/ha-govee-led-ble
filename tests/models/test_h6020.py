@@ -414,7 +414,7 @@ async def test_forget_phone_works_while_a_phone_plays(hass, setup_entry, lamp) -
 @pytest.mark.parametrize(
     ("register", "value", "command"),
     [
-        ("white_noise", 507, "33 75 01 01 fb"),
+        ("white_noise", 507, "33 75 01 fb 01"),
         ("white_noise", 0, "33 75 00"),
         ("white_noise_enabled", 1, "33 7a 00"),
         ("white_noise_enabled", 0, "33 7a 01"),
@@ -428,7 +428,7 @@ def test_speaker_commands(register: str, value: int, command: str) -> None:
 
 def test_speaker_records_report_the_white_noise_its_switch_and_the_volume() -> None:
     model = resolve_for(MODEL, protocol="1/3")
-    payload = bytes.fromhex("01 01 01 71 04 01 02 01 fb 7a 01 00 79 01 28")
+    payload = bytes.fromhex("01 01 01 71 04 01 02 fb 01 7a 01 00 79 01 28")
     assembly = BulkAssembly()
     for packet in bulk_frames(payload):
         reply = decode(model, packet, assembly)
