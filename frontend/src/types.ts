@@ -181,7 +181,8 @@ export interface SpatialControls {
   palette_min: number;
   advanced: boolean;
   options: Record<string, (string | number)[]>;
-  ranges: Record<string, { min: number | string; max: number | string; step: number }>;
+  /** A limit naming another field keeps `gap` away from it. */
+  ranges: Record<string, { min: number | string; max: number | string; step: number; gap: number }>;
   labels: Record<string, string>;
 }
 

@@ -739,7 +739,8 @@ function decodeSpatialRanges(value: unknown): SpatialControls["ranges"] {
   const bound = (item: unknown) => typeof item === "string" ? item : number(item, "range");
   return Object.fromEntries(Object.entries(record(value, "ranges")).map(([field, item]) => {
     const range = record(item, field);
-    return [field, { min: bound(range.min), max: bound(range.max), step: range.step === undefined ? 1 : number(range.step, "step") }];
+    return [field, { min: bound(range.min), max: bound(range.max), step: range.step === undefined ? 1 : number(range.step, "step"),
+      gap: range.gap === undefined ? 0 : number(range.gap, "gap") }];
   }));
 }
 
