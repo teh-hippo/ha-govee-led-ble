@@ -3,10 +3,9 @@
 from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
-from ..music_replies import bar_colours
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, PolledRead, Read
-from ..vocab import send_section_rgb_and_kelvin, white_by_bar
+from ..vocab import bar_colours, send_section_rgb_and_kelvin, white_by_bar
 from .bar_power import BAR_POWER
 from .colour import BARS
 from .effects import PALETTE

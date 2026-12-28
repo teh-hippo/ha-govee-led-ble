@@ -113,6 +113,7 @@ from .music_effects import (
     separation,
 )
 from .music_replies import (
+    bar_colours,
     described_music,
     every_colour_inline,
     single_music,
@@ -533,6 +534,7 @@ __all__ = [
     "VideoSettings",
     "WhiteBalanceGains",
     "Writers",
+    "bar_colours",
     "brightness_block",
     "bulb_spin_layers",
     "capped_day_and_night",
