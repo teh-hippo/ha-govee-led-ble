@@ -1,6 +1,6 @@
 import { blankAdvancedContent } from "./advanced-effect-model";
 import { cloneBuiltInDefaultBaselines } from "./built-in-default-state";
-import { newEffectKindForCategory, singleTemplateId, type CustomEffectListEntry } from "./custom-effect-list";
+import { newEffectKindForCategory, type CustomEffectListEntry } from "./custom-effect-list";
 import { serialiseEditableContent, type EditorOwner } from "./editor-state";
 import {
   blankCustomEffect,
@@ -208,27 +208,6 @@ export class PanelEditorController {
     if (!content) return;
     this.openEditableTemplate(label, content, `template:music:${mode}`,
       { section: "custom", category: "music" }, explicit, epoch);
-  }
-
-  public openDefaultAvailableTemplate(category: CustomEffectCategory, epoch: number): void {
-    const catalogue = this.model.modelCatalogue;
-    if (!catalogue || category !== "single-layer") {
-      this.clearSelection(epoch);
-      return;
-    }
-    if (this.model.customEffectKindAvailable("painted")) {
-      this.openEditableDraft("Paint", blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount),
-        "template:paint", { section: "custom", category }, false, epoch);
-      return;
-    }
-    const family = catalogue.palette?.effects[0];
-    if (family && this.model.customEffectKindAvailable("palette")) {
-      const first = family.styles[0];
-      this.openEditableDraft(family.label, blankCustomEffect("palette", catalogue, family.family, first.style),
-        singleTemplateId(family.family, first.style), { section: "custom", category }, false, epoch);
-      return;
-    }
-    this.clearSelection(epoch);
   }
 
   public newEffect(kind: NewEffectKind, epoch?: number, initial?: InitialEffect): void {

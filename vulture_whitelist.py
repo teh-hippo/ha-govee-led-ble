@@ -58,12 +58,9 @@ _._attr_entity_registry_visible_default  # select.py
 _._attr_entity_registry_enabled_default  # select.py
 _.current_option  # select.py
 _.async_select_option  # select.py
-_.native_value  # sensor.py, number.py
-_._attr_native_min_value  # number.py
 _.native_min_value  # number.py
 _.native_step  # number.py
 _._attr_native_max_value  # number.py, Home Assistant reads entity bounds
-_.native_max_value  # number.py
 _.async_set_native_value  # number.py
 
 # --- Kaitai fields: set on a generated object, then read by its serializer ---
@@ -106,14 +103,11 @@ _.len_payload
 # --- Effect authoring fields projected from dataclasses into saved JSON ---
 _.distance
 _.enter_exit
-_.change_speed
 _.scope_high
 _.scope_low
 
 # --- Model data read through generic projection ---
 _.async_press  # Home Assistant button callback
-_.SOLID  # PictureStyle members are iterated by the Studio projection
-_.SMOOTH
 _.DELICATE
 
 # --- Kaitai generated classes expose these through their generated protocols ---
@@ -122,9 +116,6 @@ _.len_segments  # H61F5 preset segment payload length
 _.num_positions  # H61F5 preset reorder count
 _.colour_flag  # whole-light music colour selector
 _.len_effect  # raster_drawing prefixes the complete graffiti body
-_.aurora_speed
-_.effect_speed
-_.opaque_tail  # h6093.ksy retains the extension on source edits
 _.flow_speed  # source_fade.ksy writes the top flow speed
 _.backdrop  # h70b1.ksy text_line
 _.glyph_size  # h70b1.ksy text_line

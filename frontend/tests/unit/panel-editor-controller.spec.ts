@@ -554,11 +554,6 @@ test("actual paint and single controller paths use target defaults on open, rese
     expect(model.content).toEqual(initial);
     expect(model.previewCapability).toBeUndefined();
   }
-  controller.openDefaultAvailableTemplate("single-layer", model.editorTransitionEpoch);
-  expect(model.content).toMatchObject({ kind: "painted", brightness: 60, segments: Array(23).fill(null) });
-  catalogue.custom_kinds = catalogue.custom_kinds.filter(kind => kind !== "painted");
-  controller.openDefaultAvailableTemplate("single-layer", model.editorTransitionEpoch);
-  expect(model.content).toMatchObject({ kind: "palette", family: 0, speed: 10 });
   controller.newEffect("painted");
   expect(model.content).toMatchObject({ segments: Array(23).fill(null) });
   expect(model.previewCapability).toBeUndefined();
@@ -911,22 +906,6 @@ test("Reset restores a new effect name and blank content", () => {
   expect(model.name).toBe("New Advanced effect");
   expect(model.content).toEqual(blankAdvancedContent());
   expect(model.editorAction("reset")?.enabled).toBe(false);
-});
-
-test("Advanced waits for New or a saved effect instead of opening a redundant starter", () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.devices = [device("entry-a", "TEST-PAINT")];
-  model.selectedDeviceId = "entry-a";
-  installTestCatalogue(model);
-  const controller = editor(model);
-  const transitionEpoch = controller.beginTransition();
-
-  controller.openDefaultAvailableTemplate("advanced", transitionEpoch);
-
-  expect(model.name).toBe("");
-  expect(model.editorSource.kind).toBe("none");
-  expect(model.editorAction("cancel")?.visible).toBe(false);
 });
 
 test("layered scene Reset retains its name", () => {
