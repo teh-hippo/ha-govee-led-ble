@@ -153,7 +153,7 @@ def _describe_video(
         ("movie", "game"),
         video(offers_brightness=inline),
         sound=uploads_scenes_and_plays_video_sound,
-        edges=via.edge_levels(preserve_pair=True) if edges else None,
+        edges=via.edge_levels(preserve_pair=True, start=100) if edges else None,
         brightness=whole,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if edges else None,

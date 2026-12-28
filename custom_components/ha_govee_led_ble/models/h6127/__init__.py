@@ -17,7 +17,6 @@ from ..identity import (
 from ..product import Declaration, Lights, Observation, Operations, Reports, Specification, Unit, White
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
-    SHORT_LIST_NAMES,
     StaticColour,
     calm_by_default,
     colour_from_mode_reply_not_mode_0b,
@@ -35,6 +34,9 @@ from .paint import PAINT
 from .palette import PALETTE as DEVICE_PAGE_PALETTE
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
+
+# What its short list calls the scenes that the catalogue names with a variant letter.
+_SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
@@ -102,13 +104,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     elif segmented:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=SHORT_LIST_NAMES),
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=_SHORT_LIST_NAMES),
             via.select_scene,
             confirm=trusted,
         )
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=SHORT_LIST_NAMES), via.select_scene, confirm=trusted
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=_SHORT_LIST_NAMES), via.select_scene, confirm=trusted
         )
     if own_editors:
         yield from _own_editors(unit, spec, via, full=pair == "10/3", ten=ten, confirm=trusted)

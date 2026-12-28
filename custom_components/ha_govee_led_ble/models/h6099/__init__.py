@@ -52,7 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ("movie", "game"),
         VIDEO,
         sound=True,
-        edges=via.edge_levels(preserve_pair=True),
+        edges=via.edge_levels(preserve_pair=True, start=100),
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS),
         border=unit.wifi_firmware.at_least("1.00.11"),

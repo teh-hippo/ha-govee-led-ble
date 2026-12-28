@@ -1,9 +1,10 @@
 """Drawings on one bulb."""
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
 from ..drawing import Canvas, Drawing
+from ..vocab import RED
 
 _WIRE = schema_root("h7046")
 _WORD = 2
@@ -36,4 +37,7 @@ DRAWING = Drawing(
     modes=("overlay", "animation"),
     ordered=(("animation", "frame"),),
     speed=50,
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

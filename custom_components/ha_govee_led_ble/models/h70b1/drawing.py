@@ -3,11 +3,12 @@
 import string
 from typing import Any
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
 from ..drawing import Canvas, Drawing, TextRules
+from ..vocab import RED
 
 _WIRE = schema_root("h70b1")
 _WORD = 2
@@ -86,4 +87,7 @@ DRAWING = Drawing(
     ),
     pictures=True,
     slowest=1,
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

@@ -18,7 +18,6 @@ from ..product import Declaration, Observation, Operations, Reports, Specificati
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     MUSIC_PALETTE,
-    SHORT_LIST_NAMES,
     PaletteSpec,
     StaticColour,
     calm_by_default,
@@ -47,6 +46,9 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
     combined_speed_min=0,
     combined_max=4,
 )
+
+# What its short list calls the scenes that the catalogue names with a variant letter.
+_SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
@@ -120,7 +122,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                     if fw.at_least("1.01.20")
                     else (0, 1, 4, 5, 7, 8, 9)
                 ),
-                names=SHORT_LIST_NAMES,
+                names=_SHORT_LIST_NAMES,
             ),
             via.select_scene,
             confirm=trusted,

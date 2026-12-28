@@ -90,6 +90,7 @@ class OwnPaletteFamily(PaletteFamily, ABC):
     """A palette effect whose settings and body are the lamp's own."""
 
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
+    speed_min: int
 
     @abstractmethod
     def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
@@ -196,7 +197,7 @@ class PaletteSpec:
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:
             return family.speed_min
-        return 0 if isinstance(family, OwnPaletteFamily) else self.basic_speed_min
+        return self.basic_speed_min
 
     def own_body(self, pairs: tuple[tuple[int, int], ...]) -> bool:
         """Whether the lamp builds the body itself."""

@@ -6,7 +6,6 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
-    SHORT_LIST_NAMES,
     StaticColour,
     calm_by_default,
     colour_from_section_pages_not_mode_0b,
@@ -21,6 +20,9 @@ from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploa
 from .paint import PAINT
 from .palette import PALETTE
 from .templates import templates
+
+# What its short list calls the scenes that the catalogue names with a variant letter.
+_SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
@@ -61,7 +63,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait))
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=SHORT_LIST_NAMES), via.select_scene
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=_SHORT_LIST_NAMES), via.select_scene
         )
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
         pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")

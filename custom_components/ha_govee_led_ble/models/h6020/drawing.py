@@ -2,10 +2,11 @@
 
 from typing import Any
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ..drawing import Canvas, Drawing
+from ..vocab import RED
 
 _OUTER_CAPACITY = int(schema_root("h6020").RasterCapacity.outer)
 _LAYERS = 10
@@ -65,4 +66,7 @@ DRAWING = Drawing(
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
     speed=50,
     modes=("overlay", "animation", "mixed"),
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

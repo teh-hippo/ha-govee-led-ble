@@ -51,7 +51,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ("movie",),
         video(hdr=hdr),
         sound=True,
-        edges=via.edge_levels(preserve_pair=True),
+        edges=via.edge_levels(preserve_pair=True, start=100),
         blank_screen=BLANK_SCREEN,
         border=True,
         controls=controls(hdr=hdr),

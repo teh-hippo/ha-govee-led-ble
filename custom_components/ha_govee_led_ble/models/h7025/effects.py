@@ -102,6 +102,7 @@ def _family(
             for index, value in enumerate(substyles, 1)
         ),
         supports_multi=False,
+        speed_min=0,
         settings=settings or {},
         substyle_setting=substyle_setting,
         palette_min=1,

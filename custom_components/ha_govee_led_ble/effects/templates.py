@@ -8,8 +8,6 @@ from ..models.vocab import NativePreset
 from .layers import preset_layer_content
 from .native import content as native_content
 
-_DEFAULT_PERCENT = 100
-
 
 def music_template(model: Resolved, slug: str) -> dict[str, Any]:
     if model.music is None:
@@ -55,8 +53,8 @@ def video_template(model: Resolved, slug: str) -> dict[str, Any]:
         "sound_effects_softness": None if video.fresh else defaults.softness,
         "white_balance_position": None,
         "relative_brightness": (
-            dict.fromkeys(video.zones, _DEFAULT_PERCENT)
-            if "relative_brightness" in settings and not video.fresh
+            dict.fromkeys(video.zones, video.edge_start)
+            if "relative_brightness" in settings and video.edge_start is not None
             else None
         ),
         "blank_screen": False if "blank_screen" in settings and not video.fresh else None,

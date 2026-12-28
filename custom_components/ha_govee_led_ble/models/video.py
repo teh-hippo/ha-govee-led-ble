@@ -258,6 +258,7 @@ class Video:
     registers: frozenset[VideoSetting] = frozenset()
     controls: tuple[VideoControl, ...] = ()
     preserve_edge_pair: bool = False
+    edge_start: int | None = None  # where every edge starts; None: the lamp's own level
 
     @property
     def fresh(self) -> FreshVideo | None:

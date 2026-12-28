@@ -2,10 +2,11 @@
 
 from typing import Any
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
 from ..drawing import Canvas, Drawing
+from ..vocab import RED
 
 _WIRE = schema_root("h6022")
 _WORD = 2
@@ -45,4 +46,7 @@ DRAWING = Drawing(
     speed=50,
     slowest=1,
     modes=("overlay", "animation", "mixed"),
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

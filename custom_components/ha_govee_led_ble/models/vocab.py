@@ -116,7 +116,7 @@ from .music_replies import (
     styled_music,
 )
 from .part_status import INDIVIDUAL_SWITCHES
-from .scenes import SHORT_LIST_NAMES, Scenes
+from .scenes import Scenes
 from .static_colour import (
     StaticColour,
     colour_from_mode_reply,
@@ -450,7 +450,6 @@ __all__ = [
     "PALETTE_STREAM",
     "RED",
     "REGISTER_BRIGHTNESS_COMMANDS",
-    "SHORT_LIST_NAMES",
     "STANDARD_CONFIRM",
     "STRING_COUNTS",
     "VIOLET",

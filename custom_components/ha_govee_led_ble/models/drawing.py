@@ -98,11 +98,14 @@ class Drawing:
     speed: int
     slowest: int  # the least speed the editor offers
     modes: tuple[str, ...]
+    colour: Rgb  # of the first painted cell, over the background
+    background: Rgb
+    brightness: int
     durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
     action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
     still: bool = False  # a layer at speed zero holds still
-    layer_brightness: bool = False  # each layer has its own brightness, from 0
+    layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
@@ -124,8 +127,8 @@ class Drawing:
             "speed": self.speed,
             "duration": duration,
             "priority": 1,
-            "pixels": [[255, 0, 0], *([None] * (canvas.width * canvas.height - 1))],
-        } | ({"brightness": 100} if self.layer_brightness else {})
+            "pixels": [list(self.colour), *([None] * (canvas.width * canvas.height - 1))],
+        } | ({"brightness": self.layer_brightness} if self.layer_brightness is not None else {})
         return {
             "drawing": {
                 "width": canvas.width,
@@ -135,7 +138,7 @@ class Drawing:
                 "durations": list(self.durations) or None,
                 "speed_min": self.slowest,
                 "still": self.still,
-                "layer_brightness": self.layer_brightness,
+                "layer_brightness": self.layer_brightness is not None,
                 "cells": canvas.cells,
                 "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
@@ -150,8 +153,8 @@ class Drawing:
                 "content": {
                     "kind": "drawing",
                     "mode": "overlay",
-                    "background": [255, 255, 255],
-                    "brightness": 100,
+                    "background": list(self.background),
+                    "brightness": self.brightness,
                     "layers": [layer],
                 },
             }
@@ -160,7 +163,7 @@ class Drawing:
     def _layer(self, value: object, mode: str) -> Layer:
         written = self.text is not None and isinstance(value, Mapping) and "text" in value
         keys = ("role", "target", "action", "speed", "duration", "priority", "pixels", *(("text",) if written else ()))
-        raw = _fields(value, *keys, *(("brightness",) if self.layer_brightness else ()))
+        raw = _fields(value, *keys, *(("brightness",) if self.layer_brightness is not None else ()))
         role, target = raw["role"], raw["target"]
         roles = {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
         if role not in roles:
@@ -187,7 +190,7 @@ class Drawing:
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
             () if written else _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
-            integer(raw, "brightness", 0, 100) if self.layer_brightness else 100,
+            integer(raw, "brightness", 0, 100) if self.layer_brightness is not None else 100,
             text,
         )
 

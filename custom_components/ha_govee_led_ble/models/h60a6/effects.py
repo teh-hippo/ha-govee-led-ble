@@ -1,11 +1,12 @@
 """Native effects, painting and Graffiti on the ceiling light."""
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.writers.drawing import Layer
 from ..drawing import Canvas, Drawing
 from ..vocab import (
     MUSIC_PALETTE,
     NATIVE_BODY_SUBTYPE,
+    RED,
     EffectKind,
     NativeEffects,
     NativeFamily,
@@ -221,7 +222,10 @@ DRAWING = Drawing(
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,
     slowest=0,
-    layer_brightness=True,
+    layer_brightness=100,
     modes=("overlay", "animation"),
     speed=50,
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

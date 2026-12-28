@@ -109,6 +109,7 @@ PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE = replace(
             code=140,
             key="strike",
             label="Strike",
+            speed_min=0,
             substyles=(PaletteSubstyle(0, "default", "Default"),),
             supports_multi=False,
             palette_min=1,
