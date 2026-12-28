@@ -732,7 +732,7 @@ def test_whole_lamp_takes_no_colour_only_with_one_colour_piece() -> None:
     bars = registry.MODELS["H6053"]
     for protocol, firmware, hardware, refused in (
         ("1/1", "1.00.12", "1.00.00", True),
-        ("1/1", "1.00.12", "1.00.01", False),
+        ("1/1", "1.00.12", "2.01.00", True),
         ("1/1", "1.00.11", "1.00.00", False),
         ("2/1", "1.00.11", "1.00.00", True),
     ):
