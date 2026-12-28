@@ -590,8 +590,9 @@ Below hardware 1.00.02, every H6117 controller offers only its own music, palett
 From hardware 1.00.02, a name-chosen H6117 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 H6102, H6125, H6127 and H6117 (hardware 1.00.02 on) without a protocol ID now read power alone, every two seconds, and the mode after power changes.  Brightness, colour and section writes are confirmed by acknowledgement, and section colours are no longer read.
 Without a protocol ID, their scene, palette, Paint and music writes are confirmed by the lamp's acknowledgement, with no mode read-back.
-H6127 without a protocol ID sizes Paint from the light count the lamp reports unasked.
+H6127 without a protocol ID sizes Paint from any light count the lamp reports unasked, up to 256 lights.
 Colour, white and section writes are confirmed without reading the mode back.  When an effect was running, it shows as off once the write is confirmed.
+H6006, H6008, H600A, H600B, H601C, H6138, H6139, H613B to H613E, H6181, H6182 and H6195 confirm colour and white writes by the lamp's acknowledgement.
 On protocol 1/x, H6117 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01.
 From hardware 1.00.02 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
