@@ -954,7 +954,7 @@ types:
       bars:
         pos: 0
         type: colour_reply
-      modern:
+      colour_layout:
         pos: 0
         type: segmented_reply
   colour_reply:

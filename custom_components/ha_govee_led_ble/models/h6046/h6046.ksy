@@ -174,7 +174,7 @@ types:
             'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
   whole_mode:
     seq:
-      - id: modern
+      - id: colour_layout
         type: segmented_reply
   upload_body:
     seq:

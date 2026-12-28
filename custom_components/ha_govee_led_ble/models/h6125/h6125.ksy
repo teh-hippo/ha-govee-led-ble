@@ -978,7 +978,7 @@ types:
         size-eos: true
   static_reply:
     instances:
-      modern:
+      colour_layout:
         pos: 0
         type: flag_and_kelvin_reply
     seq:

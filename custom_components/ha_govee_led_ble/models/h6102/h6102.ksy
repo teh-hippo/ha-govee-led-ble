@@ -230,7 +230,7 @@ types:
       signed_kelvin:
         pos: 0
         type: signed_kelvin_reply
-      modern:
+      colour_layout:
         pos: 0
         type: flag_and_kelvin_reply
   flag_and_kelvin_reply:
@@ -1009,7 +1009,7 @@ types:
         size-eos: true
   static_reply:
     instances:
-      modern:
+      colour_layout:
         pos: 0
         type: flag_and_kelvin_reply
     seq:

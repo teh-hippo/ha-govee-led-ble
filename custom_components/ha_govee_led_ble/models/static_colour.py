@@ -49,13 +49,13 @@ def colour_from_section_pages(data: Any) -> Reading:
 
 def colour_from_section_pages_not_mode_0b(data: Any) -> Reading:
     """The same, but a mode reply of 0x0B does not confirm steady colour; the lamp also sends it in other modes."""
-    body = getattr(data.mode_body, "modern", data.mode_body)
+    body = getattr(data.mode_body, "colour_layout", data.mode_body)
     return Reading(_kelvin(body), confirms_mode=_tag(data) != ColourMode.static_0b.value)
 
 
 def colour_from_mode_reply(data: Any) -> Reading:
     """The lamp has one colour, and the mode reply carries it."""
-    return _whole(data, getattr(data.mode_body, "modern", data.mode_body))
+    return _whole(data, getattr(data.mode_body, "colour_layout", data.mode_body))
 
 
 def colour_from_mode_reply_not_mode_0b(data: Any) -> Reading:
@@ -123,7 +123,7 @@ class WhiteBars:
     bars: tuple[tuple[int, ...], ...]
 
     def __call__(self, data: Any) -> Reading:
-        body = getattr(data.mode_body, "modern", data.mode_body)
+        body = getattr(data.mode_body, "colour_layout", data.mode_body)
         fields: dict[Any, object] = {}
         for n, (sections, value) in enumerate(zip(self.bars, (body.left_kelvin, body.right_kelvin), strict=True), 1):
             fields["bar_kelvin", n] = value
