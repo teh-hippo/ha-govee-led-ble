@@ -392,3 +392,13 @@ def test_h6179_names_scene_8_as_the_app_does() -> None:
     model = resolve_for(MODELS["H6179"], "1/1", firmware="1.08.00", hardware="3.00.01")
     assert model.scenes is not None
     assert [each.label for each in model.scenes.by_name.values() if each.code == 8] == ["Twinkle"]
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "10/1", None])
+@pytest.mark.parametrize("firmware", ["1.01.16", "1.01.19"])
+def test_h6127_oldest_firmware_takes_eight_colours_and_music_styles(protocol, firmware) -> None:
+    model = resolve_for(MODELS["H6127"], protocol, firmware=firmware, hardware="1.00.01")
+    effect = PaletteDiy(((4, 8),), 50, ((255, 0, 0),) * 8, combined=False, code=17)
+    assert frames(model, effect)
+    with pytest.raises(ValueError):
+        frames(model, PaletteDiy(((0, 0), (1, 0)), 50, ((255, 0, 0),), combined=True, code=17))

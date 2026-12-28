@@ -17,13 +17,10 @@ from ..identity import (
 from ..product import Declaration, Lights, Observation, Operations, Reports, Specification, Unit
 from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
-    MUSIC_PALETTE,
-    PaletteSpec,
     StaticColour,
     colour_from_mode_reply_not_mode_0b,
     colour_from_section_pages_not_mode_0b,
     flagged,
-    replace,
     send_section_rgb,
     send_section_rgb_and_kelvin,
     send_whole_temperature_flag,
@@ -36,17 +33,6 @@ from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
 # Four colours a palette, and no rhythm style.
-FOUR_COLOUR_PALETTE = PaletteSpec(
-    families=tuple(
-        replace(family, palette_max=4, substyles=tuple(style for style in family.substyles if style.key != "rhythm"))
-        for family in PALETTE.families
-    ),
-    default_colours=MUSIC_PALETTE[:4],
-    basic_speed_min=1,
-    combined_speed_min=0,
-    combined_max=4,
-)
-
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
 identity_reads = connect_reads()
@@ -148,13 +134,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 def _own_editors(
     unit: Unit, spec: Specification, via: Operations, *, ten: bool, confirm: Observation | None
 ) -> Iterator[Declaration]:
-    """The lamp's own music and palettes, with four colours a palette below 1.01.20."""
+    """The lamp's own music and palettes, which combine from 1.01.20."""
     yield spec.music(PLAIN_MUSIC, via.plain_music, sensitivity=(0, 99), confirm=confirm)
-    palettes = (
-        unit.menu.palettes(PALETTE, combined=True)
-        if unit.firmware.at_least("1.01.20")
-        else unit.menu.palettes(FOUR_COLOUR_PALETTE)
-    )
+    palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.01.20"))
     yield spec.design(
         palettes,
         via.strip_palette_upload if ten else via.counted_upload_then_start.with_before_write_interval(0.12),
