@@ -473,9 +473,9 @@ On hardware 1.x and 2.01 they wait 120 ms before each scene write.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects keep the brightness algorithm each layer was given.
 H1A42, H1A43, H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.00 on 1/1 and 1/2), H6102, H6125 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
-Where those five offer the short scene list, Twinkle, Snow Flake, Energetic and Rainbow now have those names, as in the app.
 Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant1 and 2,
 Colorful starry sky, Colorful meteor1 and 2, Colorful meteor shower1 and 2 and Sparkle.
+The short scene list on H6102, H6117, H6125, H6127 and H6144 now uses the names Twinkle, Snow Flake, Energetic and Rainbow, as in the app.
 H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
 On these lamps the numbered templates are now named without a space, as the lamp's app names them:
 Brilliant1 and 2, Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
