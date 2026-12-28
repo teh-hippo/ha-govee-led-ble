@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection, Read
+from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
@@ -31,6 +31,15 @@ from .templates import templates
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+
+
+# Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
+# It never reads brightness or the section pages, so their writes stand on their acknowledgement.
+_POWER_HEARTBEAT = (
+    Reports.on_connect(ConnectRead(Read.POWER)),
+    Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
+    Reports.after_power_change(Read.COLOUR_MODE),
+)
 # Tags that only the shared reader reports.
 _SHARED_READER_MODES = frozenset(
     {
@@ -62,19 +71,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_or_its_reported_rgb,
     )
     lights = 50
+    brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(6, 254) if unit.hardware_1x else via.percent,
+        brightness=brightness(confirm=read.ack) if unit.name_chosen else brightness,
         rgb=colour,
         white=white,
-        confirm_white=Read.SEGMENTS if shared_reader else None,
+        confirm_white=Read.SEGMENTS if shared_reader and not unit.name_chosen else None,
     )
     yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
-    if pair is None and segmented:
-        yield spec.settings(via.gradual(recover=False))
+    if pair is None:
+        yield spec.settings((via.gradual if segmented else via.gradual_14)(recover=False))
     else:
         yield spec.settings(via.gradual if standard or pair == "10/3" else via.gradual_14)
 
@@ -90,10 +100,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights)
     else:
         yield _palettes_without_protocol(unit, spec, via)
+    if unit.name_chosen:
+        yield spec.reports(*_POWER_HEARTBEAT)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_SHARED_READER_MODES))
-    if shared_reader:
+    if shared_reader and not unit.name_chosen:
         yield spec.reports(
             read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )
