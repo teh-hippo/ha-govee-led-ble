@@ -676,11 +676,6 @@ class Commands:
         identity.wifi_firmware = identity.wifi_hardware = None
         complete = False
         try:
-            if self.identity.model.connection.bulk_connect:
-                counted = identity.count_replies
-                await self.read([Query(Read.BULK_STATUS)], identity=True)
-                if Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect and identity.count_replies == counted:
-                    identity.physical_ic_count = None
             for step in identity.identity_reads:
                 if step.unless_known and getattr(identity, step.read) is not None:
                     continue
@@ -695,6 +690,12 @@ class Commands:
                     for query in queries:
                         (frame,) = self._query_frames(query)
                         await self._exchange.wait_for_identity_reply(query.read, frame, step.reply_interval)
+            # After the single reads, so it is asked for as many sections as the lamp says it has.
+            if self.identity.model.connection.bulk_connect:
+                counted = identity.count_replies
+                await self.read([Query(Read.BULK_STATUS)], identity=True)
+                if Read.PHYSICAL_IC_COUNT in self.model.connection.bulk_connect and identity.count_replies == counted:
+                    identity.physical_ic_count = None
             complete = True
         except asyncio.CancelledError:
             await self.link.release()

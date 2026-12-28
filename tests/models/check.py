@@ -687,8 +687,8 @@ def _identity(model: Product) -> list[str]:
         errors.append("identity_reads must not duplicate a query")
     if any(step.read in IDENTITY_READS for m in variants for step in m.status.connect):
         errors.append("identity queries belong in identity_reads, not status.connect")
-    if reads and model.connection.bulk_connect:
-        errors.append("a combined identity reply replaces individual identity reads")
+    if model.connection.bulk_connect and {step.read for step in reads} - {Read.CONFIGURED_STRINGS}:
+        errors.append("a combined identity reply replaces every identity read but the string count")
     prefix = reads[: len(VERSION_READS)]
     used = model.required_reads | _version_checks(model)
     optional = {Read.HARDWARE} if Read.HARDWARE not in used else set()
