@@ -157,7 +157,7 @@ def test_the_last_override_naming_the_model_sets_its_speed() -> None:
     assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
 
 
-def test_speed_adjusts_only_the_first_variant() -> None:
+def test_speed_adjusts_only_the_first_effect() -> None:
     raw = _raw()
     scene = raw["data"]["categories"][0]["scenes"][0]
     scene["lightEffects"].append(_effect(12, speedInfo=scene["lightEffects"][0]["speedInfo"]))
@@ -181,7 +181,7 @@ def test_builds_the_catalogue_the_loader_reads(tmp_path: Path) -> None:
     catalogue = build_catalogue(_raw(), SKU)
     effects = catalogue["effects"]
 
-    assert [(e["name"], e.get("variant")) for e in effects] == [
+    assert [(e["name"], e.get("effect_name")) for e in effects] == [
         ("Sunrise", None),
         ("Tide", "Calm"),
         ("Tide", "#1"),

@@ -178,8 +178,8 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
         categories.append({"id": category_id, "name": str(category["categoryName"])})
         for scene in category.get("scenes", []):
             scene_id, name = int(scene["sceneId"]), str(scene["sceneName"])
-            variants = scene.get("lightEffects", [])
-            for index, source in enumerate(variants):
+            light_effects = scene.get("lightEffects", [])
+            for index, source in enumerate(light_effects):
                 effect = _resolved_effect(source, sku)
                 effect_id = int(effect["scenceParamId"])
                 if (scene_id, effect_id) in identities:
@@ -187,7 +187,7 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                 identities.add((scene_id, effect_id))
                 scene_type = int(effect.get("sceneType", scene.get("sceneType", 2)))
                 SceneType(scene_type)
-                variant = str(effect.get("scenceName") or "") or (f"#{index}" if len(variants) > 1 else "")
+                effect_name = str(effect.get("scenceName") or "") or (f"#{index}" if len(light_effects) > 1 else "")
                 entry: dict[str, Any] = {
                     "category_id": category_id,
                     "scene_id": scene_id,
@@ -199,17 +199,20 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                 entry.update(annotations_for(sku, scene_id, effect_id))
                 if command_version := int(effect.get("cmdVersion") or 0):
                     entry["command_version"] = command_version
-                if variant:
-                    entry["variant"] = variant
+                if effect_name:
+                    entry["effect_name"] = effect_name
                 if scene_type != SceneType.PLAIN:
                     if param := str(effect.get("scenceParam") or ""):
                         entry["param"] = param
                     if codes := effect.get("diyEffectCode"):
                         entry["diy_effect_codes"] = [int(code) for code in codes]
-                    # Speed belongs to the scene and adjusts only its first variant.
+                    # Speed belongs to the scene and adjusts only its first effect.
                     if index == 0 and (
                         speed := _speed(
-                            effect, _speed_info(source, sku), scene_type, f"{name}-{variant}" if variant else name
+                            effect,
+                            _speed_info(source, sku),
+                            scene_type,
+                            f"{name}-{effect_name}" if effect_name else name,
                         )
                     ):
                         entry["speed"] = speed

@@ -118,7 +118,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
         raise ValueError(f"invalid scene catalogue {catalogue}")
     categories = {category["id"]: category["name"] for category in data["categories"]}
     names = [
-        effect["name"] if not effect.get("variant") else f"{effect['name']}-{effect['variant']}"
+        effect["name"] if not effect.get("effect_name") else f"{effect['name']}-{effect['effect_name']}"
         for effect in data["effects"]
     ]
     keys = [" ".join(name.split()).casefold() for name in names]
