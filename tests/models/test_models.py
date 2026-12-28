@@ -2142,7 +2142,7 @@ def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_o
 @pytest.mark.parametrize("variable", [True, False])
 def test_configured_strings_resolves_the_layout_without_a_physical_count(variable: bool) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-        installation = via.strings((1, 2), bulbs=15, nominal=30, reported_maximum=2)
+        installation = via.strings((1, 2), bulbs=15, nominal=30, reported=range(1, 3))
         yield spec.layout(lights=installation.lights)
         yield spec.light(power=via.power)
         yield spec.sections(installation.lights if variable else 14)

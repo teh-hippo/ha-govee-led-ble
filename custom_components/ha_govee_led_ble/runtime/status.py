@@ -244,7 +244,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
             if not 1 <= data.count <= layout.reported_maximum:
                 return None
-            # A count the user cannot choose, such as the factory default, still lays out the lamp's nominal lights.
+            # A count the user cannot choose still says how many lights are fitted.
             chosen = data.count if data.count in layout.counts else None
             return Reply((domain, 0), {domain: chosen}, identity={domain: str(data.count)})
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:

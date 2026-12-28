@@ -20,7 +20,7 @@ identity_reads = connect_reads(query="physical_ic_count")
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     if unit.protocol == "1/2":
-        installation = via.strings(range(1, 10), bulbs=12, nominal=36, reported_maximum=9, physical_limit=224)
+        installation = via.strings(range(1, 10), bulbs=12, nominal=36, reported=range(1, 10), physical_limit=224)
         yield spec.settings(installation)
         lights = installation.lights
     else:

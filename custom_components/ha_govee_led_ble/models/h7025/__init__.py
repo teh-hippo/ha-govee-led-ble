@@ -20,7 +20,7 @@ connection = Connection(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     # Any reported count lays out the bulbs, up to the 56 that one colour command can address.
-    installation = via.strings((1, 2), bulbs=15, nominal=15, reported_maximum=127, physical_limit=56)
+    installation = via.strings((1, 2), bulbs=15, nominal=15, reported=range(1, 128), physical_limit=56)
     bulbs = installation.lights
     white = via.kelvin(2700, 6500)
 

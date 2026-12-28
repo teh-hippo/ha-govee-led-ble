@@ -507,16 +507,16 @@ class Reports:
         *,
         bulbs: int,
         nominal: int,
-        reported_maximum: int,
+        reported: range,
         physical_limit: int | None = None,
     ) -> Lights:
-        capacity = reported_maximum * bulbs
+        capacity = max(reported) * bulbs
         if physical_limit is not None:
             capacity = min(capacity, physical_limit)
         value = self.configured
-        length = min(value * bulbs, capacity) if value is not None and 1 <= value <= reported_maximum else nominal
+        length = min(value * bulbs, capacity) if value is not None and value in reported else nominal
         lights = self.installed_lights(nominal=length, maximum=capacity, physical_limit=physical_limit)
-        return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts), reported_maximum))
+        return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts), max(reported)))
 
 
 _strip_direction = partial(camera_controls.control, "strip_direction")
@@ -594,11 +594,11 @@ class Operations(SceneRoutes):
         *,
         bulbs: int,
         nominal: int,
-        reported_maximum: int,
+        reported: range,
         physical_limit: int | None = None,
     ) -> Installation:
         lights = self.reports.strings(
-            counts, bulbs=bulbs, nominal=nominal, reported_maximum=reported_maximum, physical_limit=physical_limit
+            counts, bulbs=bulbs, nominal=nominal, reported=reported, physical_limit=physical_limit
         )
         return Installation(lights, counts, bulbs)
 

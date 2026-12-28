@@ -198,13 +198,16 @@ async def test_mixed_length_strings_use_reported_bulbs_and_four_layer_spin(setup
 
 
 @pytest.mark.parametrize("lamp", ["H7029"], indirect=True)
-async def test_bulb_count_select_offers_shipped_sets_and_lays_out_any_reported_count(hass, setup_entry, lamp) -> None:
-    lamp.configured_strings = 17
+@pytest.mark.parametrize(("reported", "lights"), [(1, 8), (17, 17)])
+async def test_bulb_count_select_offers_shipped_sets_and_lays_out_the_reported_count(
+    hass, setup_entry, lamp, reported, lights
+) -> None:
+    lamp.configured_strings = reported
     entry = await setup_entry("H7029", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
     select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_bulb_count")
     assert select is not None and hass.states.get(select).state == "unknown"
     assert hass.states.get(select).attributes["options"] == ["8", "16", "23", "24"]
-    assert entry.runtime_data.resolved.segments == 17
+    assert entry.runtime_data.resolved.segments == lights
     lamp.segments *= 3
     mark = len(lamp.written)
     assert (await call(hass, select, "select_option", domain="select", option="24")).state == "24"
