@@ -4,6 +4,7 @@ from ..authoring import PALETTE_MUSIC
 from ..vocab import (
     BLUE,
     GREEN,
+    MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_CHASE,
     PALETTE_FADE,
@@ -26,5 +27,9 @@ PALETTE = PaletteSpec(
         PALETTE_FLOW,
         replace(PALETTE_CHASE, speed_default=100, colours_default=(RED, GREEN, BLUE)),
         PALETTE_MUSIC,
-    )
+    ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

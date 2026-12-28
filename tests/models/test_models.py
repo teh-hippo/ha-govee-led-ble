@@ -29,6 +29,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import Scene as Catalog
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h66a0.video import CONTRAST
+from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as STRIP_PALETTE
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
@@ -57,7 +58,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
     MUSIC_PALETTE,
-    STANDARD_PALETTE,
     Capability,
     Clock,
     Control,
@@ -839,7 +839,7 @@ def test_strip_palette_admission_and_transfer_are_independent(
     if (sku, protocol) == ("H6127", "10/1"):
         prefix = 0xA3
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware="1.00.01")
-    for family in STANDARD_PALETTE.families:
+    for family in STRIP_PALETTE.families:
         for style in family.substyles:
             selection = {"family": family.code, "style": style.code}
             for combined in (False, True):

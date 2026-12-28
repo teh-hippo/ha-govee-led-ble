@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal
 
 from ..protocol.writers import effect_bodies
-from .music import MUSIC_PALETTE, Rgb
+from .music import Rgb
 
 _FAMILY_CODE_MAX = 0xFF
 _COLOURS_MAX = 255 // 3  # the body counts its palette in bytes
@@ -74,8 +74,8 @@ class PaletteFamily:
     key: str
     label: str
     substyles: tuple[PaletteSubstyle, ...] = ()
-    palette_max: int = 8
-    supports_multi: bool = True
+    palette_max: int = field(kw_only=True)
+    supports_multi: bool = field(kw_only=True)
     palette_min: int = 1
     secondary_bounds: tuple[int, int] | None = None
     fixed_speed: int | None = None
@@ -107,9 +107,9 @@ _DIRECTION_STYLES = (
     PaletteSubstyle(9, "clockwise", "Clockwise"),
     PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
 )
-PALETTE_FADE = PaletteFamily(0, "fade", "Fade", _SECTION_STYLES)
-PALETTE_JUMPING = PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE))
-PALETTE_BLINKING = PaletteFamily(2, "blinking", "Twinkle", _SECTION_STYLES)
+PALETTE_FADE = PaletteFamily(0, "fade", "Fade", _SECTION_STYLES, palette_max=8, supports_multi=True)
+PALETTE_JUMPING = PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True)
+PALETTE_BLINKING = PaletteFamily(2, "blinking", "Twinkle", _SECTION_STYLES, palette_max=8, supports_multi=True)
 PALETTE_MARQUEE = PaletteFamily(
     3,
     "marquee",
@@ -119,6 +119,8 @@ PALETTE_MARQUEE = PaletteFamily(
         PaletteSubstyle(4, "gathered", "Gather"),
         PaletteSubstyle(5, "dispersive", "Disperse"),
     ),
+    palette_max=8,
+    supports_multi=True,
 )
 PALETTE_MUSIC = PaletteFamily(
     4,
@@ -130,20 +132,12 @@ PALETTE_MUSIC = PaletteFamily(
         PaletteSubstyle(7, "rolling", "Rolling"),
     ),
     supports_multi=False,
+    palette_max=8,
 )
-PALETTE_STREAM = PaletteFamily(8, "stream", "Chasing", _DIRECTION_STYLES)
-PALETTE_FLOW = PaletteFamily(9, "flow", "Rainbow", _DIRECTION_STYLES)
+PALETTE_STREAM = PaletteFamily(8, "stream", "Chasing", _DIRECTION_STYLES, palette_max=8, supports_multi=True)
+PALETTE_FLOW = PaletteFamily(9, "flow", "Rainbow", _DIRECTION_STYLES, palette_max=8, supports_multi=True)
 PALETTE_CHASE = PaletteFamily(
     10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
-)
-STRIP_NON_MUSIC_FAMILIES = (
-    PALETTE_FADE,
-    PALETTE_JUMPING,
-    PALETTE_BLINKING,
-    PALETTE_MARQUEE,
-    PALETTE_STREAM,
-    PALETTE_FLOW,
-    PALETTE_CHASE,
 )
 
 
@@ -159,12 +153,12 @@ class PaletteDesign:
 @dataclass(frozen=True)
 class PaletteSpec:
     families: tuple[PaletteFamily, ...]
-    basic_speed_min: int = 1
-    combined_speed_min: int = 0
-    default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
+    basic_speed_min: int = field(kw_only=True)
+    combined_speed_min: int = field(kw_only=True)
+    default_colours: tuple[Rgb, ...] = field(kw_only=True)
     combined_families: tuple[PaletteFamily, ...] = ()  # offered when effects are combined; none: the same ones
     combined_names: tuple[str, ...] = ()  # the part each combined effect plays on, where that is what they are for
-    combined_max: int = 4
+    combined_max: int = field(kw_only=True)  # how many effects one design can combine
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
     templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID
     own_subtype: int = effect_bodies.Subtype.native_layers
@@ -196,26 +190,6 @@ class PaletteSpec:
             if option.code == chosen
         )
         return minimum, min(by_code[code].palette_max for code, _ in pairs)
-
-
-STANDARD_PALETTE = PaletteSpec(
-    families=(
-        PALETTE_FADE,
-        PALETTE_JUMPING,
-        PALETTE_BLINKING,
-        PALETTE_MARQUEE,
-        PALETTE_MUSIC,
-        PALETTE_STREAM,
-        PALETTE_FLOW,
-        PALETTE_CHASE,
-    )
-)
-WHOLE_BASIC_FAMILIES = (
-    PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(0, "whole", "Whole"),)),
-    PaletteFamily(1, "jumping", "Jumping", (PaletteSubstyle(0, "whole", "Whole"),)),
-    PaletteFamily(2, "blinking", "Twinkle", (PaletteSubstyle(0, "whole", "Whole"),)),
-)
-WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
 
 
 def resolve_palette(palette: PaletteSpec) -> PaletteSpec:

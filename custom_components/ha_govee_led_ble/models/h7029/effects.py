@@ -6,6 +6,7 @@ from ..vocab import (
     BLUE,
     BULB_RIBBON,
     GREEN,
+    MUSIC_PALETTE,
     RED,
     LayeredPreset,
     PaletteFamily,
@@ -29,12 +30,12 @@ _MARQUEE = (
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _SECTIONS),
-        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE)),
-        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS),
-        PaletteFamily(3, "marquee", "Marquee", _MARQUEE),
-        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS),
-        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS),
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True),
         PaletteFamily(
             10,
             "chase",
@@ -46,6 +47,9 @@ PALETTE = PaletteSpec(
         ),
     ),
     combined_speed_min=1,
+    basic_speed_min=1,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )
 LAYERS = (
     LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1), brightness_order=2), scene_code=510),

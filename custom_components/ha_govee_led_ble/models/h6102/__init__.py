@@ -37,7 +37,11 @@ from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
 FOUR_COLOUR_PALETTE = PaletteSpec(
-    families=tuple(replace(family, palette_max=4) for family in PALETTE.families), default_colours=MUSIC_PALETTE[:4]
+    families=tuple(replace(family, palette_max=4) for family in PALETTE.families),
+    default_colours=MUSIC_PALETTE[:4],
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
 )
 
 protocols = ("1/1", "1/2", "10/1", "10/2")

@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from .authoring import STANDARD_PALETTE, PaintSpec, PaletteSpec, resolve_palette
+from .authoring import PaintSpec, PaletteSpec, resolve_palette
 from .effects import EffectKind, NativeEffects, NativeFamily, NativePreset
 from .layered_presets import LayeredPreset
 
@@ -42,11 +42,7 @@ def bind_designs(model: Resolved) -> Editors:
     return Editors(
         paint=next((choice for choice in choices if isinstance(choice, PaintSpec)), None),
         palette=next(
-            (
-                resolve_palette(menu.choices if isinstance(menu.choices, PaletteSpec) else STANDARD_PALETTE)
-                for menu in menus
-                if menu.name == "palettes"
-            ),
+            (resolve_palette(menu.choices) for menu in menus if isinstance(menu.choices, PaletteSpec)),
             None,
         ),
         layered_presets=next(

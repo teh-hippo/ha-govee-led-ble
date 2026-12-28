@@ -8,7 +8,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
 from ..editing import EffectError, integer, rgb
-from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
+from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h70b1")
 _RGB_SIZE = 3
@@ -258,6 +258,7 @@ _SMUDGE = _CurtainFamily(
             },
         ),
     ),
+    palette_max=8,
 )
 
 
@@ -372,6 +373,7 @@ _UNDULATE = _CurtainFamily(
             {"frequency": _frequency(4), "trail": _Setting("Trail Effect", 2, 0, 2, _TRAIL)},
         ),
     ),
+    palette_max=8,
 )
 
 _SPIN = _CurtainFamily(
@@ -398,6 +400,7 @@ _SPIN = _CurtainFamily(
             },
         ),
     ),
+    palette_max=8,
 )
 
 _D = _WIRE.EffectDirection
@@ -531,6 +534,7 @@ _FLOW = _CurtainFamily(
             _point,
         ),
     ),
+    palette_max=8,
 )
 
 
@@ -639,6 +643,7 @@ _RANDOM = _CurtainFamily(
             _shapes,
         ),
     ),
+    palette_max=8,
 )
 
 
@@ -686,6 +691,7 @@ _STACKING = _CurtainFamily(
             _point,
         ),
     ),
+    palette_max=8,
 )
 
 _TRACING = tuple(_D(code) for code in range(int(_D.snake_from_bottom_left), int(_D.spread_clockwise) + 1))
@@ -747,8 +753,14 @@ _LINEARITY = _CurtainFamily(
             {"block_length": _line_length(10), "direction": _directions(_D.snake_from_bottom_left, _TRACING)},
         ),
     ),
+    palette_max=8,
 )
 
 PALETTE = PaletteSpec(
-    families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _STACKING, _LINEARITY, _SMUDGE), own_subtype=Subtype.curtain_animation
+    families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _STACKING, _LINEARITY, _SMUDGE),
+    own_subtype=Subtype.curtain_animation,
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

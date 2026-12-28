@@ -12,12 +12,12 @@ from ..vocab import (
     PALETTE_MARQUEE,
     PALETTE_STREAM,
     STANDARD_MUSIC_MODES,
-    STANDARD_PALETTE,
     CountedPaletteMusic,
     LayeredPreset,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    PaletteSpec,
     bulb_spin_layers,
     counted_palette,
     replace,
@@ -25,8 +25,7 @@ from ..vocab import (
 
 _DIRECTION = MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)
 
-PALETTE = replace(
-    STANDARD_PALETTE,
+PALETTE = PaletteSpec(
     families=(
         replace(PALETTE_FADE, label="Gradient"),
         PALETTE_JUMPING,
@@ -36,6 +35,9 @@ PALETTE = replace(
         PALETTE_FLOW,
     ),
     basic_speed_min=0,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )
 LAYERED_PRESETS = (
     LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),

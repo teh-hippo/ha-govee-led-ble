@@ -14,11 +14,11 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.effects.scenes import layer_from_content
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.authoring import (
-    STANDARD_PALETTE,
     PaletteSpec,
     resolve_palette,
 )
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as STRIP_PALETTE
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER, refit_bloom
 from custom_components.ha_govee_led_ble.models.music import (
     MUSIC_PALETTE,
@@ -590,9 +590,9 @@ def _palette_model(monkeypatch, palette: PaletteSpec) -> Resolved:
 
 @pytest.mark.parametrize("combined", [False, True])
 def test_selected_palette_family_bounds_reach_compiler_runtime_and_studio(combined: bool, monkeypatch) -> None:
-    first, second = STANDARD_PALETTE.families[:2]
+    first, second = STRIP_PALETTE.families[:2]
     families = (replace(first, palette_max=3), replace(second, palette_min=2))
-    model = _palette_model(monkeypatch, PaletteSpec(families=families))
+    model = _palette_model(monkeypatch, replace(STRIP_PALETTE, families=families))
     catalogue = projection.catalogue(model)["palette"]
     assert [family["palette_min"] for family in catalogue["effects"]] == [1, 2]
     pair = {"family": second.code, "style": second.substyles[0].code}
@@ -615,25 +615,25 @@ def test_selected_palette_family_bounds_reach_compiler_runtime_and_studio(combin
 @pytest.mark.parametrize(
     ("palette", "message"),
     [
-        (replace(STANDARD_PALETTE, families=()), "valid records"),
-        (replace(STANDARD_PALETTE, families=(replace(STANDARD_PALETTE.families[0], palette_min=0),)), "valid records"),
-        (replace(STANDARD_PALETTE, families=(replace(STANDARD_PALETTE.families[0], palette_min=9),)), "valid records"),
-        (replace(STANDARD_PALETTE, families=(replace(STANDARD_PALETTE.families[0], palette_max=86),)), "valid records"),
-        (replace(STANDARD_PALETTE, families=(None,)), "valid records"),
+        (replace(STRIP_PALETTE, families=()), "valid records"),
+        (replace(STRIP_PALETTE, families=(replace(STRIP_PALETTE.families[0], palette_min=0),)), "valid records"),
+        (replace(STRIP_PALETTE, families=(replace(STRIP_PALETTE.families[0], palette_min=9),)), "valid records"),
+        (replace(STRIP_PALETTE, families=(replace(STRIP_PALETTE.families[0], palette_max=86),)), "valid records"),
+        (replace(STRIP_PALETTE, families=(None,)), "valid records"),
         (
-            replace(STANDARD_PALETTE, families=(replace(STANDARD_PALETTE.families[0], code=256),)),
+            replace(STRIP_PALETTE, families=(replace(STRIP_PALETTE.families[0], code=256),)),
             "valid records",
         ),
         (
-            replace(STANDARD_PALETTE, families=(replace(STANDARD_PALETTE.families[0], key=""),)),
+            replace(STRIP_PALETTE, families=(replace(STRIP_PALETTE.families[0], key=""),)),
             "valid records",
         ),
         (
-            replace(STANDARD_PALETTE, families=(replace(STANDARD_PALETTE.families[0], supports_multi=1),)),
+            replace(STRIP_PALETTE, families=(replace(STRIP_PALETTE.families[0], supports_multi=1),)),
             "valid records",
         ),
         (
-            replace(STANDARD_PALETTE, families=(STANDARD_PALETTE.families[0],) * 2),
+            replace(STRIP_PALETTE, families=(STRIP_PALETTE.families[0],) * 2),
             "codes must be unique",
         ),
     ],

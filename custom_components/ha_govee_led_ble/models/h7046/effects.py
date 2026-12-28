@@ -2,6 +2,7 @@
 
 from ..vocab import (
     BLUE,
+    MUSIC_PALETTE,
     PaletteSpec,
     PaletteSubstyle,
 )
@@ -182,4 +183,8 @@ PALETTE = PaletteSpec(
             background=True,
         ),
     ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

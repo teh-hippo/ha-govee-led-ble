@@ -9,14 +9,15 @@ from ...protocol.frame import rgb_node, schema_root, serialize
 from ..editing import EffectError, integer, rgb
 from ..vocab import (
     BLUE,
+    MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_FADE,
     PALETTE_FLOW,
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     PALETTE_STREAM,
-    STANDARD_PALETTE,
     OwnPaletteFamily,
+    PaletteSpec,
     PaletteSubstyle,
     replace,
 )
@@ -103,14 +104,14 @@ def _family(
         supports_multi=False,
         settings=settings or {},
         substyle_setting=substyle_setting,
+        palette_max=8,
     )
 
 
 _DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Anticlockwise"))}
 _SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Setting("Spot interval", 3, 2, 5)}
 
-PALETTE = replace(
-    STANDARD_PALETTE,
+PALETTE = PaletteSpec(
     families=(
         PALETTE_FADE,
         PALETTE_JUMPING,
@@ -139,4 +140,8 @@ PALETTE = replace(
         replace(_family(16, "star_flash", "Star", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
         _family(17, "pile_up", "Stacking", 0, 1, second_min=2, settings=_DIRECTION),
     ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

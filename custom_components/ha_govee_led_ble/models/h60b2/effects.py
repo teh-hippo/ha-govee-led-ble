@@ -6,7 +6,7 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
-from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
+from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h60b2")
 _STILL = (PaletteSubstyle(0, "default", "Default"),)
@@ -38,6 +38,7 @@ def _family(name: str, palette_min: int = 2, *, moving: bool = False) -> _HeadFa
         supports_multi=False,
         palette_min=palette_min,
         speed_min=1,
+        palette_max=8,
     )
 
 
@@ -53,5 +54,9 @@ PALETTE = PaletteSpec(
         _family("rainbow", moving=True),
         _family("graffiti"),
         _family("dripping", 1),
-    )
+    ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

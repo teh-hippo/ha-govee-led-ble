@@ -1,6 +1,6 @@
 """Palette effects for the backlight."""
 
-from ..vocab import BLUE, GREEN, RED, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..vocab import BLUE, GREEN, MUSIC_PALETTE, RED, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole")
 
@@ -21,12 +21,12 @@ _MARQUEE = (
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _SECTIONS),
-        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE)),
-        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS),
-        PaletteFamily(3, "marquee", "Marquee", _MARQUEE),
-        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS),
-        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS),
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True),
         PaletteFamily(
             10,
             "chase",
@@ -37,22 +37,31 @@ PALETTE = PaletteSpec(
             speed_default=100,
             colours_default=(RED, GREEN, BLUE),
         ),
-        PaletteFamily(37, "padding", "Padding", (PaletteSubstyle(0, "padding", "Padding"),), supports_multi=False),
+        PaletteFamily(
+            37, "padding", "Padding", (PaletteSubstyle(0, "padding", "Padding"),), supports_multi=False, palette_max=8
+        ),
         PaletteFamily(
             38,
             "battle",
             "Battle",
             (PaletteSubstyle(0, "battle1", "Battle1"), PaletteSubstyle(1, "battle2", "Battle2")),
             supports_multi=False,
+            palette_max=8,
         ),
-        PaletteFamily(39, "flexing", "Flexing", (PaletteSubstyle(0, "flexing", "Flexing"),), supports_multi=False),
+        PaletteFamily(
+            39, "flexing", "Flexing", (PaletteSubstyle(0, "flexing", "Flexing"),), supports_multi=False, palette_max=8
+        ),
         PaletteFamily(
             40,
             "smudge",
             "Smudge",
             (PaletteSubstyle(0, "smudge1", "Smudge1"), PaletteSubstyle(1, "smudge2", "Smudge2")),
             supports_multi=False,
+            palette_max=8,
         ),
     ),
     combined_speed_min=1,
+    basic_speed_min=1,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

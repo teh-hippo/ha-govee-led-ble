@@ -87,7 +87,11 @@ PALETTE = PaletteSpec(
         PALETTE_MARQUEE,
         PALETTE_STREAM,
         PALETTE_FLOW,
-    )
+    ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )
 
 LAYERS = (

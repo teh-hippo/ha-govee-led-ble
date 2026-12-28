@@ -32,13 +32,13 @@ _NUMBERED_STYLES = (PaletteSubstyle(89, "first", "1"), PaletteSubstyle(88, "seco
 
 _STREAM = (PaletteSubstyle(13, "first", "1"), PaletteSubstyle(14, "second", "2"))
 
-_LAVA = PaletteFamily(114, "lava", "Lava", _DEFAULT, palette_min=3)
+_LAVA = PaletteFamily(114, "lava", "Lava", _DEFAULT, palette_min=3, palette_max=8, supports_multi=True)
 
-_WALL = PaletteFamily(109, "colour_wall", "Graffiti", _DEFAULT, palette_min=2)
+_WALL = PaletteFamily(109, "colour_wall", "Graffiti", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True)
 
-_GLOW = PaletteFamily(110, "glow", "Gleam", _DEFAULT, secondary_bounds=(1, 1))
+_GLOW = PaletteFamily(110, "glow", "Gleam", _DEFAULT, secondary_bounds=(1, 1), palette_max=8, supports_multi=True)
 
-_CHASE = PaletteFamily(111, "chase", "Crossing", _DEFAULT, palette_min=2)
+_CHASE = PaletteFamily(111, "chase", "Crossing", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True)
 
 
 def _palette(parent: Any, colours: tuple[Rgb, ...]) -> Any:
@@ -77,12 +77,12 @@ def _body(sections: tuple[_Section, ...], paired: bool) -> bytes:
 
 
 _WHOLE = (
-    PaletteFamily(106, "fade", "Gradient", _NUMBERED_STYLES, palette_min=2),
-    PaletteFamily(107, "breathe", "Breathe", _NUMBERED_STYLES, palette_min=2),
-    PaletteFamily(108, "stream", "Rainbow", _STREAM, palette_min=2),
+    PaletteFamily(106, "fade", "Gradient", _NUMBERED_STYLES, palette_min=2, palette_max=8, supports_multi=True),
+    PaletteFamily(107, "breathe", "Breathe", _NUMBERED_STYLES, palette_min=2, palette_max=8, supports_multi=True),
+    PaletteFamily(108, "stream", "Rainbow", _STREAM, palette_min=2, palette_max=8, supports_multi=True),
     _LAVA,
     _WALL,
-    PaletteFamily(112, "shock", "Strike", _NUMBERED_STYLES, supports_multi=False),
+    PaletteFamily(112, "shock", "Strike", _NUMBERED_STYLES, supports_multi=False, palette_max=8),
     _GLOW,
     PaletteFamily(
         113,
@@ -93,18 +93,29 @@ _WHOLE = (
         palette_min=2,
         secondary_bounds=(2, 8),
         fixed_speed=50,
+        palette_max=8,
     ),
     _CHASE,
 )
 _COMBINED = (
-    PaletteFamily(106, "fade", "Gradient", (PaletteSubstyle(89, "initial", "Initial"), *_DEFAULT), palette_min=2),
-    PaletteFamily(107, "breathe", "Breathe", _DEFAULT, palette_min=2),
+    PaletteFamily(
+        106,
+        "fade",
+        "Gradient",
+        (PaletteSubstyle(89, "initial", "Initial"), *_DEFAULT),
+        palette_min=2,
+        palette_max=8,
+        supports_multi=True,
+    ),
+    PaletteFamily(107, "breathe", "Breathe", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True),
     PaletteFamily(
         108,
         "stream",
         "Rainbow",
         (*_STREAM, PaletteSubstyle(108, "third", "3"), PaletteSubstyle(107, "fourth", "4")),
         palette_min=2,
+        palette_max=8,
+        supports_multi=True,
     ),
     _LAVA,
     _WALL,
@@ -181,4 +192,6 @@ PALETTE = PaletteSpec(
     encode=_encode,
     own_subtype=Subtype.section_palette,
     templates=_templates(),
+    basic_speed_min=1,
+    default_colours=MUSIC_PALETTE,
 )
