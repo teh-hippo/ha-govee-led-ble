@@ -9,6 +9,7 @@ from ..identity import (
     NameForm,
     Rejected,
     RejectReason,
+    connect_reads,
     listed_rules,
     name_form,
     unnamed,
@@ -31,6 +32,7 @@ from .status import BRIGHTNESS_REPORTS
 
 protocols = ("2/1",)
 name_chosen = True
+identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 name_chosen_reads = (ConnectRead(Read.FIRMWARE, optional=True), ConnectRead(Read.HARDWARE))
 

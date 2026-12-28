@@ -11,6 +11,7 @@ from ..identity import (
     Rejected,
     RejectReason,
     awaiting,
+    connect_reads,
     name_form,
     unnamed,
 )
@@ -38,6 +39,7 @@ name_chosen_reads = (
     ConnectRead(Read.HARDWARE),
     ConnectRead(Read.FIRMWARE, optional=True, unless_known=True),
 )
+identity_reads = connect_reads()
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
 )

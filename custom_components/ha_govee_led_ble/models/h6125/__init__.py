@@ -9,6 +9,7 @@ from ..identity import (
     NameForm,
     Rejected,
     RejectReason,
+    connect_reads,
     listed_rules,
     name_form,
     unnamed,
@@ -31,6 +32,7 @@ from .templates import templates
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
+identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 

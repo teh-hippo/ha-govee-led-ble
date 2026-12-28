@@ -18,6 +18,7 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakErr
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Sections, Video
@@ -25,7 +26,6 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
 from custom_components.ha_govee_led_ble.models.vocab import (
-    VERSION_READS,
     Clock,
     ConnectRead,
     Music,
@@ -145,7 +145,7 @@ COUNTED = paced(
     replace(
         PARTS,
         describe=_counted,
-        identity_reads=(*VERSION_READS, ConnectRead(Read.PHYSICAL_IC_COUNT)),
+        identity_reads=(*connect_reads(), ConnectRead(Read.PHYSICAL_IC_COUNT)),
     ),
     FAST.pacing,
 )

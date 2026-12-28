@@ -8,10 +8,11 @@ from custom_components.ha_govee_led_ble.models.identity import (
     Advertised,
     NameChosen,
     ProtocolRules,
+    connect_reads,
     listed_rules,
 )
 from custom_components.ha_govee_led_ble.models.product import Declaration, Identified, Product, Resolved
-from custom_components.ha_govee_led_ble.models.status import VERSION_READS, Connection, ConnectRead
+from custom_components.ha_govee_led_ble.models.status import Connection, ConnectRead
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 
 
@@ -64,7 +65,7 @@ def synthetic(
     connection: Connection | None = None,
     *,
     protocols: tuple[str, ...] = ("1/1",),
-    reads: tuple[ConnectRead, ...] = VERSION_READS,
+    reads: tuple[ConnectRead, ...] = connect_reads(),
 ) -> Product:
     """A made-up lamp whose listed `protocols` select their rules."""
     return Product(

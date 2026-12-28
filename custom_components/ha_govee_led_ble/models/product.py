@@ -65,7 +65,6 @@ from .section_colour import SectionColour, SectionsShown
 from .static_colour import StaticColour
 from .status import (
     IDENTITY_READS,
-    VERSION_READS,
     Connection,
     ConnectRead,
     Pacing,
@@ -809,7 +808,7 @@ class Product:
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
     connection: Connection
     layer_templates: LayerTemplates | None = None
-    identity_reads: tuple[ConnectRead, ...] = VERSION_READS
+    identity_reads: tuple[ConnectRead, ...]
     name_chosen_reads: tuple[ConnectRead, ...] | None = None
     hardware: Callable[[str | None, str | None], str | None] = reported_hardware
 

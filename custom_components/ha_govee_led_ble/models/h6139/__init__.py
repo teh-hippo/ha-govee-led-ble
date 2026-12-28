@@ -10,6 +10,7 @@ from ..identity import (
     Rejected,
     RejectReason,
     awaiting,
+    connect_reads,
     listed_rules,
     name_form,
     unnamed,
@@ -34,6 +35,7 @@ from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
 protocols = ("10/1", "10/2")
 name_chosen = True
+identity_reads = connect_reads()
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(byte_index_upload_interval=0.3)
 )

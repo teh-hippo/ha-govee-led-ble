@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, listed_rules
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, PolledRead, Read
 from ..vocab import bar_colours, send_section_rgb_and_kelvin, white_by_bar
@@ -12,6 +12,7 @@ from .music import MUSIC
 
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
+identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True, part_poll=Clock.EVERY_POLL)
 
 

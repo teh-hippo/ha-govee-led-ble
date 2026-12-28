@@ -6,8 +6,9 @@ from dataclasses import replace
 import pytest
 from bleak.exc import BleakError
 
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import Observations
-from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import ConnectRead, Pacing, PartStatus, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
@@ -370,7 +371,7 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
 @INDEXED_LAMP
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lamp, monkeypatch, cancelled) -> None:
-    model = replace(MODEL, identity_reads=VERSION_READS)
+    model = replace(MODEL, identity_reads=connect_reads())
     device = heard(Device(hass, ADDRESS, model))
     device.state.observe({("part", 0): False})
     started = asyncio.Event()

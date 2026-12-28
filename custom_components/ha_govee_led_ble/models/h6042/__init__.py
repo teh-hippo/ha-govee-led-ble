@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, listed_rules
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, ConnectRead, PolledRead, Read, ReadName
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
@@ -18,6 +18,7 @@ def _shown(_on: bool) -> tuple[ReadName, ...]:
     return Read.COLOUR_MODE, Read.BRIGHTNESS, Read.SEGMENTS
 
 
+identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True, power_refresh=_shown)
 
 

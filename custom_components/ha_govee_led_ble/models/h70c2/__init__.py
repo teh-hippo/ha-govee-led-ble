@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, listed_rules
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Read
 from ..vocab import (
@@ -20,6 +20,7 @@ from .templates import TEMPLATES, templates
 protocols = ("1/1", "2/1")
 layer_templates = TEMPLATES
 name_chosen = False
+identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 

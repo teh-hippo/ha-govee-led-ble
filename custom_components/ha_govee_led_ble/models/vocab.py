@@ -147,7 +147,6 @@ from .static_colour import (
 from .status import (
     COUNT_READS,
     IDENTITY_READS,
-    VERSION_READS,
     Clock,
     ConnectRead,
     Pacing,
@@ -468,7 +467,6 @@ __all__ = [
     "STANDARD_PALETTE",
     "STRING_COUNTS",
     "STRIP_NON_MUSIC_FAMILIES",
-    "VERSION_READS",
     "VIOLET",
     "WHOLE_BASIC_PALETTE",
     "YELLOW",

@@ -115,7 +115,6 @@ class ConnectRead:
     unless_known: bool = False  # asked again only while an earlier read of the same value went unanswered
 
 
-VERSION_READS = (ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE))  # first on every connection
 connection_reads = (ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.COLOUR_MODE))
 SEGMENT_READS = (ConnectRead(Read.SEGMENTS),)
 STANDARD_READS = (*connection_reads, *SEGMENT_READS)

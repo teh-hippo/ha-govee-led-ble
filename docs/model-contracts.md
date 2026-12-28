@@ -17,7 +17,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 ## Status and confirmation
 
-- **Identity reads:** `identity_reads` defaults to `VERSION_READS` (firmware, then hardware).
+- **Identity reads:** every folder states `identity_reads`; `connect_reads()` asks for firmware, then hardware.
   Append only the extra identity reads this lamp needs, such as a Wi-Fi version or `Read.PHYSICAL_IC_COUNT`.
   Reads used only for network setup or update checks do not belong in the BLE control path.
   Use `optional=True` only where the reference goes on without a reply, as for

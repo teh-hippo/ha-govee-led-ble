@@ -17,6 +17,7 @@ from custom_components.ha_govee_led_ble.effects.content import (
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import Lights, Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
@@ -26,7 +27,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     IDENTITY_READS,
     RED,
     STRING_COUNTS,
-    VERSION_READS,
     Capability,
     ConnectRead,
     Control,
@@ -690,11 +690,12 @@ def _identity(model: Product) -> list[str]:
         errors.append("identity queries belong in identity_reads, not status.connect")
     if model.connection.bulk_connect and {step.read for step in reads} - {Read.CONFIGURED_STRINGS}:
         errors.append("a combined identity reply replaces every identity read but the string count")
-    prefix = reads[: len(VERSION_READS)]
+    versions = connect_reads()
+    prefix = reads[: len(versions)]
     used = model.required_reads | _version_checks(model)
     optional = {Read.HARDWARE} if Read.HARDWARE not in used else set()
     if not model.connection.bulk_connect and (
-        tuple(step.read for step in prefix) != tuple(step.read for step in VERSION_READS)
+        tuple(step.read for step in prefix) != tuple(step.read for step in versions)
         or any(step.optional and step.read not in optional for step in prefix)
     ):
         errors.append(

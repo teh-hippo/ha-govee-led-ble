@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, NameForm, listed_rules, name_form, unnamed
+from ..identity import Advertised, Decision, NameForm, connect_reads, listed_rules, name_form, unnamed
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
@@ -17,6 +17,7 @@ from .music import capped_styled_music
 
 protocols = ("1/1", "10/1", "10/2")
 name_chosen = False
+identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 

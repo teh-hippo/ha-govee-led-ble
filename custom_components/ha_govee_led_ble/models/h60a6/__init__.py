@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, listed_rules
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read, ReadName
 from ..vocab import (
@@ -25,6 +25,7 @@ def _mode_when_on(on: bool) -> tuple[ReadName, ...]:
     return (Read.COLOUR_MODE,) if on else ()
 
 
+identity_reads = connect_reads()
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True, power_refresh=_mode_when_on
 )

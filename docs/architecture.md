@@ -267,7 +267,7 @@ or the section page reads that set the static baseline.
 
 **A model's reads.** Keep the fixed identity plan separate from the state it selects:
 
-- `identity_reads`: firmware and hardware by default, plus any required or optional identity queries.
+- `identity_reads`: usually firmware and hardware, plus any required or optional identity queries.
   `name_chosen_reads` replaces them on a name-chosen controller.
   A model using `status.bulk_connect` instead declares `connect_reads(versions=())` and gets identity in that combined reply.
 - `status.connect`: initial state, usually power, brightness, mode and segment pages.  Rules can change these reads,
