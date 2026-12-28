@@ -77,7 +77,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     if segmented:
-        yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
+        # The page for older hardware dims sections on 2/x and 3/1 but reads back only their colours.
+        dimmed = levels or protocol_2_or_3
+        section_levels = via.set_section_levels if shared_reader else via.set_section_levels(confirm=read.ack)
+        yield spec.sections(15, rgb=colour, brightness=section_levels if dimmed else None)
         yield spec.settings(via.gradual(recover=shared_reader and not heartbeat_only))
     if shared_reader and pair == "3/1":
         yield spec.settings(via.power_return(readable=False))

@@ -8,7 +8,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import Register
+from custom_components.ha_govee_led_ble.models.vocab import ACK, Capability, Register
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
@@ -22,6 +22,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     PaletteDiy,
     Query,
     Scene,
+    SegmentBrightness,
+    SegmentColour,
     SetRegister,
     before_write_interval,
     frames,
@@ -113,6 +115,20 @@ def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
     model = resolve_for(MODELS["H6117"], firmware="1.06.00", hardware=hardware, protocol=protocol)
     assert frames(model, Brightness(100)) == [frame(0x33, 4, raw)]
     assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
+
+
+@pytest.mark.parametrize("protocol", ["2/1", "2/2", "3/1"])
+@pytest.mark.parametrize("firmware", ["1.03.18", "1.06.00"])
+def test_h6117_older_hardware_dims_sections_it_cannot_read_back(protocol, firmware) -> None:
+    model = resolve_for(MODELS["H6117"], protocol=protocol, firmware=firmware, hardware="1.00.01")
+    assert frames(model, SegmentBrightness((1,), 50)) == [frame(0x33, 5, 0x15, 2, 50, 1, 0)]
+    assert frames(model, SegmentColour((((1,), (1, 2, 3)),)))[0][:3] == bytes((0x33, 5, 0x0B))
+    assert model.evidence(Capability.SEGMENT_BRIGHTNESS) == ACK
+    reply = status.decode(model, frame(0xAA, 0xA2, 1, *(1, 2, 3) * 4))
+    assert isinstance(reply, status.Reply)
+    assert reply.fields == {("colour", section): (1, 2, 3) for section in range(1, 5)}
+    first_protocol = resolve_for(MODELS["H6117"], protocol="1/1", firmware=firmware, hardware="1.00.01")
+    assert first_protocol.sections is not None and first_protocol.sections.brightness is None
 
 
 @pytest.mark.parametrize("selector", [0x02, 0x0B, 0x0D, 0x15])

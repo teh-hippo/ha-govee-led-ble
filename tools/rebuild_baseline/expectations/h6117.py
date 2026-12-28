@@ -17,9 +17,9 @@ H6117_NORMAL_TEMPLATES = (
     "master offered generic layered template 501; the reached normal editor offers thirteen variants 20..32, "
     "started through scene 2002, not that template"
 )
-H6117_PART_BRIGHTNESS = (
-    "master granted paint and part brightness by protocol ID alone; the reached RGBIC screen requires hardware "
-    "1.00.02 before either is admitted, even on 2/1"
+H6117_PAINT = (
+    "master granted paint by protocol ID alone; the reached RGBIC screen requires hardware 1.00.02 before it is "
+    "admitted, even on 2/1"
 )
 H6117_EXPANDED_MUSIC = (
     "master granted companion music at firmware 1.07 on hardware 1.00.00; the reference's 1/x RGBIC screen "
@@ -153,13 +153,7 @@ H6117_REFERENCE_DIFFERENCES = (
         ("pact2.1-fw1.03.17-hw1.00.01", "pact2.1-fw1.03.18-hw1.00.01"),
         ("effect.single-layer.template:paint",),
         "refused",
-        H6117_PART_BRIGHTNESS,
-    ),
-    (
-        ("pact2.1-fw1.03.18-hw1.00.01",),
-        ("segment.brightness.",),
-        "refused",
-        H6117_PART_BRIGHTNESS,
+        H6117_PAINT,
     ),
     (
         ("pact1.1-fw1.07.00-hw1.00.00",),
