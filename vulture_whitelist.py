@@ -70,6 +70,7 @@ _.remainder  # raster drawing trailing data
 _.ball_setting  # generated matrix motion writer
 _.kaleidoscope_mode  # generated matrix motion writer
 _.ripple_settings  # generated matrix motion writer
+_.disabled  # models/h6020/speaker.py white noise switch writer
 _.len_first  # generated dual section writer
 _.len_second  # generated dual section writer
 _.group_mask  # generated scene group assignment writer
