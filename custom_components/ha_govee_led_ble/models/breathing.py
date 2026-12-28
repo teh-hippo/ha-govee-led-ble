@@ -1,7 +1,8 @@
 """Guided breathing programmes a lamp takes whole and plays by itself."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
+from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.frame import child, rgb_node, schema_root, serialize
@@ -23,6 +24,7 @@ _PAUSE_MS = 300  # after a breath in or a hold, before the next step
 _UNKNOWN_FIRST, _UNKNOWN_SECOND = 10, 1
 _UNKNOWN_HEAD = 2
 _RGB = 3
+STEP_KINDS = ("inhale", "hold", "exhale")
 _PROGRAMME_HEAD = 8  # brightness to num_steps
 _STEP_HEAD = 5  # kind, seconds, two unknown bytes, num_colours
 _STEP_TAIL = 5
@@ -92,7 +94,18 @@ def upload(programme: Programme, session: Session) -> Upload:
     return Upload(Subtype.breathing, serialize(root, 2 + size))
 
 
-def _start(programme: Programme, **chosen: int) -> list[bytes]:
+def _recoloured(programme: Programme, chosen: dict[str, Any]) -> Programme:
+    """A step has one chosen colour, which takes the place of each of its own."""
+    colours = {StepKind[kind]: chosen.get(f"{kind}_color") for kind in STEP_KINDS}
+    steps = tuple(
+        replace(step, colours=(colour,) * len(step.colours)) if (colour := colours[step.kind]) else step
+        for step in programme.steps
+    )
+    return replace(programme, steps=steps)
+
+
+def _start(programme: Programme, **chosen: Any) -> list[bytes]:
+    programme = _recoloured(programme, chosen)
     session = Session(chosen["breathing_duration"], chosen["breathing_brightness"], not chosen["breathing_light_off"])
     return [*upload(programme, session).frames, standard_commands.breathing(start=True)]
 
@@ -107,7 +120,8 @@ def start_action(name: str, programme: Programme, session: Session) -> Action:
         Option("breathing_brightness", session.brightness, _BRIGHTNESS, sets_brightness=True),
         Option("breathing_light_off", int(not session.keeps_light_on)),
     )
-    return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options)
+    takes = tuple(f"{kind}_color" for kind in STEP_KINDS)
+    return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options, takes=takes)
 
 
 STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,))

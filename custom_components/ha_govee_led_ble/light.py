@@ -492,6 +492,30 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def async_set_logo(self, color: Rgb | None = None, brightness: int | None = None) -> None:
         await self._submit(intents.SetOwn("logo", {"colour": color, "brightness": brightness}))
 
+    async def async_start_breathing(
+        self,
+        programme: str,
+        inhale_color: Rgb | None = None,
+        hold_color: Rgb | None = None,
+        exhale_color: Rgb | None = None,
+        duration: int | None = None,
+        brightness: int | None = None,
+        light_off: bool | None = None,
+    ) -> None:
+        given = {
+            "inhale_color": inhale_color,
+            "hold_color": hold_color,
+            "exhale_color": exhale_color,
+            "breathing_duration": duration,
+            "breathing_brightness": brightness,
+            "breathing_light_off": None if light_off is None else int(light_off),
+        }
+        chosen = self.coordinator.chosen | {name: value for name, value in given.items() if value is not None}
+        await self._submit(
+            None if brightness is None else intents.Brightness(brightness),
+            intents.RunAction(f"start_{programme}_breathing", chosen),
+        )
+
     async def async_start_game(self, game: str, **fields: Any) -> None:
         await self._submit(intents.SetOwn("game", {"game": game, **fields}))
 

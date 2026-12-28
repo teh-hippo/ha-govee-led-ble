@@ -4,6 +4,21 @@ set_logo:
     color: {selector: {color_rgb:}}
     brightness:
       selector: {number: {min: 1, max: 100, step: 1, unit_of_measurement: "%"}}
+start_breathing:
+  target: {entity: {integration: ha_govee_led_ble, domain: light}}
+  fields:
+    programme:
+      required: true
+      selector: {select: {options: [relaxing, balance, focus, quick]}}
+    inhale_color: {selector: {color_rgb:}}
+    hold_color: {selector: {color_rgb:}}
+    exhale_color: {selector: {color_rgb:}}
+    duration:
+      selector: {number: {min: 1, max: 60, step: 1, unit_of_measurement: min}}
+    brightness:
+      selector: {number: {min: 20, max: 100, step: 1, unit_of_measurement: "%"}}
+    light_off:
+      selector: {boolean:}
 start_game:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:

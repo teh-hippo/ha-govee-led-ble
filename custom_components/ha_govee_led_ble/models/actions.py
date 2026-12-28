@@ -30,6 +30,7 @@ class Action:
     offered: bool = True  # whether its button shows without being asked for
     while_reported: str | None = None  # the field that must be reported true for its button to work
     options: tuple[Option, ...] = ()
+    takes: tuple[str, ...] = ()  # further values a caller may give for one run; nothing keeps them
 
     @property
     def words(self) -> str:
@@ -40,6 +41,7 @@ class Action:
         """The lamp counts its installed lights again."""
         return Read.PHYSICAL_IC_COUNT in self.then
 
-    def frames(self, chosen: Mapping[str, int] = MappingProxyType({})) -> list[bytes]:
-        built = self.write(**{option.name: chosen.get(option.name, option.default) for option in self.options})
+    def frames(self, chosen: Mapping[str, Any] = MappingProxyType({})) -> list[bytes]:
+        given = {name: chosen[name] for name in self.takes if name in chosen}
+        built = self.write(**{option.name: chosen.get(option.name, option.default) for option in self.options}, **given)
         return built if isinstance(built, list) else [built]

@@ -93,3 +93,37 @@ async def test_the_next_start_uses_the_settings_kept_across_a_reload(hass, setup
 
     _end, envelope = next(uploads([each for each in lamp.written if each[0] == 0xA3]))
     assert envelope[3:].startswith(H607C_CHOSEN)
+
+
+# H6022 relaxing with each step's colour chosen: both inhale colours become the one chosen.
+H6022_CHOSEN_COLOURS = bytes.fromhex(
+    "3800 1e 0300 0a 00 01 01 03"
+    "1000 01 04 0000 02 010203 010203 0000000000"
+    "0d00 02 07 0000 01 040506 0000000000"
+    "0d00 03 08 0000 01 070809 0000000000"
+)
+
+
+@pytest.mark.parametrize("lamp", [lamp_for("H6022")], indirect=True, ids=["H6022"])
+async def test_the_action_starts_a_programme_with_chosen_step_colours(hass, setup_entry, lamp) -> None:
+    await setup_entry(lamp.speaks.model.sku)
+    lamp.written.clear()
+
+    await call(
+        hass,
+        f"light.govee_{lamp.speaks.model.sku.lower()}",
+        "start_breathing",
+        domain=DOMAIN,
+        programme="relaxing",
+        inhale_color=[1, 2, 3],
+        hold_color=[4, 5, 6],
+        exhale_color=[7, 8, 9],
+        duration=1,
+        brightness=30,
+        light_off=True,
+    )
+
+    assert frame(0x33, 0x04, 30) in lamp.written
+    _end, envelope = next(uploads([each for each in lamp.written if each[0] == 0xA3]))
+    assert envelope[2:].startswith(bytes((BREATHING,)) + H6022_CHOSEN_COLOURS)
+    assert START in lamp.written
