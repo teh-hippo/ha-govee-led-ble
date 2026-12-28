@@ -15,6 +15,8 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.frames import frame
 from tests.identified import resolve_for
 
+WARM = (255, 174, 84)
+
 
 def test_restore_section_swatch_without_section_temperature() -> None:
     model = resolve_for(MODELS["H6020"], protocol="1/1")
@@ -93,3 +95,24 @@ def test_h612a_sends_only_swatches_within_its_white_range_as_white(protocol: str
     assert frames(model, SegmentColour((((1, 10), warm),))) == [frame(bytes.fromhex("33051501ffffff0a8cffae540102"))]
     assert frames(model, Colour(too_warm)) == [frame(bytes.fromhex("33051501ff89120000000000ff03"))]
     assert requested_fields(model, SegmentColour((((1,), warm),))) == {("colour", 1): 2700}
+
+
+@pytest.mark.parametrize("sku", ["H61F5", "H1A42", "H1A43", "H1AB2"])
+def test_strips_send_a_picked_white_as_white_for_any_sections(sku: str) -> None:
+    model = resolve_for(MODELS[sku])
+    [whole], [section] = frames(model, Colour(WARM)), frames(model, SegmentColour((((1,), WARM),)))
+    assert whole[:12] == section[:12] == bytes.fromhex("33051501ffffff0a8cffae54")
+    assert requested_fields(model, SegmentColour((((1,), WARM),))) == {("colour", 1): 2700}
+
+
+@pytest.mark.parametrize("lights", [36, 10])
+def test_h61e5_sends_a_picked_white_as_white_only_for_every_section(lights: int) -> None:
+    model = resolve_for(MODELS["H61E5"], lights=lights)
+    every = tuple(range(1, model.segments + 1))
+    [whole] = frames(model, Colour(WARM))
+    assert whole[:12] == bytes.fromhex("330515010000000a8cffae54")
+    assert frames(model, SegmentColour(((every, WARM),))) == [whole]
+    assert requested_fields(model, Colour(WARM)) == {("colour", n): 2700 for n in every}
+    some = SegmentColour(((every[1:], WARM),))
+    assert frames(model, some)[0][:12] == bytes.fromhex("33051501ffae540000000000")
+    assert requested_fields(model, some) == {("colour", n): WARM for n in every[1:]}

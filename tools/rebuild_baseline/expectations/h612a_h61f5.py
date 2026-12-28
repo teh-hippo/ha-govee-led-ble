@@ -329,4 +329,11 @@ FAILURES: tuple[Failure, ...] = (
             "pact4.1-fw1.10.04-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
         )
     ),
+    (
+        "H61E5",
+        "pact",
+        "=geometry.ic1.music.fountain",
+        "differs",
+        "a one-light strip is too short for a piece, so the reference starts Fountain with none",
+    ),
 )

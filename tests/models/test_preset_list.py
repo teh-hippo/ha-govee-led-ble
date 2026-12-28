@@ -40,6 +40,7 @@ def _edit(edit: PresetEdit, current: tuple[LampPreset, ...] = ()) -> tuple[tuple
     [
         (PresetEdit(colour=RGB), "00 04 00 01 02 03", "00 00 01 02 03", "00 00 01 02 03"),
         (PresetEdit(colour=2700), "00 04 01 0a 8c 00", "00 01 0a 8c 00", "00 01 0a 8c"),
+        (PresetEdit(colour=(255, 174, 84)), "00 04 01 0a 8c 00", "00 01 0a 8c 00", "00 01 0a 8c"),
         (PresetEdit(scene="RAINBOW"), "01 04 16 00 00 00", "01 16 00 00 00 ff", "01 16 00"),
         (
             PresetEdit(colour=STRIP),

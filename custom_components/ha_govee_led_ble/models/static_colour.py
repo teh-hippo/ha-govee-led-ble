@@ -165,11 +165,14 @@ class StaticColour:
     read: Read
     agrees: Agrees
     swatches: KelvinRange | None = None  # the whites a picked colour is stored as, where it matches one
+    fewest_white_sections: int = 1  # chosen together for a picked colour to be stored as a white
     write_bulbs: Callable[..., bytes] | None = None  # sets the three bulbs of a section apart
     white_bars: tuple[tuple[int, ...], ...] = ()  # the sections of each bar that reports its own temperature
 
-    def white_of(self, colour: Rgb) -> int | None:
-        return self.swatches.kelvin_of(colour) if self.swatches else None
+    def white_of(self, colour: Rgb, sections: int) -> int | None:
+        if self.swatches is None or sections < self.fewest_white_sections:
+            return None
+        return self.swatches.kelvin_of(colour)
 
 
 @dataclass(frozen=True, slots=True)

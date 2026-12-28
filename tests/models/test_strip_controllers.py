@@ -356,13 +356,14 @@ def test_a_name_chosen_strip_before_1_03_offers_only_dynamic_music(sku: str) -> 
         frames(model, MusicIntent("soft", 50, power_on=False))
 
 
-@pytest.mark.parametrize("sku", "H6138 H6139 H613B H613C H613D H613E H6159 H6179 H6181 H6182 H6195".split())
+@pytest.mark.parametrize(
+    "sku",
+    "H6138 H6139 H613B H613C H613D H613E H6159 H6179 H6181 H6182 H6195 H61E5 H61F5 H1A42 H1A43 H1AB2".split(),
+)
 @pytest.mark.parametrize(
     ("hardware", "wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.00.01", 0.0)]
 )
-def test_whole_colour_strips_wait_before_each_scene_upload_packet_by_hardware(
-    sku: str, hardware: str, wait: float
-) -> None:
+def test_strips_wait_before_each_scene_upload_packet_by_hardware(sku: str, hardware: str, wait: float) -> None:
     waits = set()
     for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
         model = resolve_for(MODELS[sku], protocol, firmware="1.08.00", hardware=hardware)

@@ -83,7 +83,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
         case intents.Brightness(percent):
             return {"brightness": m.status.brightness_reply(cmd.brightness(percent))}
         case intents.Colour(rgb):
-            kelvin = m.settable_colour.white_of(rgb)
+            kelvin = m.settable_colour.white_of(rgb, m.segments)
             return {("colour", n): rgb if kelvin is None else kelvin for n in every}
         case intents.ColourTemp(kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
@@ -94,7 +94,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
                     if isinstance(colour[0], tuple):
                         fields["colour", n], fields["gradient", n] = colour[0], colour
                     else:
-                        kelvin = m.settable_colour.white_of(colour)
+                        kelvin = m.settable_colour.white_of(colour, len(set(segments)))
                         fields["colour", n] = colour if kelvin is None else kelvin
             return fields
         case intents.SegmentBrightness(segments, percent):

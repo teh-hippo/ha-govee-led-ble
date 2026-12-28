@@ -5,12 +5,7 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
-from ..vocab import (
-    StaticColour,
-    colour_from_section_pages,
-    send_section_rgb_and_kelvin,
-    white_or_its_reported_rgb,
-)
+from .colour import NO_DIRECT_COLOUR, colour_of
 from .music import music
 from .paint import PAINT
 from .palette import PALETTE
@@ -23,24 +18,26 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     installation = via.light_count(1, 36, nominal=36)
     yield spec.settings(installation)
     lights = installation.lights
-    white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0))
+    white = via.kelvin(2700, 6500, direct_rgb=NO_DIRECT_COLOUR, palette_aliases=True)
+    sections = lights.groups(3, limit=12, round_up=True)
+    colour = colour_of(white.kelvin, sections.count(lights.count or 1))
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(-(-read.reported_lights // 3))
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(lights.groups(3, limit=12, round_up=True), rgb=colour, brightness=via.set_section_levels)
+    yield spec.sections(sections, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.device_presets(limit=6)
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
     yield spec.design(unit.menu.layers(templates), layers)

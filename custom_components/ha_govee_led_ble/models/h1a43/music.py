@@ -1,4 +1,4 @@
-"""The panel's music effects, for its light count."""
+"""The strip's music effects, for its light count."""
 
 from .. import music_labels
 from ..vocab import (
