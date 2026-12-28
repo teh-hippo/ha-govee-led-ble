@@ -26,7 +26,7 @@ PALETTE = PaletteSpec(
         PALETTE_STREAM,
         PALETTE_FLOW,
         replace(PALETTE_CHASE, speed_default=100, colours_default=(RED, GREEN, BLUE)),
-        PALETTE_MUSIC,
+        replace(PALETTE_MUSIC, fixed_speed=50),
     ),
     basic_speed_min=1,
     combined_speed_min=0,
