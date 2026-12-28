@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection
+from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
     MUSIC_PALETTE,
     PaletteSpec,
@@ -40,6 +40,15 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+
+
+# Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
+# It never reads brightness or the section pages, so their writes stand on their acknowledgement.
+_POWER_HEARTBEAT = (
+    Reports.on_connect(ConnectRead(Read.POWER)),
+    Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
+    Reports.after_power_change(Read.COLOUR_MODE),
+)
 # Tags that only the section controller uses.
 _SECTION_CONTROLLER_MODES = frozenset(
     {ColourMode.single_music, ColourMode.music_0c, ColourMode.styled_music, ColourMode.big_endian_static}
@@ -67,13 +76,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else flagged,
         white_or_its_reported_rgb,
     )
+    brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     lights = 50
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(6, 254) if unit.hardware_1x else via.percent,
+        brightness=brightness(confirm=read.ack) if unit.name_chosen else brightness,
         rgb=colour,
         white=white,
     )
@@ -98,8 +108,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
     yield _paint(unit, spec, via, any_slot=levels and not own_editors and not unit.name_chosen, lights=lights)
+    if unit.name_chosen:
+        yield spec.reports(*_POWER_HEARTBEAT)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
+    if segmented and not unit.name_chosen:
         yield spec.reports(
             read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )

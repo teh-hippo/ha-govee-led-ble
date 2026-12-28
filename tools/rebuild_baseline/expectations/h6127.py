@@ -96,9 +96,16 @@ H6127_REFERENCE_DIFFERENCES = (
     ),
     (
         H6127_REMAP,
-        ("brightness.1", "brightness.50", "query.brightness", "query.colour_mode", "rgb.", "scene.sunrise"),
+        ("brightness.1", "brightness.50", "query.colour_mode", "rgb.", "scene.sunrise"),
         "extra",
         "master limited these to power; firmware 1.03.01 selects the sectioned controller independently of music",
+    ),
+    (H6127_FULL, ("query.brightness",), "extra", "master limited reads to power; a listed ID reads brightness"),
+    (
+        ("fw1.01.16-hw1.00.03", "fw1.03.00-hw1.00.03"),
+        ("query.brightness",),
+        "refused",
+        "without a protocol ID the device page reads power alone, and the mode once power changes",
     ),
     (
         H6127_FULL,
@@ -107,12 +114,14 @@ H6127_REFERENCE_DIFFERENCES = (
         "master limited these to power; a listed ID selects music from firmware 1.03.01",
     ),
     (
+        H6127_FULL,
+        ("query.segments.1", "query.segments.2", "query.segments.3", "query.segments.4"),
+        "extra",
+        "the remapped controller reads fifteen sections",
+    ),
+    (
         H6127_REMAP,
         (
-            "query.segments.1",
-            "query.segments.2",
-            "query.segments.3",
-            "query.segments.4",
             "segment.color.all",
             "segment.color.half",
             "segment.color.first",
