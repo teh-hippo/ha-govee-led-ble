@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from tests.identified import resolve_for, synthetic
@@ -69,3 +70,10 @@ def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unuse
     assert identity.factory_geometry().lights == 20
     identity.update({"physical_ic_count": "6"})
     assert identity.current.segments == 6
+
+
+def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
+    assert hash(Scenes("H6102", confirm=Reports.ack)) == hash(Scenes("H6102", confirm=Reports.ack))
+    flagged = Reports.mode(flagged=False)
+    assert hash(Scenes("H6127", confirm=flagged)) == hash(Scenes("H6127", confirm=Reports.mode(flagged=False)))
+    assert flagged.options == {"flagged": False}

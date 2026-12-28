@@ -108,18 +108,42 @@ from .vocab import (
 from .vocab import Music as MusicOptions
 
 
+class Options(Mapping[str, object]):
+    """Keyword choices fixed at declaration, hashable so a declaration can key a cache."""
+
+    __slots__ = ("_items",)
+
+    def __init__(self, items: Mapping[str, object] | None = None, /) -> None:
+        self._items = dict(items or {})
+
+    def __getitem__(self, key: str) -> object:
+        return self._items[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __hash__(self) -> int:
+        return hash(frozenset(self._items.items()))
+
+    def __repr__(self) -> str:
+        return f"Options({self._items!r})"
+
+
 @dataclass(frozen=True, slots=True)
 class Operation:
     name: str
     arguments: tuple[object, ...] = ()
-    options: Mapping[str, object] = field(default_factory=dict)
+    options: Mapping[str, object] = field(default_factory=Options)
     writer: Callable[..., Any] | None = None  # the lamp's own command, where no shared writer fits
 
     def __call__(self, *args: object, **options: object) -> Self:
-        return replace(self, arguments=args, options=MappingProxyType(options))
+        return replace(self, arguments=args, options=Options(options))
 
     def together(self, *groups: object) -> Self:
-        return replace(self, options=MappingProxyType({**self.options, "groups": groups}))
+        return replace(self, options=Options({**self.options, "groups": groups}))
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,23 +173,23 @@ class Setting(Operation):
 @dataclass(frozen=True, slots=True)
 class Menu:
     name: str
-    options: Mapping[str, object] = field(default_factory=dict)
+    options: Mapping[str, object] = field(default_factory=Options)
     paint_count: int | None = None
     choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
     editor: Editor | None = None  # the lamp's own editor, where shared code has none
 
     def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None, **options: object) -> Menu:
-        return replace(self, choices=choices, editor=editor, options=MappingProxyType(options))
+        return replace(self, choices=choices, editor=editor, options=Options(options))
 
 
 @dataclass(frozen=True, slots=True)
 class Observation:
     name: str
     arguments: tuple[object, ...] = ()
-    options: Mapping[str, object] = field(default_factory=dict)
+    options: Mapping[str, object] = field(default_factory=Options)
 
     def __call__(self, *args: object, **options: object) -> Observation:
-        return replace(self, arguments=args, options=MappingProxyType(options))
+        return replace(self, arguments=args, options=Options(options))
 
 
 @dataclass(frozen=True, slots=True)
@@ -531,7 +555,7 @@ class Operations(SceneRoutes):
     separate_group = SEPARATE_GROUP
     video_group = VIDEO_GROUP
     paired_music = staticmethod(paired_music.music)
-    part_level = Operation("part_level", options={"whole": True})
+    part_level = Operation("part_level", options=Options({"whole": True}))
     part_switch = PartSwitch("part_switch", writer=parts.enable)
     percent = Brightness()
     plain_music = staticmethod(plain_music.music_selector)
