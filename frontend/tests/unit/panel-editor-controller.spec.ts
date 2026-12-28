@@ -92,7 +92,7 @@ test.each([14, 17])("family %i fits a second colour only for style 1", family =>
   palette.default_palette = [[1, 2, 3]];
   palette.effects = [{
     ...palette.effects[0], family, palette_min: 1, palette_max: 8,
-    variations: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1, palette_min: 2 }],
+    styles: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1, palette_min: 2 }],
   }];
   const catalogue = decodeModelEffectCatalogue(source);
   for (const style of [0, 1]) {
@@ -116,13 +116,13 @@ test("conditional settings and secondary colours follow the variation and the se
   const source = testCatalogue();
   const palette = source.palette!;
   palette.effects = [{
-    ...palette.effects[0], family: 30, secondary: [1, 8], secondary_label: "Group 2 colors", secondary_variants: [1],
+    ...palette.effects[0], family: 30, secondary: [1, 8], secondary_label: "Group 2 colors", secondary_styles: [1],
     secondary_when: { setting: "grouping", value: 2 },
     settings: [
-      { name: "grouping", label: "Group Effect", min: 1, max: 2, default: 1, variants: [1] },
-      { name: "second_start", label: "Group 2 Start", min: 0, max: 20, default: 0, variants: [1], when: { setting: "grouping", value: 2 } },
+      { name: "grouping", label: "Group Effect", min: 1, max: 2, default: 1, styles: [1] },
+      { name: "second_start", label: "Group 2 Start", min: 0, max: 20, default: 0, styles: [1], when: { setting: "grouping", value: 2 } },
     ],
-    variations: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1 }],
+    styles: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1 }],
   }];
   const catalogue = decodeModelEffectCatalogue(source);
   const family = catalogue.palette!.effects[0];
@@ -176,7 +176,7 @@ test("family bounds survive decoding and intersect across selected effects", () 
 test("a setting keeps the variations that have it through decoding", () => {
   const source = testCatalogue();
   const palette = source.palette!;
-  const direction = { name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], variants: [2] };
+  const direction = { name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], styles: [2] };
   palette.effects = [{ ...palette.effects[0], family: 7, settings: [direction] }];
   expect(decodeModelEffectCatalogue(source).palette!.effects[0].settings).toEqual([direction]);
 });

@@ -258,7 +258,7 @@ def test_studio_offers_bulb_settings() -> None:
 def test_bulb_palette_variant_bounds(family: int, style: int, minimum: int) -> None:
     model = lamp_for("H7025").model
     option = next(item for item in catalogue(model)["palette"]["effects"] if item["family"] == family)
-    entry = next(item for item in option["variations"] if item["style"] == style)
+    entry = next(item for item in option["styles"] if item["style"] == style)
     assert entry.get("palette_min", option["palette_min"]) == minimum
     content = {"kind": "palette", "family": family, "style": style, "speed": 0}
     for size in (minimum, 8):

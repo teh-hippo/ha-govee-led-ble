@@ -186,7 +186,7 @@ class PaletteSpec:
             or all(style.code != variant for style in by_code[code].substyles)
             for code, variant in pairs
         ):
-            raise ValueError("palette needs known effect families and variants")
+            raise ValueError("palette needs known effect families and styles")
         minimum = max(
             max(by_code[code].palette_min, style.palette_min)
             for code, variant in pairs

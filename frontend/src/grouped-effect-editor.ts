@@ -42,7 +42,7 @@ const ARROWS = { up: "↑", down: "↓", both: "↕", still: "" };
 /** Speed only sets a relative pace: the light takes a number, not a time. Only directions the light defines are drawn as movement; other effects change colour in place. */
 export function motionDirection(child: PaletteContent, catalogue: DeviceCatalogue): keyof typeof ARROWS {
   const id = catalogue.palette?.effects.find(effect => effect.family === child.family)
-    ?.variations.find(variation => variation.style === child.style)?.id;
+    ?.styles.find(variation => variation.style === child.style)?.id;
   return id === "up" || id === "down" || id === "both" ? id : "still";
 }
 

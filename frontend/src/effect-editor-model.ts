@@ -139,15 +139,15 @@ export function blankCustomEffect(
   if (kind === "palette_combined" && palette.sections?.effects.length) {
     const first = palette.sections.effects[0];
     const effects = Array.from({ length: palette.multi_max }, () => ({
-      family: first.family, style: first.variations[0].style, speed: 50, palette: defaultPalette(catalogue),
+      family: first.family, style: first.styles[0].style, speed: 50, palette: defaultPalette(catalogue),
     }));
     return { kind, effects, speed: 50, palette: defaultPalette(catalogue) };
   }
   const selected = palette.effects.find(effect => effect.family === familyOrSegmentCount) ?? palette.effects[0];
   if (!selected) throw new Error("The device catalogue has no palette effects.");
   const chosenStyle = style === undefined
-    ? selected.variations[0]
-    : selected.variations.find(candidate => candidate.style === style);
+    ? selected.styles[0]
+    : selected.styles.find(candidate => candidate.style === style);
   if (!chosenStyle) throw new Error("The device catalogue has no matching variation.");
   const pair = { family: selected.family, style: chosenStyle.style };
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
@@ -169,12 +169,12 @@ function settingHolds(family: DiyEffectFamily, content: PaletteContent, conditio
 export function visibleSettings(family: DiyEffectFamily | undefined, content: PaletteContent): DiyEffectSetting[] {
   if (!family) return [];
   return (family.settings ?? []).filter(setting =>
-    (setting.variants?.includes(content.style) ?? true) && settingHolds(family, content, setting.when)
+    (setting.styles?.includes(content.style) ?? true) && settingHolds(family, content, setting.when)
     && content.palette.length >= (setting.palette_min ?? 1));
 }
 
 export function secondaryBounds(family: DiyEffectFamily | undefined, content: PaletteContent): [number, number] | undefined {
-  if (!family?.secondary || !(family.secondary_variants?.includes(content.style) ?? true)) return undefined;
+  if (!family?.secondary || !(family.secondary_styles?.includes(content.style) ?? true)) return undefined;
   return settingHolds(family, content, family.secondary_when) ? family.secondary : undefined;
 }
 
@@ -197,7 +197,7 @@ export function paletteBounds(catalogue: PaletteCatalogue, pairs: EffectPair[]) 
   return {
     min: Math.max(catalogue.palette_min, ...families.map((family, index) => Math.max(
       family?.palette_min ?? catalogue.palette_min,
-      family?.variations.find(option => option.style === pairs[index].style)?.palette_min ?? catalogue.palette_min,
+      family?.styles.find(option => option.style === pairs[index].style)?.palette_min ?? catalogue.palette_min,
     ))),
     max: Math.min(catalogue.palette_max, ...families.map(family => family?.palette_max ?? catalogue.palette_max)),
   };

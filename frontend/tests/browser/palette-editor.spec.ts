@@ -73,8 +73,8 @@ test("a setting shows only on the variations that have it and is dropped when le
   await editor.evaluate(element => {
     const target = element as HTMLElementTagNameMap["govee-custom-effect-editor"];
     const flow = target.catalogue!.palette!.effects.find(effect => effect.family === 1)!;
-    flow.variations = [{ id: "plain", label: "Plain", style: 1 }, { id: "cover", label: "Cover", style: 2 }];
-    flow.settings = [{ name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], variants: [2] }];
+    flow.styles = [{ id: "plain", label: "Plain", style: 1 }, { id: "cover", label: "Cover", style: 2 }];
+    flow.settings = [{ name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], styles: [2] }];
     target.content = { ...target.content!, style: 1 } as typeof target.content;
   });
   const direction = context.getByRole("combobox", { name: "Direction" });

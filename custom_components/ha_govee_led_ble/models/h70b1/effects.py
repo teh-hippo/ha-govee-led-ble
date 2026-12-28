@@ -40,14 +40,14 @@ class _Setting:
         name, starts = self.starts
         return dict(starts)[_value(content, name, settings[name])]
 
-    def studio(self, name: str, variants: list[int]) -> list[dict[str, Any]]:
+    def studio(self, name: str, styles: list[int]) -> list[dict[str, Any]]:
         entry = {
             "name": name,
             "label": self.label,
             "min": self.low,
             "max": self.high,
             "default": self.default,
-            "variants": variants,
+            "styles": styles,
             **({"options": list(self.choices)} if self.choices else {}),
             **({"when": _condition(self.when)} if self.when else {}),
             **({"palette_min": self.palette_min} if self.palette_min > 1 else {}),
@@ -112,7 +112,7 @@ class _CurtainFamily(OwnPaletteFamily):
             "settings": [entry for (name, spec), codes in settings.items() for entry in spec.studio(name, codes)]
         }
         if secondary := [variant.style.code for variant in self.variants if variant.secondary]:
-            studio["secondary_variants"] = secondary
+            studio["secondary_styles"] = secondary
             if self.secondary_label:
                 studio["secondary_label"] = self.secondary_label
             if self.secondary_when:

@@ -223,7 +223,7 @@ export class PanelEditorController {
     }
     const family = catalogue.palette?.effects[0];
     if (family && this.model.customEffectKindAvailable("palette")) {
-      const first = family.variations[0];
+      const first = family.styles[0];
       this.openEditableDraft(family.label, blankCustomEffect("palette", catalogue, family.family, first.style),
         singleTemplateId(family.family, first.style), { section: "custom", category }, false, epoch);
       return;
@@ -376,7 +376,7 @@ export class PanelEditorController {
       const { secondary, line_width, enabled, ...current } = next;
       const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
       for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
-      const pair = { family: family.family, style: family.variations[0].style };
+      const pair = { family: family.family, style: family.styles[0].style };
       const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent(normalisePaletteContent(family, {
         ...current,

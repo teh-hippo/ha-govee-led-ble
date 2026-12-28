@@ -21,7 +21,7 @@ const catalogue: DeviceCatalogue = {
   drawing: location.search.includes("no-drawing") ? undefined : bulb(drawing(0)),
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({
-      id: label.toLowerCase(), label, family: i + 1, variations: i ? [{ id: "cycle", label: "Cycle", style: 0 }]
+      id: label.toLowerCase(), label, family: i + 1, styles: i ? [{ id: "cycle", label: "Cycle", style: 0 }]
         : [{ id: "down", label: "Down", style: 0 }, { id: "up", label: "Up", style: 3 }],
       supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_max: 100, category: "single_layer",
     })),

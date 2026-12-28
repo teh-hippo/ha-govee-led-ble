@@ -663,7 +663,7 @@ export class PanelController {
           direct = blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount);
         } else if (catalogue) {
           for (const effect of catalogue.palette?.effects ?? []) {
-            const match = effect.variations.find(option => singleTemplateId(effect.family, option.style) === templateId);
+            const match = effect.styles.find(option => singleTemplateId(effect.family, option.style) === templateId);
             if (!match) continue;
             direct = blankCustomEffect("palette", catalogue, effect.family, match.style);
             break;

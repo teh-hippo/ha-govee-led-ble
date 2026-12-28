@@ -49,7 +49,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       id: "flow",
       label: "Flow",
       family: 1,
-      variations: [
+      styles: [
         {
           id: "flow-base",
           label: "Base",
@@ -67,7 +67,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       id: "chase",
       label: "Chase",
       family: 2,
-      variations: [
+      styles: [
         {
           id: "chase-base",
           label: "Base",
@@ -85,7 +85,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       id: "twinkle",
       label: "Twinkle",
       family: 3,
-      variations: [
+      styles: [
         {
           id: "twinkle-base",
           label: "Base",
@@ -103,7 +103,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       id: "breathe",
       label: "Breathe",
       family: 4,
-      variations: [
+      styles: [
         {
           id: "breathe-base",
           label: "Base",

@@ -183,7 +183,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "supports_multi": family.supports_multi,
             "palette_max": family.palette_max,
             "palette_min": family.palette_min,
-            "variations": [
+            "styles": [
                 {
                     "id": style.key,
                     "label": style.label,

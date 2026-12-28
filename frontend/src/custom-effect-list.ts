@@ -67,11 +67,11 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
     ...(catalogue?.painted?.effects.length ? [{ kind: "paint" as const, key: "template:paint", label: "Paint", category: "single-layer" as const }] : []),
     ...(catalogue?.palette?.effects.map(effect => ({
       kind: "single" as const,
-      key: singleTemplateId(effect.family, effect.variations[0].style),
+      key: singleTemplateId(effect.family, effect.styles[0].style),
       label: effect.label,
       category: "single-layer" as const,
       family: effect.family,
-      style: effect.variations[0].style,
+      style: effect.styles[0].style,
     })) ?? []),
     ...(catalogue?.music?.modes.map(mode => ({
       kind: "music" as const,

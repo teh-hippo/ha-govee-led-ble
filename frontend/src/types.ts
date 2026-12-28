@@ -565,7 +565,7 @@ export interface DiyEffectSetting {
   max: number;
   default: number;
   options?: string[];
-  variants?: number[];
+  styles?: number[];
   when?: DiyEffectCondition;
   /** Fewer colours keep this setting at its default. */
   palette_min?: number;
@@ -581,7 +581,7 @@ export interface DiyEffectFamily {
   line_width?: boolean;
   secondary_default?: RGB;
   secondary_label?: string;
-  secondary_variants?: number[];
+  secondary_styles?: number[];
   secondary_when?: DiyEffectCondition;
   id: string;
   label: string;
@@ -594,7 +594,7 @@ export interface DiyEffectFamily {
   supports_multi: boolean;
   palette_max?: number;
   palette_min?: number;
-  variations: { id: string; label: string; style: number; palette_min?: number }[];
+  styles: { id: string; label: string; style: number; palette_min?: number }[];
 }
 export interface EffectStudioModeOption { id: string; label: string }
 export interface CatalogueTemplate {

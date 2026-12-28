@@ -365,8 +365,8 @@ function decodeDiyEffectSetting(value: unknown, name: string): import("./types")
     ...(setting.options === undefined ? {} : {
       options: array(setting.options, `${name}.options`).map((option, index) => string(option, `${name}.options[${index}]`)),
     }),
-    ...(setting.variants === undefined ? {} : {
-      variants: array(setting.variants, `${name}.variants`).map((variant, index) => number(variant, `${name}.variants[${index}]`)),
+    ...(setting.styles === undefined ? {} : {
+      styles: array(setting.styles, `${name}.styles`).map((style, index) => number(style, `${name}.styles[${index}]`)),
     }),
     ...(setting.when === undefined ? {} : { when: decodeDiyEffectCondition(setting.when, `${name}.when`) }),
     ...(setting.palette_min === undefined ? {} : { palette_min: number(setting.palette_min, `${name}.palette_min`) }),
@@ -385,9 +385,9 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     ...(secondary ? { secondary: [number(secondary[0], `${name}.secondary[0]`), number(secondary[1], `${name}.secondary[1]`)] as [number, number] } : {}),
     ...(effect.secondary_default === undefined ? {} : { secondary_default: rgb(effect.secondary_default, `${name}.secondary_default`) }),
     ...(effect.secondary_label === undefined ? {} : { secondary_label: string(effect.secondary_label, `${name}.secondary_label`) }),
-    ...(effect.secondary_variants === undefined ? {} : {
-      secondary_variants: array(effect.secondary_variants, `${name}.secondary_variants`).map((variant, index) =>
-        number(variant, `${name}.secondary_variants[${index}]`)),
+    ...(effect.secondary_styles === undefined ? {} : {
+      secondary_styles: array(effect.secondary_styles, `${name}.secondary_styles`).map((style, index) =>
+        number(style, `${name}.secondary_styles[${index}]`)),
     }),
     ...(effect.secondary_when === undefined ? {} : { secondary_when: decodeDiyEffectCondition(effect.secondary_when, `${name}.secondary_when`) }),
     ...(effect.line_width === undefined ? {} : { line_width: boolean(effect.line_width, `${name}.line_width`) }),
@@ -415,13 +415,13 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     supports_multi: boolean(effect.supports_multi, `${name}.supports_multi`),
     ...(effect.palette_max === undefined ? {} : { palette_max: number(effect.palette_max, `${name}.palette_max`) }),
     ...(effect.palette_min === undefined ? {} : { palette_min: number(effect.palette_min, `${name}.palette_min`) }),
-    variations: array(effect.variations, `${name}.variations`).map((item, index) => {
-      const variation = record(item, `${name}.variations[${index}]`);
+    styles: array(effect.styles, `${name}.styles`).map((item, index) => {
+      const option = record(item, `${name}.styles[${index}]`);
       return {
-        id: string(variation.id, `${name}.variations[${index}].id`),
-        label: string(variation.label, `${name}.variations[${index}].label`),
-        style: number(variation.style, `${name}.variations[${index}].style`),
-        ...(variation.palette_min === undefined ? {} : { palette_min: number(variation.palette_min, `${name}.variations[${index}].palette_min`) }),
+        id: string(option.id, `${name}.styles[${index}].id`),
+        label: string(option.label, `${name}.styles[${index}].label`),
+        style: number(option.style, `${name}.styles[${index}].style`),
+        ...(option.palette_min === undefined ? {} : { palette_min: number(option.palette_min, `${name}.styles[${index}].palette_min`) }),
       };
     }),
   };

@@ -280,7 +280,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     const content = this.content;
     const family = this.effectFamily(content);
-    const variations = family?.variations ?? [];
+    const variations = family?.styles ?? [];
     const knownVariation = variations.some(
       (variation) => variation.style === content.style,
     );
@@ -368,7 +368,7 @@ export class GoveeCustomEffectEditor extends LitElement {
 
   private effectRow(pair: EffectPair, index: number) {
     const family = this.effectFamily(pair, true);
-    const variations = family?.variations ?? [];
+    const variations = family?.styles ?? [];
     return html`
       <li
         class="effect-row"
@@ -554,7 +554,7 @@ export class GoveeCustomEffectEditor extends LitElement {
 
   private effectFamilyChanged(index: number, familyId: string): void {
     const family = this.multiFamilies.find((effect) => effect.id === familyId);
-    const variation = family?.variations[0];
+    const variation = family?.styles[0];
     if (!family || !variation) {
       return;
     }
@@ -595,7 +595,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     const compatible = this.compatibleFamilies();
     const next = compatible[mixedPairs(this.content).length] ?? compatible[0];
-    const variation = next?.variations[0];
+    const variation = next?.styles[0];
     if (!next || !variation) {
       return;
     }

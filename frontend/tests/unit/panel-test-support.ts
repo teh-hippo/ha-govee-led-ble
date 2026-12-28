@@ -28,7 +28,7 @@ export function testCatalogue(): ModelEffectCatalogue {
         id: "fade",
         label: "Fade",
         family: 1,
-        variations: [{ id: "base", label: "Base", style: 0 }],
+        styles: [{ id: "base", label: "Base", style: 0 }],
         supports_multi: true,
         rate: "speed",
         rate_min: 0,

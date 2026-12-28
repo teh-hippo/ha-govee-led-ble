@@ -86,5 +86,5 @@ def test_gradual_refusals() -> None:
             compile_content(MODEL, {**valid, field: False}, diy_code=37)
     intent = compile_content(MODEL, valid, diy_code=37).intent
     assert isinstance(intent, PaletteDiy)
-    with pytest.raises(ValueError, match="variants"):
+    with pytest.raises(ValueError, match="styles"):
         frames(MODEL, replace(intent, pairs=((0, 1),)))
