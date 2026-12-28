@@ -287,6 +287,19 @@ def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() ->
     assert decode(model, frame(0xEE, 0x22, 0, 21)) is None
 
 
+@pytest.mark.parametrize("protocol", [None, "1/1"])
+def test_h6127_sizes_its_sketch_to_the_reported_count_only_without_a_protocol_id(protocol: str | None) -> None:
+    model = resolve_for(MODELS["H6127"], protocol=protocol, firmware="1.06.00", hardware="1.00.03")
+    report = decode(model, frame(0xEE, 0x22, 0, 45, 7))
+    assert model.paint_count == 50
+    if protocol is None:
+        assert isinstance(report, Reply) and report.identity == {"physical_ic_count": "45"}
+        sized = resolve_for(MODELS["H6127"], protocol=None, firmware="1.06.00", hardware="1.00.03", lights=45)
+        assert sized.paint_count == 45
+    else:
+        assert report is None
+
+
 @pytest.mark.parametrize("counts", [(0x20, 0, 8, 0, 6, 3), (0, 8, 4, 0x10, 0, 3)])
 def test_h612a_reads_neither_count_nor_sections_from_a_count_of_0x1000_or_more(counts: tuple[int, ...]) -> None:
     reply = decode(_current("H612A"), frame(0xAA, 0x40, *counts))

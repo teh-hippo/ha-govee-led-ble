@@ -1105,6 +1105,7 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
+            - lamp_reports::report::installed_light_count
             - lamp_reports::report::detail
       - id: body
         size-eos: true
@@ -1112,7 +1113,15 @@ types:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
+            'lamp_reports::report::installed_light_count': installed_light_count_reply
             'lamp_reports::report::detail': detail_reply
+  installed_light_count_reply:
+    doc: The installed light count, sent unasked when it changes.
+    seq:
+      - id: count
+        type: s2be
+      - id: unknown_tail
+        size-eos: true
   lamp_reports_brightness_reply:
     seq:
       - id: value
