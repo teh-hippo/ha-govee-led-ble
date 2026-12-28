@@ -62,9 +62,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
         pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")
     )
-    inline = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
-    if not uploaded_music:
-        inline = calm_by_default(inline)
+    editor = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
+    inline = editor if uploaded_music else calm_by_default(editor)
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if protocol_1 else via.music,

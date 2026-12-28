@@ -473,6 +473,7 @@ def test_h6127_without_protocol_id_reads_full_state_below_1_03_01() -> None:
 )
 def test_protocol_editors_start_music_in_the_soft_style(sku, protocol, firmware, calm_modes) -> None:
     model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware="1.00.02")
+    assert model.music is not None
     calm = {mode.slug for mode in model.music.modes if mode.default_calm}
     assert calm >= calm_modes
     assert frames(model, MusicIntent("rhythm", 50)) == frames(model, MusicIntent("rhythm", 50, calm=True))

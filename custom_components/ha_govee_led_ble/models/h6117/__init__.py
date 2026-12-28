@@ -149,9 +149,8 @@ def _editors(
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    inline = STANDARD_MUSIC if protocol_2_or_3 else MASKED_MUSIC
-    if not uploaded_music:
-        inline = calm_by_default(inline)
+    editor = STANDARD_MUSIC if protocol_2_or_3 else MASKED_MUSIC
+    inline = editor if uploaded_music else calm_by_default(editor)
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if protocol_2_or_3 else via.masked_music,

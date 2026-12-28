@@ -163,9 +163,9 @@ def _editors(
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
     )
-    inline = STANDARD_MUSIC if standard else MASKED_MUSIC if masked else RHYTHM_WITHOUT_STYLE_MUSIC
-    if (standard or masked) and not uploaded_music:
-        inline = calm_by_default(inline)
+    editor = STANDARD_MUSIC if standard else MASKED_MUSIC if masked else RHYTHM_WITHOUT_STYLE_MUSIC
+    starts_soft = (standard or masked) and not uploaded_music
+    inline = calm_by_default(editor) if starts_soft else editor
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if standard else via.masked_music if masked else via.music_0c,
