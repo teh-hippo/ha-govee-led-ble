@@ -2,11 +2,14 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..protocol.transport import Upload
 from ..protocol.writers.effect_bodies import SpeedPage
 from .catalogue import Scene, SceneOperation, SceneType, scenes
+
+if TYPE_CHECKING:
+    from .product import Observation
 
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
 FORMAT_ZERO_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_FORMAT_ZERO}
@@ -34,6 +37,7 @@ class SceneRoute:
 class Scenes(SceneRoute):
     catalogue: str
     selector_codes: frozenset[int] = frozenset()
+    confirm: Observation | None = None  # None: the mode reply
 
     @property
     def by_name(self) -> Mapping[str, Scene]:
@@ -86,10 +90,13 @@ class SceneRoutes:
         return SceneRoute(operations=ALL_LAYERED_OPERATIONS if any_scene_format else FORMAT_ZERO_LAYERED_OPERATIONS)
 
 
-def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = ()) -> Scenes:
+def bind_scenes(
+    menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = (), confirm: Observation | None = None
+) -> Scenes:
     return Scenes(
         menu.catalogue,
         menu.codes or frozenset(local),
+        confirm,
         scene_formats=route.scene_formats,
         uploads=route.uploads,
         selects_every_scene=route.selects_every_scene,

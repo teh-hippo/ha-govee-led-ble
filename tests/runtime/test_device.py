@@ -1554,6 +1554,25 @@ async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lam
     assert all(index and events[index - 1] == 0.02 for index in writes)
 
 
+async def test_a_scene_confirmed_by_its_ack_reads_nothing_back(hass, lamp, monkeypatch) -> None:
+    def scenes_confirmed_by_ack(unit, spec, via, read):
+        for item in MODEL.describe(unit, spec, via, read):
+            yield replace(item, confirm=read.ack) if isinstance(item, Scenes) else item
+
+    device = heard(Device(hass, ADDRESS, replace(FAST, describe=scenes_confirmed_by_ack)))
+    scenes = {"402": CatalogueScene("402", 402, SceneType.PLAIN, b"")}
+    monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _catalogue: scenes)
+    await device.refresh()
+    lamp.written.clear()
+    try:
+        assert await device.submit(Scene("402"))
+    finally:
+        await device.release()
+    assert all(data[0] != QUERY_PREFIX for data in lamp.written)
+    mode = device.state.field("mode")
+    assert mode.confirmed and device.state.value("mode") == ("scene", 402)
+
+
 @pytest.mark.parametrize("fragment", [0, 1, 255])
 async def test_interrupted_upload_withdraws_unsent_activation(device, lamp, monkeypatch, fragment) -> None:
     scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes([1, *bytes(7), 1, 32]) + bytes(35))

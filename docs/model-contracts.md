@@ -181,6 +181,7 @@ against its schema, including reports the lamp sends without a request.
   Slugs and codes must be unique.  A slug names the effect, not a selector another model may use for something else.
 - **Music replies:** `read.music(reader)` says what a music reply means.  Without it, the lamp's schema names the fields.
   Set `confirm` on the music declaration when the reply cannot confirm the effect.
+  Scenes and designs take the same `confirm`, for a lamp whose page trusts their acknowledgement and reads no mode back.
 - **Music colour targets:** `MusicMode.colour_targets` maps each evidenced single-light target to its selector mask.
   Declare it separately for each supported mode and identity, with a matching mask-capable music writer and schema.
   A missing target addresses the whole light; fixed colour is required for a selected target.

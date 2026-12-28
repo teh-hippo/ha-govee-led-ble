@@ -311,6 +311,7 @@ class Upload:
 class Design:
     editor: Menu
     apply: Upload
+    confirm: Observation | None = None  # None: the mode reply
 
     @property
     def kinds(self) -> tuple[EffectName, ...]:
@@ -1259,8 +1260,11 @@ class Resolved:
                 return ACK
             if source == Reports.mode:
                 return Read.COLOUR_MODE
+        if capability is Capability.SCENE and self.scenes and self.scenes.confirm == Reports.ack:
+            return ACK
         if not isinstance(capability, Capability):
-            return Read.COLOUR_MODE
+            trusted = any(capability in design.kinds and design.confirm == Reports.ack for design in self.designs)
+            return ACK if trusted else Read.COLOUR_MODE
         found = STANDARD_CONFIRM.get(capability)
         if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
             return ACK
