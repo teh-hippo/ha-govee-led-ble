@@ -10,6 +10,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentColourTemp,
     frames,
 )
+from custom_components.ha_govee_led_ble.runtime.status import decode
+from tests.frames import frame
 from tests.identified import resolve_for
 
 FW_1_00_11 = resolve_for(MODELS["H6053"], firmware="1.00.11", hardware="1.00.00", protocol="1/1")
@@ -39,3 +41,9 @@ def test_a_recognised_white_is_written_as_a_temperature() -> None:
 def test_music_0c_keeps_its_own_codes(mode: str, calm: bool | None, target: str | None, expected: str) -> None:
     intent = MusicIntent(mode, 30, calm=calm, colour=(1, 2, 3), colour_target=target, power_on=False)
     assert frames(FW_1_00_11, intent)[0].hex().startswith(expected)
+
+
+def test_music_0c_reports_the_colour_both_bars_share() -> None:
+    reply = frame(0xAA, 5, 0x0C, bytes.fromhex("05 1e 01 01 010203 010203"))
+    observed = decode(FW_1_00_11, reply).inline_music
+    assert (observed.sensitivity, observed.colour, observed.style) == (30, (1, 2, 3), 1)

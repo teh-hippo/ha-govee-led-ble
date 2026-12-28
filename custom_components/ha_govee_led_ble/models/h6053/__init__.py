@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
+from ..music_replies import bar_colours
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, PolledRead, Read
 from ..vocab import send_section_rgb_and_kelvin, white_by_bar
@@ -68,6 +69,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.switch_mask,
         read.mode,
+        read.music(bar_colours),
         read.polled(PolledRead(Read.BRIGHTNESS, Clock.STATE), PolledRead(Read.COLOUR_MODE, Clock.STATE), *pages),
     )
     if split:
