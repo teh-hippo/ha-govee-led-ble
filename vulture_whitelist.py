@@ -40,6 +40,7 @@ _.async_set_segment_color  # light.py, entity service registered by name in serv
 _.async_set_segment_color_temp  # light.py, entity service
 _.async_set_segment_brightness  # light.py, entity service
 _.async_set_logo  # light.py, entity service
+_.async_start_breathing  # light.py, entity service
 _.async_start_game  # light.py, entity service
 _.async_start_game_round  # light.py, entity service
 _.async_stop_game_round  # light.py, entity service
@@ -52,6 +53,7 @@ _.async_set_dreamview_same_brightness  # light.py, entity service
 _.async_set_dreamview_member_brightness  # light.py, entity service
 _.async_set_dreamview_member_connect  # light.py, entity service
 _._attr_options  # select.py, sensor.py
+_._attr_device_class  # sensor.py
 _._attr_entity_registry_visible_default  # select.py
 _._attr_entity_registry_enabled_default  # select.py
 _.current_option  # select.py
