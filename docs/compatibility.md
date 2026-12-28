@@ -275,6 +275,9 @@ to keep the livelier style.
 On H6072 and H6076 firmware with the extended music list, Energetic starts in red.  Choose Automatic in Studio and save it
 as the default for several colours.
 H6097 and H6099 Energetic can now use automatic colour or one chosen colour, starting on red.
+H617A, H617C, H617E, H617F, H618A and H619A name their layer templates as the app does, for example Brilliant1.
+H6053 on 1/1 has six colour pieces on any hardware from 1.00.00 with firmware from 1.00.12.
+H6072 offers layered effects only from firmware 1.01.01 on hardware from 1.00.01.
 H66A0 Chase starts at speed 100 with red, green and blue.  Its own palette effects are named Padding, Battle1, Battle2, Flexing, Smudge1 and Smudge2.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
