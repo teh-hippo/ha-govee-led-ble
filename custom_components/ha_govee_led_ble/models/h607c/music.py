@@ -23,7 +23,7 @@ _SOFT_PALETTE = MusicPreset(
     {},
 )
 
-_MODES = (
+_PALETTE_MODES = (
     MusicMode(
         "touching",
         _CODE.touching,
@@ -84,6 +84,9 @@ _MODES = (
         supports_calm=False,
     ),
     MusicMode("fantasy", _CODE.fantasy, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
+)
+
+_SOFT_AND_SPRING_MODES = (
     MusicMode(
         "stippling", _CODE.stippling, _SOFT_PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
     ),
@@ -101,13 +104,13 @@ _MODES = (
 
 _STEADY_RHYTHM = MusicPreset(MUSIC_PALETTE, {"style": 0, "gradient": 0, "colour": 0})
 
-_PART_MODES = (
-    *(
-        replace(mode, preset=_STEADY_RHYTHM, colour_modes=(), default_colour_mode=None)
-        if mode.slug == "rhythm"
-        else mode
-        for mode in _MODES
-    ),
+_PART_PALETTE_MODES = tuple(
+    replace(mode, preset=_STEADY_RHYTHM, colour_modes=(), default_colour_mode=None) if mode.slug == "rhythm" else mode
+    for mode in _PALETTE_MODES
+)
+
+_PART_SOFT_AND_SPRING_MODES = (
+    *_SOFT_AND_SPRING_MODES,
     MusicMode(
         "strike",
         _CODE.strike,
@@ -122,21 +125,24 @@ _PART_MODES = (
 _NONE = MusicMode("none", _CODE.none, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False)
 
 _POLE = (
-    *_PART_MODES,
+    *_PART_PALETTE_MODES,
     MusicMode("torch", _CODE.torch, _SOFT_PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    *_PART_SOFT_AND_SPRING_MODES,
     _NONE,
 )
 
 _BASE = (
+    *_PART_PALETTE_MODES,
+    MusicMode("whirlwind", _CODE.torch, _SOFT_PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
     *(
         replace(mode, preset=_PALETTE, colour_modes=(), default_colour_mode=None) if mode.slug == "splash" else mode
-        for mode in _PART_MODES
+        for mode in _PART_SOFT_AND_SPRING_MODES
     ),
-    MusicMode("whirlwind", _CODE.torch, _SOFT_PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
     _NONE,
 )
 
 MUSIC = counted_palette(
     music_for_parts("paired", _CODE.paired, {"pole": _POLE, "base": _BASE}, pole="hopping", base="rhythm"),
-    *_MODES,
+    *_PALETTE_MODES,
+    *_SOFT_AND_SPRING_MODES,
 )

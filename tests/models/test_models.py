@@ -32,6 +32,7 @@ from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
+from custom_components.ha_govee_led_ble.models.music import bind_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Design,
@@ -2296,3 +2297,14 @@ def test_h6076_separation_points_and_h6020_opaque_music_reply() -> None:
 def test_h6199_offers_layers_by_protocol_4_1_or_firmware_for_its_hardware(protocol, firmware, hardware, layers) -> None:
     model = resolve_for(registry.MODELS["H6199"], protocol=protocol, firmware=firmware, hardware=hardware)
     assert (EffectKind.LAYERED in model.effects) == layers
+
+
+def test_h607c_part_music_lists_the_extra_effect_after_fantasy() -> None:
+    model = resolve_for(registry.MODELS["H607C"])
+    music = bind_music(model, lights=model.lights or 15)
+    assert music is not None
+    paired = music.modes[0]
+
+    for part, effect in (("pole", "torch"), ("base", "whirlwind")):
+        choices = [choice.slug for choice in paired.parts[part]]
+        assert choices[choices.index("fantasy") + 1] == effect
