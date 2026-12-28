@@ -7,7 +7,7 @@ from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
+from custom_components.ha_govee_led_ble.models.vocab import ACK, Control, Register
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
@@ -160,7 +160,7 @@ def test_observed_status() -> None:
         assert isinstance(reply, status.Reply)
         assert all(reply.fields[key] == value for key, value in fields.items())
     assert frames(model, Colour((255, 0, 0))) == [_packet("33 05 0d ff 00 00")]
-    assert evidence(model, Colour((255, 0, 0))) is evidence(model, ColourTemp(9000)) == Read.COLOUR_MODE
+    assert evidence(model, Colour((255, 0, 0))) is evidence(model, ColourTemp(9000)) == ACK
 
 
 def test_scene_activation_changes_at_the_controller_boundary() -> None:
