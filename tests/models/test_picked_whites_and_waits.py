@@ -1,4 +1,4 @@
-"""Bytes and waits taken from the app for choices several lamps make for themselves."""
+"""Bytes and waits from the reference for choices several lamps make for themselves."""
 
 import pytest
 

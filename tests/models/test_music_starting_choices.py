@@ -1,4 +1,4 @@
-"""The style and colour a music effect starts with, taken from the app."""
+"""The style and colour a music effect starts with, as the reference has them."""
 
 import pytest
 
