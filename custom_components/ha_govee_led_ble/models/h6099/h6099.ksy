@@ -164,6 +164,7 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::wifi_firmware
+            - standard_queries::domain::wifi_hardware
             - standard_queries::domain::physical_ic_count
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::gradual
@@ -219,6 +220,7 @@ types:
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::wifi_firmware
+            - standard_status::domain::wifi_hardware
             - standard_status::domain::physical_ic_count
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::gradual
@@ -240,6 +242,7 @@ types:
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::wifi_firmware': version_reply
+            'standard_status::domain::wifi_hardware': version_reply
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::gradual': flag_reply
