@@ -7,6 +7,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, SectionLayout
+from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -46,6 +47,19 @@ def test_paint_byte_indices_and_group_counts_have_different_limits() -> None:
     for segments in ([red] * 256, [[i, 0, 0] for i in range(256)]):
         with pytest.raises(EffectError, match="255 positions"):
             compile_content(model, {**draft, "segments": segments}, diy_code=24)
+
+
+def test_h6127_paints_every_reported_light_and_wraps_what_one_byte_cannot_hold() -> None:
+    model = resolve_for(MODELS["H6127"], protocol=None, firmware="1.06.00", hardware="1.00.03", lights=300)
+    assert model.paint_count == 300 and model.paint is not None
+    red, blue = [255, 0, 0], [0, 0, 255]
+    draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
+    intent = compile_content(model, {**draft, "segments": [blue] + [red] * 299}, diy_code=800).intent
+    ((_end, envelope),) = uploads(frames(model, intent))
+    body = envelope[3:]
+    assert body[6:12] == bytes((2, 1, 0, 0, 255, 0))
+    assert body[12:16] == bytes((299 & 0xFF, 255, 0, 0))
+    assert body[16:315] == bytes(index & 0xFF for index in range(1, 300))
 
 
 UNREADABLE_LARGE_COUNT = {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5", "H7046"}

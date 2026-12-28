@@ -52,6 +52,8 @@ class PaintSpec:
     wire_indices: tuple[int, ...]
     # The lamp's own upload: effect, speed, brightness, background and its level, then each colour with its positions.
     body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None
+    # True when the editor offers every light and sends a count or position past 255 as its remainder after 256.
+    counts_wrap: bool = False
 
     def __post_init__(self) -> None:
         if self.default_style not in {style.key for style in self.styles}:

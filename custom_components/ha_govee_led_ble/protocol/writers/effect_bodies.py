@@ -225,9 +225,22 @@ def layered_effect_body(layers: Sequence[Layer], geometry: SceneGeometry | None)
 
 
 def paint_diy(
-    effect: int, speed: int, brightness: int, background: Rgb, groups: Sequence[tuple[Rgb, Sequence[int]]]
+    effect: int,
+    speed: int,
+    brightness: int,
+    background: Rgb,
+    groups: Sequence[tuple[Rgb, Sequence[int]]],
+    *,
+    wrap: bool = False,
 ) -> list[bytes]:
-    """Upload a painted DIY body: groups of zero-based segments sharing one fill."""
+    """Upload a painted DIY body: groups of zero-based segments sharing one fill.  With `wrap`, each count and
+    segment keeps only its low byte, so one past 255 is sent as its remainder after 256."""
+    if wrap:
+        head = bytes((effect, speed, brightness, *background, len(groups) & 0xFF))
+        body = b"".join(
+            bytes((len(segments) & 0xFF, *fill, *(index & 0xFF for index in segments))) for fill, segments in groups
+        )
+        return fragment_byte_indexed(Subtype.paint_diy, head + body)
     root = EffectBodies.PaintDiy()
     root.effect, root.speed, root.brightness = EffectBodies.PaintEffect(effect), speed, brightness
     root.background = rgb_node(root, background)

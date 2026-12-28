@@ -70,6 +70,8 @@ def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
     """Fragment one A3 body using the data-frame and terminator rules."""
     data = bytes([type_byte]) + body
     chunk_count = math.ceil((len(data) + _ENVELOPE_HEAD) / BODY_SIZE)
+    if chunk_count > FINAL_BYTE_INDEX:
+        raise ValueError(f"an A3 upload holds at most {FINAL_BYTE_INDEX} frames, not {chunk_count}")
     trailing_terminator = chunk_count == 1
     payload = bytes([_ENVELOPE_MARKER, chunk_count + (1 if trailing_terminator else 0)]) + data
     chunks = [payload[index : index + BODY_SIZE] for index in range(0, len(payload), BODY_SIZE)]

@@ -696,10 +696,9 @@ types:
         type: paint_group
         repeat: expr
         repeat-expr: num_groups
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: uncounted
+        doc: Zero padding, or the groups and positions a count past 255 no longer reaches once it wraps.
+        size-eos: true
   paint_group:
     seq:
       - id: num_segment_indices

@@ -961,7 +961,8 @@ class Resolved:
     def paint_count(self) -> int:
         for design in self.designs:
             if design.editor.paint_count is not None:
-                if design.route.transfer is Transfer.BYTE_INDEX:
+                wraps = isinstance(design.editor.choices, PaintSpec) and design.editor.choices.counts_wrap
+                if design.route.transfer is Transfer.BYTE_INDEX and not wraps:
                     return min(design.editor.paint_count, 256)
                 return design.editor.paint_count
         raise ValueError("No paint editor declared")

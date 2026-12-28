@@ -47,7 +47,11 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
                     _start(route, intent),
                 ]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
-            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, intent)]
+            wrap = m.paint is not None and m.paint.counts_wrap
+            return [
+                *effect_bodies.paint_diy(effect, speed, level, background, groups, wrap=wrap),
+                _start(route, intent),
+            ]
         case PaletteDiy(pairs, speed, palette, combined):
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
             if m.palette is None or m.palette.own_body(pairs) is not (intent.own_body is not None):

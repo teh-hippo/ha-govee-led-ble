@@ -212,8 +212,10 @@ def _paint(content: Mapping[str, Any], model: Resolved, code: int) -> intents.Pa
             groups.setdefault(rgb(colour, "painted segment"), []).append(
                 paint.wire_indices[index] if paint.wire_indices else index
             )
-    if model.effects[EffectKind.PAINTED].transfer is Transfer.BYTE_INDEX and (
-        len(groups) > _PAINT_COUNT_MAX or any(len(indices) > _PAINT_COUNT_MAX for indices in groups.values())
+    if (
+        model.effects[EffectKind.PAINTED].transfer is Transfer.BYTE_INDEX
+        and not paint.counts_wrap
+        and (len(groups) > _PAINT_COUNT_MAX or any(len(indices) > _PAINT_COUNT_MAX for indices in groups.values()))
     ):
         raise EffectError("Paint supports at most 255 colours and 255 positions per colour")
     background = rgb(content.get("background", [0, 0, 0]), "painted background")
