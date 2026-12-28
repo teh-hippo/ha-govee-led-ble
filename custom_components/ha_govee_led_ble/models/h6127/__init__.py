@@ -110,12 +110,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=SHORT_LIST_NAMES), via.select_scene, confirm=trusted
         )
     if own_editors:
-        yield from _own_editors(unit, spec, via, ten=ten, confirm=trusted)
+        yield from _own_editors(unit, spec, via, full=pair == "10/3", ten=ten, confirm=trusted)
     elif unit.name_chosen:
         yield _palettes_without_protocol(unit, spec, via, read)
     else:
         yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
-    any_slot = levels and not own_editors and not unit.name_chosen
+    any_slot = pair == "10/3" or (levels and not own_editors and not unit.name_chosen)
     yield _paint(unit, spec, via, any_slot=any_slot, lights=sketched, confirm=trusted)
     if heartbeat_only:
         yield spec.reports(*_POWER_HEARTBEAT, read.light_count)
@@ -148,10 +148,14 @@ def _colour(white: White, *, levels: bool, segmented: bool, shared_reader: bool)
 
 
 def _own_editors(
-    unit: Unit, spec: Specification, via: Operations, *, ten: bool, confirm: Observation | None
+    unit: Unit, spec: Specification, via: Operations, *, full: bool, ten: bool, confirm: Observation | None
 ) -> Iterator[Declaration]:
-    """The lamp's own music and palettes, which combine from 1.01.20."""
+    """The lamp's own music, with its own palettes, which combine from 1.01.20, or protocol 10/3's full editors."""
     yield spec.music(PLAIN_MUSIC, via.plain_music, sensitivity=(0, 99), confirm=confirm)
+    if full:
+        yield spec.design(unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True), via.upload_then_start)
+        yield _layers(unit, spec, via, levels=False)
+        return
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.01.20"))
     yield spec.design(
         palettes,
@@ -195,12 +199,15 @@ def _editors(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
         via.upload_then_start if ten else via.counted_upload_then_start.with_before_write_interval(0.12),
     )
-    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if fw.at_least("1.04.00") or ten or pair == "1/2":
-        layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
-        if levels:
-            layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates), layers)
+        yield _layers(unit, spec, via, levels=levels)
+
+
+def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -> Declaration:
+    layers = via.upload_then_start_as_scene.with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
+    if levels:
+        layers = layers.with_authored_brightness_algorithm(1)
+    return spec.design(unit.menu.layers(templates), layers)
 
 
 def _paint(

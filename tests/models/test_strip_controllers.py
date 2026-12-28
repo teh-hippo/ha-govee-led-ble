@@ -497,3 +497,13 @@ def test_short_scene_lists_use_their_own_names(sku, protocol, firmware) -> None:
     expected = {8: "Twinkle", 15: "Snow Flake", 16: "Energetic", 22: "Rainbow"}
     assert {code: names[code] for code in expected if code in names}.items() <= expected.items()
     assert frames(model, Scene("twinkle")) == [frame(0x33, 5, 4, 8, 0)]
+
+
+@pytest.mark.parametrize("sku", ["H6125", "H6127"])
+@pytest.mark.parametrize("firmware", ["1.01.19", "1.03.00"])
+def test_protocol_10_3_offers_the_full_editors_before_sections(sku, firmware) -> None:
+    model = resolve_for(MODELS[sku], "10/3", firmware=firmware, hardware="1.00.04")
+    assert model.palette is not None and len(model.palette.families) == 8 and model.palette.combined_max == 4
+    assert len(model.layered_presets) == 13 and model.paint is not None
+    other = resolve_for(MODELS[sku], "10/2", firmware=firmware, hardware="1.00.04")
+    assert not other.layered_presets

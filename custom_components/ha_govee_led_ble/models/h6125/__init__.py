@@ -190,7 +190,7 @@ def _editors(
         yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.strip_palette_upload)
     else:
         yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    if own:
+    if own and pair != "10/3":
         return
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:
