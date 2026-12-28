@@ -416,8 +416,8 @@ On protocol 3/1 below those firmware versions, H6199 no longer offers layered ef
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
 to a bar reporting a uniform white temperature.  Use the main brightness control or switch that bar to RGB.
 H60B2 heads show a reported colour temperature's tint at full level, as the app does.
-H60B2 palette effects use the same Studio editor as other lamps, with direction as a variation.
-Recreate H60B2 palette effects saved from the earlier editor; there is no migration.
+H60B2 palette effects use the same Studio editor as other lamps, with direction as a style.
+Recreate H60B2 palette effects saved from the previous editor; there is no migration.
 Before firmware 1.03.01, H6102 and H6127 exclude Stream, Flow and Chase.
 Before 1.01.20, Basic accepts up to four colours and Mixed is unavailable.  From 1.01.20, both accept up to eight colours.
 
