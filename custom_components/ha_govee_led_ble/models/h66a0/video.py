@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(low_brightness=(*range(10, 60), *range(60, 301, 60)))
 _CONTRAST_POSITIONS = range(1, 5)
-_MODE_TAIL = 10  # zero bytes after the mode's settings
+_MODE_PADDING = 10  # zero bytes after the mode's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
 
 
@@ -56,7 +56,7 @@ def compose(source: int, settings: PictureSettings) -> bytes:
     video.saturation = settings.saturation
     video.sound_effects = int(settings.sound_effects)
     video.softness = settings.softness
-    video.unknown_tail = bytes(_MODE_TAIL)
+    video.padding = bytes(_MODE_PADDING)
     return serialize_frame(root)
 
 

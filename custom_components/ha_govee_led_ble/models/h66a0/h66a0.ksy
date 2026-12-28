@@ -525,7 +525,7 @@ types:
         valid:
           min: 1
           max: 100
-      - id: unknown_tail
+      - id: padding
         size-eos: true
   diy_selector:
     seq:
