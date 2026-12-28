@@ -17,6 +17,7 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import Domain, Speaks
+from tests.frames import frame
 from tests.identified import resolve_for
 
 MODEL = MODELS["H6199"]
@@ -50,6 +51,7 @@ async def test_protocol_1_1_takes_its_own_brightness_and_colour(hass, setup_entr
     entity = "light.govee_h6199"
     lamp.power = True
     await setup_loaded(setup_entry, MODEL)
+    assert {bytes((0xAA, 0x30)), bytes((0xAA, 0x31))} <= {data[:2] for data in lamp.written}
     assert {data[1] for data in lamp.written if data[1] in (Domain.segments, Domain.colour_segments)} == {
         Domain.colour_segments
     }
@@ -63,6 +65,17 @@ async def test_protocol_1_1_takes_its_own_brightness_and_colour(hass, setup_entr
     assert {rgb for _level, rgb in lamp.segments} == {(255, 0, 0)}
     assert state.attributes["rgb_color"] == (255, 0, 0)
     assert "unconfirmed_state_fields" not in state.attributes
+
+
+@pytest.mark.parametrize("protocol", MODEL.protocols)
+def test_the_strip_direction_and_camera_position_are_read_back(protocol) -> None:
+    model = resolve_for(MODEL, protocol=protocol, firmware="3.02.01", hardware="3.02.01")
+    reads = {step.read for step in model.recovery_settings}
+    for read, register in ((Read.STRIP_DIRECTION, 0x30), (Read.CAMERA_POSITION, 0x31)):
+        assert read in reads
+        assert intents.frames(model, intents.Query(read)) == [frame(0xAA, register)]
+        for value in (0, 1):
+            assert decode(model, frame(0xAA, register, value)).fields == {read.value: value}
 
 
 @pytest.mark.parametrize("protocol", [2, 3, 4])
