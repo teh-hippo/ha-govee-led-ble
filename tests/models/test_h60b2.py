@@ -295,3 +295,8 @@ async def test_hardware_read_blocks_on_silence_not_on_empty(hass, lamp) -> None:
         b"\xaa\x07\x03",
         b"\xaa\x01\0",
     ]
+
+
+def test_hopping_default_base_colour_is_orange() -> None:
+    [(_, envelope)] = uploads(frames(MODEL, MusicIntent("hopping")))
+    assert bytes.fromhex("ff 7f 00 19") in envelope
