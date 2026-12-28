@@ -1,6 +1,6 @@
 import { blankAdvancedContent } from "./advanced-effect-model";
 import { cloneBuiltInDefaultBaselines } from "./built-in-default-state";
-import { newEffectKindForCategory, singleTemplateId, type CustomEffectListEntry } from "./custom-effect-list";
+import { newEffectKindForCategory, type CustomEffectListEntry } from "./custom-effect-list";
 import { serialiseEditableContent, type EditorOwner } from "./editor-state";
 import {
   blankCustomEffect,
@@ -13,8 +13,8 @@ import {
   isAdvancedEditableContent,
   isCustomEffectContent,
   isEditableEffectContent,
+  normalisePaletteContent,
   paletteBounds,
-  secondaryPalette,
   serialiseEditable,
   uniquePaintedPalette,
   updateAdvancedEditorContent,
@@ -104,6 +104,12 @@ export class PanelEditorController {
       }
       return;
     }
+    if (entry.kind === "gif") {
+      if (this.model.customEffectKindAvailable("gif")) {
+        this.openEditableDraft(entry.label, blankCustomEffect("gif", catalogue), entry.key, { section: "custom", category: entry.category });
+      }
+      return;
+    }
     if (entry.kind === "projection") {
       if (this.model.customEffectKindAvailable("projection")) {
         this.openEditableDraft(entry.label, structuredClone(entry.preset), entry.key, { section: "custom", category: entry.category });
@@ -125,7 +131,7 @@ export class PanelEditorController {
     }
     if (entry.kind === "single") {
       this.openEditableDraft(entry.label,
-        blankCustomEffect("palette", catalogue, entry.family, entry.variant),
+        blankCustomEffect("palette", catalogue, entry.family, entry.style),
         entry.key, { section: "custom", category: "single-layer" });
       return;
     }
@@ -202,27 +208,6 @@ export class PanelEditorController {
     if (!content) return;
     this.openEditableTemplate(label, content, `template:music:${mode}`,
       { section: "custom", category: "music" }, explicit, epoch);
-  }
-
-  public openDefaultAvailableTemplate(category: CustomEffectCategory, epoch: number): void {
-    const catalogue = this.model.modelCatalogue;
-    if (!catalogue || category !== "single-layer") {
-      this.clearSelection(epoch);
-      return;
-    }
-    if (this.model.customEffectKindAvailable("painted")) {
-      this.openEditableDraft("Paint", blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount),
-        "template:paint", { section: "custom", category }, false, epoch);
-      return;
-    }
-    const family = catalogue.palette?.effects[0];
-    if (family && this.model.customEffectKindAvailable("palette")) {
-      const variant = family.variations[0];
-      this.openEditableDraft(family.label, blankCustomEffect("palette", catalogue, family.family, variant.variant),
-        singleTemplateId(family.family, variant.variant), { section: "custom", category }, false, epoch);
-      return;
-    }
-    this.clearSelection(epoch);
   }
 
   public newEffect(kind: NewEffectKind, epoch?: number, initial?: InitialEffect): void {
@@ -368,15 +353,16 @@ export class PanelEditorController {
     const next = this.model.content.kind === "painted" ? this.switchedCustomMode("palette") : this.model.content;
     if (next?.kind === "palette") {
       const { secondary, line_width, enabled, ...current } = next;
-      const pair = { family: family.family, variant: family.variations[0].variant };
-      const palette = fitPalette(current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
-      this.installEditedContent({
+      const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
+      for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
+      const pair = { family: family.family, style: family.styles[0].style };
+      const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
+      this.installEditedContent(normalisePaletteContent(family, {
         ...current,
         ...pair,
         palette,
-        ...secondaryPalette(family.secondary, palette, family.secondary_default),
         speed: Math.max(family.rate_min, Math.min(next.speed, family.rate_max)),
-      });
+      }));
     }
   }
   public setSegmentColour(index: number, interaction: LivePreviewInteraction): boolean {

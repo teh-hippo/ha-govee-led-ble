@@ -54,6 +54,27 @@
       }
     },
     "number": {
+      "breathing_brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "breathing_duration": {
+        "default": "mdi:timer-outline"
+      },
+      "flicker_speed": {
+        "default": "mdi:speedometer"
+      },
+      "movement_speed": {
+        "default": "mdi:speedometer"
+      },
+      "aurora_flow_speed": {
+        "default": "mdi:waves-arrow-right"
+      },
+      "aurora_effect_speed": {
+        "default": "mdi:speedometer"
+      },
+      "speaker_volume": {
+        "default": "mdi:volume-high"
+      },
       "low_blue_light": {
         "default": "mdi:weather-night"
       },
@@ -65,6 +86,15 @@
       }
     },
     "select": {
+      "aurora_change_type": {
+        "default": "mdi:transition"
+      },
+      "aurora_channels": {
+        "default": "mdi:set-split"
+      },
+      "white_noise": {
+        "default": "mdi:waves"
+      },
       "brightness_mode": {
         "default": "mdi:brightness-auto"
       },
@@ -91,11 +121,26 @@
       }
     },
     "button": {
-      "initialise_projector": {
-        "default": "mdi:projector"
+      "start_relaxing_breathing": {
+        "default": "mdi:meditation"
+      },
+      "start_balance_breathing": {
+        "default": "mdi:meditation"
+      },
+      "start_focus_breathing": {
+        "default": "mdi:meditation"
+      },
+      "start_quick_breathing": {
+        "default": "mdi:meditation"
+      },
+      "stop_breathing": {
+        "default": "mdi:stop"
       },
       "disconnect_speaker": {
         "default": "mdi:bluetooth-off"
+      },
+      "forget_phone": {
+        "default": "mdi:cellphone-remove"
       },
       "refresh_installation": {
         "default": "mdi:refresh"
@@ -105,9 +150,27 @@
       },
       "calibrate_hdr": {
         "default": "mdi:hdr"
+      },
+      "begin_ring_calibration": {
+        "default": "mdi:rotate-orbit"
+      },
+      "turn_ring_left": {
+        "default": "mdi:rotate-left"
+      },
+      "turn_ring_right": {
+        "default": "mdi:rotate-right"
+      },
+      "finish_ring_calibration": {
+        "default": "mdi:check-circle-outline"
+      },
+      "cancel_ring_calibration": {
+        "default": "mdi:close-circle-outline"
       }
     },
     "sensor": {
+      "speaker_name": {
+        "default": "mdi:speaker-wireless"
+      },
       "logo": {
         "default": "mdi:watermark"
       },
@@ -116,9 +179,40 @@
       },
       "camera_status": {
         "default": "mdi:camera"
+      },
+      "battery": {
+        "default": "mdi:battery",
+        "state": {
+          "charging": "mdi:battery-charging",
+          "charged": "mdi:battery-charging-100",
+          "standby": "mdi:battery-clock",
+          "level_1": "mdi:battery-outline",
+          "level_2": "mdi:battery-30",
+          "level_3": "mdi:battery-50",
+          "level_4": "mdi:battery-70",
+          "level_5": "mdi:battery"
+        }
+      },
+      "temperature": {
+        "default": "mdi:thermometer",
+        "state": {
+          "too_hot": "mdi:thermometer-alert"
+        }
       }
     },
     "switch": {
+      "breathing_light_off": {
+        "default": "mdi:lightbulb-off-outline"
+      },
+      "flicker": {
+        "default": "mdi:shimmer"
+      },
+      "movement": {
+        "default": "mdi:motion"
+      },
+      "white_noise_enabled": {
+        "default": "mdi:speaker"
+      },
       "low_blue_light": {
         "default": "mdi:weather-night"
       },
@@ -151,6 +245,12 @@
       },
       "touch_wake": {
         "default": "mdi:gesture-tap"
+      },
+      "silent_power_up": {
+        "default": "mdi:volume-off"
+      },
+      "shield_mode": {
+        "default": "mdi:shield-outline"
       },
       "touch_key": {
         "default": "mdi:gesture-tap-button"

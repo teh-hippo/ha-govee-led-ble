@@ -2,9 +2,9 @@
 
 from typing import Any
 
-from ...protocol.converters import BarMask, KelvinRange, Rgb, shown_rgb, temperature_tint
+from ...protocol.converters import BarMask, KelvinRange, Rgb, kelvin_report_rgb, shown_rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
-from ..static_colour import Reading, StaticColour, or_as_tint, rgb
+from ..static_colour import Reading, StaticColour, rgb, white_or_its_reported_rgb
 
 _WIRE = schema_root("h6053")
 _KELVIN = KelvinRange(2000, 9000, palette_aliases=True)
@@ -18,7 +18,7 @@ def written_kelvin(colour: Rgb) -> int | None:
 
 
 def static_colour(direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
-    root = _WIRE.EarlyColourFrame()
+    root = _WIRE.BarColourFrame()
     root.body = child(_WIRE.ColourWrite, root)
     root.body.mask = _BARS[mask]
     colour = shown_rgb(direct, kelvin, preview)
@@ -31,9 +31,9 @@ def static_colour(direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
 def read(data: Any) -> Reading:
     """The mode reply gives each bar a colour or a temperature."""
     colours: dict[Any, object] = {}
-    for n, source in enumerate(data.mode_body.legacy.sources, 1):
+    for n, source in enumerate(data.mode_body.bars.sources, 1):
         kelvin = int(source.kelvin)
-        known = not kelvin or temperature_tint(kelvin) is not None
+        known = not kelvin or kelvin_report_rgb(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None
     return Reading(fields=colours)
 
@@ -41,7 +41,7 @@ def read(data: Any) -> Reading:
 def agrees(requested: object, observed: object, table: KelvinRange) -> bool:
     if isinstance(requested, tuple) and isinstance(observed, int):
         return written_kelvin(requested) == observed
-    return or_as_tint(requested, observed, table)
+    return white_or_its_reported_rgb(requested, observed, table)
 
 
 BARS = StaticColour(static_colour, read, agrees)

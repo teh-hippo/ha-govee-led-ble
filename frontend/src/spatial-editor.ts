@@ -16,7 +16,7 @@ export function chooseSpatial(content: SpatialContent, defaults: SpatialContent[
 export function renderSpatial(content: SpatialContent, defaults: SpatialContent[], disabled: boolean, change: Change, controls?: SpatialControls) {
   if (!controls) return nothing;
   const label = (key: string) => controls.labels[key] ?? key[0].toUpperCase() + key.slice(1).replaceAll("_", " ");
-  const limit = (value: number | string) => typeof value === "string" ? Number(content[value]) : value;
+  const limit = (value: number | string, offset: number) => typeof value === "string" ? Number(content[value]) + offset : value;
   const slider = (name: string, field: string, minimum: number, maximum: number, step = 1) =>
     html`<govee-slider-control .label=${name} .value=${content[field]} .valueText=${String(content[field])}
       .minimum=${minimum} .maximum=${maximum} .step=${step} .disabled=${disabled}
@@ -44,7 +44,7 @@ export function renderSpatial(content: SpatialContent, defaults: SpatialContent[
           ${typeof value === "string" ? label(value) : value}</option>`)}
       </select></label>`)}
     ${Object.entries(controls.ranges).map(([field, range]) => field in content
-      ? slider(label(field), field, limit(range.min), limit(range.max), range.step) : nothing)}
+      ? slider(label(field), field, limit(range.min, range.gap), limit(range.max, -range.gap), range.step) : nothing)}
     ${Object.entries(content).map(([field, value]) => typeof value === "boolean" ? html`<label>
       <input type="checkbox" .checked=${value} ?disabled=${disabled}
         @change=${(event: Event) => change({ ...content, [field]: (event.target as HTMLInputElement).checked })}>${label(field)}</label>` : nothing)}

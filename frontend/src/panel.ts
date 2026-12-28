@@ -20,12 +20,15 @@ import {
   advancedEditorContent,
   effectOriginDescription,
   isAdvancedEditableContent,
+  paintedBackgroundBrightness,
 } from "./effect-editor-model";
 import type { EditorActionDescriptor } from "./editor-state";
 import { renderDualSections } from "./dual-section-editor";
 import { renderSpatial } from "./spatial-editor";
+import { renderGif } from "./gif-editor";
 import { renderProjection } from "./projection-editor";
 import { renderDrawing, undoIcon } from "./drawing-editor";
+import { fadeCompanion, fadeCompanionOptions, fadeDirectionOptions } from "./fade-editor";
 import { renderBulbGroups } from "./grouped-effect-editor";
 import { fitSceneGroups, renderSceneGroupLayout, renderSceneGroups, sceneGroupsCatalogue } from "./scene-groups-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
@@ -51,6 +54,10 @@ import {
 } from "./studio-navigation";
 import type {
   AdvancedContent,
+  FadeContent,
+  FadeDirection,
+  FadePart,
+  FadeTemplate,
   HomeAssistant,
   LibraryItem,
   LibrarySummary,
@@ -83,6 +90,7 @@ function customEffectEditorForKind(kind: string): "painted" | "palette" | undefi
   if (kind === "palette" || kind === "palette_combined") return "palette";
   return undefined;
 }
+
 
 export class GoveeLedEffectStudio extends LitElement {
   @property({ attribute: false })
@@ -969,6 +977,13 @@ export class GoveeLedEffectStudio extends LitElement {
         ${renderDrawing(this.content, surface, this.editorDisabled, content => this.editor.customContentChanged(content))}
       </section>`;
     }
+    if (this.content.kind === "gif") {
+      const gif = this.model.modelCatalogue?.gif;
+      if (!gif) return nothing;
+      return html`${this.renderEditorHeading()}<section class="card">
+        ${renderGif(this.content, gif, this.editorDisabled, (content, interaction) => this.editor.customContentChanged(content, interaction))}
+      </section>`;
+    }
     if (this.content.kind === "projection") {
       return html`${this.renderEditorHeading()}<section class="card">
         ${renderProjection(this.content, this.model.modelCatalogue?.projection ?? [], this.model.modelCatalogue?.projection_controls,
@@ -1006,20 +1021,16 @@ export class GoveeLedEffectStudio extends LitElement {
 
   private renderNativePaletteEditor() {
     const content = this.content;
-    const fade = content.kind === "source_fade" || content.kind === "section_fade";
-    if (content.kind !== "accumulation" && !fade) return nothing;
+    if (content.kind === "source_fade" || content.kind === "section_fade") return this.renderFadeEditor(content);
+    if (content.kind !== "accumulation") return nothing;
     return html`
         ${this.renderEditorHeading()}
         <section class="card">
           <div class="parameter-stack">
-            ${fade ? html`<span class="parameter-label">Fade: ${content.target}</span>` : nothing}
             <div class="parameter-group">
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
-                .palette=${content.palette}
-                .minColours=${fade ? 2 : 1}
-                .maxColours=${8}
-                .disabled=${this.editorDisabled}
+                .palette=${content.palette} .minColours=${1} .maxColours=${8} .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
                   this.editor.customContentChanged({ ...content, palette: event.detail.palette }, event.detail.interaction)}
               ></govee-palette-editor>
@@ -1030,7 +1041,7 @@ export class GoveeLedEffectStudio extends LitElement {
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 this.editor.customContentChanged({ ...content, speed: event.detail.value }, event.detail.interaction)}
             ></govee-slider-control>
-            ${content.kind === "accumulation" ? html`<label class="field">
+            <label class="field">
               <span>Direction</span>
               <select .value=${String(content.direction)} ?disabled=${this.editorDisabled}
                 @change=${(event: Event) => this.editor.customContentChanged({
@@ -1038,9 +1049,89 @@ export class GoveeLedEffectStudio extends LitElement {
                 })}>
                 ${[1, 2].map(direction => html`<option value=${direction}>Direction ${direction}</option>`)}
               </select>
-            </label>` : nothing}
+            </label>
           </div>
         </section>
+    `;
+  }
+
+  private renderFadeEditor(content: FadeContent) {
+    const fades = this.model.modelCatalogue?.fades ?? [];
+    const find = (target: string) => fades.find(item => item.target === target);
+    const main = find(content.target);
+    const side = content.side;
+    return html`
+        ${this.renderEditorHeading()}
+        <section class="card">
+          <div class="parameter-stack">
+            <span class="parameter-label">Fade: ${main?.label ?? content.target}</span>
+            ${this.renderFadeFields(content, main, (part, interaction) => this.editor.customContentChanged({ ...content, ...part }, interaction))}
+          </div>
+        </section>
+        ${side === undefined ? nothing : html`<section class="card">
+          <div class="parameter-stack">
+            <label class="field">
+              <span>With</span>
+              <select ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => {
+                  const target = (event.target as HTMLSelectElement).value;
+                  this.editor.customContentChanged({ ...content, side: fadeCompanion(side, target, find(target)) });
+                }}>
+                ${fadeCompanionOptions(side, main, find).map(option =>
+                  html`<option value=${option.value} .selected=${option.selected}>${option.label}</option>`)}
+              </select>
+            </label>
+            ${this.renderFadeFields(side, find(side.target), (part, interaction) =>
+              this.editor.customContentChanged({ ...content, side: { ...side, ...part } }, interaction))}
+          </div>
+        </section>`}
+    `;
+  }
+
+  private renderFadeFields(part: FadePart, item: FadeTemplate | undefined, change: (part: Partial<FadePart>, interaction: LivePreviewInteraction) => void) {
+    return html`
+            <div class="parameter-group">
+              <span class="parameter-label">Colours</span>
+              <govee-palette-editor
+                .palette=${part.palette} .minColours=${item?.palette_min ?? 1} .maxColours=${8} .disabled=${this.editorDisabled}
+                @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
+                  change({ palette: event.detail.palette }, event.detail.interaction)}
+              ></govee-palette-editor>
+            </div>
+            <govee-slider-control
+              label="Speed" .value=${part.speed} .minimum=${1} .maximum=${100}
+              .disabled=${this.editorDisabled}
+              @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
+                change({ speed: event.detail.value }, event.detail.interaction)}
+            ></govee-slider-control>
+            ${part.flow_rate === undefined ? nothing : html`<govee-slider-control
+              label="Flow rate" .value=${part.flow_rate} .minimum=${0} .maximum=${100}
+              .disabled=${this.editorDisabled}
+              @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
+                change({ flow_rate: event.detail.value }, event.detail.interaction)}
+            ></govee-slider-control>`}
+            ${part.direction === undefined ? nothing : html`<label class="field">
+              <span>Direction</span>
+              <select ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => change({ direction: (event.target as HTMLSelectElement).value as FadeDirection }, "committed")}>
+                ${fadeDirectionOptions(part, item).map(option =>
+                  html`<option value=${option.value} .selected=${option.selected}>${option.label}</option>`)}
+              </select>
+            </label>`}
+            ${part.background === undefined ? nothing : html`<div class="parameter-group">
+              <span class="parameter-label">Background</span>
+              <govee-colour-picker
+                .colour=${part.background}
+                .disabled=${this.editorDisabled}
+                @colour-changing=${(event: CustomEvent<{ colour: RGB }>) => change({ background: event.detail.colour }, "changing")}
+                @colour-changed=${(event: CustomEvent<{ colour: RGB }>) => change({ background: event.detail.colour }, "committed")}
+              ></govee-colour-picker>
+            </div>`}
+            ${part.colourful === undefined ? nothing : html`<label class="field">
+              <span>Colourful</span>
+              <input type="checkbox" .checked=${part.colourful} ?disabled=${this.editorDisabled}
+                @change=${(event: Event) => change({ colourful: (event.target as HTMLInputElement).checked }, "committed")}>
+            </label>`}
     `;
   }
 
@@ -1657,7 +1748,7 @@ export class GoveeLedEffectStudio extends LitElement {
 
         ${!isStatic ? html`<section class="card">
           <div class="parameter-stack">
-            ${this.renderPaintedVariationField()}
+            ${this.renderPaintedEffectField()}
             ${physical ? html`
               <govee-single-colour-field
                 label="Background colour"
@@ -1676,6 +1767,7 @@ export class GoveeLedEffectStudio extends LitElement {
               "brightness",
               content.brightness,
             )}
+            ${this.renderPaintedBackgroundBrightness(content)}
             ` : nothing}
           </div>
         </section>` : nothing}
@@ -1787,23 +1879,23 @@ export class GoveeLedEffectStudio extends LitElement {
     `;
   }
 
-  private renderPaintedVariationField() {
+  private renderPaintedEffectField() {
     if (!isPaintedEffectContent(this.content)) {
       return nothing;
     }
     const content = this.content;
-    const variations = this.model.editorCatalogue?.painted?.effects ?? [];
-    const knownVariation = variations.some(
-      (variation) => variation.id === content.effect,
+    const paintedEffects = this.model.editorCatalogue?.painted?.effects ?? [];
+    const knownPaintedEffect = paintedEffects.some(
+      (paintedEffect) => paintedEffect.id === content.effect,
     );
-    if (knownVariation && variations.length <= 1) {
+    if (knownPaintedEffect && paintedEffects.length <= 1) {
       return nothing;
     }
     return html`
       <label class="field">
-        <span class="parameter-label">Variation</span>
+        <span class="parameter-label">Painted effect</span>
         <select
-          aria-label="Variation"
+          aria-label="Painted effect"
           .value=${content.effect}
           ?disabled=${this.editorDisabled}
           @change=${(event: Event) =>
@@ -1815,20 +1907,20 @@ export class GoveeLedEffectStudio extends LitElement {
               "committed",
             )}
         >
-          ${knownVariation
+          ${knownPaintedEffect
             ? nothing
             : html`
                 <option value=${content.effect}>
-                  Unknown variation ${content.effect}
+                  Unknown painted effect ${content.effect}
                 </option>
               `}
-          ${variations.map(
-            (variation) => html`
+          ${paintedEffects.map(
+            (paintedEffect) => html`
               <option
-                value=${variation.id}
-                ?selected=${variation.id === content.effect}
+                value=${paintedEffect.id}
+                ?selected=${paintedEffect.id === content.effect}
               >
-                ${variation.label}
+                ${paintedEffect.label}
               </option>
             `,
           )}
@@ -2073,18 +2165,23 @@ export class GoveeLedEffectStudio extends LitElement {
             `unknown:${this.content.family}`;
     }
     if (isPaintedEffectContent(this.content)) {
-      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(
-        'select[aria-label="Variation"]',
+      const paintedEffect = this.shadowRoot?.querySelector<HTMLSelectElement>(
+        'select[aria-label="Painted effect"]',
       );
-      if (variation) {
-        variation.value = this.content.effect;
+      if (paintedEffect) {
+        paintedEffect.value = this.content.effect;
       }
     }
   }
 
+  private renderPaintedBackgroundBrightness(content: PaintedContent) {
+    const level = paintedBackgroundBrightness(content, this.model.editorCatalogue);
+    return level === undefined ? nothing : this.sliderField("Background brightness", "background_brightness", level);
+  }
+
   private sliderField(
     label: string,
-    key: "speed" | "brightness",
+    key: "speed" | "brightness" | "background_brightness",
     value: number,
   ) {
     return html`

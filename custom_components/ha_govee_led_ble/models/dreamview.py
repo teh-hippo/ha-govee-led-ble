@@ -85,6 +85,7 @@ MUSIC_GROUP = replace(
     saturation=None,
     sample=None,
     sound=None,
+    is_on=bool,
 )
 
 

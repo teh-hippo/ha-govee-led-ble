@@ -2,28 +2,47 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..status import Connection, Pacing, Read
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .colour import BULB_COLOURS, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
 from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
 from .music import MUSIC
-from .native import NATIVE
+from .native import LARGE_PACKET_GAP, NATIVE
 
-identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=(), listed_only=True)
-connection = Connection(bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.PHYSICAL_IC_COUNT, Read.SEGMENTS))
+protocols = ("1/1", "1/2", "1/3")
+name_chosen = False
+identity_reads = connect_reads(versions=())
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.PHYSICAL_IC_COUNT, Read.SEGMENTS),
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     lights = read.installed_lights(nominal=1100)
-    white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
 
-    colour = StaticColour(send_sections, on_pages, or_as_tint, write_bulbs=three_per_bulb)
+    white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin,
+        white.kelvin,
+        read=colour_from_section_pages,
+        agrees=white_or_its_reported_rgb,
+        write_bulbs=three_per_bulb,
+    )
 
     yield spec.layout(lights=lights)
+    yield spec.colour_pieces(20)
     yield spec.light(
         power=via.power,
         brightness=via.percent,
@@ -31,17 +50,24 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
     )
     yield spec.sections(
-        lights.groups(55, limit=20, round_up=False), rgb=colour, white=white, brightness=via.relative_level
+        lights.groups(55, limit=20, round_up=False), rgb=colour, white=white, brightness=via.set_section_levels
     )
     yield spec.settings(via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
     draws = unit.protocol in ("1/2", "1/3")
     groups = DRAWING_GROUPS if draws else PALETTE_GROUPS
-    yield spec.design(unit.menu.grouped(NATIVE, editor=groups), via.upload_then_start("a4"))
+    yield spec.design(
+        unit.menu.grouped(NATIVE, editor=groups),
+        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+    )
     if draws:
         yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"))
     yield BULB_COLOURS
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

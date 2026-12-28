@@ -4,12 +4,16 @@ import asyncio
 from dataclasses import replace
 
 import pytest
+from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.core import State
+from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
-from custom_components.ha_govee_led_ble.models.appearance import SourceEdit
+from custom_components.ha_govee_led_ble.models.appearance import SettingEdit, SourceEdit
 from custom_components.ha_govee_led_ble.models.h6093 import projector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
+from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     PartPower,
@@ -20,17 +24,19 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetRegister,
     frames,
 )
+from custom_components.ha_govee_led_ble.runtime.intents.effects import preset_scene
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.conftest import call
 from tests.fake_lamp import frame, lamp_for
+from tests.identified import resolve_for
 
 LAMP_SKU = "H6093"
 PRODUCT = MODELS[LAMP_SKU]
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
-def test_main_power_projection_and_initialisation_are_separate(protocol: str) -> None:
-    model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
+def test_main_power_and_projection_are_separate(protocol: str) -> None:
+    model = resolve_for(PRODUCT, protocol=protocol)
     assert frames(model, Power(True)) == [frame(0x33, 1, 1)]
     assert frames(model, PartPower("projection", True)) == [frame(0x33, 0x30, 1, 1)]
     assert frames(model, Query(Read.POWER)) == [frame(0xAA, 1)]
@@ -49,15 +55,11 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
         }
     mode = decode(model, frame(0xAA, 5, 12))
     assert isinstance(mode, Reply) and mode.fields["mode"] == ("appearance", None)
-    packets = frames(model, RunAction("initialise_projector"))
-    assert packets[:3] == [frame(0x33, 1, 1), frame(0x33, 0x30, 1, 1), frame(0x33, 4, 100)]
-    assert packets[-1] == frame(0x33, 5, 12)
-    assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
-    ((_, envelope),) = uploads(packets)
-    blue = bytes.fromhex("01 00 00 ff")
-    palette = blue if protocol == "1/1" else b"\x01\x01" + blue + b"\x01" + blue
-    assert envelope[2:].startswith(bytes.fromhex("0c 01 32 00 32 00 32 01 00 64 04 00") + palette)
     if protocol == "1/1":
+        packets = projector.activate(bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 01 00 00 ff"))
+        assert packets[-1] == frame(0x33, 5, 12)
+        assert reply_keys(model, packets)[-2] == ("ack", 0xA3, 12)
+        ((_, envelope),) = uploads(packets)
         assert frames(model, Query(Read.APPEARANCE)) == [frame(0xAC, 3, 5, 12)]
         bulk = BulkAssembly()
         assert decode(model, frame(0xAC, 0, 2, 0, 3, 3, 5, envelope[3:15]), bulk) is None
@@ -68,15 +70,9 @@ def test_main_power_projection_and_initialisation_are_separate(protocol: str) ->
             frames(model, Query(Read.APPEARANCE))
 
 
-@pytest.mark.parametrize("protocol", [None, "3/1"])
-def test_unknown_identity_cannot_replace_appearance(protocol: str | None) -> None:
-    with pytest.raises(ValueError, match="cannot initialise projector"):
-        frames(PRODUCT.resolve(protocol=protocol, advertised=protocol is not None), RunAction("initialise_projector"))
-
-
-@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "3/1", None])
-def test_projector_settings_are_packed_and_laser_is_gated(protocol: str | None) -> None:
-    model = PRODUCT.resolve(protocol=protocol, advertised=protocol is not None)
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+def test_projector_settings_are_packed_and_laser_is_gated(protocol: str) -> None:
+    model = resolve_for(PRODUCT, protocol=protocol)
     for value in (0, 1):
         assert frames(model, SetRegister("projector_pairing", value)) == [frame(0x33, 0x30, 2, value)]
     settings = {
@@ -134,7 +130,7 @@ async def test_main_light_is_power_and_projection_shows_only_when_both_are_on(ha
 
 
 def test_projector_audio_reports_change_only_the_reported_fields() -> None:
-    model = PRODUCT.resolve(protocol="1/2", advertised=True)
+    model = resolve_for(PRODUCT, protocol="1/2")
     volume = decode(model, frame(0xEE, 0x31, 2, 0xFF, 5))
     assert isinstance(volume, Reply) and volume.fields == {"local_volume": -1}
     for selector in (1, 0xFF):
@@ -146,12 +142,46 @@ def test_projector_audio_reports_change_only_the_reported_fields() -> None:
         }
 
 
-async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) -> None:
+async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_entry) -> None:
+    lamp.power, lamp.mode = True, b"\x0c"
     entry = await setup_entry(LAMP_SKU)
+    assert Read.APPEARANCE not in entry.runtime_data.resolved.reads
+    first = bytes.fromhex("01 64 01 5a 01 5a 01 0a 64 01 32 00 02 00 ff 00 00 00 ff")  # unsplit, green and blue
+    stars = hass.states.get("light.govee_h6093_stars")
+    assert stars.state == "on" and stars.attributes["brightness"] == 255
     lamp.written.clear()
-    with pytest.raises(ValueError, match="require a stored appearance"):
-        await entry.runtime_data.submit(SourceEdit("stars", False))
-    assert not lamp.written
+    await hass.services.async_call("light", "turn_off", {"entity_id": "light.govee_h6093_stars"}, blocking=True)
+    assert not any(packet.startswith(b"\xac") for packet in lamp.written)
+    assert list(uploads(lamp.written))[-1][1][3:22] == b"\x00" + first[1:]
+    assert await entry.runtime_data.submit(SourceEdit("aurora", True, 80, (1, 2, 3)))
+    edited = bytes.fromhex("00 64 01 5a 01 5a 01 0a 50 01 32 00 01 01 02 03")
+    assert list(uploads(lamp.written))[-1][1][3:19] == edited
+    await hass.async_block_till_done()
+    aurora = hass.states.get("light.govee_h6093_aurora")
+    assert aurora.attributes["rgb_color"] == (1, 2, 3)
+    assert hass.states.get("light.govee_h6093_stars").state == "off"
+
+
+async def test_later_projectors_restore_the_newest_copy_when_a_source_saved_a_stale_one(
+    hass, lamp, setup_entry
+) -> None:
+    channels = "01 01 01 02 03 01 01 ff ff ff 01 01 02 03"
+    kept = bytes.fromhex("01 32 00 32 00 32 00 00 64 04 00 00" + channels)
+    entity = "light.govee_h6093_aurora"
+    stale = bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00" + channels)
+    mock_restore_cache_with_extra_data(
+        hass,
+        [
+            (State("light.govee_h6093_stars", "on"), {"appearance": kept.hex(), "appearance_edits": 2}),
+            (State(entity, "on"), {"appearance": stale.hex(), "appearance_edits": 1}),
+        ],
+    )
+    lamp.power, lamp.mode = True, b"\x0c"
+    entry = await setup_entry(LAMP_SKU)
+    assert hass.states.get(entity).state == "off"
+    await entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6)))
+    assert list(uploads(lamp.written))[-1][1][3:19] == bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00 01 04 05 06")
+    assert entry.runtime_data.device.state.remembered["appearance_edits"] == 3
 
 
 @pytest.mark.parametrize(
@@ -159,7 +189,7 @@ async def test_later_projectors_cannot_edit_a_retained_draft(lamp, setup_entry) 
     [
         replace(
             lamp_for(LAMP_SKU),
-            model=PRODUCT.resolve(protocol="1/1", advertised=True),
+            model=resolve_for(PRODUCT, protocol="1/1"),
             advertised={0x8803: bytes([0xEC, 0, 1, 1])},
         )
     ],
@@ -196,6 +226,15 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
         await asyncio.sleep(0)
     assert all(await asyncio.gather(level, colour))
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
+    assert hass.states.get("light.govee_h6093_aurora_waves") is None
+    assert hass.states.get("select.govee_h6093_aurora_channels") is None
+    assert hass.states.get("number.govee_h6093_flicker_speed").state == STATE_UNAVAILABLE  # the stars are off
+    await call(hass, "number.govee_h6093_aurora_flow_speed", "set_value", domain="number", value=0)
+    assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
+    gappy = bytes.fromhex("01 20 01 32 00 32 01 05 28 04 00 02 00 00 00 04 05 06")
+    assert projector.edit(gappy, SettingEdit("flicker_speed", 7)) == bytes.fromhex(
+        "01 20 01 07 00 32 01 05 28 04 00 01 04 05 06"
+    )  # black is an empty slot
     current = b""
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="live appearance"):
@@ -205,6 +244,48 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert state.reported(Read.APPEARANCE.value) is not None
     await entry.runtime_data.submit(Scene("emerald aurora"))
     assert state.reported(Read.APPEARANCE.value) is None
+
+
+async def test_later_projectors_edit_each_setting_and_keep_both_colour_layouts(hass, lamp, setup_entry) -> None:
+    lamp.power, lamp.mode = True, b"\x0c"
+    entry = await setup_entry(LAMP_SKU)
+
+    async def sent(domain: str, name: str, service: str, **data: object) -> bytes:
+        await call(hass, f"{domain}.govee_h6093_{name}", service, domain=domain, **data)
+        ((_, envelope),) = uploads(lamp.written)
+        lamp.written.clear()
+        return envelope[3:].rstrip(b"\x00")
+
+    def shown(domain: str, name: str) -> str:
+        return hass.states.get(f"{domain}.govee_h6093_{name}").state
+
+    lamp.written.clear()
+    green_blue, white = "00 ff 00 00 00 ff", "ff ff ff"
+    wire = bytes.fromhex
+    body = await sent("switch", "flicker", "turn_off")
+    assert body.startswith(wire("01 64 00 5a 01 5a 01 0a 64 01 32 00 02" + green_blue))
+    assert shown("number", "flicker_speed") == STATE_UNAVAILABLE
+    await sent("number", "movement_speed", "set_value", value=1)
+    await sent("switch", "movement", "turn_off")
+    await sent("number", "aurora_flow_speed", "set_value", value=20)
+    await sent("number", "aurora_effect_speed", "set_value", value=70)
+    body = await sent("select", "aurora_change_type", "select_option", option="rainbow")
+    assert body.startswith(wire("01 64 00 5a 00 01 01 14 64 04 46 00 02" + green_blue))
+    assert shown("light", "aurora_waves") == STATE_UNAVAILABLE
+    head = "01 64 00 5a 00 01 01 14 64 04 46"
+    body = await sent("select", "aurora_channels", "select_option", option="split")
+    assert body.startswith(wire(f"{head} 01 01 02 {green_blue} 01 01 {white}"))
+    body = await sent("light", "aurora_flows", "turn_on", rgb_color=(1, 2, 3))
+    assert body.startswith(wire(f"{head} 01 01 02 {green_blue} 01 01 01 02 03"))
+    body = await sent("light", "aurora_waves", "turn_off")
+    assert body.startswith(wire(f"{head} 01 00 02 {green_blue} 01 01 01 02 03"))
+    assert shown("light", "aurora_waves") == "off"
+    with pytest.raises(ValueError, match="each split channel"):
+        await entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6)))
+    body = await sent("select", "aurora_channels", "select_option", option="unified")
+    assert body.startswith(wire(f"{head} 00 02 {green_blue}"))
+    body = await sent("select", "aurora_channels", "select_option", option="split")
+    assert body.startswith(wire(f"{head} 01 00 02 {green_blue} 01 01 01 02 03"))
 
 
 @pytest.mark.parametrize("track", [0, 255])
@@ -277,12 +358,12 @@ async def test_sound_enable_starts_first_track_only_when_enabling(lamp, setup_en
 async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp, setup_entry) -> None:
     entry = await setup_entry(LAMP_SKU)
     submit = entry.runtime_data.submit
-    (volume,) = hass.states.async_entity_ids("number")
+    volume = "number.govee_h6093_speaker_volume"
     lamp.volume = 255
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     await entry.runtime_data.async_refresh()
     assert float(hass.states.get(volume).state) == 255
-    for register, value in (("local_volume", 101), ("local_sound", 254)):
+    for register, value in (("local_volume", 101), ("local_volume", 0), ("local_sound", 254)):
         with pytest.raises(ValueError, match="does not accept"):
             frames(entry.runtime_data.resolved, SetRegister(register, value))
     for register, value in (("local_volume", 100), ("local_sound", 18), ("quiet_start", 1)):
@@ -301,7 +382,7 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
 
 @pytest.mark.parametrize("subtype", [12, 88])
 def test_projector_upload_verdict_uses_subtype_status_byte(subtype: int) -> None:
-    model = PRODUCT.resolve(protocol="2/1", advertised=True)
+    model = resolve_for(PRODUCT, protocol="2/1")
     for status in (0, 1):
         packet = frame(0xA3, subtype, 1 - status, status)
         verdict = decode(model, packet)
@@ -311,55 +392,18 @@ def test_projector_upload_verdict_uses_subtype_status_byte(subtype: int) -> None
 
 
 def test_projector_scene_upload_strips_marker_before_selection() -> None:
-    model = PRODUCT.resolve(protocol="2/1", advertised=True)
+    model = resolve_for(PRODUCT, protocol="2/1")
     assert model.scenes is not None
     for name, scene in model.scenes.by_name.items():
         packets = frames(model, Scene(name))
-        assert packets[-1] == frame(0x33, 5, 4, scene.code.to_bytes(2, "little"))
+        start, sound = packets[-1][:5], packets[-1][5]
+        assert start == bytes((0x33, 5, 4)) + scene.code.to_bytes(2, "little")
+        assert sound <= 18 and not any(packets[-1][6:19])
         if scene.code == 99:
             assert len(packets) == 1
         else:
             ((_, envelope),) = uploads(packets)
             assert envelope[2:6] == b"\x58" + scene.param[1:4]
-
-
-@pytest.mark.parametrize("result", ["accepted", "refused", "unanswered"])
-async def test_projector_requires_explicit_press_and_positive_verdict(hass, lamp, setup_entry, result) -> None:
-    entry = await setup_entry(LAMP_SKU)
-    coordinator = entry.runtime_data
-    assert not any(packet[0] in (0x33, 0xA3) for packet in lamp.written)
-    lamp.upload_ack_prefix = int(result == "accepted")
-    lamp.uploads = result
-    lamp.written.clear()
-    if result == "accepted":
-        await call(hass, "button.govee_h6093_initialise_projector_replace_appearance", "press", domain="button")
-        assert frame(0x33, 5, 12) in lamp.written
-    else:
-        with pytest.raises(RejectedError if result == "refused" else UnansweredError):
-            await coordinator.submit(RunAction("initialise_projector"))
-        assert frame(0x33, 5, 12) not in lamp.written
-    assert lamp.written.count(frame(0x33, 0x30, 1, 1)) == 1
-
-
-@pytest.mark.parametrize(("domain", "wrong"), [(1, 0), (0x34, 0), (4, 99), (5, 4)])
-@pytest.mark.parametrize("missing", [False, True])
-async def test_initialisation_needs_all_fresh_observations(
-    lamp, setup_entry, monkeypatch, domain, wrong, missing
-) -> None:
-    entry = await setup_entry(LAMP_SKU)
-    reply = lamp.query_reply
-
-    def contradict(code, group):
-        if code == domain:
-            return None if missing else frame(0xAA, domain, wrong)
-        return reply(code, group)
-
-    monkeypatch.setattr(lamp, "query_reply", contradict)
-    lamp.written.clear()
-    with pytest.raises(UnansweredError, match="confirm initialise projector"):
-        await entry.runtime_data.submit(RunAction("initialise_projector"))
-    assert len(list(uploads(lamp.written))) == 1
-    assert lamp.written.count(frame(0x33, 5, 12)) == 1
 
 
 @pytest.mark.parametrize("result", ["refused", "unanswered"])
@@ -406,6 +450,22 @@ async def test_projector_catalogue_requires_activation_ack(lamp, setup_entry, mo
     assert [(event["prefix"], event["stage"]) for event in armed] == [(0xA3, "upload"), (0x33, "activation")]
 
 
+async def test_projector_catalogue_waits_before_activation_as_before_upload(lamp, setup_entry, monkeypatch) -> None:
+    entry = await setup_entry(LAMP_SKU)
+    interval = 0.05
+    written: list[tuple[float, bytes]] = []
+    lamp.on_write = lambda packet: written.append((asyncio.get_running_loop().time(), packet))
+    monkeypatch.setattr(intents, "before_write_interval", lambda m, intent: interval)
+    await entry.runtime_data.submit(Scene("emerald aurora"))
+    gaps = [
+        ("activation" if packet[0] == 0x33 else "upload", now - written[index - 1][0])
+        for index, (now, packet) in enumerate(written)
+        if index and (packet[0] == 0xA3 or packet.startswith(b"\x33\x05"))
+    ]
+    assert {kind for kind, _ in gaps} == {"upload", "activation"}
+    assert all(gap >= interval for _, gap in gaps), gaps
+
+
 @pytest.mark.parametrize("response", [frame(0xA3, 0x58), frame(0xA3, 12)[:-1]])
 async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, monkeypatch, response) -> None:
     entry = await setup_entry(LAMP_SKU)
@@ -419,22 +479,27 @@ async def test_wrong_or_truncated_verdict_cannot_activate(lamp, setup_entry, mon
 
     monkeypatch.setattr(lamp, "handle", wrong_verdict)
     with pytest.raises(UnansweredError):
-        await entry.runtime_data.submit(RunAction("initialise_projector"))
+        await entry.runtime_data.submit(SourceEdit("aurora", True, 80, (1, 2, 3)))
     assert frame(0x33, 5, 12) not in lamp.written
 
 
 @pytest.mark.parametrize(("protocol", "offered"), [("1/1", False), ("1/2", True), ("2/1", True)])
 def test_later_controllers_disconnect_the_speaker(protocol: str, offered: bool) -> None:
-    model = PRODUCT.resolve(protocol=protocol)
+    model = resolve_for(PRODUCT, protocol=protocol)
     assert (model.action("disconnect_speaker") is not None) is offered
     if offered:
         assert frames(model, RunAction("disconnect_speaker")) == [frame(0x33, 0x33)]
 
 
-async def test_disconnect_speaker_button(hass, setup_entry, lamp) -> None:
-    await setup_entry(LAMP_SKU)
+async def test_disconnect_speaker_button_works_while_a_speaker_is_connected(hass, setup_entry, lamp) -> None:
+    button = "button.govee_h6093_disconnect_speaker"
+    entry = await setup_entry(LAMP_SKU)
+    assert hass.states.get(button).state == STATE_UNAVAILABLE
+    lamp.bluetooth_speaker = True
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
     lamp.written.clear()
-    await call(hass, "button.govee_h6093_disconnect_speaker", "press", domain="button")
+    await call(hass, button, "press", domain="button")
     assert frame(0x33, 0x33) in lamp.written
 
 
@@ -471,3 +536,22 @@ def test_projector_observes_source_flags_independently_of_levels_and_palette(pal
     assert not projector.observed(b"\xff" + appearance[1:])["stars"]
     with pytest.raises(ValueError, match="invalid projector appearance"):
         projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit("stars", False))
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+def test_a_scene_starts_with_its_linked_sound(protocol: str) -> None:
+    model = resolve_for(PRODUCT, protocol=protocol)
+    assert model.scenes is not None
+    starts = {scene.code: frames(model, Scene(key))[-1] for key, scene in model.scenes.by_name.items()}
+    assert starts[8647] == frame(0x33, 5, 4, 0xC7, 0x21, 5)
+    assert starts[8717] == frame(0x33, 5, 4, 0x0D, 0x22, 16)
+    assert sum(sent[5] != 0 for sent in starts.values()) == 30
+
+
+def test_a_scene_kept_on_the_button_keeps_its_sound() -> None:
+    model = resolve_for(PRODUCT, protocol="1/1")
+    assert model.scenes is not None
+    forest = next(key for key, scene in model.scenes.by_name.items() if scene.code == 8647)
+    assert model.device_presets is not None
+    _records, sent = model.device_presets.add((), preset_scene(model, forest))
+    assert sent[0] == bytes.fromhex("a3000105 0b01c72105 053c000216 000a000101 69".replace(" ", ""))

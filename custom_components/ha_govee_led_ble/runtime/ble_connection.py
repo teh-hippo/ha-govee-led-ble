@@ -12,8 +12,9 @@ from bleak_retry_connector import BleakClientWithServiceCache, BleakNotFoundErro
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant
 
-from ..models.product import Product
-from ..protocol.advertisement import protocol_ids
+from ..models.identity import AwaitAdvertisement
+from ..protocol.advertisement import protocol_id
+from .identity import Identity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,41 +74,38 @@ def _with_reachability(hass: HomeAssistant, address: str, err: BleakError | Time
 def _last_advertisement(hass: HomeAssistant, address: str) -> bluetooth.BluetoothServiceInfo | None:
     """HA joins a lamp's packets per scanner and keeps the preferred scanner's; another may hold the protocol ID."""
     info = bluetooth.async_last_service_info(hass, address, connectable=True)
-    if info is None or protocol_ids(info.manufacturer_data):
+    if info is None or protocol_id(info.manufacturer_data) is not None:
         return info
     for scanner in bluetooth.async_scanner_devices_by_address(hass, address, connectable=True):
-        if protocol_ids(found := scanner.advertisement.manufacturer_data):
+        if protocol_id(found := scanner.advertisement.manufacturer_data) is not None:
             return bluetooth.BluetoothServiceInfo(
                 info.name, address, info.rssi, found, info.service_data, info.service_uuids, scanner.scanner.source
             )
     return info
 
 
-async def async_scan_for_protocol_id(hass: HomeAssistant, address: str) -> bluetooth.BluetoothServiceInfo | None:
-    """The lamp's last advertisement, after an active scan if no protocol ID has arrived. A lamp may send its ID only
-    in a scan response, which passive scanners never request."""
+async def async_identify(
+    hass: HomeAssistant, address: str, identity: Identity
+) -> bluetooth.BluetoothServiceInfo | None:
+    """Feed the lamp's last advertisement to `identity`; while it awaits a protocol ID, scan actively first. A lamp
+    may send its ID only in a scan response, which passive scanners never request."""
     info = _last_advertisement(hass, address)
-    if info is None or protocol_ids(info.manufacturer_data):
+    if info is not None:
+        identity.advertisement(info.manufacturer_data, info.name)
+    if not isinstance(identity.decision, AwaitAdvertisement):
         return info
     with suppress(TimeoutError):
         await bluetooth.async_process_advertisements(
             hass,
-            lambda seen: bool(protocol_ids(seen.manufacturer_data)),
+            lambda seen: protocol_id(seen.manufacturer_data) is not None,
             bluetooth.BluetoothCallbackMatcher(address=address, connectable=True),
             bluetooth.BluetoothScanningMode.ACTIVE,
             PROTOCOL_ID_WAIT,
         )
-    return _last_advertisement(hass, address)
-
-
-async def async_identifying_advertisement(
-    hass: HomeAssistant, address: str, model: Product
-) -> bluetooth.BluetoothServiceInfo | None:
-    """The lamp's last advertisement, with its protocol ID when the model depends on one and the lamp sends it."""
-    info = bluetooth.async_last_service_info(hass, address, connectable=True)
-    if info is None or not model.awaits_protocol_id(info.name):
-        return info
-    return await async_scan_for_protocol_id(hass, address)
+    if (info := _last_advertisement(hass, address)) is not None:
+        identity.advertisement(info.manufacturer_data, info.name)
+    identity.settle()
+    return info
 
 
 async def async_establish_ble_connection(

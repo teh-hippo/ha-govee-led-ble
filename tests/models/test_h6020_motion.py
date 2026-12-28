@@ -9,8 +9,9 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h6020.motion import defaults, encode
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import frames
+from tests.identified import resolve_for
 
-MODEL = MODELS["H6020"].resolve(protocol="1/3")
+MODEL = resolve_for(MODELS["H6020"], protocol="1/3")
 
 
 @pytest.mark.parametrize("content", defaults(), ids=lambda content: content["motion"])

@@ -27,6 +27,7 @@ from .ble_connection import (
     is_stale_gatt_error,
 )
 from .encryption import EncryptionLatch, EncryptionSession, SessionError, SessionReason
+from .identity import IdentityChangedError
 from .trace import Trace, exception_outcome
 
 _CONNECTIONS = count(1)
@@ -216,7 +217,8 @@ class Link:
         else:
             self.trace.record_event(generation, "transport_notification", length=len(data))
 
-    async def write(self, frame: bytes) -> None:
+    async def write(self, frame: bytes, *, guard: Callable[[], None] | None = None) -> None:
+        """`guard` runs before every packet and every resend; refusing before the first packet leaves the link up."""
         client = self._client
         writer = self._writer
         generation = self.generation
@@ -230,23 +232,40 @@ class Link:
             "length": len(frame),
         }
         stage = "encode"
+        if guard is not None:
+            guard()
+        sent = False
         try:
             packets = self.encryption.encode(frame)
             stage = "gatt_write"
             self.trace.record(generation, "write_start", write_stage=stage, **write)
             for packet in packets:
-                await self._send_packet(client, writer, packet)
+                await self._send_packet(client, writer, packet, guard)
+                sent = True
                 self._ensure_current(client)
             self.trace.record(generation, "write_return", write_stage=stage, **write)
+        except IdentityChangedError as err:
+            self.trace.failure(generation, "write_error", exception_outcome(err), err, write_stage=stage, **write)
+            if sent:  # half a frame went out
+                await self._fail(client, err)
+            raise
         except BaseException as err:
             self.trace.failure(generation, "write_error", exception_outcome(err), err, write_stage=stage, **write)
             await self._fail(client, err)
             raise
 
-    async def _send_packet(self, client: BleakClient, writer: BleakGATTCharacteristic, packet: bytes) -> None:
+    async def _send_packet(
+        self,
+        client: BleakClient,
+        writer: BleakGATTCharacteristic,
+        packet: bytes,
+        guard: Callable[[], None] | None = None,
+    ) -> None:
         """Send again, unchanged, what Bluetooth refused while the link stayed up; a send that timed out or lost
         the link may have arrived, so it is never repeated."""
         for attempt in count():
+            if guard is not None:
+                guard()
             try:
                 async with asyncio.timeout(GATT_TIMEOUT):
                     await client.write_gatt_char(writer, packet, response=_WRITE_RESPONSE)

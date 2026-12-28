@@ -7,7 +7,7 @@ enums:
     0xaa: query
     0xac: bulk
     0xee: report
-    0xa1: early_upload
+    0xa1: counted_upload
     0xa3: byte_index_upload
     0xa4: word_index_upload
   final_index:

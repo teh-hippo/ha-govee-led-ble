@@ -7,7 +7,6 @@ from itertools import count
 from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
 from ..models.section_colour import WhiteReport
-from ..models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from ..models.vocab import Capability, Read
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
 from .status import (
@@ -54,9 +53,9 @@ class MusicSelection:
 
 
 class DeviceState:
-    def __init__(self, model: Callable[[], Resolved], retained_palette: bool) -> None:
+    def __init__(self, model: Callable[[], Resolved], section_pages_report_static_appearance_in_any_mode: bool) -> None:
         self._model = model
-        self.retained_palette = retained_palette
+        self.section_pages_report_static_appearance_in_any_mode = section_pages_report_static_appearance_in_any_mode
         self.fields: dict[FieldKey, Field] = {}
         self._generations = count(1)
         self.appearance_revision = 0
@@ -321,6 +320,27 @@ class DeviceState:
         )
         return dict(policy.show(white))
 
+    def _sections_shown(self, evidence: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
+        """What every section shows once this reply joins the latest reports of the others."""
+        shown_by = self._model().status.sections_shown
+        reported = {key for key in evidence if isinstance(key, tuple) and key[0] == "colour"}
+        if shown_by is None or not reported:
+            return {}
+        others = {
+            key: item
+            for key, item in self.fields.items()
+            if isinstance(key, tuple) and key[0] == "colour" and key not in reported
+        }
+        latest = {**{key: item.observed for key, item in others.items()}, **{key: evidence[key] for key in reported}}
+        settled = reported | {
+            key for key, item in others.items() if not (item.stale or item.pending or item.pending_match is not None)
+        }
+        shown: dict[FieldKey, object] = {key: value for key, value in shown_by(latest).items() if key in settled}
+        for key, item in others.items():
+            if key in settled and key not in shown and item.rendered is not _USE_OBSERVED:
+                shown[key] = item.observed
+        return shown
+
     def observe(
         self,
         values: Mapping[FieldKey, object],
@@ -333,7 +353,9 @@ class DeviceState:
             return set()
         evidence = values
         model = self._model()
-        if rendered := self._display_overrides(evidence, source):
+        shown = self._sections_shown(evidence)
+        shown_apart = shown.keys() - evidence.keys()  # display only: the reply says nothing new about these
+        if rendered := {**self._display_overrides(evidence, source), **shown}:
             values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
         if (
@@ -357,7 +379,13 @@ class DeviceState:
         for key, value in values.items():
             item = self.field(key)
             item.rendered = rendered.get(key, _USE_OBSERVED)
-            if value is None and isinstance(key, tuple) and key[0] == "colour" and item.confirmed:
+            if (
+                value is None
+                and isinstance(key, tuple)
+                and key[0] == "colour"
+                and item.confirmed
+                and key not in shown_apart
+            ):
                 item.requested = None
             if key not in evidence:
                 continue
@@ -375,10 +403,12 @@ class DeviceState:
                     item.confirmed = matches
                 elif item.pending_match is not None:
                     item.pending_match = matches
-        # Segment pages show the static appearance in static mode, or always where the palette is retained.
-        segments = self.retained_palette or self._observed_static
+        # Section pages report the static appearance in static mode, or in any mode where the lamp says so.
+        segments = self.section_pages_report_static_appearance_in_any_mode or self._observed_static
         baseline = evidence if self.colour_fallback else values
         for key, value in baseline.items():
+            if key in shown_apart:
+                continue
             part = isinstance(key, tuple) and key[0] == "part"
             tracked = part or (segments and isinstance(key, tuple))
             if (
@@ -391,7 +421,7 @@ class DeviceState:
                 if item.confirmed and not self.matches(key, item.requested, value):
                     item.requested = None
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
-                self._baseline[key] = None if value is WHITE_WITHOUT_TEMPERATURE else value
+                self._baseline[key] = value
         self._prune_segments()
         return changed
 
@@ -448,7 +478,7 @@ class DeviceState:
                 if key[0] == "colour":
                     self._baseline.pop(("gradient", key[1]), None)  # one colour replaces all three
                     if (item := self.fields.get(key)) is not None and item.stale and item.rendered is not _USE_OBSERVED:
-                        # A later mode change must not retire this edit with the old tint.
+                        # A later mode change must not retire this edit with the previous white.
                         item.rendered = None
                 self._baseline[key] = value
 

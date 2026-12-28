@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from ..protocol.converters import KelvinRange, brightness_percent
 from ..protocol.frame import schema_root
 from ..protocol.writers import standard_queries
-from .section_colour import SectionColour
+from .section_colour import SectionColour, SectionsShown
 
 if TYPE_CHECKING:
     from .music_replies import MusicReading
@@ -71,10 +71,9 @@ class SectionsToRead:
 class Pacing:
     """Timeouts and operation intervals in seconds."""
 
+    identity_interval: float  # before each identity read; the lamp says how long
     reply: float = 6.0
     read: float = 3.0
-    byte_index_upload_interval: float = 0.0
-    identity_interval: float = 0.0
     idle_release: float = 3.0
     hold_poll: float = 2.0
     state_poll: float = 15.0
@@ -84,8 +83,9 @@ class Pacing:
 
 @dataclass(frozen=True, slots=True)
 class Connection:
-    pacing: Pacing = Pacing()
-    retained_palette: bool = False
+    # Section and part fields set the static baseline in any mode.
+    section_pages_report_static_appearance_in_any_mode: bool
+    pacing: Pacing
     power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()
@@ -93,10 +93,13 @@ class Connection:
     bulk_partial: bool = False
     fresh_only: frozenset[ReadName] = frozenset()  # settings an earlier reading says nothing about
     sections_to_read: SectionsToRead | None = None  # None: all that the lamp has
+    after_connect: tuple[bytes, ...] = ()  # commands sent once per connection, after its state reads
 
 
 COUNT_READS = (Read.PHYSICAL_IC_COUNT, Read.CONFIGURED_STRINGS)
-IDENTITY_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE, *COUNT_READS)
+# Every lamp asks and answers these alike, so they need no rules chosen for the lamp.
+SCHEMA_READS = (Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID, Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE)
+IDENTITY_READS = (*SCHEMA_READS, *COUNT_READS)
 
 
 @dataclass(frozen=True)
@@ -108,9 +111,9 @@ class ConnectRead:
     read: ReadName
     optional: bool = False
     reply_interval: float | None = None  # wait for the opcode, not a usable identity value; repeat while connected
+    unless_known: bool = False  # asked again only while an earlier read of the same value went unanswered
 
 
-VERSION_READS = (ConnectRead(Read.FIRMWARE), ConnectRead(Read.HARDWARE))  # first on every connection
 connection_reads = (ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.COLOUR_MODE))
 SEGMENT_READS = (ConnectRead(Read.SEGMENTS),)
 STANDARD_READS = (*connection_reads, *SEGMENT_READS)
@@ -144,7 +147,6 @@ STANDARD_POLLED = (
 class Queries:
     """The standalone query each read uses, standard unless named; a rule swaps any of them by version."""
 
-    power: Callable[[], bytes] = standard_queries.power
     colour_mode: Callable[[], bytes] = standard_queries.colour_mode
     segments: Callable[[int], bytes] = standard_queries.segments
     gradual: Callable[[], bytes] = standard_queries.gradual
@@ -182,29 +184,32 @@ class StandardStatus:
     brightness_reply: Callable[[int], int] = brightness_percent
     segment_group_size: int | None = None  # None: the lamp has no segment pages
     minimum_page_lights: int | None = None
-    replay_levels_through: int | None = None
     # Initial state after identity has been resolved.
     connect: tuple[ConnectRead, ...] = STANDARD_READS
     requires_blending: bool = True  # setup waits for the blending setting, where the lamp has one
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
+    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     # What the lamp's combined reply can carry beyond power, brightness and mode. Empty: no combined reply.
     bulk: frozenset[ReadName] = frozenset()
     bulk_connect: BulkReads = ()
     bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
-    retained_palette: bool = False  # segment writes publish no pages; during effects, pages report static colours
     reports_light_count: bool = False
+    reads_unasked: bool = True
     reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
     unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
     section_colour: SectionColour | None = None  # None: the section pages are always right
+    sections_shown: SectionsShown | None = None  # None: each section shows the colour it last reported
     part_status: PartStatus = PartStatus()
     part_mask_reply: bool = False
     queries: Queries = Queries()
 
     @property
     def reads(self) -> frozenset[ReadName]:
-        return frozenset(step.read for step in self.connect) | frozenset(step.read for step in self.polled)
+        refreshed = (*self.power_refresh(True), *self.power_refresh(False)) if self.power_refresh else ()
+        polled = frozenset(step.read for step in self.polled)
+        return frozenset(step.read for step in self.connect) | polled | frozenset(refreshed)
 
     @property
     def page_size(self) -> int:

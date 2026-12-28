@@ -102,12 +102,7 @@ types:
         type: b1
       - id: layout
         type: b3
-        doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in
-          historical cross-SKU data, including stride-5 inline records on
-          downlight/backlight catalogues, while a crafted 0x93 body was acknowledged
-          without replacing the active layout-0 body. Layout-1 support is therefore
-          rejected rather than inferred from parser structure.
+        doc: "How each step carries its colour: 0 indexes the palette that follows the steps, 1 holds the colour in the step."
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -148,7 +143,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   music_body:
@@ -327,7 +322,7 @@ types:
         type: u1
         repeat: expr
         repeat-expr: num_segment_indices
-  early_palette:
+  counted_upload_palette:
     params:
       - id: allowed
         type: u1
@@ -358,15 +353,15 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -383,7 +378,7 @@ types:
         repeat: eos
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -399,7 +394,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -424,13 +419,16 @@ enums:
     0x07: graffiti_scene
     0x0a: compose_scene
     0x0b: lamp_presets
+    0x0c: curtain_scene
     0x41: music_body
     0x53: curtain_picture
     0x54: curtain_animation
     0x56: section_palette
     0x58: native_layers
     0x5a: ripple_scene
+    0x5c: curtain_gif
     0x62: grouped_effect
+    0x70: breathing
     0xa4: scene_group
   paint_effect:
     0x02: cycle

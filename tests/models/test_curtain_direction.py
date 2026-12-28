@@ -6,11 +6,12 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import SelectSpec
 from custom_components.ha_govee_led_ble.runtime import intents, status
 from tests.frames import frame
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize(("protocol", "side", "value"), [("1/1", "right", 0), ("2/1", "left", 1)])
 def test_curtain_direction(protocol, side, value) -> None:
-    model = MODELS["H70B1"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H70B1"], protocol=protocol)
     spec = model.control_spec("curtain_direction")
     assert isinstance(spec, SelectSpec)
     assert not spec.enabled_default

@@ -5,7 +5,7 @@
 **What this project is.** A bridge between Govee lights and Home Assistant.  The reference defines the protocol
 behaviour we aim to match.  Home Assistant is the authority on how a light is found, represented and
 controlled.  Match the reference's protocol and behaviour, not its interface.  A different Home Assistant
-control does not justify a different device outcome.  [Deviations require approval](models.md#approval-boundaries).
+control does not justify a different device outcome.  Device behaviour that differs from the reference is a defect.
 
 **What adding a model should take.** Its Kaitai records, a small typed Python declaration, and tests for whatever it
 does not share.  Bluetooth, Home Assistant entities and Studio are common code and need no change for an ordinary
@@ -46,6 +46,7 @@ Tests preserve independently established expectations; they do not establish dev
 3. A model composes typed declarations.  The selected operations determine its capabilities.
    The model chooses which presets it offers, their order, editor limits and activation route.
    Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
+   The model passes its limits and starting values to that code, which has none of its own to fall back on.
    Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
    without sharing a command number. Where formats differ, each model supplies its own writer and reply reader.
    Represent a distinct operation explicitly rather than approximating it with an unrelated capability.
@@ -53,8 +54,8 @@ Tests preserve independently established expectations; they do not establish dev
    A timer never confirms a write.
 5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
 6. Use [compatibility](compatibility.md) to assess upgrade impact, not to preserve incorrect behaviour
-   or add legacy handling to normal readers.  Only the temporary `migration/` setup bridge may convert
-   pre-9 profiles.  Remove it and its setup call together once the upgrade window closes.
+   or add handling for old saved data to normal readers.  Only the `migration/` setup bridge may convert
+   pre-9 profiles.
 
 ### What is common and what belongs to a model
 
@@ -82,7 +83,8 @@ Anything that can differ comes from the lamp.**
   families: a look-alike can still read one byte differently.  The number of lamps using something proves nothing.
 
 When a lamp turns out to differ, first ask whether the lamp can supply the difference.  Change shared code only when its
-own job is wrong or incomplete for the lamps that use it.
+own job is wrong or incomplete for the lamps that use it, after a [gate review](review.md).
+Name shared code by what it does, following the [naming rules](models.md#names).
 
 **Extension files.** Most models need only `__init__.py` and the `.ksy`.  A special ability gets a file named after it,
 such as `video.py`.  It imports only `models`, `protocol` and its own files, never another model, Home Assistant or
@@ -161,7 +163,7 @@ protocol/blocks/               # shared Kaitai, neutral names (never a SKU name)
 models/
   h617a/
     h617a.ksy                  # every message this lamp takes and sends
-    __init__.py                # identity, connection and describe(unit, spec, via, read)
+    __init__.py                # protocols, name_chosen, identify, connection and describe(unit, spec, via, read)
     …                          # the files a model has, and the evidence each needs: docs/models.md
 ```
 
@@ -200,38 +202,24 @@ models/
 | Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
 | Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
 | Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so a list of supported IDs is matched whole. |
-| Supported protocol IDs | The exact list a model accepts. Whether a lamp can operate without a reported ID is model-specific. The reference keys its lists by product type and sometimes accepts ranges; an exact per-model list is a deliberate choice. |
+| Supported protocol IDs | The exact list a model accepts (`protocols`). A lamp without a listed ID is refused unless it runs a name-chosen controller. |
 | Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
 | Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
 | Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
-| Observation | What this lamp advertised or returned in a reply.  An entry fallback is configuration, not an observation. |
-| Identity policy | `Product.identity`: accepted names and IDs, identity reads and fallbacks, fixed before selection. |
-| Selected identity | Inputs to `describe`.  Distinguish the observed or configured ID from the effective ID. |
+| Observation | What this lamp advertised or returned in a reply. |
+| Identity policy | A folder's `protocols`, `name_chosen` and `identify`, each declared without a default, and its identity reads, fixed before selection. |
+| Selected identity | Inputs to `describe`: the listed ID, or none on a name-chosen controller, and the reported versions. |
 | Declaration | A typed description of a target, operation, menu or observation selected for that identity. |
 | Resolved product | The selected declarations and their bound routes for one set of inputs. |
 
 Retired: **revision**, **partition**, **variant** (as an identity), **pact**, **goods type**, **profile**, **grammar**, and
-the group names `modern`, `hw102`, `legacy` and `pending`.
+the group names `modern`, `hw102`, `legacy`, `original`, `early` and `pending`.
 
 **Cover a model completely.** Account for each registered identity and the [in-scope features](../CONTRIBUTING.md#repository-non-goals)
 its controller supports.  Gate features only on conditions that affect them.
-Models with `require_listed_protocol_id` refuse unlisted
-pairs before rule resolution, and before connecting when the pair comes from an advertisement.
-When combined with `require_named_protocol_id`, only the designated advertised name route needs a pair;
-an original name can still select the controller without one.
-Otherwise a missing pair is also refused.
-
-**Unlisted protocol IDs.** For other models, when a lamp explicitly reports one unlisted ID, apply the rules
-for the highest listed type, then highest code, and report the unlisted ID.  This deliberately favours
-continuity where the reference would ask the user to update.  It does not establish compatibility.
-Keep the reported ID and an `unlisted_protocol_id` flag in diagnostics.  After setup, a persistent HA repair
-names both IDs and links to a report with the model, both IDs, firmware and hardware.  Clear it when setup
-recognises the ID or the entry is removed.
-Never list an ID solely because this policy allowed a command.
-Where the reference runs an unlisted ID as the original controller (H6159), the lamp's own `IdentityPolicy`
-resolves it as no ID.  Where the reference sends only IDs below a threshold to the original controller (H6138,
-H6139: type or code below 10/1), `original_controller_below` resolves those as no ID and leaves IDs above the
-listed ones on the newest rules.  The reported ID stays in diagnostics; no repair is raised.
+Every model refuses a missing or unlisted protocol ID before connecting.  Only a folder declaring `name_chosen = True`
+runs a name-chosen controller without one, and its `identify` states which names and IDs choose it, as
+[H6159](../custom_components/ha_govee_led_ble/models/h6159/__init__.py) does.
 
 **One path for every model:**
 
@@ -240,16 +228,12 @@ The declaration is enough to recognise and query the lamp.  It is not permission
 When a single combined reply supplies both identity and state, resolve its identity before interpreting dependent fields.
 Do not add a second query, delay or separate Bluetooth stack to reproduce these logical steps.
 
-1. Learn the identity from the sources the model declares. Most protocol IDs come from advertisements.
-   `Read.PROTOCOL_ID` asks for the pair on the current connection.  A model can prefer a complete advertisement
-   and use that query only when the pair is missing.
+1. Protocol IDs come from the advertisement and scan response only.  When records conflict, the first record wins.
    The integration registers every lamp for HA's active scanning, which lets capable scanners request a scan
    response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
    on connection, after any encryption handshake.
-2. Check the selected source.  Refuse and log conflicting IDs from that source.
-   A rule can require an advertised ID when the same pair from a query does not establish that controller.
-   Wait for required identity information.  An incomplete advertisement does not erase a known ID.
-   If the model permits operation without an ID, only conditions that do not test it can match.
+2. Refuse a missing ID once the active scan ends, and an unlisted one at once.
+   Wait for required identity information.
 3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
    connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
    More than ten consecutive unanswered queries end the link. A required [opcode reply](model-contracts.md#status-and-confirmation)
@@ -268,7 +252,7 @@ Do not add a second query, delay or separate Bluetooth stack to reproduce these 
    the device lock for the geometry confirmed by any calibration ahead of it, even on a held link. A firmware
    update reboots the lamp, which ends the link. A connection that dies during the identity reads keeps the last
    known values until the next connection reads them again. If the new identity changes what the rules give, or
-   the lamp reports a different protocol ID from the one first seen, the entry reloads, as HA does when a
+   the lamp advertises a different protocol ID, the entry reloads, as HA does when a
    device's capabilities change.
 
 **Identity is complete before any action (a deliberate return to the reference).** The
@@ -277,16 +261,16 @@ as the H6199's Wi-Fi versions) and keeps them with the account. Opening its cont
 reads the state in that device's own order (an H6199 reads brightness and gradual before power), using the stored
 versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or
 hardware reply fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered.
-We wait for firmware, hardware and any other required identity read. If a rule tests the protocol ID and
-the model does not query it, we also wait for an advertisement, whether or not it contains an ID.
+We wait for firmware, hardware and any other required identity read, and for an advertisement carrying the ID.
 An unreported optional version satisfies no condition;
 if a later reply changes the rule outcomes, the entry reloads. Rules may change status reads but not identity reads
-or the retained palette read.
+or the section page reads that set the static baseline.
 
 **A model's reads.** Keep the fixed identity plan separate from the state it selects:
 
-- `identity.reads`: firmware and hardware by default, plus any required or optional identity queries.
-  A model using `status.bulk_connect` instead declares `reads=()` and gets identity in that combined reply.
+- `identity_reads`: usually firmware and hardware, plus any required or optional identity queries.
+  `name_chosen_reads` replaces them on a name-chosen controller.
+  A model using `status.bulk_connect` instead declares `connect_reads(versions=())` and gets identity in that combined reply.
 - `status.connect`: initial state, usually power, brightness, mode and segment pages.  Rules can change these reads,
   not the queries needed to select them.  We do not set the clock because we offer no timers.
 - `status.polled`: which values a held connection asks for again and on which schedule (§6).
@@ -304,13 +288,12 @@ Use `Resolved` for entity availability, Studio's device catalogue, validation an
 a lamp names its own settings, readings and effects in its folder.
 Seeing a reply is not by itself a grant to edit or send the corresponding effect.
 
-Diagnostics and the setup retry message name the missing value and its source. The protocol
-ID is checked again on every connection. An advertisement without a protocol ID (no manufacturer data, broadcast
-version 0, or no magic) normally preserves one already seen.  A complete original-controller name on H6159 or H6182
-explicitly selects the original profile and clears any earlier ID, even if the advertisement carries a pair.
-An incomplete or unrecognised name cannot change this selection.  A complete `GBK_` name with a suffix
-and protocol ID selects the advertised controller again.  A lamp without an ID matches only cases that do not test it.
-The first protocol ID a lamp reports is recorded; the entry reloads only if the settings it resolves, or a protocol ID seen before, change. Only `x.yy.zz` versions parse; anything else leaves that value unknown.
+Diagnostics and the setup retry message name the missing value and its source.  Every advertisement is checked
+again.  One without a protocol ID (no manufacturer data, broadcast version 0, or no magic) keeps the ID already seen
+while the name form stays the same; a name of another form or SKU starts over.
+A version reads as the reference reads it: its dots are dropped and the rest is one signed 32-bit number.
+So `1.0.25` is 1025 and orders below `1.00.25` (10025).  Anything else leaves that value unknown.
+1.x hardware also needs exactly seven characters in three dot-separated parts, the first being `1`.
 
 **Select only what the evidence decides.** Write ordinary Python conditions in `describe`.
 For example, H618A reads three sections per page except on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11,
@@ -338,11 +321,9 @@ families. One shared helper (`models/versions.py`) parses versions; no model doe
 `Pacing` sets model defaults for timeouts, polling and connection release before identity is known.
 Keep waits specific to the operation, such as identity reads or A3 uploads.
 
-**No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of older versions.
+**No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of version thresholds.
 
-**Deliberate deviations require approval.** A lamp accepting a command does not establish that the reference sends it.
-
-**Names say what a thing is**: "scene format 1", "segment read-back", never "modern" or "legacy".
+A lamp accepting a command does not establish that the reference sends it.
 
 **Kaitai.** Where layouts differ, the model's `.ksy` describes each one, and a rule chooses which applies, passed in
 as a parameter where a type takes one. Conversions Kaitai cannot describe, such as fitting an authored effect to the
@@ -357,7 +338,7 @@ shared code.
 | H618A | 2/1, 3/1 | Segment read-back: five pages of three, except four pages on 3/1 hardware 3.08.01 with firmware 1.00.11. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
 | H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Each reference check has its own rule (scene uploads and video sound effects, relative brightness and blank screen, white balance, camera controls, DreamView and group brightness), using protocol ID, hardware ranges and firmware. |
 **Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
-Bluetooth-name and handshake-marker rule conditions are not implemented.
+Only `identify` reads the Bluetooth name; `describe` never tests it or a handshake marker.
 
 ## 4. Runtime responsibilities
 
@@ -426,7 +407,8 @@ strip's gradual switch (`Resolved.controls`) both write the gradual register, an
 register's entity exists while any identity of the model shows it, and is unavailable on one that does not.
 
 - **When to read:** when a link opens, and after the routine poll sees power change outside the integration (a
-  remote, the lamp's button, a schedule). The routine poll never reads settings.
+  remote, the lamp's button, a schedule). A poll on a held link never reads settings; in Release each poll
+  opens a link, so it does.
 - **How to write:** fill everything the intent leaves open from the last reported value (`intents.complete`), so a
   write changes only what it names. The model's default applies only to a value never reported.
 - **What confirms a write:** the lamp accepting it, as the reference takes it. A mode that carries settings is
@@ -454,11 +436,11 @@ An acknowledged master switch sets all heads together.  Later reports replace th
 Home Assistant, Studio and static restoration use the appearance that `DeviceState` reconciles from those fields.
 For example, a page can report a new brightness while the previous colour still applies.
 The model's [section colour policy](model-contracts.md#status-and-confirmation) decides which colour to use.
-A tint calculated from Kelvin is not a reported RGB value and cannot confirm an RGB write.
+An RGB calculated from Kelvin is not a reported RGB value and cannot confirm an RGB write.
 
 **Static baseline** is owned by `DeviceState` with three sources: an
-observed reply, a delivered-and-acknowledged write, or a declared cold read of the retained palette while an effect
-runs (`Connection.retained_palette`). A disconnect keeps it: the reads after a new connection correct it,
+observed reply, a delivered-and-acknowledged write, or a declared cold read of the section pages while an effect
+runs (`Connection.section_pages_report_static_appearance_in_any_mode`). A disconnect keeps it: the reads after a new connection correct it,
 and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
 and reload. It holds only what this identity can be told: section colours where it takes them,
 else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
@@ -523,9 +505,11 @@ configured lamp only, and Studio holds no second list of what a model can do.
 
 **One owner for each fact.** The model's mapping says what the lamp can do: scenes, music modes and settings, video
 settings, segment count, light sources and zones, Kelvin range, and which effect kinds it uploads with their routes.
-Shared Python in `models/` says how to author for each kind a route declares: the standard paint styles, palette style
+Shared Python in `models/` says how to author for each kind a route declares: the named paint styles, palette style
 table and colour limits, and layer fields by name. They attach to the route automatically, and a model overrides single
-fields where the reference differs. A model repeats nothing shared. There are no starter drafts: Studio offers what the
+fields where the reference differs. Paint has no shared choice: each lamp declares its addressing, background, styles
+in order, starting style, speed and brightness sliders, any background brightness slider, its wire positions and any
+upload of its own. A model repeats nothing shared. There are no starter drafts: Studio offers what the
 reference offers that lamp, nothing invented.
 
 **Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
@@ -536,10 +520,11 @@ temporary start code or a number from a range, which the integration derives and
 reply that names a start code does not prove what content is there.
 
 `Resolved.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its
-`EffectRoute`: the upload format (`Transfer.BYTE_INDEX` or `Transfer.EARLY`), the selector that starts
+`EffectRoute`: the upload format (`Transfer.BYTE_INDEX`, `Transfer.BATCHED`, `Transfer.WORD_INDEX` or `Transfer.COUNTED`), the selector that starts
 it (`Start.DIY` or `Start.SCENE`), and its start code or slot range. Rules vary the map like any setting. The frame
 guard lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music
-bodies on every lamp. A route needing another framing is added with the first model that needs it, never ahead of it.
+bodies on every lamp. `Transfer.BATCHED` sends a large body as numbered A3 uploads of at most 97 frames, each
+opening with the batch count, its number and check bytes every batch repeats. A route needing another framing is added with the first model that needs it, never ahead of it.
 
 **The device lists its Studio items.** The `device` command sends the resolved `catalogue` and `effect_categories`.
 The panel offers Video, Scenes, Effects, Canvas, Multi-Layered, Reactive and Advanced only where available.
@@ -586,7 +571,6 @@ parameters the compiler accepts.
   Availability then follows Bluetooth: a lamp HA can see stays available, and a command that cannot reach it
   reports its own error.  This differs from the reference's "disconnected" label on purpose, because HA sends no
   commands to an unavailable entity.
-- **Model inference from title and advertised-model auto-switch** are kept, isolated in the config-entry setup path.
 - **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
   device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
   connections; connect through `bleak-retry-connector` with a timeout of at least 10 s. A held connection keeps a

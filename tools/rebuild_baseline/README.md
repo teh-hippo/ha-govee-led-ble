@@ -8,7 +8,7 @@ See [compatibility](../../docs/compatibility.md#the-byte-baseline) for grading a
 
 On `rebuild`, run `uv run --no-sync pytest tests/models/test_baseline.py -q` after generating the protocol code
 with `make protocol`. The test replays the committed `baseline.json`; it does not run the capture.
-[`expectations.py`](expectations.py) keeps the reviewed differences, ungraded records and unresolved identities separate from the captured master bytes.
+[`expectations/`](expectations/) keeps the reviewed differences, ungraded records and unresolved identities separate from the captured master bytes.
 
 ## Regenerate and compare
 
@@ -43,7 +43,7 @@ Output is deterministic (sorted keys, one line per intent or frame), so a plain 
   Its `outcome` is `sent` or `refused`; a refused intent also holds the first `refusal` reason. A video setting is refused when master's video gates (`video_applicability`) do not support it for the identity's firmware, hardware, Wi-Fi versions and protocol ID.
   `identity_independent` marks a SKU whose output reads no version or protocol ID.
   `revisions` resolves `device_profile` for each identity in `identities.py` and stores only the intents that `changed` or were `removed` from the declared result.
-  An identity is a protocol ID, firmware, hardware, the Wi-Fi chip's versions and, where master reads them, the original-controller qualification (`name`, or `versions` with the plaintext marker where the profile needs one; the capture resolves it as the coordinator does) and which of firmware and hardware were entered by hand.
+  An identity is a protocol ID, firmware, hardware, the Wi-Fi chip's versions and, where master reads them, the name-chosen controller qualification (`name`, or `versions` with the plaintext marker where the profile needs one; the capture resolves it as the coordinator does) and which of firmware and hardware were entered by hand.
   Each SKU has `unidentified` plus one identity on each side of every boundary in master's own revision logic for it, and identities that move one input at a time; labels name the values.
   A SKU whose revision logic reads nothing has `unidentified` only. H617A, H618A and H6199 keep their earlier labels for the identities they had.
 - `decoding`: AA/EE status literals found in `tests/`, decoded for H617A, H618A, H6199 and their identities by `decode_status_frame_result`. The grader reads only `full`, never `decoding`.
@@ -58,7 +58,7 @@ The last three families exist so that a revision which changes only them (H605C 
 
 - Notification handling beyond the parser: expectation matching, state application, brightness wire-range decoding and acknowledgements are not covered.
 - Recovery and restoration sequences, multi-step coordinator transactions, retries, pacing and timing are not covered.
-- Legacy encryption and other session-dependent transforms are excluded; `wire` is the plaintext after the profile transform.
+- V1 and V2 encryption and other session-dependent transforms are excluded; `wire` is the plaintext after the profile transform.
 - The listed identities cover master's revision boundaries with representative values, not every value; hardware bands are sampled at each edge. Intents use fixed representative values, not every value; each record keeps the values it used.
 - A configured-versions identity (H6102) is captured as the coordinator's authorisation resolves it: the entered versions count only on the protocol IDs the profile lists.
 - Video gates are evaluated with every identity field confirmed; the camera-health refusal is not covered.

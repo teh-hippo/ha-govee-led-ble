@@ -4,19 +4,19 @@ import json
 from collections.abc import Iterator
 from pathlib import Path
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import Connection, Read
-from custom_components.ha_govee_led_ble.models.vocab import rgbic_layers
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from tests.identified import synthetic
+from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
+from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import strip_music
 
 
@@ -52,13 +52,18 @@ def describe(
         white=white,
         confirm_white=Read.SEGMENTS if confirm_white else None,
     )
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.relative_level)
-    yield spec.scenes(_SCENES, via.layered_scenes(versioned=versioned))
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
+    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned))
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(15), via.upload_then_start)
-    yield spec.design(unit.menu.layers(rgbic_layers), via.workshop_then_start)
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.sections(4 if four else 3))
 
 
-HPAGES = Product("HPAGES", product_identity(protocols=("2/1", "3/1")), describe, Connection(retained_palette=True))
+HPAGES = synthetic(
+    "HPAGES",
+    describe,
+    Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0)),
+    protocols=("2/1", "3/1"),
+)

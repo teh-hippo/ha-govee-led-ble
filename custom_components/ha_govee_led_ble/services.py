@@ -45,6 +45,25 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Inclusive("color", "custom"): vol.All(vol.ExactSequence((_whole(0, 255),) * 3), vol.Coerce(tuple)),
         vol.Inclusive("brightness", "custom"): _whole(1, PERCENT_MAX),
     },
+    "start_game": {
+        vol.Required("game"): cv.string,
+        vol.Optional("sensitivity"): _whole(0, PERCENT_MAX),
+        vol.Optional("level"): _whole(0, None),
+        vol.Optional("display"): cv.string,
+        vol.Optional("difficulty"): cv.string,
+    },
+    "start_breathing": {
+        vol.Required("programme"): vol.In(["relaxing", "balance", "focus", "quick"]),
+        vol.Optional("inhale_color"): _RGB,
+        vol.Optional("hold_color"): _RGB,
+        vol.Optional("exhale_color"): _RGB,
+        vol.Optional("second_hold_color"): _RGB,
+        vol.Optional("duration"): _whole(1, 60),
+        vol.Optional("brightness"): _whole(20, PERCENT_MAX),
+        vol.Optional("light_off"): _strict_bool,
+    },
+    "start_game_round": {},
+    "stop_game_round": {},
     "paint_segments": {
         vol.Optional("rgb_scale", default=PERCENT_MAX): _whole(0, PERCENT_MAX),
         vol.Required("groups"): vol.All(

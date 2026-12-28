@@ -3,6 +3,7 @@ meta:
   title: Govee H1A43 BLE protocol
   endian: le
   imports:
+    - ../../protocol/blocks/cut_length
     - ../../protocol/blocks/framing
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/shared_values
@@ -21,6 +22,7 @@ enums:
     0x04: brightness
     0x05: multi
     0x41: power_on_behaviour
+    0x5a: cut_length
     0x7c: delete_preset
     0xa3: gradual
   preset_operation:
@@ -194,6 +196,7 @@ types:
             'command_op::power_on_behaviour': setting
             'command_op::delete_preset': delete_preset
             'command_op::gradual': flag_cmd
+            'command_op::cut_length': cut_length_operation
   status_query:
     seq:
       - id: domain
@@ -441,6 +444,50 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  cut_length_operation:
+    seq:
+      - id: action
+        type: u1
+        enum: cut_length::action
+        valid:
+          in-enum: true
+      - id: payload
+        size-eos: true
+        type:
+          switch-on: action
+          cases:
+            'cut_length::action::whole_metres': cut_length_metres
+            'cut_length::action::within_metres': cut_length_metres
+            'cut_length::action::locate': cut_length_last_light
+            _: zero_body
+  cut_length_metres:
+    doc: >-
+      Whole metres sets the length.  Within metres shows that many lights so that a locate can choose the last one.
+    seq:
+      - id: lengths
+        doc: How many lengths follow; a strip has one.
+        contents: [0x01]
+      - id: count
+        type: u2be
+        valid:
+          min: 1
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
+  cut_length_last_light:
+    doc: The light the strip now ends at, counted from 1.
+    seq:
+      - id: channel
+        contents: [0x00]
+      - id: count
+        type: u2be
+        valid:
+          min: 1
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
   zero_body:
     seq:
       - id: zeros
@@ -489,9 +536,7 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed brightness flag, layout and colour stride. Layout 0 holds the palette after the steps; layout 1 holds a colour in each step.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -532,7 +577,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   layered_effect:
@@ -716,10 +761,9 @@ types:
         type: paint_group
         repeat: expr
         repeat-expr: num_groups
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
+      - id: uncounted
+        doc: Zero padding, or the groups and positions a count past 255 no longer reaches once it wraps.
+        size-eos: true
   paint_group:
     seq:
       - id: num_segment_indices
@@ -745,7 +789,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -761,7 +805,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -773,11 +817,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -804,7 +848,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -849,9 +893,7 @@ types:
     seq: []
   music_body:
     doc: >
-      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
-      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
-      bounds, defaults, style, companion values or physical IC geometry.
+      Music companion body (upload subtype 0x41): the mode, its palette and the mode's own settings.
     seq:
       - id: mode
         type: u1
@@ -900,14 +942,14 @@ types:
       - id: colour_low_byte
         type: u1
   bloom_tail:
-    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    doc: Speed without rhythm, then speed with rhythm.
     seq:
       - id: no_rhythm_speed
         type: u1
       - id: rhythm_speed
         type: u1
   shiny_tail:
-    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    doc: Minimum brightness, maximum brightness and speed.
     seq:
       - id: minimum_brightness
         type: u1
@@ -925,7 +967,7 @@ types:
       - id: speed
         type: u1
   hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    doc: Background RGB, relative brightness, speed, piece length bounds and piece count bounds.
     seq:
       - id: background
         type: shared_values::rgb
@@ -942,7 +984,7 @@ types:
       - id: piece_count_max
         type: u1
   piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    doc: Gradient, key count, speed, then the fewest and most keys off.
     seq:
       - id: gradient
         type: u1
@@ -955,7 +997,7 @@ types:
       - id: off_maximum
         type: u1
   fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    doc: Start point, piece length, piece count and speed.
     seq:
       - id: start_point
         type: u1
@@ -965,11 +1007,6 @@ types:
         type: u1
       - id: speed
         type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
   day_and_night_tail:
     doc: 'Day and Night tail; piece count is not logical segment count.'
     seq:
@@ -1055,6 +1092,10 @@ types:
         type: s2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      count_unreadable:
+        value: count >= 0x1000
+        doc: Rereading so large a count fails, so the count stays as it was.
   power_on_reply:
     seq:
       - id: unknown_prefix
@@ -1132,31 +1173,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   ack_reply:
     params:
       - id: protocol

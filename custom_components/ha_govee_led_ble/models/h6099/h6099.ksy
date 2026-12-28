@@ -24,7 +24,6 @@ enums:
     0x04: brightness
     0x05: multi
     0x30: strip_direction
-    0x31: camera_position
     0x41: power_on_behaviour
     0x60: dreamview_module
     0xa3: gradual
@@ -87,7 +86,6 @@ types:
             'command_op::multi': multi
             'command_op::dreamview_module': command
             'command_op::strip_direction': control_value
-            'command_op::camera_position': control_value
             'command_op::power_on_behaviour': setting
             'command_op::gradual': flag_cmd
             'command_op::display_setting': display_setting
@@ -168,7 +166,6 @@ types:
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::gradual
             - standard_queries::domain::segments
-            - standard_queries::domain::camera_position
             - standard_queries::domain::dreamview_module
             - standard_queries::domain::strip_direction
             - standard_queries::domain::camera_status
@@ -223,7 +220,6 @@ types:
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::gradual
             - standard_status::domain::segments
-            - standard_status::domain::camera_position
             - standard_status::domain::dreamview_module
             - standard_status::domain::strip_direction
             - standard_status::domain::camera_status
@@ -244,7 +240,6 @@ types:
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
-            'standard_status::domain::camera_position': control_value_reply
             'standard_status::domain::dreamview_module': dreamview_module_reply
             'standard_status::domain::strip_direction': control_value_reply
             'standard_status::domain::camera_status': camera_reply
@@ -517,7 +512,7 @@ types:
       - id: unknown_tail
         size-eos: true
   control_value:
-    doc: Strip direction clockwise (0) or anticlockwise (1); camera at the top (0) or bottom (1); gradient off (0) or on (1).
+    doc: Installation diagrams one to four written 3, 4, 2 and 5.
     seq:
       - id: value
         type: u1
@@ -657,9 +652,8 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed colour stride, layout and brightness flag. Only layout 0 is accepted: parser support alone does not show that
+          this lamp applies layout 1.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -700,7 +694,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_step_tail
         type: u2
         if: _parent.colour_stride == 5
   paint_diy:
@@ -750,7 +744,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -766,7 +760,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -778,11 +772,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -809,7 +803,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -1278,7 +1272,7 @@ types:
       - id: colour
         type: shared_values::rgb
   control_value_reply:
-    doc: Strip direction clockwise (0) or anticlockwise (1); camera at the top (0) or bottom (1); gradient off (0) or on (1).
+    doc: Installation diagrams one to four written 3, 4, 2 and 5.
     seq:
       - id: value
         type: u1

@@ -12,13 +12,15 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.protocol.frame import parse
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies
 
-from .rules import RASTER_FAMILIES, annotations_for, normalise
+from .rules import annotations_for, normalise
 
 _SINGLE_SPEED_FAMILIES = frozenset({891, 894, 895})  # their speed lists hold one number for each option
 API_URL = "https://app2.govee.com/appsku/v1/light-effect-libraries"
 APP_VERSION = "9999999"
 TIMEOUT_SECONDS = 30
 OVERRIDE_FIELDS = frozenset({"shared_identity", "music_code"})
+# The painted scene's layer groups, in the order its body holds them.
+_PAINTED_GROUPS = ("backgroud", "overly", "foregroud")
 _PAGE_FIELDS = (("moveIn", "move_in"), ("moveAll", "move_all"), ("color", "colour_speed"))
 _RIPPLE_FIELDS = (("shuiBoWenLiudongSpeed", "ripple_move"), ("shuiBoWenColorSpeed", "ripple_colour"))
 
@@ -80,14 +82,37 @@ def _matrix_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
     default = roles.get(1, 0)
     if default <= 0:
         default = roles.get(2)
+    return _ranged_speed(low, high, default, label)
+
+
+def _sprite_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
+    if (settings := config.get("speed")) is None:
+        return None  # a direction choice alone is not a speed control
+    low, high = settings["speedRange"]
+    return _ranged_speed(low, high, settings["defSpeed"], label)
+
+
+def _painted_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
+    # A layer flagged 1 or 2 follows the chosen speed, in proportion to its own value.
+    layers = [
+        [group, int(layer["layerIndex"]), int(layer["speedValue"])]
+        for group, name in enumerate(_PAINTED_GROUPS)
+        for layer in config.get(name) or []
+        if layer.get("layerFlag") in (1, 2)
+    ]
+    if not layers:
+        return None
+    low, high, default = (config[key] for key in ("minSpeedValue", "maxSpeedValue", "currentSpeedValue"))
+    return {**_ranged_speed(low, high, default, label), "layers": layers}
+
+
+def _ranged_speed(low: int, high: int, default: int, label: str) -> dict[str, int]:
     if not all(type(n) is int for n in (low, high, default)) or not 0 <= low <= default <= high <= 255:
-        raise ValueError(f"{label}: invalid matrix speed range or default")
+        raise ValueError(f"{label}: invalid scene speed range or default")
     return {"minimum": low, "maximum": high, "default": default}
 
 
-def _layered_speed(
-    config: list[dict[str, Any]], param: str, label: str, *, compose: bool, inherited: bool
-) -> dict[str, Any] | None:
+def _layered_speed(config: list[dict[str, Any]], param: str, label: str, *, compose: bool) -> dict[str, Any] | None:
     data_bytes = base64.b64decode(param, validate=True)
     ripple = compose and data_bytes.startswith(b"\x51")
     fields = (*_PAGE_FIELDS, *_RIPPLE_FIELDS) if ripple else _PAGE_FIELDS
@@ -107,21 +132,20 @@ def _layered_speed(
             else parse(EffectBodies.LayeredEffect, data_bytes)
         )
     records = root.records
-    # Shorter layered variants can inherit speed pages for absent trailing layers.
-    if inherited and not compose and any(0 <= int(entry["page"]) < len(records) for entry in entries):
-        entries = [entry for entry in entries if int(entry["page"]) < len(records)]
+    # A page beyond the scene's layers has nothing to adjust; the remaining pages still apply.
+    entries = [entry for entry in entries if 0 <= int(entry["page"]) < len(records)]
+    if not entries:
+        return None
     pages = []
     counts: set[int] = set()
     for entry in entries:
         page = int(entry["page"])
-        if not 0 <= page < len(records):
-            return None  # a page beyond the scene's layers cannot be applied; the scene keeps its built-in speed
+        # The nth entry sets the nth block, whatever block number the entry names.
+        blocks = len(records[page].body.brightness_blocks)
         brightness: list[dict[str, Any]] = [
-            {"block": int(item["brightPage"]), "values": [int(value) for value in item["brightValue"]]}
-            for item in entry.get("bright", [])
+            {"block": block, "values": [int(value) for value in item["brightValue"]]}
+            for block, item in enumerate(entry.get("bright", [])[:blocks])
         ]
-        if any(not 0 <= int(item["block"]) < len(records[page].body.brightness_blocks) for item in brightness):
-            raise ValueError(f"{label}: speed brightness block outside layer {page}")
         data: dict[str, Any] = {"page": page}
         for source, target in fields:
             if values := entry.get(source):
@@ -139,13 +163,21 @@ def _layered_speed(
     return {"default_index": default, "pages": pages}
 
 
-def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bool) -> dict[str, Any] | None:
-    if not effect.get("speedInfo", {}).get("supSpeed"):
+def _speed_info(effect: dict[str, Any], sku: str) -> dict[str, Any]:
+    specials = [s for s in effect.get("specialEffect") or [] if sku in (s.get("supportSku") or [])]
+    override = (specials[-1].get("speedInfo") or {}) if specials else {}
+    return override if override.get("config") else effect.get("speedInfo") or {}
+
+
+def _speed(effect: dict[str, Any], speed_info: dict[str, Any], scene_type: int, label: str) -> dict[str, Any] | None:
+    if not speed_info.get("supSpeed"):
         return None
-    config = json.loads(effect["speedInfo"].get("config") or "[]")
+    config = json.loads(speed_info.get("config") or "[]")
     if scene_type == SceneType.NATIVE and isinstance(config, dict):
-        if effect.get("diyEffectCode") in RASTER_FAMILIES:
-            return None
+        if effect.get("diyEffectCode") == [764]:
+            return _sprite_speed(config, label)
+        if effect.get("diyEffectCode") == [770]:
+            return _painted_speed(config, label)
         if effect.get("diyEffectCode") == [712] and "speeds" not in config and config.get("defSpeedIndex") == -1:
             return None
         if effect.get("diyEffectCode") == [693]:
@@ -160,10 +192,16 @@ def _speed(effect: dict[str, Any], scene_type: int, label: str, *, inherited: bo
             config = {**config, "speeds": [[value] for value in values]}
         return _native_speed(config, label)
     if scene_type in {SceneType.LAYERED, SceneType.COMPOSE} and isinstance(config, list):
-        return _layered_speed(
-            config, str(effect["scenceParam"]), label, compose=scene_type == SceneType.COMPOSE, inherited=inherited
-        )
+        return _layered_speed(config, str(effect["scenceParam"]), label, compose=scene_type == SceneType.COMPOSE)
     raise ValueError(f"{label}: speed config does not suit scene type {scene_type}")
+
+
+def _directions(effect: dict[str, Any], speed_info: dict[str, Any]) -> list[int]:
+    """The directions a drawn scene offers; its body already holds the default."""
+    if effect.get("diyEffectCode") != [764]:
+        return []
+    config = json.loads(speed_info.get("config") or "{}")
+    return [int(code) for code in (config.get("direction") or {}).get("supportDirections", ())]
 
 
 def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
@@ -177,8 +215,8 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
         categories.append({"id": category_id, "name": str(category["categoryName"])})
         for scene in category.get("scenes", []):
             scene_id, name = int(scene["sceneId"]), str(scene["sceneName"])
-            variants = scene.get("lightEffects", [])
-            for index, source in enumerate(variants):
+            light_effects = scene.get("lightEffects", [])
+            for index, source in enumerate(light_effects):
                 effect = _resolved_effect(source, sku)
                 effect_id = int(effect["scenceParamId"])
                 if (scene_id, effect_id) in identities:
@@ -186,7 +224,7 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                 identities.add((scene_id, effect_id))
                 scene_type = int(effect.get("sceneType", scene.get("sceneType", 2)))
                 SceneType(scene_type)
-                variant = str(effect.get("scenceName") or "") or (f"#{index}" if len(variants) > 1 else "")
+                effect_name = str(effect.get("scenceName") or "") or (f"#{index}" if len(light_effects) > 1 else "")
                 entry: dict[str, Any] = {
                     "category_id": category_id,
                     "scene_id": scene_id,
@@ -198,20 +236,25 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                 entry.update(annotations_for(sku, scene_id, effect_id))
                 if command_version := int(effect.get("cmdVersion") or 0):
                     entry["command_version"] = command_version
-                if variant:
-                    entry["variant"] = variant
+                if effect_name:
+                    entry["effect_name"] = effect_name
                 if scene_type != SceneType.PLAIN:
                     if param := str(effect.get("scenceParam") or ""):
                         entry["param"] = param
                     if codes := effect.get("diyEffectCode"):
                         entry["diy_effect_codes"] = [int(code) for code in codes]
-                    if speed := _speed(
-                        effect,
-                        scene_type,
-                        f"{name}-{variant}" if variant else name,
-                        inherited=param != source.get("scenceParam"),
+                    # Only a scene's first effect is confirmed to offer a speed or direction.
+                    if index == 0 and (
+                        speed := _speed(
+                            effect,
+                            _speed_info(source, sku),
+                            scene_type,
+                            f"{name}-{effect_name}" if effect_name else name,
+                        )
                     ):
                         entry["speed"] = speed
+                    if index == 0 and (directions := _directions(effect, _speed_info(source, sku))):
+                        entry["directions"] = directions
                 effects.append(entry)
     normalise(sku, categories, effects)
     if not effects:

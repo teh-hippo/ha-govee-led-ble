@@ -1,10 +1,106 @@
-"""Palette and layered effects for the bulb string."""
+"""Music, palette and layered effects for the bulb string."""
 
-from ..vocab import BULB_RIBBON, STANDARD_PALETTE, STRIP_NON_MUSIC_FAMILIES, LayeredPreset, bulb_spin_layers, replace
+from .. import music_labels
+from ..layer_patterns import ribbon_look, spin_look
+from ..layered_presets import shared_look_templates
+from ..music import MusicCode
+from ..vocab import (
+    BLUE,
+    BULB_RIBBON,
+    GREEN,
+    MUSIC_PALETTE,
+    RED,
+    LayeredPreset,
+    MusicMode,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+    bulb_spin_layers,
+)
 
-PALETTE = replace(STANDARD_PALETTE, families=STRIP_NON_MUSIC_FAMILIES, combined_speed_min=1)
+_WHOLE = PaletteSubstyle(0, "whole", "Whole")
+_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
+_SECTIONS = (_WHOLE, PaletteSubstyle(1, "sections", "Subsection"), _CYCLE)
+_DIRECTIONS = (
+    PaletteSubstyle(9, "clockwise", "Clockwise"),
+    PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+)
+_MARQUEE = (
+    PaletteSubstyle(3, "all", "Straight"),
+    PaletteSubstyle(4, "gathered", "Gather"),
+    PaletteSubstyle(5, "dispersive", "Disperse"),
+)
+
+PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(
+            10,
+            "chase",
+            "Crossing",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=3,
+            supports_multi=False,
+            colours_default=(RED, GREEN, BLUE),
+            palette_min=1,
+        ),
+    ),
+    combined_speed_min=1,
+    basic_speed_min=1,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
+)
 LAYERS = (
-    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1, 3)), scene_code=508),
-    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
+    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1, 3), brightness_order=3), scene_code=508),
+    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
     LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
+)
+TEMPLATES = shared_look_templates(
+    "h7020_looks",
+    (
+        spin_look(LAYERS[0], speeds=(150, 250, 248)),
+        spin_look(LAYERS[1], speeds=(150, 250, 248)),
+        ribbon_look(LAYERS[2], speeds=(150, 253, 202)),
+    ),
+    colours=(1, 8),
+)
+MUSIC = (
+    MusicMode(
+        "energetic",
+        MusicCode.energetic,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.ENERGIC,
+    ),
+    MusicMode(
+        "rhythm",
+        MusicCode.rhythm,
+        supports_calm=True,
+        default_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        label=music_labels.RHYTHM,
+    ),
+    MusicMode(
+        "spectrum",
+        MusicCode.spectrum,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+        label=music_labels.SPECTRUM,
+    ),
+    MusicMode(
+        "rolling",
+        MusicCode.rolling,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+        label=music_labels.ROLLING,
+    ),
 )

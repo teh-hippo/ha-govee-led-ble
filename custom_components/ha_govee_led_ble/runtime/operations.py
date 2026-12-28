@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
-from ..models.appearance import SourceEdit
+from ..models.appearance import SettingEdit, SourceEdit
 from ..models.product import Resolved
 from ..models.vocab import (
     ACK,
@@ -35,7 +35,7 @@ class Operation:
             reply = intent.reply
         activate = (
             (authored is not None and authored.confirm_start)
-            or isinstance(intent, SourceEdit)
+            or isinstance(intent, SourceEdit | SettingEdit)
             or (isinstance(intent, intents.RunAction) and len(frames) > 1)
             or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.confirm_start)
         )
@@ -48,6 +48,14 @@ def expected_state(m: Resolved, intent: Intent, steps: list[Operation]) -> dict[
     if isinstance(intent, intents.PutBack) and Read.COLOUR_MODE in m.reads:
         values["mode"] = ("static", None)
     return values
+
+
+def left_effect(m: Resolved, intent: Intent, mode: object) -> dict[FieldKey, object]:
+    """A confirmed static write leaves a running effect, known without reading the mode back."""
+    left = intents.leaves(m, intent)
+    if Read.COLOUR_MODE in m.reads and status.is_static_mode(left) and not status.is_static_mode(mode):
+        return {"mode": left}
+    return {}
 
 
 def indexed_power(m: Resolved, intent: Intent, value: Callable[[FieldKey], object]) -> dict[FieldKey, object]:
@@ -75,7 +83,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
         case intents.Brightness(percent):
             return {"brightness": m.status.brightness_reply(cmd.brightness(percent))}
         case intents.Colour(rgb):
-            kelvin = m.settable_colour.white_of(rgb)
+            kelvin = m.settable_colour.white_of(rgb, m.segments)
             return {("colour", n): rgb if kelvin is None else kelvin for n in every}
         case intents.ColourTemp(kelvin):
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
@@ -86,7 +94,7 @@ def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
                     if isinstance(colour[0], tuple):
                         fields["colour", n], fields["gradient", n] = colour[0], colour
                     else:
-                        kelvin = m.settable_colour.white_of(colour)
+                        kelvin = m.settable_colour.white_of(colour, len(set(segments)))
                         fields["colour", n] = colour if kelvin is None else kelvin
             return fields
         case intents.SegmentBrightness(segments, percent):
@@ -163,7 +171,7 @@ def fresh_video_control(intent: intents.VideoIntent) -> tuple[object, ...]:
 def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
-        case SourceEdit() | intents.RunAction():
+        case SourceEdit() | SettingEdit() | intents.RunAction():
             return (object(),)  # Actions and partial edits must run in submission order.
         case intents.ColourTemp():
             return (intents.Colour,)

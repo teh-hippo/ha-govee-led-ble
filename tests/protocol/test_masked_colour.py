@@ -1,4 +1,4 @@
-"""The mask-only early dialect must not insert the other dialect's Kelvin bytes."""
+"""The mask-only dialect must not insert the other dialect's Kelvin bytes."""
 
 import pytest
 from kaitaistruct import KaitaiStructError

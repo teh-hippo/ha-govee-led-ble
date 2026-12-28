@@ -8,10 +8,11 @@ type Change = (value: DualSectionContent, interaction?: LivePreviewInteraction) 
 export function renderDualSections(content: DualSectionContent, presets: DualSectionPreset[], disabled: boolean, change: Change) {
   const second = presets.find(preset => preset.content.second)?.content.second;
   if (!second) return nothing;
+  const both = presets.find(preset => preset.content.first && preset.content.second);
 
   function editor(key: "first" | "second", label: string) {
     const layer = content[key];
-    const options = presets.filter(preset => preset.content[key] !== null);
+    const options = presets.filter(preset => preset !== both && preset.content[key] !== null);
     const selected = options.find(({ content: candidate }) => {
       const option = candidate[key];
       return layer && option && option.effect === layer.effect && option.flag === layer.flag &&
@@ -60,7 +61,7 @@ export function renderDualSections(content: DualSectionContent, presets: DualSec
     <label class="field"><span>Layout</span>
       <select ?disabled=${disabled} @change=${(event: Event) => {
         const basic = (event.target as HTMLSelectElement).value === "basic";
-        change({ ...content, basic, first: basic ? null : content.first, second: content.second ?? structuredClone(second) });
+        change({ ...content, basic, first: basic ? null : content.first ?? structuredClone(both?.content.first ?? null), second: content.second ?? structuredClone(second) });
       }}>
         <option value="basic" ?selected=${content.basic}>Basic (shared colours)</option>
         <option value="advanced" ?selected=${!content.basic}>Advanced (independent sections)</option>

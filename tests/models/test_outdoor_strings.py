@@ -37,7 +37,8 @@ from custom_components.ha_govee_led_ble.studio import Studio
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from custom_components.ha_govee_led_ble.studio.saved import Keep
 from tests.conftest import call, govee_entry
-from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX, Domain, frame, heard, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import apply_custom_effect, live, saved, ws
 
 LAMP_SKU = "H7020"
@@ -60,6 +61,48 @@ async def test_spin_editor_defaults(setup_entry, lamp, orders) -> None:
         _, body = next(uploads(packets))
         movements = [layer[:3] for layer in body.split(palette)[1:]]
         assert movements == [bytes((flag, 0, 248)) for flag in bytes.fromhex(order)]
+
+
+@pytest.mark.parametrize("sku", ["H7020", "H7029", "H705A", "H705F"])
+def test_spin_editor_sets_every_layer_and_keeps_its_directions(sku: str) -> None:
+    model = resolve_for(MODELS[sku])
+    for preset in (17, 18):
+        draft = layered_template(model, preset)
+        _, untouched = next(uploads(frames(model, compile_content(model, draft).intent)))
+        draft["grouped"].update(palettes=[[[1, 2, 3], [4, 5, 6]]], value=160)
+        _, body = next(uploads(frames(model, compile_content(model, draft).intent)))
+        palette = bytes.fromhex("02 010203 040506")
+        before = [
+            layer[:3]
+            for layer in untouched.split(bytes.fromhex("07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff"))[1:]
+        ]
+        assert [layer[:3] for layer in body.split(palette)[1:]] == [bytes((flag, 0, 160)) for flag, _, _ in before]
+        draft["grouped"]["value"] = 251
+        with pytest.raises(EffectError, match="150 to 250"):
+            compile_content(model, draft)
+        for palettes, error in (
+            ([[[1, 2, 3]], [[1, 2, 3]]], "one template colour group"),
+            ([[]], "1 to 8 colours"),
+            ([[[1, 2, 3]] * 9], "1 to 8 colours"),
+        ):
+            draft["grouped"].update(palettes=palettes, value=160)
+            with pytest.raises(EffectError, match=error):
+                compile_content(model, draft)
+
+
+@pytest.mark.parametrize("sku", ["H7020", "H7029"])
+def test_ribbon_starts_in_the_editor_colours_and_speed(sku: str) -> None:
+    model = resolve_for(MODELS[sku])
+    draft = layered_template(model, 19)
+    rainbow = "07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff"
+    _, body = next(uploads(frames(model, compile_content(model, draft).intent)))
+    assert body[4:] == bytes.fromhex(
+        f"32 00 020a05 02 02 ff1900ca0000 ff1900ca0000 02 ca 0a {rainbow} 000080 000000 04"
+        f"2c 00 000001 00 01 c47400ca1414 00 ca 0a {rainbow} 000080 000080 01 0000"
+    )
+    draft["grouped"].update(palettes=[[[9, 9, 9]]], value=253)
+    _, body = next(uploads(frames(model, compile_content(model, draft).intent)))
+    assert body.count(bytes.fromhex("fd 0a 01 090909")) == 2
 
 
 @pytest.mark.parametrize("lamp", ["H705A"], indirect=True)
@@ -153,13 +196,53 @@ async def test_mixed_length_strings_use_reported_bulbs_and_four_layer_spin(setup
     model = (await setup_entry("H7029")).runtime_data.resolved
     assert model.music is None and catalogue(model)["music"] is None
     assert model.segments == 23
-    assert decode(model, frame(0xAA, 0x0F, 25)) is None
-    with pytest.raises(ValueError, match="no configured strings setting"):
-        frames(model, SetRegister(Register.CONFIGURED_STRINGS, 16))
+    assert frames(model, SetRegister(Register.CONFIGURED_STRINGS, 16)) == [frame(0x33, 0x0F, 16)]
+    with pytest.raises(ValueError, match="does not accept 12"):
+        frames(model, SetRegister(Register.CONFIGURED_STRINGS, 12))
     assert frames(model, Colour((1, 2, 3)))[0][12:16] == bytes.fromhex("ffff7f00")
     packets = frames(model, compile_content(model, layered_template(model, 17)).intent)
     assert packets[0][4:6] == bytes.fromhex("0204")
     assert packets[-1][:5] == bytes.fromhex("330504fe01")
+
+
+@pytest.mark.parametrize("lamp", ["H7029"], indirect=True)
+@pytest.mark.parametrize(("reported", "lights"), [(1, 8), (17, 17)])
+async def test_bulb_count_select_offers_shipped_sets_and_lays_out_the_reported_count(
+    hass, setup_entry, lamp, reported, lights
+) -> None:
+    lamp.configured_strings = reported
+    entry = await setup_entry("H7029", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_bulb_count")
+    assert select is not None and hass.states.get(select).state == "unknown"
+    assert hass.states.get(select).attributes["options"] == ["8", "16", "23", "24"]
+    assert entry.runtime_data.resolved.segments == lights
+    lamp.segments *= 3
+    mark = len(lamp.written)
+    assert (await call(hass, select, "select_option", domain="select", option="24")).state == "24"
+    assert frame(0x33, 0x0F, 24) in lamp.written[mark:]
+    assert entry.runtime_data.resolved.segments == 24
+
+
+@pytest.mark.parametrize(("sku", "reported", "lights"), [("H7020", 3, 45), ("H7020", 9, 56), ("H7025", 2, 30)])
+def test_strings_lay_out_fifteen_bulbs_for_any_reported_count(sku: str, reported: int, lights: int) -> None:
+    model = resolve_for(MODELS[sku], configured_strings=reported)
+    assert (model.lights, model.segments, model.colour_pieces) == (lights, lights, lights)
+
+
+@pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
+async def test_second_string_is_read_before_its_sections(hass, setup_entry, lamp) -> None:
+    lamp.configured_strings = 2
+    lamp.segments *= 2
+    entry = await setup_entry("H7025", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    assert entry.runtime_data.resolved.segments == 30
+    asked = [packet[:2] for packet in lamp.written]
+    assert asked.index(bytes.fromhex("aa0f")) < asked.index(bytes.fromhex("ac03"))
+    await entry.runtime_data.device.submit(SegmentColour((((30,), (1, 2, 3)),)))
+    assert lamp.segments[29][1] == (1, 2, 3)
+    select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_configured_strings")
+    assert (await call(hass, select, "select_option", domain="select", option="1")).state == "1"
+    assert frame(0x33, 0x0F, 1) in lamp.written
+    assert entry.runtime_data.resolved.segments == 15
 
 
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
@@ -184,14 +267,32 @@ async def test_bulb_ack_checks_status_after_prefix_before_activation(setup_entry
         assert activations == ([] if status else [bytes.fromhex("33050a1700")])
 
 
+def test_studio_offers_bulb_settings() -> None:
+    effects = catalogue(lamp_for("H7025").model)["palette"]["effects"]
+    offered = {
+        item["family"]: [
+            (s["name"], s["min"], s["max"], s["default"], len(s.get("options", []))) for s in item["settings"]
+        ]
+        for item in effects
+        if "settings" in item
+    }
+    assert offered == {
+        12: [("quantity", 1, 10, 5, 0)],
+        13: [("spray_width", 1, 5, 3, 0), ("spray_gap", 2, 5, 3, 0)],
+        14: [("direction", 1, 2, 1, 2)],
+        15: [("density", 0, 2, 1, 3)],
+        17: [("direction", 1, 2, 1, 2)],
+    }
+
+
 @pytest.mark.parametrize("family", [14, 17])
-@pytest.mark.parametrize(("variant", "minimum"), [(0, 1), (1, 2)])
-def test_bulb_palette_variant_bounds(family: int, variant: int, minimum: int) -> None:
+@pytest.mark.parametrize(("style", "minimum"), [(0, 1), (1, 2)])
+def test_bulb_palette_variant_bounds(family: int, style: int, minimum: int) -> None:
     model = lamp_for("H7025").model
     option = next(item for item in catalogue(model)["palette"]["effects"] if item["family"] == family)
-    style = next(item for item in option["variations"] if item["variant"] == variant)
-    assert style.get("palette_min", option["palette_min"]) == minimum
-    content = {"kind": "palette", "family": family, "variant": variant, "speed": 0}
+    entry = next(item for item in option["styles"] if item["style"] == style)
+    assert entry.get("palette_min", option["palette_min"]) == minimum
+    content = {"kind": "palette", "family": family, "style": style, "speed": 0}
     for size in (minimum, 8):
         assert frames(model, compile_content(model, {**content, "palette": [[1, 2, 3]] * size}, diy_code=23).intent)
     for size in (minimum - 1, 9):
@@ -205,7 +306,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
     lamp.power, lamp.mode = True, bytes((0x15, 1, 0, 0))
     lamp.segments = [(100, red)] * 20
     lamp.lower_colours = {2: (green, blue), 19: (green, blue)}
-    device = Device(hass, ADDRESS, MODELS["H7046"])
+    device = heard(Device(hass, ADDRESS, MODELS["H7046"]))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -223,7 +324,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
         assert unconfirmed is not None
         assert ("gradient", 3) not in unconfirmed and ("gradient", 20) in unconfirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_h7046_canvas_takes_one_or_three_colours_for_each_bulb() -> None:
@@ -275,7 +376,7 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
     entry = await setup_entry(lamp.speaks.model.sku)
     model = entry.runtime_data.resolved
     client = await hass_ws_client(hass)
-    child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    child = {"kind": "palette", "family": 114, "style": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
     design = await saved(client, "Ocean", child)
     group = {"bulbs": [1, 2], "design_id": design["id"]}
     effect = await saved(client, "Garden", {"kind": "grouped", "groups": [group]})
@@ -298,7 +399,7 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
     mark = len(lamp.written)
     preview = await live(client, entry, 1, effect["content"], diy_code=23)
     assert preview["success"], preview
-    await hass.async_block_till_done()
+    await hass.async_block_till_done(wait_background_tasks=True)
     assert intent.payload in next(word_indexed_uploads(lamp.written[mark:]))[1]
     mark = len(lamp.written)
     await apply_custom_effect(hass, f"light.govee_{model.sku.lower()}", effect="Garden", diy_destination=23)
@@ -340,7 +441,7 @@ async def test_linked_bulb_designs_follow_library_on_live_and_apply(hass, setup_
 async def test_deleting_a_design_keeps_what_the_open_effect_showed(hass, setup_entry, lamp, hass_ws_client) -> None:
     entry = await setup_entry(lamp.speaks.model.sku)
     client = await hass_ws_client(hass)
-    palette = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    palette = {"kind": "palette", "family": 114, "style": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
     design = (await ws(client, "library/create", name="Ocean", content=palette))["result"]["item"]
     linked = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design["id"]}]}
     opened, other = [
@@ -388,8 +489,8 @@ async def test_deleting_a_design_keeps_what_the_open_effect_showed(hass, setup_e
 async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    model = MODELS["H7046"].resolve(firmware="1.01.26", hardware="3.07.01", protocol="1/1")
-    palette = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    model = resolve_for(MODELS["H7046"], firmware="1.01.26", hardware="3.07.01", protocol="1/1")
+    palette = {"kind": "palette", "family": 114, "style": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
     design = await studio.saved.create("Ocean", palette, None)
     content = {"kind": "grouped", "groups": [{"bulbs": [1], "design_id": design.id}]}
     effect = await studio.saved.create("Patio", content, None)
@@ -408,10 +509,10 @@ async def test_a_design_edit_the_light_cannot_run_keeps_the_previous_design(hass
 
 def test_h7046_drawing_gate_applies_to_group_children() -> None:
     base = MODELS["H7046"]
-    early = base.resolve(firmware="1.01.26", hardware="3.07.01", protocol="1/1")
-    assert "drawing" not in catalogue(early)
+    protocol_1_1 = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol="1/1")
+    assert "drawing" not in catalogue(protocol_1_1)
     for protocol in ("1/2", "1/3"):
-        model = base.resolve(firmware="1.01.26", hardware="3.07.01", protocol=protocol)
+        model = resolve_for(base, firmware="1.01.26", hardware="3.07.01", protocol=protocol)
         drawing = catalogue(model)["drawing"]["content"]
         drawing["layers"][0]["pixels"][54] = [255, 0, 0]
         intent = compile_content(model, drawing, diy_code=23).intent
@@ -423,11 +524,11 @@ def test_h7046_drawing_gate_applies_to_group_children() -> None:
             "a40000 01 0300 62"
         )
         with pytest.raises(EffectError):
-            compile_content(early, grouped, diy_code=23)
+            compile_content(protocol_1_1, grouped, diy_code=23)
 
 
 @pytest.mark.parametrize(
-    ("family", "variant", "options", "prefix"),
+    ("family", "style", "options", "prefix"),
     [
         (103, 2, {}, "02320102"),
         (107, 3, {"secondary": [[7, 8, 9]]}, "03320107080903"),
@@ -440,12 +541,12 @@ def test_h7046_drawing_gate_applies_to_group_children() -> None:
         (54, 4, {"enabled": False, "secondary": [[7, 8, 9]]}, "09320400070809"),
     ],
 )
-def test_chromatic_palette_fields(family: int, variant: int, options: dict[str, object], prefix: str) -> None:
+def test_chromatic_palette_fields(family: int, style: int, options: dict[str, object], prefix: str) -> None:
     model = lamp_for("H7046").model
     content = {
         "kind": "palette",
         "family": family,
-        "variant": variant,
+        "style": style,
         "speed": 50,
         "palette": [[1, 2, 3], [4, 5, 6]],
         **options,
@@ -474,15 +575,15 @@ def test_a_chromatic_scene_takes_one_speed() -> None:
 def test_chromatic_palettes_refuse_settings_they_do_not_have(family, options, reason) -> None:
     model = lamp_for("H7046").model
     assert model.palette is not None
-    variant = next(item for item in model.palette.families if item.code == family).substyles[0].code
-    content = {"kind": "palette", "family": family, "variant": variant, "speed": 50, "palette": [[1, 2, 3]] * 2}
+    style = next(item for item in model.palette.families if item.code == family).substyles[0].code
+    content = {"kind": "palette", "family": family, "style": style, "speed": 50, "palette": [[1, 2, 3]] * 2}
     with pytest.raises(EffectError, match=reason):
         compile_content(model, content | options, diy_code=23)
 
 
 def test_chromatic_group_admission_and_child_bounds() -> None:
     model = lamp_for("H7046").model
-    child = {"kind": "palette", "family": 114, "variant": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
+    child = {"kind": "palette", "family": 114, "style": 0, "speed": 0, "palette": [[1, 2, 3], [4, 5, 6]]}
     content = {"kind": "grouped", "groups": [{"bulbs": [2], "child": child}]}
     intent = compile_content(model, content, diy_code=23).intent
     assert isinstance(intent, AuthoredUpload)
@@ -508,7 +609,7 @@ def test_chromatic_group_admission_and_child_bounds() -> None:
 
 def test_dyeing_width_is_independent_of_direction() -> None:
     model = lamp_for("H7046").model
-    content = {"kind": "palette", "family": 10, "variant": 4, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
+    content = {"kind": "palette", "family": 10, "style": 4, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     for options, width in (({}, 2), ({"line_width": 1}, 1), ({"line_width": 3}, 3)):
         intent = compile_content(model, {**content, **options}, diy_code=23).intent
         assert frames(model, intent)[0][4:].startswith(bytes.fromhex(f"580a3204{width:02x}02010203040506"))
@@ -519,7 +620,7 @@ def test_dyeing_width_is_independent_of_direction() -> None:
 def test_grouped_palette_reuses_child_settings() -> None:
     base = lamp_for("H7025").model
     model = lamp_for("H7046").model
-    child = {"kind": "palette", "family": 110, "variant": 3, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
+    child = {"kind": "palette", "family": 110, "style": 3, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]}
     assert catalogue(model)["grouped_positions"] == 10
     content = {"kind": "grouped", "groups": [{"bulbs": [1, 9], "child": child}]}
     compiled = compile_content(model, content, diy_code=23)
@@ -532,13 +633,13 @@ def test_grouped_palette_reuses_child_settings() -> None:
         compile_content(base, content, diy_code=23)
 
 
-def _saved_bulb(family: int, variant: int, **parameters) -> Item:
+def _saved_bulb(family: int, style: int, **parameters) -> Item:
     return Item.new(
         "Lights",
         {
             "kind": "palette",
             "family": family,
-            "variant": variant,
+            "style": style,
             "speed": 0,
             "palette": [[1, 2, 3], [4, 5, 6]],
             **parameters,
@@ -574,9 +675,9 @@ def test_saved_bulb_parameters_survive_playback(item, prefix) -> None:
     [(16, [], "one secondary"), (16, [[1, 2, 3]] * 2, "one secondary"), (12, [[1, 2, 3]], "no secondary")],
 )
 def test_bulb_background_belongs_to_star_flash(family, secondary, reason) -> None:
-    variant = {12: 5, 16: 3}[family]
+    style = {12: 5, 16: 3}[family]
     with pytest.raises(EffectError, match=reason):
-        compile_content(lamp_for("H7025").model, _saved_bulb(family, variant, secondary=secondary).content, diy_code=23)
+        compile_content(lamp_for("H7025").model, _saved_bulb(family, style, secondary=secondary).content, diy_code=23)
 
 
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
@@ -609,44 +710,36 @@ async def test_saved_star_flash_applies_without_rewriting_library(
 
 
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
-async def test_bulb_string_read_only_geometry_and_music_upload(setup_entry, lamp) -> None:
-    lamp.configured_strings = 2
-    lamp.segments *= 2
-    lamp.drop[Domain.hardware] = 99
+async def test_bulb_string_reads_its_state_at_once_and_uploads_music(setup_entry, lamp) -> None:
     entry = await setup_entry("H7025")
     device = entry.runtime_data.device
-    assert entry.runtime_data.resolved.segments == 30
-    with pytest.raises(ValueError, match="no configured strings setting"):
-        frames(entry.runtime_data.resolved, SetRegister(Register.CONFIGURED_STRINGS, 1))
-    assert any(packet[:3] == bytes.fromhex("aaa508") for packet in lamp.written)
+    assert entry.runtime_data.resolved.segments == 15
+    assert any(packet[:5] == bytes.fromhex("ac030241a5") for packet in lamp.written)
     palette = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255))
     assert await device.submit(MusicIntent("hopping", 55, palette=palette))
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in lamp.written) == 2
     assert any(packet[:5] == bytes.fromhex("3305134837") for packet in lamp.written)
 
 
-def _bulb_music_settings(strings: int, intent: MusicIntent) -> bytes:
-    model = MODELS["H7025"].resolve(firmware="1.03.13", protocol="1/1", configured_strings=strings)
+def _bulb_music_settings(intent: MusicIntent) -> bytes:
+    model = resolve_for(MODELS["H7025"], firmware="1.03.13", protocol="1/1")
     body = b"".join(packet[2:-1] for packet in frames(model, intent) if packet[0] == BYTE_INDEX_UPLOAD_PREFIX)[3:]
     return body[2 + 3 * body[1] :]
 
 
-@pytest.mark.parametrize(
-    ("strings", "piano_keys", "day_and_night"), [(1, "00050a0404", "030a"), (2, "0005230102", "0314")]
-)
-def test_bulb_music_presets_follow_configured_strings(strings: int, piano_keys: str, day_and_night: str) -> None:
-    assert _bulb_music_settings(strings, MusicIntent("piano_keys")).startswith(bytes.fromhex(piano_keys))
-    assert _bulb_music_settings(strings, MusicIntent("day_and_night")).startswith(bytes.fromhex(day_and_night))
+def test_bulb_music_presets_fit_one_string() -> None:
+    assert _bulb_music_settings(MusicIntent("piano_keys")).startswith(bytes.fromhex("00050a0404"))
+    assert _bulb_music_settings(MusicIntent("day_and_night")).startswith(bytes.fromhex("030a"))
     pieces = MusicIntent("day_and_night", parameters=(("pieces", 1),))
-    assert _bulb_music_settings(strings, pieces)[:2] == bytes.fromhex("01" + day_and_night[2:])
+    assert _bulb_music_settings(pieces)[:2] == bytes.fromhex("010a")
     flow = MusicIntent("flow", parameters=(("direction", "reverse"), ("groups", 3)))
-    assert _bulb_music_settings(strings, flow).startswith(bytes.fromhex("010305"))
+    assert _bulb_music_settings(flow).startswith(bytes.fromhex("010305"))
 
 
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
 async def test_bulb_palettes_use_fixed_start_and_distinct_fields(setup_entry, lamp) -> None:
     model = (await setup_entry("H7025")).runtime_data.resolved
-    for family, variant, prefix in (
+    for family, style, prefix in (
         (13, 2, "0d32020303"),
         (14, 1, "0e320101"),
         (15, 1, "0f3201"),
@@ -656,7 +749,7 @@ async def test_bulb_palettes_use_fixed_start_and_distinct_fields(setup_entry, la
         content = {
             "kind": "palette",
             "family": family,
-            "variant": variant,
+            "style": style,
             "speed": 50,
             "palette": [[1, 2, 3], [4, 5, 6]],
         }
@@ -813,3 +906,9 @@ async def test_a_string_count_guessed_from_an_odd_count_is_still_written(setup_e
 
     assert await entry.runtime_data.device.submit(SetRegister(Register.CONFIGURED_STRINGS, chosen))
     assert (frame(0x33, 0x0F, chosen) in lamp.written) is sent
+
+
+def test_h7020_rhythm_starts_soft() -> None:
+    model = resolve_for(MODELS["H7020"])
+    assert frames(model, MusicIntent("rhythm"))[-1][:8] == bytes.fromhex("3305130363010000")
+    assert frames(model, MusicIntent("rhythm", calm=False))[-1][:8] == bytes.fromhex("3305130363000000")

@@ -25,11 +25,9 @@ class ConfiguredStrings:
     """The register counts strings, or individual bulbs for mixed-length sets."""
 
     per_string: int
-    maximum: int
-
-    @property
-    def counts(self) -> tuple[int, ...]:
-        return tuple(range(1, self.maximum + 1))
+    counts: tuple[int, ...]
+    reported_maximum: int
+    """The highest count the lamp's reply lays out, which can exceed the counts a user can choose."""
 
     @property
     def options(self) -> tuple[tuple[str, int], ...]:

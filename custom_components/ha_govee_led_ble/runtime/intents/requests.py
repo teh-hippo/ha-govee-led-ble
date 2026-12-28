@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields
 from typing import Any
 
-from ...models.appearance import SourceEdit
+from ...models.appearance import AppearanceEdit
 from ...models.editing import OwnBody
 from ...models.geometry import SceneGroupLayout
 from ...models.product import Resolved
@@ -85,6 +85,7 @@ class RunAction:
     """Do something once that the lamp declares by name."""
 
     name: str
+    options: Mapping[str, Any] = field(default_factory=dict)  # those chosen; the rest take their defaults
 
 
 @dataclass(frozen=True)
@@ -124,11 +125,12 @@ class MusicIntent:
     palette: tuple[Rgb, ...] | None = None
     parameters: tuple[tuple[str, Any], ...] = ()
     auto_colour: bool = False
-    power_on: bool = True
     sensitivity_only: bool = False
     colour_target: str | None = None
     whole_colour: bool = False
     part_palettes: tuple[tuple[str, tuple[Rgb, ...]], ...] = ()
+    kept_calm: bool | None = None  # the style to start with where none is asked for
+    kept_colour: Rgb | None = None  # sent along with automatic colour
 
 
 @dataclass(frozen=True)
@@ -290,13 +292,14 @@ class PaintDiy:
     speed: int
     brightness: int
     background: Rgb
+    background_brightness: int | None
     groups: tuple[tuple[Rgb, tuple[int, ...]], ...]
     code: int
 
 
 @dataclass(frozen=True)
 class PaletteDiy:
-    """A palette DIY body: one family and variant, or a combination of them, activated by `code`."""
+    """A palette DIY body: one family and style, or a combination of them, activated by `code`."""
 
     pairs: tuple[tuple[int, int], ...]
     speed: int
@@ -314,6 +317,7 @@ class LayeredEffect:
     code: int
     scene: bool = False
     reply: LayeredReply = "status"
+    template: bool = False  # a built-in template, sent at its own size
 
 
 @dataclass(frozen=True)
@@ -366,7 +370,7 @@ type Intent = (
     | SetSceneGroupLayout
     | MusicIntent
     | VideoIntent
-    | SourceEdit
+    | AppearanceEdit
     | WhiteBalance
     | EdgeBrightness
     | BlankScreen

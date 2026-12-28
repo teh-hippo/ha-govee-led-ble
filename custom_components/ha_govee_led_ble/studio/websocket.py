@@ -308,7 +308,15 @@ def scene_catalogue(entry: ConfigEntry) -> dict[str, Any]:
     axis = model.scenes if Capability.SCENE in model.capabilities else None
     if axis is None:
         return {"enabled": False, "categories": [], "scenes": []}
-    return copy.deepcopy(_scene_catalogue(axis))
+    catalogue = copy.deepcopy(_scene_catalogue(axis))
+    offered = {
+        scene.template: [{"value": code, "label": directions.labels[code]} for code in scene.directions]
+        for scene in axis.by_name.values()
+        if (directions := scene_content.scene_directions(model, scene)) is not None
+    }
+    for item in catalogue["scenes"]:
+        item["directions"] = offered.get((item["scene_id"], item["effect_id"]), [])
+    return catalogue
 
 
 @_command({"type": "scene/catalogue/list", vol.Required("config_entry_id"): IDENTIFIER})
@@ -597,6 +605,7 @@ def _snapshot_item(msg: dict[str, Any]) -> Item:
         vol.Optional("scene_id"): SAFE_INTEGER,
         vol.Optional("effect_id"): SAFE_INTEGER,
         vol.Optional("speed_index"): _strict_int(0, 0xFF),
+        vol.Optional("direction"): _strict_int(0, 0xFF),
     }
 )
 async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
@@ -608,7 +617,7 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
     scene_identity = None
     diy_code = None
     if content_branch:
-        if any(key in msg for key in ("scene_id", "effect_id", "speed_index")):
+        if any(key in msg for key in ("scene_id", "effect_id", "speed_index", "direction")):
             raise EffectError("content preview does not take scene fields")
         diy_code = msg.get("diy_code")
         content = Item.new(msg.get("name") or "Draft", msg["content"]).content
@@ -627,6 +636,8 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
         content = dict(detail["content"])
         if "speed_index" in msg:
             content["speed_index"] = msg["speed_index"]
+        if "direction" in msg:
+            content["direction"] = msg["direction"]
         scene_identity = (msg["scene_id"], msg["effect_id"])
     session = studio.live.session(msg["session_id"], connection)
     await studio.live.preview(

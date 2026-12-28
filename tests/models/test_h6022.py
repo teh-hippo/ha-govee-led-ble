@@ -14,15 +14,18 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
     MusicIntent,
+    PaletteDiy,
     Scene,
     SetRegister,
+    before_write_interval,
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
-MODEL = MODELS["H6022"].resolve(protocol="1/1")
+MODEL = resolve_for(MODELS["H6022"], protocol="1/1")
 _WIRE = schema_root(MODEL.schema)
 
 
@@ -73,12 +76,13 @@ def test_gradual_editor_starts_allocated_diy_destination(destination: int) -> No
     ("name", "code", "prefix"),
     [("sunrise", 8478, b"\x58\x5a"), ("halloween", 8514, b"\x58\x5a"), ("breathe", 8505, b"\x04")],
 )
-def test_native_scene_uses_selected_record(name: str, code: int, prefix: bytes) -> None:
+def test_native_scene_uses_selected_record_at_its_default_speed(name: str, code: int, prefix: bytes) -> None:
     assert MODEL.scenes is not None
     scene = MODEL.scenes.by_name[name]
     sent = frames(MODEL, Scene(name))
     ((_, envelope),) = uploads(sent)
-    body = prefix + scene.param[1:]
+    param = scene.param if scene.speed_default is None else set_speed(scene.param, scene.speed_default)
+    body = prefix + param[1:]
     assert envelope[2 : 2 + len(body)] == body
     start = (b"\x33\x05\x04" + code.to_bytes(2, "little")).ljust(19, b"\0")
     assert sent[-1] == start + bytes([xor_checksum(start)])
@@ -105,7 +109,7 @@ def test_whole_colour_write(intent: Colour | ColourTemp, prefix: str) -> None:
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
 def test_gradual_switch(protocol: str) -> None:
-    model = MODELS["H6022"].resolve(protocol=protocol)
+    model = resolve_for(MODELS["H6022"], protocol=protocol)
     for enabled in (0, 1):
         intent = SetRegister(Register.GRADUAL, enabled)
         assert frames(model, intent) == [frame(0x33, 0xA3, enabled)]
@@ -132,7 +136,7 @@ async def test_compact_music_readback_preserves_the_previous_white(hass, lamp, s
     device = (await setup_entry("H6022")).runtime_data.device
     lamp.clients[-1].notify(frame(0xAA, 5, bytes.fromhex("13 39 63 01 01 ff 00 00")))
     await hass.async_block_till_done()
-    assert hass.states.get("light.govee_h6022").attributes["effect"] == "Energetic"
+    assert hass.states.get("light.govee_h6022").attributes["effect"] == "Energic"
     assert device.state.inline_music is None
     snapshot = device.static_snapshot()
     assert snapshot is not None and snapshot.appearance["colour", 1] == 2700
@@ -213,10 +217,28 @@ def test_music_refuses_unknown_modes_and_text_parameters() -> None:
 
 
 def test_a_scene_speed_needs_a_whole_layered_catalogue_scene() -> None:
-    scenes = MODELS["H6022"].resolve(protocol="1/1").scenes
+    scenes = resolve_for(MODELS["H6022"], protocol="1/1").scenes
     assert scenes is not None
     layered = next(scene.param for scene in scenes.by_name.values() if scene.speed_range)
     with pytest.raises(ValueError, match="trailing matrix scene data"):
         set_speed(layered + b"\0", 50)
     with pytest.raises(ValueError, match="matrix scene prefix"):
         set_speed(b"\0", 50)
+
+
+@pytest.mark.parametrize("sku", ["H6020", "H6022"])
+@pytest.mark.parametrize(
+    ("hardware", "wait"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.00.01", 0.0)]
+)
+def test_scene_uploads_wait_only_on_hardware_the_app_paces(sku: str, hardware: str, wait: float) -> None:
+    model = resolve_for(MODELS[sku], protocol="1/1", hardware=hardware)
+    assert model.scenes is not None
+    assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == wait
+
+
+@pytest.mark.parametrize("hardware", ["1.00.05", "2.01.05", "3.00.01"])
+def test_palette_uploads_never_wait(hardware: str) -> None:
+    model = resolve_for(MODELS["H6022"], protocol="1/1", hardware=hardware)
+    palette = PaletteDiy(((5, 0),), 50, ((255, 0, 0),), False, 1)
+
+    assert not before_write_interval(model, palette)

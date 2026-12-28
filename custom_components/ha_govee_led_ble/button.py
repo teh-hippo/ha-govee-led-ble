@@ -30,11 +30,15 @@ class GoveeAction(GoveeEntity, ButtonEntity):
         self._action = action.name
         self._attr_translation_key = action.name
         self._attr_unique_id = f"{self.addr}_{action.name}"
-        self._attr_entity_registry_visible_default = action.offered
 
     @property
     def available(self) -> bool:
-        return super().available and self.coordinator.resolved.action(self._action) is not None
+        action = self.coordinator.resolved.action(self._action)
+        return (
+            super().available
+            and action is not None
+            and (action.while_reported is None or bool(self._value(action.while_reported)))
+        )
 
     async def async_press(self) -> None:
-        await self._submit(RunAction(self._action))
+        await self._submit(RunAction(self._action, dict(self.coordinator.chosen)))

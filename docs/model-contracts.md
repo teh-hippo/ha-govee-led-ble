@@ -17,10 +17,8 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 
 ## Status and confirmation
 
-- **Identity reads:** `IdentityPolicy.reads` defaults to `VERSION_READS` (firmware, then hardware).
+- **Identity reads:** every folder states `identity_reads`; `connect_reads()` asks for firmware, then hardware.
   Append only the extra identity reads this lamp needs, such as a Wi-Fi version or `Read.PHYSICAL_IC_COUNT`.
-  Declare `Read.PROTOCOL_ID` when a query supplies the ID.  A lamp that departs from the common rules
-  passes its own `IdentityPolicy` class, as H6195 does to skip the query when it advertises a pair.  Use `unit.advertised` where a query-only match does not qualify.
   Reads used only for network setup or update checks do not belong in the BLE control path.
   Use `optional=True` only where the reference goes on without a reply, as for
   Wi-Fi versions, or where an owner's lamp is known not to answer. A required identity read whose opcode must answer but whose value can be empty declares a finite,
@@ -39,23 +37,27 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   fields unchanged. Confirmation still requires fresh matching values. Each identity declares its own set, as the
   reference asks it.
   When one request bootstraps identity and state together, `StandardStatus.bulk_connect` gives the extra selectors in
-  wire order. The connection requires the BLE version pair from that reply; set `IdentityPolicy.reads` to `()`.
+  wire order. The connection requires the BLE version pair from that reply; set `identity_reads = connect_reads(versions=())`.
   For fixed requests, list the extra records consumed by the model.  Where one value is spread over several
   records, the lamp's `OwnProtocol.gathered` puts it together.  It does not replace standalone page queries for
   confirmation.
 - **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock.
-  It is `STANDARD_POLLED` unless the evidence says otherwise; it is separate from the connect reads, and a value may be
-  in either or both.
+  It is `STANDARD_POLLED` unless the evidence says otherwise, which `Reports.polled` declares; it is separate from the
+  connect reads, and a value may be in either or both.
+- **After power changes outside:** `StandardStatus.power_refresh`, the reads once a poll finds power changed.
+  `Reports.after_power_change` names them for either direction, otherwise `Connection.power_refresh` chooses by the new
+  power.  Without either, everything is read again.
 - **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
-  write-only values or where a read costs too much (one comment says why). Segment colour temperature is confirmed
-  by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
+  write-only values, values the reference never reads, or where a read costs too much (one comment says why).
+  Segment colour temperature is confirmed by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
   `StaticColour.white_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours.
 - **Section colour:** `StandardStatus.section_colour` describes how a positive mode temperature interacts with
-  standalone section pages.  Without one, pages are always right.  `REFILL` shows the mode tint until each page arrives.
-  `TINT` keeps showing the tint over page RGB.  A lamp that does neither supplies its own function.  Without a matching
+  standalone section pages.  Without one, pages are always right.  `steady_reply_fills_sections_white` sets every section
+  to the temperature's RGB at full level until each page arrives.  `sections_show_white_rgb` keeps showing the
+  temperature's RGB over page RGB.  A lamp that does neither supplies its own function.  Without a matching
   palette, use the reported Kelvin, not stale page RGB.
-  A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a tint.
+  A complete combined palette supplies its own RGB.  Never infer a brightness or a successful write from a temperature's RGB.
   When the lamp leaves a positive temperature for static RGB, wait for fresh colours on sections whose RGB
   was hidden by that temperature before restoring the palette.
   The policy does not select a query, change the connection sequence or grant a capability.
@@ -152,12 +154,13 @@ against its schema, including reports the lamp sends without a request.
   preserves both interpretations and the lamp's reader chooses one.  A reader that returns each section's colour
   needs the lamp's own writer and confirmation through `Read.COLOUR_MODE`.  Signed, flagged and per-bar readers need
   standalone mode replies, not combined ones.  Decoding a colour does not establish that it can be restored.
-- **Modes a controller does not use:** when one schema serves an older and a newer controller, the older one names the
-  tags it does not use in `read.mode(unused=...)`.
-- **Upload acknowledgement:** migrated models wait for the final upload acknowledgement before sending the start
-  command; a refused or unanswered upload is never started. A1 waits 120 ms before each upload frame and again
-  before starting the item. The trailer waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
-  Modern A3 strip palettes add no delay before upload frames or activation, regardless of hardware.
+- **Modes a controller does not use:** when one schema serves two controllers, a controller that never reports a tag names it
+  in `read.mode(unused=...)`.
+- **Upload acknowledgement:** models wait for the final upload acknowledgement before sending the start
+  command; a refused or unanswered upload is never started. A1 waits as the device page does: 120 ms before
+  each upload frame and before starting the item on hardware 1.x and 2.01, and no delay otherwise. The trailer
+  waits for a 20-byte `a1 02` acknowledgement with status `00` for success.
+  A3 strip palette uploads add no delay before upload frames or activation, regardless of hardware.
 
 ## Model structure and reusable features
 
@@ -171,12 +174,14 @@ against its schema, including reports the lamp sends without a request.
   lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to
   the resolved light count.  Layered presets that follow the light count are a function of it.
   Normal templates use the current count without free-form fitting.  Grouped seeds keep their saved geometry.
+  Once its layers differ from the template's own, an effect is fitted like any other built effect.
 - **Music effects:** each lamp lists its own, as a tuple or as a function of its installed light count.  Tools such as
   `fountain(lights, fewest_pieces=...)` build common effects; a lamp picks one, changes it with `replace` or writes its own.
   An effect carries its colours, limits, settings, `upload` and, where it differs from the lamp's, its `starts` command.
   Slugs and codes must be unique.  A slug names the effect, not a selector another model may use for something else.
 - **Music replies:** `read.music(reader)` says what a music reply means.  Without it, the lamp's schema names the fields.
   Set `confirm` on the music declaration when the reply cannot confirm the effect.
+  Scenes and designs take the same `confirm`, for a lamp whose page trusts their acknowledgement and reads no mode back.
 - **Music colour targets:** `MusicMode.colour_targets` maps each evidenced single-light target to its selector mask.
   Declare it separately for each supported mode and identity, with a matching mask-capable music writer and schema.
   A missing target addresses the whole light; fixed colour is required for a selected target.
@@ -211,10 +216,13 @@ session open (`33 46 00`), the saved layout (`33 48 01`) and close (`33 46 01`),
 keeps at least one light and the groups cover the reported total.  Only groups of ten or more lights can be split.
 
 `PaletteSpec.combined_families` offers a different menu when effects are combined.  Where each combined effect plays on
-its own part of the lamp, `combined_names` names those parts and each has its own family, variant, speed and colours.
-`PaletteSubstyle.palette_min` can increase the family minimum for a specific variation.
+its own part of the lamp, `combined_names` names those parts and each has its own family, style, speed and colours.
+`PaletteSubstyle.palette_min` can increase the family minimum for a specific style.
 `PaletteFamily.secondary_default` supplies a single initial background colour for new palettes.
 An `OwnPaletteFamily` in the lamp's folder checks its own settings, builds its body and tells Studio its controls.
+Its `studio()` can limit a setting to some styles (`styles`) or to another setting's value (`when`).
+It can do the same for the secondary colours with `secondary_styles` and `secondary_when`, and name them with `secondary_label`.
+Studio drops hidden settings and secondary colours from the saved content.
 Its saved editor ID can differ from the wire effect and style.
 The same effect can have different palette limits, fixed settings and group eligibility in different presets.
 Use the resolved family's settings for both standalone and grouped uploads, not another string's matching numeric effect.

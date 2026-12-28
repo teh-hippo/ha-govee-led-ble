@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..product import Prepared, Setting
 from ..status import Read
@@ -14,25 +15,29 @@ _ENABLE = 6
 _NO_TRACK = (0, 0xFF)
 _FIRST = 1
 _TRACKS = (
-    "deep_water",
-    "night_sky",
+    "deep_sea",
+    "starry_sky",
     "lullaby",
-    "woodland_birds",
-    "summer_insects",
-    "light_rain",
-    "running_water",
-    "ocean_surf",
-    "fire",
-    "rain_drops",
-    "bird_calls",
-    "waterside_breeze",
+    "wind_chime",
+    "song_of_insects",
+    "drizzle",
+    "river",
+    "surge",
+    "bonfire",
+    "raindrops_in_mountains",
+    "bird_chirp",
+    "breeze",
     "wind",
-    "calm",
-    "upbeat",
-    "night_music",
+    "quiet",
+    "happy_tune",
+    "music_box",
     "clock",
-    "train",
+    "little_train",
 )
+
+
+def track_code(name: str) -> int:
+    return _TRACKS.index(name) + _FIRST
 
 
 def _play(track: int, playing: int = 1) -> bytes:
@@ -106,6 +111,6 @@ SOUNDS = (
     Setting(
         "local_volume",
         writer=_volume,
-        spec=NumberSpec(Read.PARTS, enabled_default=True, register="local_volume", bounds=(0, 100)),
+        spec=NumberSpec(Read.PARTS, enabled_default=True, register="local_volume", bounds=(1, PERCENT_MAX)),
     ),
 )

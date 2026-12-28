@@ -1,6 +1,6 @@
 meta:
   id: plain_music
-  title: Early whole-device music without a fixed-colour flag
+  title: Whole-device music without a fixed-colour flag
   imports:
     - shared_values
 seq:

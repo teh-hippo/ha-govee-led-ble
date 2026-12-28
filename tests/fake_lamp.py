@@ -21,9 +21,9 @@ from pytest_homeassistant.components.bluetooth import MockBleakClient
 from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import flagged
+from custom_components.ha_govee_led_ble.models.static_colour import FlaggedOrLowest, flagged
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS, Control, OwnPaletteFamily, SwitchSpec
+from custom_components.ha_govee_led_ble.models.vocab import Control, OwnPaletteFamily, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
@@ -39,8 +39,8 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_COMMAND,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_COMMAND,
+    COUNTED_UPLOAD_PREFIX,
     ENCRYPTION_UUID,
     FINAL_BYTE_INDEX,
     LIGHT_SERVICE_UUID,
@@ -53,10 +53,12 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
-from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query, colour_segments
+from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests import ADDRESS
 from tests.frames import frame
+from tests.identified import identified
 lazy from tests.lamps import SYNTHETIC_MODELS
 
 OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
@@ -84,13 +86,14 @@ def _open_v2(key: bytes, nonce: bytes, sealed: bytes, header: bytes, tag_length:
 WHITE = (255, 255, 255)
 Domain = Query.Domain
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
+WHOLE_METRES = 5  # cut_length.ksy action whole_metres
 _MODE_SUBS = {
     Cmd.MultiSub.scene,
     Cmd.MultiSub.music,
     Cmd.MultiSub.rhythm_flag_music,
     Cmd.MultiSub.diy,
     Cmd.MultiSub.video,
-    Cmd.MultiSub.early_music,
+    Cmd.MultiSub.music_0c,
 }
 _MODE_ECHO = slice(2, 5)  # a mode command's sub-command and code, which the mode reply carries back
 _VIDEO_ECHO = slice(2, 9)  # sub-command, source and settings
@@ -104,9 +107,10 @@ AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
 # Each switch number's byte and bit in the packed device flags.
 _VALUE_REGISTERS = (
     Domain.strip_direction,
+    Domain.installation_direction,
     Domain.camera_position,
     Domain.gradual,
-    Domain.gradual_early,
+    Domain.gradual_14,
     Domain.curtain_direction,
 )
 HEALTHY = 1  # camera_controls.ksy camera_status
@@ -130,6 +134,9 @@ _DREAMVIEW_BODY = {  # the bytes each setting's command and reply share
 }
 
 
+_CHOSEN: dict[int, bytes] = {}  # stands for the ID that selects the lamp's rules
+
+
 @dataclass(frozen=True)
 class Speaks:
     """What a lamp is, as hardware shows it."""
@@ -140,55 +147,65 @@ class Speaks:
     hardware: bytes  # as the reply carries it after HARDWARE_PREFIX
     pages: Literal["segments", "colour_segments"]  # the segment query it answers
     group_size: int  # records per page
-    advertised: dict[int, bytes] = field(default_factory=dict)  # manufacturer data, keyed as HA keys it
+    advertised: dict[int, bytes] = field(default_factory=lambda: _CHOSEN)  # manufacturer data, keyed as HA keys it
     part_count: int | None = None
     native: bool = False  # native A3/58 acknowledgements carry a prefix before the status
-    early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
+    kelvin_static: bool = False  # static colour-mode replies use static_0b (0x0b), carrying only the Kelvin
     whole_colour: bool = False  # static colour-mode replies use whole_static (0x0d)
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
     section_count: int | None = None
     marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
-    protocol_id_reply: tuple[int, int] | None = None
     music_reply_selector: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.advertised is _CHOSEN:
+            unit = self.model.unit
+            object.__setattr__(self, "advertised", advertisement(None if unit.name_chosen else unit.protocol))
 
     def identity_replies(self) -> dict[int, bytes]:
         values = {int(Domain.firmware): self.firmware, int(Domain.hardware): HARDWARE_PREFIX + self.hardware}
-        if self.protocol_id_reply is not None:
-            values[Domain.protocol_id] = bytes([0, *self.protocol_id_reply])
         if self.wifi is not None:
             values.update({Domain.wifi_firmware: self.wifi[0], Domain.wifi_hardware: self.wifi[1]})
         if self.lights is not None:
-            values[Domain.physical_ic_count] = self.lights.to_bytes(2)
+            values[Domain.physical_ic_count] = self.count_reply(self.lights)
         return values
+
+    def count_reply(self, lights: int) -> bytes:
+        """A lamp whose count reply gives its sections reports them all on its first output."""
+        if self.model.product.connection.sections_to_read is None:
+            return lights.to_bytes(2)
+        sections = self.model.geometry.sections
+        records = sections.count(lights) if isinstance(sections, SectionLayout) else self.model.segments
+        return lights.to_bytes(2) + bytes((records, 0, 0, 0))
 
     @property
     def flagged_colour(self) -> bool:
-        return self.model.static_colour is not None and self.model.static_colour.read is flagged
+        read = self.model.static_colour.read if self.model.static_colour is not None else None
+        return read is flagged or isinstance(read, FlaggedOrLowest)
+
+
+def advertisement(protocol: str | None) -> dict[int, bytes]:
+    """Manufacturer data carrying `protocol` as a `type/code` ID, or none for a name-chosen controller."""
+    if protocol is None:
+        return {}
+    kind, code = map(int, protocol.split("/"))
+    return {0x8803: b"\xec" + kind.to_bytes(2, "big") + bytes([code])}
 
 
 def lamp_for(sku: str) -> Speaks:
     model = MODELS.get(sku) or SYNTHETIC_MODELS[sku]
     video = any(variant.video is not None for variant in model.variants)
-    protocol_id = (
-        (ProtocolId(2, 1) if video and (2, 1) in model.identity.protocol_ids else max(model.identity.protocol_ids))
-        if Read.PROTOCOL_ID in model.required_reads and model.identity.protocol_ids
-        else None
-    )
-    queried = model.identity.queries_protocol
-    advertised = (
-        {0x8803: b"\xec" + protocol_id[0].to_bytes(2, "big") + bytes([protocol_id[1]])}
-        if protocol_id is not None and not queried
-        else {}
-    )
+    listed = [ProtocolId(*map(int, each.split("/"))) for each in model.protocols]
+    protocol_id = ProtocolId(2, 1) if video and (2, 1) in listed else max(listed)
+    chosen = identified(model, protocol_id)
     wifi = (b"1.00.30", b"1.03.00") if video else None
     firmware = b"1.10.04" if video else b"1.06.10"
     hardware = b"3.02.01" if video else b"3.08.01" if protocol_id == (3, 1) else b"1.00.05"
     resolved = model.resolve(
+        chosen,
         firmware=firmware.decode(),
         hardware=hardware.decode(),
-        protocol=str(protocol_id) if protocol_id else None,
-        advertised=bool(advertised),
         wifi_firmware=wifi[0].decode() if wifi else None,
         wifi_hardware=wifi[1].decode() if wifi else None,
     )
@@ -198,18 +215,13 @@ def lamp_for(sku: str) -> Speaks:
         lights = resolved.lights
         if lights is None and isinstance(sections, SectionLayout) and resolved.geometry.configured_strings is None:
             lights = sections.max_sections * sections.per_section
-    prefix = (model.identity.protocol_id_names or ("ihoment_",))[0]
-    if model.identity.protocol_routes:
-        prefix = next(prefixes[0] for prefixes, ids in model.identity.protocol_routes if protocol_id in ids)
     return Speaks(
         resolved,
-        f"{prefix}{sku}_EEFF",
+        chosen.evidence.name,
         firmware,
         hardware,
-        "colour_segments" if resolved.status.queries.segments is COLOUR_SEGMENTS else "segments",
+        "colour_segments" if resolved.status.queries.segments is colour_segments else "segments",
         resolved.status.segment_group_size or 3,
-        advertised,
-        protocol_id_reply=protocol_id if queried else None,
         part_count=len(resolved.parts) or None,
         native=bool(
             resolved.native_families
@@ -228,6 +240,7 @@ class Lamp:
     logo = bytes(5)
     first_part = 0  # the number of its first part
     upload_ack_prefix = 0
+    upload_ack_delay = 0.0  # seconds before a finished byte-index upload is answered
     layered_reply_prefix: int | None = None
     missing_light_characteristic: str | None = None
     defer_notifications = False
@@ -361,6 +374,13 @@ class Lamp:
                 return False
         return True
 
+    def _handle_bulk_query(self, client: FakeClient, data: bytes, body: Any) -> None:
+        if data[1] == 6:  # the Bluetooth names, with no phone connected
+            names = bytes((0, 0, 8)) + b"GVH0000A"
+            client.notify(frame(0xAC, 0, (1).to_bytes(2, "little"), len(names), 6, 1, names))
+        elif not hasattr(body, "selector") and hasattr(body, "domains"):
+            self._handle_bulk(client, body.domains)
+
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
         if self.on_write is not None:
@@ -377,12 +397,14 @@ class Lamp:
                 )
                 if self._upload == Subtype.layered_effect and self.layered_reply_prefix is not None:
                     prefix = [self.layered_reply_prefix]
-                client.notify(frame(BYTE_INDEX_UPLOAD_PREFIX, self._upload, *prefix, self.uploads == "refused"))
+                answer = frame(BYTE_INDEX_UPLOAD_PREFIX, self._upload, *prefix, self.uploads == "refused")
+                if self.upload_ack_delay:
+                    asyncio.get_running_loop().call_later(self.upload_ack_delay, client.notify, answer)
+                else:
+                    client.notify(answer)
             return
         if write.header == BULK_PREFIX:
-            if hasattr(write.body, "selector"):
-                return
-            self._handle_bulk(client, write.body.domains)
+            self._handle_bulk_query(client, data, write.body)
             return
         if write.header == WORD_INDEX_UPLOAD_PREFIX:
             if write.body.index == 0:
@@ -390,9 +412,9 @@ class Lamp:
             elif write.body.index == 0xFFFF and self.uploads != "unanswered":
                 client.notify(frame(WORD_INDEX_UPLOAD_PREFIX, self._upload, self.uploads == "refused"))
             return
-        if write.header == EARLY_UPLOAD_PREFIX:
+        if write.header == COUNTED_UPLOAD_PREFIX:
             if write.body.index == FINAL_BYTE_INDEX and self.uploads != "unanswered":
-                client.notify(frame(EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND, self.uploads == "refused"))
+                client.notify(frame(COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND, self.uploads == "refused"))
             return
         if write.header == COMMAND_PREFIX:
             if _named(write.body.opcode) == "low_blue_light" and self.refuse_low_blue_light:
@@ -400,6 +422,9 @@ class Lamp:
                 return
             if _named(write.body.opcode) == "light_count":
                 self._handle_light_count(client, write.body.body)
+                return
+            if _named(write.body.opcode) == "cut_length":
+                self._handle_light_count(client, write.body.body, int(write.body.opcode))
                 return
             if not self._apply_setting(write.body):
                 self.apply_command(write.body, data)
@@ -449,7 +474,11 @@ class Lamp:
             asyncio.get_running_loop().call_later(self.delay.get(domain, 0), client.notify, reply)
         return
 
-    def _handle_bulk(self, client: FakeClient, domains: list[int]) -> None:
+    def _handle_bulk(self, client: FakeClient, domains: Any) -> None:
+        if hasattr(domains, "domain"):  # a lamp that names its own set of domains
+            domains = [domains.domain]
+        elif hasattr(domains, "domains"):
+            domains = list(domains.domains)
         # The default includes base records for testing; their presence on hardware is not established.
         records = {1: bytes([int(self.power)]), 4: bytes([self.brightness]), 5: self.mode or self.static_reply()}
         if self.bulk_mode_misses:
@@ -490,15 +519,17 @@ class Lamp:
         ):
             client.notify(bulk_frame)
 
-    def _handle_light_count(self, client: FakeClient, op: Any) -> None:
+    def _handle_light_count(self, client: FakeClient, op: Any, opcode: int = 0x46) -> None:
         action = int(op.action)
         mode = self.light_count_reply.get(action, "accepted")
         if mode == "unanswered":
             return
         if mode == "refused":
-            client.notify(frame(COMMAND_PREFIX, 0x46, 1))
+            client.notify(frame(COMMAND_PREFIX, opcode, 1))
             return
-        if action == 0:
+        if action == WHOLE_METRES:
+            self._set_lights(int(op.payload.count))
+        elif action == 0:
             self._calibrating = True
             self._pending_lights = None
         elif action == 1 and self._calibrating:
@@ -511,11 +542,11 @@ class Lamp:
             self._calibrating = False
             self._pending_lights = None
         if mode != "applied_unanswered":
-            client.notify(frame(COMMAND_PREFIX, 0x46, 0))
+            client.notify(frame(COMMAND_PREFIX, opcode, 0))
 
     def _set_lights(self, lights: int) -> None:
         self.lights = lights
-        self.versions[Domain.physical_ic_count] = lights.to_bytes(2)
+        self.versions[Domain.physical_ic_count] = self.speaks.count_reply(lights)
         if isinstance(layout := self.speaks.model.geometry.sections, SectionLayout):
             count = layout.count(lights)
             if count < len(self.segments):
@@ -639,7 +670,7 @@ class Lamp:
             colour = (rgb.red, rgb.green, rgb.blue)
             self.kelvin = (self.speaks.model.commands.kelvin.kelvin_of(colour) or 0) if body.is_temperature else 0
             self.segments = [(level, colour) for level, _ in self.segments]
-        elif multi.sub == Cmd.MultiSub.early_static_colour:
+        elif multi.sub == Cmd.MultiSub.static_0b:
             self.mode, body = None, multi.sub_body
             self.kelvin = body.kelvin
             for n in range(len(self.segments)):
@@ -682,8 +713,8 @@ class Lamp:
             if self.speaks.flagged_colour:
                 return b"\x02" + direct + bytes([bool(self.kelvin)]) + companion
             return bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
-        if self.speaks.early:
-            return bytes([Cmd.MultiSub.early_static_colour]) + self.kelvin.to_bytes(2)
+        if self.speaks.kelvin_static:
+            return bytes([Cmd.MultiSub.static_0b]) + self.kelvin.to_bytes(2)
         if self.bar_kelvin:
             return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + b"".join(k.to_bytes(2) for k in self.bar_kelvin)
         return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)
@@ -696,8 +727,9 @@ class Lamp:
             flags = self.projector_flags | int(self.parts[0]) << 6
             speaker = self.playing << 7 | int(self.bluetooth_speaker) << 6
             return frame(QUERY_PREFIX, domain, flags, self.brightness, speaker, self.track, self.volume)
-        if domain == Domain.indexed_parts and self.speaks.model.status.part_status.individual:
-            return frame(QUERY_PREFIX, domain, bytes(self.parts))
+        if domain == Domain.indexed_parts:
+            individual = self.speaks.model.status.part_status.individual
+            return frame(QUERY_PREFIX, domain, bytes(self.parts) if individual else bytes([self.power]))
         if domain == Domain.parts:
             mask = self.part_mask_override
             if mask is None:
@@ -720,6 +752,8 @@ class Lamp:
             Domain.brightness: bytes([self.brightness]),
             Domain.colour_mode: self.mode or self.static_reply(),
         }
+        if domain == Domain.installation_direction:  # a selector precedes the value
+            return frame(QUERY_PREFIX, domain, 2, self.camera[domain])
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])
         if domain == Domain.current_limit:
@@ -781,6 +815,7 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
 
     def __init__(self, device, *args, disconnected_callback=None, **kwargs) -> None:
         # Skip the platform backend; this client only talks to the fake lamp.
+        self.lamp = FakeClient.lamp
         self.lost = disconnected_callback
         self.connected, self.cache_cleared = True, False
         self.callback: Any = None
@@ -1041,3 +1076,10 @@ def bulk_frames(payload: bytes) -> list[bytes]:
     final_size = len(chunks[-1]) if chunks else len(first)
     start = frame(0xAC, 0, count.to_bytes(2, "little"), final_size, 3, 0, first)
     return [start, *(frame(0xAC, 255 if i == len(chunks) else i, chunk) for i, chunk in enumerate(chunks, 1))]
+
+
+def heard(device: Device) -> Device:
+    """The device has heard the lamp in range advertise, as the coordinator tells it before any connection."""
+    speaks = FakeClient.lamp.speaks
+    device.advertisement(speaks.advertised, speaks.name)
+    return device

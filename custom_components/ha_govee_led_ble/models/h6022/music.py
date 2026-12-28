@@ -1,6 +1,7 @@
 """The matrix's music modes."""
 
 from ...protocol.frame import schema_root
+from .. import music_labels
 from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h6022")
@@ -18,7 +19,9 @@ _GRADIENT = {"gradient": MusicParameterSpec("switch", True)}
 _VERTICAL_GRADIENT = {**_GRADIENT, "direction": MusicParameterSpec.choice(_UP)}
 
 
-def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours: int = 1, **settings: int) -> MusicMode:
+def _mode(
+    slug: str, label: str, parameters: dict[str, MusicParameterSpec], minimum_colours: int = 1, **settings: int
+) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
@@ -27,16 +30,29 @@ def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours:
         default_colour_mode=None,
         parameters=parameters,
         palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
+        supports_calm=False,
+        label=label,
     )
 
 
 MUSIC = counted_palette(
-    _mode("energetic", _STYLE, style=_SOFT),
-    _mode("rhythm", _STYLE, style=_SOFT),
-    _mode("spectrum", _GRADIENT, 3, gradient=1),
-    _mode("rolling", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
-    _mode("separation", _GRADIENT, 2, gradient=1),
-    _mode("hopping", {"gradient": MusicParameterSpec("switch", False)}, gradient=0, companion=25),
-    _mode("fountain", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
-    _mode("meteor", {"direction": MusicParameterSpec.choice(_LEFT)}, direction=_LEFT),
+    _mode("energetic", music_labels.ENERGIC, _STYLE, style=_SOFT),
+    _mode("rhythm", music_labels.RHYTHM, _STYLE, style=_SOFT),
+    _mode("spectrum", music_labels.SPECTRUM, _GRADIENT, 3, gradient=1),
+    _mode("rolling", music_labels.LIGHT_WAVES, _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode("separation", music_labels.COLOR_PAINTING, _GRADIENT, 2, gradient=1),
+    _mode(
+        "hopping",
+        music_labels.HOPPING,
+        {"gradient": MusicParameterSpec("switch", False)},
+        gradient=0,
+        companion=25,
+    ),
+    _mode("fountain", music_labels.DANDELION, _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode(
+        "meteor",
+        music_labels.METEOR_SHOWER,
+        {"direction": MusicParameterSpec.choice(_LEFT)},
+        direction=_LEFT,
+    ),
 )

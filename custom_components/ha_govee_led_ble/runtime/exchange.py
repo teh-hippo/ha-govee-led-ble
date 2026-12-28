@@ -5,25 +5,21 @@ arrives after its request stopped waiting is still owed, so it is dropped when i
 kind waits for it first.  Only consecutive misses on the same link count towards its retry limit."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 
 from ..models.geometry import Geometry
-from ..models.versions import parse
 from ..models.vocab import (
     ACK,
-    COUNT_READS,
     LayeredReply,
-    Read,
     ReadName,
 )
 from ..protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_DELAY,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_PREFIX,
     QUERY_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
     BulkAssembly,
@@ -37,13 +33,42 @@ from .trace import Event
 MAX_CONSECUTIVE_MISSES = 10
 _UPLOAD_PREFIXES = (
     BYTE_INDEX_UPLOAD_PREFIX,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
 )
 
 
+_PACKETS_PER_WINDOW = 4
+_UPLOAD_WINDOW = 3.0
+
+
 def _upload_ack(key: ReplyKey | None) -> bool:
     return key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
+
+
+class _UploadClock:
+    """As the reference allows, an upload's acknowledgement may come up to 3 s for every four packets or part of four
+    after its first packet was written."""
+
+    def __init__(self, frames: list[bytes], keys: tuple[ReplyKey | None, ...]) -> None:
+        self._firsts: dict[int, int] = {}
+        for end, key in enumerate(keys):
+            if _upload_ack(key):
+                first = end
+                while first and frames[first - 1][0] in _UPLOAD_PREFIXES:
+                    first -= 1
+                self._firsts[end] = first
+        self._started: dict[int, float] = {}
+
+    def mark(self, index: int) -> None:
+        if index in self._firsts.values():
+            self._started[index] = asyncio.get_running_loop().time()
+
+    def wait(self, index: int, wait: float) -> float:
+        if (first := self._firsts.get(index)) is None:
+            return wait
+        window = -(-(index + 1 - first) // _PACKETS_PER_WINDOW) * _UPLOAD_WINDOW
+        return max(0.0, window - (asyncio.get_running_loop().time() - self._started[first]))
 
 
 class DeviceCommandError(Exception):
@@ -82,6 +107,16 @@ class Exchange:
         self.last_command = 0
         self._misses = 0
         self._miss_generation = 0
+        self._guard: Callable[[], None] | None = None
+
+    @contextmanager
+    def choosing(self, generation: int) -> Iterator[None]:
+        """Every write inside goes out only while the rules chosen at `generation` still apply."""
+        previous, self._guard = self._guard, self.identity.guard(generation)
+        try:
+            yield
+        finally:
+            self._guard = previous
 
     def observe(self, event: Ack | Reply) -> bool:
         """Return whether a current waiter will handle this event."""
@@ -215,6 +250,8 @@ class Exchange:
     ) -> asyncio.Future[Ack | Reply | None] | None:
         if key is not None:
             await self._settle(key, wait)
+        if self._guard is not None:
+            self._guard()
         if geometry is not None and self.identity.current.geometry != geometry:
             raise UnansweredError("installed geometry changed before write")
         if before_write is not None:
@@ -237,7 +274,7 @@ class Exchange:
             self.mutation_attempts += 1
             if frame[0] not in _UPLOAD_PREFIXES:
                 self.last_command = self.mutation_attempts
-        await self.link.write(frame)
+        await self.link.write(frame, guard=self._guard)
 
     def _trace_reply(
         self, event: Ack | Reply | None, waiter: asyncio.Future[Ack | Reply | None] | None, prefix: int, position: int
@@ -255,13 +292,6 @@ class Exchange:
             )
         elif isinstance(event, Ack) and not event.ok:
             trace.failure(generation, "wait_ended", "rejected", prefix=prefix, position=position)
-
-    def _write_interval(self, prefix: int, previous: int | None, interval: float | None) -> float:
-        if prefix == EARLY_UPLOAD_PREFIX or (previous == EARLY_UPLOAD_PREFIX and prefix == COMMAND_PREFIX):
-            return EARLY_UPLOAD_DELAY
-        if interval is not None:
-            return interval
-        return self.identity.current.pacing.byte_index_upload_interval if previous == BYTE_INDEX_UPLOAD_PREFIX else 0.0
 
     async def send(
         self,
@@ -286,11 +316,13 @@ class Exchange:
         for key in keys:
             if key is not None and _upload_ack(key):
                 await self._settle(key, wait)
+        clock = _UploadClock(frames, keys)
         for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
+            clock.mark(index)
             previous = frames[index - 1][0] if index else None
             follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
-            if interval := self._write_interval(frame[0], previous, before_write_interval):
-                await asyncio.sleep(interval)
+            if before_write_interval:
+                await asyncio.sleep(before_write_interval)
             if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
                 self.link.trace.stage(
                     "upload"
@@ -304,13 +336,13 @@ class Exchange:
             event = waiter = None
             try:
                 if asking:
-                    self._bulk.ask(True)  # before settling, so an owed bulk answer is assembled and paid
+                    self._bulk.ask(True, frame[1])  # before settling, so an owed bulk answer is assembled and paid
                 final = index == len(frames) - 1
                 waiter = await self._arm(
                     key, on_ack if final else None, wait, before_write if final else None, geometry
                 )
                 await self.write(frame)
-                event = await self._wait_for_reply(waiter, wait)
+                event = await self._wait_for_reply(waiter, clock.wait(index, wait))
                 if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):
                     event = Ack(event.key, event.template_ok is True)
                 self._trace_reply(event, waiter, frame[0], index)
@@ -323,7 +355,7 @@ class Exchange:
                         self.link.generation, "wait_ended", "unconfirmed", reason="incomplete_reply"
                     )
                     event = None
-                if answered(event):
+                if event is not None:
                     self._misses = 0
             finally:
                 if asking:
@@ -352,11 +384,3 @@ class Exchange:
                 return await waiter
         except TimeoutError:
             return None
-
-
-def answered(event: Ack | Reply | None) -> bool:
-    """An unreadable version cannot establish device identity."""
-    return event is not None and not (
-        isinstance(event, Reply)
-        and any(parse(v) is None for k, v in event.identity.items() if k not in (*COUNT_READS, Read.PROTOCOL_ID))
-    )

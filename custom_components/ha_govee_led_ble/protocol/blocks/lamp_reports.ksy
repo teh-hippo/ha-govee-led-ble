@@ -9,12 +9,13 @@ enums:
     0x21: physical_ic_count
     0x22: installed_light_count
     0x30: detail
+    0x31: breathing
     0x40: members
     0x60: dreamview
+    0x70: speaker
   detail_kind:
     0x12: white_balance_complete
     0x01: light_status
-    0x02: speaker_status
     0x03: hdmi_input
   dreamview_kind:
     0x01: switch

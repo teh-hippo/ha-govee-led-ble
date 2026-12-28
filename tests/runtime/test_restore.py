@@ -16,18 +16,19 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import InlineMusicObservation
+from tests.identified import resolve_for
 from tests.lamps import HVIDEO as VIDEO_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
 
 RED = (255, 0, 0)
-WHOLE = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/1")
-SECTIONS = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03")
-LEVELS = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/2")
-EARLY = VIDEO_MODEL.resolve(firmware="1.05.00", hardware="1.00.05", protocol="1/1")
+WHOLE = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/1")
+SECTIONS = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/0")
+LEVELS = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/2")
+VIDEO_PROTOCOL_1_1 = resolve_for(VIDEO_MODEL, firmware="1.05.00", hardware="1.00.05", protocol="1/1")
 
 
 def _state(model: Resolved) -> DeviceState:
-    state = DeviceState(lambda: model, retained_palette=True)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     state.observe({"power": True, "brightness": 60})
     return state
 
@@ -43,7 +44,7 @@ def test_a_whole_colour_lamp_restores_its_one_colour() -> None:
 
 
 def test_sections_without_section_brightness_restore_colours_only() -> None:
-    for model in (SECTIONS, EARLY):
+    for model in (SECTIONS, VIDEO_PROTOCOL_1_1):
         state = _state(model)
         state.observe({("colour", n): RED for n in range(1, model.segments + 1)})
         assert state.baseline is not None, model.sku
@@ -54,7 +55,7 @@ def test_sections_without_section_brightness_restore_colours_only() -> None:
 
 def test_baseline_needs_neither_power_nor_brightness() -> None:
     model = SECTIONS
-    state = DeviceState(lambda: model, retained_palette=True)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     before = state.baseline
     expected = {("colour", n): RED for n in range(1, model.segments + 1)}
     state.observe(expected)
@@ -92,7 +93,7 @@ def test_mixed_kelvin_and_rgb_restore_as_groups_when_only_whole_lamp_kelvin_is_a
 
 
 def test_direct_and_music_power_follow_the_resolved_writer() -> None:
-    model = EARLY
+    model = VIDEO_PROTOCOL_1_1
     commands = model.commands
     standard = commands.writers.power
     light = replace(model.light, power=lambda on: standard(not on))
@@ -103,12 +104,11 @@ def test_direct_and_music_power_follow_the_resolved_writer() -> None:
         assert frames(alternate, Power(on)) == [standard(not on)]
     music = MusicIntent("rhythm")
     assert frames(alternate, music) == [standard(False), *frames(model, music)[1:]]
-    assert frames(alternate, replace(music, power_on=False)) == frames(model, music)[1:]
 
 
 def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identity() -> None:
     model = SECTIONS
-    state = DeviceState(lambda: model, retained_palette=False)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
     observed = InlineMusicObservation(37, RED)
     mode = {"mode": ("music", 0)}
     state.observe(mode, observed)
@@ -125,7 +125,7 @@ def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identi
     state.observe(mode)
     assert current_detail() is None
     state.observe(mode, observed)
-    model = CEILING_MODEL.resolve(firmware="1.00.42", hardware="1.04.03")
+    model = resolve_for(CEILING_MODEL, firmware="1.00.42", hardware="1.04.03")
     assert current_detail() is None
     assert not state.mode_current
     state.observe(mode)

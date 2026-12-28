@@ -1,6 +1,7 @@
 """Editable matrix drawings use different coordinate and image payloads."""
 
 import zlib
+from typing import Any
 
 import pytest
 
@@ -16,10 +17,11 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.runtime.intents import AuthoredUpload, frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.identified import resolve_for
 
-CURTAIN = MODELS["H70B1"].resolve(protocol="1/1")
-RASTER = MODELS["H6020"].resolve(protocol="1/1")
-COORDINATES = MODELS["H6022"].resolve(protocol="1/1")
+CURTAIN = resolve_for(MODELS["H70B1"], protocol="1/1")
+RASTER = resolve_for(MODELS["H6020"], protocol="1/1")
+COORDINATES = resolve_for(MODELS["H6022"], protocol="1/1")
 DRAWINGS = {"curtain": CURTAIN, "raster": RASTER, "coordinates": COORDINATES}
 
 
@@ -45,7 +47,7 @@ def test_new_curtain_picture_starts_still() -> None:
     intent = compile_content(CURTAIN, catalogue(CURTAIN)["drawing"]["content"], diy_code=37).intent
     assert isinstance(intent, AuthoredUpload)
     drawing = parse_exact(schema_root("h70b1").CurtainDrawing, intent.payload)
-    assert drawing.layers[0].record.speed == 0
+    assert drawing.layers[0].record.controls.speed == 0
 
 
 def test_curtain_animation_uses_single_panel_picture_upload() -> None:
@@ -61,9 +63,85 @@ def test_curtain_animation_uses_single_panel_picture_upload() -> None:
     assert first.len_record == len(first.record.image) + 9
     assert first.record.image[16:26] == bytes.fromhex("00000014 0000001a 0802")
     assert zlib.decompress(first.record.image[41:-16]) == b"\x00\xff" + bytes(26 * 61 - 2)
-    assert first.record.priority == 1
+    assert first.record.controls.priority == 1
     assert intent.payload.endswith(bytes.fromhex("08 64 64 02 3075"))
-    assert second.record.duration == 30000
+    assert second.record.controls.duration == 30000
+
+
+def _text_layer(**changes: Any) -> dict[str, Any]:
+    text = {"value": "Hi!", "colour": [1, 2, 3], "size": "large", "position": "bottom"} | changes
+    return {
+        "role": "overlay",
+        "target": "all",
+        "action": 4,
+        "speed": 9,
+        "duration": 3000,
+        "priority": 1,
+        "pixels": [],
+        "text": text,
+    }
+
+
+@pytest.mark.parametrize(
+    ("words", "record"),
+    [
+        ("Hi!", "1300 02 02 03 486921 010203 ffffff 01 04 09 64 02 b80b"),
+        ("", "1000 02 02 00 010203 ffffff 01 04 09 64 02 b80b"),
+    ],
+)
+def test_curtain_text_layer_shares_the_picture_with_painted_layers(words, record) -> None:
+    content = catalogue(CURTAIN)["drawing"]["content"]
+    content["layers"] = [content["layers"][0], _text_layer(value=words)]
+    payload = _payload(CURTAIN, content)
+    assert payload.endswith(bytes.fromhex(record))
+    drawing = parse_exact(schema_root("h70b1").CurtainDrawing, payload)
+    assert [layer.record.controls.priority for layer in drawing.layers] == [1, 2]
+    assert drawing.layers[1].record.value == words.encode()
+
+
+@pytest.mark.parametrize(
+    "layer",
+    [
+        _text_layer(value="x" * 51),
+        _text_layer(value="50%"),
+        _text_layer(value="né"),
+        _text_layer(size="huge"),
+        _text_layer(position="left"),
+        _text_layer() | {"action": 0},
+        _text_layer() | {"action": 255},
+        _text_layer() | {"pixels": [None] * 520},
+    ],
+)
+def test_curtain_text_outside_the_limits_is_refused(layer) -> None:
+    content = catalogue(CURTAIN)["drawing"]["content"]
+    content["layers"] = [layer]
+    with pytest.raises(EffectError):
+        _payload(CURTAIN, content)
+
+
+def test_curtain_text_fills_the_length_limit_and_holds_no_motion() -> None:
+    content = catalogue(CURTAIN)["drawing"]["content"]
+    content["layers"] = [_text_layer(value="x" * 50) | {"speed": 0}]
+    payload = _payload(CURTAIN, content)
+    assert payload[6:8] == bytes.fromhex("4200")
+    assert payload.endswith(bytes.fromhex("01 04 00 64 01 b80b"))
+
+
+@pytest.mark.parametrize("model", [RASTER, COORDINATES])
+def test_text_is_refused_where_the_lamp_draws_none(model) -> None:
+    content = catalogue(model)["drawing"]["content"]
+    content["layers"] = [_text_layer() | {"target": content["layers"][0]["target"]}]
+    with pytest.raises(EffectError):
+        _payload(model, content)
+
+
+def test_only_the_curtain_offers_text_and_pictures() -> None:
+    offered = {name: catalogue(model)["drawing"] for name, model in DRAWINGS.items()}
+    assert {name: (bool(rules["text"]), rules["pictures"]) for name, rules in offered.items()} == {
+        "curtain": (True, True),
+        "raster": (False, False),
+        "coordinates": (False, False),
+    }
 
 
 def test_curtain_limits_are_checked_before_upload() -> None:

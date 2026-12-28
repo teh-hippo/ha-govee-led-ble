@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import layered_effect_body
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, frames
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
@@ -27,7 +28,7 @@ PRODUCT = MODELS["H66A0"]
     ],
 )
 def test_untouched_template_bodies(ic_count: int, digest: str) -> None:
-    model = PRODUCT.resolve(lights=ic_count)
+    model = resolve_for(PRODUCT, lights=ic_count)
     seeds = model.layered_presets
     assert tuple(seed.preset_id for seed in seeds) == tuple(range(17, 26))
     bodies = []
@@ -41,7 +42,7 @@ def test_untouched_template_bodies(ic_count: int, digest: str) -> None:
 
 
 def test_saved_grouped_presets_keep_upload_but_start_their_own_scene() -> None:
-    model = PRODUCT.resolve()
+    model = resolve_for(PRODUCT)
     for preset, selector in enumerate((503, 503, 504, 504, 506, 506, 506, 507, 507), start=17):
         draft = layered_template(model, preset)
         preview = frames(model, compile_content(model, draft).intent)
@@ -52,7 +53,7 @@ def test_saved_grouped_presets_keep_upload_but_start_their_own_scene() -> None:
 
 
 def test_edited_palettes_and_controls_reach_the_selected_layers() -> None:
-    model = PRODUCT.resolve(lights=81)
+    model = resolve_for(PRODUCT, lights=81)
     wire = bytearray()
     for preset in range(17, 26):
         draft = layered_template(model, preset)
@@ -70,7 +71,7 @@ def test_edited_palettes_and_controls_reach_the_selected_layers() -> None:
     [(19, {"palettes": [[[1, 2, 3]]]}), (21, {"direction": 1}), (24, {"value": 24})],
 )
 def test_invalid_grouped_fields_are_not_uploaded(preset, patch) -> None:
-    model = PRODUCT.resolve()
+    model = resolve_for(PRODUCT)
     draft = layered_template(model, preset)
     draft["grouped"].update(patch)
     with pytest.raises(EffectError):
@@ -79,19 +80,19 @@ def test_invalid_grouped_fields_are_not_uploaded(preset, patch) -> None:
 
 def test_fresh_grouped_input_requires_matching_geometry_and_grant() -> None:
     with pytest.raises(ValueError, match="two-byte IC count"):
-        _ = PRODUCT.resolve(lights=65536).layered_presets
-    model = PRODUCT.resolve(lights=81)
+        _ = resolve_for(PRODUCT, lights=65536).layered_presets
+    model = resolve_for(PRODUCT, lights=81)
     draft = layered_template(model, 19)
     with pytest.raises(EffectError, match="geometry"):
-        compile_content(PRODUCT.resolve(lights=90), draft)
+        compile_content(resolve_for(PRODUCT, lights=90), draft)
     with pytest.raises(EffectError, match="recipe"):
-        materialise(draft, MODELS["H617A"].resolve(lights=81))
+        materialise(draft, resolve_for(MODELS["H617A"], lights=81))
 
 
 def test_replay_pre_extraction_stored_layers() -> None:
     stored = json.loads((Path(__file__).parent / "fixtures" / "h66a0_saved_layered.json").read_text())
-    model = PRODUCT.resolve(firmware="1.06.10", hardware="1.00.05", protocol="10/1")
+    model = resolve_for(PRODUCT, firmware="1.06.10", hardware="1.00.05", protocol="1/1")
     packets = frames(model, compile_content(model, stored).intent)
     assert packets[-1] == standard_commands.scene_selector(503)
-    original = b"".join(packets[:-1]) + standard_commands.scene_selector(2002)
-    assert sha256(original).hexdigest() == "c4bcfbdeee23fc18bfd898e1d885f03390453fa21348ab5cc9ac4fbdc936d7ea"
+    stored_upload = b"".join(packets[:-1]) + standard_commands.scene_selector(2002)
+    assert sha256(stored_upload).hexdigest() == "c4bcfbdeee23fc18bfd898e1d885f03390453fa21348ab5cc9ac4fbdc936d7ea"

@@ -17,7 +17,7 @@ enums:
     0x07: hardware
     0x0e: current_limit
     0x0f: configured_strings
-    0x14: gradual_early
+    0x14: gradual_14
     0x20: wifi_hardware
     0x21: wifi_firmware
     0x30: strip_direction
@@ -46,17 +46,18 @@ enums:
     0xa3: gradual
     0xa5: segments
     0xa6: logo
+    0xa7: installation_direction
     0xa9: display_setting
     0xae: relative_brightness
     0xba: low_blue_light
     0xef: protocol_id
   colour_mode:
     0x00: video
-    0x02: legacy_static
+    0x02: static_02
     0x03: single_music
-    0x0b: early_static
+    0x0b: static_0b
     0x14: big_endian_static
-    0x0c: early_music
+    0x0c: music_0c
     0x0d: whole_static
     0x0e: styled_music
     0x15: static
@@ -67,13 +68,14 @@ enums:
     0x13: music
     0x16: music_indicator
     0x47: scene_groups
+    0xf0: day_sync
 types:
   rgb_mode:
     seq:
       - id: selector
         type: u1
         valid:
-          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x11, 0x13, 0x14, 0x15]
+          any-of: [0x02, 0x03, 0x04, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x11, 0x13, 0x14, 0x15, 0xf0]
     instances:
       colour_only:
         value: selector == 0x0b
@@ -82,7 +84,8 @@ types:
           selector == 0x02 or selector == 0x0b or selector == 0x0d or selector == 0x15 ? colour_mode::whole_static :
           selector == 0x14 ? colour_mode::big_endian_static :
           selector == 0x04 ? colour_mode::scene :
-          selector == 0x0a ? colour_mode::diy : colour_mode::music
+          selector == 0x0a ? colour_mode::diy :
+          selector == 0xf0 ? colour_mode::day_sync : colour_mode::music
   rgb_music_reply:
     doc: The controller, not the selector, determines the meaning of the first byte and the colour offset.
     seq:
@@ -284,7 +287,7 @@ types:
         value: mode_id == 1 or mode_id == 2
   strip_music_reply:
     doc: >
-      Early mode codes 16, 18 and 19 carry no style. Uploaded modes start at 48 and report only the mode and sensitivity.
+      Mode codes 16, 18 and 19 carry no style. Uploaded modes start at 48 and report only the mode and sensitivity.
     seq:
       - id: mode_id
         type: u1
@@ -309,7 +312,7 @@ types:
   bar_music_reply:
     doc: Uploaded modes 73, 80, 81 and 82 report only the mode and sensitivity.  The others report a colour for each bar.
     params:
-      - id: early
+      - id: is_mode_0c
         type: bool
     seq:
       - id: mode_id
@@ -318,7 +321,7 @@ types:
         type: u1
       - id: style
         type: u1
-        if: mode_id == 3 or (early and mode_id == 5)
+        if: mode_id == 3 or (is_mode_0c and mode_id == 5)
       - id: has_fixed_colour
         type: u1
         if: not uploaded
@@ -335,7 +338,7 @@ types:
       uploaded:
         value: mode_id == 73 or (mode_id >= 80 and mode_id <= 82)
   floor_music_reply:
-    doc: Older standalone readers take a colour flag even on codes that later readers treat as uploaded.
+    doc: The rhythm-flag music tag carries a colour flag even on codes the music tag treats as uploaded.
     seq:
       - id: mode_id
         type: u1
@@ -356,7 +359,7 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      legacy_colour:
+      rhythm_flag_colour:
         pos: 2
         type: floor_music_colour
         if: uploaded and _io.size >= 6

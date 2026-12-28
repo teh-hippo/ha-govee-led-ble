@@ -38,7 +38,7 @@ class ChromaticFamily(OwnPaletteFamily):
             **({"line_width": True} if self.adjustable_width else {}),
         }
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, substyle: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         enabled, width, background = self._settings(content)
         root = _WIRE.ChromaticPaletteBody()
         root.family = Effect(self.effect)
@@ -48,7 +48,7 @@ class ChromaticFamily(OwnPaletteFamily):
             root.style = self.style
             size += 1
         if root.has_direction:
-            root.direction = variant
+            root.direction = substyle
             size += 1
         if root.has_switch:
             root.enabled = int(enabled)
@@ -60,7 +60,7 @@ class ChromaticFamily(OwnPaletteFamily):
             root.background = rgb_node(root, background)
             size += _RGB_SIZE
         if root.family == Effect.star_flash:
-            root.density = variant
+            root.density = substyle
             size += 1
         root.num_colours = len(palette)
         root.colours = [rgb_node(root, colour) for colour in palette]

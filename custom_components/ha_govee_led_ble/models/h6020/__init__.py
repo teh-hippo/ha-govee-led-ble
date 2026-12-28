@@ -2,52 +2,85 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
-from ..vocab import INDIVIDUAL_SWITCHES, on_pages, or_as_tint, send_sections, swatch_as_white
+from ..status import Connection, Pacing
+from ..vocab import (
+    INDIVIDUAL_SWITCHES,
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .drawing import DRAWING
-from .effects import NATIVE
+from .effects import LARGE_PACKET_GAP, NATIVE
 from .motion import MOTION
-from .music import EARLY_MUSIC, MUSIC
-from .status import DISCONNECT_SPEAKER, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
+from .music import MUSIC, MUSIC_BELOW_1_00_25
+from .speaker import SPEAKER
+from .status import DISCONNECT_SPEAKER, FORGET_PHONE, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
-identity = product_identity(protocols=("1/1", "1/2", "1/3"), versions=())
-connection = Connection(bulk_connect=("touch_key", "section_chunk"))
+protocols = ("1/1", "1/2", "1/3")
+name_chosen = False
+identity_reads = connect_reads(versions=())
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    bulk_connect=("device_settings", "battery", "temperature", "section_chunk"),
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, palette_aliases=True)
-    colour = swatch_as_white(send_sections, white.kelvin, read=on_pages, agrees=or_as_tint)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
 
     yield OWN_PROTOCOL
     yield spec.layout(lights=250)
+    yield spec.colour_pieces(6)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    if unit.listed:
-        yield spec.part("top", 0, power=via.part_switch)
-        yield spec.part("base", 1, power=via.part_switch)
-        yield INDIVIDUAL_SWITCHES
-        yield spec.settings(
-            SWITCHES["bluetooth_speaker"],
-            SWITCHES["speaker_pairing"],
-            SWITCHES["pairing_sound"],
-            SWITCHES["pairing_effect"],
-            SWITCHES["energy_saving"],
-        )
-        if unit.firmware.at_least("1.00.25"):
-            yield spec.settings(SWITCHES["indicator_light"])
-        if unit.firmware.at_least("1.00.39"):
-            yield spec.settings(SWITCHES["touch_wake"])
-        yield spec.actions(DISCONNECT_SPEAKER)
-    yield spec.sections(6, rgb=colour, brightness=via.relative_level)
+    yield spec.part("top", 0, power=via.part_switch)
+    yield spec.part("base", 1, power=via.part_switch)
+    yield INDIVIDUAL_SWITCHES
+    yield spec.settings(
+        SWITCHES["bluetooth_speaker"],
+        SWITCHES["speaker_pairing"],
+        SWITCHES["pairing_sound"],
+        SWITCHES["pairing_effect"],
+        SWITCHES["silent_power_up"],
+        SWITCHES["energy_saving"],
+    )
+    if unit.firmware.at_least("1.00.25"):
+        yield spec.settings(SWITCHES["indicator_light"])
+    if unit.firmware.at_least("1.00.39"):
+        yield spec.settings(SWITCHES["touch_wake"])
+    if (
+        unit.wifi_firmware.at_least("1.02.21")
+        and unit.wifi_hardware.at_least("1.05.04")
+        and unit.firmware.at_least("1.00.36")
+        and unit.hardware.at_least("3.06.02")
+    ):
+        yield spec.settings(SWITCHES["shield_mode"])
+    yield spec.settings(*SPEAKER)
+    yield spec.actions(DISCONNECT_SPEAKER)
+    yield spec.actions(FORGET_PHONE)
+    yield spec.sections(6, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
     if unit.protocol == "1/3":
         yield spec.settings(SWITCHES["touch_key"])
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
-    yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else EARLY_MUSIC, sensitivity=(0, 99))
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait))
+    yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a4"))
+    yield spec.design(
+        unit.menu.drawing(editor=DRAWING),
+        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+    )
     yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))
 
     yield spec.paged_presets(limit=9)
     yield spec.reports(read.mode, read.sections(3, colour=KEPT_PALETTE), read.external_music)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

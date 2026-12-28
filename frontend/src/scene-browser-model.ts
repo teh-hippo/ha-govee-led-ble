@@ -26,6 +26,7 @@ export type ScenePreviewRequest =
       kind: "scene";
       scene: SceneSummary;
       speedIndex: number | null;
+      direction?: number;
     }
   | {
       kind: "snapshot";
@@ -213,7 +214,7 @@ export function nativeSceneActions(
 }
 
 export function sceneHasParameterSurface(scene: SceneSummary): boolean {
-  return scene.speed !== null;
+  return scene.speed !== null || scene.directions.length > 0;
 }
 
 function sceneSpeedAriaLabel(index: number, defaultIndex: number, optionCount: number): string {
@@ -301,7 +302,12 @@ export function buildScenePreviewRequest(
   const preserveLayers = state.selectedItem && state.speedIndex === null &&
     state.selectedScene.speed && "minimum" in state.selectedScene.speed;
   return content.kind === "scene_builtin" && !preserveLayers
-    ? { kind: "scene", scene: state.selectedScene, speedIndex: state.speedIndex }
+    ? {
+        kind: "scene",
+        scene: state.selectedScene,
+        speedIndex: state.speedIndex,
+        ...(content.direction === undefined ? {} : { direction: content.direction }),
+      }
     : {
         kind: "snapshot",
         name: state.name.trim() || state.selectedScene.display_name,

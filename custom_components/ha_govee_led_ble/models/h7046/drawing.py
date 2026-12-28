@@ -1,9 +1,10 @@
 """Drawings on one bulb."""
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
 from ..drawing import Canvas, Drawing
+from ..vocab import RED
 
 _WIRE = schema_root("h7046")
 _WORD = 2
@@ -28,10 +29,15 @@ def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: 
 
 
 DRAWING = Drawing(
-    Canvas(10, 6, 3, cells=55),
+    Canvas(10, 6, 3, cells=55, speed_min=0),
     _body,
     duration=(2000, 30000),
-    actions={"all": tuple(range(7))},
+    actions={"all": tuple(range(9))},
+    slowest=0,
     modes=("overlay", "animation"),
     ordered=(("animation", "frame"),),
+    speed=50,
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

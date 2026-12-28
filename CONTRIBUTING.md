@@ -17,7 +17,7 @@ Listing does not prove every feature or firmware was tested on hardware.  Docume
 New models ship through operator-published master candidates.
 Include the [baseline evidence](docs/compatibility.md#the-byte-baseline) in the adding PR.
 With [approval for the named request](.github/skills/govee-resolve/SKILL.md), close it on merge.  Later faults are bugs.
-An unfamiliar protocol ID on a known model is a separate revision report.
+An unlisted protocol ID on a listed model is a separate support request.
 
 ## Repository non-goals
 
@@ -29,6 +29,8 @@ Runtime support excludes these features for every model:
 - capturing or processing audio on the phone or host (the lamp's own music modes are in scope);
 - continuous host-driven BLE streaming for real-time audio or animation;
 - firmware or OTA updates;
+- creating, clearing or deleting DreamView groups, or changing their members, which needs Govee's cloud
+  (existing groups remain controllable);
 - animated scene previews; or
 - camera calibration that depends on Govee Wi-Fi or cloud services.
 
@@ -61,6 +63,7 @@ Keep Studio compatible with Safari 15.6.
 
 Cover changed behaviour and relevant failure modes at the boundary users or callers see.
 Prefer extending existing coverage over repeating cases for each device or issue.
+Test a shared verb once, independent of models.  Remove model tests that only restate a declaration.
 Synchronise on events or a virtual clock rather than sleeps.
 
 Keep shipped SKUs in `tests/models/`.  For shared behaviour, select fixtures by capability.
@@ -74,8 +77,7 @@ When agents share a checkout, one coordinates testing.
 Scale review to the risk of the change.  Trace affected callers and fix the cause.
 Review related changes together and revisit conclusions only when their assumptions change.
 
-Get a [second review](docs/evidence.md#independent-review) for new models, behaviour changes spanning multiple
-controllers or when a [release hold](docs/release-candidates.md#release-holds) requires it.
+Follow the [review standard](docs/review.md).
 Group models that follow the same path; check selection and exceptions separately.
 For new models, check the [implementation scope](docs/models.md#approval-boundaries).
 

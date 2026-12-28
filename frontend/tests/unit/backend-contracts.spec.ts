@@ -33,6 +33,7 @@ interface LiveBackendContracts {
 
 const repositoryRoot = resolve(import.meta.dirname, "../../..");
 let liveContracts: LiveBackendContracts;
+const BUILD_ALL_LAMPS_MS = 60_000; // Python resolves every lamp first, which a slow machine takes over 10 s to do
 
 beforeAll(() => {
   const python = existsSync(resolve(repositoryRoot, ".venv/bin/python"))
@@ -61,7 +62,7 @@ items = [
         "segments": [[255, 0, 0]], "background": [0, 0, 0], "addressing": "segments",
     }),
     Item.new("Palette contract", {
-        "kind": "palette", "family": 1, "variant": 0, "speed": 50,
+        "kind": "palette", "family": 1, "style": 0, "speed": 50,
         "palette": [[255, 0, 0]],
     }),
 ]
@@ -143,13 +144,13 @@ print(json.dumps({
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
   }));
-});
+}, BUILD_ALL_LAMPS_MS);
 
 const content: EffectContent[] = [
   { kind: "static_rgb", segments: [[255, 0, 0], null], rgb_scale: 100 },
   { kind: "painted", effect: "cycle", speed: 50, brightness: 80, segments: [[255, 0, 0]], addressing: "segments" },
-  { kind: "palette", family: 1, variant: 0, speed: 50, palette: [[255, 0, 0]] },
-  { kind: "palette_combined", effects: [{ family: 1, variant: 0 }], speed: 50, palette: [[255, 0, 0]] },
+  { kind: "palette", family: 1, style: 0, speed: 50, palette: [[255, 0, 0]] },
+  { kind: "palette_combined", effects: [{ family: 1, style: 0 }], speed: 50, palette: [[255, 0, 0]] },
   { kind: "layered", preset_id: 501, layers: [] },
   { kind: "music", mode: "rhythm", sensitivity: 80, colour: null, calm: false, parameters: {
     background: null,
@@ -160,7 +161,7 @@ const content: EffectContent[] = [
   { kind: "scene_builtin", template: { scene_id: 1, effect_id: 2 }, speed_index: null },
   { kind: "scene_palette", template: { scene_id: 1, effect_id: 2 }, layout: 0, colour_stride: 3,
     brightness_flag: true, unknown_flag: false, steps: [{
-      colour: [255, 0, 0], value: 100, inline_colour: null, unknown_extra: null,
+      colour: [255, 0, 0], value: 100, inline_colour: null, unknown_stride_tail: null,
     }], palette: [[255, 0, 0]], speed_index: null, padding_len: 0 },
   { kind: "scene_layered", template: { scene_id: 1, effect_id: 2 }, layers: [], speed_index: 0, padding_len: 0 },
 ];
@@ -239,7 +240,7 @@ test("per-device, library, preview and scene contracts round-trip", () => {
   });
   const scene = {
     scene_id: 1, effect_id: 2, category_id: 1, category: "Test",
-    display_name: "Flow", selector_only: false,
+    display_name: "Flow", selector_only: false, directions: [{ value: 5, label: "Gather" }],
     parameter_kind: "layers", speed: { option_count: 3, default_index: 1 },
   };
   const catalogue = decodeSceneCatalogue({ enabled: true,

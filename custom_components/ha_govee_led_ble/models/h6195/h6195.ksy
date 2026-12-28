@@ -9,7 +9,7 @@ meta:
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/selectors
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
 doc: |
@@ -27,7 +27,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::early_upload, framing::prefix::byte_index_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::counted_upload, framing::prefix::byte_index_upload]
       - id: body
         size: 18
         type:
@@ -35,7 +35,7 @@ types:
           cases:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
             'framing::prefix::byte_index_upload': upload::frame_body
       - id: checksum
         type: u1
@@ -50,7 +50,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::byte_index_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::counted_upload, framing::prefix::byte_index_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -104,7 +104,6 @@ types:
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
-            - standard_queries::domain::protocol_id
       - id: body
         size: 17
         type:
@@ -115,7 +114,6 @@ types:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::protocol_id': zero_body
   status_reply:
     seq:
       - id: domain
@@ -171,10 +169,10 @@ types:
         value: header.mode
       colour_only:
         value: header.colour_only
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::numbered)
+        type: palette_to_destination(effect_bodies::destination_policy::numbered)
   upload_body:
     seq:
       - id: header
@@ -297,10 +295,7 @@ types:
         type: b1
       - id: layout
         type: b3
-        doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+        doc: "How each step carries its colour: 0 indexes the palette that follows the steps, 1 holds the colour in the step."
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -341,7 +336,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_tail
         type: u2
         if: _parent.colour_stride == 5
   palette_diy:
@@ -359,7 +354,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: effect
         type: u1
       - id: speed
         type: u1
@@ -375,7 +370,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_effect
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -387,11 +382,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_effect:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: effect
         type: u1
   strike_diy:
     seq:
@@ -418,7 +413,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: effect
         type: u1
       - id: speed
         type: u1
@@ -572,7 +567,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  palette_to_destination:
     params:
       - id: allowed
         type: u1

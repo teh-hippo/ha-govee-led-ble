@@ -2,19 +2,18 @@ from dataclasses import replace
 
 import pytest
 from homeassistant.components import bluetooth
-from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
+from custom_components.ha_govee_led_ble.runtime.exchange import DeviceCommandError
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -36,7 +35,7 @@ def _lamp(
     name: str, protocol: tuple[int, int] = (10, 1), firmware: str = "1.03.00", hardware: str = "1.00.03"
 ) -> Resolved:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol}), f"{name}H6181_1234")
+    identity.observe(protocol, f"{name}H6181_1234")
     identity.update({"firmware": firmware, "hardware": hardware})
     assert not identity.missing
     return identity.current
@@ -55,28 +54,16 @@ def test_advertised_brightness_preserves_zero_only_on_query(protocol: tuple[int,
 
 
 @pytest.mark.parametrize("tag", ["02", "0d"])
-def test_original_static_tags_use_the_flagged_layout(tag: str) -> None:
-    known_companion = _frame(f"aa05{tag}ffffff01ffeede")
-    assert decode(Identity(MODEL).current, known_companion) == Reply(
-        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500}
-    )
+def test_a_flagged_companion_outside_the_lamps_whites_reads_as_its_lowest(tag: str) -> None:
     model = _lamp("ihoment_")
-    white = model.light.white
-    assert white is not None
-    light = replace(model.light, white=replace(white, kelvin=replace(white.kelvin, high=5000)))
-    model = replace(model, declarations=tuple(light if item is model.light else item for item in model.declarations))
-    assert decode(model, known_companion) == Reply(("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 5500})
-    assert decode(model, _frame(f"aa05{tag}ffffff01ffd1a3")) == Reply(
-        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): 4000}
-    )
-    assert decode(model, _frame(f"aa05{tag}ffffff01")) == Reply(
-        ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): WHITE_WITHOUT_TEMPERATURE}
-    )
-    assert decode(model, _frame(f"aa05{tag}ffffff01010203")) == Reply(("colour_mode", 0), {"mode": ("static", None)})
+    for companion, kelvin in (("ffeede", 5500), ("ffd1a3", 4000), ("ff3300", 2000), ("000000", 2000), ("010203", 2000)):
+        assert decode(model, _frame(f"aa05{tag}ffffff01{companion}")) == Reply(
+            ("colour_mode", 0), {"mode": ("static", None), ("colour", 1): kelvin}
+        )
 
 
 @pytest.mark.parametrize("protocol", [(10, 1), (10, 2)])
-def test_advertised_picker_repeats_the_kelvin_tint(protocol: tuple[int, int]) -> None:
+def test_advertised_picker_sends_the_white_rgb_in_both_fields(protocol: tuple[int, int]) -> None:
     assert frames(_lamp("GBK_", protocol), ColourTemp(5500)) == [_frame("33050dffeede157cffeede")]
 
 
@@ -93,7 +80,7 @@ def test_advertised_id_selects_explicit_kelvin_for_either_static_tag(tag: str, p
     ("name", "protocol", "firmware", "hardware", "plain", "upload"),
     [
         ("ihoment_", (10, 2), "4.00.00", "1.99.99", None, False),
-        ("ihoment_", (10, 2), "4.00.00", "2.00.00", None, False),
+        ("ihoment_", (10, 2), "4.00.00", "2.00.00", "breathe", False),
         ("GBK_", (10, 2), "4.00.00", "1.99.99", None, False),
         ("GBK_", (10, 1), "1.02.99", "2.01.00", "breathe", False),
         ("GBK_", (10, 1), "1.03.00", "2.01.00", "breathe", True),
@@ -117,6 +104,8 @@ def test_plain_scene_and_upload_gates_are_independent(
             _frame("a3ff"),
             _frame("3305047b00"),
         ]
+    elif plain is not None:
+        assert frames(model, Scene("dusk")) == [_frame("3305047b00")]
     else:
         with pytest.raises(ValueError, match="scene"):
             frames(model, Scene("dusk"))
@@ -126,9 +115,9 @@ def test_plain_scene_and_upload_gates_are_independent(
 @pytest.mark.parametrize("combined", [False, True])
 def test_editor_upload_keeps_its_selected_code(name: str, combined: bool) -> None:
     model = _lamp(name, hardware="2.01.00" if name == "GBK_" else "1.00.03")
-    family = {"family": 0, "variant": 0}
+    family = {"family": 0, "style": 0}
     shape = (
-        {"kind": "palette_combined", "effects": [family, {"family": 1, "variant": 0}]}
+        {"kind": "palette_combined", "effects": [family, {"family": 1, "style": 0}]}
         if combined
         else {"kind": "palette", **family}
     )
@@ -142,7 +131,7 @@ def test_editor_upload_keeps_its_selected_code(name: str, combined: bool) -> Non
     assert sent == [_frame(expected), _frame("a3ff"), _frame("33050a0700")]
 
 
-def test_original_controller_has_no_inline_music_settings() -> None:
+def test_name_chosen_controller_has_no_inline_music_settings() -> None:
     reply = decode(_lamp("ihoment_"), _frame("aa051300250001112233"))
     assert isinstance(reply, Reply) and reply.inline_music is None
 
@@ -151,10 +140,8 @@ def test_original_controller_has_no_inline_music_settings() -> None:
 @pytest.mark.parametrize("firmware", ["2.03.99", "2.04.00"])
 def test_gbk_dynamic_and_soft_use_onboard_rhythm_styles(protocol_id: tuple[int, int], firmware: str) -> None:
     model = _lamp("GBK_", protocol_id, firmware, "2.01.00")
-    assert frames(model, MusicIntent("dynamic", 42, colour=(12, 34, 56), power_on=False)) == [
-        _frame("330513002a00010c2238")
-    ]
-    assert frames(model, MusicIntent("soft", 50, power_on=False)) == [_frame("3305130132")]
+    assert frames(model, MusicIntent("dynamic", 42, colour=(12, 34, 56)))[1:] == [_frame("330513002a00010c2238")]
+    assert frames(model, MusicIntent("soft", 50))[1:] == [_frame("3305130132")]
 
 
 @pytest.mark.parametrize(
@@ -170,7 +157,7 @@ def test_v24_effect_upload_has_the_reference_palette_and_style_before_start(
     mode: str, calm: bool | None, code: str, tail: str
 ) -> None:
     model = _lamp("GBK_", (10, 1), "2.04.00", "2.01.00")
-    assert frames(model, MusicIntent(mode, calm=calm, power_on=False)) == [
+    assert frames(model, MusicIntent(mode, calm=calm))[1:] == [
         _frame(f"a300010241{code}07ff0000ff7f00ffff0000ff00"),
         _frame(f"a3ff0000ff00ffff8b00ff{tail}"),
         _frame(f"330513{code}63"),
@@ -253,7 +240,7 @@ async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entr
     lamp.mode = bytes.fromhex("13 01 32 00 00")
     coordinator = (await setup_entry("H6181")).runtime_data
     state = coordinator.device.state
-    assert await coordinator.submit(MusicIntent("soft", 50, power_on=False))
+    assert await coordinator.submit(MusicIntent("soft", 50))
     if reconnect:
         await coordinator.device.link.release()
     handle = lamp.handle
@@ -266,7 +253,7 @@ async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entr
 
     monkeypatch.setattr(lamp, "handle", reject)
     with pytest.raises(RejectedError):
-        await coordinator.submit(MusicIntent("dynamic", 50, power_on=False))
+        await coordinator.submit(MusicIntent("dynamic", 50))
     assert state.value("mode") == ("music", 1)
     assert state.field("mode").observed == ("music", 0)
     revision = state.appearance_revision
@@ -284,13 +271,16 @@ async def test_style_report_before_music_ack_cannot_replace_it(
     lamp.written.clear()
 
     def respond(client, packet):
+        if packet[:2] == b"\x33\x01":  # the power-on that precedes the selector
+            client.notify(_frame("330100"))
+            return
         lamp.written.append(packet)
         client.notify(_frame("aa051300320001112233"))
         if ack is not None:
             client.notify(_frame(f"3305{ack:02x}"))
 
     monkeypatch.setattr(lamp, "handle", respond)
-    intent = MusicIntent("soft", 50, power_on=False)
+    intent = MusicIntent("soft", 50)
     if ack == 1:
         with pytest.raises(RejectedError):
             await coordinator.submit(intent)
@@ -302,35 +292,14 @@ async def test_style_report_before_music_ack_cannot_replace_it(
     assert state.field("mode").confirmed is (ack is not None)
 
 
-@pytest.mark.parametrize("lamp", [replace(lamp_for("H6181"), name="ihoment_H6181_EEFF", advertised={})], indirect=True)
-async def test_unmeasured_white_replaces_old_colour_without_confirming_or_replaying_rgb(
-    hass, lamp, setup_entry
-) -> None:
-    lamp.power = True
-    entry = await setup_entry("H6181", data={"model": "H6181"})
-    device = entry.runtime_data.device
-    lamp.clients[-1].notify(_frame("aa0502ffffff01ffeede"))
-    assert device.static_snapshot() is not None
-    white = bytes.fromhex("aa0502ffffff0100000000000000000000000053")
-    lamp.clients[-1].notify(white)
-    await hass.async_block_till_done()
-    attrs = hass.states.get("light.govee_h6181").attributes
-    assert attrs["color_mode"] == ColorMode.COLOR_TEMP
-    assert attrs.get("color_temp_kelvin") is None and attrs.get("rgb_color") is None
-    assert device.static_snapshot() is None
-    key = ("colour", 1)
-    device.state.finish(device.state.request({key: (255, 255, 255)}))
-    lamp.clients[-1].notify(white)
-    assert not device.state.field(key).confirmed
-    assert device.static_snapshot() is None
-
-
 def test_a_pairless_gbk_name_neither_establishes_nor_replaces_a_controller() -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
-    assert "protocol ID (from its advertisement)" in identity.missing
-    identity.observe_advertisement(frozenset({(10, 1)}), "GBK_H6181_ABCD")
-    identity.observe_advertisement(frozenset(), "GBK_H6181_ABCD")
+    identity.observe(None, "GBK_H6181_ABCD")
+    identity.settle()
+    assert "missing protocol ID" in identity.missing
+    identity.observe((10, 1), "GBK_H6181_ABCD")
+    identity.observe(None, "GBK_H6181_ABCD")
+    identity.settle()
     assert identity.protocol_id == (10, 1)
 
 
@@ -364,7 +333,7 @@ async def test_an_unlisted_advertised_pair_prevents_setup_without_connecting(has
         case _:
             entry = await setup_entry("H6181")
             assert entry.state is ConfigEntryState.SETUP_RETRY
-            assert "expected a listed protocol ID" in entry.reason
+            assert "unsupported protocol ID" in entry.reason
     assert not lamp.clients
     assert not lamp.written
 
@@ -378,7 +347,7 @@ async def test_an_unlisted_advertised_pair_prevents_setup_without_connecting(has
     ],
     indirect=True,
 )
-async def test_bluetooth_discovery_loads_the_listed_or_original_controller(hass, lamp) -> None:
+async def test_bluetooth_discovery_loads_the_listed_or_name_chosen_controller(hass, lamp) -> None:
     flows = hass.config_entries.flow
     await hass.async_block_till_done()
     info = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
@@ -412,8 +381,9 @@ async def test_a_held_link_stops_commands_when_an_unlisted_pair_is_advertised(ha
     )
     await hass.async_block_till_done()
     written = len(lamp.written)
-    with pytest.raises(HomeAssistantError):
-        await call(hass, light, "turn_off")
+    assert hass.states.get(light).state == STATE_UNAVAILABLE
+    with pytest.raises(DeviceCommandError, match="no supported protocol identity"):
+        await entry.runtime_data.submit(Brightness(50))
     assert len(lamp.written) == written
 
 

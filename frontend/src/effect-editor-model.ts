@@ -10,6 +10,9 @@ import { sceneGroupsCatalogue } from "./scene-groups-editor";
 import type {
   CustomEffectContent,
   DeviceCatalogue,
+  DiyEffectCondition,
+  DiyEffectFamily,
+  DiyEffectSetting,
   EffectContent,
   LayeredContent,
   LayeredSceneContent,
@@ -20,6 +23,7 @@ import type {
   MusicProfileContent,
   PaintedContent,
   PaletteCatalogue,
+  PaletteContent,
   EffectPair,
   RGB,
   StaticRgbContent,
@@ -63,6 +67,12 @@ export function blankPainted(segmentCount = PAINTED_SEGMENT_COUNT): PaintedConte
   };
 }
 
+export function paintedBackgroundBrightness(content: PaintedContent, catalogue: DeviceCatalogue | undefined): number | undefined {
+  const painted = catalogue?.painted;
+  if (painted?.background_brightness_min === undefined) return undefined;
+  return content.background_brightness ?? painted.defaults.background_brightness;
+}
+
 export function blankPaintedSegments(segmentCount = PAINTED_SEGMENT_COUNT): PaintedSegmentDraft[] {
   return Array.from({ length: segmentCount }, () => null);
 }
@@ -71,7 +81,7 @@ export function blankCustomEffect(
   kind: CustomEffectContent["kind"],
   catalogue: DeviceCatalogue,
   familyOrSegmentCount?: number,
-  variant?: number,
+  style?: number,
 ): CustomEffectContent {
   if (kind === "scene_groups") {
     const spec = sceneGroupsCatalogue(catalogue);
@@ -81,6 +91,10 @@ export function blankCustomEffect(
   if (kind === "accumulation") throw new Error("Choose an accumulation template.");
   if (kind === "source_fade" || kind === "section_fade") throw new Error("Choose a fade template.");
   if (kind === "projection") throw new Error("Choose a projection template.");
+  if (kind === "gif") {
+    if (!catalogue.gif) throw new Error("This light cannot import GIFs.");
+    return { kind, frames: [] };
+  }
   if (kind === "drawing") {
     if (!catalogue.drawing) throw new Error("This light has no drawing surface.");
     return blankDrawing(catalogue.drawing);
@@ -106,6 +120,7 @@ export function blankCustomEffect(
       brightness: painted.defaults.brightness,
       segments: blankPaintedSegments(segmentCount),
       background: cloneRgb(painted.background),
+      ...(painted.defaults.background_brightness === undefined ? {} : { background_brightness: painted.defaults.background_brightness }),
       addressing: painted.addressing,
     };
   }
@@ -124,29 +139,57 @@ export function blankCustomEffect(
   if (kind === "palette_combined" && palette.sections?.effects.length) {
     const first = palette.sections.effects[0];
     const effects = Array.from({ length: palette.multi_max }, () => ({
-      family: first.family, variant: first.variations[0].variant, speed: 50, palette: defaultPalette(catalogue),
+      family: first.family, style: first.styles[0].style, speed: 50, palette: defaultPalette(catalogue),
     }));
     return { kind, effects, speed: 50, palette: defaultPalette(catalogue) };
   }
   const selected = palette.effects.find(effect => effect.family === familyOrSegmentCount) ?? palette.effects[0];
   if (!selected) throw new Error("The device catalogue has no palette effects.");
-  const chosenVariant = variant === undefined
-    ? selected.variations[0]
-    : selected.variations.find(candidate => candidate.variant === variant);
-  if (!chosenVariant) throw new Error("The device catalogue has no matching variation.");
-  const pair = { family: selected.family, variant: chosenVariant.variant };
+  const chosenStyle = style === undefined
+    ? selected.styles[0]
+    : selected.styles.find(candidate => candidate.style === style);
+  if (!chosenStyle) throw new Error("The device catalogue has no matching style.");
+  const pair = { family: selected.family, style: chosenStyle.style };
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
   const speed = Math.max(minRate, Math.min(selected.rate_default ?? 50, selected.rate_max));
   const bounds = paletteBounds(palette, [pair]);
-  const colours = fitPalette(defaultPalette(catalogue), bounds, palette.default_palette);
+  const colours = fitPalette(selected.palette_default ?? defaultPalette(catalogue), bounds, palette.default_palette);
   return kind === "palette_combined"
     ? { kind, effects: [pair], speed, palette: colours }
-    : { kind, ...pair, speed, palette: colours, ...secondaryPalette(selected.secondary, colours, selected.secondary_default) };
+    : normalisePaletteContent(selected, { kind: "palette", ...pair, speed, palette: colours });
 }
 
-export function secondaryPalette(bounds: [number, number] | undefined, palette: RGB[], initial?: RGB): { secondary?: RGB[] } {
-  if (!bounds) return {};
-  return { secondary: bounds[1] === 1 ? [cloneRgb(initial ?? [1, 1, 1])] : clonePalette(palette.slice(0, bounds[1])) };
+function settingHolds(family: DiyEffectFamily, content: PaletteContent, condition?: DiyEffectCondition): boolean {
+  if (!condition) return true;
+  const value = (content as unknown as Record<string, unknown>)[condition.setting];
+  const current = typeof value === "number" ? value : family.settings?.find(setting => setting.name === condition.setting)?.default;
+  return current === condition.value;
+}
+
+export function visibleSettings(family: DiyEffectFamily | undefined, content: PaletteContent): DiyEffectSetting[] {
+  if (!family) return [];
+  return (family.settings ?? []).filter(setting =>
+    (setting.styles?.includes(content.style) ?? true) && settingHolds(family, content, setting.when)
+    && content.palette.length >= (setting.palette_min ?? 1));
+}
+
+export function secondaryBounds(family: DiyEffectFamily | undefined, content: PaletteContent): [number, number] | undefined {
+  if (!family?.secondary || !(family.secondary_styles?.includes(content.style) ?? true)) return undefined;
+  return settingHolds(family, content, family.secondary_when) ? family.secondary : undefined;
+}
+
+export function normalisePaletteContent(family: DiyEffectFamily | undefined, content: PaletteContent): PaletteContent {
+  if (!family) return content;
+  const next = { ...content } as Record<string, unknown>;
+  const shown = new Set(visibleSettings(family, content).map(setting => setting.name));
+  for (const setting of family.settings ?? []) if (!shown.has(setting.name)) delete next[setting.name];
+  const bounds = secondaryBounds(family, content);
+  if (!bounds) delete next.secondary;
+  else {
+    const defaults = bounds[1] === 1 ? [family.secondary_default ?? [1, 1, 1] as RGB] : content.palette;
+    next.secondary = fitPalette(content.secondary ?? defaults, { min: bounds[0], max: bounds[1] }, defaults);
+  }
+  return next as unknown as PaletteContent;
 }
 
 export function paletteBounds(catalogue: PaletteCatalogue, pairs: EffectPair[]) {
@@ -154,7 +197,7 @@ export function paletteBounds(catalogue: PaletteCatalogue, pairs: EffectPair[]) 
   return {
     min: Math.max(catalogue.palette_min, ...families.map((family, index) => Math.max(
       family?.palette_min ?? catalogue.palette_min,
-      family?.variations.find(style => style.variant === pairs[index].variant)?.palette_min ?? catalogue.palette_min,
+      family?.styles.find(option => option.style === pairs[index].style)?.palette_min ?? catalogue.palette_min,
     ))),
     max: Math.min(catalogue.palette_max, ...families.map(family => family?.palette_max ?? catalogue.palette_max)),
   };
@@ -207,7 +250,7 @@ export function cloneCustomEffect(content: CustomEffectContent): CustomEffectCon
     };
   }
   if (content.kind === "scene_groups" || content.kind === "grouped" || content.kind === "palette" || content.kind === "palette_combined" || content.kind === "dual_section" ||
-      content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing") return structuredClone(content);
+      content.kind === "spatial" || content.kind === "projection" || content.kind === "drawing" || content.kind === "gif") return structuredClone(content);
   if (content.kind === "accumulation" || content.kind === "source_fade" || content.kind === "section_fade") {
     return { ...content, palette: clonePalette(content.palette) };
   }
@@ -238,7 +281,7 @@ export function updateAdvancedEditorContent(
 }
 
 const singleLayerKinds = ["painted", "palette", "accumulation", "dual_section", "source_fade", "section_fade", "spatial"];
-const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "scene_groups", "layered", "projection", "drawing"];
+const customKinds = [...singleLayerKinds, "palette_combined", "grouped", "scene_groups", "layered", "projection", "drawing", "gif"];
 
 export function isCustomEffectContent(content: unknown): content is CustomEffectContent {
   return typeof content === "object" && content !== null && "kind" in content &&
@@ -277,6 +320,7 @@ export function customKindLabel(kind: unknown): string {
     spatial: "Spatial",
     projection: "Projection",
     drawing: "Canvas",
+    gif: "GIF",
     source_fade: "Source fade",
     section_fade: "Section fade",
     scene_layered: "Scene",
@@ -290,7 +334,7 @@ export function customEffectCategoryForKind(kind: unknown): CustomEffectCategory
   if (singleLayerKinds.includes(String(kind))) return "single-layer";
   if (kind === "palette_combined" || kind === "scene_groups") return "multi-layer";
   if (kind === "music") return "music";
-  if (kind === "layered" || kind === "scene_layered" || kind === "projection") return "advanced";
+  if (kind === "layered" || kind === "scene_layered" || kind === "projection" || kind === "gif") return "advanced";
   return "my-effects";
 }
 

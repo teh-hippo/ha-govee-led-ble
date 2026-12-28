@@ -12,6 +12,7 @@ from ..models.part_status import packed_switches
 from ..models.product import Resolved
 from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
+from ..models.status import SCHEMA_READS
 from ..models.vocab import (
     ACK,
     BlankScreenPolicy,
@@ -25,19 +26,20 @@ from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
-    EARLY_UPLOAD_COMMAND,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_COMMAND,
+    COUNTED_UPLOAD_PREFIX,
     FRAME_SIZE,
     QUERY_PREFIX,
     REPORT_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
     BulkAssembly,
-    early_uploads,
+    counted_uploads,
     uploads,
     word_indexed_uploads,
     xor_checksum,
 )
 from ..protocol.writers import video_settings
+from .identity import COUNT_FALLBACK
 from .unexpected import MODE_REPLY, explain, without_mode_record
 
 # A named observation, optionally indexed by segment, part, zone or member.
@@ -49,8 +51,11 @@ SCENE_ASSIGNMENTS = "scene_assignments"
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
 # A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
+# A daylight schedule the lamp follows: named, but nothing Home Assistant can show or start.
+DAY_SYNC: tuple[str, None] = ("day_sync", None)
 COLOUR_FALLBACK = "colour_fallback"
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
+_PAGES = (Read.SEGMENTS, "colour_segments")
 
 
 @dataclass(frozen=True)
@@ -97,13 +102,15 @@ def decode(
         return _decode_bulk(model, notify.body, bulk, factory_geometry)
     body = notify.body
     if notify.header == REPORT_PREFIX:
+        if not model.status.reads_unasked:
+            return None
         key = (REPORT, int(body.report))
         report = getattr(body.report, "name", None)
         if report in ("physical_ic_count", "installed_light_count"):
             if not model.status.reports_light_count:
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            return _installed_lights(geometry, body.body.count, key)
+            return _installed_lights(geometry, body.body, key)
         if done := next((each.name for each in model.actions if each.finished and each.finished(body)), None):
             return Reply((REPORT, done))
         return Reply(key, _report(model, body) | _own_fields(model, report, body.body))
@@ -119,6 +126,29 @@ def decode(
     return reply
 
 
+def decode_schema_reply(schema: str, frame: bytes) -> Reply | None:
+    """A version or protocol ID reply, read before the lamp's rules are chosen; None for anything else."""
+    if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1] or frame[0] != QUERY_PREFIX:
+        return None
+    try:
+        body = parse(schema_root(schema).Notify, frame, 0, 1).body
+    except KaitaiStructError, EOFError, TypeError, UnicodeDecodeError, ValueError:
+        return None
+    domain = getattr(body.domain, "name", None)
+    return _schema_reply(domain, body.body) if domain in SCHEMA_READS else None
+
+
+def _schema_reply(domain: str, data: Any) -> Reply:
+    if domain == Read.PROTOCOL_ID:
+        return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
+    if (payload := getattr(data, "version_bytes", None)) is not None:
+        text = _version_text(payload)
+        return Reply((domain, 0), identity={domain: text} if text else {})
+    if (reported := getattr(data, "text_bytes", None)) is not None:
+        return Reply((domain, 0), identity={domain: _version_text(reported)})
+    return Reply((domain, int(data.selector)))
+
+
 def _decode_bulk(
     model: Resolved, body: Any, bulk: BulkAssembly | None, factory_geometry: Callable[[], Geometry] | None
 ) -> Reply | None:
@@ -132,6 +162,9 @@ def _decode_bulk(
         )
         if data is None:
             return None
+        if bulk is not None and (own := model.own.bulk_replies.get(bulk.command)):
+            bulk.take()  # not a list of records, so nothing else may read it as one
+            return Reply((own.read, 0), dict(own.decode(data)))
         if model.device_presets and model.device_presets.combined:
             return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: data})
         if model.appearance:
@@ -162,14 +195,17 @@ def _unknown_mode() -> Reply:
     return Reply((Read.COLOUR_MODE.value, 0), {"mode": UNKNOWN_MODE})
 
 
-def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | None:
+def _installed_lights(geometry: Geometry, data: Any, key: ReplyKey) -> Reply | None:
+    if getattr(data, "count_unreadable", False):
+        # The count stays as it was; the nominal count stands in only while none is known.
+        return None if key[0] == REPORT else Reply(key, identity={COUNT_FALLBACK: str(geometry.lights or 0)})
+    count: int = data.count
     sections = geometry.sections
     most = (
         sections.max_lights or geometry.lights or sections.max_sections * sections.per_section
         if isinstance(sections, SectionLayout)
         else geometry.lights
     )
-    reported = count
     limit = geometry.physical_limit or most
     if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
         if count < 1:
@@ -180,7 +216,7 @@ def _installed_lights(geometry: Geometry, count: int, key: ReplyKey) -> Reply | 
         return None
     domain = Read.PHYSICAL_IC_COUNT.value
     # Observed stays what the lamp said, so an adjusted count never confirms a calibration.
-    counts: dict[FieldKey, object] = {domain: reported}
+    counts: dict[FieldKey, object] = {domain: data.count}
     if (strings := geometry.configured_strings) is not None:
         complete = count // strings.per_string
         counts[Read.CONFIGURED_STRINGS.value] = complete if complete in strings.counts else None
@@ -197,34 +233,31 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.COLOUR_MODE:
             return _colour_mode_reply(model, data)
         case Read.PROTOCOL_ID:
-            return Reply((domain, 0), identity={domain: f"{data.protocol_type}/{data.protocol_code}"})
+            return _schema_reply(domain, data)
         case _ if (switches := model.status.part_status.replies.get(domain, _no_switches)(model, data)) is not None:
             return Reply((Read.PARTS.value, 0), dict(switches))
         case Read.FIRMWARE | Read.HARDWARE | Read.WIFI_FIRMWARE | Read.WIFI_HARDWARE:
-            if (payload := getattr(data, "version_bytes", None)) is not None:
-                text = _version_text(payload)
-                return Reply((domain, 0), identity={domain: text} if text else {})
-            if (reported := getattr(data, "text_bytes", None)) is not None:
-                return Reply((domain, 0), identity={domain: _version_text(reported)})
-            return Reply((domain, int(data.selector)))
+            return _schema_reply(domain, data)
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            reply = _installed_lights(geometry, data.count, (domain, 0))
-            if reply and (sections := model.product.connection.sections_to_read):
+            reply = _installed_lights(geometry, data, (domain, 0))
+            if reply and reply.fields and (sections := model.product.connection.sections_to_read):
                 return replace(reply, read_sections=sections.reported(data))
             return reply
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
-            if data.count not in layout.counts:
+            if not 1 <= data.count <= layout.reported_maximum:
                 return None
-            return Reply((domain, 0), {domain: data.count}, identity={domain: str(data.count)})
+            # A count the user cannot choose still says how many lights are fitted.
+            chosen = data.count if data.count in layout.counts else None
+            return Reply((domain, 0), {domain: chosen}, identity={domain: str(data.count)})
         case Read.SEGMENTS if Read.SEGMENTS in model.reads:
-            return Reply((domain, data.group), _segment_fields(model, data))
+            return Reply((domain, 0), _segment_fields(model, data))
         case Read.PARTS if model.status.part_mask_reply:
-            return _parts_reply(model, data.mask, display_only=data.mask != data.wire_mask)
+            return _parts_reply(model, data.mask)
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(data.group_size, data.group))
-            return Reply((domain, data.group), {("colour", n): _rgb(colour) for n, colour in colours})
-        case Read.GRADUAL | "gradual_early":
+            return Reply((domain, 0), {("colour", n): _rgb(colour) for n, colour in colours})
+        case Read.GRADUAL | "gradual_14":
             return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
             return Reply((domain, 0), {domain: int(data.value == 1)})
@@ -271,7 +304,7 @@ def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:
     return fields
 
 
-def _parts_reply(model: Resolved, mask: int, *, display_only: bool) -> Reply:
+def _parts_reply(model: Resolved, mask: int) -> Reply:
     try:
         allowed = part_mask_bits(model.parts)
     except ValueError:
@@ -279,8 +312,6 @@ def _parts_reply(model: Resolved, mask: int, *, display_only: bool) -> Reply:
     fields: dict[FieldKey, object] = (
         {("part", part.enable): bool(mask & (1 << part.enable)) for part in model.parts} if not mask & ~allowed else {}
     )
-    if display_only:
-        return Reply(("parts", 0), display_only=fields)
     return Reply(("parts", 0), fields)
 
 
@@ -320,8 +351,10 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
 def _dreamview_fields(commands: GroupCommands, domain: str, data: Any) -> dict[FieldKey, object]:
     """Map direct queries and module settings to the same DreamView reads."""
     match domain:
-        case Read.DREAMVIEW | Read.DREAMVIEW_SAME_BRIGHTNESS:
+        case Read.DREAMVIEW:
             return {domain: commands.is_on(data.value)}
+        case Read.DREAMVIEW_SAME_BRIGHTNESS:
+            return {domain: data.value == 1}
         case Read.DREAMVIEW_SATURATION:
             return {domain: data.value}
         case Read.DREAMVIEW_SAMPLE:
@@ -347,12 +380,12 @@ def _first(width: int, group: int) -> int:
 
 CAMERA_UNKNOWN = "unknown"
 _MODE_NAMES = {
-    "legacy_static": "static",
-    "early_static": "static",
+    "static_02": "static",
+    "static_0b": "static",
     "big_endian_static": "static",
     "whole_static": "static",
     "single_music": "music",
-    "early_music": "music",
+    "music_0c": "music",
     "styled_music": "music",
     "masked_music": "music",
     "rhythm_flag_music": "music",
@@ -360,8 +393,10 @@ _MODE_NAMES = {
 
 
 def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
+    if (name := getattr(mode, "name", None)) == DAY_SYNC[0]:
+        return DAY_SYNC
     # A number the shared list does not name, or one it names but this lamp's schema does not describe.
-    if (name := getattr(mode, "name", None)) is None or isinstance(body, bytes):
+    if name is None or isinstance(body, bytes):
         return UNKNOWN_MODE
     fields = {
         "static": "kelvin",
@@ -465,22 +500,24 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
     word_indexed_ends = {
         end: parse(root.WordIndexedUploadBody, envelope).subtype for end, envelope in word_indexed_uploads(frames)
     }
-    early_upload_ends = {end for end, _body in early_uploads(frames)}
+    counted_upload_ends = {end for end, _body in counted_uploads(frames)}
     keys: list[ReplyKey | None] = []
     for position, frame in enumerate(frames):
+        if frame[0] == BYTE_INDEX_UPLOAD_PREFIX:  # past 255 frames a data frame's index wraps to an opening one
+            keys.append((ACK, BYTE_INDEX_UPLOAD_PREFIX, ends[position]) if position in ends else None)
+            continue
         write = parse(root.Write, frame)
         key: ReplyKey | None = None
-        if write.header == BYTE_INDEX_UPLOAD_PREFIX:
-            key = (ACK, BYTE_INDEX_UPLOAD_PREFIX, ends[position]) if position in ends else None
-        elif write.header == WORD_INDEX_UPLOAD_PREFIX:
+        if write.header == WORD_INDEX_UPLOAD_PREFIX:
             key = (
                 (ACK, WORD_INDEX_UPLOAD_PREFIX, word_indexed_ends[position]) if position in word_indexed_ends else None
             )
-        elif write.header == EARLY_UPLOAD_PREFIX:
-            key = (ACK, EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND) if position in early_upload_ends else None
+        elif write.header == COUNTED_UPLOAD_PREFIX:
+            key = (ACK, COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND) if position in counted_upload_ends else None
         elif write.header == BULK_PREFIX:
             presets = model.device_presets is not None and model.device_presets.combined
-            key = (Read.LAMP_PRESETS.value if presets else Read.BULK_STATUS.value, 0)
+            own = model.own.bulk_replies.get(frame[1])
+            key = (own.read if own else Read.LAMP_PRESETS.value if presets else Read.BULK_STATUS.value, 0)
         elif write.header == QUERY_PREFIX:
             query = write.body
             domain = query.domain.name
@@ -488,7 +525,9 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
             if domain in model.status.part_status.replies and (domain != Read.HARDWARE or light_status):
                 domain = Read.PARTS.value
             selected = "selector" if domain == Read.HARDWARE and light_status else "setting"
-            key = (domain, int(getattr(query.body, "group", getattr(query.body, selected, 0))))
+            # Like the reference, the next page reply answers a page query whichever page it carries.
+            group = 0 if domain in _PAGES else getattr(query.body, "group", None)
+            key = (domain, int(group if group is not None else getattr(query.body, selected, 0)))
         else:
             opcode = write.body.opcode
             selector = write.body.body.setting if opcode.name == "dreamview_module" else None
@@ -545,7 +584,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
         name, body = getattr(record.domain, "name", None), record.body
         if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
-            if installed := _installed_lights(geometry, body.count, (name, 0)):
+            if installed := _installed_lights(geometry, body, (name, 0)):
                 fields.update(installed.fields)
                 identity.update(installed.identity)
         elif name == "device_info" and model.status.bulk_connect:

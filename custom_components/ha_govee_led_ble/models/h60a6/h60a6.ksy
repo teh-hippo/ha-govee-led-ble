@@ -76,6 +76,7 @@ types:
             'command_op::multi': multi
             'command_op::part_enable': enable
             'command_op::power_on_behaviour': setting
+            'command_op::ring_calibration': ring_calibration
   multi:
     seq:
       - id: sub
@@ -107,7 +108,6 @@ types:
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
-            - standard_queries::domain::segments
       - id: body
         size: 17
         type:
@@ -117,7 +117,6 @@ types:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::segments': segment_query_body(4)
   status_reply:
     params:
       - id: segment_count
@@ -302,6 +301,24 @@ types:
           in-enum: true
       - id: unknown_tail
         size: 15
+  ring_calibration:
+    doc: Lines the ring's light positions up with the fitting, one step at a time.
+    seq:
+      - id: step
+        type: u1
+        enum: calibration_step
+        valid:
+          in-enum: true
+      - id: turn
+        type: u1
+        enum: ring_turn
+        valid:
+          in-enum: true
+        if: step == calibration_step::turn
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   zero_body:
     seq:
       - id: zeros
@@ -323,21 +340,6 @@ types:
     seq:
       - id: selector
         contents: [0x03]
-      - id: zeros
-        type: u1
-        valid: 0
-        repeat: eos
-  segment_query_body:
-    doc: Selects one of the model's segment reply groups.
-    params:
-      - id: group_count
-        type: u1
-    seq:
-      - id: group
-        type: u1
-        valid:
-          min: 1
-          max: group_count
       - id: zeros
         type: u1
         valid: 0
@@ -740,25 +742,26 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
+      - id: unknown_part_0_flags
+        type: b7
+      - id: part_0
+        type: b1
+      - id: unknown_part_1_flags
+        type: b7
+      - id: part_1
+        type: b1
+      - id: unknown_tail
+        size-eos: true
   part_status_reply:
     seq:
       - id: unknown_flags
@@ -831,17 +834,17 @@ types:
     seq:
       - id: mode
         type: u1
-        enum: bulk_status::mode
+        enum: standard_status::colour_mode
       - id: mode_body
         size-eos: true
         type:
           switch-on: mode
           cases:
-            'bulk_status::mode::scene': scene_reply
-            'bulk_status::mode::diy': diy_reply
-            'bulk_status::mode::music': music_reply
-            'bulk_status::mode::static': static_reply
-            'bulk_status::mode::whole_static': colour_reply
+            'standard_status::colour_mode::scene': scene_reply
+            'standard_status::colour_mode::diy': diy_reply
+            'standard_status::colour_mode::music': music_reply
+            'standard_status::colour_mode::static': static_reply
+            'standard_status::colour_mode::whole_static': colour_reply
   scene_reply:
     seq:
       - id: scene_id
@@ -956,3 +959,12 @@ enums:
     0x04: brightness
     0x05: multi
     0x30: part_enable
+    0x42: ring_calibration
+  calibration_step:
+    0x00: leave
+    0x01: enter
+    0x02: turn
+    0xff: save
+  ring_turn:
+    0x01: right
+    0x02: left

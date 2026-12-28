@@ -15,7 +15,7 @@ from homeassistant.util.json import SerializationError
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.coordinator import GoveeCoordinator
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND
-from custom_components.ha_govee_led_ble.models.vocab import ProtocolConflictError
+from custom_components.ha_govee_led_ble.models.identity import IdentityUnresolvedError
 from custom_components.ha_govee_led_ble.runtime.commands import (
     CalibrationUncertainError,
     RejectedError,
@@ -40,7 +40,7 @@ _PRIVATE = "internal detail"
         (CalibrationUncertainError, "calibration_uncertain"),
         (TimeoutError, "device_command_timed_out"),
         (BleakError, "device_communication_failed"),
-        (ProtocolConflictError, "device_command_failed"),
+        (IdentityUnresolvedError, "device_command_failed"),
     ],
 )
 async def test_entity_command_error_keeps_translation_and_cause(hass, setup_entry, lamp, exception, key) -> None:
@@ -95,7 +95,7 @@ async def test_coordinator_update_reports_observed_failure(hass, lamp, exception
 
 @pytest.mark.parametrize(
     ("exception", "reported"),
-    [(UnansweredError, False), (TimeoutError, False), (BleakError, False), (ProtocolConflictError, True)],
+    [(UnansweredError, False), (TimeoutError, False), (BleakError, False), (IdentityUnresolvedError, True)],
 )
 async def test_only_an_identity_conflict_fails_a_check_after_setup(setup_entry, lamp, exception, reported) -> None:
     coordinator = (await setup_entry(HRGBIC.sku)).runtime_data
@@ -154,14 +154,14 @@ async def test_manual_config_flow_logs_redacted_connection_failure(hass, lamp, c
     assert ADDRESS not in caplog.text
 
 
-async def test_conflicting_protocol_ids_suspend_updates_until_one_is_observed(setup_entry, lamp) -> None:
+async def test_an_unsupported_protocol_id_suspends_updates_until_a_listed_one_is_observed(setup_entry, lamp) -> None:
     coordinator = (await setup_entry(HRGBIC.sku)).runtime_data
     identity = coordinator.device.identity
-    identity.observe_advertisement(frozenset({(1, 1), (10, 1)}))
+    identity.observe((9, 9))
     await coordinator.async_refresh()
     assert isinstance(coordinator.last_exception, UpdateFailed)
-    assert "protocol IDs" in str(coordinator.last_exception)
-    identity.observe_advertisement(frozenset({(10, 1)}))
+    assert "unsupported protocol ID" in str(coordinator.last_exception)
+    identity.observe((10, 1))
     await coordinator.async_refresh()
     assert coordinator.last_update_success
 
@@ -175,10 +175,10 @@ async def test_identity_changes_after_a_poll_cannot_publish_an_unresolved_model(
         await coordinator.async_refresh()
         assert coordinator.last_update_success and coordinator.resolved is previous  # a skipped check
         identity.firmware = "1.06.10"
-        identity.observe_advertisement(frozenset({(1, 1), (10, 1)}))
+        identity.observe((9, 9))
         coordinator.device.on_change()
         await coordinator.async_refresh()
-        assert "protocol IDs" in str(coordinator.last_exception)
+        assert "unsupported protocol ID" in str(coordinator.last_exception)
         assert coordinator.resolved is previous
 
 

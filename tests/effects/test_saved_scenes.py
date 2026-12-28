@@ -14,20 +14,20 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneOperation, 
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Operations, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
-from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
 from custom_components.ha_govee_led_ble.protocol.transport import Upload, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
-from tests.lamps import HEARLY as EARLY_MODEL
+from tests.identified import resolve_for
+from tests.lamps import HSCENEFORMAT, choices
 from tests.lamps import NATIVE as CEILING_MODEL
-from tests.lamps import choices
 from tests.lamps.editors import STUDIO
+from tests.lamps.layered import BLANK_LAYER
 
-LISTED_CEILING_MODEL = CEILING_MODEL.resolve(firmware="1.00.41", hardware="1.04.03", protocol="1/3")
-CURRENT_EARLY_MODEL = EARLY_MODEL.resolve(firmware="1.06.10", hardware="1.00.05")
-CURRENT_RGBIC_MODEL = STUDIO.resolve(firmware="1.06.10", hardware="1.00.05", protocol="10/1")
+LISTED_CEILING_MODEL = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/3")
+CURRENT_SCENE_FORMAT_MODEL = resolve_for(HSCENEFORMAT, firmware="1.06.10", hardware="1.00.05")
+CURRENT_RGBIC_MODEL = resolve_for(STUDIO, firmware="1.06.10", hardware="1.00.05", protocol="10/1")
 
 
 def test_opaque_catalogue_scene_compiles_and_starts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,7 +58,7 @@ def _upload(param: bytes) -> Upload:
     return Upload(0x58, b"\x5a" + param[1:])
 
 
-async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch) -> None:
+async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(hass, monkeypatch) -> None:
     # Sunset Glow's catalogue body: the first layer runs at 50, not the slider default of 70.
     body = base64.b64decode(
         "QQEBAWQAA68AA6EABxj7VgcAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcP/38AGBkaYmNkZWZsbW50dXZ3EP+3ABscHR4f"
@@ -97,7 +97,7 @@ async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
     key = "sunset glow"
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _: {key: scene})
     content = catalogue_content(model, scene)
-    assert content == _saved(*ids)
+    assert content == {**_saved(*ids), "speed_index": 70}
     defaults = Defaults(hass)
     await defaults.load()
     for speed in (None, 40, 1, 100, 70):
@@ -106,12 +106,11 @@ async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
         [(_, envelope)] = uploads(sent)
         expected = bytearray(body)
         expected[0] = 0x5A
-        if speed is not None:
-            for offset in (173, 234, 307):
-                expected[offset] = speed
+        for offset in (173, 234, 307):
+            expected[offset] = 70 if speed is None else speed
         assert envelope[3 : 3 + len(body)] == expected
         assert sent[-1][:6] == bytes.fromhex("33 05 04 20 21 00")
-        assert await defaults.set_scene("lamp", model, *ids, edited, "now") == (speed is not None)
+        assert await defaults.set_scene("lamp", model, *ids, edited, "now") == (speed not in (None, 70))
         assert frames(model, defaults.saved_scene("lamp", key, scene) or Scene(key)) == sent
     for rejected in (0, 101, True, 40.5):
         with pytest.raises(EffectError, match="speed index"):
@@ -119,7 +118,7 @@ async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
 
 
 def test_preset_and_scene_layers_share_one_content_shape() -> None:
-    expected = preset_layer_content(DEFAULT_BLANK_LAYER)
+    expected = preset_layer_content(BLANK_LAYER)
     body = (
         parse(
             EffectBodies.LayeredEffect,
@@ -133,7 +132,7 @@ def test_preset_and_scene_layers_share_one_content_shape() -> None:
 
 
 def test_unknown_catalogue_selection_preserves_parameters_and_layer_alignment() -> None:
-    expected = preset_layer_content(DEFAULT_BLANK_LAYER)
+    expected = preset_layer_content(BLANK_LAYER)
     encoded = layered_effect_body((layer_from_content(expected),), None)
     record = parse(EffectBodies.LayeredEffect, encoded).records[0]
     raw = serialize(record.body, record.len_body)
@@ -148,16 +147,14 @@ def test_unknown_catalogue_selection_preserves_parameters_and_layer_alignment() 
 
 def test_saved_scene_requires_catalogue_identity_even_with_a_body() -> None:
     with pytest.raises(EffectError, match="catalogue entry"):
-        compile_content(
-            CURRENT_RGBIC_MODEL, {"kind": "scene_layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
-        )
+        compile_content(CURRENT_RGBIC_MODEL, {"kind": "scene_layered", "layers": [preset_layer_content(BLANK_LAYER)]})
 
 
 @pytest.mark.parametrize(
     ("model", "item", "scene"),
     [
         (LISTED_CEILING_MODEL, _saved(18444, 28608), "sunrise"),
-        (CURRENT_EARLY_MODEL, _saved(29884, 41599), "dracarys"),
+        (CURRENT_SCENE_FORMAT_MODEL, _saved(29884, 41599), "dracarys"),
     ],
 )
 def test_a_saved_builtin_scene_sends_what_choosing_the_scene_sends(model: Resolved, item, scene: str) -> None:
@@ -231,7 +228,7 @@ def test_an_edited_layered_scene_keeps_its_own_speeds_without_a_speed_choice() -
     ("model", "saved"),
     [
         (LISTED_CEILING_MODEL, _saved(29884, 41599)),
-        (CURRENT_EARLY_MODEL, _saved(1013, 11836)),
+        (CURRENT_SCENE_FORMAT_MODEL, _saved(1013, 11836)),
     ],
 )
 def test_a_scene_from_another_catalogue_is_refused(model: Resolved, saved: dict[str, object]) -> None:
@@ -257,7 +254,7 @@ def test_palette_scene_layout_zero_round_trips_but_layout_one_is_not_uploadable(
                 "colour": [255, 0, 0],
                 "value": 1,
                 "inline_colour": None,
-                "unknown_extra": None,
+                "unknown_stride_tail": None,
             }
         ],
         "palette": [[255, 0, 0]],
@@ -267,7 +264,7 @@ def test_palette_scene_layout_zero_round_trips_but_layout_one_is_not_uploadable(
     decoded = catalogue_content(CURRENT_RGBIC_MODEL, scene, encode(CURRENT_RGBIC_MODEL, content, scene))
 
     assert decoded["unknown_flag"] is False
-    assert decoded["steps"][0]["unknown_extra"] is None
+    assert decoded["steps"][0]["unknown_stride_tail"] is None
     assert catalogue_content(CURRENT_RGBIC_MODEL, scene, b"\x03")["kind"] == "scene_builtin"
     layout_one = bytes.fromhex("9301ff0000000100ff00")
     assert catalogue_content(CURRENT_RGBIC_MODEL, scene, layout_one)["kind"] == "scene_builtin"

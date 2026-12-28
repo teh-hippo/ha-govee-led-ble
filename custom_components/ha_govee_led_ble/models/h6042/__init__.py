@@ -2,36 +2,73 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read, ReadName
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..status import Clock, Connection, ConnectRead, Pacing, PolledRead, Read, ReadName
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import MUSIC
-from .own import OWN
+from .own import BAR_POWER, OWN
 
-identity = product_identity(protocols=("1/1", "2/1"))
+protocols = ("1/1", "2/1")
+name_chosen = False
 
 
 def _shown(_on: bool) -> tuple[ReadName, ...]:
     return Read.COLOUR_MODE, Read.BRIGHTNESS, Read.SEGMENTS
 
 
-connection = Connection(retained_palette=True, power_refresh=_shown)
+identity_reads = connect_reads()
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True, power_refresh=_shown, pacing=Pacing(identity_interval=0.0)
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2000, 9000)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
 
     yield spec.layout(lights=14)
+    yield spec.colour_pieces(5)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(5, rgb=colour, white=white, brightness=via.relative_level)
+    yield spec.sections(5, rgb=colour, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return_state)
     yield OWN
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(
+        unit.menu.layers(blank=BLANK_LAYER),
+        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01),
+    )
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.refill))
+    yield spec.reports(
+        read.mode,
+        read.sections(4, colour=read.steady_reply_fills_sections_white),
+        read.on_connect(
+            ConnectRead(Read.POWER),
+            ConnectRead(Read.BRIGHTNESS),
+            ConnectRead(BAR_POWER),
+            ConnectRead(Read.COLOUR_MODE),
+        ),
+        read.polled(
+            PolledRead(BAR_POWER, Clock.EVERY_POLL),
+            PolledRead(Read.BRIGHTNESS, Clock.STATE),
+            PolledRead(Read.COLOUR_MODE, Clock.STATE),
+            PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
+        ),
+    )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

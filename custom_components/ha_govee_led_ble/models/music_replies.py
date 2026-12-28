@@ -1,13 +1,15 @@
 """Tools a lamp picks from, or replaces, to say what its music replies mean."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import Rgb
-from .music import MusicCode
+from .music import RED, MusicCode
 from .static_colour import rgb
 from .status import ColourMode
+
+_BLACK: Rgb = (0, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,18 @@ def described(body: Any) -> MusicReading:
     return MusicReading(_code(body), _detail(body, body))
 
 
+def keeping_choices(reading: MusicReading, *, colour: bool = False) -> MusicReading:
+    """Note the rhythm style, and any fixed colour, for the next effect to start with."""
+    detail, fields = reading.detail, dict(reading.fields)
+    if detail is None:
+        return reading
+    if reading.mode == MusicCode.rhythm and detail.style is not None:
+        fields["music_calm"] = bool(detail.style)
+    if colour and detail.colour is not None:
+        fields["music_colour_kept"] = detail.colour
+    return replace(reading, fields=fields)
+
+
 def described_music(data: Any) -> MusicReading:
     """The lamp's schema names every field."""
     return described(data.mode_body)
@@ -66,8 +80,29 @@ def described_music(data: Any) -> MusicReading:
 def every_colour_inline(data: Any) -> MusicReading:
     """The same, on a lamp whose own music tag reports a fixed colour for every effect."""
     body = data.mode_body
-    fixed = body.legacy_colour if data.mode == ColourMode.rhythm_flag_music.value and body.uploaded else body
+    fixed = body.rhythm_flag_colour if data.mode == ColourMode.rhythm_flag_music.value and body.uploaded else body
     return MusicReading(_code(body), _detail(body, fixed))
+
+
+def bar_colours(data: Any) -> MusicReading:
+    """The reply names a colour for each bar, black for one without, so it names one only when they agree.
+
+    The next effect starts in the left bar's colour, or in automatic colour if that is what the lamp reports.
+    """
+    body = data.mode_body
+    reading = described(body)
+    detail = reading.detail
+    fixed = getattr(body, "has_fixed_colour", None)
+    if detail is None or fixed is None:
+        return reading
+    if not fixed:
+        return replace(reading, fields={"music_colour_kept": None})
+    left = rgb(body.bar_colours[0])
+    reading = replace(reading, fields={"music_colour_kept": RED if left == _BLACK else left})
+    colours = {rgb(colour) for colour in body.bar_colours} - {_BLACK}
+    if len(colours) != 1:
+        return reading
+    return replace(reading, detail=replace(detail, colour=colours.pop(), complete=True))
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:

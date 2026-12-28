@@ -4,7 +4,6 @@ from ..status import ConnectRead, Read
 
 ON_CONNECT = (
     ConnectRead(Read.BRIGHTNESS),
-    ConnectRead(Read.GRADUAL, optional=True),
     ConnectRead(Read.POWER),
     ConnectRead(Read.COLOUR_MODE),
 )

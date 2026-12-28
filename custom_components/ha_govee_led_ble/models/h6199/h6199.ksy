@@ -12,8 +12,8 @@ meta:
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
-    - ../../protocol/blocks/early_commands
+    - ../../protocol/blocks/counted_upload
+    - ../../protocol/blocks/register_brightness_commands
     - ../../protocol/blocks/video_settings
     - ../../protocol/blocks/camera_controls
     - ../../protocol/blocks/dreamview
@@ -26,7 +26,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -35,7 +35,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -49,7 +49,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::counted_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -136,8 +136,8 @@ types:
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
-            - standard_commands::multi_sub::early_static_colour
-            - standard_commands::multi_sub::early_music
+            - standard_commands::multi_sub::static_0b
+            - standard_commands::multi_sub::music_0c
       - id: sub_body
         size: 16
         type:
@@ -148,8 +148,8 @@ types:
             'standard_commands::multi_sub::diy': diy_selector
             'standard_commands::multi_sub::music': music_selector
             'standard_commands::multi_sub::static': static_cmd
-            'standard_commands::multi_sub::early_static_colour': early_commands_static_colour
-            'standard_commands::multi_sub::early_music': early_commands_music_selector
+            'standard_commands::multi_sub::static_0b': shown_rgb_and_kelvin
+            'standard_commands::multi_sub::music_0c': protocol_1_1_music_selector
   video_command:
     doc: >
       Every setting travels together, so an edit repeats the others as the lamp reported them. The fields repeated
@@ -323,12 +323,12 @@ types:
           cases:
             'standard_status::colour_mode::video': video_reply
             'standard_status::colour_mode::static': static_reply
-            'standard_status::colour_mode::early_static': static_reply
+            'standard_status::colour_mode::static_0b': static_reply
             'standard_status::colour_mode::scene_groups': group_scene_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::music': music_reply
-            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::music_0c': music_reply
   group_scene_reply:
     seq:
       - id: composite_id
@@ -378,10 +378,10 @@ types:
             'effect_bodies::upload_subtype::palette_scene': palette_scene
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::palette_diy': palette_diy
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::fixed)
+        type: destined_palette(effect_bodies::destination_policy::fixed)
   power_cmd:
     seq:
       - id: is_on
@@ -478,7 +478,7 @@ types:
       - id: mask
         type: segment_mask
         size-eos: true
-  early_commands_static_colour:
+  shown_rgb_and_kelvin:
     instances:
       tail_size:
         value: 9
@@ -494,16 +494,16 @@ types:
           max: 0x7fff
       - id: unknown_tail
         size: tail_size
-  early_commands_music_selector:
+  protocol_1_1_music_selector:
     instances:
       tail_size:
-        value: 'mode_id == early_commands::music_mode::energetic ? 14 : (mode_id == early_commands::music_mode::rhythm ? 9
+        value: 'mode_id == register_brightness_commands::music_mode::energetic ? 14 : (mode_id == register_brightness_commands::music_mode::rhythm ? 9
           : 10)'
     doc: Only rhythm code 0x05 carries a calm flag. Energetic carries no fixed colour.
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: sensitivity
         type: u1
         valid:
@@ -512,15 +512,15 @@ types:
         type: u1
         valid:
           max: 1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
         valid:
           max: 1
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: rgb
         type: shared_values::rgb
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: unknown_tail
         size: tail_size
   white_balance:
@@ -697,9 +697,7 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed brightness flag, layout and colour stride. Layout 0 holds the palette after the steps; layout 1 holds a colour in each step.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -740,7 +738,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   layered_effect:
@@ -921,7 +919,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -937,7 +935,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -949,11 +947,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -980,7 +978,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -995,7 +993,7 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1
@@ -1053,22 +1051,22 @@ types:
       - id: payload
         size-eos: true
     instances:
-      original_music:
+      protocol_1_1_music:
         pos: 0
-        type: early_commands_music_reply
-      modern_music:
+        type: protocol_1_1_music_reply
+      styled_music:
         pos: 0
         type: standard_status::styled_music_reply(false)
-  early_commands_music_reply:
+  protocol_1_1_music_reply:
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: raw_sensitivity
         type: u1
       - id: style
         type: u1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
         if: has_colour_flag
@@ -1081,7 +1079,7 @@ types:
       sensitivity:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
       has_colour_flag:
-        value: mode_id != early_commands::music_mode::energetic
+        value: mode_id != register_brightness_commands::music_mode::energetic
   version_reply:
     seq:
       - id: text_bytes
@@ -1355,31 +1353,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   members_reply:
     doc: Each DreamView member's connection, one byte per slot in group order; zero means not connected.
     seq:

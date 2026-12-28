@@ -1,4 +1,4 @@
-"""The remapped controller's unsolicited brightness report."""
+"""The unsolicited brightness report, which reads zero as the lowest level."""
 
 from typing import TYPE_CHECKING
 
@@ -16,4 +16,4 @@ def _brightness_report(_model: Resolved, body: object) -> dict[str, int]:
     return {"brightness": 1} if isinstance(body, _REPORT) and body.value == 0 else {}
 
 
-REMAPPED_REPORTS = OwnProtocol(replies={Read.BRIGHTNESS: _brightness_report})
+BRIGHTNESS_REPORTS = OwnProtocol(replies={Read.BRIGHTNESS: _brightness_report})

@@ -19,7 +19,7 @@ Leaving the editor does not restore the light.
 If something else changes the light's colour or effect, the next Live edit stops Live and Studio says why.
 A successful Apply or newer light command takes precedence.
 On H70C2, changing only sensitivity in a confirmed Live preview keeps the uploaded music settings on the lamp,
-except for Energetic, Rhythm, Spectrum and Rolling.  After reconnecting, Studio sends the full settings again.
+except for Energic, Rhythm, Spectrum and Rolling.  After reconnecting, Studio sends the full settings again.
 **Effect off** restores a known static appearance only when the light accepts a static colour command.
 
 ## External Edit
@@ -32,8 +32,12 @@ See [known limits](known-problems.md) for what the light cannot report.
 
 ## Editors
 
-On H617A, H617C, H617E, H617F and H619A, **Advanced** offers 13 starting points across seven families.
-Choose a reverse template to start a moving pattern near the far end of the strip.
+On H1A42, H1A43, H6102, H6117, H6125, H6127, H6144, H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5,
+**Effects** offers 13 layer templates across seven families.
+H70C2 offers one template from each family.
+On H612A, H617A, H617C, H617E, H617F, H618A and H619A, authored layered effects are always sent with brightness algorithm 1;
+templates keep their own.
+Colorful meteor 2 and Colorful meteor shower 2 start near the far end of the strip.  Bloom 2 and Stack 2 move the other way.
 Variants share a playback number, so the strip cannot report which variant is playing.
 
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
@@ -49,8 +53,8 @@ On H607C, changing the pole or base in paired music keeps the separate palettes 
 
 H607C paired palettes start with both pole and base.  Choose **Remove base** for a pole-only effect or **Add base** to restore the default base without changing the pole.
 
-H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or Blinking with Sections in older drafts before applying.
-For Blinking, choose Whole strip or Cycle.
+H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Crossing or Twinkle with Subsection in older drafts before applying.
+For Twinkle, choose Whole or Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 
@@ -87,7 +91,7 @@ Deletion does not erase the design from the light.  Uploads can replace designs 
 
 The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
 The H6008 Smart LED Bulb is a single RGBWW bulb with whole-bulb dimming, RGB colour, 2700–6500 K white, built-in scenes and custom palette effects.
-On these bulbs, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
+On these bulbs, choose **Single** to animate the whole bulb with Gradient, Jumping, Twinkle or Breathe, or **Multi** to mix styles.
 
 ### Strips: H613B, H613C, H613D, H613E, H6144, H6159 and H6195
 
@@ -95,11 +99,11 @@ The H613B (10 m), H613C (15 m), H613D (20 m) and H613E (30 m) are Bluetooth RGB 
 Power, brightness, colour, scenes, music and palette effects apply to the whole strip.
 Pick a scene or onboard music mode from the light's **Effect** list.
 In Studio, use **Basic** or **Mixed** to make a whole-strip palette effect.
-Before firmware 1.03.00, the original controller offers seven scenes and protocol 10/1 adds Sunrise and Sunset.
-Protocol 10/2 offers the full catalogue even on earlier firmware.
+Before firmware 1.03.00, protocol 65535/255 offers seven scenes.
+Protocols 10/1 and 10/2 offer the full catalogue even on earlier firmware.
 
 The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
-Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
+Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Twinkle, separately or combined.
 Use the light's effect list for scenes and onboard music available on your controller.
 
 H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
@@ -124,17 +128,26 @@ On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 
 On H60B2, turn on the bottom, middle or top light to wake just that head.
 Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
-On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block or Fade.
+On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block, Fade or Spin.
+Spin 1 and Spin 2 send meteors around the ring; set their lights, trail length and duration.
+Each Spatial motion also has a background colour, blue by default.
 Choose **Paint** instead to colour individual positions.
+Choose **Canvas layers and frames** for Graffiti: up to five painted layers, shown together or in turn, each with its own motion, speed and brightness.
+Each canvas row is one ring, from the centre outwards.
+Frames last 0.1 to 0.9 seconds in tenths, or 1 to 30 whole seconds.
 On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
 
-H60B0 offers fades for the whole light or top and the side, depending on its controller.
+H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
+On protocol 1/1 and 1/2, choose Gradient, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colorful for the whole light, or **Side gradient**.
+On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side, or **Top gradient**.
+Graffiti, Gleam and Diffuse accept a single colour; the others need two.  Cover turns clockwise or anticlockwise, and Gleam has a background colour.
+On protocol 1/3, Top breathe, Top twinkle and Top jumping also accept a single colour, and Meteor can be colourful with or without a top effect.
 
-H6022 offers eleven Basic choices across Breath, Gradual, Fire, Stream, Fantasy, Colour wall and Shimmer, without Mixed.
-Gradual and Stream need at least two colours.  Only Stream, Fantasy and Colour wall allow speed zero.
-H6022 music sets Energetic and Rhythm to Dynamic or Soft, and turns Gradient on or off for the other modes except Meteor.
-Rolling and Fountain move up or down, and Meteor left or right.  Spectrum needs at least three colours;
+H6022 offers eleven Basic choices across Breathe, Gradient, Fire, Rainbow, Dream, Graffiti and Gleam, without Mixed.
+Gradient and Rainbow need at least two colours.  Only Rainbow, Dream and Graffiti allow speed zero.
+H6022 music sets Energic and Rhythm to Dynamic or Soft, and turns Gradient on or off for the other modes except Meteor shower.
+Light Waves and Dandelion move up or down, and Meteor shower left or right.  Spectrum needs at least three colours;
 Rolling, Separation and Fountain need two.
 
 On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
@@ -149,19 +162,19 @@ Saved projections are separate from the projector's first-use initialisation.
 
 **Initialise projector** turns the lamp and its projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
 Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
-On 1/2 and 2/1, use a scene or a complete saved projection instead.  Initialising the lamp does not enable individual edits on those revisions.
-On protocol 1/1, turn projection on in native appearance mode to edit the stars and aurora independently.
+On 1/2 and 2/1, they edit the last look edited in Home Assistant, starting from green and blue aurora with flickering, moving stars.
+Initialising does not change that look.
+Turn projection on in native appearance mode to edit the stars and aurora independently.
 Keep at least one source on during live edits.  To turn both off, use **Projection**, or the main light to turn off the sound as well.
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
 
 ### Outdoor and curtain lights: H7025, H7046, H705F and H70B1
 
-On H7025, music modes start from defaults for the configured one or two strings of 15 bulbs.
-Piano Keys and Day and Night move faster on two strings.
+On H7025, music modes start from defaults for one string of 15 bulbs.
 **Flow** offers forward or reverse movement in one to three groups, and **Day and Night** offers one to three pieces.
 
-On H7046, numbered palettes offer preset variations.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
-Bulb previews move up, down or both ways as the chosen variation does; other effects only change colour in the preview.
+On H7046, numbered palettes offer preset styles.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
+Bulb previews move up, down or both ways as the chosen style does; other effects only change colour in the preview.
 On H7046 controllers with protocol 1/2 or 1/3, **Draw** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
 Protocol 1/1 cannot draw.  There, **Canvas → New** gives each of the 20 bulbs one still colour, or three blended from top to bottom,
 and **Canvas → Effect per bulb** gives bulbs their own effects.  Canvases of 20 separate bulbs saved earlier still work on every protocol.
@@ -181,3 +194,30 @@ On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or fra
 Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
 within a frame, not the time before the next frame.  Choose **Still** for no movement.
 **Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
+On H70B1, **Advanced → Import GIF** crops a GIF of up to 4 MB to the 20 × 26 grid and keeps its frame timing.
+Frames shorter than 20 ms last 100 ms.
+**Zoom**, **Horizontal position** and **Vertical position** choose the part of the picture.  Saved effects keep the cropped frames, so choose the GIF again to change the crop.
+The curtain takes one upload of about 4.9 KB of pictures.
+Studio keeps as many frames as fit, spread evenly through the GIF, each lasting until the next.
+Plain pictures fit about 60 frames, and detailed ones fewer.
+**Smudge** plays up to eight colours as **Graffiti** or **Cover**.  **Cover** also offers **Colorful** and an up or down **Direction**.
+**Undulate** plays as **Ribbon**, **Mountain Peak**, **Flame** or **Double Helix**.  Mountain Peak sets the **Max Point**, **Frequency** and whether the waves share a colour.
+Ribbon sets where its blocks start across the curtain, their **Color Block Length**, **Frequency** and **Colour**, and its **Y-axis Range**.
+The range spans at least 10 rows and 5 more than the block length.  With **Group Effect** set to **Individual**, a second group has its own settings and **Group 2 colors**.
+Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect**.
+**Spin** plays as **Lollipop** or **Windmill** with 2 to 10 **Equal Portions**.  Windmill turns around a corner or the centre of the curtain.
+With one colour, Spin keeps three portions round the centre, as on the app's Basic page.
+**Flow** plays as **Flexing**, **Rippling**, **Rise & Fall** or **Alternate**, each with a **Direction**.
+Flexing and Alternate move towards the middle or in and out around a point.  Rippling and Rise & Fall move up, down, left, right, into a point or out of one.
+A point direction also sets the **Point Shape** and one of nine **Effect Center Point** positions.
+Flexing sets **Progressive Brightness**, Rippling sets the **Color Block Length** and Rise & Fall sets **Circuit**.  Rippling, Rise & Fall and Alternate offer a **Gradient Effect**.
+**Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Bounce**.
+Bouncing Ball sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans.  Candy Crush takes 3 to 8 colours and sets a **Rectangle Size**.
+Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 1 to 15.
+Bounce draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
+Fireworks has no speed.  Bloom and Fireworks play on a **Background color**, the dimmest white unless another is chosen.
+**Stacking** plays as **Layer**, **Fill**, **Fade** or **Release** with the Layer directions, **Color Block Length** and **Gradient Effect**.
+Fade and Release also choose whether the blocks share a **Colour**.
+**Linearity** plays as **Pixel**, **Splice**, **Padding** or **Vibrate**, snaking from a corner or converging and spreading in either rotation.
+Pixel, Splice and Vibrate set a **Color Block Length** of 10 to 50 in steps of 10.  Pixel and Splice offer a **Gradient Effect**.
+Splice also chooses whether the blocks share a **Colour**, and Padding sets **Progressive Brightness**.

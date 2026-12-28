@@ -6,6 +6,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers.effect_bodies import Subtype
+from .. import music_labels
 from ..vocab import (
     BLUE,
     GREEN,
@@ -57,6 +58,7 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
 
 def _mode(
     slug: str,
+    label: str,
     minimum_colours: int = 1,
     *,
     palette: tuple[Rgb, ...] = MUSIC_PALETTE,
@@ -69,6 +71,10 @@ def _mode(
         MusicPreset(palette, settings),
         parameters=parameters or {},
         palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=label,
     )
 
 
@@ -76,8 +82,8 @@ def _base(colour: Rgb) -> dict[str, MusicParameterSpec]:
     return {"base_colour": MusicParameterSpec("colour", colour), "relative_brightness": _BRIGHTNESS}
 
 
-def _background(slug: str, minimum_colours: int = 1, base: Rgb = BLUE) -> MusicMode:
-    return _mode(slug, minimum_colours, parameters=_base(base), base_colour=base, relative_brightness=20)
+def _background(slug: str, label: str, minimum_colours: int = 1, base: Rgb = BLUE) -> MusicMode:
+    return _mode(slug, label, minimum_colours, parameters=_base(base), base_colour=base, relative_brightness=20)
 
 
 _DANDELION = {
@@ -85,11 +91,11 @@ _DANDELION = {
     "colourful_effect": MusicParameterSpec("switch", True),
 }
 
-_SHARED = (
-    _mode("energetic"),
-    _mode("fire"),
+_FIRST_TAB_BEFORE_RHYTHM = (
+    _background("ripple", "Ripple"),
     _mode(
         "separation",
+        music_labels.SEPARATION,
         2,
         parameters={"gradient": MusicParameterSpec("switch", False), "direction": MusicParameterSpec.choice(_UPWARD)},
         gradient=0,
@@ -97,29 +103,66 @@ _SHARED = (
         reserved=0,
         speed=99,
     ),
-    _background("hopping"),
-    _background("bloom", base=_BLOOM_BASE),
-    _background("gridding", 2),
-    _background("ripple"),
-    _mode("kaleidoscope", 2),
-    _background("meteor_shower"),
-    _mode("flexing", 2),
-    _mode("sky", palette=(GREEN,), parameters={"base_colour": MusicParameterSpec("colour", BLUE)}, base_colour=BLUE),
-    _mode("color_painting", parameters=_base(BLUE), reserved=0, base_colour=BLUE, relative_brightness=20),
-    _background("drifting", 3),
-    _mode("windmill", 3, parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)}, direction=_CLOCKWISE),
+    _mode("flexing", music_labels.FLEXING, 2),
+    _mode("kaleidoscope", "Kaleidoscope", 2),
+    _mode("energetic", music_labels.ENERGIC),
+)
+_FIRST_TAB_AFTER_RHYTHM = (
+    _background("gridding", "Gridding", 2),
+    _mode(
+        "windmill",
+        music_labels.WINDMILL,
+        3,
+        parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)},
+        direction=_CLOCKWISE,
+    ),
+)
+_SECOND_TAB = (
+    _mode("fire", music_labels.FIRE),
+    _mode(
+        "sky",
+        "Sky",
+        palette=(GREEN,),
+        parameters={"base_colour": MusicParameterSpec("colour", BLUE)},
+        base_colour=BLUE,
+    ),
+    _mode(
+        "color_painting",
+        music_labels.COLOR_PAINTING,
+        parameters=_base(BLUE),
+        reserved=0,
+        base_colour=BLUE,
+        relative_brightness=20,
+    ),
+    _background("bloom", music_labels.BLOOM, base=_BLOOM_BASE),
+    _background("meteor_shower", music_labels.METEOR_SHOWER),
+    _background("hopping", music_labels.HOPPING),
+    _background("drifting", "Drifting", 3),
 )
 
-EARLY_MUSIC = counted_palette(
-    *_SHARED,
-    _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
-    _mode("rhythm", style=1),
+MUSIC_BELOW_1_00_25 = counted_palette(
+    *_FIRST_TAB_BEFORE_RHYTHM,
+    _mode("rhythm", music_labels.RHYTHM, style=1),
+    *_FIRST_TAB_AFTER_RHYTHM,
+    *_SECOND_TAB,
+    _mode(
+        "dandelion",
+        music_labels.DANDELION,
+        2,
+        parameters=_DANDELION,
+        direction=_RISING,
+        colourful_effect=1,
+    ),
     upload=_write_body,
 )
 MUSIC = counted_palette(
-    *_SHARED,
+    *_FIRST_TAB_BEFORE_RHYTHM,
+    _mode("beat_a", "Beat A", style=0),
+    *_FIRST_TAB_AFTER_RHYTHM,
+    *_SECOND_TAB,
     _mode(
         "dandelion",
+        music_labels.DANDELION,
         2,
         parameters={**_DANDELION, **_base(BLUE)},
         direction=_RISING,
@@ -127,7 +170,6 @@ MUSIC = counted_palette(
         base_colour=BLUE,
         relative_brightness=20,
     ),
-    _mode("beat_a", style=0),
-    _mode("beat_b", style=1),
+    _mode("beat_b", "Beat B", style=1),
     upload=_write_body,
 )

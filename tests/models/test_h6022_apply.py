@@ -9,10 +9,11 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy, frames
+from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 LAMP_SKU = "H6022"
-MODEL = MODELS[LAMP_SKU].resolve()
+MODEL = resolve_for(MODELS[LAMP_SKU])
 
 
 @pytest.mark.parametrize(
@@ -22,7 +23,7 @@ MODEL = MODELS[LAMP_SKU].resolve()
 async def test_apply_to_selected_destination(hass, setup_entry, lamp, hass_ws_client, family, palette, body) -> None:
     entry = await setup_entry(LAMP_SKU)
     client = await hass_ws_client(hass)
-    content = {"kind": "palette", "family": family, "variant": 0, "speed": 50, "palette": palette}
+    content = {"kind": "palette", "family": family, "style": 0, "speed": 50, "palette": palette}
     item = await saved(client, "Test palette", content)
     mark = len(lamp.written)
     result = await ws(
@@ -45,7 +46,7 @@ async def test_apply_to_selected_destination(hass, setup_entry, lamp, hass_ws_cl
 
 
 @pytest.mark.parametrize(
-    ("family", "variant", "speed", "body"),
+    ("family", "style", "speed", "body"),
     [
         (15, 0, 1, "0f 00 01"),
         (9, 0, 0, "09 00 00"),
@@ -58,9 +59,9 @@ async def test_apply_to_selected_destination(hass, setup_entry, lamp, hass_ws_cl
         (83, 0, 1, "53 00 01"),
     ],
 )
-def test_basic_palette(family, variant, speed, body) -> None:
+def test_basic_palette(family, style, speed, body) -> None:
     palette = [[1, 2, 3]] if family != 9 else [[1, 2, 3], [4, 5, 6]]
-    content = {"kind": "palette", "family": family, "variant": variant, "speed": speed, "palette": palette}
+    content = {"kind": "palette", "family": family, "style": style, "speed": speed, "palette": palette}
     intent = compile_content(MODEL, content, diy_code=37).intent
     ((_, envelope),) = uploads(frames(MODEL, intent))
     colours = "06 010203 040506" if family == 9 else "03 010203"
@@ -74,16 +75,16 @@ def test_basic_palette(family, variant, speed, body) -> None:
 
 
 def test_gradual_refusals() -> None:
-    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    content = {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[255, 0, 0]]}
     with pytest.raises(EffectError, match="2 to 8"):
         compile_content(MODEL, content, diy_code=37)
     with pytest.raises(EffectError, match="DIY destination from 1 to 240"):
         compile_content(MODEL, {**content, "palette": [[255, 0, 0], [0, 0, 255]]}, diy_code=0)
     valid = {**content, "palette": [[255, 0, 0], [0, 0, 255]]}
-    for field in ("family", "variant"):
+    for field in ("family", "style"):
         with pytest.raises(EffectError, match="not in the catalogue"):
             compile_content(MODEL, {**valid, field: False}, diy_code=37)
     intent = compile_content(MODEL, valid, diy_code=37).intent
     assert isinstance(intent, PaletteDiy)
-    with pytest.raises(ValueError, match="variants"):
+    with pytest.raises(ValueError, match="styles"):
         frames(MODEL, replace(intent, pairs=((0, 1),)))

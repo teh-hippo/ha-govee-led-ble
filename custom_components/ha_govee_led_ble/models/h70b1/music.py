@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body
+from .. import music_labels
 from ..vocab import BLUE, MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h70b1")
@@ -25,19 +26,43 @@ _MODES = (
         _MODE.meteor_shower,
         MusicPreset(MUSIC_PALETTE, {"direction": _LEFT}),
         parameters={"direction": MusicParameterSpec.choice(_LEFT)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.METEOR_SHOWER,
+        palette_range=(1, 8),
     ),
-    MusicMode("cross_star", _MODE.cross_star, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "cross_star",
+        _MODE.cross_star,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Crossing",
+        palette_range=(1, 8),
+    ),
     MusicMode(
         "dream_colour",
         _MODE.dream_colour,
         MusicPreset(MUSIC_PALETTE, {"shape": _MIXED}),
         parameters={"shape": MusicParameterSpec.choice(_MIXED)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Dream color",
+        palette_range=(1, 8),
     ),
     MusicMode(
         "floating_mist",
         _MODE.floating_mist,
         MusicPreset(MUSIC_PALETTE, {"position": _RANDOM}),
         parameters={"position": MusicParameterSpec.choice(_RANDOM)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Floating Mist",
+        palette_range=(1, 8),
     ),
     MusicMode(
         "spectrum",
@@ -48,18 +73,46 @@ _MODES = (
             "colourful_effect": MusicParameterSpec("switch", True),
             "ball_colour": MusicParameterSpec("colour", (255, 255, 255)),
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.SPECTRUM,
+        palette_range=(1, 8),
     ),
-    MusicMode("falling_sand", _MODE.falling_sand, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "falling_sand",
+        _MODE.falling_sand,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Falling Sand",
+        palette_range=(1, 8),
+    ),
 )
 
 _EXTENDED = (
     *_MODES,
-    MusicMode("colour_flip", _MODE.colour_flip, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "colour_flip",
+        _MODE.colour_flip,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Color Flip",
+        palette_range=(1, 8),
+    ),
     MusicMode(
         "christmas_night",
         _MODE.christmas_night,
         MusicPreset(MUSIC_PALETTE, {"base_colour": BLUE}),
         parameters={"base_colour": MusicParameterSpec("colour", BLUE)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Christmas Night",
+        palette_range=(1, 8),
     ),
 )
 

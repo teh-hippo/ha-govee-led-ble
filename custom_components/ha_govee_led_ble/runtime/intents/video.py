@@ -4,8 +4,8 @@ from dataclasses import replace
 from typing import Any
 
 from ...models.product import Resolved
-from ...models.video import PICTURE_RANGE, BlankScreenControl, FreshVideo, VideoControl
-from ...models.vocab import Capability, ReadName, VideoSetting, VideoSettings
+from ...models.video import BlankScreenControl, FreshVideo, VideoControl
+from ...models.vocab import Capability, ReadName, VideoSetting
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from ...protocol.writers import video_settings
@@ -75,12 +75,12 @@ def blank_screen(m: Resolved) -> BlankScreenControl:
     return m.video.blank_screen
 
 
-def _check_requested(intent: VideoIntent) -> None:
+def _check_requested(intent: VideoIntent, levels: tuple[int, int]) -> None:
     """Limit what was asked for. A value repeated from the lamp was not."""
     for name in ("whole_screen", "sound_effects"):
         if name not in intent.reported and (value := getattr(intent, name)) is not None and type(value) is not bool:
             raise ValueError(f"video {name} must be Boolean")
-    low, high = PICTURE_RANGE
+    low, high = levels
     for name in ("saturation", "softness", "brightness"):
         value = getattr(intent, name)
         if name not in intent.reported and value is not None and (type(value) is not int or not low <= value <= high):
@@ -89,12 +89,12 @@ def _check_requested(intent: VideoIntent) -> None:
 
 def _video(m: Resolved, intent: VideoIntent) -> bytes:
     assert m.video is not None
-    if m.video.contract.compose is None:
+    if m.video.contract.compose is None or m.video.contract.unsaid is None:
         raise ValueError("this video layout requires a fresh mode reply")
     if intent.capture is not None or intent.zones is not None:
         raise ValueError("this video layout does not support inline settings")
-    _check_requested(intent)
-    defaults = VideoSettings()
+    _check_requested(intent, m.video.contract.levels)
+    defaults = m.video.contract.unsaid
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
     )
@@ -118,7 +118,7 @@ def check_video(m: Resolved, intent: VideoIntent) -> tuple[VideoSettingIntent, .
     video_source(m, intent.mode)
     if intent.brightness is not None:
         raise ValueError("this video layout has no whole-strip brightness field")
-    _check_requested(intent)
+    _check_requested(intent, m.video.contract.levels)
     if intent.sound_effects:
         _require(m, VideoSetting.SOUND_EFFECTS)
     if intent.zones is not None and fresh.takes_zones:

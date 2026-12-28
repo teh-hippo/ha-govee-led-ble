@@ -3,9 +3,11 @@ import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import { bulbStyles } from "./bulb-styles";
 import {
-  actions, adjacentDuration, banks, blankDrawing, capacity, composition, durationAt, durationPosition, editable, paintLine, reorder, retarget,
-  ordered, rowOffset, rowWidth, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
+  actions, banks, blankDrawing, capacity, composition, durationScale, editable, paintLine, reorder, retarget,
+  allowedText, ordered, picturePixels, rowOffset, rowWidth, textLayer, type DrawingCatalogue, type DrawingContent, type DrawingLayer,
+  type Picture, type Role,
 } from "./drawing-model";
+import { DEFAULT_CROP, type GifCrop } from "./gif-model";
 import "./reorderable-strip";
 import "./single-colour-field";
 import "./segmented-control";
@@ -50,6 +52,8 @@ class DrawingEditor extends LitElement {
   @state() private tool: Tool = "paint";
   @state() private ink: RGB = [255, 0, 0];
   @state() private stop: RGB = [0, 0, 255];
+  @state() private picture?: { source: Picture; crop: GifCrop; pixels: string };
+  @state() private pictureError = "";
   @state() private stroke?: { pointer: number; start: number; last: number; pixels: DrawingLayer["pixels"] };
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
@@ -81,6 +85,7 @@ class DrawingEditor extends LitElement {
     this.pendingDuration = undefined;
     this.selected = index;
     this.targetWarning = "";
+    this.pictureError = "";
     this.stroke = undefined;
   }
 
@@ -130,6 +135,47 @@ class DrawingEditor extends LitElement {
     this.commit({ layers });
   }
 
+  private showPicture(source: Picture, crop: GifCrop) {
+    const pixels = picturePixels(source, this.catalogue, this.layer.target, crop);
+    this.picture = { source, crop, pixels: JSON.stringify(pixels) };
+    this.patch({ pixels });
+  }
+
+  private async importPicture(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    const selected = this.selected;
+    try {
+      const image = await createImageBitmap(file);
+      const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height }).getContext("2d")!;
+      canvas.drawImage(image, 0, 0);
+      const { data } = canvas.getImageData(0, 0, image.width, image.height);
+      const source = { width: image.width, height: image.height, rgba: data };
+      image.close();
+      if (this.selected !== selected || this.layer.text) return;
+      this.pictureError = "";
+      this.showPicture(source, DEFAULT_CROP);
+    } catch {
+      this.pictureError = "This file is not a picture Studio can read.";
+    }
+  }
+
+  private pictureTools() {
+    // The crop stays adjustable while the layer still holds what the picture made.
+    const picture = this.picture?.pixels === JSON.stringify(this.layer.pixels) ? this.picture : undefined;
+    const slider = (field: keyof GifCrop, label: string, minimum: number) => this.slider(label, picture!.crop[field],
+      value => this.showPicture(picture!.source, { ...picture!.crop, [field]: value }), minimum);
+    return html`
+      <label class="field"><span class="parameter-label">Picture file</span>
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" ?disabled=${this.disabled || this.previewFrame !== undefined}
+          @change=${this.importPicture}>
+      </label>
+      ${this.pictureError ? html`<span role="alert">${this.pictureError}</span>` : nothing}
+      ${picture ? [slider("zoom", "Picture zoom", 10), slider("x", "Picture horizontal position", 0), slider("y", "Picture vertical position", 0)] : nothing}`;
+  }
+
   private draw(from: number, to: number, pixels = this.layer.pixels) {
     return paintLine({ ...this.layer, pixels }, this.catalogue, from, to,
       this.tool === "erase" ? null : this.ink, this.tool === "gradient" ? this.stop : undefined);
@@ -146,7 +192,7 @@ class DrawingEditor extends LitElement {
   }
 
   private begin(event: PointerEvent) {
-    if (this.disabled || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
+    if (this.disabled || this.layer.text || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
     const start = this.point(event);
     if (!editable(this.layer.target, start, this.catalogue)) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
@@ -184,7 +230,7 @@ class DrawingEditor extends LitElement {
     const pixels = this.stroke?.pixels ?? displayed.pixels;
     const others = mode === "overlay" ? layers.filter((_, i) => i !== this.selected).reverse() : [];
     context.clearRect(0, 0, canvas.width, canvas.height);
-    pixels.forEach((pixel, index) => {
+    Array.from({ length: width * this.catalogue.height }, (_, index) => pixels[index] ?? null).forEach((pixel, index) => {
       if (!editable(displayed.target, index, this.catalogue)) return;
       const x = (index % width + rowOffset(this.catalogue, Math.floor(index / width))) * size;
       const y = Math.floor(index / width) * size;
@@ -201,7 +247,7 @@ class DrawingEditor extends LitElement {
         context.fillRect(x + 1, y + 1, size - 2, size - 2);
       }
       context.globalAlpha = 1;
-      if (!pixel && !playing) {
+      if (!pixel && !playing && !displayed.text) {
         context.fillStyle = "#8888";
         context.fillRect(x + size / 2 - 2, y + size / 2 - 2, 4, 4);
       }
@@ -257,6 +303,11 @@ class DrawingEditor extends LitElement {
             ?disabled=${layers.length < 2} @click=${() => playing ? this.stopPreview() : this.play()}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d=${playing ? "M5 5h14v14H5Z" : "M6 4v16l14-8Z"}></path></svg>
           </button>` : nothing}
+        ${this.catalogue.text && role === this.layer.role ? html`
+          <button slot="actions" class="compact-action" title="Add text ${name}" aria-label="Add text ${name}"
+            ?disabled=${this.disabled || capacity(role, layers, this.catalogue) <= 0}
+            @click=${() => this.commit({ layers: [...layers, textLayer(this.layer, this.catalogue.text!)] }, layers.length)}>T</button>
+        ` : nothing}
         ${role === this.layer.role ? html`
           <button slot="actions" class="compact-action" title="Duplicate ${name}" aria-label="Duplicate ${name}"
             ?disabled=${this.disabled || capacity(role, layers, this.catalogue) <= 0}
@@ -299,7 +350,11 @@ class DrawingEditor extends LitElement {
   }
 
   private motion(layer: DrawingLayer) {
-    return this.catalogue.still && !layer.speed ? "Still" : actionNames[layer.action];
+    return this.catalogue.still && !layer.speed ? "Still" : this.actionName(layer.action);
+  }
+
+  private actionName(action: number) {
+    return this.catalogue.action_names[String(action)] ?? actionNames[action];
   }
 
   private get frameDefault() {
@@ -311,7 +366,7 @@ class DrawingEditor extends LitElement {
     const label = shared ? "Default frame duration (secs)" : "Frame duration (secs)";
     const duration = shared ? this.frameDefault : this.layer.duration;
     const shown = this.pendingDuration?.shared === shared ? this.pendingDuration.value : duration;
-    const maximum = this.catalogue.duration_max;
+    const scale = durationScale(this.catalogue);
     const commit = (next: number) => {
       this.pendingDuration = undefined;
       if (shared) this.defaultDuration = next;
@@ -319,17 +374,17 @@ class DrawingEditor extends LitElement {
     };
     return html`
       <div class="timing">
-        <govee-slider-control .label=${label} .minimum=${0} .maximum=${100} .step=${0.01}
-          .value=${durationPosition(duration, maximum)} .disabled=${this.disabled}
+        <govee-slider-control .label=${label} .minimum=${0} .maximum=${scale.maximum} .step=${scale.step}
+          .value=${scale.position(duration)} .disabled=${this.disabled}
           .valueText=${`${shown / 1000} s`}
           @keydown=${(event: KeyboardEvent) => {
             const increase = event.key === "ArrowRight" || event.key === "ArrowUp";
             if (!increase && event.key !== "ArrowLeft" && event.key !== "ArrowDown") return;
             event.preventDefault();
-            commit(adjacentDuration(duration, increase, maximum));
+            commit(scale.adjacent(duration, increase));
           }}
           @value-changed=${({ detail }: CustomEvent<{ value: number; interaction: string }>) => {
-            const next = durationAt(detail.value, maximum);
+            const next = scale.at(detail.value);
             if (detail.interaction === "changing") this.pendingDuration = { shared, value: next };
             else commit(next);
           }}></govee-slider-control>
@@ -341,7 +396,7 @@ class DrawingEditor extends LitElement {
   }
 
   private detail() {
-    const { target, role, priority, speed, action } = this.layer;
+    const { target, role, priority, speed, action, brightness, text } = this.layer;
     const still = this.catalogue.still && speed === 0;
     const shared = !Object.keys(this.catalogue.roles).length;
     const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
@@ -365,18 +420,48 @@ class DrawingEditor extends LitElement {
           this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? 50 : speed });
         }}>
           ${this.catalogue.still ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
-          ${actions(target, this.catalogue, mode === "overlay" && layers.length === 1)
-            .map(id => html`<option value=${id} .selected=${!still && action === id}>${actionNames[id]}</option>`)}
+          ${(text ? this.catalogue.text!.actions : actions(target, this.catalogue, mode === "overlay" && layers.length === 1))
+            .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>
       </label>
       ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.catalogue.speed_min)}
+      ${brightness === undefined ? nothing : this.slider("Layer Brightness", brightness, brightness => this.patch({ brightness }), 0)}
       ${role === "frame" ? this.timing() : nothing}
       ${mode === "mixed" && ordered(this.catalogue, mode, role)
         ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, this.catalogue.max_layers) : nothing}
     </div>`;
   }
 
+  private historyButtons() {
+    return html`
+      <button ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
+      <button class="redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>`;
+  }
+
+  private textTools() {
+    const text = this.layer.text!;
+    const rules = this.catalogue.text!;
+    const update = (patch: Partial<typeof text>) => this.patch({ text: { ...text, ...patch } });
+    return html`<section class="card stack">
+        <div class="parameter-options toolbar" role="group" aria-label="Drawing tools">${this.historyButtons()}</div>
+        <label class="field"><span class="parameter-label">Text</span>
+          <input type="text" .value=${text.value} maxlength=${rules.max_length} ?disabled=${this.disabled}
+            @change=${(event: Event) => {
+              const input = event.target as HTMLInputElement;
+              input.value = allowedText(input.value, rules);
+              update({ value: input.value });
+            }}>
+        </label>
+        <p class="muted">English letters, digits and common punctuation. The grid does not show the text.</p>
+        ${this.colour("Text colour", text.colour, colour => update({ colour }))}
+        ${this.choices("Size", text.size, rules.sizes, size => update({ size }))}
+        ${this.choices("Position", text.position, rules.positions, position => update({ position }))}
+        ${this.detail()}
+      </section>`;
+  }
+
   private drawingTools() {
+    if (this.layer.text) return this.textTools();
     const playing = this.previewFrame !== undefined;
     return html`<section class="card stack">
         <div class="parameter-options toolbar" role="group" aria-label="Drawing tools">
@@ -384,14 +469,14 @@ class DrawingEditor extends LitElement {
             <button type="button" aria-pressed=${this.tool === tool} ?disabled=${this.disabled || playing} @click=${() => this.tool = tool}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${path}></path></svg>${label}
             </button>`)}
-          <button ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
-          <button class="redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>
+          ${this.historyButtons()}
           <button ?disabled=${this.disabled || playing || !this.layer.pixels.some(Boolean)}
             title="Clear this ${layerName(this.layer.role)}" @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"></path></svg>Clear ${layerName(this.layer.role)}</button>
         </div>
         ${this.tool === "erase" ? nothing : this.colour(this.tool === "gradient" ? "Start colour" : "Brush colour", this.ink, ink => this.ink = ink)}
         ${this.tool === "gradient" ? this.colour("End colour", this.stop, stop => this.stop = stop) : nothing}
+        ${this.catalogue.pictures ? this.pictureTools() : nothing}
         ${this.detail()}
       </section>`;
   }
@@ -406,7 +491,7 @@ class DrawingEditor extends LitElement {
         ${this.drawingTools()}
         <section class="card">
           <div class=${bulb ? "globe" : ""}>
-          <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || this.previewFrame !== undefined}
+          <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || !!this.layer.text || this.previewFrame !== undefined}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
             @pointercancel=${this.finish} @lostpointercapture=${this.finish}></canvas>
           </div>

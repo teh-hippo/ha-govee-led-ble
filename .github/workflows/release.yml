@@ -11,6 +11,10 @@ on:
         options:
           - stable
           - rc
+      summary:
+        description: Release notes, about five plain sentences on what changed for users
+        required: true
+        type: string
       force_major:
         description: Intentionally start the next major version from the last stable release
         required: false
@@ -56,7 +60,12 @@ jobs:
       - name: Require current, validated master
         env:
           GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ inputs.summary }}
         run: |
+          if [[ "$SUMMARY" != *[![:space:]]* ]]; then
+            echo "::error::Write a release summary before publication."
+            exit 1
+          fi
           case "$RELEASE_CHANNEL" in
             stable|rc) ;;
             *) echo "::error::Unknown release channel"; exit 1 ;;
@@ -150,18 +159,21 @@ jobs:
           fi
           "${semantic_release[@]}" "${args[@]}"
 
-      - name: Save release identity and generated notes
+      - name: Save release identity and notes
         if: ${{ steps.semantic_release.outputs.released == 'true' }}
         env:
-          RELEASE_NOTES: ${{ steps.semantic_release.outputs.release_notes }}
+          SUMMARY: ${{ inputs.summary }}
           RELEASE_TAG: ${{ steps.semantic_release.outputs.tag }}
           RELEASE_SHA: ${{ steps.semantic_release.outputs.commit_sha }}
           IS_PRERELEASE: ${{ steps.semantic_release.outputs.is_prerelease }}
         run: |
           mkdir -p release-metadata
+          previous_tag="$(git describe --tags --abbrev=0 --match 'v*' "$SOURCE_SHA")"
           {
             cat "$RUNNER_TEMP/upgrade-warning.md"
-            printf '%s\n' "$RELEASE_NOTES"
+            printf '%s\n\n' "$SUMMARY"
+            printf '[All changes](%s/%s/compare/%s...%s)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous_tag" "$RELEASE_TAG"
           } > release-metadata/release-notes.md
           printf '%s\n' "$RELEASE_TAG" > release-metadata/tag
           printf '%s\n' "$RELEASE_SHA" > release-metadata/commit

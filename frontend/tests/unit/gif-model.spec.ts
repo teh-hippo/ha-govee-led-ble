@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { cropFrames, decodeGif, DEFAULT_CROP, fitFrames, pngFrame } from "../../src/gif-model";
+
+const curtain = { width: 20, height: 26, budget: 4908 };
+const pixels = (gif: ReturnType<typeof decodeGif>, crop = DEFAULT_CROP) =>
+  cropFrames(gif, curtain, crop).map(frame => Array.from(frame.pixels, value => value.toString(16).padStart(2, "0")).join(""));
+const bytes = (base64: string) => Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+const hex = (colour: string, count = 1) => colour.repeat(count);
+// 40 × 26: red left half and blue right; then a green 4 × 4 corner patch over it; then all blue. 300, 10 and 50 ms.
+const halves = bytes("R0lGODlhKAAaAIEAAP8AAAAA/wAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAHgAAACwAAAAAKAAaAAAIaAABCBxIsGDBAAgTKly40KBDhwwjRnxIcaDEiwkrVsSIUSNFjhc9PgQp" +
+  "USREkgxNGkSZUiVBlg1dWoSZUaZAmjVt4kRo8+bOngB2BgAqlOjPnkWRHtW5VGZSpjiNRlU6FSpNqVep0gwIACH5BAEBAAMALAAAAAAEAAQAgQD/AP8AAAAA/wAAAAgJAAEIHEiwIICA" +
+  "ACH5BAEFAAEALAAAAAAUABoAgQAA/wAAAAAAAAAAAAgnAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDNq3Mixo8ePGAMCADs=");
+// 20 × 26 interlaced: the top five rows red, the rest blue.
+const banded = bytes("R0lGODdhFAAaAIEAAP8AAAAA/wAAAAAAACwAAAAAFAAaAEAIOQABCBxIsGDBAAgTKlzIsKHDhxAXGpw4MaLFiwopahyIsaPHjyBDBthIsmRFkShTqlzJsqXLlwkDAgA7");
+
+describe("GIF import", () => {
+  it("builds each frame on the last and keeps its timing", () => {
+    const gif = decodeGif(halves);
+    expect([gif.width, gif.height, gif.frames.map(frame => frame.delay)]).toStrictEqual([40, 26, [300, 10, 50]]);
+    const [, patched, blue] = pixels(gif, { ...DEFAULT_CROP, x: 0 });
+    expect(patched.slice(0, 24)).toBe(hex("00ff00", 4));
+    expect(patched.slice(24, 120)).toBe(hex("ff0000", 16));
+    expect(blue).toBe(hex("0000ff", 520));
+    expect(cropFrames(gif, curtain, DEFAULT_CROP).map(frame => frame.delay)).toStrictEqual([300, 100, 50]);
+  });
+
+  it("shows the chosen part of the picture", () => {
+    const gif = decodeGif(halves);
+    expect(pixels(gif, { ...DEFAULT_CROP, x: 0 })[0]).toBe(hex("ff0000", 520));
+    expect(pixels(gif, { ...DEFAULT_CROP, x: 100 })[0]).toBe(hex("0000ff", 520));
+    const middle = pixels(gif)[0];
+    expect(middle.slice(0, 6)).toBe("ff0000");
+    expect(middle.slice(19 * 6, 20 * 6)).toBe("0000ff");
+  });
+
+  it("reads interlaced rows in place", () => {
+    const [frame] = pixels(decodeGif(banded));
+    expect(frame).toBe(hex("ff0000", 100) + hex("0000ff", 420));
+  });
+
+  it("stores each frame as the light's RGB565 picture", async () => {
+    const png = await pngFrame(Uint8Array.from({ length: 1560 }, (_, index) => [0x9c, 0x9c, 0x9c][index % 3]), 20);
+    const view = new DataView(png.buffer);
+    expect([view.getUint32(16), view.getUint32(20), ...png.subarray(24, 29)]).toStrictEqual([20, 26, 8, 2, 0, 0, 0]);
+    const compressed = png.subarray(41, 41 + view.getUint32(33));
+    const rows = new Uint8Array(await new Response(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    expect(rows.length).toBe(26 * 61);
+    expect([...rows.subarray(0, 4)]).toStrictEqual([0, 0x9c, 0x9e, 0x9c]);
+  });
+
+  it("keeps every frame that fits one upload and spreads fewer once a byte over", () => {
+    const frames = Array.from({ length: 7 }, (_, index) => ({ image: new Uint8Array(index ? 696 : 697), duration: 100 }));
+    expect(fitFrames(frames, { budget: 7 * 696 + 1 })).toHaveLength(7);
+    const fitted = fitFrames(frames, { budget: 7 * 696 });
+    expect(fitted.map(frame => frame.duration)).toStrictEqual([100, 100, 100, 100, 100, 200]);
+  });
+
+  it("gives the first of two frames both delays and the last none, like the app", () => {
+    const frames = [{ image: new Uint8Array(96), duration: 100 }, { image: new Uint8Array(96), duration: 200 }];
+    expect(fitFrames(frames, { budget: 192 }).map(frame => frame.duration)).toStrictEqual([300, 0]);
+    expect(fitFrames(frames, { budget: 191 }).map(frame => frame.duration)).toStrictEqual([300]);
+  });
+
+  it("adds up delays already added when retrying fewer frames, like the app", () => {
+    const frames = Array.from({ length: 7 }, (_, index) => ({ image: new Uint8Array(index === 6 ? 196 : 96), duration: 10 * (index + 1) }));
+    expect(fitFrames(frames, { budget: 422 }).map(frame => frame.duration)).toStrictEqual([120, 210, 70]);
+  });
+
+  it("refuses a file that is not a GIF", () => {
+    expect(() => decodeGif(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]))).toThrow("not a GIF");
+  });
+});

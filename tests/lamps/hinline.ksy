@@ -4,7 +4,7 @@ meta:
   endian: le
   imports:
     - /protocol/blocks/standard_commands
-    - /protocol/blocks/early_commands
+    - /protocol/blocks/register_brightness_commands
     - /protocol/blocks/effect_bodies
     - /protocol/blocks/framing
     - /protocol/blocks/shared_values
@@ -185,7 +185,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::video': inline_zone_video_reply
-            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::music_0c': music_reply
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
@@ -219,24 +219,24 @@ types:
   music_reply:
     instances:
       tail_size:
-        value: 'mode_id == early_commands::music_mode::energetic ? 14 : (mode_id == early_commands::music_mode::rhythm ? 9
+        value: 'mode_id == register_brightness_commands::music_mode::energetic ? 14 : (mode_id == register_brightness_commands::music_mode::rhythm ? 9
           : 10)'
     doc: Only rhythm code 0x05 carries a calm flag. Energetic carries no fixed colour.
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: sensitivity
         type: u1
       - id: is_calm
         type: u1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: rgb
         type: shared_values::rgb
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: unknown_tail
         size: tail_size
   whole_static_reply:

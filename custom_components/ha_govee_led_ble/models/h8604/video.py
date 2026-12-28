@@ -20,11 +20,12 @@ if TYPE_CHECKING:
 _PART_SCREEN, _WHOLE_SCREEN = 8, 9
 _KEPT_SATURATION = "mode_saturation"  # an HDR box keeps saturation apart but expects the mode's byte back
 _BOX_COLOURS = range(1, 11)
-_FALLBACK_COLOUR = 9
+_STARTING_BOX_COLOUR = 9
 _LEVEL = 50
 _BOX_TAIL = 13  # zero bytes after the box light's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
 _ONE_DELAY = 1  # the only detection the box has
+_DELAYS = (15, 30, *range(60, 301, 60))
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -120,7 +121,7 @@ BOX = VideoControl(
         VideoSwitch("box_enabled", "Box light"),
         _level("box_brightness", "Box brightness"),
         VideoSwitch("box_automatic", "Automatic", default=True),
-        VideoNumber("box_selection", "Selection", _FALLBACK_COLOUR, _BOX_COLOURS[0], _BOX_COLOURS[-1]),
+        VideoNumber("box_selection", "Selection", _STARTING_BOX_COLOUR, _BOX_COLOURS[0], _BOX_COLOURS[-1]),
     ),
     _box_light,
 )
@@ -141,7 +142,9 @@ def controls(*, hdr: bool) -> tuple[VideoControl, ...]:
 _VIDEO = VideoContract(
     observe=_observe,
     compose=_compose,
-    authoring=VideoSettings(whole_screen=True, saturation=PERCENT_MAX),
+    unsaid=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+    levels=(1, 100),
+    authoring=VideoSettings(whole_screen=True, saturation=PERCENT_MAX, sound_effects=False, softness=50, brightness=50),
     confirms=("whole_screen", "softness", "sound_effects", "saturation"),
 )
 _HDR_VIDEO = replace(
@@ -158,7 +161,7 @@ def video(*, hdr: bool) -> VideoContract:
 
 BLANK_SCREEN = BlankScreenControl(
     BlankScreenPolicy(_ONE_DELAY, 30, 0),
-    delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, 15, 300),
+    delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, _DELAYS[0], _DELAYS[-1], _DELAYS),
     encode=_blank_screen,
     evidence=Read.BLANK_SCREEN,
 )
@@ -193,7 +196,7 @@ def _hardware(_model: Resolved, reply: Any) -> Mapping[Any, object]:
         return {}
     box = reply.box_light
     automatic = box.manual == 0
-    colour = box.selection if automatic or box.selection in _BOX_COLOURS else _FALLBACK_COLOUR
+    colour = box.selection if automatic or box.selection in _BOX_COLOURS else _STARTING_BOX_COLOUR
     return {"hdmi_box_light": (box.enabled == 1, max(1, box.brightness), automatic, colour)}
 
 

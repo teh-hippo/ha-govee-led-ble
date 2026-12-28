@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, ordered, paintLine, reorder, retarget, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
-import { bulb, cells, picture, targeted } from "../drawing-catalogues";
+import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, durationScale, ordered, paintLine, reorder, retarget, allowedText, textLayer, picturePixels, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
+import { DEFAULT_CROP } from "../../src/gif-model";
+import { bulb, cells, picture, targeted, words } from "../drawing-catalogues";
 
 it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
   expect(Math.abs(durationPosition(1000, 30000) - 25)).toBeLessThan(2);
@@ -13,6 +14,12 @@ it("gives short frames more slider travel and snaps long frames to whole seconds
       expect(durationAt(durationPosition(duration, maximum), maximum)).toBe(duration);
     }
   }
+});
+
+it("steps through only the durations a lamp lists", () => {
+  const scale = durationScale({ duration_max: 3000, durations: [100, 200, 900, 1000, 2000, 3000] });
+  expect([scale.maximum, scale.step, scale.position(1000), scale.at(2)]).toEqual([5, 1, 3, 900]);
+  expect([scale.adjacent(900, true), scale.adjacent(1000, false), scale.adjacent(3000, true)]).toEqual([1000, 900, 3000]);
 });
 
 function drawing(width: number, height = 11): DrawingContent {
@@ -118,4 +125,63 @@ it("normalises priorities when mixed overlays become animation frames", () => {
   const result = composition(content, "animation", catalogue);
   expect(decodeDrawing(result).layers[0]).toMatchObject({ role: "frame", priority: 1 });
   expect(content.layers[0].priority).toBe(3);
+});
+
+it("keeps the lamp's own action names and refuses malformed ones", () => {
+  const catalogue = { ...bulb(drawing(10, 6)), action_names: { 1: "Breathe" } };
+  expect(decodeDrawingCatalogue(catalogue).action_names).toEqual({ 1: "Breathe" });
+  expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { up: "Breathe" } })).toThrow();
+  expect(() => decodeDrawingCatalogue({ ...catalogue, action_names: { 1: 2 } })).toThrow();
+});
+
+it("requires each layer's brightness exactly where the lamp offers it", () => {
+  const plain = bulb(drawing(10, 6));
+  const content = { ...plain.content, layers: plain.content.layers.map(layer => ({ ...layer, brightness: 0 })) };
+  expect(decodeDrawingCatalogue({ ...plain, layer_brightness: true, content }).content.layers[0].brightness).toBe(0);
+  expect(() => decodeDrawingCatalogue({ ...plain, layer_brightness: true })).toThrow();
+  expect(() => decodeDrawingCatalogue({ ...plain, content })).toThrow();
+  expect(() => decodeDrawing({ ...content, layers: [{ ...content.layers[0], brightness: 101 }] })).toThrow();
+});
+
+it("lays rows of different lengths out centred and paints only their cells", () => {
+  const catalogue = { ...bulb(drawing(4, 3)), width: 4, height: 3, cells: 7, rows: [1, 4, 2] };
+  expect(decodeDrawingCatalogue(catalogue).rows).toEqual([1, 4, 2]);
+  expect(() => decodeDrawingCatalogue({ ...catalogue, rows: [1, 4, 3] })).toThrow();
+  const pixels = paintLine(drawing(4, 3).layers[0], catalogue, 0, 9, [0, 0, 255]);
+  expect(pixels.flatMap((pixel, index) => pixel ? [index] : [])).toEqual([0, 6, 9]);
+});
+
+it("starts a text layer with the motion and time of the selected layer, where text has that motion", () => {
+  const painted = { ...drawing(20, 26).layers[0], action: 1, speed: 7 };
+  const layer = textLayer(painted, words);
+  expect([layer.action, layer.speed, layer.duration, layer.pixels]).toEqual([3, 7, painted.duration, []]);
+  expect(layer.text).toEqual({ value: "", colour: [255, 0, 0], size: "small", position: "top" });
+  expect(textLayer({ ...painted, action: 4 }, words).action).toBe(4);
+  const content = { ...drawing(20, 26), layers: [painted, { ...layer, speed: 0 }] };
+  expect(decodeDrawing(content)).toEqual(content);
+  expect(decodeDrawingCatalogue({ ...picture(drawing(20, 26)), text: words }).text).toEqual(words);
+});
+
+it("keeps only characters the light can show, up to its length", () => {
+  expect(allowedText("Hi% né!", words)).toBe("Hi n!");
+  expect(allowedText("a".repeat(60), words)).toHaveLength(50);
+});
+
+it("fills each cell from the middle of the part of the picture it covers", () => {
+  const source = { width: 4, height: 2, rgba: new Uint8ClampedArray([
+    0, 0, 0, 255, 100, 0, 0, 255, 200, 0, 0, 255, 40, 0, 0, 255,
+    0, 0, 0, 255, 100, 0, 0, 255, 200, 0, 0, 255, 40, 0, 0, 0,
+  ]) };
+  const grid = { width: 2, height: 1, cells: null, rows: null, targets: {} };
+  // The whole width of two cells: between two columns and two rows, the clear pixel counting as black.
+  expect(picturePixels(source, grid, "all", DEFAULT_CROP)).toEqual([[50, 0, 0], [110, 0, 0]]);
+  // Zoomed to a quarter and moved to the right edge: between the last two columns, then on the edge.
+  expect(picturePixels(source, grid, "all", { zoom: 25, x: 100, y: 0 })).toEqual([[80, 0, 0], [40, 0, 0]]);
+});
+
+it("leaves the cells outside a picture's target unpainted", () => {
+  const source = { width: 1, height: 1, rgba: new Uint8ClampedArray([1, 2, 3, 255]) };
+  const pixels = picturePixels(source, targeted(drawing(21)), "base", DEFAULT_CROP);
+  expect(pixels.filter(Boolean)).toHaveLength(21);
+  expect(pixels[210]).toEqual([1, 2, 3]);
 });

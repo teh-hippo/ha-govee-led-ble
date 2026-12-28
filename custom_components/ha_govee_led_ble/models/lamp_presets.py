@@ -1,7 +1,7 @@
 """Lamp-owned inventories are independent of the Home Assistant effect library."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
@@ -60,6 +60,8 @@ class PresetEdit:
         value: PresetValue | None = self.colour
         if self.scene is not None:
             value = scene(self.scene.casefold())
+        if isinstance(self.colour, tuple) and (swatch := replace(white, palette_aliases=True).kelvin_of(self.colour)):
+            value = swatch
         if value is not None:
             if len(current) >= presets.limit:
                 raise ValueError("Lamp preset inventory is full")

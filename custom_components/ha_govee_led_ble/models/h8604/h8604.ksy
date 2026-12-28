@@ -23,6 +23,7 @@ enums:
     1: power
     4: brightness
     5: multi
+    48: strip_direction
     96: dreamview_module
     65: power_on_behaviour
     174: relative_brightness
@@ -120,6 +121,7 @@ types:
           command_op::relative_brightness: relative_brightness
           command_op::display_setting: display_setting
           command_op::gradual: flag_cmd
+          command_op::strip_direction: control_value
           command_op::hdmi_box_light: hdmi_box_light
   multi:
     seq:
@@ -162,6 +164,7 @@ types:
         - standard_queries::domain::relative_brightness
         - standard_queries::domain::display_setting
         - standard_queries::domain::gradual
+        - standard_queries::domain::strip_direction
         - standard_queries::domain::segments
         - standard_queries::domain::wifi_hardware
     - id: body
@@ -230,6 +233,7 @@ types:
         - standard_status::domain::relative_brightness
         - standard_status::domain::display_setting
         - standard_status::domain::gradual
+        - standard_status::domain::strip_direction
         - standard_status::domain::segments
         - standard_status::domain::wifi_hardware
     - id: body
@@ -249,6 +253,7 @@ types:
           standard_status::domain::physical_ic_count: physical_ic_count_reply
           standard_status::domain::power_on_behaviour: power_on_reply
           standard_status::domain::gradual: standard_status_flag_reply
+          standard_status::domain::strip_direction: control_value
           standard_status::domain::segments: segment_page_reply(segment_count, segment_group_size)
           standard_status::domain::wifi_hardware: version_reply
   colour_mode:
@@ -581,6 +586,13 @@ types:
           max: 1
       - id: seconds
         type: u2
+  control_value:
+    doc: Installation diagrams one to four as the settings page shows them, written 3, 4, 2 and 5.
+    seq:
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
@@ -728,9 +740,8 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed colour stride, layout and brightness flag. Only layout 0 is accepted: parser support alone does not show that
+          this lamp applies layout 1.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -771,7 +782,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_step_tail
         type: u2
         if: _parent.colour_stride == 5
   palette_diy:
@@ -789,7 +800,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -805,7 +816,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -817,11 +828,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -848,7 +859,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -880,10 +891,10 @@ types:
       The reference checks each record's length byte but does not check the end of the final record. Keep the remaining bytes
       when its length overruns.
     seq:
-      - id: len_data
+      - id: len_record
         type: u1
-      - id: data
-        size: '(len_data + 3 < _io.size - _io.pos) ? len_data + 3 : _io.size - _io.pos'
+      - id: record
+        size: '(len_record + 3 < _io.size - _io.pos) ? len_record + 3 : _io.size - _io.pos'
   layered_effect:
     instances:
       header_size:

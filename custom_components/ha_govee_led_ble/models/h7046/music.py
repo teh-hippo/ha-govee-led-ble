@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body
+from .. import music_labels
 from ..vocab import (
     BLUE,
     GREEN,
@@ -23,22 +24,31 @@ _PRIMARY = (RED, GREEN, BLUE)
 _VERTICAL = MusicParameterSpec.choice(_WIRE.Direction.down)
 
 
-def _vertical(slug: str) -> MusicMode:
+def _vertical(slug: str, label: str) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
         MusicPreset(_PRIMARY, {"direction": _WIRE.Direction.down}),
         palette_range=(2, 8),
         parameters={"direction": _VERTICAL},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=label,
     )
 
 
-def _switched(slug: str, setting: str) -> MusicMode:
+def _switched(slug: str, label: str, setting: str) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
         MusicPreset(MUSIC_PALETTE, {setting: 0}),
         parameters={setting: MusicParameterSpec("switch", False)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=label,
+        palette_range=(1, 8),
     )
 
 
@@ -50,20 +60,51 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
 
 
 MUSIC = counted_palette(
-    MusicMode("cover", _WIRE.ModeCode.cover, MusicPreset(_PRIMARY, {}), palette_range=(2, 8)),
-    _vertical("flowing_light"),
-    _switched("color_painting", "scatter"),
-    MusicMode("fire", _WIRE.ModeCode.fire, MusicPreset(MUSIC_PALETTE, {})),
-    _switched("light_waves", "sync"),
-    _vertical("smudge"),
-    _switched("rhythm", "soft"),
-    MusicMode("sway", _WIRE.ModeCode.sway, MusicPreset(MUSIC_PALETTE, {})),
+    MusicMode(
+        "cover",
+        _WIRE.ModeCode.cover,
+        MusicPreset(_PRIMARY, {}),
+        palette_range=(2, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Cover",
+    ),
+    _vertical("flowing_light", music_labels.FLOWING_LIGHT),
+    _switched("color_painting", music_labels.COLOR_PAINTING, "scatter"),
+    MusicMode(
+        "fire",
+        _WIRE.ModeCode.fire,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.FIRE,
+        palette_range=(1, 8),
+    ),
+    _switched("light_waves", music_labels.LIGHT_WAVES, "sync"),
+    _vertical("smudge", "Smudge"),
+    _switched("rhythm", music_labels.RHYTHM, "soft"),
+    MusicMode(
+        "sway",
+        _WIRE.ModeCode.sway,
+        MusicPreset(MUSIC_PALETTE, {}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.SWAY,
+        palette_range=(1, 8),
+    ),
     MusicMode(
         "hopping",
         _WIRE.ModeCode.hopping,
         MusicPreset(MUSIC_PALETTE, {"background": NO_COLOUR}),
         palette_range=(4, 8),
         parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.HOPPING,
     ),
     MusicMode(
         "flow",
@@ -73,6 +114,11 @@ MUSIC = counted_palette(
             "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
             "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3),
         },
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.FLOW,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "separation",
@@ -80,7 +126,20 @@ MUSIC = counted_palette(
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.SeparationDirection.spread}),
         palette_range=(2, 8),
         parameters={"direction": MusicParameterSpec.choice(_WIRE.SeparationDirection.spread)},
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.SEPARATION,
     ),
-    MusicMode("luminous", _WIRE.ModeCode.luminous, MusicPreset(MUSIC_PALETTE, {}), palette_range=(4, 8)),
+    MusicMode(
+        "luminous",
+        _WIRE.ModeCode.luminous,
+        MusicPreset(MUSIC_PALETTE, {}),
+        palette_range=(4, 8),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.LUMINOUS,
+    ),
     upload=_write_body,
 )

@@ -5,8 +5,7 @@ import re
 from importlib import import_module
 
 from .identity import discovery_sku
-from .product import Product
-from .status import Connection
+from .product import Product, reported_hardware
 
 
 def _models() -> dict[str, Product]:
@@ -17,10 +16,15 @@ def _models() -> dict[str, Product]:
             sku = info.name.upper()
             products[sku] = Product(
                 sku,
-                package.identity,
-                package.describe,
-                getattr(package, "connection", Connection()),
-                getattr(package, "layer_templates", None),
+                protocols=package.protocols,
+                name_chosen=package.name_chosen,
+                identify=package.identify,
+                describe=package.describe,
+                connection=package.connection,
+                layer_templates=getattr(package, "layer_templates", None),
+                identity_reads=package.identity_reads,
+                name_chosen_reads=getattr(package, "name_chosen_reads", None),
+                hardware=getattr(package, "hardware", reported_hardware),
             )
     return products
 
@@ -44,7 +48,7 @@ def resolve_model(raw: object) -> str | None:
 
 
 def model_from_ble_name(name: str | None) -> str | None:
-    """Identify the SKU for a mismatch check, including legacy names not eligible for discovery."""
+    """Identify the SKU for a mismatch check, including names not eligible for discovery."""
     if name and (sku := discovery_model_from_ble_name(name)):
         return sku
     match = _BLE_NAME.search(name or "")

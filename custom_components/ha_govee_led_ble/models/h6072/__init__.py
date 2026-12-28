@@ -2,53 +2,77 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
-    FLOOR_LAMP_PALETTE,
-    StaticColour,
+    colour_from_section_pages,
     described_music,
     every_colour_inline,
-    on_pages,
-    or_as_tint,
-    send_sections,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .colour import WHITE, static_colour
+from .effects import PALETTE
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
-from .music import MUSIC, extended_music
+from .music import MUSIC, music_with_uploaded_palettes
+from .paint import PAINT
 
-identity = product_identity(protocols=("1/1", "2/1"))
-connection = Connection(retained_palette=True)
+protocols = ("1/1", "2/1")
+name_chosen = False
+identity_reads = connect_reads()
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     levels = unit.firmware.at_least("1.00.11") and unit.hardware.at_least("1.00.01")
-    extended = (unit.protocol == "1/1" and unit.firmware.at_least("1.03.00")) or (
+    palette_music = (unit.protocol == "1/1" and unit.firmware.at_least("1.03.00")) or (
         unit.protocol == "2/1" and unit.firmware.at_least("2.02.00")
     )
     lights = 66
 
     yield spec.layout(lights=lights)
-    colour = StaticColour(send_sections if levels else static_colour, on_pages, or_as_tint)
+    yield spec.colour_pieces(8)
+    swatches = via.kelvin(2000, 9000).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin if levels else static_colour,
+        swatches,
+        read=colour_from_section_pages,
+        agrees=white_or_its_reported_rgb,
+    )
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
-    yield spec.sections(8, rgb=colour, brightness=via.relative_level if levels else None)
+    yield spec.sections(8, rgb=colour, brightness=via.set_section_levels if levels else None)
     yield spec.settings(via.gradual)
     if unit.firmware.at_least("2.04.07"):
         yield LOW_BLUE_LIGHT
     yield spec.scenes(
-        unit.menu.scenes, via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
+        unit.menu.scenes,
+        (
+            via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
+        ).with_before_write_interval(wait_on_1x_or_2_01),
     )
-    yield spec.music(extended_music if extended else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
+    yield spec.music(music_with_uploaded_palettes if palette_music else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(FLOOR_LAMP_PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     if levels:
-        yield spec.design(unit.menu.paint(lights), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.upload_then_scene(default=402))
+        yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    if levels and unit.firmware.at_least("1.01.00"):
+        yield spec.design(
+            unit.menu.layers(blank=BLANK_LAYER),
+            via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01),
+        )
 
     yield spec.reports(
         read.mode,
         read.external_music,
-        read.music(described_music if extended else every_colour_inline),
-        read.sections(3, colour=read.tint, colour_only=not levels),
+        read.music(described_music if palette_music else every_colour_inline),
+        read.sections(3, colour=read.sections_show_white_rgb, colour_only=not levels),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

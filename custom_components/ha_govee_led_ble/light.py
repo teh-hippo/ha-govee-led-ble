@@ -1,6 +1,8 @@
 """The main light, and a light for each part of a lamp built from separate lights. Optimistic until the model's
 declared evidence confirms, with HA restore-state."""
 
+from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,24 +21,24 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.util.color import brightness_to_value
+from kaitaistruct import KaitaiStructError
 
 from . import GoveeConfigEntry
 from .const import DOMAIN, EFFECT_CUSTOM, EFFECT_OFF
 from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
-from .entity import GoveeEntity, command_error
-from .models.appearance import LightSource, SourceEdit
+from .entity import GoveeAppearanceEntity, GoveeEntity, command_error
+from .models.appearance import Appearance, LightSource, SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
-from .models.static_colour import WHITE_WITHOUT_TEMPERATURE
 from .models.vocab import Capability, EffectKind, Read, Start
 from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
-from .runtime.commands import CompiledSubmission, DeviceCommandError
+from .runtime.commands import APPEARANCE_EDITS, CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import UNKNOWN_MODE, is_static_mode
+from .runtime.status import DAY_SYNC, UNKNOWN_MODE, is_static_mode
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
@@ -85,7 +87,16 @@ async def async_setup_entry(
         async_add_entities([GoveeSourceLight(coordinator, main, source) for source in appearance.sources])
 
 
-class GoveeSourceLight(GoveeEntity, LightEntity):
+@dataclass(frozen=True)
+class _KeptAppearance(ExtraStoredData):
+    body: bytes
+    edits: int
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"appearance": self.body.hex(), APPEARANCE_EDITS: self.edits}
+
+
+class GoveeSourceLight(GoveeAppearanceEntity, RestoreEntity, LightEntity):
     """An independently editable source of a currently active native appearance."""
 
     def __init__(self, coordinator: GoveeCoordinator, main: GoveeLight, source: LightSource) -> None:
@@ -97,14 +108,36 @@ class GoveeSourceLight(GoveeEntity, LightEntity):
         self._attr_color_mode = ColorMode.RGB if source.colour else ColorMode.BRIGHTNESS
         self._attr_supported_color_modes = {self._attr_color_mode}
 
+    def _shown_when(self, appearance: Appearance) -> Mapping[str, object] | None:
+        return next((source.shown_when for source in appearance.sources if source.key == self._source.key), None)
+
     @property
-    def available(self) -> bool:
-        return (
-            super().available
-            and (appearance := self.coordinator.resolved.appearance) is not None
-            and all(self._value(key) == value for key, value in appearance.editable.items())
-            and isinstance(self._value(Read.APPEARANCE.value), bytes)
-        )
+    def extra_restore_state_data(self) -> ExtraStoredData | None:
+        body = self._value(Read.APPEARANCE.value)
+        edits = self.coordinator.device.state.remembered.get(APPEARANCE_EDITS, 0)
+        kept = self.coordinator.resolved.appearance
+        if kept and kept.remembered and isinstance(body, bytes) and isinstance(edits, int):
+            return _KeptAppearance(body, edits)
+        return None
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        state = self.coordinator.device.state
+        if (kept := self.coordinator.resolved.appearance) is None or kept.remembered is None:
+            return
+        # Each source saves the copy; a source disabled for a while saved an older one.
+        extra = await self.async_get_last_extra_data()
+        saved = extra.as_dict() if extra is not None else {}
+        newest = state.remembered.get(APPEARANCE_EDITS, -1)
+        body, edits = saved.get("appearance"), saved.get(APPEARANCE_EDITS)
+        if isinstance(body, str) and type(edits) is int and isinstance(newest, int) and edits > newest:
+            with suppress(ValueError, EOFError, KaitaiStructError):
+                state.remembered.update(kept.observe(bytes.fromhex(body)))
+                state.remembered[APPEARANCE_EDITS] = edits
+                return
+        if Read.APPEARANCE.value not in state.remembered:
+            state.remembered.update(kept.observe(kept.remembered()))
+            state.remembered[APPEARANCE_EDITS] = 0
 
     @property
     def is_on(self) -> bool:
@@ -223,8 +256,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if self._effect_active:  # colour attributes are hidden while an effect runs
             return ColorMode.BRIGHTNESS if self.effect not in (None, EFFECT_OFF) else ColorMode.UNKNOWN
         colours = self._colours()
-        if colours == [WHITE_WITHOUT_TEMPERATURE]:
-            return ColorMode.COLOR_TEMP
         if None in colours:
             return ColorMode.UNKNOWN
         first = colours[0]
@@ -244,8 +275,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if self.color_mode != ColorMode.COLOR_TEMP:
             return None
         first = self._colours()[0]
-        if first is WHITE_WITHOUT_TEMPERATURE:
-            return None
         return first if isinstance(first, int) else self._kelvin_hint
 
     @property
@@ -271,7 +300,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     def effect(self) -> str | None:
         if not supported_categories(self.coordinator.resolved):
             return None
-        if (mode := self._mode) == UNKNOWN_MODE:
+        if (mode := self._mode) in (UNKNOWN_MODE, DAY_SYNC):
             return None
         listed = self.coordinator.effect_entries()
         applied = self._applied(mode) if mode is not None else None
@@ -310,7 +339,7 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             attrs["unknown_scene_code"] = mode[1]
         colours = self._colours()
         levels = [self._value(("level", n)) for n in self._segments]
-        known = None not in colours and WHITE_WITHOUT_TEMPERATURE not in colours and not self._effect_active
+        known = None not in colours and not self._effect_active
         attrs["segment_colors"] = [self._rgb(value) for value in colours] if known else None
         attrs["segment_brightness"] = levels if known and None not in levels else None
         attrs["segment_state_source"] = (
@@ -334,7 +363,11 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
                 )
             elif self.color_mode == ColorMode.RGB:
                 restored = _Restored(ColorMode.RGB, rgb_color=self.rgb_color, video=video)
-        if not self._effect_active and (colours := self.coordinator.device.state.confirmed_colours()):
+        if (
+            not self._effect_active
+            and self.coordinator.device.identity.unresolved() is None
+            and (colours := self.coordinator.device.state.confirmed_colours())
+        ):
             restored = _Restored(video=video, source_colours=colours)
         return restored if restored.as_dict() else None
 
@@ -365,9 +398,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             command = saved.get(_COMMAND_KELVIN)
             if type(command) is not int or self._kelvin.to_display(command) != kelvin:
                 command = self._kelvin.from_display(kelvin)
-                # Older restore rows stored the command temperature directly.
-                if self._kelvin(kelvin)[1] == self._colours()[0]:
-                    command = kelvin
             self._kelvin_hint = self._kelvin(command)[0]
 
     @callback
@@ -461,6 +491,41 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
 
     async def async_set_logo(self, color: Rgb | None = None, brightness: int | None = None) -> None:
         await self._submit(intents.SetOwn("logo", {"colour": color, "brightness": brightness}))
+
+    async def async_start_breathing(
+        self,
+        programme: str,
+        inhale_color: Rgb | None = None,
+        hold_color: Rgb | None = None,
+        exhale_color: Rgb | None = None,
+        second_hold_color: Rgb | None = None,
+        duration: int | None = None,
+        brightness: int | None = None,
+        light_off: bool | None = None,
+    ) -> None:
+        given = {
+            "inhale_color": inhale_color,
+            "hold_color": hold_color,
+            "exhale_color": exhale_color,
+            "second_hold_color": second_hold_color,
+            "breathing_duration": duration,
+            "breathing_brightness": brightness,
+            "breathing_light_off": None if light_off is None else int(light_off),
+        }
+        chosen = self.coordinator.chosen | {name: value for name, value in given.items() if value is not None}
+        await self._submit(
+            None if brightness is None else intents.Brightness(brightness),
+            intents.RunAction(f"start_{programme}_breathing", chosen),
+        )
+
+    async def async_start_game(self, game: str, **fields: Any) -> None:
+        await self._submit(intents.SetOwn("game", {"game": game, **fields}))
+
+    async def async_start_game_round(self) -> None:
+        await self._submit(intents.SetOwn("game_round", {"status": "start"}))
+
+    async def async_stop_game_round(self) -> None:
+        await self._submit(intents.SetOwn("game_round", {"status": "stop"}))
 
     async def async_get_lamp_presets(self) -> dict[str, Any]:
         return await self._lamp_presets(None)

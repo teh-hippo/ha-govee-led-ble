@@ -65,12 +65,10 @@ def derive_v2_key(sku: bytes, mac_wire_order: bytes) -> bytes:
     return encryptor.update(material) + encryptor.finalize()
 
 
-def build_v2_request(client_iv: bytes, *, nonce: bytes | None = None) -> bytes:
+def build_v2_request(client_iv: bytes) -> bytes:
     if len(client_iv) != IV_KEY_SIZE:
         raise EncryptionError(EncryptionReason.INVALID_KEY_LENGTH)
-    nonce = os.urandom(NONCE_SIZE) if nonce is None else nonce
-    if len(nonce) != NONCE_SIZE:
-        raise EncryptionError(EncryptionReason.INVALID_KEY_LENGTH)
+    nonce = os.urandom(NONCE_SIZE)
     root = child(Encryption.V2Request, SCHEMA)
     header = child(Encryption.V2RequestHeader, root)
     header.magic, header.kind, header.nonce, header.tag_length = (

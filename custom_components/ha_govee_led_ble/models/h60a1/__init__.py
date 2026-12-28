@@ -2,31 +2,41 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..vocab import StaticColour, on_pages, or_as_tint, send_sections
+from ..status import Connection, Pacing
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .effects import PALETTE
 
-identity = product_identity(protocols=("1/1", "2/1", "2/2"))
+protocols = ("1/1", "2/1", "2/2")
+name_chosen = False
+identity_reads = connect_reads()
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    coloured = unit.listed or (unit.firmware.one_of("1.02.20") and unit.hardware.one_of("1.04.03"))
-    colour = StaticColour(send_sections, on_pages, or_as_tint)
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     minimum = 2700 if unit.hardware.at_least("1.04.03") else 2200
+    whites = via.kelvin(minimum, 6500)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, whites.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
 
     yield spec.layout(lights=14)
-    yield spec.light(
-        power=via.power,
-        brightness=via.percent,
-        rgb=colour if coloured else None,
-        white=via.kelvin(minimum, 6500) if coloured else None,
-    )
-    if coloured:
-        yield spec.sections(14, rgb=colour)
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.colour_pieces(14)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=colour)
+    yield spec.sections(14, rgb=colour, brightness=via.set_section_levels)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.mode)
-    if coloured:
-        yield spec.reports(read.sections(4))
+    yield spec.reports(read.sections(4))
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

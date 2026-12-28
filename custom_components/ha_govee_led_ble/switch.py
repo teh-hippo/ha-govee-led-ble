@@ -7,10 +7,17 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import ExtraStoredData, RestoredExtraData, RestoreEntity
 
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
-from .entity import GoveeEntity
+from .entity import (
+    GoveeActionOption,
+    GoveeAppearanceControl,
+    GoveeEntity,
+    action_options,
+    appearance_controls,
+)
 from .models.product import Part
 from .models.vocab import ControlName, LevelSwitchSpec, SwitchSpec
 from .runtime.intents import PartPower, SetOwn, SetRegister
@@ -30,6 +37,11 @@ async def async_setup_entry(
                 for control, spec in coordinator.model.control_specs(LevelSwitchSpec)
             ),
             *(GoveePartSwitch(coordinator, part) for part in coordinator.parts),
+            *(
+                GoveeAppearanceSwitch(coordinator, name, control)
+                for name, control, _ in appearance_controls(coordinator, SwitchSpec)
+            ),
+            *(GoveeOptionSwitch(coordinator, option) for option in action_options(coordinator, switches=True)),
         ]
     )
 
@@ -117,3 +129,38 @@ class GoveeLevelSwitch(GoveeEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._submit(SetOwn(self._control, {"enabled": False}))
+
+
+class GoveeAppearanceSwitch(GoveeAppearanceControl, SwitchEntity):
+    @property
+    def is_on(self) -> bool | None:
+        value = self._value(self._name)
+        return value if isinstance(value, bool) else None
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._edit(1)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._edit(0)
+
+
+class GoveeOptionSwitch(GoveeActionOption, RestoreEntity, SwitchEntity):
+    @property
+    def extra_restore_state_data(self) -> ExtraStoredData:
+        return RestoredExtraData({"value": self._chosen})  # the state itself reads unavailable without the lamp
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        extra = await self.async_get_last_extra_data()
+        if extra is not None and type(value := extra.as_dict().get("value")) is int:
+            self.coordinator.chosen[self._option.name] = value
+
+    @property
+    def is_on(self) -> bool:
+        return bool(self._chosen)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self._keep(1)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self._keep(0)

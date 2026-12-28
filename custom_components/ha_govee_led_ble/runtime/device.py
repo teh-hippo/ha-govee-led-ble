@@ -14,11 +14,11 @@ from ..protocol.transport import BulkAssembly
 from . import status
 from .commands import Commands, CompiledSubmission
 from .encryption import EncryptionLatch
-from .identity import Identity, ProtocolConflictError
+from .identity import Identity, IdentityUnresolvedError
 from .intents import Intent, Snapshot
 from .link import Link
 from .state import DeviceState
-from .status import REPORT, Reply
+from .status import REPORT, Ack, Reply
 from .unexpected import UnexpectedMessages, kind
 
 
@@ -34,7 +34,9 @@ class Device:
         self._bulk = BulkAssembly(asking=False)
         self.model = model
         self.identity = Identity(model)
-        self.state = DeviceState(lambda: self.identity.current, model.connection.retained_palette)
+        self.state = DeviceState(
+            lambda: self.identity.current, model.connection.section_pages_report_static_appearance_in_any_mode
+        )
         self.link = Link(
             hass,
             address,
@@ -50,7 +52,6 @@ class Device:
         self._reply_generation = -1
         self._identity_replies: dict[str, str] = {}
         self._field_revisions: dict[str, int] = {}
-        self.advertised_protocols: list[tuple[int, int]] = []
         self.on_change: Callable[[], None] = lambda: None  # observed state or identity changed
         self.on_lost: Callable[[], None] = lambda: None
         self.unexpected = UnexpectedMessages()
@@ -71,10 +72,8 @@ class Device:
         )
 
     def advertisement(self, manufacturer_data: Mapping[int, bytes], name: str = "") -> None:
-        found, encrypted = read_advertisement(manufacturer_data)
-        if found:
-            self.advertised_protocols = sorted(found)
-        self.identity.observe_advertisement(found, name)
+        pair, encrypted = read_advertisement(manufacturer_data)
+        self.identity.observe(pair, name)
         self.link.observe_advertisement(encrypted=encrypted)
 
     def check(self, intent: Intent) -> None:
@@ -99,10 +98,6 @@ class Device:
     async def refresh(self, *, give_way: bool = True) -> None:
         await self.commands.refresh(give_way=give_way)
 
-    async def release(self) -> None:
-        self.commands.cancel()
-        await self.link.release()
-
     async def shutdown(self) -> None:
         self.commands.cancel()
         self.commands.reset()
@@ -122,19 +117,26 @@ class Device:
         self.observation_revision += 1
         try:
             model = self.identity.current
-            event = status.decode(
-                model,
-                frame,
-                self._bulk,
-                factory_geometry=self.identity.factory_geometry,
-                read_sections=self.commands.read_sections,
-            )
-        except ProtocolConflictError:
-            self.link.trace.record(self.link.generation, "notification_ignored", reason="identity_conflict")
-            return  # No schema is available to decode this notification.
-        self._note_unexpected(model, frame, decoded=event is not None)
-        if event is None:
+        except IdentityUnresolvedError:
+            # Without chosen rules only a version or protocol ID reply can be read.
+            reply = status.decode_schema_reply(self.model.schema, frame)
+            if reply is None:
+                self.link.trace.record(self.link.generation, "notification_ignored", reason="identity_conflict")
+            else:
+                self._reply(reply, None)
             return
+        event = status.decode(
+            model,
+            frame,
+            self._bulk,
+            factory_geometry=self.identity.factory_geometry,
+            read_sections=self.commands.read_sections,
+        )
+        self._note_unexpected(model, frame, decoded=event is not None)
+        if event is not None:
+            self._reply(event, model)
+
+    def _reply(self, event: Ack | Reply, model: Resolved | None) -> None:
         power_changed = False
         if isinstance(event, Reply):
             if self._reply_generation != self.link.generation:
@@ -145,7 +147,7 @@ class Device:
             self.identity.update(event.identity)
             if event.key == (Read.SCENE_GROUPS.value, 0):
                 self.identity.scene_groups = cast(SceneGroupLayout, event.fields[Read.SCENE_GROUPS.value])
-            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model.white_bars:
+            if event.key[0] in (Read.SEGMENTS, "colour_segments") and model is not None and model.white_bars:
                 event = replace(event, fields=self.state.overlay_bar_kelvin(event.fields))
             for key, value in event.display_only.items():
                 self.state.field(key).rendered = value

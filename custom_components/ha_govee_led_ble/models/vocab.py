@@ -15,22 +15,24 @@ from ..protocol.converters import (
 )
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
-    early_commands,
     parts,
+    register_brightness_commands,
     standard_commands,
-    standard_queries,
 )
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
+from ..protocol.writers.cut_length import CutLength
 from ..protocol.writers.effect_bodies import (
     QuantitySelection,
     RandomSelection,
     Subtype,
 )
 from .authoring import (
-    BACKLIGHT_PALETTE,
-    EARLY_STRIP_FOUR_COLOURS,
-    EARLY_STRIP_PALETTE,
-    FLOOR_LAMP_PALETTE,
+    PAINT_BREATHE,
+    PAINT_CLOCKWISE,
+    PAINT_COUNTER_CLOCKWISE,
+    PAINT_CYCLE,
+    PAINT_GRADIENT,
+    PAINT_TWINKLE,
     PALETTE_BLINKING,
     PALETTE_CHASE,
     PALETTE_FADE,
@@ -38,10 +40,6 @@ from .authoring import (
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     PALETTE_STREAM,
-    STANDARD_PALETTE,
-    STRIP_NON_MUSIC_FAMILIES,
-    WHOLE_BASIC_PALETTE,
-    WHOLE_LIGHT_PALETTE,
     OwnPaletteFamily,
     PaintSpec,
     PaintStyle,
@@ -49,6 +47,7 @@ from .authoring import (
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
+    Slider,
 )
 from .capabilities import Capability
 from .effects import (
@@ -58,63 +57,55 @@ from .effects import (
     NativeEffects,
     NativeFamily,
     NativePreset,
+    SceneDirections,
     Start,
 )
 from .geometry import Geometry, SectionLayout
-from .identity import ProtocolConflictError
-from .layer_patterns import BULB_RIBBON, bulb_spin_layers, rgbic_layers_with_variants
+from .layer_patterns import BULB_RIBBON, bulb_spin_layers
 from .layered_presets import (
-    DEFAULT_BLANK_LAYER,
     LayeredAreaSpec,
     LayeredMovementSpec,
     LayeredPreset,
     LayeredReply,
-    rgbic_layers,
+    brightness_block,
+    preset_layer,
 )
-from .layered_presets import _brightness as brightness_block
-from .layered_presets import _layer as preset_layer
 from .music import (
     BLUE,
     CYAN,
-    DYNAMIC_AND_SOFT,
     GREEN,
-    MASKED_MUSIC_MODES,
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
     NO_COLOUR,
     ORANGE,
-    PLAIN_MUSIC_MODES,
     RED,
-    STANDARD_MUSIC_MODES,
     VIOLET,
     YELLOW,
-    EarlyMusicCode,
     FloorMusicCode,
+    Mode0cMusicCode,
     Music,
     MusicCode,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
     Rgb,
+    Span,
+    calm_by_default,
 )
 from .music_effects import (
-    BLOOM,
-    ENERGETIC_WITH_PALETTE,
-    SHINY,
+    LONG_STRIP_LIGHTS,
     SeparationGradient,
-    capped_day_and_night,
-    capped_piano_keys,
     counted_palette,
-    day_and_night_by_speed,
+    day_and_night,
     fountain,
     hopping,
     panel_effect,
-    scaled_day_and_night,
-    scaled_piano_keys,
+    piano_keys,
     sensitivity_alone,
     separation,
 )
 from .music_replies import (
+    bar_colours,
     described_music,
     every_colour_inline,
     single_music,
@@ -123,32 +114,31 @@ from .music_replies import (
     style_by_flag,
     styled_music,
 )
-from .normal_presets import normal_layers
 from .part_status import INDIVIDUAL_SWITCHES
 from .scenes import Scenes
 from .static_colour import (
     StaticColour,
+    colour_from_mode_reply,
+    colour_from_mode_reply_not_mode_0b,
+    colour_from_section_pages,
+    colour_from_section_pages_not_mode_0b,
     exactly,
     flagged,
-    on_pages,
-    on_pages_unless_early,
-    or_as_tint,
-    send_masked_sections,
-    send_sections,
+    flagged_or_lowest,
+    send_section_rgb,
+    send_section_rgb_and_kelvin,
     send_whole,
-    send_whole_early,
-    send_whole_tinted,
+    send_whole_preview_in_direct,
+    send_whole_temperature_flag,
     signed,
-    swatch_as_white,
-    swatch_with_temperature,
     white_by_bar,
-    whole,
-    whole_unless_early,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+    white_swatch_sent_with_kelvin,
 )
 from .status import (
     COUNT_READS,
     IDENTITY_READS,
-    VERSION_READS,
     Clock,
     ConnectRead,
     Pacing,
@@ -158,8 +148,7 @@ from .status import (
 )
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
-EARLY_COMMANDS = early_commands
-COLOUR_SEGMENTS = standard_queries.colour_segments
+REGISTER_BRIGHTNESS_COMMANDS = register_brightness_commands
 
 
 class VideoSetting(StrEnum):
@@ -201,7 +190,10 @@ class Control(StrEnum):
     CAMERA_STATUS = "camera_status"
     LIGHT_COUNT = "light_count"
     CONFIGURED_STRINGS = "configured_strings"
+    BULB_COUNT = "bulb_count"  # configured strings of one bulb each, for sets of mixed-length strings
 
+
+STRING_COUNTS = frozenset({Control.CONFIGURED_STRINGS, Control.BULB_COUNT})
 
 type RegisterName = str  # a setting the lamp keeps, written and read back by the same code
 type ControlName = str  # an entity's translation key and unique-ID suffix
@@ -237,7 +229,8 @@ class SelectSpec:
 class SensorSpec:
     read: ReadName
     options: tuple[str, ...]
-    state: Callable[[object], str | None] | None = None  # the option a value stands for, where it is not one itself
+    state: Callable[..., str | None] | None = None  # the option a value stands for, where it is not one itself
+    held: tuple[str, ...] = ()  # further held values the option depends on, passed to `state` after the value
     attributes: Callable[[object], Mapping[str, object] | None] | None = None
 
 
@@ -245,7 +238,6 @@ class SensorSpec:
 class NumberSpec:
     read: ReadName
     _: KW_ONLY
-    visible_default: bool = True
     enabled_default: bool = False
     register: RegisterName | None = None
     bounds: tuple[int, int] | None = None
@@ -377,25 +369,23 @@ def part_mask_bits(parts: tuple[_SwitchPosition, ...]) -> int:
 @dataclass(frozen=True)
 class VideoMode:
     slug: str
-    source: int  # what the lamp's camera picture is treated as
+    source: int
+    label: str  # what the lamp's camera picture is treated as
 
 
-MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie)
-GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game)
-
-
-VIDEO_START = 50  # the reference's saturation, softness and brightness before a lamp reports its own
+MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie, "Movie")
+GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game, "Game")
 
 
 @dataclass(frozen=True)
 class VideoSettings:
-    """What a video mode command carries besides its source: the reference's values until the lamp reports its own."""
+    """What a video mode command carries besides its source."""
 
-    whole_screen: bool | int = False  # a number only where the lamp reported something other than 0 or 1
-    saturation: int = VIDEO_START
-    sound_effects: bool = False
-    softness: int = VIDEO_START
-    brightness: int = VIDEO_START
+    whole_screen: bool | int  # a number only where the lamp reported something other than 0 or 1
+    saturation: int
+    sound_effects: bool
+    softness: int
+    brightness: int
 
 
 @dataclass(frozen=True)
@@ -410,8 +400,8 @@ class BlankScreenPolicy:
 class BlankScreenTimerChoices(NamedTuple):
     """Delays offered for explicit edits, in seconds; not limits on register values."""
 
-    low_brightness: tuple[int, ...] = (*range(5, 60), *range(60, 301, 60))
-    same_tone: tuple[int, ...] = tuple(range(120, 1801, 60))
+    low_brightness: tuple[int, ...]
+    same_tone: tuple[int, ...]
 
 
 class WhiteBalanceGains(NamedTuple):
@@ -423,34 +413,30 @@ class WhiteBalanceGains(NamedTuple):
 
 __all__ = [
     "ACK",
-    "BACKLIGHT_PALETTE",
-    "BLOOM",
     "BLUE",
     "BULB_RIBBON",
-    "COLOUR_SEGMENTS",
     "CONTROL_SPECS",
     "COUNT_READS",
     "CYAN",
-    "DEFAULT_BLANK_LAYER",
     "DISPLAY_SETTING_READS",
-    "DYNAMIC_AND_SOFT",
-    "EARLY_COMMANDS",
-    "EARLY_STRIP_FOUR_COLOURS",
-    "EARLY_STRIP_PALETTE",
-    "ENERGETIC_WITH_PALETTE",
-    "FLOOR_LAMP_PALETTE",
     "GAME",
     "GREEN",
     "IDENTITY_READS",
     "INDIVIDUAL_SWITCHES",
     "INSTALLATION_DIAGRAMS",
-    "MASKED_MUSIC_MODES",
+    "LONG_STRIP_LIGHTS",
     "MOVIE",
     "MUSIC_PALETTE",
     "MUSIC_PALETTE_MAX",
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",
     "ORANGE",
+    "PAINT_BREATHE",
+    "PAINT_CLOCKWISE",
+    "PAINT_COUNTER_CLOCKWISE",
+    "PAINT_CYCLE",
+    "PAINT_GRADIENT",
+    "PAINT_TWINKLE",
     "PALETTE_BLINKING",
     "PALETTE_CHASE",
     "PALETTE_FADE",
@@ -458,17 +444,11 @@ __all__ = [
     "PALETTE_JUMPING",
     "PALETTE_MARQUEE",
     "PALETTE_STREAM",
-    "PLAIN_MUSIC_MODES",
     "RED",
-    "SHINY",
+    "REGISTER_BRIGHTNESS_COMMANDS",
     "STANDARD_CONFIRM",
-    "STANDARD_MUSIC_MODES",
-    "STANDARD_PALETTE",
-    "STRIP_NON_MUSIC_FAMILIES",
-    "VERSION_READS",
+    "STRING_COUNTS",
     "VIOLET",
-    "WHOLE_BASIC_PALETTE",
-    "WHOLE_LIGHT_PALETTE",
     "YELLOW",
     "BarMask",
     "BlankScreenTimerChoices",
@@ -479,7 +459,7 @@ __all__ = [
     "ControlName",
     "ControlSpec",
     "CountedPaletteMusic",
-    "EarlyMusicCode",
+    "CutLength",
     "EffectKind",
     "EffectName",
     "EffectRoute",
@@ -491,6 +471,7 @@ __all__ = [
     "LayeredMovementSpec",
     "LayeredPreset",
     "LayeredReply",
+    "Mode0cMusicCode",
     "Music",
     "MusicCode",
     "MusicMode",
@@ -509,7 +490,6 @@ __all__ = [
     "PaletteSpec",
     "PaletteSubstyle",
     "PolledRead",
-    "ProtocolConflictError",
     "ProtocolId",
     "QuantitySelection",
     "RandomSelection",
@@ -517,11 +497,14 @@ __all__ = [
     "ReadName",
     "Register",
     "RegisterName",
+    "SceneDirections",
     "Scenes",
     "SectionLayout",
     "SelectSpec",
     "SensorSpec",
     "SeparationGradient",
+    "Slider",
+    "Span",
     "StandardCommands",
     "Start",
     "StaticColour",
@@ -531,34 +514,32 @@ __all__ = [
     "VideoSettings",
     "WhiteBalanceGains",
     "Writers",
+    "bar_colours",
     "brightness_block",
     "bulb_spin_layers",
-    "capped_day_and_night",
-    "capped_piano_keys",
+    "calm_by_default",
+    "colour_from_mode_reply",
+    "colour_from_mode_reply_not_mode_0b",
+    "colour_from_section_pages",
+    "colour_from_section_pages_not_mode_0b",
     "counted_palette",
-    "day_and_night_by_speed",
+    "day_and_night",
     "described_music",
     "every_colour_inline",
     "exactly",
     "flagged",
+    "flagged_or_lowest",
     "fountain",
     "hopping",
-    "normal_layers",
-    "on_pages",
-    "on_pages_unless_early",
-    "or_as_tint",
     "panel_effect",
+    "piano_keys",
     "preset_layer",
     "replace",
-    "rgbic_layers",
-    "rgbic_layers_with_variants",
-    "scaled_day_and_night",
-    "scaled_piano_keys",
-    "send_masked_sections",
-    "send_sections",
+    "send_section_rgb",
+    "send_section_rgb_and_kelvin",
     "send_whole",
-    "send_whole_early",
-    "send_whole_tinted",
+    "send_whole_preview_in_direct",
+    "send_whole_temperature_flag",
     "sensitivity_alone",
     "separation",
     "signed",
@@ -567,9 +548,8 @@ __all__ = [
     "style_by_code",
     "style_by_flag",
     "styled_music",
-    "swatch_as_white",
-    "swatch_with_temperature",
     "white_by_bar",
-    "whole",
-    "whole_unless_early",
+    "white_or_its_reported_rgb",
+    "white_swatch_sent_as_kelvin",
+    "white_swatch_sent_with_kelvin",
 ]

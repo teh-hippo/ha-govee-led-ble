@@ -11,8 +11,8 @@ meta:
     - /protocol/blocks/lamp_reports
     - /protocol/blocks/selectors
     - /protocol/blocks/upload
-    - /protocol/blocks/early_upload
-    - /protocol/blocks/early_commands
+    - /protocol/blocks/counted_upload
+    - /protocol/blocks/register_brightness_commands
     - /protocol/blocks/video_settings
     - /protocol/blocks/camera_controls
     - /protocol/blocks/dreamview
@@ -65,7 +65,7 @@ types:
             0x33: command_write
             0xaa: status_query
             0xa3: upload::frame_body
-            0xa1: early_upload::frame_body
+            0xa1: counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -118,7 +118,7 @@ types:
           switch-on: opcode
           cases:
             'standard_commands::command_op::power': standard_commands::power_cmd
-            'standard_commands::command_op::brightness': early_commands::brightness_register
+            'standard_commands::command_op::brightness': register_brightness_commands::brightness_register
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::display_setting': video_settings::display_setting
             'standard_commands::command_op::relative_brightness': video_settings::relative_brightness
@@ -144,7 +144,7 @@ types:
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
-            - standard_commands::multi_sub::early_music
+            - standard_commands::multi_sub::music_0c
       - id: sub_body
         size: 16
         type:
@@ -155,7 +155,7 @@ types:
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
             'standard_commands::multi_sub::static': standard_commands::static_cmd
-            'standard_commands::multi_sub::early_music': early_commands::music_selector
+            'standard_commands::multi_sub::music_0c': register_brightness_commands::music_selector
   status_query:
     seq:
       - id: domain
@@ -294,7 +294,7 @@ types:
             'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
             'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
             'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
-  early_upload_body:
+  counted_upload_body:
     doc: A reassembled A1 upload, including its zero padding to whole frames.
     seq:
       - id: unknown_slot
@@ -329,8 +329,8 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::video': video_reply
-            'standard_status::colour_mode::early_static': named_mode_reply
-            'standard_status::colour_mode::early_music': music_reply
+            'standard_status::colour_mode::static_0b': named_mode_reply
+            'standard_status::colour_mode::music_0c': music_reply
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
@@ -367,12 +367,12 @@ types:
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: sensitivity
         type: u1
       - id: is_calm
         type: u1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
         if: has_colour_fields
@@ -384,8 +384,8 @@ types:
     instances:
       has_colour_fields:
         value: >-
-          mode_id == early_commands::music_mode::rolling or mode_id == early_commands::music_mode::spectrum or mode_id ==
-          early_commands::music_mode::rhythm_without_style or mode_id == early_commands::music_mode::rhythm
+          mode_id == register_brightness_commands::music_mode::rolling or mode_id == register_brightness_commands::music_mode::spectrum or mode_id ==
+          register_brightness_commands::music_mode::rhythm_without_style or mode_id == register_brightness_commands::music_mode::rhythm
   whole_static_reply:
     seq:
       - id: rgb
@@ -397,7 +397,7 @@ types:
       - id: unknown_tail
         size-eos: true
   named_mode_reply:
-    doc: The early language's colour mode.  It does not report the colour.
+    doc: The 0x0c colour mode of register_brightness_commands.  It does not report the colour.
     seq:
       - id: unknown_tail
         size-eos: true

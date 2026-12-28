@@ -5,7 +5,7 @@ const starEffects = ["flicker", "movement"] as const;
 type Layer = { enabled: boolean; brightness: number; pattern: string; speed: number; colours: RGB[] };
 type Stars = { enabled: boolean; brightness: number; flicker: boolean; flicker_speed: number; movement: boolean; movement_speed: number };
 type Aurora = { enabled: boolean; speed: number; direction: string; coarse: Layer; fine: Layer };
-type Simple = { kind: "projection"; mode: "simple"; motion: string; variant: string; direction?: string; speed: number; colours: RGB[] };
+type Simple = { kind: "projection"; mode: "simple"; motion: string; layer: string; direction?: string; speed: number; colours: RGB[] };
 export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
 export interface ProjectionControls { patterns: string[]; directions: string[] }
 
@@ -47,12 +47,12 @@ function palette(value: unknown) {
 export function decodeProjection(value: unknown): ProjectionContent {
   check(typeof value === "object" && value !== null && "kind" in value && value.kind === "projection" && "mode" in value);
   if (value.mode === "simple") {
-    const keys = ["kind", "mode", "motion", "variant", "speed", "colours"];
+    const keys = ["kind", "mode", "motion", "layer", "speed", "colours"];
     const directed = "direction" in value;
     const simple = fields(value, directed ? [...keys, "direction"] : keys);
     if (directed) text(simple.direction);
     text(simple.motion);
-    text(simple.variant);
+    text(simple.layer);
     integer(simple.speed);
     palette(simple.colours);
   } else {
@@ -86,12 +86,14 @@ export function decodeProjection(value: unknown): ProjectionContent {
   return result;
 }
 
+const channelNames: Record<string, string> = { coarse: "Waves", fine: "Flows" };
+
 function title(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  return channelNames[value] ?? value.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
 export function projectionLabel(content: ProjectionContent): string {
-  return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.variant)}`;
+  return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.layer)}`;
 }
 
 export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
@@ -118,10 +120,10 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     return options(label, ["off", "on"] as const, value ? "on" : "off", choice => update(choice === "on"), required && value);
   }
   if (content.mode === "simple") {
-    const variants = defaults.flatMap(item => item.mode === "simple" && item.motion === content.motion ? [item.variant] : []);
+    const layers = defaults.flatMap(item => item.mode === "simple" && item.motion === content.motion ? [item.layer] : []);
     return html`<section class="editor">
-      ${options(starEffects.some(effect => effect === content.variant) ? "Stars" : "Aurora", variants, content.variant,
-        variant => change({ ...content, variant }))}
+      ${options(starEffects.some(effect => effect === content.layer) ? "Stars" : "Aurora", layers, content.layer,
+        layer => change({ ...content, layer }))}
       ${content.direction === undefined ? nothing
         : options("Direction", directions, content.direction, direction => change({ ...content, direction }))}
       ${slider("Speed", content.speed, speed => change({ ...content, speed }))}

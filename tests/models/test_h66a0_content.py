@@ -11,7 +11,8 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind, Pacing
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from tests.fake_lamp import ADDRESS, Speaks, frame
+from tests.fake_lamp import ADDRESS, Speaks, frame, heard
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
@@ -19,7 +20,7 @@ PRODUCT = MODELS["H66A0"]
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 @pytest.mark.parametrize(("installed", "keys"), [(None, 27), (12, 9), (30, 9)])
 def test_piano_uses_installed_lights_not_sections(protocol, installed, keys) -> None:
-    model = PRODUCT.resolve(protocol=protocol, lights=installed)
+    model = resolve_for(PRODUCT, protocol=protocol, lights=installed)
     assert model.geometry.sections == 14
     assert model.music is not None
     piano = next(mode for mode in model.music.modes if mode.slug == "piano_keys")
@@ -28,7 +29,7 @@ def test_piano_uses_installed_lights_not_sections(protocol, installed, keys) -> 
 
 
 def test_normal_editor_choices_and_starts() -> None:
-    model = PRODUCT.resolve()
+    model = resolve_for(PRODUCT)
     assert model.palette is not None and model.paint is not None
     assert {family.code for family in model.palette.families} == {0, 1, 2, 3, 8, 9, 10, 37, 38, 39, 40}
     assert {family.code for family in model.palette.families if family.supports_multi} == {0, 1, 2, 3, 8, 9}
@@ -38,14 +39,23 @@ def test_normal_editor_choices_and_starts() -> None:
 
 
 @pytest.mark.parametrize(
-    "lamp", [Speaks(PRODUCT.resolve(), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, lights=14)], indirect=True
+    "lamp",
+    [Speaks(resolve_for(PRODUCT), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, lights=14)],
+    indirect=True,
 )
 async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp, monkeypatch) -> None:
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.1, read=0.03)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.1, read=0.03, identity_interval=0.0)),
+            ),
+        )
     )
     device.link.hold = True
-    model = PRODUCT.resolve()
+    model = resolve_for(PRODUCT)
     first, second = (compile_content(model, layered_template(model, preset)).intent for preset in (17, 19))
     lamp.uploads = "unanswered"
     accepted = frame(0xA3, 2, 1, 0)
@@ -77,4 +87,4 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
     finally:
-        await device.release()
+        await device.link.release()

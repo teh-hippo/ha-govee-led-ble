@@ -54,12 +54,19 @@ def read_paint(model: Resolved, content: Mapping[str, Any]) -> bodies.PaintBody:
 
 
 def painted(
-    effect: int, speed: int, level: int, background: Rgb, groups: Sequence[tuple[Rgb, tuple[int, ...]]]
+    effect: int,
+    speed: int,
+    level: int,
+    background: Rgb,
+    background_level: int | None,
+    groups: Sequence[tuple[Rgb, tuple[int, ...]]],
 ) -> bytes:
     """A painted design as the lamp's own point layer."""
+    if background_level is None:
+        raise EffectError("the ceiling light's paint needs a background brightness")
     points = tuple(bodies.PaintGroup(fill, indices) for fill, indices in groups)
     layer = bodies.PaintLayer(points, effect, speed, level, _PAINT_PRIORITY, _PAINT_DURATION)
-    return bodies.PaintBody((layer,), background, 100, 0).encode()
+    return bodies.PaintBody((layer,), background, background_level, 0).encode()
 
 
 def _mapping(value: object) -> Mapping[str, Any]:

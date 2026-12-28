@@ -97,12 +97,14 @@ types:
         valid:
           any-of:
             - standard_commands::static_sub::colour
+            - standard_commands::static_sub::brightness
       - id: static_body
         size: 15
         type:
           switch-on: static_sub
           cases:
             'standard_commands::static_sub::colour': static_colour
+            'standard_commands::static_sub::brightness': static_brightness
   status_query:
     seq:
       - id: domain
@@ -207,6 +209,14 @@ types:
         type: u2be
       - id: rgb_preview
         type: shared_values::rgb
+      - id: mask
+        type: segment_mask
+        size-eos: true
+  static_brightness:
+    doc: Segment-relative brightness; it compounds with master brightness.
+    seq:
+      - id: percent
+        type: u1
       - id: mask
         type: segment_mask
         size-eos: true
@@ -435,7 +445,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -451,7 +461,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -463,11 +473,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -494,7 +504,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -668,31 +678,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   ack_reply:
     params:
       - id: protocol

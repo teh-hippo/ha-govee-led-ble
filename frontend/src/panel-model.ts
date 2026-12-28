@@ -26,13 +26,12 @@ import type { SceneInitialSelection } from "./scene-browser";
 import { sceneGroupDraftError, sceneGroupsCatalogue } from "./scene-groups-editor";
 import {
   customEffectCategories,
-  videoCatalogueTemplate,
   videoCatalogueTemplates,
   type StudioSection,
 } from "./studio-navigation";
 import type {
   BulbColours, DeviceCapabilities, DiyEffectFamily, EffectContent, EffectUserState, LibraryItem, LibrarySnapshot,
-  LibrarySummary, HomeAssistant, ModelEffectCatalogue, ModelSku, PreviewStatus, RGB,
+  LibrarySummary, HomeAssistant, ModelEffectCatalogue, PreviewStatus, RGB,
 } from "./types";
 const LIVE_APPLY_STORAGE_KEY = "ha_govee_led_ble/effect_studio/live_apply";
 
@@ -268,10 +267,6 @@ export class PanelModel {
     return !this.geometryPending && this.selectedDevice?.can_control === true;
   }
 
-  public get selectedModel(): ModelSku | undefined {
-    return this.selectedDevice?.model;
-  }
-
   public get showDeviceSelector(): boolean {
     return (
       this.devices.length > 1 ||
@@ -345,10 +340,6 @@ export class PanelModel {
     return videoCatalogueTemplates(this.modelCatalogue);
   }
 
-  public videoTemplate(mode: string) {
-    return videoCatalogueTemplate(this.modelCatalogue, mode);
-  }
-
   public get availableCustomCategories() {
     return customEffectCategories(category => this.customEffectCategoryAvailable(category));
   }
@@ -417,9 +408,10 @@ export class PanelModel {
     if (this.geometryPending || this.draftSizeMismatch) return false;
     if (this.content.kind === "grouped") return this.content.groups.some(group => group.bulbs.length) &&
       this.content.groups.every(group => !group.bulbs.length || group.child.kind !== "drawing" ||
-        group.child.layers.every(layer => layer.pixels.some(Boolean)));
+        group.child.layers.every(layer => layer.text || layer.pixels.some(Boolean)));
     if (this.content.kind === "scene_groups") return !this.sceneGroupsDraftError;
-    if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.pixels.some(Boolean));
+    if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.text || layer.pixels.some(Boolean));
+    if (this.content.kind === "gif") return this.content.frames.length > 0;
     return this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null);
   }
 
@@ -519,7 +511,7 @@ export class PanelModel {
 
   public get previewCapability() {
     if (this.geometryPending || this.draftSizeMismatch) return undefined;
-    if ((this.content.kind === "drawing" || this.content.kind === "scene_groups") && !this.completeDraft) return "unsupported";
+    if ((this.content.kind === "drawing" || this.content.kind === "gif" || this.content.kind === "scene_groups") && !this.completeDraft) return "unsupported";
     if (!isEditableEffectContent(this.content) || !this.selectedDevice) return undefined;
     const result = this.contentCompatibility;
     if (!result || result.deviceId !== this.selectedDeviceId || result.content !== this.content) return undefined;

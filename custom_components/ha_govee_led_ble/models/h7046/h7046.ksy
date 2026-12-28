@@ -102,6 +102,10 @@ types:
         type: u2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      count_unreadable:
+        value: count >= 0x1000
+        doc: Rereading so large a count fails, so the count stays as it was.
   write:
     seq:
       - id: header
@@ -623,7 +627,7 @@ types:
       - id: action
         type: u1
         valid:
-          max: 6
+          max: 8
       - id: priority
         type: u1
       - id: duration
@@ -844,7 +848,7 @@ types:
         size: _parent.mask_size
       - id: mode
         contents: [0x0a]
-      - id: unknown_extra
+      - id: unknown_catalogue_value
         type: u2
         doc: Some catalogue scenes fill this in; it is always sent as zero.
       - id: len_effect
@@ -942,31 +946,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   bulk_status_frame_reply:
     seq:
       - id: index

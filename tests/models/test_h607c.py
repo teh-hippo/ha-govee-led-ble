@@ -16,10 +16,11 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, PartPower, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, FakeClient, frame
+from tests.fake_lamp import ADDRESS, FakeClient, frame, heard
+from tests.identified import resolve_for
 from tests.studio_client import live, ws
 
-MODEL = MODELS["H607C"].resolve(protocol="1/1")
+MODEL = resolve_for(MODELS["H607C"], protocol="1/1")
 PARTS = frame(0xAA, 7, 8)
 
 
@@ -46,7 +47,7 @@ def test_dual_music_keeps_part_order_lengths_and_custom_rhythm_settings() -> Non
     assert sent[-1].startswith(bytes.fromhex("330513822a"))
 
 
-def test_dual_music_legacy_shared_palette_and_independent_overrides() -> None:
+def test_dual_music_shared_palette_and_independent_overrides() -> None:
     content = {
         "kind": "music",
         "mode": "paired",
@@ -54,8 +55,8 @@ def test_dual_music_legacy_shared_palette_and_independent_overrides() -> None:
         "sensitivity": 50,
         "palette": [[1, 2, 3]],
     }
-    legacy = compile_content(MODEL, content).intent
-    [(_, envelope)] = uploads(frames(MODEL, legacy))
+    shared = compile_content(MODEL, content).intent
+    [(_, envelope)] = uploads(frames(MODEL, shared))
     pole = bytes.fromhex("4182 330d 01010203 01010119620103123a")
     assert envelope[2:].startswith(pole + bytes.fromhex("7404 01010203"))
     overrides = {"base": [[4, 5, 6], [7, 8, 9]]}
@@ -111,8 +112,8 @@ def test_dual_music_checks_each_selected_mode_against_its_own_palette() -> None:
 def test_paired_section_editor_uploads_independent_settings_and_selects_saved_code() -> None:
     content = catalogue_template(MODEL, "template:native:paired")
     content["effects"] = [
-        {"family": 108, "variant": 13, "speed": 12, "palette": [[1, 2, 3], [4, 5, 6]]},
-        {"family": 110, "variant": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]},
+        {"family": 108, "style": 13, "speed": 12, "palette": [[1, 2, 3], [4, 5, 6]]},
+        {"family": 110, "style": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]},
     ]
     sent = frames(MODEL, compile_content(MODEL, content, diy_code=37).intent)
     [(_, envelope)] = uploads(sent)
@@ -120,6 +121,17 @@ def test_paired_section_editor_uploads_independent_settings_and_selects_saved_co
     assert sent[-1].startswith(bytes.fromhex("33050a2500"))
     with pytest.raises(EffectError):
         compile_content(MODEL, content, diy_code=0)
+
+
+def test_paired_section_editor_leaves_either_section_dark_but_not_both() -> None:
+    content = catalogue_template(MODEL, "template:native:paired")
+    none = {"family": 0, "style": 0}
+    glow = {"family": 110, "style": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]}
+    content["effects"] = [none, glow]
+    [(_, envelope)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=37).intent))
+    assert envelope[2:].startswith(bytes.fromhex("560b99 0000 6e0a 0057 010a0b0c 01070809"))
+    with pytest.raises(EffectError, match="at least one section"):
+        compile_content(MODEL, {**content, "effects": [none, none]}, diy_code=37)
 
 
 def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
@@ -152,7 +164,7 @@ def test_part_info_selector_distinguishes_switches_from_hardware() -> None:
 async def test_part_switch_is_settled_by_its_acknowledgement(
     hass, lamp, monkeypatch, acknowledged, quick_reads
 ) -> None:
-    device = Device(hass, ADDRESS, MODELS[MODEL.sku])
+    device = heard(Device(hass, ADDRESS, MODELS[MODEL.sku]))
     await device.refresh()
     assert PARTS in lamp.written
     lamp.written.clear()
@@ -169,7 +181,7 @@ async def test_part_switch_is_settled_by_its_acknowledgement(
     assert device.state.field(("part", 1)).confirmed is acknowledged
     assert lamp.written[0] == frame(0x33, 0x30, 1, 0)
     assert PARTS not in lamp.written
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize(("mode", "code"), [("stippling", 131), ("splash", 132)])
@@ -212,11 +224,11 @@ def test_reported_parts_decide_whether_the_lamp_is_on(flags: int, on: bool) -> N
 
 def test_sections_are_each_checked_with_shared_defaults() -> None:
     family = PALETTE.combined_families[0]
-    part = {"family": family.code, "variant": family.substyles[0].code}
+    part = {"family": family.code, "style": family.substyles[0].code}
     draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]] * family.palette_min}
     for parts, reason in (
         ([part] * 3, "1 to 2 effects"),
-        ([part, {**part, "variant": 255}], "unknown section"),
+        ([part, {**part, "style": 255}], "unknown section"),
         ([part, {**part, "palette": []}], "section palette size"),
         ([part, {**part, "secondary": [[0, 0, 0]]}], "secondary palette size"),
     ):

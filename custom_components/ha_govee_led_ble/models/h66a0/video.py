@@ -11,14 +11,16 @@ from ...protocol.writers import standard_queries, video_settings
 from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
-from ..vocab import BlankScreenTimerChoices, SensorSpec
+from ..vocab import BlankScreenTimerChoices, SensorSpec, VideoSettings
 
 if TYPE_CHECKING:
     from ..product import Resolved
 
-BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(low_brightness=(*range(10, 60), *range(60, 301, 60)))
+BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
+    low_brightness=(*range(10, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+)
 _CONTRAST_POSITIONS = range(1, 5)
-_MODE_TAIL = 10  # zero bytes after the mode's settings
+_MODE_PADDING = 10  # zero bytes after the mode's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
 
 
@@ -56,13 +58,15 @@ def compose(source: int, settings: PictureSettings) -> bytes:
     video.saturation = settings.saturation
     video.sound_effects = int(settings.sound_effects)
     video.softness = settings.softness
-    video.unknown_tail = bytes(_MODE_TAIL)
+    video.padding = bytes(_MODE_PADDING)
     return serialize_frame(root)
 
 
 VIDEO = VideoContract(
     observe=_observe,
-    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, compose),
+    levels=(1, 100),
+    authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, (1, 100), compose, remembers=True),
     captures=Captures(
         tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
     ),

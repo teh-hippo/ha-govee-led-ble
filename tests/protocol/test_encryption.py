@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.advertisement import protocol_ids, read_advertisement
+from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId, protocol_id, read_advertisement
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     EncryptionError,
     EncryptionReason,
@@ -56,13 +56,19 @@ V1_POWER_ON_FRAME = bytes.fromhex("d7c94bb5254c7e1aabf9db93f0e760634bb000ff")
 
 
 def test_advertisement_bitfields_separate_encryption_and_protocol_id() -> None:
-    assert read_advertisement({0x8803: bytes.fromhex("ec00030100")}) == (frozenset({(3, 1)}), False)
-    assert read_advertisement({0x8843: bytes.fromhex("ec00030100")}) == (frozenset({(3, 1)}), True)
-    assert protocol_ids({0x8843: bytes.fromhex("ec00030100")}) == frozenset({(3, 1)})
-    assert read_advertisement({0x8840: bytes.fromhex("ec000301")}) == (frozenset(), True)
-    assert read_advertisement({0x8800: bytes.fromhex("ec000301")}) == (frozenset(), False)
-    assert read_advertisement({0x8843: b"\xec"}) == (frozenset(), None)
-    assert read_advertisement({}) == (frozenset(), None)
+    assert read_advertisement({0x8803: bytes.fromhex("ec00030100")}) == (ProtocolId(3, 1), False)
+    assert read_advertisement({0x8843: bytes.fromhex("ec00030100")}) == (ProtocolId(3, 1), True)
+    assert protocol_id({0x8843: bytes.fromhex("ec00030100")}) == ProtocolId(3, 1)
+    assert read_advertisement({0x8840: bytes.fromhex("ec000301")}) == (None, True)
+    assert read_advertisement({0x8800: bytes.fromhex("ec000301")}) == (None, False)
+    assert read_advertisement({0x8843: b"\xec"}) == (None, None)
+    assert read_advertisement({}) == (None, None)
+
+
+def test_first_protocol_id_record_wins() -> None:
+    records = {0x8803: bytes.fromhex("ec00020100"), 0x8813: bytes.fromhex("ec00030100")}
+    assert protocol_id(records) == ProtocolId(2, 1)
+    assert protocol_id({0x8800: bytes.fromhex("ec000301"), **records}) == ProtocolId(2, 1)
 
 
 @pytest.mark.parametrize(
@@ -70,7 +76,7 @@ def test_advertisement_bitfields_separate_encryption_and_protocol_id() -> None:
     [
         pytest.param(b"", Marker(0), id="empty"),
         pytest.param(b"\x00\x02\x00\x00", Marker(0), id="unrecognised-format"),
-        pytest.param(b"\xff\x01\x02", Marker(0), id="legacy-bytes"),
+        pytest.param(b"\xff\x01\x02", Marker(0), id="three-byte-ff-format"),
         pytest.param(b"\x01\x00\x00\x00", Marker(0), id="format-1-plaintext"),
         pytest.param(b"\x01\x01\x00\x00", Marker(1), id="format-1-v1"),
         pytest.param(b"\x01\x02\x00\x00", Marker(2), id="format-1-v2"),
@@ -91,9 +97,10 @@ def test_truncated_markers_are_refused(payload: bytes) -> None:
     assert err.value.reason is EncryptionReason.INVALID_MARKER
 
 
-def test_v2_handshake_and_key_derivation_match_fixed_vectors() -> None:
+def test_v2_handshake_and_key_derivation_match_fixed_vectors(monkeypatch) -> None:
+    monkeypatch.setattr("os.urandom", lambda size: NONCE)
     assert derive_v2_key(SKU, MAC) == EXPECTED_KEY
-    assert build_v2_request(CLIENT_IV, nonce=NONCE) == EXPECTED_REQUEST
+    assert build_v2_request(CLIENT_IV) == EXPECTED_REQUEST
     assert is_v2_handshake(EXPECTED_RESPONSE) is True
     assert is_v2_handshake(POWER_ON_FRAME) is False
     assert open_v2_response(EXPECTED_RESPONSE) == (DEVICE_IV, EXPECTED_KEY)
@@ -158,11 +165,6 @@ def test_v2_split_handshake_discards_invalid_assembly(invalid: bytes) -> None:
     ("call_fn", "reason"),
     [
         pytest.param(lambda: build_v2_request(b"short"), EncryptionReason.INVALID_KEY_LENGTH, id="bad-iv-size"),
-        pytest.param(
-            lambda: build_v2_request(CLIENT_IV, nonce=b"short"),
-            EncryptionReason.INVALID_KEY_LENGTH,
-            id="bad-nonce-size",
-        ),
         pytest.param(lambda: derive_v2_key(b"ABCD", MAC), EncryptionReason.INVALID_KEY_LENGTH, id="bad-sku-size"),
         pytest.param(
             lambda: open_v2_response(b"\xe7\x11\x01" + EXPECTED_RESPONSE[3:]),
@@ -227,8 +229,6 @@ def test_v2_frame_rejects_invalid_bounds(call_fn, reason: EncryptionReason) -> N
 
 def test_incomplete_handshake_inputs_cannot_start_a_session() -> None:
     with pytest.raises(EncryptionError):
-        build_v1_request(V1Step.session_key, random=b"")
-    with pytest.raises(EncryptionError):
         v1_transform(POWER_ON_FRAME, b"", encrypt=True)
     with pytest.raises(EncryptionError):
         V2Handshake(CLIENT_IV, max_payload=19)
@@ -238,8 +238,9 @@ def test_incomplete_handshake_inputs_cannot_start_a_session() -> None:
         V2Handshake(CLIENT_IV, max_payload=20).receive(SPLIT_RESPONSE[:-1])
 
 
-def test_v1_framing_matches_fixed_vectors_and_keeps_length() -> None:
-    assert build_v1_request(V1Step.session_key, random=bytes(range(17))) == V1_REQUEST
+def test_v1_framing_matches_fixed_vectors_and_keeps_length(monkeypatch) -> None:
+    monkeypatch.setattr("os.urandom", lambda size: bytes(range(size)))
+    assert build_v1_request(V1Step.session_key) == V1_REQUEST
     reply = open_v1_reply(V1_KEY_REPLY)
     assert (reply.step, bytes(reply.body.key)) == (V1Step.session_key, V1_SESSION_KEY)
     assert v1_transform(POWER_ON_FRAME, V1_SESSION_KEY, encrypt=True) == V1_POWER_ON_FRAME

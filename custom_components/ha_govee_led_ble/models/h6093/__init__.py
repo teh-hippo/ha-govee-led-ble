@@ -2,39 +2,43 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection
-from ..vocab import StaticColour, or_as_tint, send_whole, whole
+from ..status import Clock, Connection, Pacing
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
+from .scenes import SCENES
 from .sounds import SOUNDS
 
-identity = product_identity(protocols=("1/1", "1/2", "2/1"))
-connection = Connection(part_poll=Clock.EVERY_POLL)
+protocols = ("1/1", "1/2", "2/1")
+name_chosen = False
+identity_reads = connect_reads()
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    part_poll=Clock.EVERY_POLL,
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    known = unit.listed
-    live = known and unit.protocol == "1/1"
+    live = unit.protocol == "1/1"
+    scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
 
-    yield spec.light(power=via.power, brightness=via.percent, rgb=StaticColour(send_whole, whole, or_as_tint))
+    yield spec.colour_pieces(1)
+    yield spec.light(power=via.power, brightness=via.percent)
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(
         projector.SWITCHES["projector_pairing"],
         projector.SWITCHES["pairing_prompt"],
         projector.SWITCHES["quiet_start"],
     )
-    if known and unit.protocol == "2/1":
+    if unit.protocol == "2/1":
         yield spec.settings(projector.SWITCHES["dreamview_laser"])
-    if known:
-        yield spec.actions(projector.INITIALISE if live else projector.INITIALISE_SPLIT)
-    if live:
-        yield projector.APPEARANCE
-    elif known:
+    yield projector.APPEARANCE if live else projector.APPEARANCE_SPLIT
+    if not live:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
-    yield spec.scenes(unit.menu.scenes, projector.SCENES)
+    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(scene_wait))
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),
@@ -45,3 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield status.PARTS
     yield status.REPORTS
     yield spec.reports(read.mode)
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

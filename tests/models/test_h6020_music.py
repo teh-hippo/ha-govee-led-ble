@@ -2,19 +2,21 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.music import bind_music
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
 _LATER = "1.00.25"
 _PALETTE = ((1, 2, 3), (4, 5, 6), (7, 8, 9))
 
 
 def _model(firmware: str | None):
-    return MODELS["H6020"].resolve(firmware=firmware, protocol="1/1")
+    return resolve_for(MODELS["H6020"], firmware=firmware, protocol="1/1")
 
 
 @pytest.mark.parametrize(
@@ -74,7 +76,7 @@ def test_music_settings_reach_the_upload(name: str, parameters: tuple[tuple[str,
 
 
 @pytest.mark.parametrize("firmware", [None, "1.00.24"])
-def test_early_firmware_excludes_later_effects(firmware: str | None) -> None:
+def test_below_1_00_25_excludes_later_effects(firmware: str | None) -> None:
     for name in ("beat_a", "beat_b"):
         with pytest.raises(ValueError, match="does not support music mode"):
             frames(_model(firmware), MusicIntent(name))
@@ -102,3 +104,37 @@ def test_music_palette_minimum(name: str, minimum: int) -> None:
 def test_sky_starts_green_over_blue() -> None:
     [(_, envelope)] = uploads(frames(_model(_LATER), MusicIntent("sky")))
     assert envelope[2:].startswith(bytes.fromhex("41 49 01 00ff00 0000ff"))
+
+
+@pytest.mark.parametrize(
+    ("firmware", "rhythm", "last"),
+    [("1.00.24", "rhythm", ["dandelion"]), ("1.00.25", "beat_a", ["dandelion", "beat_b"])],
+)
+def test_h6020_music_order(firmware: str, rhythm: str, last: list[str]) -> None:
+    music = bind_music(_model(firmware), lights=250)
+    assert music is not None
+
+    assert [mode.slug for mode in music.modes] == [
+        "ripple",
+        "separation",
+        "flexing",
+        "kaleidoscope",
+        "energetic",
+        rhythm,
+        "gridding",
+        "windmill",
+        "fire",
+        "sky",
+        "color_painting",
+        "bloom",
+        "meteor_shower",
+        "hopping",
+        "drifting",
+        *last,
+    ]
+
+
+def test_music_reports_its_sensitivity() -> None:
+    decoded = decode(_model(_LATER), frame(0xAA, 5, 0x13, 57, 42))
+    assert isinstance(decoded, Reply) and (observed := decoded.inline_music)
+    assert (observed.sensitivity, observed.colour) == (42, None)

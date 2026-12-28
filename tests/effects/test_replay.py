@@ -8,10 +8,11 @@ from custom_components.ha_govee_led_ble.effects.content import MAX_EFFECT_DOCUME
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template, video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from tests.effects.fixtures import METEORS
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC as STRIP
 from tests.lamps import HTRANSFER, HVIDEO, choices
 
-HRGBIC = STRIP.resolve()
+HRGBIC = resolve_for(STRIP)
 
 
 def test_unknown_editor_round_trips_without_granting_playback() -> None:
@@ -49,11 +50,11 @@ def test_import_rejects_invalid_documents(field: str, value: object, reason: str
 
 def test_removed_templates_cannot_be_recreated_from_another_lamp() -> None:
     with pytest.raises(KeyError, match="music template"):
-        music_template(HTRANSFER.resolve(), "rhythm")
+        music_template(resolve_for(HTRANSFER), "rhythm")
     with pytest.raises(KeyError, match="music template"):
         music_template(HRGBIC, "withdrawn")
     with pytest.raises(KeyError, match="video template"):
-        video_template(HVIDEO.resolve(protocol="2/1"), "withdrawn")
+        video_template(resolve_for(HVIDEO, protocol="2/1"), "withdrawn")
     with pytest.raises(KeyError, match="video template"):
         video_template(HRGBIC, "movie")
     with pytest.raises(KeyError, match="layered preset"):

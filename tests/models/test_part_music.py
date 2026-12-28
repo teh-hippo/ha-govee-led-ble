@@ -10,11 +10,12 @@ from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.protocol.writers import counted_palette_music
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
+from tests.identified import resolve_for
 
 _STANDARD = bytes.fromhex("07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff")
 _SOFT = bytes.fromhex("07 ff6464 ff7d0a ffff0a 1eff1e 0affff 050aff c814ff")
 _H607C_HOPPING = "01010119620103123a"
-_H60B0_HOPPING = "00000019620103 0204"
+_H60B0_HOPPING = "01010119620103 0204"
 _H607C_SHARED = {
     "touching": (0x73, _STANDARD, "01", 2),
     "rhythm": (0x72, _STANDARD, "000000", 2),
@@ -56,7 +57,7 @@ CHOICES = [(sku, part, slug) for sku, parts in PARTS.items() for part, choices i
 
 
 def _mode(sku: str):
-    model = MODELS[sku].resolve(protocol="1/1")
+    model = resolve_for(MODELS[sku], protocol="1/1")
     assert model.music is not None
     return model, next(mode for mode in model.music.modes if mode.slug == SLUGS[sku])
 

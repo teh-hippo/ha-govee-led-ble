@@ -18,6 +18,18 @@ types:
     seq:
       - id: code
         type: u2le
+  breathing_selector:
+    doc: Starts the uploaded breathing programme, or stops the one playing.
+    seq:
+      - id: action
+        type: u1
+        enum: breathing_action
+        valid:
+          in-enum: true
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   picture_capture_video_selector:
     doc: Picture then capture region, with an uninterpreted fixed byte before softness; no brightness field.
     seq:
@@ -108,6 +120,9 @@ types:
           mode_id == rhythm_flag_music_mode::rhythm or mode_id == rhythm_flag_music_mode::beat or
           mode_id == rhythm_flag_music_mode::spray or mode_id == rhythm_flag_music_mode::bounce
 enums:
+  breathing_action:
+    1: start
+    2: stop
   capture_region:
     0x08: part
     0x09: all

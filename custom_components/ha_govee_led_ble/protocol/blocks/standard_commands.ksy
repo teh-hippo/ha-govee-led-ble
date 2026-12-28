@@ -26,13 +26,9 @@ seq:
         'command_op::brightness': brightness_cmd
         'command_op::multi': multi_cmd
         'command_op::gradual': flag_cmd
-        'command_op::curtain_direction': flag_cmd
-        'command_op::gradual_early': flag_cmd
+        'command_op::gradual_14': flag_cmd
         'command_op::current_limit': flag_cmd
-        'command_op::configured_strings': configured_strings_cmd(9)
-        'command_op::refresh_installation': empty_cmd
-        'command_op::disconnect_speaker': empty_cmd
-        'command_op::brightness_mode': flag_cmd
+        'command_op::configured_strings': configured_strings_cmd(24)
   - id: checksum
     type: u1
 enums:
@@ -42,15 +38,11 @@ enums:
     0x05: multi
     0x0e: current_limit
     0x0f: configured_strings
-    0x14: gradual_early  # the gradual register where the early command language keeps it
+    0x14: gradual_14  # the gradual register where register_brightness_commands lamps keep it
     0x30: strip_direction  # camera_controls uses this opcode without a selector
     0x31: camera_position
-    0x39: curtain_direction
-    0x37: disconnect_speaker
     0x7c: delete_preset
-    0x42: refresh_installation
     0x43: dreamview_members  # dreamview bodies; the standard root leaves them raw
-    0x45: brightness_mode
     0x46: scene_group_editor  # light_count uses this opcode for its calibration
     0x48: scene_group_layout
     0x50: dreamview_brightness
@@ -67,24 +59,21 @@ enums:
   multi_sub:
     0x00: video
     0x04: scene
-    0x0b: early_static_colour  # early_commands bodies; the standard root leaves them raw
-    0x0c: early_music
+    0x0b: static_0b  # register_brightness_commands bodies; the standard root leaves them raw
+    0x0c: music_0c
     0x0d: whole_static
     0x0a: diy
     0x0f: rhythm_flag_music
     0x13: music
     0x14: big_endian_static
     0x15: static
+    0x20: breathing
     0x47: scene_groups
   static_sub:
     0x01: colour
     0x02: brightness
     0x05: gradient
 types:
-  empty_cmd:
-    seq:
-      - id: padding
-        contents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   configured_strings_cmd:
     params:
       - id: maximum
@@ -129,6 +118,7 @@ types:
             'multi_sub::video': selectors::picture_capture_video_selector
             'multi_sub::scene': selectors::scene_activate
             'multi_sub::diy': selectors::diy_selector
+            'multi_sub::breathing': selectors::breathing_selector
             'multi_sub::rhythm_flag_music': selectors::rhythm_flag_music_selector
             'multi_sub::music': selectors::music_selector
             'multi_sub::whole_static': whole_colour::colour

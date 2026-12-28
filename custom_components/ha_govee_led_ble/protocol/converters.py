@@ -58,7 +58,7 @@ class PaletteTemperature:
     companion: Rgb
 
 
-def temperature_tint(kelvin: int) -> Rgb | None:
+def kelvin_report_rgb(kelvin: int) -> Rgb | None:
     """Look up a mode report without applying picker or display limits."""
     return _KELVIN_RGB.get(kelvin)
 
@@ -87,7 +87,9 @@ class BrightnessRegister:
         return (self.low * PERCENT_MAX + (percent - 1) * span) // PERCENT_MAX
 
     def from_wire(self, raw: int) -> int:
-        """Inverts `to_wire`; a register outside the range reads as its nearest end."""
+        """Inverts `to_wire`; zero reads as zero and any other register outside the range reads as its nearest end."""
+        if raw == 0:
+            return 0
         span = self.high - self.low + self._SPAN_EXTRA
         clamped = min(max(raw, self.low), self.high)
         return max(1, min(PERCENT_MAX, 1 - (-((clamped - self.low) * PERCENT_MAX) // span)))
@@ -123,7 +125,7 @@ class KelvinRange:
 
     def reported_rgb(self, kelvin: int) -> Rgb | None:
         """A reported temperature must be on the table, not rounded to a selectable value."""
-        return temperature_tint(kelvin) if self.low <= kelvin <= self.high else None
+        return kelvin_report_rgb(kelvin) if self.low <= kelvin <= self.high else None
 
     def kelvin_of(self, companion: Rgb) -> int | None:
         """The Kelvin whose companion this is, within the range; None for any other colour."""

@@ -21,19 +21,22 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, Speaks, frame
+from tests.fake_lamp import ADDRESS, Speaks, frame, heard
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
 SPEAKS = Speaks(
-    PRODUCT.resolve(), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
+    resolve_for(PRODUCT), "H66A0_EEFF", b"1.00.01", b"3.05.01", "segments", 4, wifi=(b"1.00.01", b"6.01.01"), lights=14
 )
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -> None:
     model = SPEAKS.model
-    product = replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.05, read=0.05)))
+    product = replace(
+        PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.05, read=0.05, identity_interval=0.0))
+    )
     template = video_template(model, "game")
     projection = catalogue(model)["video"]
     assert projection is not None
@@ -42,7 +45,7 @@ async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -
     key = field["key"]
     assert template[key] is None and "full_screen" not in template
     assert [option["label"] for option in field["control"]["options"]] == ["Solid", "Vivid", "Smooth", "Delicate"]
-    device = Device(hass, ADDRESS, product)
+    device = heard(Device(hass, ADDRESS, product))
     lamp.mode = bytes([0, 0, 255, 45, 1, 2, 28])
     try:
         assert await device.submit(compile_content(model, template).intent)
@@ -53,21 +56,23 @@ async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -
             assert lamp.mode == bytes([0, 1, wire, 45, 1, 2, 28])
         lamp.mode = None
         assert await device.submit(VideoIntent("movie"))
-        assert lamp.mode == bytes([0, 0, 8, 50, 0, 2, 50])
+        assert lamp.mode == bytes([0, 0, 11, 45, 1, 2, 28])
         lamp.ignore_writes = True
         assert not await device.submit(compile_content(model, {**template, key: "solid"}).intent)
         assert not device.state.field("video_picture_style").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp) -> None:
     model = SPEAKS.model
-    product = replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    product = replace(
+        PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0))
+    )
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
-    device = Device(hass, ADDRESS, product)
+    device = heard(Device(hass, ADDRESS, product))
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
     try:
         for position in range(1, 5):
@@ -81,12 +86,12 @@ async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp)
             assert not await device.submit(intent)
             assert not device.state.field("hdr_contrast").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("identity", ["1/1", "2/1"])
 def test_hdr_and_border_have_independent_unconditional_grants(identity) -> None:
-    model = PRODUCT.resolve(protocol=identity)
+    model = resolve_for(PRODUCT, protocol=identity)
     assert frames(model, BlackBorder(False)) == [frame(0x33, 0xA9, 0x0B, 1, 0)]
     for read, selector, payload, expected in (
         (Read.BLACK_BORDER, 0x0B, [1], True),
@@ -134,8 +139,15 @@ def test_blank_screen_editor_and_data_readback(low, same, offered) -> None:
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_blank_screen_read_reports_the_lamp_policy_after_an_ack(hass, lamp) -> None:
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+            ),
+        )
     )
     try:
         setting = BlankScreen(True, BlankScreenPolicy(2, 60, 1800))
@@ -146,7 +158,7 @@ async def test_blank_screen_read_reports_the_lamp_policy_after_an_ack(hass, lamp
         assert await device.submit(Query(Read.BLANK_SCREEN))
         assert device.state.field("blank_screen").observed == (True, setting.policy)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_profiles_keep_source_and_style_independent() -> None:

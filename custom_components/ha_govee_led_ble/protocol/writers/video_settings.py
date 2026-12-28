@@ -7,9 +7,6 @@ from .. import load_generated_class
 from ..frame import child, serialize_frame
 
 Video = load_generated_class("video_settings", "VideoSettings")
-WHITE_BALANCE_POSITIONS = range(
-    int(Video.WhiteBalancePositionLimit.minimum), int(Video.WhiteBalancePositionLimit.maximum) + 1
-)
 _BODY_SIZE = 17  # every command body, up to the checksum
 _DISPLAY_SETTING_HEAD = 2  # setting id and payload length
 _WHITE_BALANCE_SIZE = 3

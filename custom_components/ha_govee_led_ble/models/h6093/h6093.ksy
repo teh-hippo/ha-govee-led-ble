@@ -18,10 +18,10 @@ enums:
     1: unified
     2: split
   light_pattern:
-    1: fade
+    1: gradient
     2: breathe
-    3: blink
-    4: stream
+    3: twinkle
+    4: rainbow
   preset_operation:
     0x24: count
     0x26: scenes
@@ -204,7 +204,6 @@ types:
             'mode::scene': scene_with_music
             'mode::diy': diy_selector
             'mode::appearance': appearance_selector
-            'mode::whole_static': colour
   appearance_selector:
     seq:
       - id: padding
@@ -433,18 +432,6 @@ types:
     seq:
       - id: code
         type: u2le
-  colour:
-    meta:
-      endian: be
-    seq:
-      - id: rgb_direct
-        type: shared_values::rgb
-      - id: kelvin
-        type: u2
-      - id: rgb_preview
-        type: shared_values::rgb
-      - id: unknown_tail
-        size: 8
   zero_body:
     seq:
       - id: zeros
@@ -694,8 +681,14 @@ types:
         type: s1
       - id: star_brightness
         type: s1
-      - id: star_motion
-        size: 4
+      - id: flicker
+        type: s1
+      - id: flicker_speed
+        type: s1
+      - id: movement
+        type: s1
+      - id: movement_speed
+        type: s1
       - id: aurora
         type: s1
       - id: aurora_speed
@@ -715,8 +708,13 @@ types:
       - id: opaque_tail
         size-eos: true
   appearance:
+    doc: |
+      The lamp is sent the unified colours or the two channels. A kept body is Home Assistant's copy for lamps that
+      report neither, and holds both.
     params:
       - id: expanded
+        type: bool
+      - id: kept
         type: bool
     seq:
       - id: stars
@@ -763,10 +761,14 @@ types:
           max: 1
         if: expanded
       - id: coarse
-        type: palette(expanded and split == 1)
+        type: palette(true)
+        if: expanded and (kept or split == 1)
       - id: fine
         type: palette(true)
-        if: expanded and split == 1
+        if: expanded and (kept or split == 1)
+      - id: unified
+        type: palette(false)
+        if: not expanded or kept or split == 0
       - id: opaque_tail
         size-eos: true
   palette:

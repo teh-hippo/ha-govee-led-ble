@@ -11,7 +11,7 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/effect_bodies
 doc: A 30 m Bluetooth RGB LED strip with no independently controlled sections. Power, brightness, colour, scenes, music and palette effects apply to the whole strip.
 types:
@@ -42,7 +42,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -51,7 +51,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -65,7 +65,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::counted_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -177,10 +177,10 @@ types:
         value: header.mode
       colour_only:
         value: header.colour_only
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::fixed)
+        type: palette_to_destination(effect_bodies::destination_policy::fixed)
   power_cmd:
     seq:
       - id: is_on
@@ -331,10 +331,7 @@ types:
         type: b1
       - id: layout
         type: b3
-        doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+        doc: "How each step carries its colour: 0 indexes the palette that follows the steps, 1 holds the colour in the step."
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -375,7 +372,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_tail
         type: u2
         if: _parent.colour_stride == 5
   palette_diy:
@@ -393,7 +390,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: effect
         type: u1
       - id: speed
         type: u1
@@ -409,7 +406,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_effect
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -421,11 +418,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_effect:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: effect
         type: u1
   strike_diy:
     seq:
@@ -452,7 +449,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: effect
         type: u1
       - id: speed
         type: u1
@@ -606,7 +603,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  palette_to_destination:
     params:
       - id: allowed
         type: u1
@@ -679,11 +676,14 @@ types:
         type: lamp_reports_brightness_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: value
+      - id: raw
         doc: As the model's brightness reply carries it.
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      value:
+        value: 'raw == 0 ? 1 : raw'
   ack_reply:
     params:
       - id: protocol

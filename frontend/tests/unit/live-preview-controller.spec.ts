@@ -48,7 +48,7 @@ test("snapshot provenance uses only exact catalogue template identity", () => {
     {
       kind: "palette",
       family: 1,
-      variant: 0,
+      style: 0,
       speed: 50,
       palette: [[255, 0, 0]],
     },
@@ -153,7 +153,7 @@ function request(name: string): PanelPreviewRequest & { kind: "snapshot" } {
     content: {
       kind: "palette",
       family: 0,
-      variant: 0,
+      style: 0,
       speed: 50,
       palette: [[255, 0, 0]],
     },
@@ -332,7 +332,7 @@ test("an unsaved default remains dirty when Live is released", async () => {
   const catalogue = {
     kind: "palette" as const,
     family: 0,
-    variant: 0,
+    style: 0,
     speed: 50,
     palette: [[255, 0, 0] as [number, number, number]],
   };
@@ -421,6 +421,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
       category: "test",
       display_name: "Scene",
       selector_only: true,
+      directions: [],
       parameter_kind: "none",
       speed: null,
     },
@@ -438,6 +439,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
     "entry-a",
     scene.scene,
     null,
+    undefined,
   );
 });
 
@@ -465,6 +467,7 @@ test("editor transitions invalidate deferred scene previews", async () => {
       category: "test",
       display_name: "Scene",
       selector_only: true,
+      directions: [],
       parameter_kind: "none",
       speed: null,
     },

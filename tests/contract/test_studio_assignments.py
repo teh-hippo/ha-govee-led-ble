@@ -14,10 +14,11 @@ from custom_components.ha_govee_led_ble.studio import Session, SessionError, Stu
 from custom_components.ha_govee_led_ble.studio.playback import pending
 from custom_components.ha_govee_led_ble.studio.saved import Keep
 from custom_components.ha_govee_led_ble.studio.store import DEVICE_CACHE, ConflictError, Destination, LimitError
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.studio_client import ws
 
-BLUE = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+BLUE = {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[0, 0, 255]]}
 
 
 @pytest.mark.parametrize("lamp", [HRGBIC.sku], indirect=True)
@@ -152,7 +153,7 @@ async def test_delete_with_keep_releases_only_the_design_number(hass) -> None:
     pool = Destination("lamp/diy", (1, 2))
     assert await studio.library.reserve(pool, design.id, design.version) == 1
     assert await studio.library.reserve(pool, effect.id, effect.version) == 2
-    keep = Keep(effect.id, effect.version, effect.updated_at, HRGBIC.resolve())
+    keep = Keep(effect.id, effect.version, effect.updated_at, resolve_for(HRGBIC))
     kept = await studio.saved.delete(design.id, design.version, design.updated_at, keep)
     assert kept is not None and kept.content["groups"][0]["child"] == BLUE
     assert await studio.library.reserve(pool, kept.id, kept.version) == 2

@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
+from ...protocol.converters import PERCENT_MAX, KelvinRange, Rgb, segment_mask_lsb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
@@ -18,6 +18,9 @@ _WIRE = schema_root("h60b0")
 Light = _WIRE.Light
 Setting = _WIRE.SourceSetting
 _TOP, _BOTTOM = 1, 3
+_REPORTED_KELVIN = KelvinRange(1000, 10000)
+_SIDE_SECTIONS = tuple(("colour", n) for n in range(1, 9))
+_TOP_SECTION = 9
 
 
 def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask: int = 0) -> bytes:
@@ -77,7 +80,11 @@ def _ripple_speed(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
 
 def _section_colours(m: Resolved, request: Any) -> list[bytes]:
     return [
-        frame for positions, rgb in request.groups for frame in palette(segment_mask_lsb(positions, m.segments), 0, rgb)
+        frame
+        for positions, rgb in request.groups
+        for frame in palette(
+            segment_mask_lsb(positions, m.segments), m.settable_colour.white_of(rgb, len(positions)) or 0, rgb
+        )
     ]
 
 
@@ -96,6 +103,21 @@ def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
         ("white_kelvin", _BOTTOM): data.bottom_kelvin if low <= data.bottom_kelvin <= high else None,
         ("white_level", _BOTTOM): data.bottom_level if 1 <= data.bottom_level <= PERCENT_MAX else None,
     }
+
+
+def shown_sections(latest: Mapping[Any, object]) -> Mapping[Any, object]:
+    """The top shows a reported temperature's colour as that temperature; the side does when its sections agree."""
+    shown: dict[Any, object] = {}
+    if (kelvin := _reported_kelvin(latest.get(("colour", _TOP_SECTION)))) is not None:
+        shown["colour", _TOP_SECTION] = kelvin
+    side = {latest.get(key) for key in _SIDE_SECTIONS}
+    if len(side) == 1 and (kelvin := _reported_kelvin(side.pop())) is not None:
+        shown.update(dict.fromkeys(_SIDE_SECTIONS, kelvin))
+    return shown
+
+
+def _reported_kelvin(colour: object) -> int | None:
+    return _REPORTED_KELVIN.kelvin_of(colour) if isinstance(colour, tuple) else None
 
 
 def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
@@ -162,5 +184,4 @@ PARTS = PartStatus(
     lowest_section_level=1,
     restore_order=(3, 1, 2),  # the bottom before the top and side
 )
-POWER_ONLY = PartStatus(combined={_SWITCHES: _switches})  # for a controller not listed here
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)

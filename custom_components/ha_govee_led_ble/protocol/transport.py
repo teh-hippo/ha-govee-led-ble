@@ -1,7 +1,9 @@
 """BLE transport framing shared by commands and effect uploads."""
 
 import math
-from collections.abc import Iterator, Sequence
+import secrets
+import time
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -28,23 +30,28 @@ WORD_INDEX_MIN_FRAME_SIZE = 4  # protocol, sixteen-bit index and checksum
 _WORD_INDEX_HEADER_SIZE = 3  # protocol and a sixteen-bit index
 _WORD_INDEX_ENVELOPE_HEADER_SIZE = 4  # marker, sixteen-bit count, subtype
 FINAL_BYTE_INDEX = Framing.FinalIndex.byte_index
-EARLY_UPLOAD_PREFIX = Framing.Prefix.early_upload
-EARLY_UPLOAD_COMMAND = load_generated_class("early_upload", "EarlyUpload").FrameBody.command[0]
-EARLY_UPLOAD_DELAY = 0.120  # seconds before each upload frame and its activation
-_EARLY_HEADER_SIZE = 3  # prefix, command and frame index
-_EARLY_CHUNK_SIZE = FRAME_SIZE - _EARLY_HEADER_SIZE - 1
+COUNTED_UPLOAD_PREFIX = Framing.Prefix.counted_upload
+COUNTED_UPLOAD_COMMAND = load_generated_class("counted_upload", "CountedUpload").FrameBody.command[0]
+_COUNTED_HEADER_SIZE = 3  # prefix, command and frame index
+_COUNTED_CHUNK_SIZE = FRAME_SIZE - _COUNTED_HEADER_SIZE - 1
 _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index
 BODY_SIZE = FRAME_SIZE - _FRAME_HEAD - 1  # what remains before the checksum
 _ENVELOPE_MARKER = load_generated_class("upload", "Upload").Header.marker[0]
 _ENVELOPE_HEAD = 2  # marker and frame count
+_BATCH_FRAMES = 97
+_BATCH_CHECK_SIZE = 8
+_BATCH_STAMP_SIZE = 6
+# The first frame holds four body bytes after the envelope, batch count, batch number and check bytes.
+_BATCH_SIZE = (_BATCH_FRAMES - 1) * BODY_SIZE + BODY_SIZE - _ENVELOPE_HEAD - 1 - 2 - _BATCH_CHECK_SIZE
 
 
 class Transfer(StrEnum):
     """How an upload's frames travel."""
 
     BYTE_INDEX = f"{BYTE_INDEX_UPLOAD_PREFIX:02x}"
+    BATCHED = f"{BYTE_INDEX_UPLOAD_PREFIX:02x} batched"  # A3 uploads, each carrying one numbered batch of the body
     WORD_INDEX = f"{WORD_INDEX_UPLOAD_PREFIX:02x}"
-    EARLY = f"{EARLY_UPLOAD_PREFIX:02x}"
+    COUNTED = f"{COUNTED_UPLOAD_PREFIX:02x}"
 
 
 def xor_checksum(data: bytes | bytearray) -> int:
@@ -60,15 +67,16 @@ def _byte_indexed_frame(index: int, chunk: bytes) -> bytes:
 
 
 def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
-    """Fragment one A3 body using the data-frame and terminator rules."""
+    """Fragment one A3 body using the data-frame and terminator rules.  The frame count and each frame index keep only
+    their low byte, so an upload of more than 255 frames passes indices 0xff and 0 before its final frame."""
     data = bytes([type_byte]) + body
     chunk_count = math.ceil((len(data) + _ENVELOPE_HEAD) / BODY_SIZE)
     trailing_terminator = chunk_count == 1
-    payload = bytes([_ENVELOPE_MARKER, chunk_count + (1 if trailing_terminator else 0)]) + data
+    payload = bytes([_ENVELOPE_MARKER, (chunk_count + (1 if trailing_terminator else 0)) & 0xFF]) + data
     chunks = [payload[index : index + BODY_SIZE] for index in range(0, len(payload), BODY_SIZE)]
     last = len(chunks) - 1
     packets = [
-        _byte_indexed_frame(index if trailing_terminator or index != last else FINAL_BYTE_INDEX, chunk)
+        _byte_indexed_frame(index & 0xFF if trailing_terminator or index != last else FINAL_BYTE_INDEX, chunk)
         for index, chunk in enumerate(chunks)
     ]
     if trailing_terminator:
@@ -76,24 +84,38 @@ def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
     return packets
 
 
-def _early_frame(index: int, chunk: bytes = b"") -> bytes:
-    packet = bytes([EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND, index, *chunk]).ljust(FRAME_SIZE - 1, b"\0")
+def fragment_batched(type_byte: int, body: bytes, stamp: int | None = None) -> list[bytes]:
+    """Split a large body into numbered batches of at most 97 frames, each its own A3 upload that opens with the
+    batch count, its number from 1 and eight check bytes every batch repeats: six of the time, then two of those."""
+    clock = (time.time_ns() // 1_000_000 if stamp is None else stamp) % (1 << (8 * _BATCH_STAMP_SIZE))
+    check = clock.to_bytes(_BATCH_STAMP_SIZE, "big")
+    check += bytes(secrets.choice(check) for _ in range(_BATCH_CHECK_SIZE - _BATCH_STAMP_SIZE))
+    batches = [body[index : index + _BATCH_SIZE] for index in range(0, len(body), _BATCH_SIZE)]
+    return [
+        frame
+        for number, batch in enumerate(batches, 1)
+        for frame in fragment_byte_indexed(type_byte, bytes([len(batches), number]) + check + batch)
+    ]
+
+
+def _counted_frame(index: int, chunk: bytes = b"") -> bytes:
+    packet = bytes([COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND, index, *chunk]).ljust(FRAME_SIZE - 1, b"\0")
     return packet + bytes((xor_checksum(packet),))
 
 
-def fragment_early(body: bytes) -> list[bytes]:
+def fragment_counted(body: bytes) -> list[bytes]:
     """Frame an A1 upload: the data-frame count, the body in data frames counted from 1, then the end frame."""
-    chunks = [body[index : index + _EARLY_CHUNK_SIZE] for index in range(0, len(body), _EARLY_CHUNK_SIZE)]
-    data = [_early_frame(index, chunk) for index, chunk in enumerate(chunks, 1)]
-    return [_early_frame(0, bytes([len(chunks)])), *data, _early_frame(FINAL_BYTE_INDEX)]
+    chunks = [body[index : index + _COUNTED_CHUNK_SIZE] for index in range(0, len(body), _COUNTED_CHUNK_SIZE)]
+    data = [_counted_frame(index, chunk) for index, chunk in enumerate(chunks, 1)]
+    return [_counted_frame(0, bytes([len(chunks)])), *data, _counted_frame(FINAL_BYTE_INDEX)]
 
 
-def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
+def counted_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
     """Each complete A1 upload in a frame list: the position of its end frame, and its padded body."""
     data: list[bytes] | None = None
     count = 0
     for position, frame in enumerate(frames):
-        if frame[0] != EARLY_UPLOAD_PREFIX:
+        if frame[0] != COUNTED_UPLOAD_PREFIX:
             if data is not None:
                 raise ValueError(f"A1 upload interrupted at frame {position}")
             continue
@@ -101,7 +123,7 @@ def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
         if data is None:
             if index != 0:
                 raise ValueError(f"upload frame {position} has index {index}, expected 0")
-            data, count = [], frame[_EARLY_HEADER_SIZE]
+            data, count = [], frame[_COUNTED_HEADER_SIZE]
         elif index == FINAL_BYTE_INDEX:
             if len(data) != count:
                 raise ValueError(f"upload ending at frame {position} has {len(data)} data frames, not {count}")
@@ -110,7 +132,7 @@ def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
         elif index != len(data) + 1:
             raise ValueError(f"upload frame {position} has index {index}, expected {len(data) + 1}")
         else:
-            data.append(frame[_EARLY_HEADER_SIZE:-1])
+            data.append(frame[_COUNTED_HEADER_SIZE:-1])
     if data is not None:
         raise ValueError("upload has no final frame")
 
@@ -118,24 +140,41 @@ def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
 def uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
     """Each complete upload in a frame list: the position of its last frame, and its padded Kaitai envelope.
     Frames are already whole and checksummed; this checks only how they join."""
-    pending: list[bytes] = []
+    for start, end in upload_runs(frames):
+        yield end, b"".join(frame[_FRAME_HEAD:-1] for frame in frames[start : end + 1])
+
+
+def upload_runs(frames: Sequence[bytes]) -> Iterator[tuple[int, int]]:
+    """The first and last position of each complete A3 upload.  Indices wrap past 0xff, so 0xff ends an upload only
+    where the frames so far match the header's count, and is passed over where the next frame continues the body at
+    index 0 rather than opening another upload with the envelope marker."""
+    start: int | None = None
     for position, frame in enumerate(frames):
         if frame[0] != BYTE_INDEX_UPLOAD_PREFIX:
-            if pending:
+            if start is not None:
                 raise ValueError(f"A3 upload interrupted at frame {position}")
             continue
-        index = frame[1]
-        if index != len(pending) and not (pending and index == FINAL_BYTE_INDEX):
-            raise ValueError(f"upload frame {position} has index {index}, expected {len(pending)}")
-        pending.append(frame)
+        index, sent = frame[1], 0 if start is None else position - start
+        if index != sent & 0xFF and not (sent and index == FINAL_BYTE_INDEX):
+            raise ValueError(f"upload frame {position} has index {index}, expected {sent & 0xFF}")
+        if start is None:
+            start = position
         if index == FINAL_BYTE_INDEX:
-            envelope = b"".join(part[_FRAME_HEAD:-1] for part in pending)
-            count = envelope[_ENVELOPE_HEAD - 1]
-            if count != len(pending):  # the schema checks the marker; only the count spans frames
-                raise ValueError(f"upload ending at frame {position} has a bad envelope")
-            yield position, envelope
-            pending = []
-    if pending:
+            if frames[start][_FRAME_HEAD + _ENVELOPE_HEAD - 1] != (sent + 1) & 0xFF:
+                if sent & 0xFF != FINAL_BYTE_INDEX:  # the schema checks the marker; only the count spans frames
+                    raise ValueError(f"upload ending at frame {position} has a bad envelope")
+                continue
+            following = frames[position + 1] if position + 1 < len(frames) else None
+            if (
+                sent & 0xFF == FINAL_BYTE_INDEX
+                and following is not None
+                and following[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, 0))
+                and following[_FRAME_HEAD] != _ENVELOPE_MARKER
+            ):
+                continue
+            yield start, position
+            start = None
+    if start is not None:
         raise ValueError("upload has no final frame")
 
 
@@ -153,6 +192,13 @@ def fragment_word_indexed(type_byte: int, body: bytes) -> list[bytes]:
     return [packet + bytes([xor_checksum(packet)]) for packet in packets]
 
 
+FRAGMENTS: dict[Transfer, Callable[[int, bytes], list[bytes]]] = {
+    Transfer.BYTE_INDEX: fragment_byte_indexed,
+    Transfer.BATCHED: fragment_batched,
+    Transfer.WORD_INDEX: fragment_word_indexed,
+}
+
+
 @dataclass(frozen=True, slots=True)
 class Upload:
     """One upload before it is split into frames, so it can also be stored inside another message."""
@@ -163,8 +209,7 @@ class Upload:
 
     @property
     def frames(self) -> list[bytes]:
-        fragment = fragment_word_indexed if self.transfer is Transfer.WORD_INDEX else fragment_byte_indexed
-        return fragment(self.subtype, self.body)
+        return FRAGMENTS[self.transfer](self.subtype, self.body)
 
 
 def word_indexed_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
@@ -203,14 +248,15 @@ class BulkAssembly:
     final_size: int = 0
     completed: bytes = b""  # the last whole response, until taken
     asking: bool = True  # pieces count only while their question is outstanding
+    command: int = 0  # what was asked for, where a lamp has more than one such question
 
     def reset(self) -> None:
         self.chunks.clear()
         self.count = self.final_size = 0
 
-    def ask(self, asking: bool) -> None:
+    def ask(self, asking: bool, command: int = 0) -> None:
         self.reset()
-        self.asking = asking
+        self.asking, self.command = asking, command
 
     def accept(self, index: int, payload: bytes, count: int = 0, final_size: int = 0) -> bytes | None:
         if not self.asking:

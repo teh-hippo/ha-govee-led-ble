@@ -6,31 +6,57 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Read
+from custom_components.ha_govee_led_ble.models.vocab import Capability, Control, Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
-from custom_components.ha_govee_led_ble.runtime.intents import Query, frames
+from custom_components.ha_govee_led_ble.runtime.intents import Colour, Query, SegmentBrightness, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import frame, lamp_for
+from tests.identified import resolve_for
 from tests.studio_client import apply_custom_effect, saved
 
-MODEL = MODELS["H60A1"].resolve()
+MODEL = resolve_for(MODELS["H60A1"])
 
 
-@pytest.mark.parametrize("protocol", [None, "1/1", "2/1", "2/2"])
-def test_startup_reads_panel_brightness(protocol: str | None) -> None:
-    model = MODELS["H60A1"].resolve(protocol=protocol, firmware="1.02.20", hardware="1.02.00")
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_startup_reads_panel_brightness(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol, firmware="1.02.20", hardware="1.02.00")
     assert Read.BRIGHTNESS in [step.read for step in model.status.connect]
     [query] = frames(model, Query(Read.BRIGHTNESS))
     assert query == frame(0xAA, 4)
     assert decode(model, frame(0xAA, 4, 50, 90)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 50})
 
 
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_power_on_behaviour_is_not_offered(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol)
+    assert Control.POWER_ON_BEHAVIOUR not in model.controls
+    assert Read.POWER_ON_BEHAVIOUR not in model.status.reads
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_segment_brightness_writes_the_static_level_and_reads_it_back(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol)
+    [write] = frames(model, SegmentBrightness((1, 2, 14), 40))
+    assert write == frame(0x33, 0x05, 0x15, 0x02, 40, 0x03, 0x20)
+    reply = decode(model, frame(0xAA, 0xA5, 1, 40, 1, 2, 3, 50, 4, 5, 6, 60, 7, 8, 9, 70, 10, 11, 12))
+    assert isinstance(reply, Reply)
+    assert [reply.fields[("level", index)] for index in range(1, 5)] == [40, 50, 60, 70]
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])
+def test_offers_no_temperature_but_sends_a_picked_white_as_one(protocol: str) -> None:
+    model = resolve_for(MODELS["H60A1"], protocol=protocol)
+    assert Capability.COLOUR_TEMP not in model.capabilities
+    [write] = frames(model, Colour((0xFF, 0xB9, 0x69)))
+    assert write == frame(0x33, 0x05, 0x15, 0x01, 0xFF, 0xFF, 0xFF, 0x0B, 0xB8, 0xFF, 0xB9, 0x69, 0xFF, 0x3F)
+
+
 def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:
     content = {
         "kind": PALETTE_KIND,
         "family": 0,
-        "variant": 0,
+        "style": 0,
         "speed": 0,
         "palette": [[255, 0, 0]],
     }
@@ -45,42 +71,42 @@ def test_basic_fade_whole_light_accepts_zero_speed_and_encodes_red() -> None:
 def test_h60a1_palette_whole_label_music_and_chase_limit() -> None:
     projected = projection.catalogue(MODEL)["palette"]["effects"]
     assert all(effect["id"] != "music" for effect in projected)
-    assert [effect["variations"][0]["label"] for effect in projected[:3]] == ["Whole light"] * 3
+    assert [effect["styles"][0]["label"] for effect in projected[:3]] == ["Whole"] * 3
     with pytest.raises(EffectError, match="4/8 is not in the catalogue"):
         compile_content(
             MODEL,
-            {"kind": PALETTE_KIND, "family": 4, "variant": 8, "speed": 50, "palette": [[255, 0, 0]]},
+            {"kind": PALETTE_KIND, "family": 4, "style": 8, "speed": 50, "palette": [[255, 0, 0]]},
             diy_code=37,
         )
     compiled = compile_content(
         MODEL,
-        {"kind": PALETTE_KIND, "family": 10, "variant": 0, "speed": 50, "palette": [[255, 0, 0]] * 8},
+        {"kind": PALETTE_KIND, "family": 10, "style": 0, "speed": 50, "palette": [[255, 0, 0]] * 8},
         diy_code=37,
     )
     assert compiled.signature == "diy:37"
     with pytest.raises(EffectError, match="to 8 colours"):
         compile_content(
             MODEL,
-            {"kind": PALETTE_KIND, "family": 10, "variant": 0, "speed": 50, "palette": [[255, 0, 0]] * 9},
+            {"kind": PALETTE_KIND, "family": 10, "style": 0, "speed": 50, "palette": [[255, 0, 0]] * 9},
             diy_code=37,
         )
 
 
-NEWER_FIRMWARE = replace(
+FIRMWARE_1_02_35 = replace(
     lamp_for("H60A1"),
-    model=MODELS["H60A1"].resolve(firmware="1.02.35", hardware="1.04.03", protocol="2/2", advertised=True),
+    model=resolve_for(MODELS["H60A1"], firmware="1.02.35", hardware="1.04.03", protocol="2/2"),
     firmware=b"1.02.35",
     hardware=b"1.04.03",
     advertised={0x8803: bytes((0xEC, 0, 2, 2))},
 )
 
 
-@pytest.mark.parametrize("lamp", [NEWER_FIRMWARE], indirect=True)
-async def test_newer_firmware_runs_a_saved_effect_from_both_actions(hass, setup_entry, lamp, hass_ws_client) -> None:
+@pytest.mark.parametrize("lamp", [FIRMWARE_1_02_35], indirect=True)
+async def test_firmware_1_02_35_runs_a_saved_effect_from_both_actions(hass, setup_entry, lamp, hass_ws_client) -> None:
     entity = "light.govee_h60a1"
     lamp.power = True
     await setup_entry("H60A1")
-    content = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    content = {"kind": PALETTE_KIND, "family": 0, "style": 0, "speed": 50, "palette": [[255, 0, 0]]}
     await saved(await hass_ws_client(hass), "Ambient red", content)
 
     for effect in ("Ambient red", "off"):

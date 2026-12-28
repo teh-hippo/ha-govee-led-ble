@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
+from tests.identified import resolve_for
 from tests.lamps import INDEXED_PARTS, PARTS
 from tests.lamps.parts import describe
 
@@ -36,11 +37,11 @@ RED = (255, 0, 0)
 SEGMENT_COLOUR = bytes([0x33, 0x05])  # a command, then the multi opcode that carries colour
 MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
 LAMP = pytest.mark.parametrize(
-    "lamp", [Speaks(PARTS.resolve(), NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+    "lamp", [Speaks(resolve_for(PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
 INDEXED = INDEXED_PARTS
 INDEXED_LAMP = pytest.mark.parametrize(
-    "lamp", [Speaks(INDEXED.resolve(), "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
+    "lamp", [Speaks(resolve_for(INDEXED), "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
 
 
@@ -118,7 +119,7 @@ async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -
     assert hass.states.get(MAIN).state == STATE_ON  # the lamp itself stays on
 
     await call(hass, RING, rgb_color=list(RED), brightness=128)
-    ring = PARTS.resolve().parts[1].segments
+    ring = resolve_for(PARTS).parts[1].segments
     assert [rgb for _level, rgb in lamp.segments] == [RED] * len(ring) + [WHITE]
     assert {level for level, _rgb in lamp.segments[: len(ring)]} == {50}
     assert lamp.brightness == 100  # the ring dims its own segments, not the lamp
@@ -263,7 +264,7 @@ async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(h
         assert not lamp.power
 
 
-EARLY_GRADUAL = replace(PARTS, describe=partial(describe, early=True))
+GRADUAL_14_PARTS = replace(PARTS, describe=partial(describe, gradual_14=True))
 
 
 @pytest.mark.parametrize(
@@ -294,8 +295,8 @@ async def test_standalone_power_on_behaviour_reads_writes_and_handles_unknown_by
 @pytest.mark.parametrize(
     ("lamp", "register"),
     [
-        (Speaks(PARTS.resolve(), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
-        (Speaks(EARLY_GRADUAL.resolve(), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_early),
+        (Speaks(resolve_for(PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
+        (Speaks(resolve_for(GRADUAL_14_PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_14),
     ],
     indirect=["lamp"],
 )

@@ -11,6 +11,7 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/dreamview
+    - ../../protocol/blocks/dreamview_module
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
@@ -22,8 +23,6 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
-    0x30: strip_direction
-    0x31: camera_position
     0x43: dreamview_members
     0x50: dreamview_brightness
     0x51: dreamview_saturation
@@ -32,6 +31,7 @@ enums:
     0x54: dreamview
     0x60: dreamview_module
     0xa3: gradual
+    0xa7: installation_direction
     0xa9: display_setting
     0xae: relative_brightness
 types:
@@ -96,8 +96,7 @@ types:
             'command_op::dreamview_sample': sample
             'command_op::dreamview_sound': sound
             'command_op::dreamview': flag
-            'command_op::strip_direction': control_value
-            'command_op::camera_position': control_value
+            'command_op::installation_direction': installation_direction
             'command_op::gradual': flag_cmd
             'command_op::display_setting': display_setting
             'command_op::relative_brightness': relative_brightness
@@ -176,7 +175,6 @@ types:
             - standard_queries::domain::physical_ic_count
             - standard_queries::domain::gradual
             - standard_queries::domain::segments
-            - standard_queries::domain::camera_position
             - standard_queries::domain::dreamview_module
             - standard_queries::domain::dreamview_members
             - standard_queries::domain::dreamview_brightness
@@ -184,7 +182,7 @@ types:
             - standard_queries::domain::dreamview_sample
             - standard_queries::domain::dreamview_sound
             - standard_queries::domain::dreamview
-            - standard_queries::domain::strip_direction
+            - standard_queries::domain::installation_direction
             - standard_queries::domain::camera_status
             - standard_queries::domain::display_setting
             - standard_queries::domain::relative_brightness
@@ -197,6 +195,7 @@ types:
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::dreamview_module': module_query
             'standard_queries::domain::segments': segment_query_body(4)
+            'standard_queries::domain::installation_direction': installation_direction_query
             'standard_queries::domain::display_setting': display_setting_query
             'standard_queries::domain::relative_brightness': relative_brightness_query
             _: zero_body
@@ -236,7 +235,6 @@ types:
             - standard_status::domain::physical_ic_count
             - standard_status::domain::gradual
             - standard_status::domain::segments
-            - standard_status::domain::camera_position
             - standard_status::domain::dreamview_module
             - standard_status::domain::dreamview_members
             - standard_status::domain::dreamview_brightness
@@ -244,7 +242,7 @@ types:
             - standard_status::domain::dreamview_sample
             - standard_status::domain::dreamview_sound
             - standard_status::domain::dreamview
-            - standard_status::domain::strip_direction
+            - standard_status::domain::installation_direction
             - standard_status::domain::camera_status
             - standard_status::domain::display_setting
             - standard_status::domain::relative_brightness
@@ -263,7 +261,6 @@ types:
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
             'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
-            'standard_status::domain::camera_position': control_value_reply
             'standard_status::domain::dreamview_module': module_reply
             'standard_status::domain::dreamview_members': connections_reply
             'standard_status::domain::dreamview_brightness': levels_reply
@@ -271,7 +268,7 @@ types:
             'standard_status::domain::dreamview_sample': sample_reply
             'standard_status::domain::dreamview_sound': sound_reply
             'standard_status::domain::dreamview': dreamview_flag_reply
-            'standard_status::domain::strip_direction': control_value_reply
+            'standard_status::domain::installation_direction': installation_direction
             'standard_status::domain::camera_status': camera_reply
             'standard_status::domain::display_setting': display_setting_reply
             'standard_status::domain::relative_brightness': standard_status::relative_brightness_reply
@@ -348,8 +345,8 @@ types:
         type: u2le
   music_selector:
     doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+      Modes with an uploaded body report only the mode and sensitivity. The others add a style, a fixed-colour
+      flag and a colour, which the flag may leave unused.
     seq:
       - id: mode_id
         type: u1
@@ -364,7 +361,7 @@ types:
         if: has_inline_style
       - id: rgb
         type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
+        if: has_inline_style
     instances:
       has_inline_style:
         value: >-
@@ -428,13 +425,29 @@ types:
     seq:
       - id: setting
         type: u1
-        enum: dreamview::module_setting
+        enum: dreamview_module::selector
+        valid:
+          in-enum: true
       - id: body
         size-eos: true
         type:
           switch-on: setting
           cases:
-            'dreamview::module_setting::same_brightness': flag
+            'dreamview_module::selector::switch': switch_write
+            'dreamview_module::selector::brightness': member_level
+            'dreamview_module::selector::same_brightness': flag
+            'dreamview_module::selector::members': member_connection
+            'dreamview_module::selector::saturation': flag
+            'dreamview_module::selector::sample': sample
+            'dreamview_module::selector::sound': sound
+  switch_write:
+    seq:
+      - id: value
+        type: u1
+      - id: group_id
+        contents: [1]
+      - id: unknown_tail
+        size-eos: true
   flag:
     doc: DreamView off (0) or on (1); also saturation as a percentage.
     seq:
@@ -479,13 +492,23 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
-  control_value:
-    doc: Strip direction clockwise (0) or anticlockwise (1); camera at the top (0) or bottom (1); gradient off (0) or on (1).
+  installation_direction:
+    doc: Installation diagrams one to four as 0 to 3.
     seq:
+      - id: selector
+        contents: [0x02]
       - id: value
         type: u1
       - id: unknown_tail
         size-eos: true
+  installation_direction_query:
+    seq:
+      - id: selector
+        contents: [0x02]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
@@ -552,7 +575,12 @@ types:
     seq:
       - id: setting
         type: u1
-        enum: dreamview::module_setting
+        enum: dreamview_module::selector
+        valid:
+          in-enum: true
+      - id: group_id
+        contents: [1]
+        if: setting == dreamview_module::selector::switch
       - id: zeros
         type: u1
         valid: 0
@@ -594,9 +622,8 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed colour stride, layout and brightness flag. Only layout 0 is accepted: parser support alone does not show that
+          this lamp applies layout 1.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -637,7 +664,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_step_tail
         type: u2
         if: _parent.colour_stride == 5
   paint_diy:
@@ -687,7 +714,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -703,7 +730,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -715,11 +742,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -746,7 +773,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -1202,24 +1229,25 @@ types:
         type: u1
       - id: colour
         type: shared_values::rgb
-  control_value_reply:
-    doc: Strip direction clockwise (0) or anticlockwise (1); camera at the top (0) or bottom (1); gradient off (0) or on (1).
-    seq:
-      - id: value
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   module_reply:
     seq:
       - id: setting
         type: u1
-        enum: dreamview::module_setting
+        enum: dreamview_module::selector
+        valid:
+          in-enum: true
       - id: body
         size-eos: true
         type:
           switch-on: setting
           cases:
-            'dreamview::module_setting::same_brightness': dreamview_flag_reply
+            'dreamview_module::selector::switch': dreamview_flag_reply
+            'dreamview_module::selector::brightness': levels_reply
+            'dreamview_module::selector::same_brightness': dreamview_flag_reply
+            'dreamview_module::selector::members': connections_reply
+            'dreamview_module::selector::saturation': dreamview_flag_reply
+            'dreamview_module::selector::sample': sample_reply
+            'dreamview_module::selector::sound': sound_reply
   dreamview_flag_reply:
     doc: DreamView off (0) or on (1); also saturation as a percentage.
     seq:

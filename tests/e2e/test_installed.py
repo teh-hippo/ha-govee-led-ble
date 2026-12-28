@@ -17,11 +17,10 @@ from custom_components.ha_govee_led_ble.const import (
     DOMAIN,
     address_id,
 )
-from custom_components.ha_govee_led_ble.models.identity import product_identity
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
-    Product,
     Reports,
     Specification,
     Unit,
@@ -33,6 +32,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from tests.conftest import call, govee_entry, setup_loaded
 from tests.e2e.test_parts import MAIN, NAME
 from tests.fake_lamp import ADDRESS, Domain, Lamp, Speaks, lamp_for
+from tests.identified import resolve_for, synthetic
 from tests.lamps import PARTS, SYNTHETIC_MODELS
 from tests.lamps.colour import SECTIONED
 
@@ -51,7 +51,7 @@ def _counted(
         installation.lights.groups(4, limit=56, round_up=round_up),
         rgb=SECTIONED,
         white=white,
-        brightness=via.relative_level,
+        brightness=via.set_section_levels,
     )
     yield spec.reports(read.mode, read.sections(3))
 
@@ -63,24 +63,30 @@ def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     yield spec.reports(read.mode, read.sections(3))
 
 
-COUNTED = Product(PARTS.sku, product_identity(protocols=(), query="physical_ic_count"), _counted)
+COUNTED = synthetic(PARTS.sku, _counted, reads=connect_reads(query="physical_ic_count"))
 COUNTED_LAMP = Speaks(
-    COUNTED.resolve(firmware="1.00.00", hardware="1.00.00"), NAME, b"1.00.00", b"1.00.00", "segments", 3, lights=LIGHTS
+    resolve_for(COUNTED, firmware="1.00.00", hardware="1.00.00"),
+    NAME,
+    b"1.00.00",
+    b"1.00.00",
+    "segments",
+    3,
+    lights=LIGHTS,
 )
 ADDR = address_id(ADDRESS)
 
 
 def test_expansion_does_not_restore_removed_sections_without_new_pages() -> None:
-    model = COUNTED.resolve(lights=8)
-    state = DeviceState(lambda: model, retained_palette=True)
+    model = resolve_for(COUNTED, lights=8)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
     red = (255, 0, 0)
     state.observe(
         {("colour", 1): red, ("level", 1): 50, ("colour", 2): red, ("level", 2): 80, ("gradient", 2): (red, red, red)}
     )
     assert state.baseline is not None
-    model = COUNTED.resolve(lights=4)
+    model = resolve_for(COUNTED, lights=4)
     state.observe({"physical_ic_count": 4})
-    model = COUNTED.resolve(lights=8)
+    model = resolve_for(COUNTED, lights=8)
     state.observe({"physical_ic_count": 8})
     assert state.value(("colour", 1)) == red
     assert all(state.value((kind, 2)) is None for kind in ("colour", "level", "gradient"))
@@ -92,7 +98,7 @@ def test_fixed_sections_report_nominal_lights_only_for_count_read(monkeypatch, r
     model = replace(
         PARTS,
         describe=_fixed,
-        identity=COUNTED.identity if reads_count else PARTS.identity,
+        identity_reads=COUNTED.identity_reads if reads_count else PARTS.identity_reads,
     )
     monkeypatch.setitem(SYNTHETIC_MODELS, model.sku, model)
     lamp = Lamp(lamp_for(model.sku))
@@ -186,7 +192,7 @@ async def test_light_count_number_updates_segments_live_without_dropping_hold(ha
     assert float(hass.states.get(number_id).state) == 12
     coordinator = entry.runtime_data
     assert coordinator.resolved.lights == 12
-    assert coordinator.resolved.light_capacity == LIGHTS
+    assert float(hass.states.get(number_id).attributes["max"]) == LIGHTS
     assert coordinator.resolved.segments == 3
     snapshot = coordinator.device.static_snapshot()
     assert snapshot is not None
@@ -261,11 +267,11 @@ async def test_light_count_start_refusal_skips_cancel_and_dropped_confirm_ack_re
 
 def test_installed_rounding_and_minimum_one_segment() -> None:
     floor_model = replace(COUNTED, describe=partial(_counted, round_up=False))
-    assert COUNTED.resolve(lights=1).segments == 1
-    assert COUNTED.resolve(lights=5).segments == 2
-    assert floor_model.resolve(lights=1).segments == 1
-    assert floor_model.resolve(lights=7).segments == 1
-    assert floor_model.resolve(lights=8).segments == 2
+    assert resolve_for(COUNTED, lights=1).segments == 1
+    assert resolve_for(COUNTED, lights=5).segments == 2
+    assert resolve_for(floor_model, lights=1).segments == 1
+    assert resolve_for(floor_model, lights=7).segments == 1
+    assert resolve_for(floor_model, lights=8).segments == 2
 
 
 async def _counted_number(hass, setup_entry) -> tuple[ConfigEntry, str]:
@@ -295,7 +301,7 @@ async def test_an_adjusted_count_never_confirms_a_calibration(hass, setup_entry,
     lamp.power = True
     entry, number_id = await _counted_number(hass, setup_entry)
     device = entry.runtime_data.device
-    count = {"normal": LIGHTS, "maximum": device.identity.current.light_capacity}[requested]
+    count = {"normal": LIGHTS, "maximum": device.identity.current.installation.counts[-1]}[requested]
     lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2)
     lamp.light_count_reply = {4: "unanswered"}  # the lamp applies nothing, so only the readback could confirm it
 

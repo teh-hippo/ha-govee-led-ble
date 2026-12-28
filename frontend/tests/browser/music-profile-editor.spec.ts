@@ -91,7 +91,7 @@ test("unqualified music palette is not editable", async ({ page }) => {
   await expect(page.locator("govee-palette-editor")).toBeHidden();
 });
 
-test("music controls use variant defaults and bounds", async ({ page }) => {
+test("music controls use the style's defaults and bounds", async ({ page }) => {
   await page.setViewportSize({width: 1280, height: 900});
   await page.goto("/tests/browser/fixtures/music-profile-editor.html");
   const point = page.getByRole("slider", { name: "Point", exact: true });

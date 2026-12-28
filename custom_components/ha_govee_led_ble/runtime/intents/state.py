@@ -3,7 +3,7 @@
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import Any
+from typing import Any, cast
 
 from ...models.product import Resolved
 from ...models.vocab import (
@@ -11,14 +11,15 @@ from ...models.vocab import (
     Capability,
     EffectKind,
     EffectName,
+    EffectRoute,
     Evidence,
     Read,
     ReadName,
     Register,
     Start,
 )
-from ...protocol.converters import PaletteTemperature
-from ..status import SCENE_ASSIGNMENTS, FieldKey, is_static_mode
+from ...protocol.converters import PaletteTemperature, Rgb
+from ..status import SCENE_ASSIGNMENTS, FieldKey
 from .controls import own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
@@ -112,10 +113,35 @@ def effect_kind(intent: Intent) -> EffectName | None:
     return None
 
 
+def _route(m: Resolved, intent: Intent) -> EffectRoute | None:
+    kind = effect_kind(intent)
+    return m.effects.get(kind) if kind is not None else None
+
+
+def before_write_interval(m: Resolved, intent: Intent) -> float | None:
+    """Seconds the lamp needs before each write of this request; None: its pacing decides."""
+    if isinstance(intent, MusicIntent):
+        return m.music_spec.before_write_interval if m.music_spec else None
+    if isinstance(intent, Scene):
+        if m.scenes is None:
+            return None
+        scene = m.scenes.by_name.get(intent.key)
+        family = None if scene is None or scene.native_family is None else m.native_families.get(scene.native_family)
+        if family is not None and family.before_write_interval is not None:
+            return family.before_write_interval
+        return m.scenes.before_write_interval
+    route = _route(m, intent)
+    if route is None:
+        return None
+    if isinstance(intent, LayeredEffect) and not intent.scene and route.authored_before_write_interval is not None:
+        return route.authored_before_write_interval
+    return route.before_write_interval
+
+
 def leaves(m: Resolved, intent: Intent) -> tuple[str, int | None] | None:
     """The colour mode and code a request leaves the lamp reporting, where it starts an effect."""
     match intent:
-        case SegmentColour():
+        case Colour() | ColourTemp() | SegmentColour() | SegmentColourTemp() | SegmentBrightness():
             return "static", None
         case Scene(key) if m.scenes is not None and (scene := m.scenes.by_name.get(key)) is not None:
             return Start.SCENE, scene.code
@@ -172,9 +198,6 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         elif isinstance(key, tuple) and (
             key[0] == "level" or (key[0] == "colour" and ("gradient", key[1]) not in baseline)
         ):
-            limit = m.status.replay_levels_through
-            if key[0] == "level" and limit is not None and not (isinstance(value, int) and 0 <= value <= limit):
-                continue
             (colours if key[0] == "colour" else levels)[value].append(key[1])
     out: list[Intent] = [
         SegmentColourTemp(tuple(colours.pop(colour)), colour.kelvin, colour.companion)
@@ -197,13 +220,10 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         for value, segments in colours.items()
     ]
     out += [SegmentColour(((tuple(segments), value),)) for value, segments in gradients.items()]  # type: ignore[arg-type]
-    level_writes: list[Intent] = [
+    out += [
         SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
         for value, segments in levels.items()
     ]
-    writes = {"colour": out, "level": level_writes}
-    order = m.sections.restore_order if m.sections else ("colour", "level")
-    out = [write for field in order for write in writes[field]]
     if not (put_back := m.status.part_status.put_back):
         return out + _parts(m, baseline)
     further: list[Intent] = []
@@ -227,13 +247,10 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
     return switches
 
 
-def also_changed(m: Resolved, intent: Intent, mode: object) -> list[ReadName]:
-    """What a write may change besides what it names, read back after it: a static write leaves a running effect, a
-    lit section may switch the lamp on, and a DreamView member write moves what the members report."""
+def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
+    """What a write may change besides what it names, read back after it: a lit section may switch the lamp on, and a
+    DreamView member write moves what the members report."""
     found = []
-    static = Colour | ColourTemp | SegmentColour | SegmentColourTemp | SegmentBrightness
-    if isinstance(intent, static) and isinstance(mode, tuple) and not is_static_mode(mode):
-        found.append(Read.COLOUR_MODE)
     dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
     if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:
         found.append(Read.POWER)
@@ -303,13 +320,22 @@ def complete[I: Intent](
     if (
         isinstance(intent, MusicIntent)
         and intent.colour is None
+        and not intent.auto_colour
         and model is not None
         and model.music is not None
-        and model.music.keeps_sensitivity
+        and (model.music.keeps_sensitivity or model.music.keeps_colour)
         and any(mode.slug == intent.mode and "specified" in mode.colour_modes for mode in model.music.modes)
-        and isinstance(colour := reported("music_colour"), tuple)
+        and isinstance(colour := reported("music_colour_kept" if model.music.keeps_colour else "music_colour"), tuple)
+        and not isinstance(saved(intent), MusicIntent)
     ):
         intent = replace(intent, colour=colour)
+    if isinstance(intent, MusicIntent) and model is not None and model.music is not None and model.music.keeps_choices:
+        calm, colour = reported("music_calm"), reported("music_colour_kept")
+        intent = replace(
+            intent,
+            kept_calm=calm if isinstance(calm, bool) else None,
+            kept_colour=cast(Rgb, colour) if isinstance(colour, tuple) else None,
+        )
     match intent:
         case VideoIntent():
             video = model.video if model is not None else None

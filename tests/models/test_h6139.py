@@ -5,11 +5,12 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.models.effects import EffectKind
+from custom_components.ha_govee_led_ble.models.identity import Decision, NameChosen, ProtocolRules
 from custom_components.ha_govee_led_ble.models.product import Design, Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
-from custom_components.ha_govee_led_ble.protocol.transport import Transfer, early_uploads, uploads, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, counted_uploads, uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -19,6 +20,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
+from tests.identified import resolve_for
 
 TYPE_39 = ProtocolId(10, 1)
 MODEL = MODELS["H6139"]
@@ -27,10 +29,15 @@ H613B = MODELS["H613B"]
 LONGER_STRIPS = [MODELS[sku] for sku in ("H613C", "H613D", "H613E")]
 
 
+# H613B to H613E list this ID for the controller H6138 and H6139 run when their name chooses it.
+NAME_CHOSEN_CONTROLLER_ID = ProtocolId(0xFFFF, 0xFF)
+
+
 def _strip(product: Product, pair: ProtocolId | None, firmware: str = "1.07.00", hardware: str = "1.00.00") -> Resolved:
-    return product.resolve(
-        firmware=firmware, hardware=hardware, protocol=str(pair) if pair else None, advertised=pair is not None
-    )
+    """`None` asks for the name-chosen controller, reached by name or by the ID the lamp lists for it."""
+    if pair is None and not product.name_chosen:
+        pair = NAME_CHOSEN_CONTROLLER_ID
+    return resolve_for(product, firmware=firmware, hardware=hardware, protocol=str(pair) if pair else None)
 
 
 def _packet(prefix: str) -> bytes:
@@ -40,19 +47,23 @@ def _packet(prefix: str) -> bytes:
 
 @pytest.mark.parametrize(
     ("name", "expected"),
-    [("GBK_H6139_EEFF", frozenset({TYPE_39})), ("ihoment_H6139_EEFF", frozenset()), ("Govee_H6139_EEFF", frozenset())],
+    [
+        ("GBK_H6139_EEFF", ProtocolRules(TYPE_39, "10/1")),
+        ("ihoment_H6139_EEFF", NameChosen()),
+        ("Govee_H6139_EEFF", NameChosen()),
+    ],
 )
-def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: frozenset[ProtocolId]) -> None:
+def test_only_a_gbk_name_reads_the_advertised_protocol_id(name: str, expected: Decision) -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({TYPE_39}), name)
+    identity.observe(TYPE_39, name)
 
-    assert identity.protocol_ids == expected
+    assert identity.decision == expected
 
 
 @pytest.mark.parametrize(
     "protocol_id",
     [None, TYPE_39, ProtocolId(10, 2)],
-    ids=["original", "10-1", "10-2"],
+    ids=["no-id", "10-1", "10-2"],
 )
 @pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_product_type_chooses_brightness_scale_and_colour_writer(declared, protocol_id: ProtocolId | None) -> None:
@@ -60,7 +71,8 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
     identity.update({"firmware": "1.07.00", "hardware": "1.00.00"})
     name = f"ihoment_{declared.sku}_EEFF" if protocol_id is None else f"GBK_{declared.sku}_EEFF"
     pair = ProtocolId(65535, 255) if protocol_id is None and declared in [H613B, *LONGER_STRIPS] else protocol_id
-    identity.observe_advertisement(frozenset() if pair is None else frozenset({pair}), name)
+    identity.observe(pair, name)
+    identity.settle()
     model = identity.current
 
     if protocol_id is None:
@@ -79,7 +91,7 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
 
 @pytest.mark.parametrize(
     ("protocol_id", "transfer"),
-    [(None, Transfer.EARLY), (TYPE_39, Transfer.BYTE_INDEX)],
+    [(None, Transfer.COUNTED), (TYPE_39, Transfer.BYTE_INDEX)],
 )
 def test_palette_diy_transfer_follows_protocol_type(protocol_id: ProtocolId | None, transfer: Transfer) -> None:
     assert _strip(MODEL, protocol_id).effects[EffectKind.PALETTE].transfer is transfer
@@ -149,13 +161,13 @@ def test_single_music_reply_preserves_unsigned_sensitivity(flag: int, raw: int) 
 @pytest.mark.parametrize("declared", [H6138, MODEL, H613B, *LONGER_STRIPS], ids=lambda model: model.sku)
 def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, destination, combined) -> None:
     model = _strip(declared, pair, "1.07.02", "1.00.01")
-    family = {"family": 0, "variant": 0}
+    family = {"family": 0, "style": 0}
     shape = {"kind": PALETTE_COMBINED_KIND, "effects": [family]} if combined else {"kind": PALETTE_KIND, **family}
     compiled = compile_content(model, {**shape, "speed": 50, "palette": [[255, 0, 0]]}, diy_code=destination)
     sent = frames(model, compiled.intent)
     family_byte = 255 if combined else 0
     if pair is None:
-        [(end, body)] = early_uploads(sent)
+        [(end, body)] = counted_uploads(sent)
         assert sent[0][:2] == bytes.fromhex("a1 02")
         assert body[:2] == bytes([0xFE, family_byte])
     else:

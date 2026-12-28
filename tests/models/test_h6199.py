@@ -10,22 +10,27 @@ from homeassistant.const import STATE_ON
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h6199.colour import colour_or_its_reported_white
+from custom_components.ha_govee_led_ble.models.h6199.palette import PALETTE
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting
+from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import Domain, Speaks
+from tests.frames import frame
+from tests.identified import resolve_for
 
 MODEL = MODELS["H6199"]
 
 
-def _original(firmware: str) -> Speaks:
+def _protocol_1_1(firmware: str) -> Speaks:
     wifi = (b"1.00.30", b"1.03.00")
-    model = MODEL.resolve(
+    model = resolve_for(
+        MODEL,
         protocol="1/1",
-        advertised=True,
         firmware=firmware,
         hardware="1.00.05",
         wifi_firmware=wifi[0].decode(),
@@ -39,16 +44,17 @@ def _original(firmware: str) -> Speaks:
         "colour_segments",
         4,
         {0x8803: bytes.fromhex("ec000101")},
-        early=True,
+        kelvin_static=True,
         wifi=wifi,
     )
 
 
-@pytest.mark.parametrize("lamp", [_original("1.06.00"), _original("1.06.01")], indirect=True)
-async def test_the_original_controller_takes_its_own_brightness_and_colour(hass, setup_entry, lamp) -> None:
+@pytest.mark.parametrize("lamp", [_protocol_1_1("1.06.00"), _protocol_1_1("1.06.01")], indirect=True)
+async def test_protocol_1_1_takes_its_own_brightness_and_colour(hass, setup_entry, lamp) -> None:
     entity = "light.govee_h6199"
     lamp.power = True
     await setup_loaded(setup_entry, MODEL)
+    assert {bytes((0xAA, 0x30)), bytes((0xAA, 0x31))} <= {data[:2] for data in lamp.written}
     assert {data[1] for data in lamp.written if data[1] in (Domain.segments, Domain.colour_segments)} == {
         Domain.colour_segments
     }
@@ -64,12 +70,24 @@ async def test_the_original_controller_takes_its_own_brightness_and_colour(hass,
     assert "unconfirmed_state_fields" not in state.attributes
 
 
+@pytest.mark.parametrize("protocol", MODEL.protocols)
+def test_the_strip_direction_and_camera_position_are_read_back(protocol) -> None:
+    model = resolve_for(MODEL, protocol=protocol, firmware="3.02.01", hardware="3.02.01")
+    reads = {step.read for step in model.recovery_settings}
+    for read, register in ((Read.STRIP_DIRECTION, 0x30), (Read.CAMERA_POSITION, 0x31)):
+        assert read in reads
+        assert intents.frames(model, intents.Query(read)) == [frame(0xAA, register)]
+        for value in (0, 1):
+            reply = decode(model, frame(0xAA, register, value))
+            assert isinstance(reply, Reply) and reply.fields == {read.value: value}
+
+
 @pytest.mark.parametrize("protocol", [2, 3, 4])
 def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
-    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
-    (selector,) = intents.frames(model, intents.MusicIntent("rhythm", power_on=False))
+    model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
+    (selector,) = intents.frames(model, intents.MusicIntent("rhythm"))[1:]
     assert selector[2:5] == bytes.fromhex("13 03 63")
-    (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0, power_on=False))
+    (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0))[1:]
     assert quiet[2:5] == bytes.fromhex("13 03 00")
     with pytest.raises(EffectError, match="sensitivity"):
         compile_content(model, {"kind": "music", "mode": "rhythm", "sensitivity": 100})
@@ -88,7 +106,8 @@ def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
     ],
 )
 def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_hardware, eligible) -> None:
-    model = MODEL.resolve(
+    model = resolve_for(
+        MODEL,
         firmware=firmware,
         hardware=hardware,
         protocol=f"{protocol}/1",
@@ -114,8 +133,8 @@ def test_manual_white_balance(protocol, firmware, hardware, wifi_firmware, wifi_
         assert intents.frames(model, intent.settings[0])[0][:7] == bytes.fromhex("33 a9 00 03 01 07 0a")
 
 
-def test_early_catalogue_uses_scene_codes() -> None:
-    model = MODEL.resolve(firmware="1.06.01", hardware="1.00.00", protocol="1/1")
+def test_firmware_1_06_01_catalogue_uses_scene_codes() -> None:
+    model = resolve_for(MODEL, firmware="1.06.01", hardware="1.00.00", protocol="1/1")
     for name, code in (
         ("sweet", 107),
         ("dracarys", 16182),
@@ -144,8 +163,8 @@ def test_early_catalogue_uses_scene_codes() -> None:
     ],
 )
 def test_video_level(protocol, firmware, wifi, board, route, zones) -> None:
-    model = MODEL.resolve(
-        firmware=firmware, hardware="3.02.01", protocol=f"{protocol}/1", wifi_firmware=wifi, wifi_hardware=board
+    model = resolve_for(
+        MODEL, firmware=firmware, hardware="3.02.01", protocol=f"{protocol}/1", wifi_firmware=wifi, wifi_hardware=board
     )
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video_settings) is zones
     assert (VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in model.video_settings) is (route is not None)
@@ -190,7 +209,7 @@ def _mode_reply(body: str) -> bytes:
     ],
 )
 def test_changing_the_picture_repeats_the_reported_video_settings(protocol, reported, repeated) -> None:
-    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
+    model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
     reply = decode(model, _mode_reply(reported))
     assert isinstance(reply, Reply) and reply.fields["mode"] == ("video", 0)
     game = intents.complete(intents.VideoIntent("game"), reply.fields.get, model=model)
@@ -211,7 +230,7 @@ def test_changing_the_picture_repeats_the_reported_video_settings(protocol, repo
     ],
 )
 def test_a_reported_video_value_outside_the_limits_cannot_be_asked_for(asked) -> None:
-    model = MODEL.resolve(firmware="1.10.04", hardware="3.02.01", protocol="2/1")
+    model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol="2/1")
     reply = decode(model, _mode_reply("02 00 46 02 65 fe"))
     assert isinstance(reply, Reply)
     with pytest.raises(ValueError, match=f"video {next(iter(asked))} must be"):
@@ -264,3 +283,23 @@ async def test_only_a_reply_counts_as_a_readback_mismatch(hass, setup_entry, lam
     trace = entry.runtime_data.device.link.trace.snapshot()
     mismatched = {event.get("command") for event in trace["events"] if event.get("reason") == "readback_mismatch"}
     assert ("Brightness" in mismatched) is not silent
+
+
+@pytest.mark.parametrize(("hardware", "uploads"), [("3.0.400", True), ("10.0.00", False)])
+def test_scene_uploads_read_the_board_from_the_shape_of_its_hardware(hardware, uploads) -> None:
+    model = resolve_for(MODEL, firmware="1.07.02", hardware=hardware, protocol="2/1")
+    assert model.scenes is not None
+    assert model.scenes.uploads is uploads
+    assert (VideoSetting.SOUND_EFFECTS in model.video_settings) is uploads
+
+
+def test_palette_music_is_sent_at_one_speed() -> None:
+    music = next(family for family in PALETTE.families if family.key == "music")
+    assert music.fixed_speed == 50
+
+
+def test_protocol_1_1_accepts_the_temperature_it_was_sent_beside_a_picked_colour() -> None:
+    whites = KelvinRange(2000, 9000)
+    assert colour_or_its_reported_white((255, 0, 0), 2000, whites)
+    assert not colour_or_its_reported_white((255, 0, 0), 9000, whites)
+    assert not colour_or_its_reported_white(4000, 2000, whites)

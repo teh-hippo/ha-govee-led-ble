@@ -61,6 +61,9 @@ class EffectRoute:
     upload_reply: LayeredReply = field(default="status", kw_only=True)
     confirm_start: bool = field(default=False, kw_only=True)
     before_write_interval: float | None = field(default=None, kw_only=True)
+    # Brightness algorithm sent in every layer of a layered effect not started from a preset; None: the content's own.
+    authored_brightness_algorithm: int | None = field(default=None, kw_only=True)
+    authored_before_write_interval: float | None = field(default=None, kw_only=True)  # None: as every other upload
     editor: Editor | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:
@@ -72,6 +75,15 @@ class EffectRoute:
 
 
 @dataclass(frozen=True)
+class SceneDirections:
+    """The direction in a catalogue scene's body, for the scenes whose catalogue entry offers a choice."""
+
+    of: Callable[[bytes], int]
+    turned: Callable[[bytes, int], bytes]
+    labels: Mapping[int, str]
+
+
+@dataclass(frozen=True)
 class NativeFamily:
     """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
 
@@ -80,9 +92,11 @@ class NativeFamily:
     subtype: int  # the upload subtype the body travels under
     read: Callable[[Any, Mapping[str, Any]], OwnBody] | None = None  # saved content to its body
     open_scene: Callable[[bytes], OwnBody] | None = None  # a catalogue scene's body, to edit
-    set_speeds: Callable[[bytes, tuple[int, ...]], bytes] | None = None  # in its catalogue scenes
+    set_speeds: Callable[[bytes, Any], bytes] | None = None  # in its catalogue scenes
+    directions: SceneDirections | None = None
     rewrite_scene: Callable[[bytes], bytes] | None = None  # its catalogue body as the lamp's editor writes it
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
+    before_write_interval: float | None = None  # seconds before each write of its catalogue scenes; None: the route's
 
     def from_catalogue(self, body: bytes) -> bytes:
         if not self.marked:
@@ -97,9 +111,9 @@ class NativeFamily:
 
 DIY_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.DIY)
 EDITOR_ROUTE = replace(DIY_ROUTE, destination_range=(1, 240))
-EARLY_EDITOR_ROUTE = replace(EDITOR_ROUTE, transfer=Transfer.EARLY)
-WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, default_code=402, upload_reply="prefix_status")
-FIXED_WORKSHOP_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, fixed_code=402, upload_reply="prefix_status")
+COUNTED_EDITOR_ROUTE = replace(EDITOR_ROUTE, transfer=Transfer.COUNTED)
+SCENE_START_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, default_code=402, upload_reply="prefix_status")
+SCENE_402_START_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, fixed_code=402, upload_reply="prefix_status")
 
 
 @dataclass(frozen=True)

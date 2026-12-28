@@ -17,9 +17,29 @@ meta:
     - ../../protocol/blocks/dreamview_module
 doc: A colour-changing table lamp with a built-in JBL speaker.
 enums:
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x30: strip_direction
+    0x34: forget_phone  # disconnects the phone and drops its pairing
+    0x37: disconnect_speaker  # disconnects the phone and keeps its pairing
+    0x60: dreamview_module
+    0x75: play_white_noise
+    0x79: speaker_volume
+    0x7a: white_noise_switch
+    0x7c: delete_preset
+    0xa3: gradual
+  detail_kind:
+    0x01: light_status
+    0x02: speaker_status
+    0x03: battery
   raster_capacity:
     5: outer
     10: middle
+  speaker_report_kind:
+    1: playing
+    2: volume
   preset_operation:
     3: add
     4: reorder
@@ -107,7 +127,7 @@ types:
             'framing::prefix::word_index_upload': upload16::frame_body
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
-            'framing::prefix::bulk': touch_key_query_body
+            'framing::prefix::bulk': bulk_query_body
       - id: checksum
         type: u1
   notify:
@@ -140,7 +160,10 @@ types:
         0x04: brightness
         0x05: colour_mode
         0x07: device_info
-        0x42: touch_key
+        0x42: device_settings
+        0x71: player_state
+        0x79: speaker_volume
+        0x7a: white_noise_switch
         0xa5: section_chunk
     seq:
       - id: domain
@@ -157,7 +180,10 @@ types:
             'field::brightness': brightness_reply
             'field::colour_mode': colour_mode_body
             'field::device_info': device_info_reply
-            'field::touch_key': touch_key_reply
+            'field::device_settings': device_settings_reply
+            'field::player_state': player_state_reply
+            'field::speaker_volume': speaker_volume_reply
+            'field::white_noise_switch': white_noise_switch_reply
             'field::section_chunk': section_chunk
   section_chunk:
     doc: Concatenate the payloads in reply order before reading the section records.
@@ -185,30 +211,26 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
-          any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
-            - standard_commands::command_op::gradual
-            - standard_commands::command_op::strip_direction
-            - standard_commands::command_op::delete_preset
-            - standard_commands::command_op::disconnect_speaker
-            - standard_commands::command_op::dreamview_module
+          in-enum: true
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi
-            'standard_commands::command_op::gradual': flag_cmd
-            'standard_commands::command_op::strip_direction': switch_cmd
-            'standard_commands::command_op::delete_preset': delete_preset
-            'standard_commands::command_op::disconnect_speaker': zero_body
-            'standard_commands::command_op::dreamview_module': music_group_command
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi
+            'command_op::gradual': flag_cmd
+            'command_op::strip_direction': switch_cmd
+            'command_op::play_white_noise': play_white_noise_cmd
+            'command_op::speaker_volume': speaker_volume_cmd
+            'command_op::white_noise_switch': white_noise_switch_cmd
+            'command_op::delete_preset': delete_preset
+            'command_op::disconnect_speaker': zero_body
+            'command_op::forget_phone': zero_body
+            'command_op::dreamview_module': music_group_command
   multi:
     seq:
       - id: sub
@@ -414,7 +436,7 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      sensitivity:
+      reported_sensitivity:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   status_reply:
     params:
@@ -707,6 +729,21 @@ types:
       - id: effect
         size: len_effect
         type: graffiti_effect_payload
+  sprite_scene:
+    seq:
+      - id: len_effect
+        type: u2
+      - id: kind
+        type: u1
+      - id: speed
+        type: u1
+      - id: direction
+        type: u1
+        doc: Kinds without a direction keep another setting here.
+      - id: rest
+        size-eos: true
+        valid:
+          expr: _.size == len_effect - 3
   scene_effect_payload:
     seq:
       - id: kind
@@ -872,8 +909,43 @@ types:
         doc: The switch number. 0 selects the light, 1 the base; the model names the others.
         type: u1
         valid:
-          any-of: [0, 1, 2, 3, 4, 6, 7, 8, 0x0a, 0x0b]
+          any-of: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0x0a, 0x0b]
       - id: value
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  play_white_noise_cmd:
+    seq:
+      - id: state
+        doc: 1 plays the white noise that follows; 0 stops.
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: code
+        type: u2le
+        if: state == 1
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  speaker_volume_cmd:
+    seq:
+      - id: level
+        type: u1
+        valid:
+          min: 1
+          max: 100
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  white_noise_switch_cmd:
+    seq:
+      - id: disabled
         type: u1
         valid:
           any-of: [0, 1]
@@ -913,15 +985,62 @@ types:
         type: u1
         valid: 0
         repeat: eos
-  touch_key_query:
+  bulk_query_body:
+    doc: Asked whole and answered over several frames. The settings are command 3, the Bluetooth names command 6.
+    seq:
+      - id: command
+        type: u1
+        valid:
+          any-of: [3, 6]
+      - id: num_domains
+        type: u1
+        valid:
+          expr: '_ == (command == 3 ? 7 : 1)'
+      - id: domains
+        size: num_domains
+        if: command == 3
+        valid:
+          expr: '_ == [0x42, 0x36, 0x7a, 0x71, 0x79, 0xa5, 0x41]'
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  speaker_names_query:
+    seq:
+      - id: header
+        contents: [0xac]
+      - id: command
+        contents: [0x06, 0x01]
+      - id: padding
+        size: 16
+      - id: checksum
+        type: u1
+  speaker_names:
+    doc: The phone connected for audio, then the name the lamp pairs under.
+    seq:
+      - id: connected
+        type: u1
+      - id: len_phone
+        type: u1
+      - id: phone
+        type: str
+        size: len_phone
+        encoding: UTF-8
+      - id: len_lamp
+        type: u1
+      - id: lamp
+        type: str
+        size: len_lamp
+        encoding: UTF-8
+  device_settings_query:
     seq:
       - id: header
         contents: [0xac]
       - id: body
-        type: touch_key_query_body
+        type: device_settings_query_body
       - id: checksum
         type: u1
-  touch_key_query_body:
+  device_settings_query_body:
     seq:
       - id: command
         contents: [0x03, 0x07]
@@ -1058,6 +1177,7 @@ types:
             - lamp_reports::report::brightness
             - lamp_reports::report::detail
             - lamp_reports::report::dreamview
+            - lamp_reports::report::speaker
       - id: body
         size-eos: true
         type:
@@ -1066,6 +1186,20 @@ types:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': detail_reply
             'lamp_reports::report::dreamview': music_group_report
+            'lamp_reports::report::speaker': speaker_report
+  speaker_report:
+    doc: The speaker changed what it plays, or its volume.
+    seq:
+      - id: kind
+        type: u1
+        enum: speaker_report_kind
+      - id: body
+        size-eos: true
+        type:
+          switch-on: kind
+          cases:
+            'speaker_report_kind::playing': player_state_reply
+            'speaker_report_kind::volume': speaker_volume_reply
   lamp_reports_brightness_reply:
     seq:
       - id: value
@@ -1077,14 +1211,15 @@ types:
     seq:
       - id: kind
         type: u1
-        enum: lamp_reports::detail_kind
+        enum: detail_kind
       - id: body
         size-eos: true
         type:
           switch-on: kind
           cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-            'lamp_reports::detail_kind::speaker_status': speaker_status_reply
+            'detail_kind::light_status': light_status_reply
+            'detail_kind::speaker_status': speaker_status_reply
+            'detail_kind::battery': battery_status
   speaker_status_reply:
     seq:
       - id: speaker
@@ -1100,6 +1235,8 @@ types:
         value: speaker == 1
       speaker_pairing:
         value: pairing == 1
+      phone_connected:
+        value: connected == 1
   light_status_reply:
     doc: The light and the base switch separately; the lamp is on while either is.
     seq:
@@ -1133,9 +1270,11 @@ types:
       - id: final_size
         type: u1
       - id: command
-        contents: [0x03]
+        type: u1
+        valid:
+          any-of: [3, 6]
       - id: discriminator
-        contents: [0x00]
+        type: u1
       - id: payload
         size: 12
   ack_reply:
@@ -1168,14 +1307,49 @@ types:
       template_success:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
-  touch_key_reply:
+  player_state_reply:
+    doc: What the speaker is playing.
+    seq:
+      - id: source
+        type: u1
+      - id: state
+        type: u1
+        if: _io.size >= 2
+      - id: code
+        doc: The white noise, while the source is white noise.
+        type: u2le
+        if: source == 1 and _io.size >= 4
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      phone_connected:
+        doc: A phone plays through the speaker.
+        value: source == 2
+      is_playing_white_noise:
+        value: "source == 1 and _io.size >= 4 ? state == 2 : false"
+  speaker_volume_reply:
+    seq:
+      - id: level
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  white_noise_switch_reply:
+    seq:
+      - id: disabled
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+    instances:
+      is_enabled:
+        value: disabled == 0
+  device_settings_reply:
     seq:
       - id: switches
         type: u1
       - id: speaker_flags
         type: u1
-      - id: unknown
-        type: u1
+      - id: battery
+        type: battery_status
       - id: flags
         type: u1
         if: _io.size >= 4
@@ -1197,16 +1371,40 @@ types:
         value: (speaker_flags & 0x20) != 0
       pairing_sound:
         value: (speaker_flags & 0x10) != 0
+      silent_power_up:
+        value: (speaker_flags & 0x08) != 0
       energy_saving:
         value: (speaker_flags & 0x04) != 0
       indicator_light:
         value: (speaker_flags & 0x02) != 0
+      shield_mode:
+        value: (speaker_flags & 0x01) != 0
       touch_key:
         value: (flags & 0x80) != 0
         if: _io.size >= 4
       touch_wake:
         value: (flags & 0x40) != 0
         if: _io.size >= 4
+  battery_status:
+    seq:
+      - id: flags
+        type: u1
+    instances:
+      charging:
+        value: (flags & 0x80) != 0
+      level:
+        doc: Five steps; the reference shows any other value as the highest.
+        value: (flags >> 4) & 7
+      charged:
+        value: (flags & 0x08) != 0
+      plain_standby:
+        doc: With energy saving on, the reference shows standby while this is set and energy-saving standby while it is clear.
+        value: (flags & 0x04) != 0
+      too_hot:
+        doc: The reference warns that the lamp is too hot while this is set.
+        value: (flags & 0x02) != 0
+      standby:
+        value: (flags & 0x01) != 0
   matrix_motion:
     seq:
       - id: len_body

@@ -15,12 +15,13 @@ from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Scene
 from tests.conftest import call, govee_entry
 from tests.e2e.test_light import ENTITY, writes
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.lamps.editors import STUDIO as MODEL
 from tests.studio_client import live, ws
 
 LAMP_SKU = MODEL.sku
-RESOLVED = MODEL.resolve(firmware="1.06.10", protocol="10/1")
+RESOLVED = resolve_for(MODEL, firmware="1.06.10", protocol="10/1")
 assert RESOLVED.scenes is not None
 SCENES = RESOLVED.scenes.by_name
 FOREST, AURORA = SCENES["forest"], SCENES["aurora"]
@@ -97,7 +98,7 @@ async def test_a_named_effect_runs_as_saved(hass, hass_storage, setup_entry, lam
     assert writes(lamp, mark)[-1] == f"33051305{SAVED_SENSITIVITY:02x}"
 
 
-async def test_newer_saved_defaults_are_preserved_while_catalogue_playback_stays_available(
+async def test_saved_defaults_from_a_later_store_version_are_preserved_while_catalogue_playback_stays_available(
     hass, hass_storage, setup_entry, lamp
 ) -> None:
     key = "catalogue_template_defaults"
@@ -130,11 +131,11 @@ async def test_invalid_defaults_leave_the_previous_lamp_selection_intact(hass) -
     for target, pair, edit in (
         (model, ids, {"speed_index": FOREST.speed_options}),
         (model, (0, 0), {}),
-        (HRGBIC.resolve(), ids, {}),
+        (resolve_for(HRGBIC), ids, {}),
     ):
         with pytest.raises(EffectError):
             await defaults.set_scene("desk", target, *pair, {**content, **edit}, UPDATED_AT)
-    assert defaults.saved_scene("desk", "forest", FOREST, 0) == Scene("forest", 0, FOREST.param)
+    assert defaults.saved_scene("desk", "forest", FOREST) == Scene("forest", SAVED_SPEED, FOREST.param)
     assert defaults.saved("desk", model, Brightness(50)) is None
     await defaults.forget_entry("desk")
     assert defaults.saved_scene("desk", "forest", FOREST) is None

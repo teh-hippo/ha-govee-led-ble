@@ -8,18 +8,28 @@ from typing import Any, ClassVar, cast
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..video import VIDEO_ZONES, Captures, FreshVideo, VideoContract, VideoRequest, WhiteBalanceSteps
-from ..vocab import VIDEO_START, WhiteBalanceGains
+from ..vocab import BlankScreenTimerChoices, VideoSettings, WhiteBalanceGains
 
 
-class VideoSubmode(IntEnum):
-    ZERO = 0
-    ONE = 1
-    TWO = 2
+class CaptureStyle(IntEnum):
+    VIVID = 0
+    SOLID = 1
+    SMOOTH = 2
 
 
-THREE_MODES = Captures((("smooth", VideoSubmode.TWO), ("vivid", VideoSubmode.ZERO), ("solid", VideoSubmode.ONE)))
-TWO_REGIONS = Captures((("part", VideoSubmode.ZERO), ("all", VideoSubmode.ONE)))
+class CaptureRegion(IntEnum):
+    PART = 0
+    ALL = 1
+
+
+THREE_STYLES = Captures(
+    (("smooth", CaptureStyle.SMOOTH), ("vivid", CaptureStyle.VIVID), ("solid", CaptureStyle.SOLID)),
+    "Capture region",
+    "Capture mode",
+)
+TWO_REGIONS = Captures((("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)), "Capture region", "Capture mode")
 _FIELD = "inline"
+_START_LEVEL = 50  # saturation and softness before the lamp has shown its own
 
 
 @dataclass(frozen=True)
@@ -53,20 +63,19 @@ class InlineVideo(FreshVideo):
         return cast(InlineVideoState | None, fields.get(_FIELD))
 
     def first(self, source: int) -> InlineVideoState:
-        return InlineVideoState(VideoSubmode.ZERO, source, VIDEO_START, False, VIDEO_START, (0, 0, 0, 0))
+        start = CaptureStyle.VIVID if self.captures is THREE_STYLES else CaptureRegion.PART
+        return InlineVideoState(start, source, _START_LEVEL, False, _START_LEVEL, (0, 0, 0, 0))
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> InlineVideoState | None:
-        if draft:
+        if draft or (last is not None and not same_lamp):
             return None
-        if last is not None and not same_lamp:
-            raise ValueError("inline video needs a fresh complete video reply after an identity change")
         return last or self.first(source)
 
     def check(self, asked: VideoRequest) -> None:
         offered = [value for _name, value in self.captures.choices]
         if asked.capture is not None and asked.capture not in offered:
             raise ValueError("this identity does not support that video submode")
-        if asked.whole_screen is not None and (self.captures is THREE_MODES or asked.capture is not None):
+        if asked.whole_screen is not None and (self.captures is THREE_STYLES or asked.capture is not None):
             raise ValueError("Boolean capture area is not valid for this video layout")
         if asked.zones is None:
             return
@@ -78,7 +87,7 @@ class InlineVideo(FreshVideo):
 
     def edit(self, source: int, asked: VideoRequest, current: InlineVideoState | None) -> InlineVideoState:
         given: dict[str, Any] = {
-            "submode": asked.capture if asked.whole_screen is None else VideoSubmode(int(asked.whole_screen)),
+            "submode": asked.capture if asked.whole_screen is None else CaptureRegion(int(asked.whole_screen)),
             "saturation": asked.saturation,
             "sound_effects": asked.sound_effects,
             "softness": asked.softness,
@@ -91,7 +100,9 @@ class InlineVideo(FreshVideo):
             if len(given) < len(InlineVideoState.__dataclass_fields__) - len(("source", "zones")) or None in zones:
                 raise ValueError("inline video needs a fresh complete video reply for partial settings")
             return InlineVideoState(source=source, zones=cast(tuple[int, ...], zones), **given)
-        kept = tuple(old if new is None else new for old, new in zip(current.zones, zones, strict=True))
+        kept = tuple(
+            stored if requested is None else requested for stored, requested in zip(current.zones, zones, strict=True)
+        )
         return replace(current, source=source, zones=kept, **given)
 
     def compose(self, source: int, settings: InlineVideoState) -> bytes:
@@ -122,9 +133,15 @@ def _observe(reply: Any) -> Mapping[str, object]:
     return {_FIELD: state.as_read}
 
 
-def video(*, three_modes: bool, zones: bool) -> VideoContract:
-    captures = THREE_MODES if three_modes else TWO_REGIONS
-    return VideoContract(observe=_observe, fresh=InlineVideo(captures, zones), captures=captures)
+def video(*, three_styles: bool, zones: bool) -> VideoContract:
+    captures = THREE_STYLES if three_styles else TWO_REGIONS
+    return VideoContract(
+        observe=_observe,
+        levels=(1, 100),
+        authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+        fresh=InlineVideo(captures, zones),
+        captures=captures,
+    )
 
 
 _GAINS = tuple(
@@ -157,4 +174,8 @@ _GAINS = tuple(
         (21, 5),
     )
 )
-WHITE_BALANCE = WhiteBalanceSteps(_GAINS)
+WHITE_BALANCE = WhiteBalanceSteps(_GAINS, adjustable=True)
+
+BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
+    low_brightness=(*range(5, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+)

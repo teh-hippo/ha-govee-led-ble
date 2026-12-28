@@ -287,6 +287,7 @@ export class EffectStudioApi {
     configEntryId: string,
     scene: SceneSummary,
     speedIndex: number | null,
+    direction?: number,
   ): Promise<void> {
     await this.call("preview/apply", {
       session_id: sessionId,
@@ -295,6 +296,7 @@ export class EffectStudioApi {
       scene_id: scene.scene_id,
       effect_id: scene.effect_id,
       ...(speedIndex === null ? {} : { speed_index: speedIndex }),
+      ...(direction === undefined ? {} : { direction }),
       updated_at: new Date().toISOString(),
     });
   }

@@ -58,13 +58,6 @@ export function videoCatalogueTemplates(
   }));
 }
 
-export function videoCatalogueTemplate(
-  catalogue: ModelEffectCatalogue | undefined,
-  mode: string,
-): VideoCatalogueTemplate | undefined {
-  return videoCatalogueTemplates(catalogue).find(template => template.mode === mode);
-}
-
 export function deviceIdFromEditorPath(pathname: string): string | undefined {
   const match = pathname.match(/^\/ha-govee-led-ble\/editor\/([^/]+)\/?$/);
   if (!match?.[1]) {

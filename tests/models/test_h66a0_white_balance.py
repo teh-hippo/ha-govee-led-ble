@@ -11,7 +11,8 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Query, RunAction, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import ADDRESS, Domain, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
+from tests.identified import resolve_for
 
 PRODUCT = MODELS["H66A0"]
 
@@ -22,11 +23,11 @@ DIAGNOSTIC = "white_balance_calibrated"
 async def test_calibration_diagnostic_silence_preserves_last_report(
     lamp, setup_entry, quick_reads, monkeypatch
 ) -> None:
-    original = lamp.query_reply
+    answer = lamp.query_reply
     reply = None
 
     def diagnostic(domain, group):
-        return reply if (domain, group) == (0xA9, 0x13) else original(domain, group)
+        return reply if (domain, group) == (0xA9, 0x13) else answer(domain, group)
 
     monkeypatch.setattr(lamp, "query_reply", diagnostic)
     entry = await setup_entry("H66A0")
@@ -37,12 +38,12 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
     assert lamp.written.count(query) == 1
     for value, expected in ((0, False), (None, False), (1, True), (None, True)):
         reply = None if value is None else frame(0xAA, 0xA9, 0x13, 0, value)
-        await device.release()
+        await device.link.release()
         lamp.written.clear()
         await device.refresh()
         assert lamp.written.count(query) == 1
         assert device.state.reported(DIAGNOSTIC) is expected
-    await device.release()
+    await device.link.release()
     lamp.drop[Domain.power] = 100
     with pytest.raises(UnansweredError, match="power"):
         await device.refresh()
@@ -58,12 +59,12 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
         ("1.01.15", None, False, False),
         ("1.01.16", None, False, True),
         (None, "6.01.00", False, False),
-        ("bad", "6.01.00", False, False),
+        ("bad", "6.01.00", True, False),
         ("1.00.21", "bad", False, False),
     ],
 )
 def test_independent_calibration_gates(ble, firmware, hardware, action, diagnostic) -> None:
-    model = PRODUCT.resolve(firmware=ble, hardware=ble, wifi_firmware=firmware, wifi_hardware=hardware)
+    model = resolve_for(PRODUCT, firmware=ble, hardware=ble, wifi_firmware=firmware, wifi_hardware=hardware)
     if action:
         assert frames(model, RunAction("calibrate_white_balance")) == [frame(0x33, 0xA9, 0x12)]
     else:
@@ -84,10 +85,10 @@ def test_independent_calibration_gates(ble, firmware, hardware, action, diagnost
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
-@pytest.mark.parametrize("result", ["complete", "disconnect", "timeout", "refused", "early"])
+@pytest.mark.parametrize("result", ["complete", "disconnect", "timeout", "refused", "immediate"])
 async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, result) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
-    device.identity.observe_advertisement(frozenset({(1, 1)}))
+    device = heard(Device(hass, ADDRESS, PRODUCT))
+    device.identity.observe((1, 1))
     await device.refresh()
     assert device.state.value(DIAGNOSTIC) is None
     written = asyncio.Event()
@@ -101,7 +102,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
             return
         assert not written.is_set()
         client.notify(frame(0x33, 0xA9, int(result == "refused")))
-        if result == "early":
+        if result == "immediate":
             client.notify(frame(0xEE, 0x30, 0x12))
         written.set()
 
@@ -112,7 +113,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
     if result == "refused":
         with pytest.raises(RejectedError):
             await pending
-    elif result == "early":
+    elif result == "immediate":
         assert await pending
     else:
         client = lamp.clients[-1]
@@ -131,14 +132,14 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
             client.notify(frame(0xEE, 0x30, 0x12))
             assert await pending
         client.notify(frame(0xEE, 0x30, 0x12))
-    await device.release()
+    await device.link.release()
     assert device.state.value(DIAGNOSTIC) is None
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H66A0"), wifi=(b"1.00.21", b"6.01.00"), lights=14)], indirect=True)
 async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, PRODUCT)
-    device.identity.observe_advertisement(frozenset({(1, 1)}))
+    device = heard(Device(hass, ADDRESS, PRODUCT))
+    device.identity.observe((1, 1))
     await device.refresh()
     handle = lamp.handle
     start = frame(0x33, 0xA9, 0x12)
@@ -159,4 +160,4 @@ async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch)
     async with asyncio.timeout(PRODUCT.pacing.reply):
         assert await device.submit(RunAction("calibrate_white_balance"))  # its own report finishes it
     assert len(lamp.clients) == 1
-    await device.release()
+    await device.link.release()

@@ -7,7 +7,7 @@ from typing import Any
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_node, serialize
-from ..transport import Upload, fragment_byte_indexed, fragment_early
+from ..transport import Upload, fragment_byte_indexed, fragment_counted
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 Selectors = load_generated_class("selectors", "Selectors")
@@ -22,10 +22,10 @@ _RANDOM_MAX = 25  # most ICs a random selection lights
 
 # Serialised sizes, needed before writing; each counts the schema fields named beside it.
 _RGB = 3
-_PAIR = 2  # family_variant
+_PAIR = 2  # family_style
 _PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
 _PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
-_DIY_HEAD = 4  # family, variant, speed, len_palette
+_DIY_HEAD = 4  # family, style, speed, len_palette
 
 SelectType = SharedValues.SelectType
 
@@ -225,9 +225,22 @@ def layered_effect_body(layers: Sequence[Layer], geometry: SceneGeometry | None)
 
 
 def paint_diy(
-    effect: int, speed: int, brightness: int, background: Rgb, groups: Sequence[tuple[Rgb, Sequence[int]]]
+    effect: int,
+    speed: int,
+    brightness: int,
+    background: Rgb,
+    groups: Sequence[tuple[Rgb, Sequence[int]]],
+    *,
+    wrap: bool = False,
 ) -> list[bytes]:
-    """Upload a painted DIY body: groups of zero-based segments sharing one fill."""
+    """Upload a painted DIY body: groups of zero-based segments sharing one fill.  With `wrap`, each count and
+    segment keeps only its low byte, so one past 255 is sent as its remainder after 256."""
+    if wrap:
+        head = bytes((effect, speed, brightness, *background, len(groups) & 0xFF))
+        body = b"".join(
+            bytes((len(segments) & 0xFF, *fill, *(index & 0xFF for index in segments))) for fill, segments in groups
+        )
+        return fragment_byte_indexed(Subtype.paint_diy, head + body)
     root = EffectBodies.PaintDiy()
     root.effect, root.speed, root.brightness = EffectBodies.PaintEffect(effect), speed, brightness
     root.background = rgb_node(root, background)
@@ -253,14 +266,14 @@ def palette_diy(
     *,
     combined: bool,
 ) -> list[bytes]:
-    """Upload a palette DIY body: one family and variant, or a combination of them."""
+    """Upload a palette DIY body: one family and style, or a combination of them."""
     return fragment_byte_indexed(
         Subtype.palette_diy,
         palette_diy_body(pairs, speed, palette, combined=combined),
     )
 
 
-def early_palette_diy(
+def counted_upload_palette_diy(
     pairs: Sequence[tuple[int, int]],
     speed: int,
     palette: Sequence[Rgb],
@@ -268,11 +281,11 @@ def early_palette_diy(
     combined: bool,
     slot: int = FIXED_DIY_DESTINATION,
 ) -> list[bytes]:
-    root = EffectBodies.EarlyPalette(EffectBodies.DestinationPolicy.unrestricted)
+    root = EffectBodies.CountedUploadPalette(EffectBodies.DestinationPolicy.unrestricted)
     root.destination = slot
     root.body = child(EffectBodies.PaletteDiy, root)
     length = _fill_palette(root.body, pairs, speed, palette, combined)
-    return fragment_early(serialize(root, 1 + length))
+    return fragment_counted(serialize(root, 1 + length))
 
 
 def palette_diy_body(
@@ -295,7 +308,7 @@ def _fill_palette(
 ) -> int:
     root.family = EffectBodies.DiyFamily.combined if combined else pairs[0][0]
     body = root.body = child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
-    body.variant = 0 if combined else pairs[0][1]
+    body.style = 0 if combined else pairs[0][1]
     size = _DIY_HEAD
     body.speed = speed
     palette_bytes = _RGB * len(palette)
@@ -308,9 +321,9 @@ def _fill_palette(
         size += 1 + pair_bytes
         body.seqlen = pair_bytes
         body.pairs = []
-        for family, variant in pairs:
-            pair = child(EffectBodies.FamilyVariant, body)
-            pair.family, pair.variant = family, variant
+        for family, style in pairs:
+            pair = child(EffectBodies.FamilyStyle, body)
+            pair.family, pair.style = family, style
             body.pairs.append(pair)
     body.padding = []
     return size

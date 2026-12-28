@@ -33,11 +33,20 @@ class OwnSetting:
 
 
 @dataclass(frozen=True, slots=True)
+class BulkReply:
+    """An answer of the lamp's own that arrives over several frames."""
+
+    read: ReadName
+    decode: Callable[[bytes], Mapping[Any, object]]
+
+
+@dataclass(frozen=True, slots=True)
 class OwnProtocol:
     """Commands are keyed by the request's class name and replace the shared ones.
     Queries replace the shared request for a read.  Reads asked the same way as `BULK_STATUS` share its answer.
     Replies are keyed by domain or report name and add to, or correct, what shared code read.
     `sensors` are states its replies report, by control name.
+    `bulk_replies` are keyed by the command asked for.
     `gathered` reads what several records of one combined reply carry between them."""
 
     settings: Mapping[str, OwnSetting] = field(default_factory=dict)
@@ -46,3 +55,4 @@ class OwnProtocol:
     queries: Mapping[ReadName, Callable[[], bytes]] = field(default_factory=dict)
     replies: Mapping[str, Callable[[Resolved, Any], Mapping[Any, object]]] = field(default_factory=dict)
     gathered: Callable[[Resolved, Sequence[Any]], Mapping[Any, object]] | None = None
+    bulk_replies: Mapping[int, BulkReply] = field(default_factory=dict)

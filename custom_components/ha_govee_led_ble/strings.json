@@ -43,14 +43,14 @@
       "no_connection_slots": "No Bluetooth connection slot was available.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "missing_protocol_id": "The light's Bluetooth protocol ID has not been received. Move an adapter or proxy closer and check that it is not set to passive scanning.",
-      "unsupported_protocol_id": "The light advertises an unsupported or conflicting Bluetooth protocol ID.",
+      "unsupported_protocol_id": "The light advertises an unsupported Bluetooth protocol ID.",
       "unknown": "Unexpected error while validating the device."
     },
     "abort": {
       "already_configured": "Device is already configured",
       "not_supported": "This device is not a supported Govee model",
       "missing_protocol_id": "The light's Bluetooth protocol ID has not been received. Move an adapter or proxy closer and check that it is not set to passive scanning.",
-      "unsupported_protocol_id": "The light advertises an unsupported or conflicting Bluetooth protocol ID.",
+      "unsupported_protocol_id": "The light advertises an unsupported Bluetooth protocol ID.",
       "model_mismatch": "The device at this address advertises a different supported model.",
       "already_in_progress": "This device is already being set up",
       "reconfigure_successful": "The device was reconfigured"
@@ -73,7 +73,7 @@
     "update_communication_failed": {
       "message": "Bluetooth communication with {model} failed."
     },
-    "protocol_conflict": {
+    "unresolved_identity": {
       "message": "{model}: {reason}."
     },
     "model_mismatch": {
@@ -140,10 +140,6 @@
       "title": "{name} did something unexpected",
       "description": "{name} sent something this integration does not understand: {messages}. The light still works, but what it shows in Home Assistant may be incomplete. This can happen when the light uses a mode that is not supported yet. Please use the link below to report it, and describe what the light was doing."
     },
-    "unlisted_protocol_id": {
-      "title": "Unlisted protocol ID on {model}",
-      "description": "This {model} reports protocol {protocol_id} (firmware {firmware}, hardware {hardware}). The integration is using protocol {using_protocol_id} because this protocol ID is not listed for the model. Some controls may not work as expected. Please use the link below to report the device and describe what works and what doesn't."
-    },
     "unsupported_model": {
       "title": "Unsupported Govee model",
       "description": "This config entry identifies model \"{model}\", which this integration cannot safely control. Reconfigure the device with a supported model."
@@ -157,6 +153,39 @@
         "color": {"name": "Colour", "description": "RGB colour for the logo."},
         "brightness": {"name": "Brightness", "description": "Logo brightness as a percentage."}
       }
+    },
+    "start_breathing": {
+      "name": "Start guided breathing",
+      "description": "Play a guided breathing programme. Omitted colours take the programme's own, and other omitted settings take those of the lamp's breathing entities.",
+      "fields": {
+        "programme": {"name": "Programme", "description": "Which breathing rhythm to follow."},
+        "inhale_color": {"name": "Inhale colour", "description": "Colour while breathing in."},
+        "hold_color": {"name": "Hold colour", "description": "Colour while holding the breath."},
+        "exhale_color": {"name": "Exhale colour", "description": "Colour while breathing out."},
+        "second_hold_color": {"name": "Second hold colour", "description": "Colour while holding after breathing out. Only the balance programme has this step."},
+        "duration": {"name": "Duration", "description": "How long to breathe for, in minutes."},
+        "brightness": {"name": "Brightness", "description": "Maximum brightness as a percentage."},
+        "light_off": {"name": "Light off at the end", "description": "Turn the lamp off when the programme ends."}
+      }
+    },
+    "start_game": {
+      "name": "Start game",
+      "description": "Start one of the lamp's games. Omitted settings take the lamp's defaults, and settings a game does not use are ignored.",
+      "fields": {
+        "game": {"name": "Game", "description": "Which of the lamp's games to play."},
+        "sensitivity": {"name": "Sensitivity", "description": "How readily the microphone responds, as a percentage."},
+        "level": {"name": "Level", "description": "The game's level."},
+        "display": {"name": "Display", "description": "How the game shows what it hears."},
+        "difficulty": {"name": "Difficulty", "description": "How hard the game is."}
+      }
+    },
+    "start_game_round": {
+      "name": "Start game round",
+      "description": "Start a five-minute round of the clap game's action display."
+    },
+    "stop_game_round": {
+      "name": "Stop game round",
+      "description": "End the clap game's current round early."
     },
     "get_lamp_presets": {
       "name": "Get lamp presets",
@@ -388,10 +417,10 @@
         "name": "Aurora"
       },
       "coarse_aurora": {
-        "name": "Coarse aurora"
+        "name": "Aurora waves"
       },
       "fine_aurora": {
-        "name": "Fine aurora"
+        "name": "Aurora flows"
       },
       "stars": {
         "name": "Stars"
@@ -437,6 +466,29 @@
       }
     },
     "number": {
+      "breathing_brightness": {
+        "name": "Breathing max brightness",
+        "unit_of_measurement": "%"
+      },
+      "breathing_duration": {
+        "name": "Breathing duration",
+        "unit_of_measurement": "min"
+      },
+      "flicker_speed": {
+        "name": "Flicker speed"
+      },
+      "movement_speed": {
+        "name": "Movement speed"
+      },
+      "aurora_flow_speed": {
+        "name": "Aurora flow speed"
+      },
+      "aurora_effect_speed": {
+        "name": "Aurora effect speed"
+      },
+      "speaker_volume": {
+        "name": "Speaker volume"
+      },
       "low_blue_light": {
         "name": "Low blue light level"
       },
@@ -448,11 +500,66 @@
       }
     },
     "select": {
+      "aurora_change_type": {
+        "name": "Aurora change type",
+        "state": {
+          "gradient": "Gradient",
+          "breathe": "Breathe",
+          "rainbow": "Rainbow",
+          "twinkle": "Twinkle"
+        }
+      },
+      "aurora_channels": {
+        "name": "Aurora channels",
+        "state": {
+          "unified": "Unified",
+          "split": "Split"
+        }
+      },
+      "white_noise": {
+        "name": "White noise",
+        "state": {
+          "off": "Off",
+          "sand_grains": "Sand grains",
+          "aurora": "Aurora",
+          "bubble": "Bubble",
+          "water_drop": "Water drop",
+          "river": "River",
+          "beach_waves": "Beach waves",
+          "chirp": "Chirp",
+          "bird_chirp": "Bird chirp",
+          "space_journey": "Space journey",
+          "universe": "Universe",
+          "raindrops_in_mountains": "Raindrops in mountains",
+          "thunderstorm": "Thunderstorm",
+          "spring_wind": "Spring wind",
+          "moonlight": "Moonlight",
+          "sprinkle": "Sprinkle",
+          "soft_music": "Soft music",
+          "pitter_patter": "Pitter patter",
+          "halloween": "Halloween",
+          "christmas": "Christmas",
+          "little_train": "Little train",
+          "wind_bell": "Wind bell",
+          "happy_tune": "Happy tune",
+          "fireworks": "Fireworks",
+          "bonfire": "Bonfire"
+        }
+      },
       "brightness_mode": {
         "name": "Brightness mode",
         "state": {
           "fixed": "Fixed",
           "smart": "Smart"
+        }
+      },
+      "bulb_count": {
+        "name": "Bulb count",
+        "state": {
+          "8": "8",
+          "16": "16",
+          "23": "23",
+          "24": "24"
         }
       },
       "configured_strings": {
@@ -512,33 +619,48 @@
       "local_sound": {
         "name": "Local sound",
         "state": {
-          "deep_water": "Deep water",
-          "night_sky": "Night sky",
+          "deep_sea": "Deep Sea",
+          "starry_sky": "Starry Sky",
           "lullaby": "Lullaby",
-          "woodland_birds": "Woodland birds",
-          "summer_insects": "Summer insects",
-          "light_rain": "Light rain",
-          "running_water": "Running water",
-          "ocean_surf": "Ocean surf",
-          "fire": "Fire",
-          "rain_drops": "Rain drops",
-          "bird_calls": "Bird calls",
-          "waterside_breeze": "Waterside breeze",
+          "wind_chime": "Wind Chime",
+          "song_of_insects": "Song of Insects",
+          "drizzle": "Drizzle",
+          "river": "River",
+          "surge": "Surge",
+          "bonfire": "Bonfire",
+          "raindrops_in_mountains": "Raindrops in Mountains",
+          "bird_chirp": "Bird Chirp",
+          "breeze": "Breeze",
           "wind": "Wind",
-          "calm": "Calm",
-          "upbeat": "Upbeat",
-          "night_music": "Night music",
+          "quiet": "Quiet",
+          "happy_tune": "Happy Tune",
+          "music_box": "Music Box",
           "clock": "Clock",
-          "train": "Train"
+          "little_train": "Little Train"
         }
       }
     },
     "button": {
-      "initialise_projector": {
-        "name": "Initialise projector (replace appearance)"
+      "start_relaxing_breathing": {
+        "name": "Start relaxing breathing"
+      },
+      "start_balance_breathing": {
+        "name": "Start balance breathing"
+      },
+      "start_focus_breathing": {
+        "name": "Start focus breathing"
+      },
+      "start_quick_breathing": {
+        "name": "Start quick breathing"
+      },
+      "stop_breathing": {
+        "name": "Stop breathing"
       },
       "disconnect_speaker": {
         "name": "Disconnect speaker"
+      },
+      "forget_phone": {
+        "name": "Forget phone"
       },
       "refresh_installation": {
         "name": "Refresh installation"
@@ -548,12 +670,35 @@
       },
       "calibrate_hdr": {
         "name": "Calibrate HDR colours"
+      },
+      "begin_ring_calibration": {
+        "name": "Begin ring calibration"
+      },
+      "turn_ring_left": {
+        "name": "Turn ring left"
+      },
+      "turn_ring_right": {
+        "name": "Turn ring right"
+      },
+      "finish_ring_calibration": {
+        "name": "Finish ring calibration"
+      },
+      "cancel_ring_calibration": {
+        "name": "Cancel ring calibration"
       }
     },
     "sensor": {
       "logo": {
         "name": "Logo",
         "state": {"auto": "Automatic", "custom": "Custom"}
+      },
+      "game": {
+        "name": "Game",
+        "state": {"sound_wave": "Sound wave", "clap": "Clap"}
+      },
+      "game_result": {
+        "name": "Game result",
+        "state": {"won": "Won", "lost": "Lost"}
       },
       "white_balance_calibrated": {
         "name": "White balance calibration",
@@ -570,9 +715,50 @@
           "incompatible": "Incompatible",
           "unknown": "Unknown"
         }
+      },
+      "battery": {
+        "name": "Battery",
+        "state": {
+          "charging": "Charging",
+          "charged": "Charged",
+          "standby": "Standby",
+          "energy_saving_standby": "Energy-saving standby",
+          "level_1": "Empty",
+          "level_2": "Low",
+          "level_3": "Half",
+          "level_4": "High",
+          "level_5": "Full"
+        }
+      },
+      "speaker_name": {
+        "name": "Bluetooth speaker name",
+        "state_attributes": {
+          "connected_phone": {
+            "name": "Connected phone"
+          }
+        }
+      },
+      "temperature": {
+        "name": "Temperature",
+        "state": {
+          "normal": "Normal",
+          "too_hot": "Too hot"
+        }
       }
     },
     "switch": {
+      "breathing_light_off": {
+        "name": "Light off after breathing"
+      },
+      "flicker": {
+        "name": "Flicker"
+      },
+      "movement": {
+        "name": "Movement"
+      },
+      "white_noise_enabled": {
+        "name": "White noise enabled"
+      },
       "low_blue_light": {
         "name": "Low blue light"
       },
@@ -605,6 +791,12 @@
       },
       "touch_wake": {
         "name": "Wake on touch"
+      },
+      "silent_power_up": {
+        "name": "Silent power-up"
+      },
+      "shield_mode": {
+        "name": "Shield mode"
       },
       "touch_key": {
         "name": "Touch key"

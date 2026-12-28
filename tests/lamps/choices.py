@@ -3,18 +3,56 @@
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from custom_components.ha_govee_led_ble.models.authoring import (
+    PAINT_BREATHE,
+    PAINT_CLOCKWISE,
+    PAINT_COUNTER_CLOCKWISE,
+    PAINT_CYCLE,
+    PAINT_GRADIENT,
+    PAINT_TWINKLE,
+    PALETTE_BLINKING,
+    PALETTE_CHASE,
+    PALETTE_FADE,
+    PALETTE_FLOW,
+    PALETTE_JUMPING,
+    PALETTE_MARQUEE,
+    PALETTE_MUSIC,
+    PALETTE_STREAM,
+    PaintSpec,
+    PaletteSpec,
+    Slider,
+)
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
 from custom_components.ha_govee_led_ble.models.editing import Editor
+from custom_components.ha_govee_led_ble.models.music import MUSIC_PALETTE
 from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.product import Video as VideoSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from tests.identified import resolve_for
+
+PALETTE = PaletteSpec(
+    families=(
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_MUSIC.offer("rhythm", "spectrum", "rolling", colours=(1, 8), combines=False),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_CHASE.offer("default", colours=(1, 3), combines=False),
+    ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
+)
 
 
 def _shipped() -> Iterator[Resolved]:
     for product in MODELS.values():
-        for protocol in sorted(map(str, product.identity.protocol_ids)):
-            yield product.resolve(protocol=protocol)
+        for protocol in sorted(product.protocols):
+            yield resolve_for(product, protocol=protocol)
 
 
 def editor(name: str) -> Choices:
@@ -23,6 +61,20 @@ def editor(name: str) -> Choices:
         for model in _shipped()
         for design in model.designs
         if design.editor.name == name and design.editor.choices
+    )
+
+
+def paint() -> PaintSpec:
+    return PaintSpec(
+        addressing="lights",
+        background=(255, 255, 255),
+        styles=(PAINT_CLOCKWISE, PAINT_COUNTER_CLOCKWISE, PAINT_CYCLE, PAINT_GRADIENT, PAINT_TWINKLE, PAINT_BREATHE),
+        default_style="clockwise",
+        speed=Slider(0, 100, 50),
+        brightness=Slider(1, 100, 100),
+        background_brightness=None,
+        wire_indices=(),
+        body=None,
     )
 
 

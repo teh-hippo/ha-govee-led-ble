@@ -1,10 +1,11 @@
 """A stored look whose light sources a lamp can switch and edit separately."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .status import ReadName
+from .vocab import NumberSpec, SelectSpec, SwitchSpec
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,25 @@ class SourceEdit:
     colour: tuple[int, int, int] | None = None
 
 
+@dataclass(frozen=True)
+class SettingEdit:
+    """One control's new value, leaving the rest of the look as it is."""
+
+    name: str
+    value: int
+
+
+type AppearanceEdit = SourceEdit | SettingEdit
+
+
+@dataclass(frozen=True, slots=True)
+class AppearanceControl:
+    """A switch, select or number whose register is the name `observe` reports."""
+
+    spec: SwitchSpec | SelectSpec | NumberSpec
+    shown_when: Mapping[str, object] = field(default_factory=dict)  # beside what any edit needs
+
+
 @dataclass(frozen=True, slots=True)
 class LightSource:
     """One source, by the names `observe` reports it under. A source without a colour field has a fixed colour."""
@@ -22,6 +42,7 @@ class LightSource:
     key: str
     brightness: str
     colour: str | None = None
+    shown_when: Mapping[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,5 +52,8 @@ class Appearance:
     reads: tuple[ReadName, ...]  # these say so
     query: Callable[[], bytes]
     observe: Callable[[bytes], Mapping[str, object]]
-    edit: Callable[[bytes, SourceEdit], bytes]
+    edit: Callable[[bytes, AppearanceEdit], bytes]
     activate: Callable[[bytes], list[bytes]]
+    # Unreadable: edits change Home Assistant's copy, which starts as this.
+    remembered: Callable[[], bytes] | None = None
+    controls: Mapping[str, AppearanceControl] = field(default_factory=dict)

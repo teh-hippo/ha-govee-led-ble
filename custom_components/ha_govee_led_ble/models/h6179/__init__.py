@@ -2,46 +2,47 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, NameForm, connect_reads, listed_rules, name_form, unnamed
 from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..status import Connection, Pacing
 from ..vocab import (
-    BLOOM,
-    DYNAMIC_AND_SOFT,
-    SHINY,
-    WHOLE_BASIC_PALETTE,
-    or_as_tint,
     signed,
     style_by_code,
     style_by_flag,
-    swatch_with_temperature,
+    white_or_its_reported_rgb,
+    white_swatch_sent_with_kelvin,
 )
+from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 from .music import capped_styled_music
 
-identity = product_identity(
-    protocols=("1/1", "10/1", "10/2"),
-    names_by_protocol={"1/1": ("ihoment_", "Govee_", "Minger_", "GV"), "10/1": ("GBK_",), "10/2": ("GBK_",)},
-    listed_only=True,
-)
+protocols = ("1/1", "10/1", "10/2")
+name_chosen = False
+identity_reads = connect_reads()
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, unit.protocol
     type_ten = pair in ("10/1", "10/2")
-    upload = via.strip_palette_upload if type_ten else via.early_upload_then_start
+    upload = via.strip_palette_upload if type_ten else via.counted_upload_then_start.with_before_write_interval(0.12)
     white = via.kelvin(2000, 9000)
 
+    yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
         brightness=via.percent if type_ten else via.scaled(20, 254),
-        rgb=swatch_with_temperature(white.kelvin, repeat_tint=True, read=signed, agrees=or_as_tint),
+        rgb=white_swatch_sent_with_kelvin(
+            white.kelvin, white_rgb_in_both_fields=True, read=signed, agrees=white_or_its_reported_rgb
+        ),
         white=white,
     )
     if pair == "1/1":
         yield spec.settings(via.current_limit)
+    scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait))
     elif type_ten:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 16), via.select_scene)
+        yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
     palettes = type_ten and unit.picker_palettes
@@ -56,3 +57,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode, read.music(style_by_code if palettes else style_by_flag if type_ten else capped_styled_music)
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    """A GBK_ name needs 10/1 or 10/2; every other name form needs 1/1."""
+    match name_form(evidence.name, "H6179"):
+        case NameForm.GBK:
+            return listed_rules(evidence, ("10/1", "10/2"))
+        case None:
+            return unnamed(evidence)
+    return listed_rules(evidence, ("1/1",))

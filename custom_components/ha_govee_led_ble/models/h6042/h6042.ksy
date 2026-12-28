@@ -119,6 +119,7 @@ types:
         valid:
           any-of:
             - standard_queries::domain::power
+            - standard_queries::domain::indexed_parts
             - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
@@ -133,6 +134,7 @@ types:
           switch-on: domain
           cases:
             'standard_queries::domain::power': zero_body
+            'standard_queries::domain::indexed_parts': zero_body
             'standard_queries::domain::brightness': zero_body
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body
@@ -422,9 +424,7 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Layout 0 keeps the colours in a palette after the steps; layout 1 keeps them in each step.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -465,7 +465,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   layered_effect:
@@ -646,7 +646,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -662,7 +662,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -674,11 +674,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -705,7 +705,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -900,14 +900,12 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
-            - lamp_reports::report::detail
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
       - id: raw
@@ -917,33 +915,6 @@ types:
     instances:
       value:
         value: 'raw == 0 ? 1 : raw'
-  detail_reply:
-    seq:
-      - id: kind
-        type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: is_on
-        type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
   ack_reply:
     params:
       - id: protocol

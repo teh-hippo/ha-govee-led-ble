@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
 
 @pytest.mark.parametrize(
@@ -24,7 +25,7 @@ from tests.fake_lamp import frame
     ],
 )
 def test_music_entry_and_reported_selector(name, code, tail) -> None:
-    model = MODELS["H70B1"].resolve(firmware="1.00.23", hardware="3.04.01", protocol="2/1")
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.23", hardware="3.04.01", protocol="2/1")
     sent = frames(model, MusicIntent(name, palette=((1, 2, 3), (4, 5, 6))))
     [(_, envelope)] = uploads(sent)
     assert envelope[2:] == (bytes([0x41, code, 2, 1, 2, 3, 4, 5, 6]) + bytes.fromhex(tail)).ljust(
@@ -39,15 +40,15 @@ def test_music_entry_and_reported_selector(name, code, tail) -> None:
 
 
 @pytest.mark.parametrize("firmware", [None, "1.00.22"])
-def test_early_music_excludes_later_modes(firmware) -> None:
-    model = MODELS["H70B1"].resolve(firmware=firmware, hardware="3.04.01", protocol="1/1")
+def test_below_1_00_23_music_excludes_later_modes(firmware) -> None:
+    model = resolve_for(MODELS["H70B1"], firmware=firmware, hardware="3.04.01", protocol="1/1")
     for slug in ("colour_flip", "christmas_night"):
         with pytest.raises(ValueError, match="does not support music mode"):
             frames(model, MusicIntent(slug))
 
 
 def test_mist_recall_preserves_position_and_sensitivity_edit_skips_upload() -> None:
-    model = MODELS["H70B1"].resolve(firmware="1.00.28", hardware="3.04.01", protocol="1/1")
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="1/1")
     edited = MusicIntent("floating_mist", 75, parameters=(("position", "middle_right"),), palette=((1, 2, 3),))
     recall = intents.complete(MusicIntent("floating_mist", 11), lambda _: None, lambda _: edited, model=model)
     sent = frames(model, recall)

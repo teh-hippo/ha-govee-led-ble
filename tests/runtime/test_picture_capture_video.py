@@ -11,7 +11,7 @@ from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, PictureVideo
+from custom_components.ha_govee_led_ble.models.video import PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -19,9 +19,11 @@ from custom_components.ha_govee_led_ble.runtime.intents import BlankScreen, Edge
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
+from tests.identified import resolve_for
 from tests.lamps import PARTS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.picture import BLANK_SCREEN_TIMERS, CAPTURE_REGION_VIDEO
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
@@ -37,7 +39,7 @@ def _picture(unit, spec, via, read, *, settings=False):
         _FORGETFUL,
         sound=True,
         edges=via.edge_levels if settings else None,
-        blank_screen=via.blank_screen(10, 120) if settings else None,
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
     )
     yield spec.reports(read.mode, read.video)
 
@@ -45,11 +47,11 @@ def _picture(unit, spec, via, read, *, settings=False):
 def _product(*, settings=False):
     return paced(
         replace(PARTS, sku="HPICTURE", describe=partial(_picture, settings=settings)),
-        Pacing(reply=0.05, read=0.05),
+        Pacing(reply=0.05, read=0.05, identity_interval=0.0),
     )
 
 
-MODEL = _product().resolve()
+MODEL = resolve_for(_product())
 SPEAKS = Speaks(MODEL, "HPICTURE_EEFF", b"1.00.01", b"3.05.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 0, 8, 35, 1, 2, 25])
@@ -72,9 +74,9 @@ def model():
 @pytest.fixture
 async def device(hass, lamp, model):
     lamp.mode = INITIAL
-    device = Device(hass, ADDRESS, model.product)
+    device = heard(Device(hass, ADDRESS, model.product))
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.fixture
@@ -135,11 +137,15 @@ def test_raw_reply_diagnostics_and_fixed_byte_are_preserved(model, lamp) -> None
 
 
 @pytest.mark.parametrize("missing", ["whole_screen", "saturation", "sound_effects", "softness"])
-async def test_partial_selection_cannot_enter_without_current_video(device, lamp, missing) -> None:
-    lamp.mode = None
-    with pytest.raises(ValueError, match="fresh usable current"):
-        await device.submit(replace(FULL, **{missing: None}))
-    assert not any(item[0] == COMMAND_PREFIX for item in lamp.written)
+async def test_partial_selection_from_another_mode_starts_from_the_defaults(device, lamp, missing) -> None:
+    first = {"whole_screen": False, "saturation": 50, "sound_effects": False, "softness": 50}
+    written = []
+    for intent in (replace(FULL, **{missing: None}), replace(FULL, **{missing: first[missing]})):
+        lamp.mode = None
+        lamp.written.clear()
+        assert await device.submit(intent)
+        written.append([item for item in lamp.written if item[0] == COMMAND_PREFIX])
+    assert written[0] == written[1]
 
 
 async def test_ack_or_remembered_values_do_not_confirm_ignored_video(device, lamp) -> None:
@@ -159,7 +165,7 @@ async def test_missing_fresh_mode_reply_prevents_even_complete_write(device, lam
 
 @pytest.mark.parametrize("mode", ["movie", "game"])
 def test_fresh_template_only_includes_authored_registers(model, lamp, mode) -> None:
-    model = _product(settings=True).resolve()
+    model = resolve_for(_product(settings=True))
     template = video_template(model, mode)
     assert compile_content(model, template).intent == VideoIntent(mode)
     edits = {"relative_brightness": {"left": 20, "top": 30, "right": 40, "bottom": 50}, "blank_screen": False}

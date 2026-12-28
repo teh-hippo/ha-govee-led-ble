@@ -13,14 +13,12 @@ from ...models.vocab import (
     NativeFamily,
     Start,
 )
-from ...protocol.transport import Transfer, Upload, fragment_byte_indexed, fragment_word_indexed
+from ...protocol.transport import FRAGMENTS, Transfer, Upload, fragment_byte_indexed
 from ...protocol.writers import (
     effect_bodies,
     standard_commands,
 )
 from .requests import AuthoredUpload, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, Uploaded
-
-_FRAGMENTS = {Transfer.WORD_INDEX: fragment_word_indexed, Transfer.BYTE_INDEX: fragment_byte_indexed}
 
 
 def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
@@ -28,11 +26,11 @@ def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
     if (
         route.editor is None
         or (route.destination_range is None and route.fixed_code is None)
-        or route.transfer not in _FRAGMENTS
+        or route.transfer not in FRAGMENTS
     ):
         raise ValueError("unsupported authored upload")
     return [
-        *_FRAGMENTS[route.transfer](route.editor.subtype, intent.payload),
+        *FRAGMENTS[route.transfer](route.editor.subtype, intent.payload),
         _start(route, intent),
     ]
 
@@ -40,16 +38,20 @@ def _authored(m: Resolved, intent: AuthoredUpload) -> list[bytes]:
 def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> list[bytes]:
     """An uploaded effect through the lamp's route for its kind: its body, then what starts it."""
     match intent:
-        case PaintDiy(effect, speed, level, background, groups):
+        case PaintDiy(effect, speed, level, background, background_level, groups):
             route = m.effects[EffectKind.PAINTED]
             if m.paint is not None and m.paint.body is not None:
-                painted = m.paint.body(effect, speed, level, background, groups)
+                painted = m.paint.body(effect, speed, level, background, background_level, groups)
                 return [
-                    *_FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
+                    *FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
                     _start(route, intent),
                 ]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
-            return [*effect_bodies.paint_diy(effect, speed, level, background, groups), _start(route, intent)]
+            wrap = m.paint is not None and m.paint.counts_wrap
+            return [
+                *effect_bodies.paint_diy(effect, speed, level, background, groups, wrap=wrap),
+                _start(route, intent),
+            ]
         case PaletteDiy(pairs, speed, palette, combined):
             route = m.effects[EffectKind.PALETTE_COMBINED if combined else EffectKind.PALETTE]
             if m.palette is None or m.palette.own_body(pairs) is not (intent.own_body is not None):
@@ -61,16 +63,19 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
             upload = _PALETTE_UPLOADS[route.transfer]
             if route.upload_destination:
-                upload = partial(effect_bodies.early_palette_diy, slot=_start_code(route, intent))
+                upload = partial(effect_bodies.counted_upload_palette_diy, slot=_start_code(route, intent))
             return [*upload(pairs, speed, palette, combined=combined), _start(route, intent)]
     route = _transferred(m, EffectKind.LAYERED, Transfer.BYTE_INDEX)
     geometry = None
-    if not intent.scene and m.geometry.fit_layered and m.lights is not None:
+    if not intent.template and m.geometry.fit_layered and m.lights is not None:
         geometry = effect_bodies.SceneGeometry(m.lights)
     return [*effect_bodies.layered_effect(intent.layers, geometry), _start(route, intent)]
 
 
-_PALETTE_UPLOADS = {Transfer.BYTE_INDEX: effect_bodies.palette_diy, Transfer.EARLY: effect_bodies.early_palette_diy}
+_PALETTE_UPLOADS = {
+    Transfer.BYTE_INDEX: effect_bodies.palette_diy,
+    Transfer.COUNTED: effect_bodies.counted_upload_palette_diy,
+}
 
 
 def _transferred(m: Resolved, kind: EffectName, transfer: Transfer) -> EffectRoute:
@@ -107,7 +112,8 @@ def _start_code(route: EffectRoute, intent: Uploaded) -> int:
 
 def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
     scene, upload = scene_upload(m, key, speed_option, body)
-    return [*(upload.frames if upload else ()), standard_commands.scene_selector(scene.code)]
+    start = (m.scenes.start if m.scenes else None) or standard_commands.scene_selector
+    return [*(upload.frames if upload else ()), start(scene.code)]
 
 
 def scene_upload(
@@ -136,7 +142,11 @@ def scene_upload(
         family = m.native_families.get(scene.native_family) if scene.native_family is not None else None
         if family is not None:
             param = family.from_catalogue(param)
-        option: Any = speed_option if scene.speed_range else None
+        option: Any = None
+        if scene.speed_range:
+            option = speed
+        if option is not None and scene.layer_speeds:
+            option = (option, scene.speed_default, scene.layer_speeds)
         if scene.native_speeds and speed is not None:
             option = scene.native_speeds[speed]
         if option is not None:
@@ -160,7 +170,7 @@ def scene_upload(
 
 
 def preset_scene(m: Resolved, key: str) -> StoredScene:
-    """A catalogue scene as the lamp's own button keeps it: at its default speed, without music."""
+    """A catalogue scene as the lamp's own button keeps it, at its default speed."""
     scene, upload = scene_upload(m, key)
     return StoredScene(scene.code, upload)
 
@@ -186,6 +196,6 @@ def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
 
 
 def _native_upload(family: NativeFamily, body: bytes) -> Upload:
-    if family.transfer is Transfer.EARLY:
+    if family.transfer is Transfer.COUNTED:
         raise ValueError("native body has no writer for this transfer")
     return Upload(family.subtype, body, family.transfer)

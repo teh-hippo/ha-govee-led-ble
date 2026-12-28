@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h605c import connection
-from custom_components.ha_govee_led_ble.models.h605c.video import InlineVideoState, VideoSubmode, video
+from custom_components.ha_govee_led_ble.models.h605c.video import CaptureRegion, CaptureStyle, InlineVideoState, video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
     Pacing,
@@ -27,7 +27,8 @@ from custom_components.ha_govee_led_ble.runtime.intents import VideoIntent
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio import DATA_KEY
 from custom_components.ha_govee_led_ble.studio.projection import catalogue, video_settings
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
+from tests.identified import resolve_for
 from tests.lamps import HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
 from tests.runtime.products import paced
@@ -38,7 +39,7 @@ def _inline(unit, spec, via, read, *, three=True):
     yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
-        video(three_modes=three, zones=True),
+        video(three_styles=three, zones=True),
         sound=True,
         edges=via.edge_levels,
     )
@@ -47,26 +48,26 @@ def _inline(unit, spec, via, read, *, three=True):
 
 def _product(**options):
     described = replace(PARTS, sku="HINLINE", describe=partial(_inline, **options), connection=connection)
-    return paced(described, Pacing(reply=0.05, read=0.05))
+    return paced(described, Pacing(reply=0.05, read=0.05, identity_interval=0.0))
 
 
-MODEL = _product().resolve()
+MODEL = resolve_for(_product())
 SPEAKS = Speaks(MODEL, "HINLINE_EEFF", b"1.10.04", b"3.02.01", "segments", 4)
 pytestmark = pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 INITIAL = bytes([0, 2, 0, 35, 1, 25, 0, 10, 20, 30, 40])
 FULL = VideoIntent(
-    "game", capture=VideoSubmode.TWO, saturation=40, sound_effects=False, softness=1, zones=(12, 23, 34, 45)
+    "game", capture=CaptureStyle.SMOOTH, saturation=40, sound_effects=False, softness=1, zones=(12, 23, 34, 45)
 )
 
 
 def test_video_commands_cannot_cross_layouts(lamp) -> None:
-    standard = HVIDEO.resolve(protocol="3/1")
+    standard = resolve_for(HVIDEO, protocol="3/1")
     with pytest.raises(ValueError, match="fresh-layout"):
         intents.check_video(standard, FULL)
     with pytest.raises(ValueError, match="inline settings"):
         intents.frames(standard, FULL)
     assert MODEL.video is not None
-    two_modes = _product(three=False).resolve()
+    two_modes = resolve_for(_product(three=False))
     with pytest.raises(ValueError, match="that video submode"):
         intents.check_video(two_modes, FULL)
 
@@ -74,12 +75,12 @@ def test_video_commands_cannot_cross_layouts(lamp) -> None:
 @pytest.fixture
 async def device(hass, lamp):
     lamp.mode = INITIAL
-    device = Device(hass, ADDRESS, MODEL.product)
+    device = heard(Device(hass, ADDRESS, MODEL.product))
     yield device
-    await device.release()
+    await device.link.release()
 
 
-@pytest.mark.parametrize("submode", list(VideoSubmode))
+@pytest.mark.parametrize("submode", list(CaptureStyle))
 def test_inline_mode_reply_retains_all_values(lamp, submode) -> None:
     reply = decode(MODEL, frame(QUERY_PREFIX, Domain.colour_mode, bytes([0, submode, *INITIAL[2:]])))
 
@@ -101,7 +102,7 @@ async def test_silent_zone_register_leaves_inline_video_usable(hass, lamp) -> No
     model = _product()
     lamp.mode = INITIAL
     lamp.edges = bytes([1, 4, 60, 70, 80, 90])
-    device = Device(hass, ADDRESS, model)
+    device = heard(Device(hass, ADDRESS, model))
     domain = Domain.relative_brightness
     key = Read.RELATIVE_BRIGHTNESS.value
     query = frame(QUERY_PREFIX, domain, 1)
@@ -109,20 +110,20 @@ async def test_silent_zone_register_leaves_inline_video_usable(hass, lamp) -> No
         await device.refresh()
         assert device.state.reported(key) == (60, 70, 80, 90)
         assert lamp.written.count(query) == 1
-        await device.release()
+        await device.link.release()
 
         lamp.drop[domain] = 100
         await device.refresh()
         assert device.state.reported(key) is None
         assert device.state.reported("video_inline") == InlineVideoState(
-            VideoSubmode.TWO, 0, 35, True, 25, (10, 20, 30, 40)
+            CaptureStyle.SMOOTH, 0, 35, True, 25, (10, 20, 30, 40)
         )
         assert lamp.written.count(query) == 2
         assert await device.submit(VideoIntent("game"))
         assert lamp.mode == bytes([0, 2, 1, *INITIAL[3:]])
         assert not any(item[:2] == bytes([COMMAND_PREFIX, domain]) for item in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_profile_compiles_into_one_inline_zone_write(device, lamp) -> None:
@@ -161,13 +162,16 @@ async def test_complete_explicit_video_enters_from_fresh_non_video(device, lamp,
     assert mode_queries[0] < mode_writes[0] < mode_queries[1]
 
 
-async def test_two_submode_boolean_request_can_enter_video(device, lamp) -> None:
+async def test_two_submode_boolean_request_can_enter_video(hass, lamp) -> None:
     assert MODEL.video is not None
-    device.identity.model = _product(three=False)
+    device = heard(Device(hass, ADDRESS, _product(three=False)))
     lamp.mode = None
 
-    assert await device.submit(replace(FULL, capture=None, whole_screen=False))
-    assert lamp.mode == bytes([0, 0, 1, 40, 0, 1, 0, 12, 23, 34, 45])
+    try:
+        assert await device.submit(replace(FULL, capture=None, whole_screen=False))
+        assert lamp.mode == bytes([0, 0, 1, 40, 0, 1, 0, 12, 23, 34, 45])
+    finally:
+        await device.link.release()
 
 
 async def test_complete_profile_can_enter_video(device, lamp) -> None:
@@ -197,24 +201,26 @@ async def test_queued_partial_after_complete_entry_uses_new_video_state(device, 
 
 
 @pytest.mark.parametrize(
-    "changes",
+    ("changes", "kept"),
     [
-        {"capture": None},
-        {"saturation": None},
-        {"sound_effects": None},
-        {"softness": None},
-        {"zones": None},
-        {"zones": (12, None, 34, 45)},
+        ({"capture": None}, {1: 2}),
+        ({"saturation": None}, {3: 35}),
+        ({"sound_effects": None}, {4: 1}),
+        ({"softness": None}, {5: 25}),
+        ({"zones": None}, {7: 10, 8: 20, 9: 30, 10: 40}),
+        ({"zones": (12, None, 34, 45)}, {8: 20}),
     ],
     ids=["submode", "saturation", "sound", "softness", "zones", "one-zone"],
 )
-async def test_partial_explicit_video_never_enters_from_non_video(device, lamp, changes) -> None:
+async def test_partial_video_from_another_mode_keeps_the_last_shown_settings(device, lamp, changes, kept) -> None:
     await device.refresh()
     lamp.mode = None
 
-    with pytest.raises(ValueError, match="fresh complete video reply"):
-        await device.submit(replace(FULL, **changes))
-    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+    assert await device.submit(replace(FULL, **changes))
+    expected = bytearray([0, 2, 1, 40, 0, 1, 0, 12, 23, 34, 45])
+    for index, value in kept.items():
+        expected[index] = value
+    assert lamp.mode == bytes(expected)
 
 
 @pytest.mark.parametrize(
@@ -345,24 +351,17 @@ async def test_older_inline_confirmation_cannot_replace_a_newer_mode_request(dev
     assert mode.requested == ("scene", 123) and not mode.confirmed
 
 
-@pytest.mark.parametrize("submode", list(VideoSubmode))
+@pytest.mark.parametrize("submode", list(CaptureStyle))
 async def test_each_submode_round_trips_without_changing_zones(device, lamp, submode) -> None:
     assert await device.submit(VideoIntent("movie", capture=submode))
     assert lamp.mode == bytes([0, submode, 0, 35, 1, 25, 0, 10, 20, 30, 40])
 
 
-@pytest.mark.parametrize(
-    "mode",
-    [None],
-    ids=["non-video"],
-)
-async def test_non_video_or_invalid_reply_never_writes(device, lamp, mode) -> None:
-    lamp.mode = mode
+async def test_partial_video_from_another_mode_starts_from_the_defaults(device, lamp) -> None:
+    lamp.mode = None
 
-    with pytest.raises(ValueError, match="fresh complete"):
-        await device.submit(VideoIntent("movie", saturation=75))
-
-    assert not [item for item in lamp.written if item[0] == COMMAND_PREFIX]
+    assert await device.submit(VideoIntent("movie", saturation=75))
+    assert lamp.mode == bytes([0, 0, 0, 75, 0, 50, 0, 0, 0, 0, 0])
 
 
 @pytest.mark.parametrize(
@@ -578,13 +577,13 @@ async def test_a_late_mode_reply_cannot_answer_a_later_read(device, lamp) -> Non
 @pytest.mark.parametrize(
     ("three", "names", "capture", "submode"),
     [
-        (False, ["Part", "All"], "part", VideoSubmode.ZERO),
-        (True, ["Smooth", "Vivid", "Solid"], "smooth", VideoSubmode.TWO),
+        (False, ["Part", "All"], "part", CaptureRegion.PART),
+        (True, ["Smooth", "Vivid", "Solid"], "smooth", CaptureStyle.SMOOTH),
     ],
 )
 def test_profile_layout_and_compiler_preserve_omitted_fields(lamp, three, names, capture, submode) -> None:
     assert MODEL.video is not None
-    model = _product(three=three).resolve()
+    model = resolve_for(_product(three=three))
     assert VideoSetting.CAPTURE_REGION in video_settings(model)
     descriptor = next(s for s in catalogue(model)["video"]["settings"] if s["id"] == "capture_region")
     assert [option["label"] for option in descriptor["fields"][0]["control"]["options"]] == names
@@ -609,6 +608,6 @@ def test_inline_profile_bounds_follow_its_wire_fields(lamp) -> None:
 def test_profile_cannot_ask_for_an_unavailable_capture_mode_or_zone(lamp) -> None:
     movie = video_template(MODEL, "movie")
     with pytest.raises(EffectError, match="does not support video capture"):
-        compile_content(_product(three=False).resolve(), {**movie, "capture_mode": "smooth"})
+        compile_content(resolve_for(_product(three=False)), {**movie, "capture_mode": "smooth"})
     with pytest.raises(EffectError, match="unknown zone"):
         compile_content(MODEL, {**movie, "relative_brightness": {"centre": 100}})

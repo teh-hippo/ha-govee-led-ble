@@ -10,12 +10,12 @@ CurtainMarker = schema_root("h70b1").CurtainMarker
 
 
 def upload(param: bytes) -> Upload:
-    """Replace the catalogue marker with the single-panel upload subtype."""
+    """A scene names its single-panel kind where the catalogue has its marker, unlike a drawing."""
     if not param[1:]:
         raise ValueError("empty curtain scene")
     marker = CurtainMarker(param[0])
-    subtype = Subtype.curtain_picture if marker is CurtainMarker.picture else Subtype.curtain_animation
-    return Upload(subtype, param[1:])
+    kind = Subtype.curtain_picture if marker is CurtainMarker.picture else Subtype.curtain_animation
+    return Upload(Subtype.curtain_scene, bytes((kind,)) + param[1:])
 
 
 SCENES = SceneRoute(operations=RGB_SCENE_OPERATIONS | {SceneOperation.NATIVE}, native_upload=upload)

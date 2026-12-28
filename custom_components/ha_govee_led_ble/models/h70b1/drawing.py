@@ -1,15 +1,53 @@
-"""Pictures on the curtain."""
+"""Pictures and text on the curtain."""
 
-from ...protocol.converters import Rgb
+import string
+from typing import Any
+
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
-from ..drawing import Canvas, Drawing
+from ..drawing import Canvas, Drawing, TextRules
+from ..vocab import RED
 
 _WIRE = schema_root("h70b1")
 _WORD = 2
 _HEADER = RGB_SIZE + 3  # background, brightness, mode, count
-_RECORD = 1 + _WORD + 4 + _WORD  # kind, image length, controls, duration
+_PAINTING = 1 + _WORD + 4 + _WORD  # kind, image length, controls, duration
+_TEXT = 3 + 2 * RGB_SIZE + 1 + 4 + _WORD  # kind, position, length, two colours, size, controls, duration
+_LEFT, _RIGHT = 3, 4
+_POSITIONS = ("top", "middle", "bottom")
+_SIZES = ("small", "large")
+
+
+def _controls(parent: Any, layer: Layer, ordinal: int) -> Any:
+    controls = child(_WIRE.LayerControls, parent)
+    controls.action, controls.speed, controls.brightness = layer.action, layer.speed, 100
+    controls.priority, controls.duration = ordinal, layer.duration
+    return controls
+
+
+def _painting(node: Any, canvas: Canvas, layer: Layer, ordinal: int) -> None:
+    node.kind = _WIRE.CurtainLayerKind.painting
+    record = node.record = child(_WIRE.Painting, node)
+    record.image = png(layer.pixels, canvas.width)
+    record.len_image = len(record.image)
+    record.controls = _controls(record, layer, ordinal)
+    node.len_record = _PAINTING + record.len_image
+
+
+def _text(node: Any, layer: Layer, ordinal: int) -> None:
+    text = layer.text
+    assert text is not None
+    node.kind = _WIRE.CurtainLayerKind.text
+    record = node.record = child(_WIRE.TextLine, node)
+    record.position = _WIRE.TextPosition[text.position]
+    record.value, record.len_value = text.value, len(text.value)
+    record.colour = rgb_node(record, text.colour)
+    record.backdrop = b"\xff" * RGB_SIZE
+    record.glyph_size = _WIRE.TextSize[text.size]
+    record.controls = _controls(record, layer, ordinal)
+    node.len_record = _TEXT + record.len_value
 
 
 def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
@@ -20,19 +58,17 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
     size = _HEADER
     for ordinal, layer in enumerate(layers, 1):
         node = child(_WIRE.PictureLayer, root)
-        record = node.record = child(_WIRE.Painting, node)
-        record.image = png(layer, canvas.width)
-        record.len_image = len(record.image)
-        record.action, record.speed, record.brightness = layer.action, layer.speed, 100
-        record.priority, record.duration = ordinal, layer.duration
-        node.len_record = _RECORD + record.len_image
+        if layer.text:
+            _text(node, layer, ordinal)
+        else:
+            _painting(node, canvas, layer, ordinal)
         root.layers.append(node)
         size += _WORD + node.len_record
     return serialize(root, size)
 
 
 DRAWING = Drawing(
-    Canvas(20, 26, 5, max_upload_frames=97),
+    Canvas(20, 26, 5, max_upload_frames=97, speed_min=0),
     _body,
     duration=(500, 30000),
     speed=0,
@@ -40,4 +76,18 @@ DRAWING = Drawing(
     actions={"all": tuple(range(9))},
     modes=("overlay", "animation"),
     subtype=Subtype.curtain_picture,
+    text=TextRules(
+        characters=string.ascii_letters + string.digits + " #$_&-+()/*\"':;!?,.",
+        max_length=50,
+        sizes=_SIZES,
+        positions=_POSITIONS,
+        actions=(_LEFT, _RIGHT),
+        action=_LEFT,
+        colour=(255, 0, 0),
+    ),
+    pictures=True,
+    slowest=1,
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

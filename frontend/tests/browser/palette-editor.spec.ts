@@ -67,6 +67,30 @@ test("paired palettes can drop and restore only the base", async ({ page }) => {
   await expect(add).toHaveCount(0);
 });
 
+test("a setting shows only on the styles that have it and is dropped when leaving them", async ({ page }) => {
+  const context = page.getByTestId("custom-context");
+  const editor = context.locator("govee-custom-effect-editor");
+  await editor.evaluate(element => {
+    const target = element as HTMLElementTagNameMap["govee-custom-effect-editor"];
+    const flow = target.catalogue!.palette!.effects.find(effect => effect.family === 1)!;
+    flow.styles = [{ id: "plain", label: "Plain", style: 1 }, { id: "cover", label: "Cover", style: 2 }];
+    flow.settings = [{ name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], styles: [2] }];
+    target.content = { ...target.content!, style: 1 } as typeof target.content;
+  });
+  const direction = context.getByRole("combobox", { name: "Direction" });
+  const style = context.getByRole("combobox", { name: "Style" });
+  await expect(direction).toHaveCount(0);
+
+  await style.selectOption("2");
+  await direction.selectOption("1");
+  const content = () => editor.evaluate(element => (element as HTMLElementTagNameMap["govee-custom-effect-editor"]).content);
+  await expect.poll(content).toMatchObject({ style: 2, direction: 1 });
+
+  await style.selectOption("1");
+  await expect(direction).toHaveCount(0);
+  expect(await content()).not.toHaveProperty("direction");
+});
+
 test("effect sequences retain their card layout without container-query support", async ({ page }) => {
   await page.route("**/src/custom-effect-editor.ts*", async route => {
     const response = await route.fetch();

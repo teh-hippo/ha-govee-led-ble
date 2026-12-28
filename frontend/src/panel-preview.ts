@@ -77,6 +77,7 @@ export function scenePreviewRequest(
       sceneId: request.scene.scene_id,
       effectId: request.scene.effect_id,
       speedIndex: request.speedIndex,
+      direction: request.direction,
     }),
   };
 }
@@ -325,6 +326,7 @@ export class EffectStudioPreviewSession {
         request.configEntryId,
         request.scene.scene,
         request.scene.speedIndex,
+        request.scene.direction,
       );
       return;
     }

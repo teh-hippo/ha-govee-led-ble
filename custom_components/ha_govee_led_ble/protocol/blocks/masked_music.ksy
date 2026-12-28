@@ -1,6 +1,6 @@
 meta:
   id: masked_music
-  title: Early RGBIC music selector
+  title: Masked RGBIC music selector
   imports:
     - shared_values
 seq:

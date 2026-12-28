@@ -12,8 +12,8 @@ import { sceneGroupsCatalogue } from "./scene-groups-editor";
 export const SINGLE_TEMPLATE_PREFIX = "template:single:";
 export const SCENE_GROUPS_ENTRY = "draft:scene-groups";
 
-export function singleTemplateId(family: number, variant: number): string {
-  return `${SINGLE_TEMPLATE_PREFIX}${family}:${variant}`;
+export function singleTemplateId(family: number, style: number): string {
+  return `${SINGLE_TEMPLATE_PREFIX}${family}:${style}`;
 }
 
 export interface CustomEffectListContext {
@@ -23,14 +23,15 @@ export interface CustomEffectListContext {
 }
 export type CustomEffectListEntry =
   | { kind: "drawing"; key: string; label: string; category: "static" | "advanced" }
+  | { kind: "gif"; key: string; label: string; category: "advanced" }
   | { kind: "grouped"; key: string; label: string; category: "static" }
   | { kind: "scene_groups"; key: string; label: string; category: "multi-layer" }
   | { kind: "projection"; key: string; label: string; category: "single-layer" | "advanced"; preset: ProjectionContent }
   | { kind: "paint"; key: string; label: string; category: "single-layer" }
   | { kind: "spatial"; key: string; label: string; category: "single-layer" | "advanced"; motion: SpatialContent["motion"] }
   | { kind: "saved"; key: string; label: string; category: Exclude<CustomEffectCategory, "all">; item: LibrarySummary }
-  | { kind: "preset"; key: string; label: string; category: "single-layer" | "multi-layer" | "advanced" }
-  | { kind: "single"; key: string; label: string; category: "single-layer"; family: number; variant: number }
+  | { kind: "preset"; key: string; label: string; category: "single-layer" | "advanced" }
+  | { kind: "single"; key: string; label: string; category: "single-layer"; family: number; style: number }
   | { kind: "music"; key: string; label: string; category: "music"; mode: string };
 
 function spatialCategory(context: CustomEffectListContext, motion: string) {
@@ -42,11 +43,12 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
   const entries: CustomEffectListEntry[] = [
     { kind: "drawing", key: "draft:drawing:static", label: "Draw on grid", category: "static" },
     { kind: "drawing", key: "draft:drawing:advanced", label: "Canvas layers and frames", category: "advanced" },
+    { kind: "gif", key: "draft:gif", label: "Import GIF", category: "advanced" },
     { kind: "grouped", key: "draft:grouped", label: "Effect per bulb", category: "static" },
     { kind: "scene_groups", key: SCENE_GROUPS_ENTRY, label: "New scene composition", category: "multi-layer" },
     ...catalogue?.projection?.map(preset => ({
       kind: "projection" as const, preset, label: projectionLabel(preset),
-      key: preset.mode === "advanced" ? "draft:projection:advanced" : `draft:projection:${preset.motion}:${preset.variant}`,
+      key: preset.mode === "advanced" ? "draft:projection:advanced" : `draft:projection:${preset.motion}:${preset.layer}`,
       category: preset.mode === "advanced" ? "advanced" as const : "single-layer" as const,
     })) ?? [],
     ...Array.from(new Set(catalogue?.spatial?.map(option => option.motion)), motion => ({
@@ -60,17 +62,16 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
       kind: "preset" as const,
       key: template.id,
       label: template.label,
-      category: template.category === "multi-layer" ? "multi-layer" as const :
-        template.category === "advanced" ? "advanced" as const : "single-layer" as const,
+      category: template.category === "advanced" ? "advanced" as const : "single-layer" as const,
     })) ?? []),
     ...(catalogue?.painted?.effects.length ? [{ kind: "paint" as const, key: "template:paint", label: "Paint", category: "single-layer" as const }] : []),
     ...(catalogue?.palette?.effects.map(effect => ({
       kind: "single" as const,
-      key: singleTemplateId(effect.family, effect.variations[0].variant),
+      key: singleTemplateId(effect.family, effect.styles[0].style),
       label: effect.label,
       category: "single-layer" as const,
       family: effect.family,
-      variant: effect.variations[0].variant,
+      style: effect.styles[0].style,
     })) ?? []),
     ...(catalogue?.music?.modes.map(mode => ({
       kind: "music" as const,
@@ -113,12 +114,13 @@ export function customEffectCategoryAvailable(context: CustomEffectListContext, 
       context.catalogue.custom_kinds.includes("layered")));
   if (category === "single-layer") {
     return Boolean(context.catalogue?.painted?.effects.length || context.catalogue?.palette?.effects.length ||
-      context.catalogue?.accumulations?.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length);
+      context.catalogue?.accumulations?.length || context.catalogue?.dual_sections?.length || context.catalogue?.fades?.length ||
+      context.catalogue?.layered?.templates.some(template => template.category === "effects"));
   }
   if (category === "multi-layer") {
     return ["palette_combined", "scene_groups"].some(kind => customEffectKindAvailable(context, kind));
   }
-  if (category === "advanced") return context.catalogue?.custom_kinds.includes("layered") === true;
+  if (category === "advanced") return ["layered", "gif"].some(kind => customEffectKindAvailable(context, kind));
   return false;
 }
 
@@ -127,6 +129,7 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
   if (!catalogue) return false;
   if (kind === "scene_groups") return sceneGroupsCatalogue(catalogue) !== undefined;
   if (kind === "drawing" && !catalogue.drawing) return false;
+  if (kind === "gif" && !catalogue.gif) return false;
   if (kind === "projection" && !catalogue.projection?.length) return false;
   if (kind === "spatial" && !catalogue.spatial?.length) return false;
   if (kind === "music") return Boolean(catalogue.music?.modes.length);
@@ -136,14 +139,14 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
 
 /** A light that draws inside each bulb sets its still colours there too, so its Canvas edits bulbs rather than the whole string. */
 function drawsBulbs(context: CustomEffectListContext): boolean {
-  return typeof context.catalogue?.drawing?.cells === "number";
+  return typeof context.catalogue?.drawing?.cells === "number" && customEffectKindAvailable(context, "grouped");
 }
 
 export function newEffectKindForCategory(
   context: CustomEffectListContext,
   category: CustomEffectCategory,
 ): NewEffectKind | undefined {
-  if (category === "static" && drawsBulbs(context) && customEffectKindAvailable(context, "grouped")) return "grouped";
+  if (category === "static" && drawsBulbs(context)) return "grouped";
   if (category === "static") return customEffectKindAvailable(context, "static_rgb") ? "static_rgb" : undefined;
   if (category === "single-layer") {
     if (customEffectKindAvailable(context, "palette")) return "palette";
@@ -159,6 +162,7 @@ export function newEffectKindForCategory(
 function customEffectEntryAvailable(context: CustomEffectListContext, entry: CustomEffectListEntry): boolean {
   if (entry.kind === "saved") return !(entry.item.kind === "drawing" && drawsBulbs(context)) && libraryItemAvailable(context, entry.item);
   if (entry.kind === "drawing") return !drawsBulbs(context) && customEffectKindAvailable(context, "drawing");
+  if (entry.kind === "gif") return customEffectKindAvailable(context, "gif");
   if (entry.kind === "grouped") return !drawsBulbs(context) && customEffectKindAvailable(context, "grouped");
   if (entry.kind === "scene_groups") return customEffectKindAvailable(context, "scene_groups");
   if (entry.kind === "projection") return customEffectKindAvailable(context, "projection");

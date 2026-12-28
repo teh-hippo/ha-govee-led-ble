@@ -2,10 +2,11 @@
 
 from typing import Any
 
-from ...protocol.converters import Rgb
+from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ..drawing import Canvas, Drawing
+from ..vocab import RED
 
 _OUTER_CAPACITY = int(schema_root("h6020").RasterCapacity.outer)
 _LAYERS = 10
@@ -22,7 +23,7 @@ def _layer(wire: Any, parent: Any, layer: Layer, width: int) -> Any:
     node = child(wire.Layer, parent)
     record = node.record = child(wire.LayerRecord, node)
     record.kind = wire.DrawingTarget[layer.target]
-    record.image = png(layer, width)
+    record.image = png(layer.pixels, width)
     record.len_image = len(record.image)
     record.action, record.speed, record.brightness = layer.action, layer.speed, 100
     record.ordinal = len(parent.layers) + 1
@@ -56,11 +57,16 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 
 
 DRAWING = Drawing(
-    Canvas(_WIDTH, _HEIGHT, _LAYERS),
+    Canvas(_WIDTH, _HEIGHT, _LAYERS, speed_min=0),
     _body,
     duration=(3000, 25000),
     slowest=0,
     actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
     targets={"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)},
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
+    speed=50,
+    modes=("overlay", "animation", "mixed"),
+    colour=RED,
+    background=RGB_WHITE,
+    brightness=100,
 ).editor

@@ -2,70 +2,63 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing, Read
+from ..status import Connection, Pacing
 from ..vocab import (
-    BLOOM,
-    DYNAMIC_AND_SOFT,
-    SHINY,
-    WHOLE_BASIC_PALETTE,
-    StaticColour,
-    or_as_tint,
-    send_whole,
     signed,
     style_and_sensitivity,
     style_by_code,
     style_by_flag,
     styled_music,
-    swatch_with_temperature,
+    white_or_its_reported_rgb,
+    white_swatch_sent_with_kelvin,
 )
-from .identity import Policy
+from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
-identity = product_identity(query="protocol_id", protocols=("1/1", "1/2", "2/1"), listed_only=True, policy=Policy)
-connection = Connection(pacing=Pacing(byte_index_upload_interval=0.3))
+protocols = ("1/1", "1/2", "2/1")
+name_chosen = False
+identity_reads = connect_reads()
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
-    advertised_v2 = unit.advertised and pair == "2/1"
-    first_board = hw.at_least("1.00.00") and hw.below("2.00.00")
-    upload = via.strip_palette_upload if pair == "2/1" else via.early_upload_then_start
-    palettes = (
-        fw.at_least("2.04.00")
-        and (
-            hw.in_half_open_range("2.01.00", "2.02.00")
-            or hw.in_half_open_range("3.00.00", "3.04.00")
-            or hw.in_half_open_range("3.05.00", "4.00.00")
-        )
-        if advertised_v2
-        else first_board and fw.at_least("1.07.00")
+    fw, pair = unit.firmware, unit.protocol
+    protocol_2_1 = pair == "2/1"
+    upload = (
+        via.strip_palette_upload if pair == "2/1" else via.counted_upload_then_start.with_before_write_interval(0.12)
     )
+    palettes = unit.picker_palettes if protocol_2_1 else unit.hardware_1x and fw.at_least("1.07.00")
     white = via.kelvin(2000, 9000)
 
+    yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
-        brightness=via.percent if advertised_v2 else via.scaled(6, 254),
-        rgb=swatch_with_temperature(white.kelvin, repeat_tint=unit.advertised, read=signed, agrees=or_as_tint)
-        if unit.listed
-        else StaticColour(send_whole, signed, or_as_tint),
+        brightness=via.percent if protocol_2_1 else via.scaled(6, 254),
+        rgb=white_swatch_sent_with_kelvin(
+            white.kelvin, white_rgb_in_both_fields=True, read=signed, agrees=white_or_its_reported_rgb
+        ),
         white=white,
-        confirm_rgb=Read.COLOUR_MODE,
-        confirm_white=Read.COLOUR_MODE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
+    scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if pair == "1/2" or fw.at_least("1.03.00"):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
+        yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(scene_wait))
+    elif protocol_2_1:
+        yield spec.scenes(unit.menu.scenes, via.select_any_scene)
     else:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
-    if advertised_v2:
+    if protocol_2_1:
         reply = style_by_code if palettes else style_by_flag
     else:
         reply = style_and_sensitivity if palettes else styled_music
     yield spec.music(
         (*DYNAMIC_AND_SOFT, BLOOM, SHINY) if palettes else DYNAMIC_AND_SOFT,
-        via.music if advertised_v2 else via.styled_music,
+        via.music if protocol_2_1 else via.styled_music,
         sensitivity=(0, 99),
         confirm=read.ack if reply is style_by_flag else None,
+        before_write_interval=0.3 if palettes and not protocol_2_1 else 0.0,
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 
@@ -73,3 +66,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.music(reply),
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

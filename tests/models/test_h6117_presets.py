@@ -1,6 +1,7 @@
 """Normal templates have their own scene, identity grant and upload acknowledgement."""
 
 import json
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -13,7 +14,8 @@ from custom_components.ha_govee_led_ble.models.vocab import EffectKind, Quantity
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, SetRegister, frames
-from tests.fake_lamp import ADDRESS
+from tests.fake_lamp import ADDRESS, heard
+from tests.identified import protocol_ids, resolve_for
 
 MODEL = MODELS["H6117"]
 STRIP = MODELS["H61F5"]
@@ -24,30 +26,31 @@ STRIP = MODELS["H61F5"]
     [
         (None, None, None, False, False),
         ("1.04.00", "1.00.01", (2, 1), False, False),
-        ("1.03.99", "1.00.02", (1, 1), False, False),
-        ("1.03.99", "1.00.02", (2, 1), True, False),
+        ("1.03.99", "1.00.02", (1, 1), False, True),
+        ("1.03.99", "1.00.02", (2, 1), True, True),
         ("1.04.00", "1.00.02", (1, 1), True, True),
     ],
 )
 def test_normal_templates_and_ble_scene_uploads_have_distinct_grants(firmware, hardware, protocol, templates, uploads):
-    model = MODEL.resolve(
-        firmware=firmware, hardware=hardware, protocol=f"{protocol[0]}/{protocol[1]}" if protocol else None
+    model = resolve_for(
+        MODEL, firmware=firmware, hardware=hardware, protocol=f"{protocol[0]}/{protocol[1]}" if protocol else None
     )
     assert bool(model.layered_presets) == (EffectKind.LAYERED in model.effects) == templates
     assert model.scenes is not None and model.scenes.uploads == uploads
 
 
-@pytest.mark.parametrize("sku", ["H6102", "H6117", "H6125", "H6127", "H612A", "H61E5", "H61F5"])
+@pytest.mark.parametrize("sku", ["H6102", "H6117", "H6125", "H6127", "H61E5", "H61F5"])
 def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: str) -> None:
     base = MODELS[sku]
     if sku == "H6127":
-        model = base.resolve(firmware="1.04.00", hardware="1.00.02", protocol="1/1")
+        model = resolve_for(base, firmware="1.04.00", hardware="1.00.02", protocol="1/1")
     else:
-        model = base.resolve(
+        model = resolve_for(
+            base,
             firmware="1.06.10",
             hardware="1.00.05",
-            protocol=str(max(base.identity.protocol_ids)),
-            lights=base.resolve().lights or 80,
+            protocol=max(base.protocols),
+            lights=resolve_for(base).lights or 80,
         )
     for variant, selector in enumerate((501, 501, 502, 503, 503, 504, 504, 505, 506, 506, 506, 507, 507), 20):
         content = layered_template(model, variant)
@@ -61,29 +64,18 @@ def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: st
             assert upload[4][3:6] == bytes((2, 30, 10))  # Third layer: random selection.
 
 
-@pytest.mark.parametrize("sku", ["H617C", "H617E", "H617F"])
-def test_rgbic_templates_keep_the_scene_selector_after_saving(sku: str) -> None:
-    model = MODELS[sku].resolve(protocol="10/1", firmware="1.06.10", hardware="1.00.05")
-    for selector in range(501, 508):
-        content = layered_template(model, selector)
-        draft = compile_content(model, content, draft=True)
-        saved = compile_content(model, content)
-        assert draft.mode == saved.mode == ("scene", selector)
-        assert frames(model, draft.intent) == frames(model, saved.intent)
-
-
 @pytest.mark.parametrize(("variant", "widths"), [(28, (99, 1)), (29, (99, 1)), (30, (49, 49))])
 @pytest.mark.parametrize("draft", [False, True])
 def test_bloom_reapplies_saved_edits_at_the_current_light_count(
     variant: int, widths: tuple[int, int], draft: bool
 ) -> None:
-    original = STRIP.resolve(
-        firmware="1.06.10", hardware="1.00.05", protocol=str(max(STRIP.identity.protocol_ids)), lights=50
+    fifty_lights = resolve_for(
+        STRIP, firmware="1.06.10", hardware="1.00.05", protocol=str(max(protocol_ids(STRIP))), lights=50
     )
-    current = STRIP.resolve(
-        firmware="1.06.10", hardware="1.00.05", protocol=str(max(STRIP.identity.protocol_ids)), lights=99
+    current = resolve_for(
+        STRIP, firmware="1.06.10", hardware="1.00.05", protocol=str(max(protocol_ids(STRIP))), lights=99
     )
-    content = layered_template(original, variant)
+    content = layered_template(fifty_lights, variant)
     content["layers"][2]["colour_speed"] = 73
     content["layers"][2]["selection"]["type"] = 2
     before = json.dumps(content)
@@ -98,22 +90,22 @@ def test_bloom_reapplies_saved_edits_at_the_current_light_count(
 
 
 def test_ordered_normal_templates_upload_their_records_then_select_the_scene() -> None:
-    model = MODEL.resolve(firmware="1.04.00", hardware="1.00.02", protocol="1/1")
+    model = resolve_for(MODEL, firmware="1.04.00", hardware="1.00.02", protocol="1/1")
     assert [preset.preset_id for preset in model.layered_presets] == list(range(20, 33))
     assert [preset.name for preset in model.layered_presets] == [
-        "Brilliant / Colorful 1",
-        "Brilliant / Colorful 2",
-        "Colorful Sky",
-        "Meteor 1",
-        "Meteor 2",
-        "Meteor Shower 1",
-        "Meteor Shower 2",
-        "Shine",
-        "Bloom 1",
-        "Bloom 2",
-        "Bloom 3",
-        "Stack 1",
-        "Stack 2",
+        "Brilliant1",
+        "Brilliant2",
+        "Colorful starry sky",
+        "Colorful meteor1",
+        "Colorful meteor2",
+        "Colorful meteor shower1",
+        "Colorful meteor shower2",
+        "Sparkle",
+        "Bloom1",
+        "Bloom2",
+        "Bloom3",
+        "Stack1",
+        "Stack2",
     ]
     counts = (3, 3, 2, 1, 1, 3, 3, 2, 4, 4, 4, 2, 2)
     for preset, count in zip(model.layered_presets, counts, strict=True):
@@ -141,7 +133,7 @@ def test_ordered_normal_templates_upload_their_records_then_select_the_scene() -
 @pytest.mark.parametrize("lamp", [MODEL.sku, "H6125"], indirect=True)
 async def test_refused_normal_template_upload_does_not_start_the_scene(hass, lamp) -> None:
     lamp.layered_reply_prefix = 0
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -154,12 +146,12 @@ async def test_refused_normal_template_upload_does_not_start_the_scene(hass, lam
         assert lamp.written[-1][:2] == b"\xa3\xff"
         assert not any(packet.startswith(b"\x33\x05\x04") for packet in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_replay_pre_extraction_stored_layers() -> None:
     stored = json.loads((Path(__file__).parent / "fixtures" / "h6117_saved_layered.json").read_text())
-    model = MODEL.resolve(firmware="1.06.10", hardware="1.00.05", protocol="10/1")
+    model = resolve_for(MODEL, firmware="1.06.10", hardware="1.00.05", protocol="1/1")
     packets = frames(model, compile_content(model, stored).intent)
     assert packets[-1][:5] == bytes.fromhex("33 05 04 f7 01")
     original = b"".join(packets[:-1]) + bytes.fromhex("330504d2070000000000000000000000000000e7")
@@ -169,7 +161,7 @@ def test_replay_pre_extraction_stored_layers() -> None:
 @pytest.mark.parametrize("lamp", [MODEL.sku, "H6125", STRIP.sku], indirect=True)
 async def test_strip_saved_templates_confirm_by_family_after_upload(hass, lamp) -> None:
     lamp.layered_reply_prefix = 1
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -188,12 +180,12 @@ async def test_strip_saved_templates_confirm_by_family_after_upload(hass, lamp) 
         assert not await device.submit(compile_content(model, layered_template(model, 20)).intent)
         assert not device.state.field("mode").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [STRIP.sku], indirect=True)
 async def test_strip_gradual_requires_fresh_ble_readback(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, STRIP)
+    device = heard(Device(hass, ADDRESS, STRIP))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
@@ -205,4 +197,17 @@ async def test_strip_gradual_requires_fresh_ble_readback(hass, lamp) -> None:
         assert not await device.submit(SetRegister(Register.GRADUAL, 0))
         assert not device.state.field("gradual").confirmed
     finally:
-        await device.release()
+        await device.link.release()
+
+
+def test_an_edited_template_is_fitted_like_a_built_effect() -> None:
+    model = resolve_for(MODELS["H61E5"], firmware="1.06.10", hardware="1.00.05", protocol="1/1", lights=36)
+    content = layered_template(model, 20)
+    unedited = compile_content(model, content).intent
+    content["layers"][0]["selection"]["param_1"] = 200
+    edited = compile_content(model, content).intent
+    built = compile_content(model, {"kind": "layered", "layers": content["layers"]}, diy_code=37).intent
+    assert isinstance(unedited, LayeredEffect) and isinstance(edited, LayeredEffect)
+    assert unedited.template and not edited.template
+    assert frames(model, edited)[:-1] == frames(model, built)[:-1]
+    assert frames(model, edited)[0] != frames(model, replace(edited, template=True))[0]

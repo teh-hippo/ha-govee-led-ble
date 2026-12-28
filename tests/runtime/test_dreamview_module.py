@@ -11,11 +11,12 @@ from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import FakeClient, Lamp, frame, lamp_for
+from tests.identified import resolve_for
 from tests.lamps import HVIDEO
 
 
 def _model(group):
-    base = HVIDEO.resolve(protocol="3/1")
+    base = resolve_for(HVIDEO, protocol="3/1")
     declarations = tuple(item for item in base.declarations if not isinstance(item, DreamView))
     return replace(base, declarations=declarations if group is None else (*declarations, group))
 
@@ -92,12 +93,12 @@ async def test_module_switch_write_changes_switch_only():
         assert await asyncio.wait_for(received.get(), 1) == reply
 
 
-def test_direct_model_keeps_module_brightness_ack_and_flag_semantics():
+def test_one_brightness_for_the_group_is_on_only_when_reported_as_one():
     direct = _model(DreamView(SEPARATE_GROUP, max_members=7, same_brightness=True))
     writes = intents.frames(direct, intents.DreamviewSameBrightness(True))
     assert reply_keys(direct, writes) == [("ack", 0x33, 0x60)]
     assert decode(direct, frame(0x33, 0x60, 4, 0)) == Ack(("ack", 0x33, 0x60), True)
-    for model, expected in ((MODEL, False), (direct, True)):
+    for model in (MODEL, direct):
         assert decode(model, frame(0xAA, 0x60, 4, 2)) == Reply(
-            ("dreamview_module", 4), {"dreamview_same_brightness": expected}
+            ("dreamview_module", 4), {"dreamview_same_brightness": False}
         )

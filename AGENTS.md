@@ -13,9 +13,20 @@ Flag unrelated problems without expanding the task.
 Correct behaviour to match the evidence.  Do not add migration or keep wrong behaviour for old installations.
 After confirming a fault, check every identity and model that makes the same choice before calling it fixed.
 
-Shared code does the same job for every lamp that uses it and never asks what kind of lamp it is.
-If one lamp differs, change that lamp's folder.  Before committing a shared change, follow the
-[sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
+## Models and shared code
+
+- Every reachable route matches the reference and is traced on both sides.
+  An untraced route is unfinished: report the missing link; never mark it matching.
+- Anything offered that the reference lacks is a defect.
+- Any feature the reference offers and we lack is a defect: implement it, unless it is a
+  [repository non-goal](CONTRIBUTING.md#repository-non-goals).
+- A model is done only when [every check in govee-model](.github/skills/govee-model/SKILL.md#when-a-model-is-done) holds.
+  Passing tests, hardware tests, "matches except untraced" and "missing but recorded" are not done.
+- A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
+- Shared code holds no lamp choice.  If a lamp differs, change its folder and follow the
+  [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
+- Models never talk to Home Assistant.
+- Follow the [naming rules](docs/models.md#names) and the [review standard](docs/review.md).
 
 Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).

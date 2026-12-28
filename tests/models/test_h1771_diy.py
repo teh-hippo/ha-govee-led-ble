@@ -11,10 +11,11 @@ from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.identified import resolve_for
 from tests.studio_client import saved, ws
 
 LAMP_SKU = "H1771"
-MODEL = MODELS[LAMP_SKU].resolve()
+MODEL = resolve_for(MODELS[LAMP_SKU])
 
 
 @pytest.mark.parametrize(("template", "section"), [("0:0", "first"), ("1:0", "second")])
@@ -43,7 +44,7 @@ def test_basic_derives_temperature_and_advanced_sections_stay_independent() -> N
         assert data[2:] == bytes.fromhex("58 " + body).ljust(len(data) - 2, b"\0")
     with pytest.raises(EffectError, match="section selection"):
         compile_content(MODEL, {**advanced, "basic": True})
-    with pytest.raises(EffectError, match="variation"):
+    with pytest.raises(EffectError, match="effect or style"):
         compile_content(MODEL, {**advanced, "first": basic["second"]})
     with pytest.raises(EffectError, match="DIY destination"):
         compile_content(MODEL, basic)
@@ -107,3 +108,9 @@ def test_section_fields_must_fit_the_selected_effect(template, change, message) 
     content["second"].update(change)
     with pytest.raises(EffectError, match=message):
         compile_content(MODEL, content, diy_code=5)
+
+
+def test_the_two_section_editor_starts_with_both_sections_at_1700_kelvin() -> None:
+    content = catalogue_template(MODEL, "template:h1771:both")
+    [(_, body)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=1).intent))
+    assert bytes.fromhex("1000060001013264a4060600010f3264a406") in bytes(body)

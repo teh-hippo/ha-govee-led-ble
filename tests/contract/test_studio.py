@@ -31,11 +31,12 @@ from custom_components.ha_govee_led_ble.studio.panel import async_update_panel
 from custom_components.ha_govee_led_ble.studio.projection import video_settings
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, Domain
+from tests.identified import resolve_for
 from tests.lamps import ACCUMULATION, HVIDEO
 from tests.lamps.editors import STUDIO
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
-MODEL = STUDIO.resolve(firmware="1.06.10")
+MODEL = resolve_for(STUDIO, firmware="1.06.10")
 LAMP_SKU = MODEL.sku
 ENTITY = f"light.govee_{MODEL.sku.lower()}"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -177,11 +178,11 @@ async def test_master_library_upgrade(hass, hass_storage, setup_entry, damage) -
     music["content_hash"] = canonical_hash(music["content"])
     expected = copy.deepcopy(hass_storage[key])
     music["content"]["parameters"]["background"] = 0x012345
-    legacy = json.loads((FIXTURES / "master_diy_kinds.json").read_text(encoding="utf-8"))
+    renamed_kinds = json.loads((FIXTURES / "master_diy_kinds.json").read_text(encoding="utf-8"))
     for item in items:
         content = item["content"]
-        if content["kind"] in legacy:
-            content["kind"] = legacy[content["kind"]]
+        if content["kind"] in renamed_kinds:
+            content["kind"] = renamed_kinds[content["kind"]]
             item["content_hash"] = canonical_hash(content)
             continue
         if content["kind"] not in {"music", "video"}:
@@ -230,13 +231,13 @@ async def test_mismatched_default_is_not_retargeted(hass, hass_storage, setup_en
     assert ir.async_get(hass).async_get_issue(DOMAIN, "studio_storage") is not None
 
 
-@pytest.mark.parametrize("legacy", [False, True])
-async def test_saved_music_default_runs_when_selected(hass, hass_storage, setup_entry, lamp, legacy) -> None:
+@pytest.mark.parametrize("minor_version_0", [False, True])
+async def test_saved_music_default_runs_when_selected(hass, hass_storage, setup_entry, lamp, minor_version_0) -> None:
     lamp.power = True
     _seed(hass_storage, "catalogue_template_defaults@1.1")
     stored = hass_storage[f"{DOMAIN}.catalogue_template_defaults"]["data"]
     stored["devices"]["entry-lamp"]["template:music:rhythm"]["model"] = MODEL.sku
-    if legacy:
+    if minor_version_0:
         key = f"{DOMAIN}.catalogue_template_defaults"
         hass_storage[key]["minor_version"] = 0
         old = stored["devices"]["entry-lamp"]["template:music:rhythm"]
@@ -249,7 +250,7 @@ async def test_saved_music_default_runs_when_selected(hass, hass_storage, setup_
     assert defaults is not None
     record = defaults.template("entry-lamp", "template:music:rhythm")
     assert record is not None and record["content"]["kind"] == "music"
-    if legacy:
+    if minor_version_0:
         assert hass_storage[f"{key}.pre_rebuild_backup"]["data"] == original
         assert hass_storage[key]["minor_version"] == 1
     await hass.services.async_call(
@@ -400,19 +401,19 @@ async def test_the_scene_list_follows_the_lamps_firmware(hass, setup_entry, lamp
 
     result = await ws(client, "scene/catalogue/list", config_entry_id=entry.entry_id)
     listed = {(scene["scene_id"], scene["effect_id"]) for scene in result["result"]["catalogue"]["scenes"]}
-    newer = entry.runtime_data.resolved.scenes
-    older = STUDIO.resolve(firmware="1.05.00", hardware="1.00.05", protocol="10/1").scenes
-    assert newer is not None and older is not None
+    fw_1_06_10 = entry.runtime_data.resolved.scenes
+    fw_1_05_00 = resolve_for(STUDIO, firmware="1.05.00", hardware="1.00.05", protocol="10/1").scenes
+    assert fw_1_06_10 is not None and fw_1_05_00 is not None
     format_one = {
         scene.template
-        for scene in newer.by_name.values()
-        if scene.template is not None and scene.scene_format == 1 and newer.accepts(scene)
+        for scene in fw_1_06_10.by_name.values()
+        if scene.template is not None and scene.scene_format == 1 and fw_1_06_10.accepts(scene)
     }
 
     assert format_one
     assert format_one <= listed
-    assert all(scene.scene_format != 1 for scene in older.by_name.values() if older.accepts(scene))
-    assert len(listed) > sum(older.accepts(scene) for scene in older.by_name.values())
+    assert all(scene.scene_format != 1 for scene in fw_1_05_00.by_name.values() if fw_1_05_00.accepts(scene))
+    assert len(listed) > sum(fw_1_05_00.accepts(scene) for scene in fw_1_05_00.by_name.values())
 
 
 async def test_library_round_trip_and_permissions(hass, setup_entry, hass_ws_client, hass_admin_user) -> None:
@@ -457,6 +458,8 @@ async def test_library_round_trip_and_permissions(hass, setup_entry, hass_ws_cli
     assert denied["error"]["code"] == "unauthorized"
     assert (await ws(client, "devices"))["result"]["devices"] == []
     assert (await ws(client, "device", config_entry_id=entry.entry_id))["error"]["code"] == "unauthorized"
+    er.async_get(hass).async_remove(ENTITY)  # without the light there is no policy to follow
+    assert (await ws(client, "device", config_entry_id=entry.entry_id))["error"]["code"] == "unauthorized"
 
 
 async def test_library_subscription_tracks_other_editors(hass, setup_entry, hass_ws_client) -> None:
@@ -497,8 +500,9 @@ async def test_invalid_apply_requests_leave_lamp_untouched(hass, setup_entry, ha
         {"content": PAINT, "origin_id": "orphan"},
         {"content": PAINT, "diy_code": True},
         {"content": {"kind": "x" * 100000}},
+        {"content": PAINT, "updated_at": "yesterday"},
     ):
-        result = await ws(client, "apply", **target, **fields)
+        result = await ws(client, "apply", **{**target, **fields})
         assert result["error"]["code"] == "invalid_format", result
     stale = await ws(client, "apply", **target, item_id=item["id"], expected_version=2)
     assert stale["error"]["code"] == "conflict"
@@ -548,7 +552,7 @@ async def test_accumulation_template_library_reload_and_compile(
     hass, hass_storage, setup_entry, hass_ws_client, variant, monkeypatch
 ) -> None:
     entry = await setup_entry(MODEL.sku)
-    model = ACCUMULATION.resolve()
+    model = resolve_for(ACCUMULATION)
     monkeypatch.setattr(type(entry.runtime_data), "resolved", property(lambda _: model))
     monkeypatch.setattr(type(entry.runtime_data.device.identity), "current", property(lambda _: model))
     client = await hass_ws_client(hass)
@@ -627,7 +631,7 @@ async def test_each_saved_effect_keeps_its_own_diy_number(hass, setup_entry, lam
     entry = await setup_entry(HVIDEO.sku)
     light = f"light.govee_{HVIDEO.sku.lower()}"
     client = await hass_ws_client(hass)
-    content = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+    content = {"kind": PALETTE_KIND, "family": 0, "style": 0, "speed": 50, "palette": [[0, 0, 255]]}
     item = await saved(client, "Blue fade", content)
     assert "Blue fade" in hass.states.get(light).attributes["effect_list"]
 

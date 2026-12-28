@@ -217,20 +217,12 @@ export function withSelectionQuantity(quantity: number): Pick<EffectLayer["selec
   return { param_1: Math.floor(value / 256), param_2: value % 256 };
 }
 
-export function layerBrightness(layer: EffectLayer): { algorithm: number; type: number } {
-  return {
-    algorithm: layer.brightness_algorithm,
-    type: layer.unknown_type_low + (layer.brightness_gradient ? 2 : 0),
-  };
+export function layerBrightnessType(layer: EffectLayer): number {
+  return layer.unknown_type_low + (layer.brightness_gradient ? 2 : 0);
 }
 
-export function withLayerBrightness(layer: EffectLayer, update: { algorithm?: number; type?: number }): Partial<EffectLayer> {
-  const value = { ...layerBrightness(layer), ...update };
-  return {
-    brightness_gradient: value.type >= 2,
-    brightness_algorithm: value.algorithm,
-    unknown_type_low: value.type % 2,
-  };
+export function withLayerBrightnessType(type: number): Partial<EffectLayer> {
+  return { brightness_gradient: type >= 2, unknown_type_low: type % 2 };
 }
 
 export function isKnownBrightnessOrder(

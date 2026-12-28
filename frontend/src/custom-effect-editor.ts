@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
-import { blankCustomEffect, fitPalette, paletteBounds } from "./effect-editor-model";
+import { blankCustomEffect, fitPalette, normalisePaletteContent, paletteBounds, secondaryBounds, visibleSettings } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import "./palette-editor";
 import type { SliderControlChange } from "./slider-control";
@@ -93,16 +93,16 @@ export class GoveeCustomEffectEditor extends LitElement {
   protected override updated(): void {
     if (!this.content) return;
     if (this.content.kind === "palette") {
-      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>("select[data-single-variation]");
-      if (variation) variation.value = String(this.content.variant);
+      const styleSelect = this.shadowRoot?.querySelector<HTMLSelectElement>("select[data-single-style]");
+      if (styleSelect) styleSelect.value = String(this.content.style);
       return;
     }
     this.content.effects.forEach((pair, index) => {
       const family = this.effectFamily(pair, true);
       const effect = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-effect-index="${index}"]`);
-      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-variation-index="${index}"]`);
+      const styleSelect = this.shadowRoot?.querySelector<HTMLSelectElement>(`select[data-style-index="${index}"]`);
       if (effect) effect.value = family?.id ?? `unknown:${pair.family}`;
-      if (variation) variation.value = String(pair.variant);
+      if (styleSelect) styleSelect.value = String(pair.style);
     });
   }
 
@@ -149,8 +149,9 @@ export class GoveeCustomEffectEditor extends LitElement {
 
       <section class="card parameters-card">
         <div class="parameter-stack">
-          ${this.renderSingleVariation()}
+          ${this.renderSingleStyle()}
           ${this.content.kind === "palette" ? this.renderPaletteSwitch(this.content) : nothing}
+          ${this.content.kind === "palette" ? this.renderPaletteSettings(this.content) : nothing}
           <div class="parameter-group">
             <span class="parameter-label">Colours</span>
             ${this.renderPalette()}
@@ -233,11 +234,36 @@ export class GoveeCustomEffectEditor extends LitElement {
     </label>`;
   }
 
+  private renderPaletteSettings(content: PaletteContent) {
+    const values = content as unknown as Record<string, unknown>;
+    const update = (name: string, value: number, interaction?: LivePreviewInteraction) =>
+      this.emitContent({ ...content, [name]: value } as PaletteContent, interaction);
+    return visibleSettings(this.effectFamily(content), content).map(setting => {
+      const value = typeof values[setting.name] === "number" ? values[setting.name] as number : setting.default;
+      if (!setting.options) {
+        return html`<govee-slider-control .label=${setting.label} .value=${value} .minimum=${setting.min} .maximum=${setting.max}
+          .disabled=${this.disabled}
+          @value-changed=${(event: CustomEvent<SliderControlChange>) => update(setting.name, event.detail.value, event.detail.interaction)}
+        ></govee-slider-control>`;
+      }
+      return html`<label class="field parameter-group">
+        <span class="parameter-label">${setting.label}</span>
+        <select aria-label=${setting.label} ?disabled=${this.disabled}
+          @change=${(event: Event) => update(setting.name, Number((event.target as HTMLSelectElement).value))}>
+          ${setting.options.map((label, index) => html`
+            <option value=${setting.min + index} .selected=${value === setting.min + index}>${label}</option>
+          `)}
+        </select>
+      </label>`;
+    });
+  }
+
   private renderSecondary(content: PaletteContent) {
-    const bounds = this.effectFamily(content)?.secondary;
+    const family = this.effectFamily(content);
+    const bounds = secondaryBounds(family, content);
     if (!bounds || !content.secondary) return nothing;
     return html`
-      <span class="parameter-label">${bounds[1] === 1 ? "Background" : "Secondary colours"}</span>
+      <span class="parameter-label">${family?.secondary_label ?? (bounds[1] === 1 ? "Background" : "Secondary colours")}</span>
       <govee-palette-editor .palette=${content.secondary} .minColours=${bounds[0]} .maxColours=${bounds[1]}
         .disabled=${this.disabled}
         @palette-changed=${(event: CustomEvent<{palette: RGB[]; interaction: LivePreviewInteraction}>) =>
@@ -246,7 +272,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     `;
   }
 
-  private renderSingleVariation() {
+  private renderSingleStyle() {
     if (
       !this.content || this.content.kind !== "palette"
     ) {
@@ -254,43 +280,41 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     const content = this.content;
     const family = this.effectFamily(content);
-    const variations = family?.variations ?? [];
-    const knownVariation = variations.some(
-      (variation) => variation.variant === content.variant,
+    const styles = family?.styles ?? [];
+    const knownStyle = styles.some(
+      (styleOption) => styleOption.style === content.style,
     );
-    if (knownVariation && variations.length <= 1) {
+    if (knownStyle && styles.length <= 1) {
       return nothing;
     }
     return html`
       <label class="field parameter-group">
-        <span class="parameter-label">${family?.line_width ? "Direction" : "Variation"}</span>
+        <span class="parameter-label">${family?.line_width ? "Direction" : "Style"}</span>
         <select
-          aria-label=${family?.line_width ? "Direction" : "Variation"}
-          data-single-variation
+          aria-label=${family?.line_width ? "Direction" : "Style"}
+          data-single-style
           ?disabled=${this.disabled}
           @change=${(event: Event) => {
-            const variant = Number(
+            const style = Number(
               (event.target as HTMLSelectElement).value,
             );
-            this.emitContent(
-              { ...content, variant },
-            );
+            this.emitContent({ ...content, style });
           }}
         >
-          ${knownVariation
+          ${knownStyle
             ? nothing
             : html`
-                <option value=${String(content.variant)} .selected=${true}>
-                  Unknown variation ${content.variant}
+                <option value=${String(content.style)} .selected=${true}>
+                  Unknown style ${content.style}
                 </option>
               `}
-          ${variations.map(
-            (variation) => html`
+          ${styles.map(
+            (styleOption) => html`
               <option
-                value=${String(variation.variant)}
-                .selected=${variation.variant === content.variant}
+                value=${String(styleOption.style)}
+                .selected=${styleOption.style === content.style}
               >
-                ${variation.label}
+                ${styleOption.label}
               </option>
             `,
           )}
@@ -318,7 +342,7 @@ export class GoveeCustomEffectEditor extends LitElement {
         <div class="sequence-header" aria-hidden="true">
           <span>Order</span>
           <span>Effect</span>
-          <span>Variation</span>
+          <span>Style</span>
           <span></span>
         </div>
         <ol class="sequence">
@@ -344,7 +368,7 @@ export class GoveeCustomEffectEditor extends LitElement {
 
   private effectRow(pair: EffectPair, index: number) {
     const family = this.effectFamily(pair, true);
-    const variations = family?.variations ?? [];
+    const styles = family?.styles ?? [];
     return html`
       <li
         class="effect-row"
@@ -415,33 +439,33 @@ export class GoveeCustomEffectEditor extends LitElement {
           </select>
         </label>
         <label class="field effect-field">
-          <span class="field-label">Variation</span>
+          <span class="field-label">Style</span>
           <select
-            aria-label="Layer ${index + 1} variation"
-            data-variation-index=${index}
+            aria-label="Layer ${index + 1} style"
+            data-style-index=${index}
             ?disabled=${this.disabled}
             @change=${(event: Event) =>
-              this.effectVariationChanged(
+              this.effectStyleChanged(
                 index,
                 Number((event.target as HTMLSelectElement).value),
               )}
           >
-            ${variations.some(
-              (variation) => variation.variant === pair.variant,
+            ${styles.some(
+              (styleOption) => styleOption.style === pair.style,
             )
               ? nothing
               : html`
-                  <option value=${String(pair.variant)} .selected=${true}>
-                    Unknown variation ${pair.variant}
+                  <option value=${String(pair.style)} .selected=${true}>
+                    Unknown style ${pair.style}
                   </option>
                 `}
-            ${variations.map(
-              (variation) => html`
+            ${styles.map(
+              (styleOption) => html`
                 <option
-                  value=${String(variation.variant)}
-                  .selected=${variation.variant === pair.variant}
+                  value=${String(styleOption.style)}
+                  .selected=${styleOption.style === pair.style}
                 >
-                  ${variation.label}
+                  ${styleOption.label}
                 </option>
               `,
             )}
@@ -530,17 +554,17 @@ export class GoveeCustomEffectEditor extends LitElement {
 
   private effectFamilyChanged(index: number, familyId: string): void {
     const family = this.multiFamilies.find((effect) => effect.id === familyId);
-    const variation = family?.variations[0];
-    if (!family || !variation) {
+    const firstStyle = family?.styles[0];
+    if (!family || !firstStyle) {
       return;
     }
     this.replaceEffect(index, {
       family: family.family,
-      variant: variation.variant,
+      style: firstStyle.style,
     });
   }
 
-  private effectVariationChanged(index: number, variant: number): void {
+  private effectStyleChanged(index: number, style: number): void {
     if (this.content?.kind !== "palette_combined") {
       return;
     }
@@ -548,7 +572,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     if (!current) {
       return;
     }
-    this.replaceEffect(index, { ...current, variant });
+    this.replaceEffect(index, { ...current, style });
   }
 
   private replaceEffect(index: number, pair: EffectPair): void {
@@ -571,13 +595,13 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     const compatible = this.compatibleFamilies();
     const next = compatible[mixedPairs(this.content).length] ?? compatible[0];
-    const variation = next?.variations[0];
-    if (!next || !variation) {
+    const firstStyle = next?.styles[0];
+    if (!next || !firstStyle) {
       return;
     }
     const effects = [
       ...mixedPairs(this.content),
-      { family: next.family, variant: variation.variant },
+      { family: next.family, style: firstStyle.style },
     ];
     this.emitContent(withMixedPairs(this.content, effects));
   }
@@ -820,6 +844,7 @@ export class GoveeCustomEffectEditor extends LitElement {
       : paletteBounds(catalogue, content.kind === "palette" ? [content] : content.effects);
     if (bounds.min > bounds.max) return;
     content = { ...content, palette: fitPalette(content.palette, bounds, catalogue.default_palette) };
+    if (content.kind === "palette") content = normalisePaletteContent(this.effectFamily(content), content);
     this.dispatchEvent(
       new CustomEvent<{
         content: PaletteContent | PaletteCombinedContent;

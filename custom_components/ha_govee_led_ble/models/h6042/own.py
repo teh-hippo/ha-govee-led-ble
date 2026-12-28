@@ -1,10 +1,12 @@
 """The lit logo, with a chosen colour and brightness or the lamp's own, and the power of the two bars."""
 
 from collections.abc import Mapping
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
 from ..vocab import SensorSpec
 
@@ -16,6 +18,7 @@ _CUSTOM_SIZE = 5  # the custom flag, brightness and colour
 
 
 _AUTO, _CUSTOM = "auto", "custom"
+BAR_POWER = "bar_power"
 
 
 def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
@@ -65,5 +68,6 @@ OWN = OwnProtocol(
             _set, _shows, spec=SensorSpec("logo", (_AUTO, _CUSTOM), state=_state, attributes=_attributes)
         )
     },
+    queries={BAR_POWER: partial(standard_queries.query, "indexed_parts")},
     replies={"logo": _reported, "indexed_parts": _power},
 )

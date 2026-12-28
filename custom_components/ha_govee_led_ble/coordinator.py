@@ -24,11 +24,11 @@ from .models.lamp_presets import PresetEdit
 from .models.product import Part, Product, Resolved
 from .models.registry import model_from_ble_name
 from .protocol.advertisement import ProtocolId
-from .runtime.ble_connection import async_identifying_advertisement
+from .runtime.ble_connection import async_identify
 from .runtime.commands import CompiledSubmission, DeviceCommandError, UnansweredError
 from .runtime.device import Device
 from .runtime.encryption import EncryptionLatch
-from .runtime.identity import ProtocolConflictError
+from .runtime.identity import IdentityUnresolvedError
 from .runtime.intents import Intent
 from .studio import get_studio
 
@@ -39,7 +39,7 @@ ENCRYPTION_LATCHES: HassKey[dict[str, EncryptionLatch]] = HassKey(f"{DOMAIN}_enc
 
 def _poll(model: Product, hold: bool) -> timedelta | None:
     """A lamp reports few outside changes itself, so the poll is how HA sees them; a held poll keeps the link busy."""
-    if not model.identity.reads and not model.connection.bulk_connect and not any(m.reports for m in model.variants):
+    if not model.identity_reads and not model.connection.bulk_connect and not any(m.reports for m in model.variants):
         return None
     return timedelta(seconds=model.pacing.hold_poll) if hold else _RELEASE_POLL
 
@@ -58,9 +58,9 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.address = entry.unique_id
         self.model = model
         latch = hass.data.setdefault(ENCRYPTION_LATCHES, {}).setdefault(self.address, EncryptionLatch())
+        self.chosen: dict[str, int] = {}  # action options, kept by their entities
         self.device = Device(hass, self.address, model, latch=latch)
         self.effect_confirmation: tuple[int, int] | None = None
-        self.device.identity.configure(entry.data)
         self.device.on_change = self._on_device_change
         self.device.on_lost = self._lost
         self.device.commands.saved = self._saved_default
@@ -113,18 +113,20 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             if self._resolved is None:
                 raise self._update_failure("not_seen")
             return
-        if self._resolved is None and (
-            info := await async_identifying_advertisement(self.hass, self.address, self.model)
-        ):
+        if self._resolved is None and (info := await async_identify(self.hass, self.address, self.device.identity)):
             self.device.advertisement(info.manufacturer_data, info.name)
         try:
             await self.device.refresh()
             identity = self.device.identity
+            if (reason := identity.unresolved()) is not None:
+                raise IdentityUnresolvedError(reason)
             if missing := identity.missing:
                 raise self._update_failure("missing_identity", missing=" and ".join(missing))
             self._adopt_identity(reload_changed=True)
-        except ProtocolConflictError as err:
-            raise self._update_failure("protocol_conflict", reason=str(err)) from err
+        except IdentityUnresolvedError as err:
+            reason = self.device.identity.unresolved() or str(err)
+            self.async_update_listeners()  # entities follow `available`
+            raise self._update_failure("unresolved_identity", reason=reason) from err
         except (BleakError, TimeoutError, UpdateFailed) as err:
             # A failed check after setup is skipped: a command shows its own error.
             if self._resolved is None:
@@ -139,8 +141,6 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if self._resolved is None:
             self._base, self._resolved, self._protocol_id = base, resolved, protocol_id
             return
-        if self._protocol_id is None and protocol_id in self.model.identity.protocol_ids and base == self._base:
-            self._protocol_id = protocol_id
         if (base, protocol_id) != (self._base, self._protocol_id):
             if not reload_changed or self.config_entry is None:
                 return
@@ -166,7 +166,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             return
         try:
             self._adopt_identity(reload_changed=reload_changed)
-        except ProtocolConflictError:
+        except IdentityUnresolvedError:
             return
 
     def _on_device_change(self) -> None:
@@ -197,14 +197,6 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         """The categories chosen in the options that this lamp's identity takes."""
         return categories_from_options(self.resolved, self._options)
 
-    @property
-    def unlisted_protocol_id(self) -> bool:
-        """A protocol ID the model does not list, run on the newest listed rules: our miss, so it is reported."""
-        try:
-            return self.device.identity.selection.unlisted
-        except ProtocolConflictError:
-            return False
-
     async def submit(
         self,
         intent: Intent,
@@ -233,8 +225,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             raise
         except (BleakError, TimeoutError) as err:
             raise DeviceCommandError("Could not communicate with the light") from err
-        except ProtocolConflictError as err:
-            raise DeviceCommandError("The light reported an incompatible or conflicting protocol identity") from err
+        except IdentityUnresolvedError as err:
+            raise DeviceCommandError("The light advertises no supported protocol identity") from err
         finally:
             self._sync_resolved(reload_changed=not hold)
             self.async_update_listeners()
@@ -242,7 +234,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
         try:
             return await self.device.commands.lamp_presets(edit)
-        except (BleakError, TimeoutError, ProtocolConflictError) as err:
+        except (BleakError, TimeoutError, IdentityUnresolvedError) as err:
             raise DeviceCommandError("Could not read lamp presets") from err
         finally:
             self._sync_resolved(reload_changed=True)
@@ -260,6 +252,9 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @property
     def available(self) -> bool:
+        """A lamp whose advertisements select no rules is unavailable until a valid advertisement returns."""
+        if self.device.identity.unresolved() is not None:
+            return False
         return self.device.link.connected or self._present
 
     def effect_entries(self) -> tuple[Entry, ...]:
@@ -293,7 +288,11 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
         if (sku := model_from_ble_name(info.name)) is not None and sku != self.model.sku:
             return
+        before = self.device.identity.choice_generation
         self.device.advertisement(info.manufacturer_data, info.name)
+        if self.device.identity.choice_generation != before:
+            self._sync_resolved(reload_changed=True)
+            self.async_update_listeners()
         self._set_present(True)
 
     @callback

@@ -151,9 +151,9 @@ def reserved_template_names(model: Resolved) -> frozenset[str]:
             for style in family.substyles
         )
     if model.music is not None:
-        labels.update(mode.slug.replace("_", " ").title() for mode in model.music.modes)
+        labels.update(mode.label for mode in model.music.modes)
     if model.video is not None:
-        labels.update(mode.slug.title() for mode in model.video.modes)
+        labels.update(mode.label for mode in model.video.modes)
     labels.update(preset.name for preset in model.layered_presets)
     labels.update(preset.name for preset in model.native_presets)
     return frozenset(map(normalise, labels))
@@ -173,12 +173,10 @@ def entries(
         ]
     if "video" in native and model.video is not None and Capability.VIDEO in model.capabilities:
         for video in model.video.modes:
-            label = video.slug.replace("_", " ").title()
-            candidates.append(("video", "video", label, video.slug, (f"Video: {label}",)))
+            candidates.append(("video", "video", video.label, video.slug, (f"Video: {video.label}",)))
     if "reactive" in native and model.music is not None and Capability.MUSIC in model.capabilities:
         for mode in model.music.modes:
-            label = mode.slug.replace("_", " ").title()
-            candidates.append(("music", "reactive", label, mode.slug, (f"Music: {label}",)))
+            candidates.append(("music", "reactive", mode.label, mode.slug, (f"Music: {mode.label}",)))
     candidates += [("saved", category, name, item_id, ()) for category, name, item_id in saved]
 
     names = [frozenset(normalise(name) for name in (label, *aliases)) for _s, _c, label, _v, aliases in candidates]

@@ -6,22 +6,26 @@ from dataclasses import replace
 import pytest
 from bleak.exc import BleakError
 
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import Observations
-from custom_components.ha_govee_led_ble.models.status import VERSION_READS, ConnectRead, Pacing, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import ConnectRead, Pacing, PartStatus, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode
-from tests.fake_lamp import ADDRESS, Domain, FakeClient, Speaks, frame
+from tests.fake_lamp import ADDRESS, Domain, FakeClient, Speaks, frame, heard
+from tests.identified import resolve_for
 from tests.lamps import INDEXED_PARTS
 
 MODEL = replace(
     INDEXED_PARTS,
     connection=replace(
-        INDEXED_PARTS.connection, pacing=Pacing(reply=0.02, read=0.02), optional_reads=(Read.POWER, Read.PARTS)
+        INDEXED_PARTS.connection,
+        pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0),
+        optional_reads=(Read.POWER, Read.PARTS),
     ),
 )
-RESOLVED = MODEL.resolve()
+RESOLVED = resolve_for(MODEL)
 INDEXED_LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(RESOLVED, "synthetic", b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
@@ -70,8 +74,8 @@ def test_indexed_status_needs_explicit_dialect() -> None:
 @INDEXED_LAMP
 async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty(hass, lamp) -> None:
     step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
-    model = replace(MODEL, identity=replace(MODEL.identity, reads=(step,)))
-    device = Device(hass, ADDRESS, model)
+    model = replace(MODEL, identity_reads=(step,))
+    device = heard(Device(hass, ADDRESS, model))
     lamp.drop[Domain.hardware] = MAX_CONSECUTIVE_MISSES + 1
     with pytest.raises(UnansweredError, match="hardware"):
         await device.refresh()
@@ -89,17 +93,19 @@ async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty
         assert device.identity.hardware == expected
         assert not device.identity.missing
         assert lamp.written[-1][:2] == b"\xaa\x36"
-        await device.release()
+        await device.link.release()
     assert sum(packet[:2] == b"\xaa\x07" for packet in lamp.written) == MAX_CONSECUTIVE_MISSES + 6
 
 
 @INDEXED_LAMP
 async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None:
     step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
-    device = Device(
-        hass,
-        ADDRESS,
-        replace(MODEL, identity=replace(MODEL.identity, reads=(step,))),
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(MODEL, identity_reads=(step,)),
+        )
     )
     attempts = 0
 
@@ -113,28 +119,28 @@ async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None
     with pytest.raises(BleakError, match="send failed"):
         await device.refresh()
     assert attempts == 4  # the send and its resends, then no further identity interval
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     lamp.parts = [True, False, True]
     lamp.drop[Domain.power] = 1
     await device.refresh()
     assert [device.state.field(("part", n)).observed for n in range(3)] == [True, False, True]
     assert device.state.value("power") is None
-    await device.release()
+    await device.link.release()
     lamp.drop[Domain.indexed_parts] = 1
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     assert [device.state.value(("part", n)) for n in range(3)] == [None, None, None]
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     lamp.drop[Domain.power] = 1
     await device.refresh()
     lamp.written.clear()
@@ -146,12 +152,12 @@ async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
     assert [device.state.value(("part", n)) for n in (0, 2)] == [True, True]
     assert device.state.value("power") is True
     assert device.state.field("power").observed is None
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     lamp.drop[Domain.power] = 1
     lamp.drop[Domain.indexed_parts] = 1
     await device.refresh()
@@ -160,13 +166,13 @@ async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
     assert await device.submit(PartPower("middle", True))
     assert device.state.value("power") is True
     assert device.state.value(("part", 0)) is None
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 @pytest.mark.parametrize("report_first", [True, False])
 async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeypatch, report_first) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
 
     def respond(client, packet) -> None:
@@ -181,7 +187,7 @@ async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeyp
     assert device.state.value("power") is not report_first
     assert device.state.value(("part", 1)) is not report_first
     assert device.state.field(("part", 1)).observed is True
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -190,7 +196,7 @@ async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeyp
 async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_write(
     hass, lamp, monkeypatch, cancelled, next_key
 ) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     old_client = lamp.clients[-1]
     handle = lamp.handle
@@ -224,12 +230,12 @@ async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_w
     next_index = next(part.enable for part in RESOLVED.parts if part.key == next_key)
     assert not device.state.field(("part", next_index)).confirmed
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 2
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 async def test_indexed_competing_writes_keep_newer_generation_and_refusal(hass, lamp, monkeypatch) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     lamp.written.clear()
     handle = lamp.handle
@@ -256,13 +262,13 @@ async def test_indexed_competing_writes_keep_newer_generation_and_refusal(hass, 
     assert first_ack.is_set() and results[0] is True and isinstance(results[1], RejectedError)
     assert device.state.field(("part", 0)).requested is None
     assert len(lamp.written) == 2
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 @pytest.mark.parametrize("superseded", [False, True])
 async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, lamp, monkeypatch, superseded) -> None:
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     lamp.written.clear()
     sent = asyncio.Event()
@@ -307,7 +313,7 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
         assert await replacement
         assert not device.state.field(("part", 1)).pending
     assert device.state.value(("part", 1)) is True
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -315,7 +321,7 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
 async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(hass, lamp, monkeypatch, phase) -> None:
     lamp.parts = [False, True, True]
     lamp.drop[Domain.power] = 1
-    device = Device(hass, ADDRESS, MODEL)
+    device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     lamp.written.clear()
     sent = asyncio.Event()
@@ -361,14 +367,14 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
     await device.refresh()
     assert device.state.value(("part", 0)) is True and device.state.field(("part", 0)).observed is True
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 1
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lamp, monkeypatch, cancelled) -> None:
-    model = replace(MODEL, identity=replace(MODEL.identity, reads=VERSION_READS))
-    device = Device(hass, ADDRESS, model)
+    model = replace(MODEL, identity_reads=connect_reads())
+    device = heard(Device(hass, ADDRESS, model))
     device.state.observe({("part", 0): False})
     started = asyncio.Event()
     handle = lamp.handle
@@ -394,4 +400,4 @@ async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lam
     assert device.state.field(("part", 0)).requested is None
     assert device.state.value(("part", 0)) is False
     assert not device.link.connected
-    await device.release()
+    await device.link.release()

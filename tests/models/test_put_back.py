@@ -14,14 +14,14 @@ from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from tests.frames import frame
+from tests.identified import resolve_for
 
 RED = (255, 0, 0)
 SHIPPED = tuple(MODELS)  # before a test registers its own lamps
 ASKED = 50
 VALUES = (0, 1, 2, 5, 50, 100, 101, 127, 128, 255)
-OMITS_SECTION_LEVELS = {"H6046", "H6053"}
 SECTION_LEVELS = (
-    "H1771 H1A42 H1A43 H1AB2 H6020 H6042 H6046 H6053 H605C H6072 H6076 H607C H6097 H6099 H60A4 H60A6 H60B0 H60B2 H6102 "
+    "H1771 H1A42 H1A43 H1AB2 H6020 H6042 H6046 H6053 H605C H6072 H6076 H607C H6097 H6099 H60A1 H60A6 H60B0 H60B2 H6102 "
     "H6117 H6125 H6127 H612A H6144 H617A H617C H617E H617F H618A H6199 H619A H61E5 H61F5 H66A0 H7020 H7025 H7029 "
     "H7046 H705A H705F H70C2 H8604"
 ).split()
@@ -41,7 +41,7 @@ def _with(sku: str, *, capability: Capability | None = None, setting: VideoSetti
 
 
 def _h8604() -> Resolved:
-    return MODELS["H8604"].resolve(protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11")
+    return resolve_for(MODELS["H8604"], protocol="1/1", wifi_firmware="2.02.11", wifi_hardware="2.01.11")
 
 
 def _fields(model: Resolved, *reply: int | bytes) -> Mapping[FieldKey, object]:
@@ -71,9 +71,6 @@ def test_section_level_goes_back_as_reported(sku: str) -> None:
         asked = intents.frames(model, intents.SegmentBrightness((1,), ASKED))
         for value in VALUES:
             restored = [packet for write in _levels(model, value) for packet in intents.frames(model, write)]
-            if value > 100 and sku in OMITS_SECTION_LEVELS:
-                assert restored == []
-                continue
             assert len(restored) == len(asked)
             for sent, template in zip(restored, asked, strict=True):
                 changed = {(old, new) for old, new in zip(template[:-1], sent[:-1], strict=True) if old != new}

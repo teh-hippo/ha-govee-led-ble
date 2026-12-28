@@ -3,9 +3,11 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from ..protocol.converters import temperature_tint
+from ..protocol.converters import kelvin_report_rgb
 
 type SectionField = tuple[str, int]
+# What sections show other than their own reported colour, given every section's latest report.
+type SectionsShown = Callable[[Mapping[SectionField, object]], Mapping[SectionField, object]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,16 +30,16 @@ class SectionColour:
     only_steady: bool = False  # the temperature ends with steady colour, and section writes leave the mode known
 
 
-def _tint(white: WhiteReport) -> Mapping[SectionField, object]:
-    return {} if white.combined else dict.fromkeys(white.keys, temperature_tint(white.kelvin))
+def _white_rgb(white: WhiteReport) -> Mapping[SectionField, object]:
+    return {} if white.combined else dict.fromkeys(white.keys, kelvin_report_rgb(white.kelvin))
 
 
 def _refill(white: WhiteReport) -> Mapping[SectionField, object]:
     if not white.from_mode:
         return {}
-    shown = {"colour": temperature_tint(white.kelvin), "level": 100}
+    shown = {"colour": kelvin_report_rgb(white.kelvin), "level": 100}
     return {(field, n): value for n in range(1, white.sections + 1) for field, value in shown.items()}
 
 
-TINT = SectionColour(_tint)  # over the section pages
-REFILL = SectionColour(_refill, only_steady=True)  # with full levels, until the next pages
+SECTIONS_SHOW_WHITE_RGB = SectionColour(_white_rgb)  # over the section pages
+STEADY_REPLY_FILLS_SECTIONS_WHITE = SectionColour(_refill, only_steady=True)  # with full levels, until the next pages

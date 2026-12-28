@@ -18,6 +18,7 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0x0f: configured_strings
 types:
   write:
     seq:
@@ -89,6 +90,7 @@ types:
             'command_op::power': power_cmd
             'command_op::brightness': brightness_cmd
             'command_op::multi': segmented_multi
+            'command_op::configured_strings': configured_strings_cmd
   status_query:
     seq:
       - id: domain
@@ -110,7 +112,7 @@ types:
           cases:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::segments': segment_query_body(8)
+            'standard_queries::domain::segments': segment_query_body(19)
             _: zero_body
   status_reply:
     params:
@@ -192,6 +194,13 @@ types:
           cases:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::palette_diy': palette_diy
+  configured_strings_cmd:
+    doc: The total bulb count, chosen from the installations the bulbs ship as.
+    seq:
+      - id: count
+        type: u1
+        valid:
+          any-of: [8, 16, 23, 24]
   power_cmd:
     seq:
       - id: is_on
@@ -496,7 +505,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: substyle
         type: u1
       - id: speed
         type: u1
@@ -512,7 +521,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_substyle
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -524,11 +533,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_substyle:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: substyle
         type: u1
   strike_diy:
     seq:
@@ -555,7 +564,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: substyle
         type: u1
       - id: speed
         type: u1
@@ -585,10 +594,12 @@ types:
       - id: unknown_tail
         size-eos: true
   static_reply:
-    doc: Only the flag is reported here. Bulb pages supply the colours.
+    doc: A flag and a temperature. Bulb pages supply the colours.
     seq:
       - id: sub
         type: u1
+      - id: kelvin
+        type: s2be
       - id: unknown_tail
         size-eos: true
   scene_reply:
@@ -691,31 +702,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   ack_reply:
     params:
       - id: protocol

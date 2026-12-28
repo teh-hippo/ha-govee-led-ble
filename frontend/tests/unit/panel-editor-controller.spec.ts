@@ -6,9 +6,11 @@ import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
-import { blankCustomEffect, cloneEditableEffect, isEditableEffectContent, paletteBounds } from "../../src/effect-editor-model";
+import {
+  blankCustomEffect, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paintedBackgroundBrightness, paletteBounds,
+} from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
-import type { LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
+import type { EffectContent, LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
 import { device, painted, testCatalogue, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
 
 test("scene compositions are authored, saved and reopened in group order", async () => {
@@ -84,19 +86,19 @@ test("paired palette controls start with independent colours and accept a fixed-
   expect(single.secondary).not.toBe(single.palette);
 });
 
-test.each([14, 17])("family %i fits a second colour only for variant 1", family => {
+test.each([14, 17])("family %i fits a second colour only for style 1", family => {
   const source = testCatalogue();
   const palette = source.palette!;
   palette.default_palette = [[1, 2, 3]];
   palette.effects = [{
     ...palette.effects[0], family, palette_min: 1, palette_max: 8,
-    variations: [{ id: "first", label: "First", variant: 0 }, { id: "second", label: "Second", variant: 1, palette_min: 2 }],
+    styles: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1, palette_min: 2 }],
   }];
   const catalogue = decodeModelEffectCatalogue(source);
-  for (const variant of [0, 1]) {
-    expect(paletteBounds(catalogue.palette!, [{ family, variant }])).toEqual({ min: variant + 1, max: 8 });
-    expect(blankCustomEffect("palette", catalogue, family, variant)).toMatchObject({
-      palette: variant ? [[1, 2, 3], [1, 2, 3]] : [[1, 2, 3]],
+  for (const style of [0, 1]) {
+    expect(paletteBounds(catalogue.palette!, [{ family, style }])).toEqual({ min: style + 1, max: 8 });
+    expect(blankCustomEffect("palette", catalogue, family, style)).toMatchObject({
+      palette: style ? [[1, 2, 3], [1, 2, 3]] : [[1, 2, 3]],
     });
   }
 });
@@ -110,6 +112,55 @@ test("Star Flash starts with an independent blue secondary colour", () => {
   expect(draft).toMatchObject({ secondary: [[0, 0, 255]] });
 });
 
+test("conditional settings and secondary colours follow the style and the setting they depend on", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  palette.effects = [{
+    ...palette.effects[0], family: 30, secondary: [1, 8], secondary_label: "Group 2 colors", secondary_styles: [1],
+    secondary_when: { setting: "grouping", value: 2 },
+    settings: [
+      { name: "grouping", label: "Group Effect", min: 1, max: 2, default: 1, styles: [1] },
+      { name: "second_start", label: "Group 2 Start", min: 0, max: 20, default: 0, styles: [1], when: { setting: "grouping", value: 2 } },
+    ],
+    styles: [{ id: "first", label: "First", style: 0 }, { id: "second", label: "Second", style: 1 }],
+  }];
+  const catalogue = decodeModelEffectCatalogue(source);
+  const family = catalogue.palette!.effects[0];
+  const draft = blankCustomEffect("palette", catalogue, 30, 1);
+  if (draft.kind !== "palette") throw new Error("missing single mode");
+  expect(draft.secondary).toBeUndefined();
+  const grouped = normalisePaletteContent(family, { ...draft, grouping: 2, second_start: 4 } as typeof draft);
+  expect(grouped).toMatchObject({ grouping: 2, second_start: 4, secondary: draft.palette });
+  expect(normalisePaletteContent(family, { ...grouped, grouping: 1 } as typeof draft)).not.toHaveProperty("second_start");
+  const other = normalisePaletteContent(family, { ...grouped, style: 0 });
+  expect(other).not.toHaveProperty("grouping");
+  expect(other).not.toHaveProperty("secondary");
+});
+
+test("a setting with a colour minimum leaves fewer colours at its default", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  palette.effects = [{
+    ...palette.effects[0], family: 2,
+    settings: [{ name: "portions", label: "Equal Portions", min: 2, max: 10, default: 3, palette_min: 2 }],
+  }];
+  const catalogue = decodeModelEffectCatalogue(source);
+  const family = catalogue.palette!.effects[0];
+  const draft = blankCustomEffect("palette", catalogue, 2);
+  if (draft.kind !== "palette") throw new Error("missing single mode");
+  const two = { ...draft, palette: [[1, 2, 3], [4, 5, 6]], portions: 5 } as typeof draft;
+  expect(normalisePaletteContent(family, two)).toMatchObject({ portions: 5 });
+  expect(normalisePaletteContent(family, { ...two, palette: [[1, 2, 3]] })).not.toHaveProperty("portions");
+});
+
+test("an effect with its own starting colours uses them instead of the lamp palette", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  palette.effects = [{ ...palette.effects[0], family: 10, palette_max: 3, palette_default: [[255, 0, 0], [0, 255, 0], [0, 0, 255]] }];
+  const catalogue = decodeModelEffectCatalogue(source);
+  expect(blankCustomEffect("palette", catalogue, 10)).toMatchObject({ palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]] });
+});
+
 test("family bounds survive decoding and intersect across selected effects", () => {
   const catalogue = structuredClone(testCatalogue());
   const palette = catalogue.palette!;
@@ -118,8 +169,16 @@ test("family bounds survive decoding and intersect across selected effects", () 
   palette.effects = [first, second];
   palette.default_palette = [[1, 2, 3]];
   const decoded = decodeModelEffectCatalogue(catalogue);
-  expect(paletteBounds(decoded.palette!, [{ family: 0, variant: 0 }, { family: 1, variant: 0 }])).toEqual({ min: 2, max: 3 });
+  expect(paletteBounds(decoded.palette!, [{ family: 0, style: 0 }, { family: 1, style: 0 }])).toEqual({ min: 2, max: 3 });
   expect(blankCustomEffect("palette", catalogue, 1)).toMatchObject({ palette: [[1, 2, 3], [1, 2, 3]] });
+});
+
+test("a setting keeps the styles that have it through decoding", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  const direction = { name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], styles: [2] };
+  palette.effects = [{ ...palette.effects[0], family: 7, settings: [direction] }];
+  expect(decodeModelEffectCatalogue(source).palette!.effects[0].settings).toEqual([direction]);
 });
 
 function installFutureCatalogue(
@@ -219,7 +278,7 @@ test("Drawing changes do not create a second Undo history", () => {
   expect(model.content).toMatchObject({ background: [255, 0, 0] });
 });
 
-test("direct accumulation presets are listed, decoded and remain editable in both variants", () => {
+test("direct accumulation presets are listed, decoded and remain editable in both presets", () => {
   const catalogue = structuredClone(testCatalogue());
   catalogue.painted = null;
   catalogue.palette = null;
@@ -255,7 +314,7 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
 
 test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target", async (kind, target) => {
   const lamp = device("fade", "TEST");
-  const preset = { id: "template:test:fade", label: `${target} fade` };
+  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette_min: 2 };
   lamp.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), painted: null, palette: null, layered: null, custom_kinds: [kind], fades: [preset],
   });
@@ -272,6 +331,18 @@ test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft
   if (draft.kind !== "source_fade" && draft.kind !== "section_fade") throw new Error("missing fade draft");
   editorController.customContentChanged({ ...draft, speed: 99, palette: [[1, 2, 3], [4, 5, 6]] });
   expect(model.content).toEqual({ kind, target, speed: 99, palette: [[1, 2, 3], [4, 5, 6]] });
+  expect(lamp.catalogue.fades).toEqual([preset]);
+});
+
+test("fade drafts keep the direction, flow rate and gleam background", () => {
+  const content = { kind: "section_fade", target: "cover", speed: 50, direction: "anticlockwise", background: [1, 1, 1], palette: [[1, 2, 3]] };
+  expect(decodeEffectContent(content)).toEqual(content);
+  expect(() => decodeEffectContent({ ...content, direction: 2 })).toThrow("fade direction");
+  const top = { kind: "section_fade", target: "top_jump", speed: 50, direction: "turn_back", flow_rate: 10, palette: [[1, 2, 3]] };
+  expect(decodeEffectContent(top)).toEqual(top);
+  const combined = { ...top, side: { target: "meteor", speed: 25, colourful: true, palette: [[1, 2, 3], [4, 5, 6]] } };
+  expect(decodeEffectContent(combined)).toEqual(combined);
+  expect(() => decodeEffectContent({ ...combined, side: { ...combined.side, colourful: 1 } })).toThrow("fade colourful");
 });
 
 test("two-section templates keep independent palettes and save a disabled section", () => {
@@ -459,7 +530,10 @@ test("actual paint and single controller paths use target defaults on open, rese
   Object.assign(catalogue.palette!, { palette_min: 2, palette_max: 2 });
   catalogue.palette!.effects = [
     { ...catalogue.palette!.effects[0], id: "slow", family: 0, rate_min: 0, multi_rate_min: 12, rate_max: 10 },
-    { ...catalogue.palette!.effects[0], id: "fast", family: 1, rate_min: 80, rate_max: 90 },
+    {
+      ...catalogue.palette!.effects[0], id: "fast", family: 1, rate_min: 80, rate_max: 90,
+      settings: [{ name: "quantity", label: "Quantity", min: 1, max: 10, default: 5 }],
+    },
   ];
   expect(blankCustomEffect("palette_combined", catalogue, 0, 0)).toMatchObject({
     kind: "palette_combined",
@@ -467,7 +541,7 @@ test("actual paint and single controller paths use target defaults on open, rese
   });
   const controller = editor(model);
   const paintEntry = { kind: "paint", key: "template:paint", label: "Paint", category: "single-layer" } as const;
-  const singleEntry = { kind: "single", key: "template:single:1:0", label: "Fast", category: "single-layer", family: 1, variant: 0 } as const;
+  const singleEntry = { kind: "single", key: "template:single:1:0", label: "Fast", category: "single-layer", family: 1, style: 0 } as const;
   for (const entry of [paintEntry, singleEntry]) {
     controller.selectCustomEffectEntry(entry);
     expect(model.previewCapability).toBeUndefined();
@@ -480,11 +554,6 @@ test("actual paint and single controller paths use target defaults on open, rese
     expect(model.content).toEqual(initial);
     expect(model.previewCapability).toBeUndefined();
   }
-  controller.openDefaultAvailableTemplate("single-layer", model.editorTransitionEpoch);
-  expect(model.content).toMatchObject({ kind: "painted", brightness: 60, segments: Array(23).fill(null) });
-  catalogue.custom_kinds = catalogue.custom_kinds.filter(kind => kind !== "painted");
-  controller.openDefaultAvailableTemplate("single-layer", model.editorTransitionEpoch);
-  expect(model.content).toMatchObject({ kind: "palette", family: 0, speed: 10 });
   controller.newEffect("painted");
   expect(model.content).toMatchObject({ segments: Array(23).fill(null) });
   expect(model.previewCapability).toBeUndefined();
@@ -494,8 +563,10 @@ test("actual paint and single controller paths use target defaults on open, rese
   controller.selectSingleEffect("fast");
   expect(model.content).toMatchObject({ kind: "palette", family: 1, speed: 80 });
   expect(model.previewCapability).toBeUndefined();
+  model.patch({ content: { ...model.content, quantity: 7 } as EffectContent });
   controller.selectSingleEffect("slow");
   expect(model.content).toMatchObject({ family: 0, speed: 10 });
+  expect(model.content).not.toHaveProperty("quantity");
   expect(model.previewCapability).toBeUndefined();
   controller.selectSingleEffect("paint");
   expect(model.content).toMatchObject({ kind: "painted", brightness: 60, speed: 30, segments: Array(23).fill(null) });
@@ -672,7 +743,7 @@ test("explicit template selection previews once while automatic opening only pop
   expect(scheduleEdited).toHaveBeenCalledWith("committed", undefined);
 });
 
-test.each([false, true])("actual music controller uses Bloom variant style %s through open/create/reset/mode change", (style) => {
+test.each([false, true])("actual music controller uses Bloom style %s through open/create/reset/mode change", (style) => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   const selected = device("entry-a", "TEST-DEST");
@@ -837,22 +908,6 @@ test("Reset restores a new effect name and blank content", () => {
   expect(model.editorAction("reset")?.enabled).toBe(false);
 });
 
-test("Advanced waits for New or a saved effect instead of opening a redundant starter", () => {
-  const model = new PanelModel(() => undefined);
-  model.isAdmin = true;
-  model.devices = [device("entry-a", "TEST-PAINT")];
-  model.selectedDeviceId = "entry-a";
-  installTestCatalogue(model);
-  const controller = editor(model);
-  const transitionEpoch = controller.beginTransition();
-
-  controller.openDefaultAvailableTemplate("advanced", transitionEpoch);
-
-  expect(model.name).toBe("");
-  expect(model.editorSource.kind).toBe("none");
-  expect(model.editorAction("cancel")?.visible).toBe(false);
-});
-
 test("layered scene Reset retains its name", () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
@@ -900,4 +955,15 @@ test("music profile defaults come from the device catalogue", () => {
     kind: "music",
     sensitivity: 87,
   });
+});
+
+test("paint offers background brightness from the lamp's catalogue, even for designs saved without it", () => {
+  const catalogue = testCatalogue();
+  const saved = { ...painted() };
+  delete saved.background_brightness;
+  expect(paintedBackgroundBrightness(saved, catalogue)).toBeUndefined();
+  Object.assign(catalogue.painted!, { background_brightness_min: 1, background_brightness_max: 100 });
+  catalogue.painted!.defaults.background_brightness = 100;
+  expect(paintedBackgroundBrightness(saved, catalogue)).toBe(100);
+  expect(paintedBackgroundBrightness({ ...saved, background_brightness: 40 }, catalogue)).toBe(40);
 });

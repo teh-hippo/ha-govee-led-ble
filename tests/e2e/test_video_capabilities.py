@@ -24,11 +24,11 @@ from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNE
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, Captures
+from custom_components.ha_govee_led_ble.models.video import Captures
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_PREFIX,
     QUERY_PREFIX,
     REPORT_PREFIX,
 )
@@ -36,8 +36,10 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Su
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call, govee_entry, setup_loaded
 from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
+from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO
 from tests.lamps import HVIDEO as MODEL
+from tests.lamps.picture import CAPTURE_REGION_VIDEO
 from tests.lamps.video import describe
 from tests.studio_client import apply_custom_effect, live, saved, ws
 
@@ -51,19 +53,19 @@ def _camera(
     firmware: str = "1.10.04",
     hardware: str = "3.02.01",
     *,
-    protocol: int | None = 2,
+    protocol: int = 2,
     wifi: tuple[bytes, bytes] = WIFI,
     product: Product = MODEL,
 ) -> Speaks:
-    model = product.resolve(
-        protocol=f"{protocol}/1" if protocol else None,
-        advertised=protocol is not None,
+    model = resolve_for(
+        product,
+        protocol=f"{protocol}/1",
         firmware=firmware,
         hardware=hardware,
         wifi_firmware=wifi[0].decode(),
         wifi_hardware=wifi[1].decode(),
     )
-    advertised = {0x8803: bytes([0xEC, 0, protocol, 1])} if protocol else {0x8800: bytes.fromhex("ec000201")}
+    advertised = {0x8803: bytes([0xEC, 0, protocol, 1])}
     return Speaks(
         model,
         NAME,
@@ -72,18 +74,16 @@ def _camera(
         "segments" if protocol == 2 else "colour_segments",
         4,
         advertised,
-        early=protocol == 1,
+        kelvin_static=protocol == 1,
         wifi=wifi,
     )
 
 
 UPLOADS = _camera()
 NO_UPLOADS = _camera("1.05.00", "3.00.00")
-EARLY = _camera("1.06.00", "1.00.05", protocol=1)
-EARLY_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
-UNKNOWN = _camera(protocol=None)
-EARLY_MUSIC = 0x0C
-MULTI = 0x05  # the opcode carrying mode selectors
+SELECTOR_ONLY = _camera("1.06.00", "1.00.05", protocol=1)
+COUNTED_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
+MUSIC_MODE_0C = 0x0C
 ADDR = "aabbccddeeff"
 CAMERA_ROWS = {
     ("select", f"{ADDR}_strip_direction"),
@@ -124,7 +124,7 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
         )
         yield spec.reports(read.mode, read.video)
 
-    model = replace(MODEL, describe=selectable).resolve()
+    model = resolve_for(replace(MODEL, describe=selectable))
     assert catalogue(model)["video"] == {
         "modes": [{"id": "movie", "label": "Movie"}],
         "settings": [
@@ -182,7 +182,7 @@ async def test_video_modes_are_the_default_effects_and_run(hass, setup_entry, la
     assert "unconfirmed_state_fields" not in state.attributes
     assert not any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
     (entry,) = hass.config_entries.async_entries(DOMAIN)
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     await entry.runtime_data.async_refresh()
     assert any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
 
@@ -222,7 +222,7 @@ async def test_an_effect_this_lamp_does_not_take_is_refused_before_anything_is_s
 @pytest.mark.parametrize(
     ("lamp", "selector"),
     [
-        pytest.param(EARLY_UPLOADS, 402, id="early"),
+        pytest.param(COUNTED_UPLOADS, 402, id="counted-uploads"),
         pytest.param(UPLOADS, 402, id="standard"),
     ],
     indirect=["lamp"],
@@ -247,7 +247,7 @@ async def test_layered_effects_use_the_resolved_scene_selector(
 @pytest.mark.parametrize(
     ("lamp", "transfer"),
     [
-        pytest.param(EARLY_UPLOADS, EARLY_UPLOAD_PREFIX, id="early"),
+        pytest.param(COUNTED_UPLOADS, COUNTED_UPLOAD_PREFIX, id="counted-uploads"),
         pytest.param(UPLOADS, BYTE_INDEX_UPLOAD_PREFIX, id="standard"),
     ],
     indirect=["lamp"],
@@ -260,7 +260,7 @@ async def test_combined_palette_uses_the_command_language_transfer(
     client = await hass_ws_client(hass)
     content = {
         "kind": "palette_combined",
-        "effects": [{"family": 0, "variant": 0}],
+        "effects": [{"family": 0, "style": 0}],
         "speed": 50,
         "palette": [[255, 0, 0]],
     }
@@ -269,7 +269,7 @@ async def test_combined_palette_uses_the_command_language_transfer(
     assert accepted["success"], accepted
     await hass.async_block_till_done(wait_background_tasks=True)
     assert {
-        frame[0] for frame in lamp.written[mark:] if frame[0] in (EARLY_UPLOAD_PREFIX, BYTE_INDEX_UPLOAD_PREFIX)
+        frame[0] for frame in lamp.written[mark:] if frame[0] in (COUNTED_UPLOAD_PREFIX, BYTE_INDEX_UPLOAD_PREFIX)
     } == {transfer}
 
 
@@ -280,7 +280,7 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
     lamp.power, lamp.brightness = True, 20
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
-    content = {"kind": "palette", "family": 0, "variant": 0, "speed": 50, "palette": [[255, 0, 0]]}
+    content = {"kind": "palette", "family": 0, "style": 0, "speed": 50, "palette": [[255, 0, 0]]}
     item = await saved(client, "Saved chase", content)
     result = await ws(
         client,
@@ -321,17 +321,17 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
 @pytest.mark.parametrize(
     ("lamp", "scenes"),
     [
-        pytest.param(EARLY, ["Breathe"], id="selector-only"),
-        pytest.param(EARLY_UPLOADS, ["Dracarys", "Awaken C"], id="uploads"),  # two scenes behind one selector
+        pytest.param(SELECTOR_ONLY, ["Breathe"], id="selector-only"),
+        pytest.param(COUNTED_UPLOADS, ["Dracarys", "Awaken C"], id="uploads"),  # two scenes behind one selector
     ],
     indirect=["lamp"],
 )
-async def test_early_music_and_scenes_run_and_read_back(hass, setup_entry, lamp: Lamp, scenes: list[str]) -> None:
+async def test_music_0c_and_scenes_run_and_read_back(hass, setup_entry, lamp: Lamp, scenes: list[str]) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, MODEL, effect_categories=["scenes", "reactive"])
 
     state = await call(hass, ENTITY, effect="Energetic")
-    assert lamp.mode is not None and lamp.mode[0] == EARLY_MUSIC
+    assert lamp.mode is not None and lamp.mode[0] == MUSIC_MODE_0C
     assert state.attributes["effect"] == "Energetic"
 
     for scene in scenes:
@@ -340,7 +340,7 @@ async def test_early_music_and_scenes_run_and_read_back(hass, setup_entry, lamp:
         assert "unconfirmed_state_fields" not in state.attributes
 
 
-@pytest.mark.parametrize("lamp", [EARLY_UPLOADS], indirect=True)
+@pytest.mark.parametrize("lamp", [COUNTED_UPLOADS], indirect=True)
 @pytest.mark.parametrize(
     ("fault", "event", "outcome"),
     [
@@ -437,18 +437,6 @@ async def _failed_scene_service(hass, lamp: Lamp, fault: str) -> None:
         gate.set()
         with pytest.raises(HomeAssistantError):
             await task
-
-
-@_lamps(UNKNOWN)
-async def test_a_lamp_without_a_protocol_id_is_power_only(hass, setup_entry, lamp: Lamp) -> None:
-    await setup_loaded(setup_entry, MODEL)
-    state = hass.states.get(ENTITY)
-    assert state.attributes["supported_color_modes"] == [ColorMode.ONOFF]
-    assert "effect_list" not in state.attributes
-
-    assert (await call(hass, ENTITY)).state == STATE_ON
-    await hass.services.async_call("light", "turn_off", {"entity_id": ENTITY}, blocking=True)
-    assert hass.states.get(ENTITY).state == STATE_OFF and not lamp.power
 
 
 @_lamps(UPLOADS)
@@ -594,7 +582,7 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
         (_camera(wifi=(b"1.00.22", b"1.03.00")), set()),
     ],
     indirect=["lamp"],
-    ids=["older-wifi-firmware", "other-wifi-hardware", "oldest-wifi-firmware"],
+    ids=["wifi-firmware-1.00.29", "wifi-hardware-1.04.00", "wifi-firmware-1.00.22"],
 )
 async def test_the_wifi_chip_decides_the_video_registers(
     hass, setup_entry, lamp: Lamp, hass_ws_client, supported: set[str]
@@ -687,7 +675,7 @@ async def test_dreamview_the_lamp_reports_unasked_is_taken(hass, hass_client, se
     assert observed["dreamview_members"][:3] == [1, 1, 0]
 
 
-@_lamps(UPLOADS, NO_UPLOADS, EARLY)
+@_lamps(UPLOADS, NO_UPLOADS, SELECTOR_ONLY)
 async def test_same_brightness_is_read_from_firmware_1_09_on_hardware_3_02_01(setup_entry, lamp: Lamp) -> None:
     await setup_loaded(setup_entry, MODEL)
     read = {data[1] for data in lamp.written if data[0] == QUERY_PREFIX}
@@ -749,7 +737,16 @@ async def test_a_video_write_keeps_what_the_lamp_reports(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(BORDER_VIDEO.resolve(firmware="1.10.04", hardware="3.02.01"), NAME, b"1.10.04", b"3.02.01", "segments", 4)],
+    [
+        Speaks(
+            resolve_for(BORDER_VIDEO, firmware="1.10.04", hardware="3.02.01"),
+            NAME,
+            b"1.10.04",
+            b"3.02.01",
+            "segments",
+            4,
+        )
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [False, True])
@@ -808,7 +805,16 @@ async def test_black_border_profile_omission_preserves_independent_settings(
 
 @pytest.mark.parametrize(
     "lamp",
-    [Speaks(DIRECT_VIDEO.resolve(firmware="1.10.04", hardware="3.02.01"), NAME, b"1.10.04", b"3.02.01", "segments", 4)],
+    [
+        Speaks(
+            resolve_for(DIRECT_VIDEO, firmware="1.10.04", hardware="3.02.01"),
+            NAME,
+            b"1.10.04",
+            b"3.02.01",
+            "segments",
+            4,
+        )
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize("initial", [None, 1, 50, 100])
@@ -896,7 +902,7 @@ def _entry():
     return govee_entry(MODEL.sku, title="Govee HVIDEO")
 
 
-@_lamps(UPLOADS, NO_UPLOADS, EARLY)
+@_lamps(UPLOADS, NO_UPLOADS, SELECTOR_ONLY)
 async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp) -> None:
     entry = _entry()
     entry.add_to_hass(hass)
@@ -944,22 +950,7 @@ async def test_installation_diagrams_replace_binary_directions(hass, setup_entry
         assert hass.states.get(row.entity_id).state == name
 
 
-@_lamps(UNKNOWN)
-async def test_an_unknown_language_has_camera_controls_unavailable(hass, setup_entry, lamp: Lamp) -> None:
-    entry = _entry()
-    entry.add_to_hass(hass)
-    registry = er.async_get(hass)
-    for domain, unique_id in CAMERA_ROWS:
-        registry.async_get_or_create(domain, DOMAIN, unique_id, config_entry=entry)
-    await setup_entry(entry)
-
-    rows = {(r.domain, r.unique_id): r for r in er.async_entries_for_config_entry(registry, entry.entry_id)}
-    assert rows.keys() >= CAMERA_ROWS  # the entities exist for every identity; only this one cannot use them
-    assert {hass.states.get(rows[row].entity_id).state for row in CAMERA_ROWS} == {STATE_UNAVAILABLE}
-    assert not [data for data in lamp.written if data[0] == QUERY_PREFIX and data[1] in lamp.camera]
-
-
-@_lamps(EARLY_UPLOADS)
+@_lamps(COUNTED_UPLOADS)
 async def test_categories_follow_this_lamps_identity_not_the_models_declaration(hass, setup_entry, lamp) -> None:
     await setup_loaded(setup_entry, MODEL, effect_categories=["advanced"])  # only this identity takes layered effects
     entry = hass.config_entries.async_entries(DOMAIN)[0]
@@ -1011,7 +1002,7 @@ RHYTHM = {
 }
 
 
-@_lamps(UPLOADS, EARLY_UPLOADS)
+@_lamps(UPLOADS, COUNTED_UPLOADS)
 async def test_a_saved_music_profile_shows_as_running(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, MODEL, effect_categories=["reactive"], always_include_custom_effects=True)

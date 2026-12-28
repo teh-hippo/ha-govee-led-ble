@@ -5,12 +5,11 @@ from typing import Any
 from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
-from ..effects.templates import layered_template, native_template_id, own_templates
+from ..effects.templates import native_template_id
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
-from ..models.video import PICTURE_RANGE, Video, VideoControl
+from ..models.video import Video, VideoControl
 from ..models.vocab import (
-    DEFAULT_BLANK_LAYER,
     Capability,
     EffectKind,
     EffectName,
@@ -95,21 +94,6 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
     }
 
 
-def templates(model: Resolved) -> dict[str, dict[str, Any]]:
-    found = {
-        f"template:native-diy:{preset.preset_id}": layered_template(model, preset.preset_id)
-        for preset in model.layered_presets
-    }
-    found.update(
-        {
-            native_template_id(model, preset): native_content(preset.body, preset.family, preset_id=preset.preset_id)
-            for preset in model.native_presets
-        }
-    )
-    found.update(own_templates(model))
-    return found
-
-
 def video_settings(model: Resolved) -> tuple[VideoSetting, ...]:
     if Capability.VIDEO not in model.capabilities or model.video is None:
         return ()
@@ -120,21 +104,23 @@ def _painted(model: Resolved) -> dict[str, Any] | None:
     route = model.effects.get(EffectKind.PAINTED)
     if route is None or model.paint is None:
         return None
-    return {
+    paint = model.paint
+    painted: dict[str, Any] = {
         "count": model.paint_count,
-        "addressing": model.paint.addressing,
-        "background": list(model.paint.background),
-        "effects": [{"id": style.key, "label": style.label} for style in model.paint.styles],
-        "defaults": {
-            "effect": model.paint.default_style,
-            "speed": model.paint.default_speed,
-            "brightness": model.paint.default_brightness,
-        },
-        "speed_min": 0,
-        "speed_max": PERCENT_MAX,
-        "brightness_min": 0,
-        "brightness_max": 100,
+        "addressing": paint.addressing,
+        "background": list(paint.background),
+        "effects": [{"id": style.key, "label": style.label} for style in paint.styles],
+        "defaults": {"effect": paint.default_style, "speed": paint.speed.start, "brightness": paint.brightness.start},
+        "speed_min": paint.speed.low,
+        "speed_max": paint.speed.high,
+        "brightness_min": paint.brightness.low,
+        "brightness_max": paint.brightness.high,
     }
+    if paint.background_brightness is not None:
+        painted["defaults"]["background_brightness"] = paint.background_brightness.start
+        painted["background_brightness_min"] = paint.background_brightness.low
+        painted["background_brightness_max"] = paint.background_brightness.high
+    return painted
 
 
 def _palette(model: Resolved) -> dict[str, Any] | None:
@@ -171,6 +157,8 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "category": "single_layer",
             "rate": "sensitivity" if family.key == "music" else "speed",
             "rate_min": family.fixed_speed or palette.minimum_speed(family),
+            **({"rate_default": family.speed_default} if family.speed_default is not None else {}),
+            **({"palette_default": [*map(list, family.colours_default)]} if family.colours_default else {}),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or PERCENT_MAX,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
@@ -179,12 +167,12 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "supports_multi": family.supports_multi,
             "palette_max": family.palette_max,
             "palette_min": family.palette_min,
-            "variations": [
+            "styles": [
                 {
                     "id": style.key,
                     "label": style.label,
-                    "variant": style.code,
-                    **({"palette_min": style.palette_min} if style.palette_min > family.palette_min else {}),
+                    "style": style.code,
+                    **({"palette_min": style.palette_min} if (style.palette_min or 0) > family.palette_min else {}),
                 }
                 for style in family.substyles
             ],
@@ -196,8 +184,9 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
 def _layered(model: Resolved) -> dict[str, Any] | None:
     if EffectKind.LAYERED not in model.effects:
         return None
+    assert model.editors.blank_layer is not None
     return {
-        "default_layer": preset_layer_content(DEFAULT_BLANK_LAYER),
+        "default_layer": preset_layer_content(model.editors.blank_layer),
         "templates": [
             {
                 "id": f"template:native-diy:{preset.preset_id}",
@@ -213,7 +202,7 @@ def _music(model: Resolved) -> dict[str, Any] | None:
     if Capability.MUSIC not in model.capabilities or model.music is None:
         return None
     return {
-        "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.music.modes],
+        "modes": [{"id": mode.slug, "label": mode.label} for mode in model.music.modes],
         "settings": {mode.slug: _music_settings(mode) for mode in model.music.modes},
         "sensitivity_min": model.music.sensitivity_max if model.music.keeps_sensitivity else 0,
         "sensitivity_max": model.music.sensitivity_max,
@@ -245,13 +234,19 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
         **({"palette": _music_palette(mode)} if mode.preset else {}),
         "style": mode.supports_calm,
         "calm_default": mode.default_calm,
-        "parameters": {key: _music_parameter(spec) for key, spec in mode.parameters.items()},
+        "parameters": {
+            key: {
+                **_music_parameter(spec),
+                **({"option_labels": [choice.label for choice in mode.parts[key]]} if key in mode.parts else {}),
+            }
+            for key, spec in mode.parameters.items()
+        },
         "evidence": "model music preset",
     }
 
 
 def _music_palette(mode: MusicMode) -> dict[str, Any]:
-    assert mode.preset is not None
+    assert mode.preset is not None and mode.palette_range is not None
     minimum, maximum = mode.palette_range
     return {"min": minimum, "max": maximum, "default": [list(colour) for colour in mode.preset.palette]}
 
@@ -273,7 +268,7 @@ def _video(model: Resolved) -> dict[str, Any] | None:
     if Capability.VIDEO not in model.capabilities or model.video is None:
         return None
     return {
-        "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.video.modes],
+        "modes": [{"id": mode.slug, "label": mode.label} for mode in model.video.modes],
         "settings": [
             *(_video_setting(model.video, setting) for setting in video_settings(model)),
             *(_own_video_setting(control) for control in model.video.controls),
@@ -359,8 +354,8 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                 "control": {
                     "kind": "number",
                     "default": defaults.softness,
-                    "min": PICTURE_RANGE[0],
-                    "max": PICTURE_RANGE[1],
+                    "min": video.contract.levels[0],
+                    "max": video.contract.levels[1],
                 },
             },
             partial=video.fresh is not None,
@@ -400,13 +395,13 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                 "default_detection": policy.detection,
                 "default_low_brightness_seconds": policy.low_brightness_seconds,
                 "default_same_tone_seconds": policy.same_tone_seconds,
-                "timer_choices": blank.timers._asdict(),
+                "timer_choices": blank.timers._asdict() if blank.timers else None,
             },
         )
     if setting is VideoSetting.SATURATION:
         return scalar(
             "Saturation",
-            number(setting.value, "Saturation", defaults.saturation, *PICTURE_RANGE),
+            number(setting.value, "Saturation", defaults.saturation, *video.contract.levels),
             partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHITE_BALANCE:

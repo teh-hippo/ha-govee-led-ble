@@ -59,6 +59,47 @@ def test_matrix_catalogue_speed(config, expected) -> None:
     assert speed == (None if expected is None else {"minimum": 1, "maximum": 100, "default": expected})
 
 
+@pytest.mark.parametrize(
+    ("family", "config", "expected"),
+    [
+        (764, {"speed": {"defSpeed": 70, "speedRange": [30, 98]}}, {"minimum": 30, "maximum": 98, "default": 70}),
+        (764, {"direction": {"defDirIndex": 1, "supportDirections": [9, 8]}}, None),
+        (
+            770,
+            {
+                "minSpeedValue": 5,
+                "maxSpeedValue": 95,
+                "currentSpeedValue": 20,
+                "foregroud": [{"speedValue": 9, "layerFlag": 2, "layerIndex": 0}],
+                "backgroud": [
+                    {"speedValue": 20, "layerFlag": 1, "layerIndex": 0},
+                    {"speedValue": 10, "layerFlag": 0, "layerIndex": 1},
+                ],
+            },
+            {"minimum": 5, "maximum": 95, "default": 20, "layers": [[0, 0, 20], [2, 0, 9]]},
+        ),
+    ],
+)
+def test_drawn_and_painted_catalogue_speeds(family, config, expected) -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    param = base64.b64encode(b"\x50\x01\x00\x16").decode()
+    entry.update(sceneType=5, diyEffectCode=[family], scenceParam=param, scenceName="")
+    entry["speedInfo"] = {"supSpeed": True, "config": json.dumps(config)}
+    assert build_catalogue(raw, SKU)["effects"][0].get("speed") == expected
+
+
+def test_a_drawn_scene_lists_the_directions_it_offers() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    entry.update(sceneType=5, diyEffectCode=[764], scenceParam=base64.b64encode(b"\x50\x01\x00\x16").decode())
+    config = {"direction": {"defDirIndex": 1, "supportDirections": [9, 8]}}
+    entry["speedInfo"] = {"supSpeed": True, "config": json.dumps(config)}
+    effects = build_catalogue(raw, SKU)["effects"]
+    assert effects[0]["directions"] == [9, 8]
+    assert not any("directions" in effect for effect in effects[1:])
+
+
 def _layered_param(count: int = 1) -> str:
     layer = Layer(
         0,
@@ -126,14 +167,53 @@ def _raw() -> dict[str, Any]:
     }
 
 
-def test_shorter_variant_uses_only_matching_inherited_speed_pages() -> None:
+@pytest.mark.parametrize("inherited", [False, True])
+def test_speed_pages_beyond_the_layers_are_skipped(inherited: bool) -> None:
     raw = _raw()
     entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
-    entry.update(scenceParam=_layered_param(2), specialEffect=[{"supportSku": [SKU], "scenceParam": _layered_param()}])
+    entry["scenceParam"] = _layered_param()
+    if inherited:
+        entry.update(
+            scenceParam=_layered_param(2), specialEffect=[{"supportSku": [SKU], "scenceParam": _layered_param()}]
+        )
     entry["speedInfo"]["config"] = json.dumps(
         [{"page": page, "defaultIndex": 0, "moveIn": [1, 2]} for page in range(2)]
     )
     assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"] == [{"page": 0, "move_in": [1, 2]}]
+
+
+def test_the_last_override_naming_the_model_sets_its_speed() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+
+    def special(skus: list[str], move_in: list[int] | None) -> dict[str, Any]:
+        config = json.dumps([{"page": 0, "defaultIndex": 0, "moveIn": move_in}]) if move_in else ""
+        return {"supportSku": skus, "scenceParam": _layered_param(), "speedInfo": {"supSpeed": True, "config": config}}
+
+    entry["specialEffect"] = [special([SKU], [1, 2]), special(["H0002"], [3, 4]), special([SKU], [5, 6])]
+    assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"] == [{"page": 0, "move_in": [5, 6]}]
+    entry["specialEffect"].append(special([SKU], None))
+    assert build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"][0]["move_in"] == [2, 4, 6]
+    entry["specialEffect"][-1]["speedInfo"] = {"supSpeed": False, "config": entry["speedInfo"]["config"]}
+    assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
+
+
+def test_brightness_speeds_go_by_position() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    config = json.loads(entry["speedInfo"]["config"])
+    config[0]["bright"] = [{"brightPage": 7, "brightValue": [1, 2, 3]}]
+    entry["speedInfo"]["config"] = json.dumps(config)
+    [page, *_] = build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"]
+    assert page["brightness"] == [{"block": 0, "values": [1, 2, 3]}]
+
+
+def test_only_the_first_effect_offers_a_speed() -> None:
+    raw = _raw()
+    scene = raw["data"]["categories"][0]["scenes"][0]
+    scene["lightEffects"].append(_effect(12, speedInfo=scene["lightEffects"][0]["speedInfo"]))
+    first, second = build_catalogue(raw, SKU)["effects"][:2]
+    assert "speed" in first and "speed" not in second
 
 
 def test_exact_sku_empty_body_override_is_a_direct_scene() -> None:
@@ -152,7 +232,7 @@ def test_builds_the_catalogue_the_loader_reads(tmp_path: Path) -> None:
     catalogue = build_catalogue(_raw(), SKU)
     effects = catalogue["effects"]
 
-    assert [(e["name"], e.get("variant")) for e in effects] == [
+    assert [(e["name"], e.get("effect_name")) for e in effects] == [
         ("Sunrise", None),
         ("Tide", "Calm"),
         ("Tide", "#1"),

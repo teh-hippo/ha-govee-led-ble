@@ -1,4 +1,4 @@
-"""Early RGBIC music has a conditional rhythm style and a fixed-colour flag."""
+"""Masked RGBIC music has a conditional rhythm style and a fixed-colour flag."""
 
 from .. import load_generated_class
 from ..converters import Rgb

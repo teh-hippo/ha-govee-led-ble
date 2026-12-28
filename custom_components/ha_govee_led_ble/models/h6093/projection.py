@@ -10,6 +10,9 @@ from ..editing import Editor, EffectError, integer, rgb
 from .projector import Wire
 
 PATTERNS = tuple(pattern.name for pattern in Wire.LightPattern)
+# Each simple motion, and the change type its aurora uses.  Starry sky pairs two of them.
+_MOTIONS = {"gradient": "gradient", "breathe": "breathe", "twinkle": "twinkle", "alternate": "rainbow"}
+_SKY = "starry_sky"
 DIRECTIONS = tuple(direction.name for direction in Wire.MovementDirection)
 
 
@@ -70,20 +73,20 @@ _RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255),
 
 def defaults() -> list[dict[str, Any]]:
     documents: list[dict[str, Any]] = []
-    for motion in (*PATTERNS, "sky"):
-        for variant in _STARS if motion in ("stream", "sky") else _CHANNELS:
+    for motion in (*_MOTIONS, _SKY):
+        for layer in _STARS if motion in ("alternate", _SKY) else _CHANNELS:
             document: dict[str, Any] = {
                 "kind": "projection",
                 "mode": "simple",
                 "motion": motion,
-                "variant": variant,
+                "layer": layer,
                 "speed": 10,
-                "colours": [[0, 0, 255]] if motion == "sky" else [list(c) for c in _RAINBOW],
+                "colours": [[0, 0, 255]] if motion == _SKY else [list(c) for c in _RAINBOW],
             }
-            if motion != "sky":
+            if motion != _SKY:
                 document["direction"] = "up"
             documents.append(document)
-    channel = {"enabled": True, "brightness": 50, "pattern": "fade", "speed": 50}
+    channel = {"enabled": True, "brightness": 50, "pattern": "gradient", "speed": 50}
     documents.append(
         {
             "kind": "projection",
@@ -135,28 +138,30 @@ def _colours(value: object) -> tuple[Rgb, ...]:
 
 
 def _simple(content: Mapping[str, Any]) -> bytes:
-    motion = _choice(content, "motion", (*PATTERNS, "sky"))
-    fields = ("kind", "mode", "motion", "variant", "speed", "colours")
-    _fields(content, *(fields if motion == "sky" else (*fields, "direction")))
-    direction = "up" if motion == "sky" else _choice(content, "direction", DIRECTIONS)
+    motion = _choice(content, "motion", (*_MOTIONS, _SKY))
+    fields = ("kind", "mode", "motion", "layer", "speed", "colours")
+    _fields(content, *(fields if motion == _SKY else (*fields, "direction")))
+    direction = "up" if motion == _SKY else _choice(content, "direction", DIRECTIONS)
     speed = integer(content, "speed", 0, 100)
     colours = _colours(content["colours"])
-    if motion in ("stream", "sky"):
-        flicker = _choice(content, "variant", _STARS) == "flicker"
+    if motion in ("alternate", _SKY):
+        flicker = _choice(content, "layer", _STARS) == "flicker"
         stars = Stars(True, 100, flicker, speed if flicker else 10, not flicker, 1 if flicker else speed)
-        if motion == "stream":
-            return _body(speed, direction, stars, Aurora(True, 100, motion, 99 if speed else 0, colours), None)
-        patterns = ("fade", "breathe") if flicker else ("breathe", "fade")
+        if motion == "alternate":
+            return _body(
+                speed, direction, stars, Aurora(True, 100, _MOTIONS[motion], 99 if speed else 0, colours), None
+            )
+        patterns = ("gradient", "breathe") if flicker else ("breathe", "gradient")
         coarse, fine = (Aurora(True, 100, pattern, speed, colours) for pattern in patterns)
         return _body(speed, direction, stars, coarse, fine)
 
-    variant = _choice(content, "variant", _CHANNELS)
-    active = Aurora(True, 100, motion, speed, colours)
+    layer = _choice(content, "layer", _CHANNELS)
+    active = Aurora(True, 100, _MOTIONS[motion], speed, colours)
     stars = Stars(False, 1, True, 1, True, 1)
-    if variant == "fine":
-        coarse = Aurora(False, 100, "fade", 10, ((0, 199, 203), (254, 241, 255)))
+    if layer == "fine":
+        coarse = Aurora(False, 100, "gradient", 10, ((0, 199, 203), (254, 241, 255)))
         return _body(speed, direction, stars, coarse, active)
-    inactive = Aurora(False, 1, "fade", 1, ()) if variant == "coarse" else None
+    inactive = Aurora(False, 1, "gradient", 1, ()) if layer == "coarse" else None
     return _body(speed, direction, stars, active, inactive)
 
 
@@ -195,13 +200,9 @@ def encode(content: Mapping[str, Any]) -> bytes:
         raise EffectError("select an aurora channel")
     if not enabled and not stars.enabled:
         raise EffectError("select a projection source")
-    return _body(
-        integer(aurora, "speed", 0, 100),
-        _choice(aurora, "direction", DIRECTIONS),
-        stars,
-        coarse if enabled else replace(coarse, enabled=False),
-        fine if enabled else None,
-    )
+    if not enabled:
+        coarse, fine = replace(coarse, enabled=False), replace(fine, enabled=False)
+    return _body(integer(aurora, "speed", 0, 100), _choice(aurora, "direction", DIRECTIONS), stars, coarse, fine)
 
 
 PROJECTION = Editor(

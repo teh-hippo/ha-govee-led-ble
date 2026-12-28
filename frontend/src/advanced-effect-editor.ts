@@ -4,8 +4,8 @@ import { property, state } from "lit/decorators.js";
 import {
   isKnownBrightnessOrder,
   KNOWN_BRIGHTNESS_ORDERS,
-  layerBrightness,
-  withLayerBrightness,
+  layerBrightnessType,
+  withLayerBrightnessType,
 } from "./advanced-effect-model";
 import {
   AdvancedEffectEditorController,
@@ -126,11 +126,16 @@ export class GoveeAdvancedEffectEditor extends LitElement {
       const { grouped, editor } = this.content;
       const change = (patch: Partial<typeof grouped>) => this.applyContentChange({ ...this.content!, grouped: { ...grouped, ...patch } });
       return html`<section class="card">
-        ${editor.groups.map(([label, minimum], index) => html`<h3>${label}</h3>
-          <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${8} .disabled=${this.disabled}
+        ${editor.groups.map(([label, minimum, maximum], index) => html`<h3>${label}</h3>
+          <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${maximum ?? 8} .disabled=${this.disabled}
             @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ palettes: grouped.palettes.map((p, i) => i === index ? event.detail.palette : p) })}>
           </govee-palette-editor>`)}
-        ${renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: 255 })}
+        ${editor.directions ? html`<h3>Direction</h3>
+          <govee-segmented-control label="Direction" .hideLabel=${true} .value=${grouped.direction ?? editor.directions[0]}
+            .options=${editor.directions.map(value => ({ value, label: value }))} .disabled=${this.disabled}
+            @value-changed=${(event: CustomEvent<SegmentedControlChange<string>>) => change({ direction: event.detail.value })}>
+          </govee-segmented-control>` : nothing}
+        ${editor.control ? renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: editor.maximum ?? 255 }) : nothing}
       </section>`;
     }
     if (this.content.layers.length === 0) {
@@ -331,26 +336,24 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     );
     const pattern = layer.brightness_patterns[activeIndex];
     const knownOrder = isKnownBrightnessOrder(pattern.order);
-    const brightness = layerBrightness(layer);
+    const brightnessType = layerBrightnessType(layer);
     return html`
       <section class="card">
         <h3 class="section-title">Brightness</h3>
         <div class="parameter-stack">
-          ${(["algorithm", "type"] as const).map((key) => html`
-            <label class="field">
-              <span>Brightness ${key}</span>
-              <select aria-label=${`Brightness ${key}`} ?disabled=${this.disabled}
-                @change=${(event: Event) => this.updateLayer(withLayerBrightness(layer, {
-                  [key]: Number((event.target as HTMLSelectElement).value),
-                }))}>
-                ${brightness[key] > (key === "algorithm" ? 2 : 3)
-                  ? html`<option selected disabled>Unknown (${brightness[key]})</option>` : nothing}
-                ${(key === "algorithm" ? [0, 1, 2] : [0, 1, 2, 3]).map((value) => html`
-                  <option value=${value} .selected=${brightness[key] === value}>${value}</option>
-                `)}
-              </select>
-            </label>
-          `)}
+          <label class="field">
+            <span>Brightness type</span>
+            <select aria-label="Brightness type" ?disabled=${this.disabled}
+              @change=${(event: Event) => this.updateLayer(
+                withLayerBrightnessType(Number((event.target as HTMLSelectElement).value)),
+              )}>
+              ${brightnessType > 3
+                ? html`<option selected disabled>Unknown (${brightnessType})</option>` : nothing}
+              ${[0, 1, 2, 3].map((value) => html`
+                <option value=${value} .selected=${brightnessType === value}>${value}</option>
+              `)}
+            </select>
+          </label>
 
           <div class="patterns-section">
             <div class="subsection-heading">

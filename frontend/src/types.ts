@@ -1,5 +1,6 @@
 import type { ProjectionContent, ProjectionControls } from "./projection-editor";
 import type { DrawingContent, DrawingCatalogue } from "./drawing-model";
+import type { GifCatalogue, GifContent } from "./gif-model";
 
 export type RGB = [number, number, number];
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
@@ -51,13 +52,14 @@ export interface DeviceCatalogue {
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
   accumulations?: { id: string; label: string }[];
-  fades?: { id: string; label: string }[];
+  fades?: FadeTemplate[];
   dual_sections?: DualSectionPreset[];
   spatial?: SpatialContent[];
   spatial_controls?: Record<string, SpatialControls>;
   projection?: ProjectionContent[];
   projection_controls?: ProjectionControls;
   drawing?: DrawingCatalogue;
+  gif?: GifCatalogue;
   bulb_colours?: boolean;
   grouped_positions?: number;
   scene_groups?: SceneGroupsCatalogue;
@@ -67,7 +69,7 @@ export interface DeviceCatalogue {
 
 export type ModelEffectCatalogue = DeviceCatalogue;
 export type CustomEffectKind =
-  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "dual_section" | "spatial" | "projection" | "drawing" | "scene_groups" | FadeContent["kind"];
+  "static_rgb" | "painted" | "palette" | "palette_combined" | "grouped" | "layered" | "native_diy" | "native_paint" | "accumulation" | "dual_section" | "spatial" | "projection" | "drawing" | "gif" | "scene_groups" | FadeContent["kind"];
 
 export interface SceneGroup {
   lights: number;
@@ -85,11 +87,13 @@ export interface PaintedCatalogue {
   addressing: "segments" | "lights";
   background: RGB;
   effects: PaintedEffectTemplate[];
-  defaults: { effect: string; speed: number; brightness: number };
+  defaults: { effect: string; speed: number; brightness: number; background_brightness?: number };
   speed_min: number;
   speed_max: number;
   brightness_min: number;
   brightness_max: number;
+  background_brightness_min?: number;
+  background_brightness_max?: number;
 }
 
 export interface PaletteCatalogue {
@@ -134,6 +138,7 @@ export interface PaintedContent {
   brightness: number;
   segments: (RGB | null)[];
   background?: RGB;
+  background_brightness?: number;
   addressing?: "segments" | "lights";
 }
 export interface PaletteContent {
@@ -141,12 +146,12 @@ export interface PaletteContent {
   line_width?: number;
   kind: "palette";
   family: number;
-  variant: number;
+  style: number;
   speed: number;
   palette: RGB[];
   secondary?: RGB[];
 }
-export interface EffectPair { family: number; variant: number; speed?: number; palette?: RGB[]; secondary?: RGB[] }
+export interface EffectPair { family: number; style: number; speed?: number; palette?: RGB[]; secondary?: RGB[] }
 export interface PaletteCombinedContent {
   kind: "palette_combined";
   effects: EffectPair[];
@@ -176,7 +181,8 @@ export interface SpatialControls {
   palette_min: number;
   advanced: boolean;
   options: Record<string, (string | number)[]>;
-  ranges: Record<string, { min: number | string; max: number | string; step: number }>;
+  /** A limit naming another field keeps `gap` away from it. */
+  ranges: Record<string, { min: number | string; max: number | string; step: number; gap: number }>;
   labels: Record<string, string>;
 }
 
@@ -196,7 +202,14 @@ export interface DualSectionContent {
   second: ColourSection | null;
 }
 export interface DualSectionPreset { id: string; label: string; speed_min: number; kelvin: [number, number]; content: DualSectionContent }
-export type FadeContent = { speed: number; palette: RGB[]; target: string } & ({ kind: "source_fade" } | { kind: "section_fade" });
+export type FadeTemplate = {
+  id: string; label: string; target: string; palette_min: number;
+  directions?: FadeDirection[]; background?: RGB; colourful?: boolean; companions?: string[];
+};
+export const fadeDirections = ["clockwise", "anticlockwise", "turn_back"] as const;
+export type FadeDirection = typeof fadeDirections[number];
+export type FadePart = { speed: number; palette: RGB[]; target: string; direction?: FadeDirection; background?: RGB; flow_rate?: number; colourful?: boolean };
+export type FadeContent = FadePart & { side?: FadePart } & ({ kind: "source_fade" } | { kind: "section_fade" });
 
 export interface GroupedContent {
   kind: "grouped";
@@ -210,7 +223,7 @@ export interface SceneGroupsContent {
   assignments: (SceneRef | null)[];
 }
 export type CustomEffectContent = PaintedContent | PaletteContent | PaletteCombinedContent | GroupedContent | LayeredContent |
-  AccumulationContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | SceneGroupsContent;
+  AccumulationContent | DualSectionContent | FadeContent | SpatialContent | ProjectionContent | DrawingContent | GifContent | SceneGroupsContent;
 
 export interface Area { start_tenths: number; width_tenths: number }
 export interface Selection { type: number; param_1: number; param_2: number }
@@ -250,15 +263,16 @@ export interface EffectLayer {
   excess: string;
 }
 export interface GroupedTemplate {
-  recipe: "grouped_meteors";
-  lights: number;
+  recipe: string;
+  lights?: number;
   value: number;
   palettes: RGB[][];
+  direction?: string;
 }
 
 export interface LayeredContent {
   grouped?: GroupedTemplate;
-  editor?: { groups: [string, number][]; control: string; minimum: number };
+  editor?: { groups: [string, number, number?][]; control?: string; minimum: number; maximum?: number; directions?: string[] };
   kind: "layered";
   preset_id?: number;
   layers: EffectLayer[];
@@ -325,7 +339,7 @@ export interface MusicProfileContent {
 export type MusicParameterSpec =
   | { kind: "number"; default: number; min: number; max: number; options: [] }
   | { kind: "switch"; default: boolean; min: 0; max: 0; options: [] }
-  | { kind: "select"; default: string; min: 0; max: 0; options: string[] }
+  | { kind: "select"; default: string; min: 0; max: 0; options: string[]; option_labels?: string[] }
   | { kind: "colour"; default: RGB | null; allow_none?: boolean };
 export interface MusicPalette {
   min: number;
@@ -363,7 +377,7 @@ export interface VideoBlankScreenPolicySpec {
 }
 export type VideoScalarControl =
   | { kind: "switch"; default: boolean }
-  | { kind: "select"; default: boolean | string; options: { value: boolean | string; label: string }[] }
+  | { kind: "select"; default: boolean | number | string; options: { value: boolean | number | string; label: string }[] }
   | { kind: "number"; default: number | null; min: number; max: number; endpoints?: [string, string] };
 export interface VideoScalarField {
   key: string;
@@ -412,12 +426,12 @@ export interface VideoProfileContent {
   blank_screen_same_tone_duration_seconds?: number;
 }
 
-export interface BuiltinSceneContent { kind: "scene_builtin"; template: SceneRef; speed_index: number | null }
+export interface BuiltinSceneContent { kind: "scene_builtin"; template: SceneRef; speed_index: number | null; direction?: number }
 export interface SceneStepContent {
   colour: RGB;
   value: number;
   inline_colour: RGB | null;
-  unknown_extra: number | null;
+  unknown_stride_tail: number | null;
 }
 export interface PaletteSceneContent {
   kind: "scene_palette";
@@ -530,6 +544,7 @@ export interface SceneSummary {
   selector_only: boolean;
   parameter_kind: SceneParameterKind;
   speed: ({ option_count: number } | { minimum: number; maximum: number }) & { default_index: number } | null;
+  directions: { value: number; label: string }[];
 }
 export interface SceneCatalogue {
   enabled: boolean;
@@ -544,14 +559,32 @@ export interface SceneDetail {
 }
 
 export interface PaintedEffectTemplate { id: string; label: string }
+export interface DiyEffectCondition { setting: string; value: number }
+export interface DiyEffectSetting {
+  name: string;
+  label: string;
+  min: number;
+  max: number;
+  default: number;
+  options?: string[];
+  styles?: number[];
+  when?: DiyEffectCondition;
+  /** Fewer colours keep this setting at its default. */
+  palette_min?: number;
+}
 export interface DiyEffectFamily {
+  settings?: DiyEffectSetting[];
   rate_default?: number;
+  palette_default?: RGB[];
   grouped?: boolean;
   switch_label?: string;
   switch_default?: boolean;
   secondary?: [number, number];
   line_width?: boolean;
   secondary_default?: RGB;
+  secondary_label?: string;
+  secondary_styles?: number[];
+  secondary_when?: DiyEffectCondition;
   id: string;
   label: string;
   family: number;
@@ -563,13 +596,13 @@ export interface DiyEffectFamily {
   supports_multi: boolean;
   palette_max?: number;
   palette_min?: number;
-  variations: { id: string; label: string; variant: number; palette_min?: number }[];
+  styles: { id: string; label: string; style: number; palette_min?: number }[];
 }
 export interface EffectStudioModeOption { id: string; label: string }
 export interface CatalogueTemplate {
   id: string;
   label: string;
-  category: "single-layer" | "multi-layer" | "music" | "video" | "advanced";
+  category: "effects" | "advanced";
 }
 export type CatalogueTemplateContent = EffectContent;
 export interface CatalogueTemplateDefaultDetail {

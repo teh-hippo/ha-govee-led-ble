@@ -1,0 +1,58 @@
+"""The lamp's guided breathing programmes."""
+
+from ..breathing import STOP, Programme, ProgrammeCode, Session, exhale, hold, inhale, start_action
+
+_SESSION = Session(minutes=5, brightness=80, keeps_light_on=True)
+
+_WARM = ((250, 240, 150), (255, 170, 0))
+_BLUE = (28, 155, 255)
+_GREEN = (20, 255, 178)
+_DUSK = ((100, 20, 255), (255, 60, 0))
+_AMBER = (255, 180, 10)
+_PINK = (255, 130, 155)
+
+BREATHING = (
+    start_action(
+        "start_relaxing_breathing",
+        Programme(
+            ProgrammeCode.relaxing, (inhale(4, *_WARM, pause_ms=300), hold(7, _BLUE, pause_ms=300), exhale(8, _GREEN))
+        ),
+        _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
+    ),
+    start_action(
+        "start_balance_breathing",
+        Programme(
+            ProgrammeCode.balance,
+            (
+                inhale(4, *_WARM, pause_ms=300),
+                hold(4, _BLUE, pause_ms=300),
+                exhale(4, _GREEN),
+                hold(4, _BLUE, pause_ms=0),
+            ),
+        ),
+        _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
+    ),
+    start_action(
+        "start_focus_breathing",
+        Programme(
+            ProgrammeCode.focus, (inhale(4, *_DUSK, pause_ms=300), hold(4, _AMBER, pause_ms=300), exhale(6, _PINK))
+        ),
+        _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
+    ),
+    start_action(
+        "start_quick_breathing",
+        Programme(
+            ProgrammeCode.quick, (inhale(3, *_DUSK, pause_ms=300), hold(3, _AMBER, pause_ms=300), exhale(3, _PINK))
+        ),
+        _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
+    ),
+    STOP,
+)

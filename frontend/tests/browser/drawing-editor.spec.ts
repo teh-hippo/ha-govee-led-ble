@@ -127,3 +127,62 @@ test("paint and undo on the last row of a curtain", async ({ page }) => {
   await page.getByRole("button", { name: "Undo" }).tap();
   await expect.poll(image).toBe(initial);
 });
+
+test("a text layer takes words and settings in place of painting", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/drawing-editor.html?text");
+  const layers = () => page.locator("govee-drawing-editor").evaluate((element: HTMLElement & { content: DrawingContent }) =>
+    element.content.layers.map(({ action, speed, pixels, text }) => ({ action, speed, painted: pixels.filter(Boolean).length, text })));
+  await page.getByRole("button", { name: "Add text layer" }).tap();
+  const field = page.getByRole("textbox", { name: "Text" });
+  await field.fill("Hi 5%!");
+  await field.blur();
+  await expect(field).toHaveValue("Hi !");
+  await page.getByRole("group", { name: "Size" }).getByRole("button", { name: "Large" }).tap();
+  await page.getByRole("group", { name: "Position" }).getByRole("button", { name: "Bottom" }).tap();
+  await page.getByRole("combobox", { name: "Effect" }).selectOption("still");
+  await expect(page.getByRole("button", { name: "Paint", exact: true })).toHaveCount(0);
+  await page.locator("canvas[aria-label='Drawing grid']").tap();
+  expect((await layers())[1]).toEqual({ action: 3, speed: 0, painted: 0, text: { value: "Hi !", colour: [255, 0, 0], size: "large", position: "bottom" } });
+  await page.getByRole("tab", { name: "layer 1" }).tap();
+  await expect(page.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+});
+
+test("a light without text layers does not offer them", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/drawing-editor.html");
+  await expect(page.getByRole("button", { name: "Add layer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add text layer" })).toHaveCount(0);
+});
+
+test("a still picture fills the layer, can be cropped and is undone like painting", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/drawing-editor.html?pictures");
+  const painted = () => page.locator("govee-drawing-editor").evaluate((element: HTMLElement & { content: DrawingContent }) =>
+    element.content.layers[0].pixels.filter(Boolean).map(pixel => pixel!.join()));
+  // Red above, blue below.
+  const picture = await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 20, height: 52 });
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#ff0000";
+    context.fillRect(0, 0, 20, 26);
+    context.fillStyle = "#0000ff";
+    context.fillRect(0, 26, 20, 26);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Picture file").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+  await expect.poll(async () => (await painted()).length).toBe(520);
+  // The default crop is the middle of the picture, half red and half blue.
+  expect([(await painted())[0], (await painted())[519]]).toEqual(["255,0,0", "0,0,255"]);
+  await page.getByRole("slider", { name: "Picture vertical position" }).fill("0");
+  await expect.poll(async () => (await painted())[519]).toBe("255,0,0");
+  await page.getByRole("button", { name: "Undo" }).tap();
+  await expect.poll(async () => (await painted())[519]).toBe("0,0,255");
+  await page.getByRole("button", { name: "Undo" }).tap();
+  await expect.poll(async () => (await painted()).length).toBe(0);
+  await page.getByLabel("Picture file").setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from("no") });
+  await expect(page.getByRole("alert")).toHaveText("This file is not a picture Studio can read.");
+});
+
+test("a light without picture import does not offer it", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/drawing-editor.html");
+  await expect(page.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Picture file")).toHaveCount(0);
+});

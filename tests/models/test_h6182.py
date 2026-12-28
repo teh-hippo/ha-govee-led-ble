@@ -2,13 +2,14 @@ from dataclasses import replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.identity import NameChosen, discovery_sku
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime import status
-from custom_components.ha_govee_led_ble.runtime.identity import Identity, ProtocolConflictError
-from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, frames
+from custom_components.ha_govee_led_ble.runtime.identity import Identity, IdentityUnresolvedError
+from custom_components.ha_govee_led_ble.runtime.intents import Brightness, ColourTemp, Scene, frames
 from tests.fake_lamp import Domain, lamp_for
 
 MODEL = MODELS["H6182"]
@@ -16,7 +17,8 @@ MODEL = MODELS["H6182"]
 
 def _identity(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", hardware: str = "2.01.00") -> Identity:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset({protocol}) if protocol else frozenset(), name)
+    identity.observe(protocol, name)
+    identity.settle()
     identity.update({"firmware": firmware, "hardware": hardware})
     return identity
 
@@ -27,7 +29,7 @@ def _lamp(name: str, protocol: ProtocolId | None, firmware: str = "2.04.00", har
     return identity.current
 
 
-def _sent(model: Resolved, intent: Brightness | ColourTemp) -> list[str]:
+def _sent(model: Resolved, intent: Brightness | ColourTemp | Scene) -> list[str]:
     return [frame.hex() for frame in frames(model, intent)]
 
 
@@ -48,10 +50,11 @@ def _hex(payload: str) -> str:
         "GV6182_ABC",
     ],
 )
-def test_an_original_name_opens_the_original_controller_whatever_id_it_advertises(name: str) -> None:
+def test_a_non_gbk_name_opens_the_name_chosen_controller_whatever_id_it_advertises(name: str) -> None:
     model = _lamp(name, ProtocolId(2, 1))
     assert model.music is not None and [mode.slug for mode in model.music.modes] == ["dynamic"]
     assert model.scenes is not None and not model.scenes.uploads
+    assert _sent(model, Scene("dusk")) == [_hex("3305047b")]
 
 
 def test_only_a_gbk_name_supplies_the_protocol_id() -> None:
@@ -74,8 +77,8 @@ def test_a_name_the_reference_would_not_admit_leaves_the_lamp_waiting(name: str,
 
 @pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(2, 2)])
 def test_an_unlisted_pair_cannot_select_a_gbk_controller(pair: ProtocolId) -> None:
-    with pytest.raises(ProtocolConflictError, match=f"expected a listed protocol ID, got {pair}"):
-        _lamp("GBK_H6182_1234", pair)
+    with pytest.raises(IdentityUnresolvedError, match="unsupported protocol ID"):
+        _ = _identity("GBK_H6182_1234", pair).current
     assert _sent(_lamp("Govee_H6182_1234", pair, hardware="1.00.01"), Brightness(50)) == [_hex("330488")]
 
 
@@ -91,16 +94,16 @@ def test_a_colour_temperature_carries_its_own_colour() -> None:
 
 @pytest.mark.parametrize("tag", ["02", "0d"])
 @pytest.mark.parametrize(
-    ("payload", "original", "temperature", "advertised"),
+    ("payload", "name_chosen", "temperature", "advertised"),
     [
         ("112233ffff445566", (17, 34, 51), -1, (68, 85, 102)),
         ("11223301ffeede00", 5500, 511, 511),
         ("1122330001445566", (17, 34, 51), 1, 1),
     ],
 )
-def test_controller_selects_colour_reply_layout(tag, payload, original, temperature, advertised) -> None:
+def test_controller_selects_colour_reply_layout(tag, payload, name_chosen, temperature, advertised) -> None:
     reply = bytes.fromhex(_hex(f"aa05{tag}{payload}"))
-    for name, number, colour in (("Govee", None, original), ("GBK", temperature, advertised)):
+    for name, number, colour in (("Govee", None, name_chosen), ("GBK", temperature, advertised)):
         model = _lamp(f"{name}_H6182_1234", ProtocolId(2, 1))
         assert status.decode(model, reply) == status.Reply(
             ("colour_mode", 0), {"mode": ("static", number), ("colour", 1): colour}
@@ -119,7 +122,7 @@ async def test_setup_selects_controller_from_discovery_not_entry_title(lamp, set
 
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H6182"), name="ihoment_H6182_EEFF", advertised={})], indirect=True)
-async def test_original_setup_with_no_firmware_reply_keeps_legacy_controls(lamp, setup_entry) -> None:
+async def test_name_chosen_setup_with_no_firmware_reply_keeps_its_controls(lamp, setup_entry) -> None:
     lamp.drop[Domain.firmware] = 10
     entry = await setup_entry("H6182", data={"model": "H6182"})
     identity = entry.runtime_data.device.identity
@@ -129,13 +132,14 @@ async def test_original_setup_with_no_firmware_reply_keeps_legacy_controls(lamp,
     assert _sent(identity.current, ColourTemp(2000)) == [_hex("330502ffffff01ff8d0b")]
 
 
-def test_original_profile_does_not_relax_other_identity_requirements() -> None:
+def test_name_chosen_profile_does_not_relax_other_identity_requirements() -> None:
     identity = Identity(MODEL)
-    identity.observe_advertisement(frozenset(), "Govee_H6182_EEFF")
+    identity.observe(None, "Govee_H6182_EEFF")
+    identity.settle()
     assert identity.missing
     identity.hardware = "1.00.01"
     assert not identity.missing
-    identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6182_EEFF")
+    identity.observe(ProtocolId(2, 1), "GBK_H6182_EEFF")
     assert identity.missing
 
 
@@ -157,18 +161,20 @@ def test_original_profile_does_not_relax_other_identity_requirements() -> None:
 def test_invalid_name_cannot_establish_or_replace_a_profile(name: str) -> None:
     assert _identity(name, ProtocolId(2, 1)).missing
     identity = _identity("GBK_H6182_1234", ProtocolId(2, 1))
-    identity.observe_advertisement(frozenset({ProtocolId(1, 1)}), name)
-    assert identity.protocol_id == ProtocolId(2, 1)
+    chosen = identity.decision
+    identity.observe(None, name)
+    assert identity.decision == chosen if discovery_sku(name) is None else identity.missing
 
 
-@pytest.mark.parametrize("found", [frozenset(), frozenset({ProtocolId(2, 1)})])
-def test_complete_original_name_supersedes_established_protocol_id(found) -> None:
+@pytest.mark.parametrize("found", [None, ProtocolId(2, 1)])
+def test_complete_non_gbk_name_supersedes_established_protocol_id(found) -> None:
     identity = _identity("GBK_H6182_1234", ProtocolId(2, 1), hardware="1.00.01")
     assert _sent(identity.current, Brightness(50)) == [_hex("330432")]
-    identity.observe_advertisement(found, "ihoment_H6182_1234")
-    assert identity.protocol_id is None and not identity.missing
+    identity.observe(found, "ihoment_H6182_1234")
+    identity.settle()
+    assert isinstance(identity.decision, NameChosen) and not identity.missing
     assert _sent(identity.current, Brightness(50)) == [_hex("330488")]
-    identity.observe_advertisement(frozenset({ProtocolId(2, 1)}), "GBK_H6182_1234")
+    identity.observe(ProtocolId(2, 1), "GBK_H6182_1234")
     assert _sent(identity.current, Brightness(50)) == [_hex("330432")]
 
 

@@ -4,20 +4,20 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
-from custom_components.ha_govee_led_ble.models.identity import product_identity
 from custom_components.ha_govee_led_ble.models.music_replies import style_by_flag
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.static_colour import (
     Reading,
     StaticColour,
-    or_as_tint,
     rgb,
     white_by_bar,
+    white_or_its_reported_rgb,
 )
 from custom_components.ha_govee_led_ble.models.status import Pacing
-from custom_components.ha_govee_led_ble.protocol.converters import Rgb, shown_rgb, temperature_tint
+from custom_components.ha_govee_led_ble.protocol.converters import Rgb, kelvin_report_rgb, shown_rgb
 from custom_components.ha_govee_led_ble.protocol.writers import paired_music, standard_commands
 from tests.frames import frame
+from tests.identified import synthetic
 from tests.lamps import choices
 
 _PAIR_MUSIC = choices.music("spray", start=paired_music.music)
@@ -29,9 +29,9 @@ def _pair_colour(rgb: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
 
 def _pair_read(data: Any) -> Reading:
     colours: dict[Any, object] = {}
-    for n, source in enumerate(data.mode_body.legacy.sources, 1):
+    for n, source in enumerate(data.mode_body.source_layout.sources, 1):
         kelvin = int(source.kelvin)
-        known = not kelvin or temperature_tint(kelvin) is not None
+        known = not kelvin or kelvin_report_rgb(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None
     return Reading(fields=colours)
 
@@ -54,7 +54,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
     white = via.kelvin(2000, 9000)
     bars = spec.parts(left=(1, 2), right=(3, 4))
     colour = (
-        StaticColour(_pair_colour, _pair_read, or_as_tint)
+        StaticColour(_pair_colour, _pair_read, white_or_its_reported_rgb)
         if size == 2
         else white_by_bar(standard_commands.static_colour, bars.members)
     )
@@ -67,4 +67,4 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
 
 
 def pair(**options) -> Product:
-    return Product("HPAIR", product_identity(protocols=(), versions=()), partial(_pair, **options))
+    return synthetic("HPAIR", partial(_pair, **options), reads=())

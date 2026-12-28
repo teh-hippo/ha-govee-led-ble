@@ -2,11 +2,11 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal
 
 from ..protocol.writers import effect_bodies
-from .music import MUSIC_PALETTE, Rgb
+from .music import Rgb
 
 _FAMILY_CODE_MAX = 0xFF
 _COLOURS_MAX = 255 // 3  # the body counts its palette in bytes
@@ -19,30 +19,45 @@ class PaintStyle:
     label: str
 
 
-STANDARD_PAINT_STYLES = (
-    PaintStyle(2, "cycle", "Cycle"),
-    PaintStyle(9, "clockwise", "Clockwise"),
-    PaintStyle(10, "counter_clockwise", "Counterclockwise"),
-    PaintStyle(15, "twinkle", "Twinkle"),
-    PaintStyle(19, "gradient", "Gradient"),
-    PaintStyle(20, "breathe", "Breathe"),
-)
+PAINT_CYCLE = PaintStyle(2, "cycle", "Cycle")
+PAINT_CLOCKWISE = PaintStyle(9, "clockwise", "Clockwise")
+PAINT_COUNTER_CLOCKWISE = PaintStyle(10, "counter_clockwise", "Counterclockwise")
+PAINT_TWINKLE = PaintStyle(15, "twinkle", "Twinkle")
+PAINT_GRADIENT = PaintStyle(19, "gradient", "Gradient")
+PAINT_BREATHE = PaintStyle(20, "breathe", "Breathe")
 
 
 @dataclass(frozen=True)
+class Slider:
+    low: int
+    high: int
+    start: int
+
+    def __post_init__(self) -> None:
+        if not self.low <= self.start <= self.high:
+            raise ValueError(f"slider start {self.start} is outside {self.low} to {self.high}")
+
+
+@dataclass(frozen=True, kw_only=True)
 class PaintSpec:
-    addressing: Literal["segments", "lights"] = "segments"
-    wire_indices: tuple[int, ...] = ()
-    background: Rgb = (0, 0, 0)
-    styles: tuple[PaintStyle, ...] = STANDARD_PAINT_STYLES
-    default_style: str = "clockwise"
-    default_speed: int = 50
-    default_brightness: int = 100
-    # The lamp's own upload: effect, speed, brightness, background, then each colour with its positions.
-    body: Callable[[int, int, int, Rgb, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None = None
+    addressing: Literal["segments", "lights"]
+    background: Rgb
+    styles: tuple[PaintStyle, ...]
+    default_style: str
+    speed: Slider
+    brightness: Slider
+    # None when the lamp lights its background at a level it fixes itself.
+    background_brightness: Slider | None
+    # Empty when each position is sent as its own index.
+    wire_indices: tuple[int, ...]
+    # The lamp's own upload: effect, speed, brightness, background and its level, then each colour with its positions.
+    body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None
+    # True when the editor offers every light and sends a count or position past 255 as its remainder after 256.
+    counts_wrap: bool = False
 
-
-PHYSICAL_IC_PAINT = PaintSpec(addressing="lights", background=(255, 255, 255))
+    def __post_init__(self) -> None:
+        if self.default_style not in {style.key for style in self.styles}:
+            raise ValueError(f"default paint style {self.default_style!r} is not offered")
 
 
 @dataclass(frozen=True)
@@ -50,7 +65,7 @@ class PaletteSubstyle:
     code: int
     key: str
     label: str
-    palette_min: int = 1
+    palette_min: int | None = None  # None: its effect's own fewest
 
 
 @dataclass(frozen=True)
@@ -59,13 +74,15 @@ class PaletteFamily:
     key: str
     label: str
     substyles: tuple[PaletteSubstyle, ...] = ()
-    palette_max: int = 8
-    supports_multi: bool = True
-    palette_min: int = 1
+    palette_max: int = field(kw_only=True)
+    supports_multi: bool = field(kw_only=True)
+    palette_min: int = field(kw_only=True)
     secondary_bounds: tuple[int, int] | None = None
     fixed_speed: int | None = None
     secondary_default: Rgb | None = None
     speed_min: int | None = None
+    speed_default: int | None = None
+    colours_default: tuple[Rgb, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -73,9 +90,10 @@ class OwnPaletteFamily(PaletteFamily, ABC):
     """A palette effect whose settings and body are the lamp's own."""
 
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
+    speed_min: int
 
     @abstractmethod
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         """The upload body for saved content, refusing settings the effect does not have."""
 
     @abstractmethod
@@ -83,27 +101,63 @@ class OwnPaletteFamily(PaletteFamily, ABC):
         """The controls and defaults Studio shows."""
 
 
-_WHOLE = PaletteSubstyle(0, "whole", "Whole strip")
-_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
-_SECTION_STYLES = (_WHOLE, PaletteSubstyle(1, "sections", "Sections"), _CYCLE)
+@dataclass(frozen=True)
+class PaletteEffect:
+    """A palette effect's codes and names.  A lamp offers the styles it has, within its own limits."""
+
+    code: int
+    key: str
+    label: str
+    styles: tuple[PaletteSubstyle, ...]
+
+    def offer(
+        self,
+        *styles: str,
+        colours: tuple[int, int],
+        combines: bool,
+        label: str | None = None,
+        fixed_speed: int | None = None,
+        speed_default: int | None = None,
+        colours_default: tuple[Rgb, ...] = (),
+    ) -> PaletteFamily:
+        named = {style.key: style for style in self.styles}
+        return PaletteFamily(
+            self.code,
+            self.key,
+            label or self.label,
+            tuple(named[key] for key in styles),
+            palette_min=colours[0],
+            palette_max=colours[1],
+            supports_multi=combines,
+            fixed_speed=fixed_speed,
+            speed_default=speed_default,
+            colours_default=colours_default,
+        )
+
+
+_SECTION_STYLES = (
+    PaletteSubstyle(0, "whole", "Whole"),
+    PaletteSubstyle(1, "sections", "Subsection"),
+    PaletteSubstyle(2, "cycle", "Cycle"),
+)
 _DIRECTION_STYLES = (
     PaletteSubstyle(9, "clockwise", "Clockwise"),
     PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
 )
-PALETTE_FADE = PaletteFamily(0, "fade", "Fade", _SECTION_STYLES)
-PALETTE_JUMPING = PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE))
-PALETTE_BLINKING = PaletteFamily(2, "blinking", "Blinking", _SECTION_STYLES)
-PALETTE_MARQUEE = PaletteFamily(
+PALETTE_FADE = PaletteEffect(0, "fade", "Fade", _SECTION_STYLES)
+PALETTE_JUMPING = PaletteEffect(1, "jumping", "Jumping", _SECTION_STYLES)
+PALETTE_BLINKING = PaletteEffect(2, "blinking", "Twinkle", _SECTION_STYLES)
+PALETTE_MARQUEE = PaletteEffect(
     3,
     "marquee",
     "Marquee",
     (
-        PaletteSubstyle(3, "all", "Together"),
+        PaletteSubstyle(3, "all", "Straight"),
         PaletteSubstyle(4, "gathered", "Gather"),
         PaletteSubstyle(5, "dispersive", "Disperse"),
     ),
 )
-PALETTE_MUSIC = PaletteFamily(
+PALETTE_MUSIC = PaletteEffect(
     4,
     "music",
     "Music",
@@ -112,29 +166,17 @@ PALETTE_MUSIC = PaletteFamily(
         PaletteSubstyle(6, "spectrum", "Spectrum"),
         PaletteSubstyle(7, "rolling", "Rolling"),
     ),
-    supports_multi=False,
 )
-PALETTE_STREAM = PaletteFamily(8, "stream", "Stream", _DIRECTION_STYLES)
-PALETTE_FLOW = PaletteFamily(9, "flow", "Flow", _DIRECTION_STYLES)
-PALETTE_CHASE = PaletteFamily(
-    10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
-)
-STRIP_NON_MUSIC_FAMILIES = (
-    PALETTE_FADE,
-    PALETTE_JUMPING,
-    PALETTE_BLINKING,
-    PALETTE_MARQUEE,
-    PALETTE_STREAM,
-    PALETTE_FLOW,
-    PALETTE_CHASE,
-)
+PALETTE_STREAM = PaletteEffect(8, "stream", "Chasing", _DIRECTION_STYLES)
+PALETTE_FLOW = PaletteEffect(9, "flow", "Rainbow", _DIRECTION_STYLES)
+PALETTE_CHASE = PaletteEffect(10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),))
 
 
 @dataclass(frozen=True)
 class PaletteDesign:
     """A palette effect in the lamp's own format."""
 
-    pairs: tuple[tuple[int, int], ...]  # the family and variant of each effect
+    pairs: tuple[tuple[int, int], ...]  # the family and style of each effect
     palette: tuple[Rgb, ...]
     body: bytes
 
@@ -142,12 +184,12 @@ class PaletteDesign:
 @dataclass(frozen=True)
 class PaletteSpec:
     families: tuple[PaletteFamily, ...]
-    basic_speed_min: int = 1
-    combined_speed_min: int = 0
-    default_colours: tuple[Rgb, ...] = MUSIC_PALETTE
+    basic_speed_min: int = field(kw_only=True)
+    combined_speed_min: int = field(kw_only=True)
+    default_colours: tuple[Rgb, ...] = field(kw_only=True)
     combined_families: tuple[PaletteFamily, ...] = ()  # offered when effects are combined; none: the same ones
     combined_names: tuple[str, ...] = ()  # the part each combined effect plays on, where that is what they are for
-    combined_max: int = 4
+    combined_max: int = field(kw_only=True)  # how many effects one design can combine
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
     templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID
     own_subtype: int = effect_bodies.Subtype.native_layers
@@ -155,119 +197,30 @@ class PaletteSpec:
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:
             return family.speed_min
-        return 0 if isinstance(family, OwnPaletteFamily) else self.basic_speed_min
+        return self.basic_speed_min
 
     def own_body(self, pairs: tuple[tuple[int, int], ...]) -> bool:
         """Whether the lamp builds the body itself."""
         own = {family.code for family in self.families if isinstance(family, OwnPaletteFamily)}
-        return self.encode is not None or any(code in own for code, _variant in pairs)
+        return self.encode is not None or any(code in own for code, _style in pairs)
 
     def colour_bounds(self, pairs: tuple[tuple[int, int], ...]) -> tuple[int, int]:
         by_code = {family.code: family for family in self.families}
         if not pairs or any(
             type(code) is not int
-            or type(variant) is not int
+            or type(chosen) is not int
             or code not in by_code
-            or all(style.code != variant for style in by_code[code].substyles)
-            for code, variant in pairs
+            or all(option.code != chosen for option in by_code[code].substyles)
+            for code, chosen in pairs
         ):
-            raise ValueError("palette needs known effect families and variants")
+            raise ValueError("palette needs known effect families and styles")
         minimum = max(
-            max(by_code[code].palette_min, style.palette_min)
-            for code, variant in pairs
-            for style in by_code[code].substyles
-            if style.code == variant
+            max(by_code[code].palette_min, option.palette_min or 0)
+            for code, chosen in pairs
+            for option in by_code[code].substyles
+            if option.code == chosen
         )
         return minimum, min(by_code[code].palette_max for code, _ in pairs)
-
-
-STANDARD_PALETTE = PaletteSpec(
-    families=(
-        PALETTE_FADE,
-        PALETTE_JUMPING,
-        PALETTE_BLINKING,
-        PALETTE_MARQUEE,
-        PALETTE_MUSIC,
-        PALETTE_STREAM,
-        PALETTE_FLOW,
-        PALETTE_CHASE,
-    )
-)
-WHOLE_BASIC_FAMILIES = (
-    PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(0, "whole", "Whole light"),)),
-    PaletteFamily(1, "jumping", "Jumping", (PaletteSubstyle(0, "whole", "Whole light"),)),
-    PaletteFamily(2, "blinking", "Blinking", (PaletteSubstyle(0, "whole", "Whole light"),)),
-)
-WHOLE_LIGHT_PALETTE = PaletteSpec(
-    families=(
-        *WHOLE_BASIC_FAMILIES,
-        PaletteFamily(5, "breathe", "Breathe", (PaletteSubstyle(0, "whole", "Whole light"),)),
-    ),
-    basic_speed_min=0,
-)
-
-FLOOR_LAMP_PALETTE = PaletteSpec(
-    families=(
-        PaletteFamily(0, "fade", "Fade", (PaletteSubstyle(1, "1", "Fade 1"), PaletteSubstyle(0, "2", "Fade 2"))),
-        PaletteFamily(
-            5,
-            "breathe",
-            "Breathe",
-            (
-                PaletteSubstyle(1, "1", "Breathe 1"),
-                PaletteSubstyle(0, "2", "Breathe 2"),
-                PaletteSubstyle(2, "3", "Breathe 3"),
-            ),
-        ),
-        PaletteFamily(
-            1,
-            "jumping",
-            "Jumping",
-            (PaletteSubstyle(2, "1", "Jumping 1"), PaletteSubstyle(0, "2", "Jumping 2")),
-        ),
-        PaletteFamily(24, "accumulation", "Accumulation", (PaletteSubstyle(0, "default", "Default"),)),
-        PaletteFamily(10, "chase", "Chase", (PaletteSubstyle(0, "default", "Default"),)),
-        PaletteFamily(
-            9,
-            "stream",
-            "Stream",
-            (PaletteSubstyle(13, "1", "Stream 1"), PaletteSubstyle(14, "2", "Stream 2")),
-        ),
-        PaletteFamily(25, "jet", "Jet", (PaletteSubstyle(0, "default", "Default"),)),
-        PaletteFamily(
-            4,
-            "music",
-            "Music",
-            (
-                PaletteSubstyle(8, "1", "Music 1"),
-                PaletteSubstyle(17, "2", "Music 2"),
-                PaletteSubstyle(18, "3", "Music 3"),
-                PaletteSubstyle(11, "4", "Music 4"),
-                PaletteSubstyle(16, "5", "Music 5"),
-            ),
-            supports_multi=False,
-        ),
-    ),
-    basic_speed_min=0,
-    combined_speed_min=0,
-)
-EARLY_STRIP_PALETTE = PaletteSpec(
-    families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC)
-)
-EARLY_STRIP_FOUR_COLOURS = PaletteSpec(
-    families=tuple(replace(family, palette_max=4) for family in EARLY_STRIP_PALETTE.families),
-    default_colours=MUSIC_PALETTE[:4],
-)
-
-# Backlights fix the rate of the Music effect.
-BACKLIGHT_PALETTE = replace(
-    STANDARD_PALETTE,
-    combined_speed_min=1,
-    families=tuple(
-        replace(family, fixed_speed=50) if family is PALETTE_MUSIC else family for family in STANDARD_PALETTE.families
-    ),
-)
-WHOLE_BASIC_PALETTE = PaletteSpec(families=WHOLE_BASIC_FAMILIES, basic_speed_min=0, combined_speed_min=0)
 
 
 def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
@@ -284,7 +237,10 @@ def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
         or type(family.palette_min) is not int
         or type(family.palette_max) is not int
         or not 1 <= family.palette_min <= family.palette_max <= _COLOURS_MAX
-        or any(not 1 <= style.palette_min <= family.palette_max for style in family.substyles)
+        or any(
+            style.palette_min is not None and not 1 <= style.palette_min <= family.palette_max
+            for style in family.substyles
+        )
         or not isinstance(family.supports_multi, bool)
         for family in families
     ):

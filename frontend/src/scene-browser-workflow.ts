@@ -379,6 +379,15 @@ export class SceneBrowserWorkflow {
     });
   }
 
+  public setDirection(direction: number): void {
+    const { content, saving } = this.stateValue;
+    if (saving || !this.stateUpdatesAvailable || content?.kind !== "scene_builtin") {
+      return;
+    }
+    this.contentRevision += 1;
+    this.patch({ content: { ...content, direction } });
+  }
+
   public setPalette(palette: RGB[]): void {
     if (
       this.stateValue.saving ||
@@ -448,7 +457,7 @@ export class SceneBrowserWorkflow {
       content: undefined,
       catalogueContent: undefined,
       name: scene.display_name,
-      speedIndex: scene.speed && "option_count" in scene.speed ? scene.speed.default_index : null,
+      speedIndex: scene.speed?.default_index ?? null,
     });
     try {
       const detail = await request.api.sceneDetail(request.deviceId, scene.scene_id, scene.effect_id);
@@ -1037,7 +1046,7 @@ export class SceneBrowserWorkflow {
       content: selectedContent,
       hasDefault: false,
       name: item.name,
-      speedIndex: selectedContent.speed_index ?? (scene.speed && "minimum" in scene.speed ? null : scene.speed?.default_index ?? null),
+      speedIndex: selectedContent.speed_index ?? scene.speed?.default_index ?? null,
     });
   }
 

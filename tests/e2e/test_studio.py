@@ -28,14 +28,15 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import rgbic_layers
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, NativeEffect
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
+from tests.identified import resolve_for
 from tests.lamps.editors import COMPACT, COUNTED, PRESET, STANDARD
 from tests.lamps.editors import STUDIO as MODEL
+from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
 LAMP_SKU = MODEL.sku
@@ -49,7 +50,7 @@ PAINT = {
     "brightness": 80,
     "segments": [[255, 0, 0]] * 3 + [None] * 12,
 }
-FADE = {"kind": PALETTE_KIND, "family": 0, "variant": 0, "speed": 50, "palette": [[0, 0, 255]]}
+FADE = {"kind": PALETTE_KIND, "family": 0, "style": 0, "speed": 50, "palette": [[0, 0, 255]]}
 PRESET_DRAFT = {
     "kind": "accumulation",
     "family": 948,
@@ -108,7 +109,7 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield from PRESET.describe(unit, spec, via, read)
-    yield spec.design(unit.menu.layers(rgbic_layers), via.upload_then_start("a4", fixed=254))
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start("a4", fixed=254))
 
 
 @pytest.mark.parametrize("lamp", [editor_lamp(replace(MODEL, describe=_mixed_editors))], indirect=True)
@@ -132,7 +133,7 @@ async def test_preset_studio_saves_previews_and_applies(hass, setup_entry, lamp,
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     catalogue = (await ws(client, "devices"))["result"]["devices"][0]["catalogue"]
-    assert [preset["label"] for preset in catalogue["accumulations"]] == ["Accumulation", "Accumulation Return"]
+    assert [preset["label"] for preset in catalogue["accumulations"]] == ["Stacking1", "Stacking2"]
     item = await saved(client, "Sweep draft", PRESET_DRAFT)
     assert item["content"] == PRESET_DRAFT
     mark = len(lamp.written)
@@ -177,7 +178,7 @@ async def test_layered_snapshot_reports_custom_across_reload(hass, setup_entry, 
     model = entry.runtime_data.resolved
     preset = model.layered_presets[0]
     attrs = hass.states.get(ENTITY).attributes
-    assert (attrs["effect"], attrs["color_mode"], attrs["unknown_scene_code"]) == ("off", "unknown", preset.preset_id)
+    assert (attrs["effect"], attrs["color_mode"], attrs["unknown_scene_code"]) == ("off", "unknown", 501)
     reply = await ws(
         client,
         "apply",
@@ -189,7 +190,7 @@ async def test_layered_snapshot_reports_custom_across_reload(hass, setup_entry, 
         updated_at="2026-12-01T00:00:00Z",
     )
     assert reply["result"]["deployment"]["phase"] == "confirmed"
-    assert entry.runtime_data.device.state.reported("mode") == ("scene", preset.preset_id)
+    assert entry.runtime_data.device.state.reported("mode") == ("scene", 402)
     for reload_entry in (False, True):
         if reload_entry:
             assert await hass.config_entries.async_reload(entry.entry_id)
@@ -845,9 +846,9 @@ async def test_apply_refuses_changed_identity_before_upload(hass, setup_entry, l
     device = coordinator.device
     studio = get_studio(hass)
     assert studio is not None
-    await device.release()
+    await device.link.release()
     mark = len(lamp.written)
-    changed = MODEL.resolve(firmware="1.05.00")
+    changed = resolve_for(MODEL, firmware="1.05.00")
 
     def compile_changed(*args, **kwargs):
         compiled = compile_content(*args, **kwargs)
@@ -869,7 +870,7 @@ async def test_live_refuses_changed_identity_before_upload(hass, setup_entry, la
     coordinator = entry.runtime_data
     client = await hass_ws_client(hass)
     device = coordinator.device
-    await device.release()
+    await device.link.release()
     mark = len(lamp.written)
     lamp.versions[Domain.firmware] = b"1.05.00"
     assert (await live(client, entry, 1, FADE))["success"]
@@ -887,7 +888,7 @@ async def test_retained_music_edit_refuses_changed_identity_before_upload(
     studio = get_studio(hass)
     assert studio is not None
     client = await hass_ws_client(hass)
-    changed = MODEL.resolve(firmware="1.05.00")
+    changed = resolve_for(MODEL, firmware="1.05.00")
     supersede = studio.live.supersede
 
     async def change(*args):

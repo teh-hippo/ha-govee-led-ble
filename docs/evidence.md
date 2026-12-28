@@ -15,18 +15,19 @@ before changing an existing route.  Record the previous decision and a case that
 ## Reference code that counts
 
 Compare discovery, setup and later advertisements with the same name and manufacturer data.
-Keep advertised IDs (`protocol_ids`), the last query result (`queried_protocol_id`), the selected ID
-(`selected_protocol_id`) and the rules actually used (`effective_protocol_id`) separate in diagnostics.
-An unlisted ID can select a different rule.  A registration alone does not prove a light-control route.
+Diagnostics show the advertised name and ID (`advertised`) and the decision they select (`decision`).
+An unlisted ID is refused.  A registration alone does not prove a light-control route.
 
 Use the newest version you can trace for each behaviour.  A catalogue entry does not establish which protocol versions are registered.
 The reference shows what it implements, a capture shows what travelled over the wire, and a lamp can show the physical result.
+Behaviour is proven against the reference alone.  A capture or lamp result can lead you to a fault, but never proves a
+model done and never outranks the reference.
 Our implementation and tests show what we do, not what the lamp requires.
 
 ### Identity fundamentals
 
 Which controller handles this action?  The same SKU can take different paths depending on its advertised name,
-protocol, versions or stored settings.  Distinguish what the lamp reported from what was configured or inferred.
+protocol or versions.
 See [identity and rules](architecture.md#31-identity-and-rules).
 
 ### Find the active page
@@ -68,42 +69,29 @@ Trace shared behaviour once and check which identities select it.
 
 ### Compare operation inventories
 
-Start with the reference, including actions **absent** from the checkout.  For a new model, do this before writing
-`describe`.  Record the SKU, identity predicate and provenance, action, target, starting state, selected controller,
-parameters, write sequence, replies, failures, expected visible result and evidence location/version.
+Start with the reference, including actions **absent** from the checkout.  For a new model, do this before writing `describe`.
+For each operation, record the identity that selects it, what is sent, what is read and where the evidence is.
 Keep an explicit exclusion when a neighbouring model takes a different route.
-An independent reader should derive expectations without seeing the proposed verdict.
 
-From the repository root, in the development environment:
-
-```sh
-python -m scripts.model_audit <SKU> --summary
-python -m scripts.model_audit <SKU>
-python -m scripts.model_audit <SKU> --compare "$private_claims"
-```
-
-Start with `--summary`: one row per operation with the variants that offer it.  Omit SKUs for the fleet.
-The inventory lists what we offer, not proof that it is right.  One row can hide many values,
-so compare each selectable value, setting and reply before closing it.
-Different identities can share a variant.  Check missing, unfamiliar and queried IDs separately.
+What we offer is not proof it is right; compare each selectable value, setting and reply.
+A menu that allows a value does not prove it can be sent: check the limits applied when sending.
 
 When the reference keeps one settings table for many models, compare that table with every model at once.
 A difference is a lead: the model may use another product type, or its page may replace that setting.
 Trace each feature of a page separately.  A page can replace one and share the rest.
 
-Record the compared example with each verdict.  Recheck a verdict when anything it depends on changes.
-`--compare` checks a private TSV of fingerprint, SKU, variant, operation, verdict and evidence key.
-A clean comparison means every row has a verdict, not that the verdicts are right.
+Record the compared example with each verdict.
 
 Before reversing a fix, find the case that motivated it and test both.
-If they still conflict, leave the behaviour unchanged and mark it unresolved.
+If they still conflict, follow the reference and record the case in the PR.
 When a shared reader calls a version service, check which implementation handles the model and which
 predicate returns first.  A firmware threshold in a fallback does not govern a route that returns earlier.
 
 Vary protocol ID, firmware and hardware independently.  A writer and reader that share a mistake still agree
-with each other, so compare each with the reference.  A different name is not a missing operation: follow the value.
+with each other, so take expected test bytes from the reference, never from our output, and check byte order
+in the helper that writes each number.  A different name is not a missing operation: follow the value.
 Lamps can share a command but name its values differently: check each lamp's names, not only the packet layout.
-A capture from one lamp proves only that lamp.
+A capture from one lamp is a lead about that lamp, not proof of what the model should do.
 For editors, check each authoring mode separately, including the first value beyond its limits.
 
 ### Prove the outcome
@@ -144,7 +132,4 @@ For upgrade issues, choose revisions that distinguish a regression from an exist
 
 ## Independent review
 
-When [independent review](../CONTRIBUTING.md#review-and-change-design) is needed, a second reader derives the
-expected result from the evidence rather than the proposed fix.  Check where that expectation applies.
-Resolve disagreements at the step that decides the outcome.  Say what remains uncertain and which conclusions depend on it.
-Follow any specific [release holds](release-candidates.md#release-holds).
+Follow the [review standard](review.md).

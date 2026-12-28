@@ -7,11 +7,9 @@ import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
-from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.capabilities import Capability
@@ -21,6 +19,7 @@ from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, lamp_for
+from tests.identified import resolve_for
 from tests.models import supports_static_restore
 
 UNLISTED_MODE = b"\x7b\x01"
@@ -32,7 +31,7 @@ UNLISTED_MODE = b"\x7b\x01"
     + [
         pytest.param(
             Speaks(
-                MODELS[sku].resolve(protocol="10/2", advertised=True, firmware="3.00.03", hardware="3.01.10"),
+                resolve_for(MODELS[sku], protocol="10/2", firmware="3.00.03", hardware="3.01.10"),
                 f"GBK_{sku}_EEFF",
                 b"3.00.03",
                 b"3.01.10",
@@ -120,8 +119,7 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
 async def test_registered_ceiling_controller_needs_no_fallback(hass, setup_entry, lamp, sections) -> None:
     entry = await setup_entry(lamp.speaks.model.sku)
     assert entry.runtime_data.resolved.segments == sections
-    assert not entry.runtime_data.unlisted_protocol_id
-    assert ir.async_get(hass).async_get_issue(DOMAIN, f"unlisted_protocol_id_{entry.entry_id}") is None
+    assert entry.runtime_data.device.identity.missing == []
 
 
 @pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
@@ -335,17 +333,6 @@ async def test_translated_kelvin_survives_a_restart(hass, setup_entry, lamp) -> 
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(entity).attributes["color_temp_kelvin"] == 4400
-
-
-@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
-async def test_restore_legacy_command_kelvin(hass, setup_entry, lamp) -> None:
-    entity = "light.govee_h6072"
-    lamp.power = True
-    lamp.segments = [(100, (255, 238, 222))] * 8
-    attributes = {"color_mode": "color_temp", "color_temp_kelvin": 5500}
-    mock_restore_cache_with_extra_data(hass, [(State(entity, STATE_ON, attributes), attributes)])
-    await setup_entry("H6072")
     assert hass.states.get(entity).attributes["color_temp_kelvin"] == 4400
 
 

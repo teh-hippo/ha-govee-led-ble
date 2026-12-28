@@ -11,7 +11,7 @@ meta:
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/dreamview_module
     - ../../protocol/blocks/lamp_reports
@@ -23,7 +23,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -32,7 +32,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -46,7 +46,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::counted_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -90,7 +90,7 @@ types:
           any-of:
             - standard_commands::multi_sub::scene
             - standard_commands::multi_sub::diy
-            - standard_commands::multi_sub::early_music
+            - standard_commands::multi_sub::music_0c
             - standard_commands::multi_sub::whole_static
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
@@ -101,7 +101,7 @@ types:
           cases:
             'standard_commands::multi_sub::scene': scene_with_music
             'standard_commands::multi_sub::diy': diy_selector
-            'standard_commands::multi_sub::early_music': music_write(sub.to_i)
+            'standard_commands::multi_sub::music_0c': music_write(sub.to_i)
             'standard_commands::multi_sub::whole_static': colour_write
             'standard_commands::multi_sub::music': music_write(sub.to_i)
             'standard_commands::multi_sub::static': static_cmd
@@ -281,7 +281,7 @@ types:
           cases:
             'standard_status::colour_mode::whole_static': ambiguous_reply
             'standard_status::colour_mode::static': ambiguous_reply
-            'standard_status::colour_mode::early_music': standard_status::bar_music_reply(true)
+            'standard_status::colour_mode::music_0c': standard_status::bar_music_reply(true)
             'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
@@ -326,10 +326,10 @@ types:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::palette_diy': palette_diy
             'effect_bodies::upload_subtype::music_body': music_body
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::fixed)
+        type: destined_palette(effect_bodies::destination_policy::fixed)
   power_cmd:
     seq:
       - id: is_on
@@ -392,16 +392,16 @@ types:
         value: '14 - (is_rhythm ? 1 : 0) - (is_base ? 1 : 0) - (is_base and fixed == 1 ? 4 : 0)'
       is_rhythm:
         value: >-
-          (selector == standard_commands::multi_sub::early_music.to_i and mode == early_mode::rhythm.to_i) or
+          (selector == standard_commands::multi_sub::music_0c.to_i and mode == protocol_1_1_music_mode::rhythm.to_i) or
           (selector == standard_commands::multi_sub::music.to_i and mode == selectors::music_mode::rhythm.to_i)
       is_base:
         value: >-
-          is_rhythm or (selector == standard_commands::multi_sub::early_music.to_i and
-            (mode == early_mode::energetic.to_i or mode == early_mode::impact.to_i or mode ==
-          early_mode::spray.to_i)) or
+          is_rhythm or (selector == standard_commands::multi_sub::music_0c.to_i and
+            (mode == protocol_1_1_music_mode::energetic.to_i or mode == protocol_1_1_music_mode::impact.to_i or mode ==
+          protocol_1_1_music_mode::spray.to_i)) or
           (selector == standard_commands::multi_sub::music.to_i and
             (mode == selectors::music_mode::energetic.to_i or mode == selectors::music_mode::impact.to_i or mode == selectors::music_mode::spray.to_i))
-  early_colour_frame:
+  bar_colour_frame:
     seq:
       - id: header
         contents: [0x33, 0x05, 0x0d]
@@ -409,12 +409,12 @@ types:
         type: colour_write
       - id: checksum
         type: u1
-  early_music_frame:
+  protocol_1_1_music_frame:
     seq:
       - id: header
         contents: [0x33, 0x05, 0x0c]
       - id: body
-        type: music_write(standard_commands::multi_sub::early_music.to_i)
+        type: music_write(standard_commands::multi_sub::music_0c.to_i)
       - id: checksum
         type: u1
   colour_write:
@@ -474,8 +474,6 @@ types:
     seq:
       - id: percent
         type: u1
-        valid:
-          max: 100
       - id: mask
         type: segment_mask
         size-eos: true
@@ -707,7 +705,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -723,7 +721,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -735,11 +733,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -766,7 +764,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -783,9 +781,7 @@ types:
         repeat: eos
   music_body:
     doc: >
-      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
-      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
-      bounds, defaults, style, companion values or physical IC geometry.
+      Music companion body (upload subtype 0x41): the mode, its palette and the mode's own tail.
     seq:
       - id: mode
         type: u1
@@ -834,14 +830,14 @@ types:
       - id: colour_low_byte
         type: u1
   bloom_tail:
-    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    doc: 'Bloom tail; explicit styles set both speeds.'
     seq:
       - id: no_rhythm_speed
         type: u1
       - id: rhythm_speed
         type: u1
   shiny_tail:
-    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    doc: 'Shiny tail: minimum brightness, maximum brightness and speed.'
     seq:
       - id: minimum_brightness
         type: u1
@@ -859,7 +855,7 @@ types:
       - id: speed
         type: u1
   hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds.'
     seq:
       - id: background
         type: shared_values::rgb
@@ -876,7 +872,7 @@ types:
       - id: piece_count_max
         type: u1
   piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2).'
     seq:
       - id: gradient
         type: u1
@@ -889,7 +885,7 @@ types:
       - id: off_maximum
         type: u1
   fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    doc: 'Fountain tail: start point, piece length, piece count and speed.'
     seq:
       - id: start_point
         type: u1
@@ -899,11 +895,6 @@ types:
         type: u1
       - id: speed
         type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
   day_and_night_tail:
     doc: 'Day and Night tail; piece count is not logical segment count.'
     seq:
@@ -920,7 +911,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1
@@ -953,10 +944,10 @@ types:
       - id: data
         size: 16
     instances:
-      legacy:
+      bars:
         pos: 0
         type: colour_reply
-      modern:
+      colour_layout:
         pos: 0
         type: segmented_reply
   colour_reply:
@@ -1094,7 +1085,7 @@ types:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
-  early_mode:
+  protocol_1_1_music_mode:
     0: energetic
     5: rhythm
     6: impact

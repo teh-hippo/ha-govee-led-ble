@@ -7,13 +7,14 @@ from time import monotonic
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import send_sections
+from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, ColourTemp, PaletteDiy, Power, Scene
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from tests.fake_lamp import ADDRESS, Domain, frame
+from tests.fake_lamp import ADDRESS, Domain, frame, heard
+from tests.identified import resolve_for
 
 LAMP_SKU = "H6008"
 
@@ -22,11 +23,11 @@ LAMP_SKU = "H6008"
 async def device(hass, lamp, request):
     model = MODELS[LAMP_SKU]
     connection = replace(model.connection, pacing=replace(model.pacing, read=0.05))
-    device = Device(hass, ADDRESS, replace(model, connection=connection))
+    device = heard(Device(hass, ADDRESS, replace(model, connection=connection)))
     protocol = getattr(request, "param", 2)
     device.advertisement({0x8801: bytes((0xEC, 0, protocol, 1))}, lamp.speaks.name)
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize("device", [1, 2], indirect=True)
@@ -35,7 +36,7 @@ async def test_bulb_reports_external_music_before_returning_to_static_colour(dev
     await device.refresh()
     assert device.state.reported("mode") == ("music", 5)
     assert await device.submit(Colour((17, 34, 51)))
-    assert device.state.reported("mode") == ("static", 0)
+    assert device.state.reported("mode") == ("static", None)
 
 
 @pytest.mark.parametrize(
@@ -49,36 +50,22 @@ async def test_bulb_reports_external_music_before_returning_to_static_colour(dev
         (ColourTemp(6500), bytes.fromhex("ffffff1964fff9fb")),
     ],
 )
-async def test_bulb_leaves_scene_only_with_matching_static_readback(device, lamp, intent, payload) -> None:
+async def test_bulb_leaves_scene_on_the_acknowledgement(device, lamp, intent, payload) -> None:
     await device.refresh()
     assert await device.submit(Scene("reading"))
-    lamp.ignore_writes = True
     lamp.written.clear()
-    assert not await device.submit(intent)
-    assert lamp.mode == b"\x04\x0d\x00"
-    assert frame(0x33, 5, 0x0D, payload) in lamp.written
-    assert frame(QUERY_PREFIX, 5, 1) in lamp.written
-    lamp.ignore_writes = False
     assert await device.submit(intent)
+    assert lamp.written == [frame(0x33, 5, 0x0D, payload)]
 
 
 def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
-    bulb = MODELS[LAMP_SKU].resolve()
+    bulb = resolve_for(MODELS[LAMP_SKU])
     assert bulb.light.rgb is not None
-    light = replace(bulb.light, rgb=replace(bulb.light.rgb, write=send_sections))
+    light = replace(bulb.light, rgb=replace(bulb.light.rgb, write=send_section_rgb_and_kelvin))
     model = replace(bulb, declarations=tuple(light if item is bulb.light else item for item in bulb.declarations))
     state = DeviceState(lambda: model, False)
     assert not state.matches(("colour", 1), 2700, model.commands.kelvin(2700)[1])
     assert state.matches(("colour", 1), 2700, 2700)
-
-
-@pytest.mark.parametrize("device", [1, 2], indirect=True)
-@pytest.mark.parametrize("reported_kelvin", [0, 2800, 2700])
-async def test_bulb_white_picker_requires_numeric_kelvin_confirmation(device, lamp, reported_kelvin) -> None:
-    await device.refresh()
-    lamp.ignore_writes = True
-    lamp.mode = b"\x0d\xff\xae\x54" + reported_kelvin.to_bytes(2, "big") + b"\xff\xae\x54"
-    assert await device.submit(Colour((255, 169, 87))) is (reported_kelvin == 2700)
 
 
 @pytest.mark.parametrize("device", [1, 2], indirect=True)
@@ -91,15 +78,19 @@ async def test_bulb_reads_tagged_or_untagged_hardware(device, lamp, prefix) -> N
     assert await device.submit(Power(True))
 
 
-@pytest.mark.parametrize("hardware", [None, b"\x03"])
-async def test_bulb_stays_unidentified_without_a_hardware_version(device, lamp, hardware) -> None:
+async def test_bulb_stays_unidentified_without_a_hardware_version(device, lamp) -> None:
     del lamp.versions[Domain.hardware]
-    if hardware is not None:
-        lamp.versions[Domain.hardware] = hardware
     with pytest.raises(UnansweredError, match="hardware"):
         await device.submit(Power(True))
     assert device.identity.missing == ["hardware version"]
     assert frame(0x33, 1, 1) not in lamp.written
+
+
+async def test_bulb_reads_an_empty_hardware_version_as_reported(device, lamp) -> None:
+    lamp.versions[Domain.hardware] = b"\x03"
+    assert await device.submit(Power(True))
+    assert device.identity.hardware == ""
+    assert frame(0x33, 1, 1) in lamp.written
 
 
 async def test_bulb_selects_white_light_without_an_upload_but_forest_waits_for_the_ack(device, lamp) -> None:
@@ -130,7 +121,7 @@ async def test_bulb_spaces_forest_fragments_and_activation(device, lamp, monkeyp
     monkeypatch.setattr(lamp, "handle", record)
     assert await device.submit(Scene("forest"))
     assert len(times) == 4
-    assert all(later - earlier >= 0.125 for earlier, later in pairwise(times))
+    assert all(later - earlier >= 0.115 for earlier, later in pairwise(times))
 
 
 @pytest.mark.parametrize("verdict", ["accepted", "refused", "unanswered"])

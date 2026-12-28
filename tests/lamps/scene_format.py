@@ -1,0 +1,59 @@
+"""A strip with three sections per page on both sides of its scene format change."""
+
+import json
+from collections.abc import Iterator
+from pathlib import Path
+
+from custom_components.ha_govee_led_ble.models.product import (
+    Declaration,
+    Operations,
+    Reports,
+    Specification,
+    Unit,
+)
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from tests.identified import synthetic
+from tests.lamps import choices
+from tests.lamps.colour import SECTIONED
+from tests.lamps.layered import BLANK_LAYER, twinkles
+from tests.lamps.music import strip_music
+
+
+def _scene_menu() -> SceneMenu:
+    models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
+    for path in sorted(models.glob("*/scenes.json")):
+        scenes = json.loads(path.read_text(encoding="utf-8"))["effects"]
+        if (
+            len(scenes) == 240
+            and any(scene["name"] == "Dracarys" for scene in scenes)
+            and "dreamview" not in (path.parent / f"{path.parent.name}.ksy").read_text(encoding="utf-8")
+        ):
+            return SceneMenu(path.parent.name)
+    raise RuntimeError("Missing scene format test catalogue")
+
+
+_SCENES = _scene_menu()
+
+
+def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    versioned = unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.03")
+    white = via.kelvin(2000, 9000)
+    yield spec.layout(lights=30)
+    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
+    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
+    yield spec.settings(via.gradual)
+    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned))
+    yield spec.music(strip_music, via.music, sensitivity=(0, 99))
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.paint(30, choices.paint()), via.upload_then_start)
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
+    yield spec.reports(read.mode, read.sections(3))
+
+
+HSCENEFORMAT = synthetic(
+    "HSCENEFORMAT",
+    describe,
+    Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0)),
+    protocols=("10/1",),
+)

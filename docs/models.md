@@ -25,10 +25,9 @@ is a new encoding; offering a distinct authoring operation the drawing model can
 | Moving a model's lists, defaults or presets into shared code | Ask first |
 | Adding an option, kind or branch to shared code because one lamp differs | [Let the lamp supply it](#what-only-one-lamp-does) instead |
 | Fixing a confirmed defect within the existing contract | Proceed |
-| A new decision about what to allow, confirm or restore | Ask first |
-| New control, register, intent or effect kind | Ask first |
+| New shared `Capability`, `Control`, `Register`, `Read` or `EffectKind` name | Gate review |
 | New geometry source, identity input or architectural responsibility | Ask first |
-| Change of scope or deliberate departure from the reference | Ask first |
+| Change of scope | Ask first |
 
 Ask about the change in behaviour, not the name or number of fields.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
@@ -58,7 +57,7 @@ A model's own files are declarative, apart from an [extension file](architecture
 
 | File | What it holds |
 |---|---|
-| `models/<sku>/__init__.py` | `identity`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
+| `models/<sku>/__init__.py` | `protocols`, `name_chosen`, `identify`, `connection` and `describe` using the [typed vocabulary](architecture.md#3-a-model-on-disk). |
 | `models/<sku>/<sku>.ksy` | Every message the lamp takes and sends, [in its own words](architecture.md#what-is-common-and-what-belongs-to-a-model). |
 | `models/<sku>/music.py`, `effects.py`, `video.py` | The choices it offers where they are not the standard set, passed directly to its declaration. |
 | `models/<sku>/drawing.py` and similar | An editor only it has: an `Editor` with its Studio defaults and the body it writes. |
@@ -101,8 +100,7 @@ not whether it needs approval. The [layer guide](architecture.md#2-layers) ident
 [sharing rules](architecture.md#what-is-common-and-what-belongs-to-a-model) and name shared code for what it does.
 No SKU appears in `protocol/`, `runtime/`, `effects/`, `studio/`, the HA layer or the panel.
 
-Before a shared change, say why the lamp cannot supply the difference, list the lamps that use the code and
-show the evidence for each.  Then run every test.
+Run every test after a shared change.
 Keep the change, its callers and focused tests in one coherent commit.
 A change inside one lamp's folder needs that lamp checked against the reference and its tests while you work.
 
@@ -117,10 +115,13 @@ Use separate writers for different wire layouts.
 ## Layout of `__init__.py`
 
 Use **compositional model declarations**: small typed descriptions of capabilities, operations and observations.
-Keep discovery conditions and [identity reads](model-contracts.md#status-and-confirmation) under `identity`.
+Declare `protocols`, `name_chosen` and `identify` with no defaults; see [identity and rules](architecture.md#31-identity-and-rules).
+Declare extra [identity reads](model-contracts.md#status-and-confirmation) in `identity_reads`.
 `connection` describes link behaviour.  In `describe(unit, spec, via, read)`, use `unit` for identity and menus,
 `spec` for what the product offers, `via` for how to perform it and `read` for observations.
 See [H6008](../custom_components/ha_govee_led_ble/models/h6008/__init__.py) for a complete example.
+Give shared builders this lamp's limits and starting values, such as `hopping(lights, brightness=Span(0, 50, 25), ...)`.
+If a value is missing the type checker refuses it.  Never answer that with a shared default.
 Pair each editor with its apply operation.  Declaration order is not command order.
 
 ## What only one lamp does
@@ -132,6 +133,9 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 |---|---|
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
 | Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
+| Wait before each write of a music request | `spec.music(..., before_write_interval=seconds)` |
+| Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>.with_before_write_interval(seconds)`; an `counted_upload` transfer keeps its fixed 120 ms wait |
+| Brightness algorithm in every layer of an authored layered effect | `via.<upload>.with_authored_brightness_algorithm(n)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
 | Setting with several values | `OwnProtocol(settings=...)`, sent as `SetOwn` |
 | Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |
@@ -143,6 +147,24 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 | Effect format, also used by its scenes | An `OwnBody` and its family's `read` |
 
 An editor also sends Studio its choices, ranges and labels.  Studio draws what it receives.
+
+## Names
+
+A name says what happens on the wire or to state, so the lamp's folder reads without opening shared code.
+
+- Name the behaviour: what is sent, read or decided, and under which condition.
+- Never name a time, era, source or audience: no `early`, `modern`, `legacy`, `new`, `v2` or reference terms.
+- Never use a word that needs a glossary: no `tint`, `variants`, `extra` or `misc`.
+- A condition in a name states the condition: `not_mode_0b`, not `unless_early`.
+- A shared helper name holds no lamp, family or kind.  A lamp-owned name may say what the lamp does.
+
+| Unclear | Says what happens |
+|---|---|
+| `colour_from_section_pages_tag_0b_unconfirmed` | `colour_from_section_pages_not_mode_0b` |
+| `retained_palette` | `section_pages_report_static_appearance_in_any_mode` |
+| `rgbic_layers_with_variants` | A menu in the lamp's folder, named for its entries |
+
+New and renamed shared names pass a [gate review](review.md).
 
 ## Named fields, not byte strings
 

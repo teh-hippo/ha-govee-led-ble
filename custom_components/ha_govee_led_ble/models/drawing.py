@@ -6,13 +6,12 @@ from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.transport import BODY_SIZE
-from ..protocol.writers.drawing import DrawingMode, Layer
+from ..protocol.writers.drawing import DrawingMode, Layer, Text
 from ..protocol.writers.effect_bodies import Subtype
 from .editing import Editor, EffectError, integer, rgb
 
 _UPLOAD_HEADER = 3  # marker, frame count and subtype
 _DURATION_STEP = 10
-_ACTION_MAX = 11
 _MODES = {mode.name: mode for mode in DrawingMode}
 
 
@@ -21,9 +20,50 @@ class Canvas:
     width: int
     height: int
     layers: int
-    speed_min: int = 0
+    speed_min: int
     max_upload_frames: int | None = None
     cells: int | None = None
+    rows: tuple[int, ...] = ()  # the cells on each row, centred, where rows differ in length
+
+    @property
+    def positions(self) -> tuple[int, ...]:
+        """The grid index of each cell, in cell order."""
+        if self.rows:
+            return tuple(row * self.width + column for row, count in enumerate(self.rows) for column in range(count))
+        return tuple(range(self.cells or self.width * self.height))
+
+
+@dataclass(frozen=True, slots=True)
+class TextRules:
+    """The text layers a lamp draws."""
+
+    characters: str
+    max_length: int
+    sizes: tuple[str, ...]  # the first of each is where a new layer starts
+    positions: tuple[str, ...]
+    actions: tuple[int, ...]  # in menu order
+    action: int
+    colour: Rgb
+
+    def studio(self) -> dict[str, Any]:
+        return {
+            "characters": self.characters,
+            "max_length": self.max_length,
+            "sizes": list(self.sizes),
+            "positions": list(self.positions),
+            "actions": list(self.actions),
+            "action": self.action,
+            "colour": list(self.colour),
+        }
+
+    def read(self, value: object) -> Text:
+        raw = _fields(value, "value", "colour", "size", "position")
+        words, size, position = raw["value"], raw["size"], raw["position"]
+        if not isinstance(words, str) or len(words) > self.max_length or not set(words) <= set(self.characters):
+            raise EffectError(f"drawing text takes up to {self.max_length} of the characters this light can show")
+        if size not in self.sizes or position not in self.positions:
+            raise EffectError("invalid drawing text size or position")
+        return Text(words.encode("ascii"), _colour(raw["colour"]), size, position)
 
 
 def _fields(value: object, *keys: str) -> Mapping[str, Any]:
@@ -55,15 +95,23 @@ class Drawing:
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
     duration: tuple[int, int]  # default and longest
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
+    speed: int
+    slowest: int  # the least speed the editor offers
+    modes: tuple[str, ...]
+    colour: Rgb  # of the first painted cell, over the background
+    background: Rgb
+    brightness: int
+    durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
+    action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
-    speed: int = 50
-    slowest: int = 1  # the least speed the editor offers
     still: bool = False  # a layer at speed zero holds still
-    modes: tuple[str, ...] = tuple(_MODES)
+    layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
     subtype: int = Subtype.native_layers
+    text: TextRules | None = None
+    pictures: bool = False  # a still picture can fill a painted layer
 
     @property
     def editor(self) -> Editor:
@@ -75,51 +123,65 @@ class Drawing:
         layer = {
             "role": "overlay",
             "target": "all",
-            "action": 0,
+            "action": min(self.actions["all"]),
             "speed": self.speed,
             "duration": duration,
             "priority": 1,
-            "pixels": [[255, 0, 0], *([None] * (canvas.width * canvas.height - 1))],
-        }
+            "pixels": [list(self.colour), *([None] * (canvas.width * canvas.height - 1))],
+        } | ({"brightness": self.layer_brightness} if self.layer_brightness is not None else {})
         return {
             "drawing": {
                 "width": canvas.width,
                 "height": canvas.height,
                 "max_layers": canvas.layers,
                 "duration_max": duration_max,
+                "durations": list(self.durations) or None,
                 "speed_min": self.slowest,
                 "still": self.still,
+                "layer_brightness": self.layer_brightness is not None,
                 "cells": canvas.cells,
+                "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
                 "roles": dict(self.mixed),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
+                "action_names": {str(action): name for action, name in self.action_names.items()},
                 "targets": {target: list(covers) for target, covers in self.targets.items()},
                 "single_actions": sorted(self.single_actions),
                 "ordered": [list(pair) for pair in self.ordered],
+                "text": self.text.studio() if self.text else None,
+                "pictures": self.pictures,
                 "content": {
                     "kind": "drawing",
                     "mode": "overlay",
-                    "background": [255, 255, 255],
-                    "brightness": 100,
+                    "background": list(self.background),
+                    "brightness": self.brightness,
                     "layers": [layer],
                 },
             }
         }
 
     def _layer(self, value: object, mode: str) -> Layer:
-        raw = _fields(value, "role", "target", "action", "speed", "duration", "priority", "pixels")
+        written = self.text is not None and isinstance(value, Mapping) and "text" in value
+        keys = ("role", "target", "action", "speed", "duration", "priority", "pixels", *(("text",) if written else ()))
+        raw = _fields(value, *keys, *(("brightness",) if self.layer_brightness is not None else ()))
         role, target = raw["role"], raw["target"]
         roles = {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
         if role not in roles:
             raise EffectError("invalid drawing layer role")
         if not isinstance(target, str) or target not in self.actions:
             raise EffectError("invalid drawing target")
-        action = integer(raw, "action", 0, _ACTION_MAX)
-        if action not in self.actions[target]:
+        text = self.text.read(raw["text"]) if self.text and written else None
+        actions = self.text.actions if self.text and written else self.actions[target]
+        action = integer(raw, "action", 0, max(actions))
+        if action not in actions:
             raise EffectError("invalid drawing action")
         duration = integer(raw, "duration", 100, self.duration[1])
+        if self.durations and duration not in self.durations:
+            raise EffectError("This light does not offer that drawing duration")
         if duration % _DURATION_STEP:
             raise EffectError("drawing duration must use 10 ms steps")
+        if written and raw["pixels"] != []:
+            raise EffectError("a text layer has no painted cells")
         return Layer(
             role,
             target,
@@ -127,7 +189,9 @@ class Drawing:
             integer(raw, "speed", self.canvas.speed_min, 100),
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
-            _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
+            () if written else _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
+            integer(raw, "brightness", 0, 100) if self.layer_brightness is not None else 100,
+            text,
         )
 
     def encode(self, content: Mapping[str, Any]) -> bytes:
@@ -146,8 +210,9 @@ class Drawing:
         layers = tuple(self._layer(item, mode) for item in items)
         background = _colour(raw["background"])
         brightness = integer(raw, "brightness", 1, 100)
-        if canvas.cells and any(any(layer.pixels[canvas.cells :]) for layer in layers):
-            raise EffectError(f"this drawing has only {canvas.cells} cells")
+        outside = set(range(canvas.width * canvas.height)).difference(canvas.positions)
+        if any(layer.pixels[index] for layer in layers if layer.pixels for index in outside):
+            raise EffectError(f"this drawing has only {len(canvas.positions)} cells")
         if (mode != "overlay" or len(layers) != 1) and any(layer.action in self.single_actions for layer in layers):
             raise EffectError("rotation requires one overlay")
         for role, maximum in capacity.items():

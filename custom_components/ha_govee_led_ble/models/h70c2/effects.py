@@ -7,7 +7,7 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
-from ..vocab import STANDARD_PALETTE, OwnPaletteFamily, PaletteFamily, PaletteSubstyle
+from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h70c2")
 _RGB_SIZE = 3
@@ -19,7 +19,7 @@ class _Strike(OwnPaletteFamily):
     def studio(self) -> dict[str, Any]:
         return {}
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, substyle: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         root = _WIRE.PaletteDiy()
         root.family = self.code
         body = root.body = child(_WIRE.StrikeDiy, root)
@@ -31,13 +31,54 @@ class _Strike(OwnPaletteFamily):
         return serialize(root, _STRIKE_HEAD + body.len_palette)
 
 
-PALETTE = replace(STANDARD_PALETTE, basic_speed_min=0)
+_WHOLE = PaletteSubstyle(0, "whole", "Whole")
+_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
+_SECTIONS = (_WHOLE, PaletteSubstyle(1, "sections", "Subsection"), _CYCLE)
+_DIRECTIONS = (
+    PaletteSubstyle(9, "clockwise", "Clockwise"),
+    PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
+)
+_MARQUEE = (
+    PaletteSubstyle(3, "all", "Straight"),
+    PaletteSubstyle(4, "gathered", "Gather"),
+    PaletteSubstyle(5, "dispersive", "Disperse"),
+)
+_MUSIC = (
+    PaletteSubstyle(8, "rhythm", "Rhythm"),
+    PaletteSubstyle(6, "spectrum", "Spectrum"),
+    PaletteSubstyle(7, "rolling", "Rolling"),
+)
 
-EXTENDED_PALETTE = replace(
+PALETTE = PaletteSpec(
+    families=(
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(
+            10,
+            "chase",
+            "Crossing",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=3,
+            supports_multi=False,
+            palette_min=1,
+        ),
+        PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False, palette_max=8, palette_min=1),
+    ),
+    basic_speed_min=0,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
+)
+
+PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE = replace(
     PALETTE,
     own_subtype=Subtype.palette_diy,
     families=(
-        *STANDARD_PALETTE.families,
+        *PALETTE.families,
         PaletteFamily(
             138,
             "stacking",
@@ -48,6 +89,8 @@ EXTENDED_PALETTE = replace(
             ),
             supports_multi=False,
             speed_min=1,
+            palette_max=8,
+            palette_min=1,
         ),
         PaletteFamily(
             139,
@@ -59,13 +102,18 @@ EXTENDED_PALETTE = replace(
             ),
             supports_multi=False,
             speed_min=1,
+            palette_max=8,
+            palette_min=1,
         ),
         _Strike(
             code=140,
             key="strike",
             label="Strike",
+            speed_min=0,
             substyles=(PaletteSubstyle(0, "default", "Default"),),
             supports_multi=False,
+            palette_min=1,
+            palette_max=8,
         ),
     ),
 )

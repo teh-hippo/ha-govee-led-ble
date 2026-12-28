@@ -140,7 +140,7 @@ class Defaults:
             raise EffectError("scene content did not compile as a scene")
         if check is not None:
             check(intent)
-        if body == scene.param and (speed is None or (scene.speed_range is None and speed == scene.speed_default)):
+        if body == scene.param and speed in (None, scene.speed_default):
             await self.reset_scene(entry_id, scene_id, effect_id)
             return False
         record = {
@@ -162,18 +162,13 @@ class Defaults:
         await self.docs[SCENE_DEFAULTS].update(change)
         return True
 
-    def saved_scene(
-        self, entry_id: str, key: str, scene: CatalogueScene, requested_speed: int | None = None
-    ) -> Scene | None:
-        """Resolve a scene's saved body and speed, allowing an explicit speed to override the saved one."""
+    def saved_scene(self, entry_id: str, key: str, scene: CatalogueScene) -> Scene | None:
+        """Resolve a scene's saved body and speed."""
         record = None if scene.template is None else self.scene(entry_id, *scene.template)
         if record is None:
             return None
-        speed = requested_speed
-        if speed is None:
-            saved_speed = record.get("speed_index")
-            speed = saved_speed if scene.accepts_speed(saved_speed) else None
-        return Scene(key, speed, bytes.fromhex(record["canonical_body"]))
+        speed = record.get("speed_index")
+        return Scene(key, speed if scene.accepts_speed(speed) else None, bytes.fromhex(record["canonical_body"]))
 
     async def reset_scene(self, entry_id: str, scene_id: int, effect_id: int) -> None:
         identity = f"{scene_id}:{effect_id}"

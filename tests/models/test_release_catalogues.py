@@ -10,6 +10,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import Colour, MusicIntent, PaletteDiy, frames
 from tests.fake_lamp import frame, lamp_for
+from tests.identified import resolve_for
 
 _AFTERNOON = ("Afternoon", (176, 158))
 _RELEASE_SCENES = {
@@ -44,7 +45,7 @@ _RELEASE_SCENES = {
 
 
 @pytest.mark.parametrize("sku", _RELEASE_SCENES)
-def test_release_scene_names_select_original_template(sku: str) -> None:
+def test_release_scene_names_select_their_template(sku: str) -> None:
     label, template = _RELEASE_SCENES[sku]
     options = {"effect_categories": ["scenes"], "effect_families": []}
     matches = []
@@ -64,7 +65,7 @@ def test_release_scene_names_select_original_template(sku: str) -> None:
     [("1.05.99", "3.00.00", False), ("1.06.00", "1.00.01", False), ("1.06.00", "1.00.02", True)],
 )
 def test_layered_scene_versions_are_independent_of_page_size(sku, protocol, firmware, hardware, available) -> None:
-    model = MODELS[sku].resolve(protocol=protocol, firmware=firmware, hardware=hardware)
+    model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     scenes = model.scenes
     assert scenes is not None
     versioned = [scene for scene in scenes.by_name.values() if scene.scene_format == 1]
@@ -72,7 +73,7 @@ def test_layered_scene_versions_are_independent_of_page_size(sku, protocol, firm
 
 
 def test_release_h6179_scene_name_retains_selection_code() -> None:
-    model = MODELS["H6179"].resolve()
+    model = resolve_for(MODELS["H6179"])
     names = entries(model, frozenset({"scenes"}), prefix=False)
     selected = resolve(names, "Scene: Breathe")
     assert selected is not None and model.scenes is not None
@@ -111,9 +112,10 @@ async def test_release_h607c_entry_plays_compose_scene(hass, lamp, setup_entry) 
     assert frames[-1].startswith(bytes.fromhex("330504363f0000"))
 
 
-def test_legacy_diy_slot_and_identity_refresh() -> None:
+def test_h6102_diy_slot_follows_the_protocol_id_and_firmware() -> None:
     identity = Identity(MODELS["H6102"])
-    identity.configure({"h6102_app_firmware": "1.01.19", "h6102_app_hardware": "1.00.03", "h6102_pact": "1/2"})
+    identity.advertisement({0x8803: bytes.fromhex("ec000102")}, "ihoment_H6102_EEFF")
+    identity.update({"firmware": "1.01.19", "hardware": "1.00.03"})
     assert identity.protocol_id == (1, 2)
     assert identity.hardware == "1.00.00"
     intent = PaletteDiy(((0, 0),), 50, ((1, 2, 3),), False, 37)
@@ -128,7 +130,11 @@ def test_legacy_diy_slot_and_identity_refresh() -> None:
     assert frames(identity.current, intent)[0][0] == 0xA3
 
 
-@pytest.mark.parametrize("lamp", [replace(lamp_for("H6102"), firmware=b"1.00.01", advertised={})], indirect=True)
+@pytest.mark.parametrize(
+    "lamp",
+    [replace(lamp_for("H6102"), firmware=b"1.00.01", advertised={0x8803: bytes.fromhex("ec000101")})],
+    indirect=True,
+)
 @pytest.mark.parametrize(
     ("reported", "colour", "expected"),
     [
@@ -137,8 +143,8 @@ def test_legacy_diy_slot_and_identity_refresh() -> None:
         ("010309", None, "3305010209ff0000"),
     ],
 )
-async def test_legacy_entry_retains_music_settings(lamp, setup_entry, reported, colour, expected) -> None:
-    data = {"model": "H6102", "h6102_app_firmware": "1.01.20", "h6102_app_hardware": "1.00.02", "h6102_pact": "1/1"}
+async def test_release_h6102_entry_retains_music_settings(lamp, setup_entry, reported, colour, expected) -> None:
+    data = {"model": "H6102"}
     lamp.mode = bytes.fromhex("0101070000ff")
     entry = await setup_entry("H6102", version=8, data=data.copy())
     assert entry.state is ConfigEntryState.LOADED
@@ -159,7 +165,7 @@ async def test_release_h605c_entry_keeps_data(lamp, setup_entry) -> None:
     entry = await setup_entry("H605C", version=8, data=data.copy(), options=options.copy())
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data == data and entry.options == options
-    assert entry.runtime_data.device.identity.protocol_id == (1, 1)
+    assert entry.runtime_data.device.identity.protocol_id == (1, 2)
 
 
 @pytest.mark.parametrize(
@@ -171,7 +177,7 @@ async def test_release_h605c_entry_keeps_data(lamp, setup_entry) -> None:
     ],
     indirect=True,
 )
-async def test_release_h1a42_installed_sections_and_refused_scenes(lamp, setup_entry) -> None:
+async def test_release_h1a42_installed_sections_and_offered_scenes(lamp, setup_entry) -> None:
     entry = await setup_entry("H1A42", version=8, data={"model": "H1A42"})
     assert entry.state is ConfigEntryState.LOADED
     model = entry.runtime_data.device.identity.current
@@ -181,7 +187,7 @@ async def test_release_h1a42_installed_sections_and_refused_scenes(lamp, setup_e
     assert int.from_bytes(colour[12:19], "little") == (0x0F if lamp.lights == 4 else 0x1F)
     assert {frame[2] for frame in lamp.written if frame[:2] == b"\xaa\xa5"} == ({1} if lamp.lights == 4 else {1, 2})
     assert model.scenes is not None
-    assert {42, 43}.isdisjoint(scene.code for scene in model.scenes.by_name.values())
+    assert {42, 43} <= {scene.code for scene in model.scenes.by_name.values()}
 
 
 @pytest.mark.parametrize("lamp", ["H1771", "H1A42", "H60B0", "H6125", "H6181", "H7025"], indirect=True)

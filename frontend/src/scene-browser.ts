@@ -514,7 +514,7 @@ export class GoveeSceneBrowser extends LitElement {
       </header>
 
       ${sceneHasParameterSurface(scene) || palette
-        ? this.renderParameters(speed, speedIndex, palette)
+        ? this.renderParameters(speed, speedIndex, palette, scene.directions)
         : nothing}
     `;
   }
@@ -547,7 +547,9 @@ export class GoveeSceneBrowser extends LitElement {
     speed: SceneSummary["speed"],
     speedIndex: number | undefined,
     palette: RGB[] | undefined,
+    directions: SceneSummary["directions"],
   ) {
+    const content = this.viewState.content;
     return html`
       <div class="card scene-parameters">
         ${palette
@@ -592,6 +594,20 @@ export class GoveeSceneBrowser extends LitElement {
                   .disabled=${!this.canControl || this.viewState.saving}
                   @value-changed=${(event: CustomEvent<SegmentedControlChange<number>>) => {
                     this.workflow.setSpeedIndex(event.detail.value);
+                    this.sceneParameterChanged();
+                  }}
+                ></govee-segmented-control>
+              `
+            : nothing}
+          ${directions.length && content?.kind === "scene_builtin"
+            ? html`
+                <govee-segmented-control
+                  .label=${"Direction"}
+                  .value=${content.direction}
+                  .options=${directions}
+                  .disabled=${!this.canControl || this.viewState.saving}
+                  @value-changed=${(event: CustomEvent<SegmentedControlChange<number>>) => {
+                    this.workflow.setDirection(event.detail.value);
                     this.sceneParameterChanged();
                   }}
                 ></govee-segmented-control>

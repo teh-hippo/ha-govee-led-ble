@@ -77,7 +77,7 @@ types:
             'command_op::brightness_mode': standard_commands::flag_cmd
             'command_op::light_count': light_count::operation
             'command_op::gradual': standard_commands::flag_cmd
-            'command_op::gradual_early': standard_commands::flag_cmd
+            'command_op::gradual_14': standard_commands::flag_cmd
             'command_op::current_limit': standard_commands::flag_cmd
   multi:
     seq:
@@ -104,7 +104,7 @@ types:
             - standard_queries::domain::hardware
             - standard_queries::domain::current_limit
             - standard_queries::domain::gradual
-            - standard_queries::domain::gradual_early
+            - standard_queries::domain::gradual_14
             - standard_queries::domain::physical_ic_count
             - standard_queries::domain::parts
             - standard_queries::domain::power_on_behaviour
@@ -122,7 +122,7 @@ types:
             'standard_queries::domain::hardware': standard_queries::hardware_query_body
             'standard_queries::domain::current_limit': standard_queries::zero_body
             'standard_queries::domain::gradual': standard_queries::zero_body
-            'standard_queries::domain::gradual_early': standard_queries::zero_body
+            'standard_queries::domain::gradual_14': standard_queries::zero_body
             'standard_queries::domain::physical_ic_count': standard_queries::zero_body
             'standard_queries::domain::parts': standard_queries::zero_body
             'standard_queries::domain::power_on_behaviour': power_on::query_body
@@ -147,7 +147,7 @@ types:
             - standard_status::domain::hardware
             - standard_status::domain::current_limit
             - standard_status::domain::gradual
-            - standard_status::domain::gradual_early
+            - standard_status::domain::gradual_14
             - standard_status::domain::physical_ic_count
             - standard_status::domain::parts
             - standard_status::domain::power_on_behaviour
@@ -165,7 +165,7 @@ types:
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::current_limit': current_limit_reply
             'standard_status::domain::gradual': flag_reply
-            'standard_status::domain::gradual_early': flag_reply
+            'standard_status::domain::gradual_14': flag_reply
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
             'standard_status::domain::parts': parts_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
@@ -431,7 +431,7 @@ enums:
     0x04: brightness
     0x05: multi
     0x0e: current_limit
-    0x14: gradual_early
+    0x14: gradual_14
     0x30: part_enable
     0x33: combined_enable
     0x34: swap

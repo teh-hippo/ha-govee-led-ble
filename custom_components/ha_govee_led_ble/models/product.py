@@ -2,21 +2,24 @@
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from enum import IntEnum
 from functools import cached_property, partial
 from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal, Self
 
-from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
+from ..protocol.converters import BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
-    early_commands,
+    cut_length,
+    light_count,
     masked_music,
     paired_music,
     parts,
     plain_music,
     power_on,
+    register_brightness_commands,
     standard_commands,
     standard_queries,
     whole_music,
@@ -24,25 +27,31 @@ from ..protocol.writers import (
 from . import section_colour
 from .actions import Action
 from .appearance import Appearance
-from .authoring import PHYSICAL_IC_PAINT
 from .capabilities import Capability
-from .design_routes import Choices, Editors, bind_designs
+from .design_routes import Choices, Editors, Layers, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
-    EARLY_EDITOR_ROUTE,
+    COUNTED_EDITOR_ROUTE,
     EDITOR_ROUTE,
-    FIXED_WORKSHOP_ROUTE,
-    WORKSHOP_ROUTE,
+    SCENE_402_START_ROUTE,
+    SCENE_START_ROUTE,
     EffectKind,
     EffectName,
     EffectRoute,
-    Start,
 )
 from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayout
-from .identity import IdentityPolicy
+from .identity import (
+    Advertised,
+    AwaitAdvertisement,
+    Decision,
+    IdentityUnresolvedError,
+    NameChosen,
+    ProtocolRules,
+    Rejected,
+)
 from .lamp_presets import DevicePresets
-from .layered_presets import LayerTemplates
+from .layered_presets import LayeredLayerSpec, LayerTemplates
 from .light_routes import bind_commands
 from .music import bind_music
 from .music_replies import ReadMusic
@@ -51,10 +60,20 @@ from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
-from .section_colour import SectionColour
+from .section_colour import SectionColour, SectionsShown
 from .static_colour import StaticColour
-from .status import IDENTITY_READS, Connection, ConnectRead, Pacing, PartStatus, Read, ReadName, StandardStatus
-from .versions import ReportedVersion, Version, parse
+from .status import (
+    IDENTITY_READS,
+    Connection,
+    ConnectRead,
+    Pacing,
+    PartStatus,
+    PolledRead,
+    Read,
+    ReadName,
+    StandardStatus,
+)
+from .versions import ReportedVersion
 from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
 from .video_routes import bind_video
@@ -63,6 +82,7 @@ from .vocab import (
     CONTROL_SPECS,
     INSTALLATION_DIAGRAMS,
     STANDARD_CONFIRM,
+    STRING_COUNTS,
     VIDEO_MODE_SETTINGS,
     VIDEO_SETTING_READS,
     Control,
@@ -86,18 +106,42 @@ from .vocab import (
 from .vocab import Music as MusicOptions
 
 
+class Options(Mapping[str, object]):
+    """Keyword choices fixed at declaration, hashable so a declaration can key a cache."""
+
+    __slots__ = ("_items",)
+
+    def __init__(self, items: Mapping[str, object] | None = None, /) -> None:
+        self._items = dict(items or {})
+
+    def __getitem__(self, key: str) -> object:
+        return self._items[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __hash__(self) -> int:
+        return hash(frozenset(self._items.items()))
+
+    def __repr__(self) -> str:
+        return f"Options({self._items!r})"
+
+
 @dataclass(frozen=True, slots=True)
 class Operation:
     name: str
     arguments: tuple[object, ...] = ()
-    options: Mapping[str, object] = field(default_factory=dict)
+    options: Mapping[str, object] = field(default_factory=Options)
     writer: Callable[..., Any] | None = None  # the lamp's own command, where no shared writer fits
 
     def __call__(self, *args: object, **options: object) -> Self:
-        return replace(self, arguments=args, options=MappingProxyType(options))
+        return replace(self, arguments=args, options=Options(options))
 
     def together(self, *groups: object) -> Self:
-        return replace(self, options=MappingProxyType({**self.options, "groups": groups}))
+        return replace(self, options=Options({**self.options, "groups": groups}))
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,23 +171,24 @@ class Setting(Operation):
 @dataclass(frozen=True, slots=True)
 class Menu:
     name: str
-    options: Mapping[str, object] = field(default_factory=dict)
+    options: Mapping[str, object] = field(default_factory=Options)
     paint_count: int | None = None
     choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
     editor: Editor | None = None  # the lamp's own editor, where shared code has none
+    blank_layer: LayeredLayerSpec | None = None  # what a new layered effect starts with
 
     def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None, **options: object) -> Menu:
-        return replace(self, choices=choices, editor=editor, options=MappingProxyType(options))
+        return replace(self, choices=choices, editor=editor, options=Options(options))
 
 
 @dataclass(frozen=True, slots=True)
 class Observation:
     name: str
     arguments: tuple[object, ...] = ()
-    options: Mapping[str, object] = field(default_factory=dict)
+    options: Mapping[str, object] = field(default_factory=Options)
 
     def __call__(self, *args: object, **options: object) -> Observation:
-        return replace(self, arguments=args, options=MappingProxyType(options))
+        return replace(self, arguments=args, options=Options(options))
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,13 +198,6 @@ class Brightness:
 
     def __call__(self, *, confirm: Observation) -> Brightness:
         return replace(self, confirm=confirm)
-
-    def write(self, percent: int) -> bytes:
-        if self.register is not None:
-            return early_commands.brightness(self.register.to_wire(percent))
-        if not 1 <= percent <= PERCENT_MAX:
-            raise ValueError("brightness must be between 1 and 100")
-        return standard_commands.brightness(percent)
 
     def decode(self, raw: int) -> int:
         return self.register.from_wire(raw) if self.register else brightness_percent(raw)
@@ -184,8 +222,12 @@ class Controls:
     brightness: Brightness | None = None
     rgb: StaticColour | None = None
     white: White | None = None
-    confirm_rgb: ColourRead | None = None
-    confirm_white: ColourRead | None = None
+    confirm_rgb: ColourRead | Observation | None = None  # `Reports.ack`: the lamp accepting the write
+    confirm_white: ColourRead | Observation | None = None
+
+
+# The sections a chosen white or brightness goes to, from those picked and the colour each section shows.
+type Reach = Callable[[tuple[int, ...], Callable[[int], object]], tuple[int, ...]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -195,7 +237,8 @@ class Sections:
     white: White | None = None
     brightness: Operation | None = None
     confirm: ColourRead | None = None  # None: the section pages
-    restore_order: tuple[Literal["colour", "level"], ...] = ("colour", "level")
+    white_reach: Reach | None = None  # None: only the sections picked
+    brightness_reach: Reach | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -277,11 +320,24 @@ class Upload:
             )
         )
 
+    def with_before_write_interval(self, seconds: float) -> Upload:
+        """The lamp waits this long before each write of the request, the first and the start included."""
+        return Upload(replace(self.route, before_write_interval=seconds))
+
+    def with_authored_before_write_interval(self, seconds: float) -> Upload:
+        """Layers authored without a template wait this long before each write, not as long as the templates."""
+        return Upload(replace(self.route, authored_before_write_interval=seconds))
+
+    def with_authored_brightness_algorithm(self, algorithm: int) -> Upload:
+        """Layers authored without a template travel with this brightness algorithm, whatever the content says."""
+        return Upload(replace(self.route, authored_brightness_algorithm=algorithm))
+
 
 @dataclass(frozen=True, slots=True)
 class Design:
     editor: Menu
     apply: Upload
+    confirm: Observation | None = None  # None: the mode reply
 
     @property
     def kinds(self) -> tuple[EffectName, ...]:
@@ -309,9 +365,12 @@ class Design:
 class Music:
     programmes: tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
     start: Callable[..., bytes] | None = None  # None: every effect brings its own
-    sensitivity: tuple[int, int] | None = None
+    sensitivity: tuple[int, int] = field(kw_only=True)
     confirm: Observation | None = None  # None: the mode reply
     keeps_sensitivity: bool = False
+    keeps_choices: bool = False
+    keeps_colour: bool = False
+    before_write_interval: float | None = None  # seconds before each write of a music request
 
 
 @dataclass(frozen=True, slots=True)
@@ -334,15 +393,25 @@ class Lights:
     strings: ConfiguredStrings | None = None
     physical_limit: int | None = None
 
-    def groups(self, size: int, *, limit: int, round_up: bool = True) -> SectionLayout:
+    def groups(self, size: int, *, limit: int, round_up: bool) -> SectionLayout:
         return SectionLayout(size, limit, round_up, self.maximum)
 
 
 @dataclass(frozen=True, slots=True)
 class Installation:
+    """How many lights are installed, the counts a user may choose and how the lamp is told."""
+
     lights: Lights
     counts: Sequence[int]
     per_string: int | None = None
+    calibrate: Callable[[int], list[bytes]] | None = None
+    cancel: Callable[[], bytes] | None = None
+
+    @property
+    def control(self) -> ControlName:
+        if not self.per_string:
+            return Control.LIGHT_COUNT
+        return Control.BULB_COUNT if self.per_string == 1 else Control.CONFIGURED_STRINGS
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -353,7 +422,7 @@ class SectionReport(Observation):
     colour_only: bool = False
     combined: bool = False
     colour: SectionColour | None = None
-    replay_levels_through: int | None = None
+    shown: SectionsShown | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -366,14 +435,15 @@ class MusicReport(Observation):
 class Reports:
     physical: int | None
     configured: int | None
-    tint = section_colour.TINT
-    refill = section_colour.REFILL
+    sections_show_white_rgb = section_colour.SECTIONS_SHOW_WHITE_RGB
+    steady_reply_fills_sections_white = section_colour.STEADY_REPLY_FILLS_SECTIONS_WHITE
     ack = Observation("ack")
     brightness = Observation("brightness")
     camera_status = Observation("camera_status")
     external_music = Observation("external_music")
     light_count = Observation("light_count")  # it says so itself when the count changes
     mode = Observation("mode")
+    nothing_unasked = Observation("nothing_unasked")  # the reference ignores every report the lamp sends unasked
 
     @staticmethod
     def music(reader: ReadMusic) -> MusicReport:
@@ -383,6 +453,16 @@ class Reports:
     def on_connect(*reads: ConnectRead) -> Observation:
         """The first state reads on a connection, where the lamp needs them in its own order."""
         return Observation("on_connect", reads)
+
+    @staticmethod
+    def polled(*reads: PolledRead) -> Observation:
+        """Every read that keeps a held connection up to date, where the lamp asks fewer than the standard ones."""
+        return Observation("polled", reads)
+
+    @staticmethod
+    def after_power_change(*reads: ReadName) -> Observation:
+        """The reads after power changed outside the integration, whichever way it went."""
+        return Observation("after_power_change", reads)
 
     power = Observation("power")
     prefix_status = Observation("prefix_status")
@@ -396,7 +476,7 @@ class Reports:
         colour_only: bool = False,
         combined: bool = False,
         colour: SectionColour | None = None,
-        replay_levels_through: int | None = None,
+        shown: SectionsShown | None = None,
     ) -> SectionReport:
         return SectionReport(
             size=size,
@@ -404,12 +484,17 @@ class Reports:
             colour_only=colour_only,
             combined=combined,
             colour=colour,
-            replay_levels_through=replay_levels_through,
+            shown=shown,
         )
 
     static_mode = Observation("static_mode")
     switch_mask = Observation("switch_mask")
     video = Observation("video")
+
+    @property
+    def reported_lights(self) -> int:
+        """The light count the lamp reported, or 0 before it reports one."""
+        return self.physical or 0
 
     def installed_lights(
         self, *, nominal: int, maximum: int | None = None, physical_limit: int | None = None
@@ -420,11 +505,22 @@ class Reports:
             value = nominal
         return Lights(value, maximum, physical_limit=physical_limit)
 
-    def strings(self, counts: Sequence[int], *, bulbs: int, nominal: int, physical_limit: int | None = None) -> Lights:
+    def strings(
+        self,
+        counts: Sequence[int],
+        *,
+        bulbs: int,
+        nominal: int,
+        reported: range,
+        physical_limit: int | None = None,
+    ) -> Lights:
+        capacity = max(reported) * bulbs
+        if physical_limit is not None:
+            capacity = min(capacity, physical_limit)
         value = self.configured
-        length = value * bulbs if value is not None and value in counts else nominal
-        lights = self.installed_lights(nominal=length, maximum=max(counts) * bulbs, physical_limit=physical_limit)
-        return replace(lights, strings=ConfiguredStrings(bulbs, max(counts)))
+        length = min(value * bulbs, capacity) if value is not None and value in reported else nominal
+        lights = self.installed_lights(nominal=length, maximum=capacity, physical_limit=physical_limit)
+        return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts), max(reported)))
 
 
 _strip_direction = partial(camera_controls.control, "strip_direction")
@@ -436,18 +532,19 @@ class Operations(SceneRoutes):
 
     bar_switch = PartSwitch("part_switch", writer=parts.combined, combined=True)
 
+    batched_upload_then_start = Upload(replace(EDITOR_ROUTE, transfer=Transfer.BATCHED))
     blank_screen = staticmethod(timed_blank_screen)
 
     camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))
     current_limit = Operation("current_limit", writer=partial(standard_commands.flag, "current_limit"))
-    early_gradual = Setting(
-        "gradual", writer=partial(standard_commands.flag, "gradual_early"), query=standard_queries.gradual_early
+    gradual_14 = Setting(
+        "gradual", writer=partial(standard_commands.flag, "gradual_14"), query=standard_queries.gradual_14
     )
-    early_music = staticmethod(early_commands.music_selector)
-    early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
+    music_0c = staticmethod(register_brightness_commands.music_selector)
+    counted_upload_then_start = Upload(COUNTED_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")
-    fixed_workshop_then_start = Upload(FIXED_WORKSHOP_ROUTE)
+    upload_then_start_as_scene_402 = Upload(SCENE_402_START_ROUTE)
     gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
     indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
 
@@ -473,14 +570,13 @@ class Operations(SceneRoutes):
     separate_group = SEPARATE_GROUP
     video_group = VIDEO_GROUP
     paired_music = staticmethod(paired_music.music)
-    part_level = Operation("part_level", options={"whole": True})
+    part_level = Operation("part_level", options=Options({"whole": True}))
     part_switch = PartSwitch("part_switch", writer=parts.enable)
     percent = Brightness()
     plain_music = staticmethod(plain_music.music_selector)
     power = staticmethod(standard_commands.power)
     power_return = Setting("power_on_behaviour", writer=power_on.setting, query=standard_queries.power_on_behaviour)
     power_return_state = Setting("power_on_behaviour", writer=power_on.setting, query=standard_queries.power_on_state)
-    relative_level = Operation("relative_level")
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
     @staticmethod
@@ -491,22 +587,41 @@ class Operations(SceneRoutes):
     single_music = staticmethod(whole_music.single_music_selector)
     styled_music = staticmethod(whole_music.music_selector)
     swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
-    upload_then_scene = Upload(EffectRoute(Transfer.BYTE_INDEX, Start.SCENE))
     strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
     upload_then_start = Upload(EDITOR_ROUTE)
 
-    workshop_then_start = Upload(WORKSHOP_ROUTE)
+    upload_then_start_as_scene = Upload(SCENE_START_ROUTE)
 
     def strings(
-        self, counts: Sequence[int], *, bulbs: int, nominal: int, physical_limit: int | None = None
+        self,
+        counts: Sequence[int],
+        *,
+        bulbs: int,
+        nominal: int,
+        reported: range,
+        physical_limit: int | None = None,
     ) -> Installation:
-        lights = self.reports.strings(counts, bulbs=bulbs, nominal=nominal, physical_limit=physical_limit)
+        lights = self.reports.strings(
+            counts, bulbs=bulbs, nominal=nominal, reported=reported, physical_limit=physical_limit
+        )
         return Installation(lights, counts, bulbs)
 
     def light_count(self, minimum: int, maximum: int, *, nominal: int) -> Installation:
+        """Calibrate any count by locating the last light, which a cancel abandons."""
         counts = range(minimum, maximum + 1)
         count = self.reports.physical
-        return Installation(Lights(count if count in counts else nominal, maximum), counts)
+        lights = Lights(count if count in counts else nominal, maximum)
+        return Installation(lights, counts, calibrate=light_count.direct_calibration, cancel=light_count.direct_cancel)
+
+    @staticmethod
+    def cut_length(lights: Lights, whole_metres: range, form: IntEnum) -> Installation:
+        """Set a whole-metre length directly, or any shorter one by showing those metres and locating the last light."""
+        return Installation(
+            lights,
+            range(1, whole_metres[-1] + 1),
+            calibrate=cut_length.Calibrate(form, whole_metres),
+            cancel=cut_length.Cancel(form),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -517,18 +632,25 @@ class Menus:
     drawing = Menu("drawing")
     dual_section = Menu("dual_section")
     grouped = Menu("grouped")
-    layers = Menu("layers")
+
+    @staticmethod
+    def layers(choices: Layers | None = None, *, blank: LayeredLayerSpec) -> Menu:
+        return Menu("layers", choices=choices, blank_layer=blank)
+
     native_diy = Menu("native_diy")
     native_paint = Menu("native_paint")
 
     @staticmethod
-    def paint(lights: Lights | int, choices: PaintSpec = PHYSICAL_IC_PAINT) -> Menu:
+    def paint(lights: Lights | int, choices: PaintSpec) -> Menu:
         count = lights.count if isinstance(lights, Lights) else lights
         if count is None or count < 1:
             raise ValueError("Paint requires a known light count")
         return Menu("paint", paint_count=count, choices=choices)
 
-    palettes = Menu("palettes")
+    @staticmethod
+    def palettes(choices: PaletteSpec, **options: object) -> Menu:
+        return Menu("palettes", choices=choices, options=Options(options))
+
     projection = Menu("projection")
     scenes: SceneMenu
     spatial = Menu("spatial")
@@ -542,6 +664,13 @@ class Settings:
 @dataclass(frozen=True, slots=True)
 class Observations:
     sources: tuple[Observation, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ColourPieces:
+    """How many pieces the reference's whole-lamp colour fills."""
+
+    count: int
 
 
 type Declaration = (
@@ -565,6 +694,7 @@ type Declaration = (
     | Appearance
     | OwnProtocol
     | PartStatus
+    | ColourPieces
 )
 
 
@@ -584,6 +714,10 @@ class Specification:
     @staticmethod
     def layout(*, lights: Lights | int) -> Lights:
         return lights if isinstance(lights, Lights) else Lights(lights)
+
+    @staticmethod
+    def colour_pieces(count: int) -> ColourPieces:
+        return ColourPieces(count)
 
     @staticmethod
     def actions[T: (Operation, Action)](offered: T) -> T:
@@ -622,8 +756,6 @@ class Specification:
 class Unit:
     sku: str
     _protocol: str | None
-    advertised: bool
-    unlisted: bool
     firmware: ReportedVersion
     hardware: ReportedVersion
     wifi_firmware: ReportedVersion
@@ -632,18 +764,19 @@ class Unit:
     _dependencies: set[ReadName] | None = field(default=None, compare=False, repr=False)
 
     @property
-    def protocol(self) -> str | None:
-        if self._dependencies is not None:
-            self._dependencies.add(Read.PROTOCOL_ID)
+    def protocol(self) -> str:
+        """The registered ID whose rules the lamp runs; a name-chosen controller has none."""
+        if self._protocol is None:
+            raise AttributeError(f"{self.sku} runs its name-chosen controller and has no protocol rules")
         return self._protocol
 
     @property
-    def listed(self) -> bool:
-        return self.protocol is not None and not self.unlisted
+    def name_chosen(self) -> bool:
+        return self._protocol is None
 
     @property
-    def first_board(self) -> bool:
-        return self.hardware.in_half_open_range("1.00.00", "2.00.00")
+    def hardware_1x(self) -> bool:
+        return self.hardware.seven_characters_with_major("1")
 
     @property
     def picker_palettes(self) -> bool:
@@ -653,17 +786,52 @@ class Unit:
         )
 
 
-@dataclass(frozen=True)
-class Product:
-    sku: str
-    identity: IdentityPolicy
-    describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
-    connection: Connection = field(default_factory=Connection)
-    layer_templates: LayerTemplates | None = None
+def _colour_evidence(source: ColourRead | Observation) -> Evidence:
+    if source == Reports.ack:
+        return ACK
+    if isinstance(source, Observation):
+        raise ValueError(f"colour is not confirmed by {source.name}")
+    return source
 
-    @cached_property
-    def controls(self) -> frozenset[ControlName]:
-        return frozenset(control for variant in self.variants for control in variant.controls)
+
+def reported_hardware(firmware: str | None, hardware: str | None) -> str | None:
+    return hardware
+
+
+@dataclass(frozen=True)
+class Identified:
+    """A product's decision on one set of advertisement evidence; only `Product.identified` makes one."""
+
+    product: Product
+    evidence: Advertised
+    decision: Decision
+
+
+@dataclass(frozen=True, kw_only=True)
+class Product:
+    sku: str = field(kw_only=False)
+    protocols: tuple[str, ...]
+    name_chosen: bool
+    identify: Callable[[Advertised], Decision]
+    describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
+    connection: Connection
+    layer_templates: LayerTemplates | None = None
+    identity_reads: tuple[ConnectRead, ...]
+    name_chosen_reads: tuple[ConnectRead, ...] | None = None
+    hardware: Callable[[str | None, str | None], str | None] = reported_hardware
+
+    def __post_init__(self) -> None:
+        if not self.protocols:
+            raise ValueError(f"{self.sku} lists no protocol IDs")
+
+    def identified(self, evidence: Advertised) -> Identified:
+        return Identified(self, evidence, self.identify(evidence))
+
+    def reads_for(self, *, name_chosen: bool) -> tuple[ConnectRead, ...]:
+        """The identity reads on a new connection for the controller the lamp runs."""
+        if name_chosen and self.name_chosen_reads is not None:
+            return self.name_chosen_reads
+        return self.identity_reads
 
     def control_specs[T: ControlSpec](self, kind: type[T]) -> Iterator[tuple[ControlName, T]]:
         for control in dict.fromkeys((*Control, *(name for each in self.variants for name in each.listed_controls))):
@@ -674,17 +842,16 @@ class Product:
 
     @cached_property
     def required_reads(self) -> frozenset[ReadName]:
-        reads = {step.read for step in self.identity.reads if not step.optional and step.reply_interval is None}
+        return self.required_reads_for(name_chosen=False)
+
+    def required_reads_for(self, *, name_chosen: bool) -> frozenset[ReadName]:
+        steps = self.reads_for(name_chosen=name_chosen)
+        reads = {step.read for step in steps if not step.optional and step.reply_interval is None}
         reads.update(self._inventory[1])
-        if self.identity.require_listed_protocol_id:
-            reads.add(Read.PROTOCOL_ID)
+        reads.difference_update(step.read for step in steps if step.optional)
         if Read.PHYSICAL_IC_COUNT in self.connection.bulk_connect:
             reads.add(Read.PHYSICAL_IC_COUNT)
         return frozenset(reads)
-
-    def awaits_protocol_id(self, name: str) -> bool:
-        """Whether this lamp's behaviour depends on an ID that its Bluetooth name does not already settle."""
-        return Read.PROTOCOL_ID in self.required_reads and not self.identity.name_settles_controller(name)
 
     @property
     def pacing(self) -> Pacing:
@@ -707,12 +874,12 @@ class Product:
         """Collect possible menus before setup, including predicates hidden behind earlier conditions."""
         found: list[Resolved] = []
         dependencies: set[ReadName] = set()
-        protocols: list[str | None] = [str(pair) for pair in sorted(self.identity.protocol_ids)]
-        if self.identity.accepts_original:
+        protocols: list[str | None] = list(self.protocols)
+        if self.name_chosen:
             protocols.append(None)
         for protocol in protocols:
-            points: list[set[Version | None]] = [{None, (0, 0, 0)} for _ in range(4)]
-            visited: set[tuple[Version | None, ...]] = set()
+            points: list[set[str | None]] = [{None, "0.00.00"} for _ in range(4)]
+            visited: set[tuple[str | None, ...]] = set()
             while True:
                 pending = set(product(*points)) - visited
                 if not pending:
@@ -722,31 +889,18 @@ class Product:
                     fw, hw, wifi_fw, wifi_hw = (
                         ReportedVersion(value, bounds) for value, bounds in zip(values, points, strict=True)
                     )
-                    for advertised in (
-                        (False, True) if protocol and self.identity.queries_protocol else (bool(protocol),)
-                    ):
-                        unit = Unit(
-                            self.sku,
-                            protocol,
-                            advertised,
-                            False,
-                            fw,
-                            hw,
-                            wifi_fw,
-                            wifi_hw,
-                            Menus(SceneMenu(self.folder)),
-                            dependencies,
-                        )
-                        variant = self._describe(unit, Reports(None, None), ())
-                        if variant not in found:
-                            found.append(variant)
+                    unit = Unit(
+                        self.sku, protocol, fw, hw, wifi_fw, wifi_hw, Menus(SceneMenu(self.folder)), dependencies
+                    )
+                    variant = self._describe(unit, Reports(None, None), ())
+                    if variant not in found:
+                        found.append(variant)
         return tuple(found), frozenset(dependencies)
 
     def resolve(
         self,
+        identified: Identified,
         *,
-        protocol: str | None = None,
-        advertised: bool = False,
         firmware: str | None = None,
         hardware: str | None = None,
         wifi_firmware: str | None = None,
@@ -757,16 +911,29 @@ class Product:
     ) -> Resolved:
         unit = Unit(
             self.sku,
-            protocol,
-            advertised,
-            protocol is not None and all(str(pair) != protocol for pair in self.identity.protocol_ids),
-            ReportedVersion(parse(firmware)),
-            ReportedVersion(parse(self.identity.hardware(firmware, hardware))),
-            ReportedVersion(parse(wifi_firmware)),
-            ReportedVersion(parse(wifi_hardware)),
+            self._rules(identified),
+            ReportedVersion(firmware),
+            ReportedVersion(self.hardware(firmware, hardware)),
+            ReportedVersion(wifi_firmware),
+            ReportedVersion(wifi_hardware),
             Menus(SceneMenu(self.folder)),
         )
         return self._describe(unit, Reports(lights, configured_strings), scene_groups)
+
+    def _rules(self, identified: Identified) -> str | None:
+        """Admit only this product's own decision on the evidence it was made from."""
+        if identified.product is not self or self.identify(identified.evidence) != identified.decision:
+            raise IdentityUnresolvedError(f"{self.sku} did not make this decision")
+        match identified.decision:
+            case ProtocolRules(rules=rules) if rules in self.protocols:
+                return rules
+            case NameChosen() if self.name_chosen:
+                return None
+            case Rejected(reason=reason):
+                raise IdentityUnresolvedError(f"{self.sku}: {reason.described}")
+            case AwaitAdvertisement():
+                raise IdentityUnresolvedError(f"{self.sku}: no protocol ID advertised yet")
+        raise IdentityUnresolvedError(f"{self.sku} has no rules for {identified.decision}")
 
     def _describe(self, unit: Unit, reports: Reports, scene_groups: SceneGroupLayout) -> Resolved:
         declarations = self.describe(unit, Specification(), Operations(reports), reports)
@@ -781,12 +948,8 @@ class Resolved:
     scene_groups: SceneGroupLayout
 
     @property
-    def identity(self) -> IdentityPolicy:
-        return self.product.identity
-
-    @property
-    def folder(self) -> str:
-        return self.product.folder
+    def identity_reads(self) -> tuple[ConnectRead, ...]:
+        return self.product.reads_for(name_chosen=self.unit.name_chosen)
 
     @cached_property
     def music(self) -> MusicOptions | None:
@@ -816,7 +979,8 @@ class Resolved:
     def paint_count(self) -> int:
         for design in self.designs:
             if design.editor.paint_count is not None:
-                if design.route.transfer is Transfer.BYTE_INDEX:
+                wraps = isinstance(design.editor.choices, PaintSpec) and design.editor.choices.counts_wrap
+                if design.route.transfer is Transfer.BYTE_INDEX and not wraps:
                     return min(design.editor.paint_count, 256)
                 return design.editor.paint_count
         raise ValueError("No paint editor declared")
@@ -886,10 +1050,8 @@ class Resolved:
         layout = self.layout
         count = self.sections.count if self.sections else 1
         if isinstance(count, Lights):
-            count = count.groups(1, limit=count.maximum or count.count or 1)
-        fit = any(
-            EffectKind.LAYERED in design.kinds and design.editor.options.get("resize", True) for design in self.designs
-        )
+            count = count.groups(1, limit=count.maximum or count.count or 1, round_up=True)
+        fit = any(EffectKind.LAYERED in design.kinds for design in self.designs)
         if layout is None:
             return Geometry(count, fit_layered=fit)
         return Geometry(count, layout.count, fit, layout.strings, layout.physical_limit)
@@ -931,6 +1093,11 @@ class Resolved:
         if self.static_colour is None:
             raise ValueError(f"{self.sku} with this identity has no steady colour")
         return self.static_colour
+
+    @property
+    def colour_pieces(self) -> int:
+        declared = self._one(ColourPieces)
+        return 15 if declared is None else declared.count
 
     @property
     def white_bars(self) -> tuple[tuple[int, ...], ...]:
@@ -994,12 +1161,12 @@ class Resolved:
         return tuple(route for item in self.declarations if isinstance(item, Settings) for route in item.writable)
 
     @property
-    def setting_operations(self) -> tuple[Operation, ...]:
-        return tuple(route for route in self.settings if isinstance(route, Operation))
+    def installation(self) -> Installation | None:
+        return next((route for route in self.settings if isinstance(route, Installation)), None)
 
     @property
-    def operations(self) -> tuple[Operation, ...]:
-        return tuple(item for item in self.declarations if isinstance(item, Operation))
+    def setting_operations(self) -> tuple[Operation, ...]:
+        return tuple(route for route in self.settings if isinstance(route, Operation))
 
     @property
     def actions(self) -> tuple[Action, ...]:
@@ -1013,7 +1180,7 @@ class Resolved:
         controls = set[ControlName]()
         for route in self.settings:
             if isinstance(route, Installation):
-                controls.add(Control.CONFIGURED_STRINGS if route.per_string else Control.LIGHT_COUNT)
+                controls.add(route.control)
                 continue
             controls.add(route.name)
         controls.update(name for name, setting in self.own.settings.items() if setting.spec)
@@ -1083,7 +1250,7 @@ class Resolved:
             return own.spec
         if sensor := self.own.sensors.get(control):
             return sensor
-        if control == Control.CONFIGURED_STRINGS and (layout := self.geometry.configured_strings) is not None:
+        if control in STRING_COUNTS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options)
         route = next((each for each in self.setting_operations if each.name == control), None)
         spec = (route.spec if isinstance(route, Setting) else None) or CONTROL_SPECS[control]
@@ -1103,14 +1270,6 @@ class Resolved:
         return frozenset(values)
 
     @property
-    def light_capacity(self) -> int | None:
-        """The uncut factory light count, preserved when `SectionLayout` resolves a reported count."""
-        sections = self.geometry.sections
-        if isinstance(sections, SectionLayout):
-            return sections.max_lights or self.geometry.lights
-        return self.geometry.lights
-
-    @property
     def lights(self) -> int | None:
         return self.geometry.lights
 
@@ -1125,13 +1284,20 @@ class Resolved:
     def evidence(self, capability: Capability | EffectName) -> Evidence | None:
         """What confirms a capability. A section write trusts its ACK where the section pages are not read."""
         if capability is Capability.RGB and self.light.confirm_rgb:
-            return self.light.confirm_rgb
+            return _colour_evidence(self.light.confirm_rgb)
         if capability is Capability.COLOUR_TEMP and self.light.confirm_white:
-            return self.light.confirm_white
+            return _colour_evidence(self.light.confirm_white)
         if capability in (Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP) and (
             self.sections and self.sections.confirm
         ):
             return self.sections.confirm
+        if (
+            capability is Capability.SEGMENT_BRIGHTNESS
+            and self.sections
+            and self.sections.brightness
+            and self.sections.brightness.options.get("confirm") == Reports.ack
+        ):
+            return ACK
         if capability is Capability.MUSIC and self.music_spec and self.music_spec.confirm == Reports.ack:
             return ACK
         if capability is Capability.BRIGHTNESS and self.light.brightness and self.light.brightness.confirm:
@@ -1140,8 +1306,11 @@ class Resolved:
                 return ACK
             if source == Reports.mode:
                 return Read.COLOUR_MODE
+        if capability is Capability.SCENE and self.scenes and self.scenes.confirm == Reports.ack:
+            return ACK
         if not isinstance(capability, Capability):
-            return Read.COLOUR_MODE
+            trusted = any(capability in design.kinds and design.confirm == Reports.ack for design in self.designs)
+            return ACK if trusted else Read.COLOUR_MODE
         found = STANDARD_CONFIRM.get(capability)
         if found == Read.SEGMENTS and Read.SEGMENTS not in self.reads:
             return ACK
@@ -1167,19 +1336,17 @@ class Resolved:
 
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
-        skip_gradual = any(
-            route.name == "gradual" and route.options.get("recover") is False for route in self.setting_operations
-        )
+        unrecovered = {route.name for route in self.setting_operations if route.options.get("recover") is False}
         return tuple(
             ConnectRead(read, optional=read != Read.GRADUAL or not self.status.requires_blending)
             for read in self.setting_reads
-            if read != Read.GRADUAL or not skip_gradual
+            if read not in unrecovered
         )
 
     @property
     def connect_reads(self) -> tuple[ConnectRead, ...]:
         """Individual queries on connection, excluding the combined reply and settings."""
-        return self.identity.reads + self.status.connect
+        return self.identity_reads + self.status.connect
 
     @property
     def asked_once(self) -> frozenset[ReadName]:
@@ -1193,7 +1360,7 @@ class Resolved:
             bulk.add(Read.LAMP_PRESETS)
         bulk.update(read for action in self.actions if not action.rearranges for read in action.then)
         groups = {Read.SCENE_GROUPS} if self.scene_groups_enabled else set()
-        identity = frozenset(step.read for step in self.identity.reads)
+        identity = frozenset(step.read for step in self.identity_reads)
         return identity | (self.status.reads - {Read.SCENE_GROUPS}) | frozenset(self.setting_reads) | bulk | groups
 
     @property

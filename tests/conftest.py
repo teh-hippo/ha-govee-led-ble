@@ -66,8 +66,8 @@ def lamp(hass, enable_bluetooth, request):
     info = BluetoothServiceInfo(speaks.name, ADDRESS, -60, speaks.advertised, {}, [], "local")
     inject_bluetooth_service_info(hass, info)
     lamp = SIMULATED.get(speaks.model.sku, Lamp)(speaks)
-    FakeClient.lamp = lamp
     with (
+        patch.object(FakeClient, "lamp", lamp, create=True),
         patch.dict(MODELS, {speaks.model.sku: speaks.model.product}),
         patch("custom_components.ha_govee_led_ble.runtime.ble_connection.BleakClientWithServiceCache", FakeClient),
     ):

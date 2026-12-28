@@ -17,15 +17,15 @@ from custom_components.ha_govee_led_ble.effects.content import (
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import Lights, Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
-    COLOUR_SEGMENTS,
     IDENTITY_READS,
     RED,
-    VERSION_READS,
+    STRING_COUNTS,
     Capability,
     ConnectRead,
     Control,
@@ -37,7 +37,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     SectionLayout,
     SelectSpec,
     SensorSpec,
-    Start,
     SwitchSpec,
     Transfer,
     VideoSetting,
@@ -48,13 +47,13 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers import parts as part_writers
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
-from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query, colour_segments
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from custom_components.ha_govee_led_ble.studio.projection import templates
 from tests.fake_lamp import mode_colours
 from tests.frames import frame
-from tests.models import supports_static_restore
+from tests.models import factory_lights, supports_static_restore
+from tests.templates import templates
 
 _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_RGB,
@@ -85,17 +84,17 @@ def check(model: Product) -> list[str]:
         ]
     except (ImportError, AttributeError) as error:
         errors.append(
-            f"schema {model.schema} is not generated ({error}): add models/{model.folder}/{model.schema}.ksy,"
+            f"schema {model.schema} is not generated ({error}): add models/{model.product.folder}/{model.schema}.ksy,"
             " then run make protocol"
         )
 
-    if not model.identity.protocol_ids:
+    if not model.protocols and not model.name_chosen:
         errors.append("no supported protocol IDs")
     for outcome in model.variants:
         if root is not None:
             for condition, name in (
                 (Transfer.WORD_INDEX in outcome.transfers, "WordIndexedUploadBody"),
-                (Transfer.EARLY in outcome.transfers, "EarlyUploadBody"),
+                (Transfer.COUNTED in outcome.transfers, "CountedUploadBody"),
                 (bool(outcome.status.bulk or outcome.status.bulk_connect), "BulkPayload"),
             ):
                 message = f"schema has no {name} type"
@@ -239,10 +238,12 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
             authored["painted"] = {
                 "kind": PAINTED_KIND,
                 "effect": model.paint.default_style,
-                "speed": model.paint.default_speed,
-                "brightness": model.paint.default_brightness,
+                "speed": model.paint.speed.start,
+                "brightness": model.paint.brightness.start,
                 "segments": [None] * capacity,
             }
+            if model.paint.background_brightness is not None:
+                authored["painted"]["background_brightness"] = model.paint.background_brightness.start
     if model.palette is not None and EffectKind.PALETTE in model.effects:
         family = model.palette.families[0]
         style = family.substyles[0]
@@ -250,7 +251,7 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
         authored["palette"] = {
             "kind": PALETTE_KIND,
             "family": family.code,
-            "variant": style.code,
+            "style": style.code,
             "speed": model.palette.basic_speed_min,
             "palette": palette,
         }
@@ -258,7 +259,7 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
             combined = next((family for family in model.palette.families if family.supports_multi), family)
             authored["palette_combined"] = {
                 "kind": PALETTE_COMBINED_KIND,
-                "effects": [{"family": combined.code, "variant": combined.substyles[0].code}],
+                "effects": [{"family": combined.code, "style": combined.substyles[0].code}],
                 "speed": model.palette.combined_speed_min,
                 "palette": [list(colour) for colour in model.palette.default_colours[: combined.palette_max]],
             }
@@ -307,8 +308,8 @@ def _music_targets(model: Resolved) -> list[str]:
                 try:
                     intents.frames(
                         model,
-                        intents.MusicIntent(mode.slug, colour=(1, 2, 3), power_on=False, colour_target=target),
-                    )
+                        intents.MusicIntent(mode.slug, colour=(1, 2, 3), colour_target=target),
+                    )[1:]
                 except (KeyError, TypeError, ValueError) as error:
                     errors.append(f"music {mode.slug} colour target {target} cannot be written: {error}")
     return errors
@@ -343,27 +344,25 @@ def _controls(model: Resolved) -> list[str]:
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
     if Control.LIGHT_COUNT in model.controls and (
-        not isinstance(model.geometry.sections, SectionLayout)
-        or not isinstance(model.light_capacity, int)
-        or model.light_capacity < 1
+        not isinstance(model.geometry.sections, SectionLayout) or factory_lights(model) < 1
     ):
         errors.append("light count control needs a section layout and a positive factory light count")
     if any(action.recounts for action in model.actions) and (
-        Control.CONFIGURED_STRINGS in model.controls
-        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity.reads
+        STRING_COUNTS & model.controls
+        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity_reads
         or Read.SEGMENTS not in model.reads
     ):
         errors.append("installation refresh needs a required light count, section pages and no string selector")
-    if Control.CONFIGURED_STRINGS in model.controls:
+    if STRING_COUNTS & model.controls:
         strings = model.geometry.configured_strings
         if (
             not isinstance(model.geometry.sections, SectionLayout)
             or strings is None
-            or not 1 <= strings.maximum <= 9
+            or min(strings.counts) < 1
             or strings.per_string < 1
-            or strings.maximum * strings.per_string != model.light_capacity
+            or max(strings.counts) * strings.per_string > factory_lights(model)
             or sum(
-                ConnectRead(read) in model.identity.reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
+                ConnectRead(read) in model.identity_reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )
             != 1
             or (Read.PHYSICAL_IC_COUNT in model.reads and Read.SEGMENTS not in model.reads)
@@ -513,11 +512,12 @@ def _settings(model: Resolved) -> list[str]:
         )
     ):
         errors.append("segment colour temperature must be confirmed by segment pages")
-    # What a lamp is put back to is what it reports: one that writes a value it never reads can never be put back.
+    # What a lamp is put back to is what it reports, so a value the pages never carry must be declared as such.
     if (
         supports_static_restore(model)
         and Capability.SEGMENT_BRIGHTNESS in model.capabilities
-        and model.status.queries.segments is COLOUR_SEGMENTS
+        and model.evidence(Capability.SEGMENT_BRIGHTNESS) != ACK
+        and model.status.queries.segments is colour_segments
     ):
         errors.append("segment brightness is written, but the segment pages this identity reads carry colour only")
     errors += _controls(model)
@@ -602,12 +602,9 @@ def _authoring(model: Resolved) -> list[str]:
     if model.geometry.fit_layered and EffectKind.LAYERED not in model.effects:
         errors.append("fit_layered has no layered effect route")
     for kind, route in model.effects.items():
-        if kind == "ripple_compose":  # it always plays from one scene
-            destination = route.start is Start.SCENE and route.fixed_code is not None
-        else:
-            destination = route.destination_range is not None and route.fixed_code is None
+        destination = route.destination_range is not None and route.fixed_code is None
         if route.editor is not None and (
-            route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX) or not destination
+            route.transfer not in (Transfer.BYTE_INDEX, Transfer.WORD_INDEX, Transfer.BATCHED) or not destination
         ):
             errors.append(f"{kind} encoded upload needs A3 or A4 and a selectable destination")
         if kind == EffectKind.LAYERED:
@@ -644,16 +641,11 @@ def parts(model: Resolved) -> list[str]:
     if model.status.part_status.individual and (
         not model.parts
         or any(type(p.enable) is not int or not 0 <= p.enable < 3 for p in model.parts)
-        or model.commands.writers.part_enable
-        is not (
-            part_writers.enable
-            if "touch_key" in model.status.bulk_connect or model.status.part_status.query is part_writers.device_info
-            else part_writers.indexed_enable
-        )
+        or model.commands.writers.part_enable not in (part_writers.enable, part_writers.indexed_enable)
         or model.commands.writers.part_mask is not None
         or Read.PARTS in model.status.bulk
     ):
-        errors.append("indexed parts need indices 0..2, the matching writer and no combined part read or write")
+        errors.append("indexed parts need indices 0..2, a part writer and no combined part read or write")
     return errors
 
 
@@ -667,31 +659,40 @@ def _version_checks(model: Product) -> set[Read]:
             (Read.WIFI_FIRMWARE, variant.unit.wifi_firmware),
             (Read.WIFI_HARDWARE, variant.unit.wifi_hardware),
         )
-        if version.boundaries and version.boundaries - {None, (0, 0, 0)}
+        if version.boundaries and version.boundaries - {None, "0.00.00"}
     }
 
 
 def _identity(model: Product) -> list[str]:
     errors: list[str] = []
-    # Identity is read, and the restored state shaped, before any rule applies. Other reads and capabilities may vary.
+    # Identity is read, and the restored state shaped, before any rule applies; a name-chosen controller may read less.
     variants = model.variants
-    fixed = {(m.identity, m.status.bulk_connect, m.status.retained_palette) for m in variants}
-    if len(fixed) != 1:
-        errors.append("rules must not change identity reads or retained palette")
-    reads = model.identity.reads
+    fixed = {
+        (
+            m.unit.name_chosen,
+            m.identity_reads,
+            m.status.bulk_connect,
+            m.product.connection.section_pages_report_static_appearance_in_any_mode,
+        )
+        for m in variants
+    }
+    if len(fixed) != len({each[0] for each in fixed}):
+        errors.append("rules must not change identity reads or what section pages report")
+    reads = model.identity_reads
     if any(step.read not in IDENTITY_READS for step in reads):
-        errors.append("identity.reads must not request state before resolving the model")
+        errors.append("identity_reads must not request state before resolving the model")
     if len({step.read for step in reads}) != len(reads):
-        errors.append("identity.reads must not duplicate a query")
+        errors.append("identity_reads must not duplicate a query")
     if any(step.read in IDENTITY_READS for m in variants for step in m.status.connect):
-        errors.append("identity queries belong in identity.reads, not status.connect")
-    if reads and model.connection.bulk_connect:
-        errors.append("a combined identity reply replaces individual identity reads")
-    prefix = reads[: len(VERSION_READS)]
+        errors.append("identity queries belong in identity_reads, not status.connect")
+    if model.connection.bulk_connect and {step.read for step in reads} - {Read.CONFIGURED_STRINGS}:
+        errors.append("a combined identity reply replaces every identity read but the string count")
+    versions = connect_reads()
+    prefix = reads[: len(versions)]
     used = model.required_reads | _version_checks(model)
     optional = {Read.HARDWARE} if Read.HARDWARE not in used else set()
     if not model.connection.bulk_connect and (
-        tuple(step.read for step in prefix) != tuple(step.read for step in VERSION_READS)
+        tuple(step.read for step in prefix) != tuple(step.read for step in versions)
         or any(step.optional and step.read not in optional for step in prefix)
     ):
         errors.append(
@@ -711,6 +712,7 @@ def _identity(model: Product) -> list[str]:
     readable = {step.read for step in reads if step.read in IDENTITY_READS}
     if model.connection.bulk_connect:
         readable.update((Read.FIRMWARE, Read.HARDWARE))
+        readable.update(used & {Read.WIFI_FIRMWARE, Read.WIFI_HARDWARE})
         if Read.PHYSICAL_IC_COUNT in model.connection.bulk_connect:
             readable.add(Read.PHYSICAL_IC_COUNT)
     readable.add(Read.PROTOCOL_ID)

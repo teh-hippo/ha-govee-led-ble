@@ -23,11 +23,10 @@ Use the same verified description in the model's Kaitai documentation.
 
 Finish one model, or a group proved to share a page, before starting the next.  Save findings as you go.
 Start with the [evidence guide](../../../docs/evidence.md#start-here) and its private route index.
-Search closed issues and released behaviour too when online, and record the example that would disprove the proposed route.
 Write down what the reference does before reading our declaration.  Cover these in order:
 
-1. **Page.** Find the product type and the page it opens for every protocol ID and firmware range.
-   Settings are chosen by product type first, then SKU.  Different versions can open different pages.
+1. **Page.** Find the page the reference opens for each listed protocol ID and firmware range.
+   Different versions can open different pages.
 2. **Replies.** For each reply the page reads, decode a sample with our code and compare every field.
    Include unsolicited reports and fields we drop.
 3. **Commands.** Compare the bytes sent for every control, effect and upload the page offers.
@@ -37,27 +36,38 @@ Write down what the reference does before reading our declaration.  Cover these 
 
 Call an item matching only after comparing what is sent or decoded on both sides.
 Expand every branch of a support check: it can be true for a whole product type.
-The same version check can still select the wrong format.  Check each protocol ID, not just the newest.
-An existing test shows what we do, not that it is right.
+The same version check can still select the wrong format.  Check each listed protocol ID.
 
-Then list what our [operation inventory](../../../docs/evidence.md#compare-operation-inventories) has that the reference
-lacks, and the reverse.  For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
+Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse.
+Remove the first and implement the second, as [done](#when-a-model-is-done) requires.
+For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
-Reuse a conclusion only after proving the same page, parameters and reply reader.
-Finish all five steps before starting another model, and name anything you did not reach.
+Anything you did not reach leaves the model unfinished; name it.
 Read-only work returns proposed corrections, not edits.
+
+## When a model is done
+
+A model is done only when all of these hold for every listed protocol ID, firmware range and hardware range:
+
+1. Every reachable route is traced on both sides and matches.
+2. We offer nothing the reference lacks.
+3. Every feature the reference offers is implemented, except [repository non-goals](../../../CONTRIBUTING.md#repository-non-goals).
+4. Its folder explains the lamp, follows the [naming rules](../../../docs/models.md#names) and owns its choices.
+
+Never report a model done while any item is untraced, not compared or not implemented.
+When a link is hard to find, keep tracing or prove the route unreachable in the reference.
+Prove each item against the reference alone.  Hardware tests and captures are not part of done and never outrank the reference.
+Passing tests show what we do, not that it matches.  A recorded gap is still a gap.
 
 ## Compare and act
 
 Use [model evidence](../../../docs/evidence.md) to check the claim.
-If the protocol ID is unknown, trace the routes the model can actually select.
+A missing or unlisted ID is refused; trace only the name-chosen route where the reference has one.
 Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
 
-For a confirmed fault, check the other IDs, firmware ranges and models that make the same choice.
-Fix it in the lamp's folder.  If that seems to need a shared edit, say why the lamp cannot supply the difference and
-name every lamp affected; the [sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model) decide.
-Report shared code that branches on a kind or option to work out lamp behaviour, even where today's result is right.
-Respect [approval boundaries](../../../docs/models.md#approval-boundaries).
+Fix a confirmed fault in the lamp's folder; a shared edit follows the
+[sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
+Respect [approval boundaries](../../../docs/models.md#approval-boundaries) and the [review standard](../../../docs/review.md).
 Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
 
 Describe the user impact and affected identities.  Distinguish confirmed defects from gaps in evidence.

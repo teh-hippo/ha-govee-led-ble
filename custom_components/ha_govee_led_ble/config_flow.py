@@ -28,14 +28,10 @@ from .const import (
     DOMAIN,
 )
 from .effect_names import every_category
+from .models.identity import AwaitAdvertisement, Rejected, RejectReason
 from .models.registry import MODELS, discovery_model_from_ble_name, model_from_ble_name, resolve_model
-from .protocol.advertisement import protocol_ids
-from .runtime.ble_connection import (
-    async_identifying_advertisement,
-    async_scan_for_protocol_id,
-    async_validate_ble_connection,
-)
-from .runtime.identity import Identity, ProtocolConflictError
+from .runtime.ble_connection import async_identify, async_validate_ble_connection
+from .runtime.identity import Identity
 from .studio import entry_removed
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,22 +53,13 @@ def _log_validation_failure(err: BleakError | TimeoutError) -> None:
     _LOGGER.debug("Bluetooth connection validation failed (%s): %s", type(err).__name__, details)
 
 
-def _protocol_error(sku: str, info: BluetoothServiceInfo | None, *, discovery: bool = False) -> str | None:
-    if info is None:
-        return None
-    received = bool(protocol_ids(info.manufacturer_data))
-    identity = Identity(MODELS[sku])
-    identity.advertisement(info.manufacturer_data, info.name)
-    try:
-        _ = identity.protocol_id
-    except ProtocolConflictError:
-        return "unsupported_protocol_id" if received else "missing_protocol_id"
-    policy = identity.model.identity
-    if discovery and (
-        (policy.require_named_protocol_id and not identity.protocol_known)
-        or not policy.accepts_discovery_name(info.name, has_protocol_id=received)
-    ):
-        return "not_supported"
+def _identity_error(identity: Identity) -> str | None:
+    """The abort or form error for advertisements that select no rules."""
+    match identity.decision:
+        case Rejected(reason=reason):
+            return reason.value
+        case AwaitAdvertisement():
+            return RejectReason.MISSING_PROTOCOL_ID.value
     return None
 
 
@@ -87,10 +74,13 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         return GoveeOptionsFlow()
 
     async def _advertisement_error(self, address: str, model: str) -> str | None:
-        info = await async_identifying_advertisement(self.hass, address, MODELS[model])
-        if info is not None and (advertised := model_from_ble_name(info.name)) is not None and advertised != model:
+        identity = Identity(MODELS[model])
+        info = await async_identify(self.hass, address, identity)
+        if info is None:
+            return None
+        if (advertised := model_from_ble_name(info.name)) is not None and advertised != model:
             return "model_mismatch"
-        return _protocol_error(model, info)
+        return _identity_error(identity)
 
     async def _claim(self, address: str) -> None:
         await self.async_set_unique_id(address.strip().upper())
@@ -100,19 +90,14 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
         model = discovery_model_from_ble_name(discovery_info.name)
         if model is None:
             return self.async_abort(reason="not_supported")
-        error = _protocol_error(model, discovery_info, discovery=True)
+        identity = Identity(MODELS[model])
+        identity.advertisement(discovery_info.manufacturer_data, discovery_info.name)
         scanned = self.hass.data.setdefault(_DISCOVERY_SCANS, set())
-        if (
-            error
-            and not protocol_ids(discovery_info.manufacturer_data)
-            and not MODELS[model].identity.name_settles_controller(discovery_info.name)
-            and (address := discovery_info.address) not in scanned
-        ):
+        if isinstance(identity.decision, AwaitAdvertisement) and (address := discovery_info.address) not in scanned:
             await self._claim(address)  # a configured lamp needs no scan
             scanned.add(address)
-            info = await async_scan_for_protocol_id(self.hass, address)
-            error = _protocol_error(model, info or discovery_info, discovery=True)
-        if error:
+            await async_identify(self.hass, address, identity)
+        if error := _identity_error(identity):
             bluetooth.async_clear_address_from_match_history(self.hass, discovery_info.address)
             return self.async_abort(reason=error)
         await self._claim(discovery_info.address)

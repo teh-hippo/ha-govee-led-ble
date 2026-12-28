@@ -4,7 +4,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, KelvinRange, Rgb
 from custom_components.ha_govee_led_ble.protocol.frame import parse
-from custom_components.ha_govee_led_ble.protocol.writers import early_whole_colour, whole_colour
+from custom_components.ha_govee_led_ble.protocol.writers import whole_colour, whole_colour_temperature_flag
 
 
 def test_whole_device_colour_preserves_rgb_and_kelvin_fields() -> None:
@@ -53,13 +53,13 @@ def test_a_kelvin_companion_reads_back_as_its_kelvin_within_the_range() -> None:
         (RGB_WHITE, *KelvinRange(2700, 6500)(2700), "330502ffffff01ffae54000000000000000000cf"),
     ],
 )
-def test_early_whole_colour_carries_a_flag_not_a_kelvin_value(
+def test_whole_colour_temperature_flag_carries_a_flag_not_a_kelvin_value(
     rgb: Rgb, kelvin: int, preview: Rgb, expected: str
 ) -> None:
-    assert early_whole_colour.static_colour(rgb, kelvin, preview, 1).hex() == expected
+    assert whole_colour_temperature_flag.static_colour(rgb, kelvin, preview, 1).hex() == expected
 
 
 @pytest.mark.parametrize("mask", [0, 2, 3])
-def test_early_whole_colour_rejects_segment_selection(mask: int) -> None:
+def test_whole_colour_temperature_flag_rejects_segment_selection(mask: int) -> None:
     with pytest.raises(ValueError, match="cannot select segments"):
-        early_whole_colour.static_colour((255, 0, 0), 0, (0, 0, 0), mask)
+        whole_colour_temperature_flag.static_colour((255, 0, 0), 0, (0, 0, 0), mask)

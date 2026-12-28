@@ -9,7 +9,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, EdgeBrightness, VideoIntent
-from tests.fake_lamp import ADDRESS, frame, lamp_for
+from tests.fake_lamp import ADDRESS, frame, heard, lamp_for
 from tests.models.test_h66a0_video import SPEAKS
 
 PRODUCT = MODELS["H66A0"]
@@ -18,8 +18,15 @@ PRODUCT = MODELS["H66A0"]
 @pytest.mark.parametrize("lamp", [SPEAKS, lamp_for("H6199"), lamp_for("H8604")], indirect=True)
 async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
     product = lamp.speaks.model.product
-    device = Device(
-        hass, ADDRESS, replace(product, connection=replace(product.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(
+                product,
+                connection=replace(product.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+            ),
+        )
     )
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     query = frame(0xAA, 0xAE, 1)
@@ -60,13 +67,20 @@ async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
         ]
         assert not device.state.field("relative_brightness").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> None:
-    device = Device(
-        hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    device = heard(
+        Device(
+            hass,
+            ADDRESS,
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+            ),
+        )
     )
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
     lamp.edges = bytes([1, 3, 10, 20, 30])
@@ -76,13 +90,13 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
         assert lamp.mode[1] == 1
         assert [f for f in lamp.written if f[1] == 0xAE or f[:3] == b"\x33\xa9\x0b"] == [frame(0xAA, 0xAE, 1)]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)
 @pytest.mark.parametrize("count", [4, 6])
 async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> None:
-    device = Device(hass, ADDRESS, lamp.speaks.model.product)
+    device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     levels = (12, 34, 56, 78)
     query = frame(0xAA, 0xAE, 1)
@@ -94,4 +108,4 @@ async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> N
         assert await device.submit(EdgeBrightness(levels))
         assert [f for f in lamp.written if f[1] == 0xAE] == [query, frame(0x33, 0xAE, 1, count, *levels, 42, 17), query]
     finally:
-        await device.release()
+        await device.link.release()

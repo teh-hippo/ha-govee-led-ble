@@ -36,12 +36,9 @@ def v1_transform(data: bytes, key: bytes, *, encrypt: bool) -> bytes:
     return blocks.update(data[:boundary]) + blocks.finalize() + tail.update(data[boundary:]) + tail.finalize()
 
 
-def build_v1_request(step: Any, *, random: bytes | None = None) -> bytes:
-    random = os.urandom(RANDOM_SIZE) if random is None else random
-    if len(random) != RANDOM_SIZE:
-        raise EncryptionError(EncryptionReason.INVALID_KEY_LENGTH)
+def build_v1_request(step: Any) -> bytes:
     request = child(Encryption.V1Request, SCHEMA)
-    request.magic, request.step, request.random = SCHEMA.v1_handshake_magic, step, random
+    request.magic, request.step, request.random = SCHEMA.v1_handshake_magic, step, os.urandom(RANDOM_SIZE)
     return v1_transform(serialize_frame(request), HANDSHAKE_KEY, encrypt=True)
 
 

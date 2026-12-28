@@ -22,9 +22,10 @@ from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE, Domain
+from tests.identified import resolve_for
 from tests.lamps.editors import STUDIO
 
-MODEL = STUDIO.resolve(firmware="1.06.10")
+MODEL = resolve_for(STUDIO, firmware="1.06.10")
 assert MODEL.scenes is not None
 SCENE = next(iter(scenes(MODEL.scenes.catalogue).values())).label
 LAMP_SKU = MODEL.sku
@@ -119,7 +120,7 @@ async def test_setup_waits_for_identity(hass, hass_client, setup_entry, lamp, qu
 
 async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp) -> None:
     entry = await setup_entry(MODEL.sku)
-    newer = hass.states.get(ENTITY).attributes["effect_list"]
+    before_update = hass.states.get(ENTITY).attributes["effect_list"]
 
     lamp.versions[Domain.firmware] = b"1.05.00"  # an update reboots the lamp, which ends the link
     lamp.clients[-1].lost(lamp.clients[-1])
@@ -127,7 +128,7 @@ async def test_a_firmware_change_sets_the_lamp_up_again(hass, setup_entry, lamp)
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert hass.states.get(ENTITY).attributes["effect_list"] != newer  # scene format 0 runs fewer scenes
+    assert hass.states.get(ENTITY).attributes["effect_list"] != before_update  # scene format 0 runs fewer scenes
 
 
 async def test_a_lost_link_keeps_the_effect_list(hass, setup_entry, lamp) -> None:
@@ -147,7 +148,7 @@ async def test_availability_recovers_when_a_scanner_sees_the_lamp_again(hass, se
         patch.object(bluetooth, "async_register_callback") as register,
     ):
         entry = await setup_entry(MODEL.sku)
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     info = bluetooth.async_last_service_info(hass, ADDRESS)
     track.call_args.args[1](info)
     assert hass.states.get(ENTITY).state == "unavailable"
@@ -173,7 +174,7 @@ async def test_setup_reports_a_lamp_that_has_not_been_seen(setup_entry, lamp) ->
 
 async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp, caplog) -> None:
     entry = await setup_entry(MODEL.sku)
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     clients = len(lamp.clients)
 
     caplog.set_level(logging.INFO, logger="custom_components.ha_govee_led_ble.coordinator")
@@ -251,6 +252,10 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         "set_segment_brightness",
         "set_segment_color",
         "set_segment_color_temp",
+        "start_breathing",
+        "start_game",
+        "start_game_round",
+        "stop_game_round",
         "swap_light_bars",
     ]
 

@@ -108,7 +108,6 @@ types:
             - standard_queries::domain::hardware
             - standard_queries::domain::configured_strings
             - standard_queries::domain::power_on_behaviour
-            - standard_queries::domain::gradual
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -117,7 +116,7 @@ types:
           cases:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::segments': segment_query_body(10)
+            'standard_queries::domain::segments': segment_query_body(19)
             _: zero_body
   status_reply:
     params:
@@ -138,7 +137,6 @@ types:
             - standard_status::domain::hardware
             - standard_status::domain::configured_strings
             - standard_status::domain::power_on_behaviour
-            - standard_status::domain::gradual
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -152,7 +150,6 @@ types:
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::configured_strings': configured_strings_reply
             'standard_status::domain::power_on_behaviour': boolean_reply
-            'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
     seq:
@@ -536,7 +533,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: substyle
         type: u1
       - id: speed
         type: u1
@@ -552,7 +549,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_substyle
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -564,11 +561,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_substyle:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: substyle
         type: u1
   strike_diy:
     seq:
@@ -595,7 +592,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: substyle
         type: u1
       - id: speed
         type: u1
@@ -673,13 +670,6 @@ types:
     instances:
       state:
         value: 'enabled != 0 ? 1 : 0'
-  flag_reply:
-    doc: Only the first byte is the value.
-    seq:
-      - id: value
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   segment_page_reply:
     doc: |
       Brightness and colour by segment. A page can have more slots than segments;
@@ -741,31 +731,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   ack_reply:
     params:
       - id: protocol

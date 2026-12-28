@@ -1,4 +1,4 @@
-"""Scenes on the early firmware."""
+"""Scenes below firmware 1.03.01."""
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
@@ -15,4 +15,4 @@ def _scene(_m: Resolved, reply: Any) -> Mapping[Any, object]:
     return {} if number is None else {"mode": ("scene", number)}
 
 
-EARLY_SCENES = OwnProtocol(replies={"colour_mode": _scene})
+SCENES_BELOW_1_03_01 = OwnProtocol(replies={"colour_mode": _scene})

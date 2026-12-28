@@ -473,9 +473,7 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Layout 0 keeps the colours in a palette after the steps; layout 1 keeps them in each step.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -516,7 +514,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   layered_effect:
@@ -729,7 +727,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -745,7 +743,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -757,11 +755,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -788,7 +786,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -805,9 +803,7 @@ types:
         repeat: eos
   music_body:
     doc: >
-      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
-      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
-      bounds, defaults, style, companion values or physical IC geometry.
+      Music companion body (upload subtype 0x41): the mode, its palette and the mode's own tail.
     seq:
       - id: mode
         type: u1
@@ -856,14 +852,14 @@ types:
       - id: colour_low_byte
         type: u1
   bloom_tail:
-    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    doc: 'Bloom tail; explicit styles set both speeds.'
     seq:
       - id: no_rhythm_speed
         type: u1
       - id: rhythm_speed
         type: u1
   shiny_tail:
-    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    doc: 'Shiny tail: minimum brightness, maximum brightness and speed.'
     seq:
       - id: minimum_brightness
         type: u1
@@ -881,7 +877,7 @@ types:
       - id: speed
         type: u1
   hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds.'
     seq:
       - id: background
         type: shared_values::rgb
@@ -898,7 +894,7 @@ types:
       - id: piece_count_max
         type: u1
   piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2).'
     seq:
       - id: gradient
         type: u1
@@ -911,7 +907,7 @@ types:
       - id: off_maximum
         type: u1
   fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    doc: 'Fountain tail: start point, piece length, piece count and speed.'
     seq:
       - id: start_point
         type: u1
@@ -921,11 +917,6 @@ types:
         type: u1
       - id: speed
         type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
   day_and_night_tail:
     doc: 'Day and Night tail; piece count is not logical segment count.'
     seq:

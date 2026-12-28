@@ -1,11 +1,12 @@
 """Build light controls, device settings and status queries."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from ...models.own_protocol import OwnSetting, Recall
 from ...models.product import Part, Resolved
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
+    NO_COLOUR,
     Control,
     Read,
     ReadName,
@@ -15,7 +16,6 @@ from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     bulk_status,
-    light_count,
     standard_commands,
     standard_queries,
 )
@@ -46,9 +46,11 @@ from .requests import (
 )
 
 
-def cancel_light_count(m: Resolved) -> bytes:
-    """Build the guarded cancel frame that exits cuttable-strip calibration mode."""
-    return guard(m.schema, [light_count.direct_cancel()], m.transfers)[0]
+def cancel_light_count(m: Resolved) -> bytes | None:
+    """Build the guarded frame that exits the lamp's light-count calibration, where it has one."""
+    if (installation := m.installation) is None or installation.cancel is None:
+        return None
+    return guard(m.schema, [installation.cancel()], m.transfers)[0]
 
 
 def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
@@ -61,6 +63,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Brightness(percent):
             return [write.brightness(cmd.brightness(percent))]
         case Colour(rgb):
+            if rgb == NO_COLOUR and m.colour_pieces > 1:
+                raise ValueError("no colour is taken only by chosen sections on a lamp with more than one colour piece")
             return [m.settable_colour.write(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
@@ -76,10 +80,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             return [_kelvin(m, segments, kelvin, companion)]
         case PartPower(key, on, mask):
             return [_part_power(m, key, on, mask)]
-        case RunAction(name):
+        case RunAction(name, options):
             if (action := m.action(name)) is None:
                 raise ValueError(f"{m.sku} with this identity cannot {name.replace('_', ' ')}")
-            return action.frames()
+            return action.frames(options)
         case Query(Read.COLOUR_MODE, standalone=True):
             return [m.status.queries.colour_mode()]
         case Query(Read.SEGMENTS, group, standalone=True):
@@ -89,15 +93,23 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case SetRegister():
             return _register_frames(m, intent)
         case SetLightCount(count):
-            if Control.LIGHT_COUNT not in m.controls:
+            installation = m.installation
+            if Control.LIGHT_COUNT not in m.controls or installation is None or installation.calibrate is None:
                 raise ValueError(f"{m.sku} with this identity has no light count setting")
-            capacity = m.light_capacity
-            if isinstance(count, bool) or capacity is None or not 1 <= count <= capacity:
-                raise ValueError(f"light count must be between 1 and {capacity}")
-            return light_count.direct_calibration(count)
+            counts = installation.counts
+            if isinstance(count, bool) or count not in counts:
+                raise ValueError(f"light count must be one of {_counts_text(counts)}")
+            return installation.calibrate(count)
         case SetOwn():
             return own_setting(m, intent).write(m, intent.values)
     raise ValueError(f"unknown intent {intent!r}")
+
+
+def _counts_text(counts: Sequence[int]) -> str:
+    if not isinstance(counts, range):
+        return ", ".join(map(str, counts))
+    steps = f" in steps of {counts.step}" if counts.step != 1 else ""
+    return f"{counts[0]} to {counts[-1]}{steps}"
 
 
 def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
@@ -140,7 +152,7 @@ def _query(m: Resolved, read: ReadName, group: int) -> bytes:
         return bulk_status.query((read,))
     queries = m.status.queries
     if read == Read.POWER:
-        return queries.power()
+        return standard_queries.power()
     if read == Read.APPEARANCE and m.appearance:
         return m.appearance.query()
     if read == Read.PARTS and (part_query := m.status.part_status.query):

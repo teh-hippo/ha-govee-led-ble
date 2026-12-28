@@ -16,7 +16,7 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     root.body.rgb_direct = rgb_node(root.body, rgb_direct)
     root.body.kelvin = kelvin
     root.body.rgb_preview = rgb_node(root.body, preview)
-    # Legacy whole-lamp white uses a fixed ff 00 pair, unlike the big-endian RGB selection.
+    # Whole-lamp white uses a fixed ff 00 pair, unlike the big-endian RGB selection.
     root.body.mask = 0xFF00 if kelvin and mask == _ALL_SECTIONS else mask
     return serialize_frame(root)
 

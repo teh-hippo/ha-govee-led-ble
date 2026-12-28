@@ -48,7 +48,7 @@ The 10.0 rebuild brought existing models into support without requiring new hard
 | --- | --- |
 | Strip lights | **H1A42**, **H1A43**, **H1AB2**, **H6117**, **H6125**, **H6127**, **H612A**, **H6138**, **H6139**, **H613B**, **H613C**, **H613D**, **H613E**, **H6144**, **H6159**, **H617A**, **H617C**, **H617E**, **H617F**, **H618A**, **H6195**, **H619A**, **H61E5**, **H61F5** |
 | TV backlights, light bars and sync boxes | **H6042**, **H6046**, **H6053**, **H605C**, **H6097**, **H6099**, **H6102**, **H6179**, **H6181**, **H6182**, **H6199**, **H66A0**, **H8604** |
-| Lamps, ceiling lights and projectors | **H1771**, **H601C**, **H6020**, **H6022**, **H6072**, **H6076**, **H607C**, **H6093**, **H60A1**, **H60A4**, **H60A6**, **H60B0**, **H60B2** |
+| Lamps, ceiling lights and projectors | **H1771**, **H601C**, **H6020**, **H6022**, **H6072**, **H6076**, **H607C**, **H6093**, **H60A1**, **H60A6**, **H60B0**, **H60B2** |
 | Bulbs | **H6006**, **H6008**, **H600A**, **H600B** |
 | String, curtain and outdoor lights | **H7020**, **H7025**, **H7029**, **H7046**, **H705A**, **H705F**, **H70B1**, **H70C2** |
 
@@ -121,6 +121,13 @@ Available controls depend on the model and firmware.
 - On H6042, target the main light with `ha_govee_led_ble.set_logo` to change the logo effect independently.
   Supply both `color: [255, 80, 0]` and `brightness: 40` (1–100%) for a custom logo, or omit both for automatic mode.
   Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.
+- On H607C and H6022, `start_breathing` plays a `relaxing`, `balance`, `focus` or `quick` programme and can choose
+  `inhale_color`, `hold_color`, `exhale_color` and, for `balance`, `second_hold_color`, along with `duration` (1–60 minutes), `brightness` (20–100%) and `light_off`.
+- On H70C2 with firmware 1.00.10 or later, `start_game` starts `game: sound_wave` or `game: clap` at `sensitivity` 0–99 (default 50).
+  The sound wave game takes `level` 1–7 (default 2).
+  The clap game takes `display: cycle` (default) or `display: action` at `difficulty` `low` (default), `medium` or `high`.
+  In the action display, `start_game_round` starts a five-minute round and `stop_game_round` ends it early.
+  The **Game** sensor shows the game the lamp last reported and its settings, and **Game result** shows whether the last round was won.
 - `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  Each effect uses its own number on the light;
   `diy_destination` is optional and overrides it.
 - For an existing DreamView group, `set_dreamview_switch`, `set_dreamview_saturation`, `set_dreamview_video_settings`
@@ -142,8 +149,7 @@ Do not repeat an uncertain write just to capture a log.
 
 If Home Assistant reports an unsupported Bluetooth protocol ID, adding the light by address will not bypass the check.
 If it says the ID has not been received, move an adapter or proxy closer and check that it is not set to passive scanning.
-H6179 needs 1/1 on original Bluetooth names and 10/1 or 10/2 on `GBK_` names.
-H6181 and H6182 accept their original Bluetooth names or a `GBK_` name with a [listed protocol ID](docs/compatibility.md#breaking-changes).
+H6181 and H6182 accept a name that chooses the controller, or a `GBK_` name with a [listed protocol ID](docs/compatibility.md#breaking-changes).
 
 If setup is retrying, download the integration diagnostics before reloading or removing the entry.  They include the recent connection trace and the setup failure reason.
 For a manual add that did not create an entry, enable integration debug logging before trying again, then save the Home Assistant log.

@@ -2,79 +2,125 @@
 
 from collections.abc import Iterator
 
-from ..identity import product_identity
+from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
-from ..vocab import STANDARD_MUSIC_MODES, StaticColour, on_pages, or_as_tint, send_sections
-from .colour import original_colour
-from .music import ORIGINAL, early_selector, modern_reply, original_reply
+from ..status import Connection, Pacing, Read
+from ..vocab import (
+    StaticColour,
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
+from .blank_layer import BLANK_LAYER
+from .boards import frk_v1
+from .colour import SendShownRgbAndKelvin, colour_or_its_reported_white
+from .music import (
+    PROTOCOL_1_1_MUSIC,
+    STANDARD_MUSIC,
+    protocol_1_1_music_reply,
+    reversed_rhythm_style_selector,
+    styled_music_reply,
+)
+from .palette import PALETTE
 from .settings import GRADIENT, STRIP_DIRECTION
-from .video import video, white_balance
+from .video import BLANK_SCREEN_TIMERS, video, white_balance
 
-identity = product_identity(protocols=("1/1", "2/1", "3/1", "4/1"), optional=("wifi_firmware", "wifi_hardware"))
-connection = Connection(optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL))
+protocols = ("1/1", "2/1", "3/1", "4/1")
+name_chosen = False
+identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL),
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    if not unit.listed:
-        yield spec.light(power=via.power)
-        return
-    original = unit.protocol == "1/1"
+    protocol_1_1 = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
-    expanded = (
+    uploads_scenes_and_plays_video_sound = (
         unit.protocol in ("3/1", "4/1")
-        or (fw.at_least("1.06.01") and hw.at_least("1.00.00") and hw.below("2.00.00"))
-        or (
-            fw.at_least("1.07.02")
-            and hw.at_least("3.00.00")
-            and hw.below("4.00.00")
-            and (hw.below("3.04.00") or hw.at_least("3.05.00"))
+        or (fw.at_least("1.06.01") and unit.hardware_1x)
+        or (fw.at_least("1.07.02") and frk_v1(hw))
+    )
+    white = via.kelvin(2000, 9000, palette_aliases=True)
+    colour = (
+        StaticColour(
+            SendShownRgbAndKelvin(white.kelvin),
+            colour_from_section_pages,
+            colour_or_its_reported_white,
+            swatches=white.kelvin,
+        )
+        if protocol_1_1
+        else white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
         )
     )
-    white = via.kelvin(2000, 9000)
-    colour = StaticColour(original_colour if original else send_sections, on_pages, or_as_tint)
 
+    yield spec.colour_pieces(15)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(20, 254) if original else via.percent,
+        brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,
         rgb=colour,
         white=white,
     )
     yield spec.sections(
         15,
         rgb=colour,
-        brightness=None if original else via.relative_level,
+        brightness=None if protocol_1_1 else via.set_section_levels,
     )
+    wait_before_each_write = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.settings(via.camera_position("top", "bottom"), GRADIENT, STRIP_DIRECTION)
-    if expanded:
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    if uploads_scenes_and_plays_video_sound:
+        yield spec.scenes(
+            unit.menu.scenes,
+            via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_before_each_write),
+        )
     else:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+        yield spec.scenes(
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
+            via.select_scene.with_before_write_interval(wait_before_each_write),
+        )
     yield spec.music(
-        ORIGINAL if original else STANDARD_MUSIC_MODES,
-        early_selector if original else via.music,
+        PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC,
+        reversed_rhythm_style_selector if protocol_1_1 else via.music,
         sensitivity=(0, 99),
+        keeps_choices=not protocol_1_1,
     )
-    yield from _describe_video(unit, spec, via, read, original, expanded)
-    one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
+    yield from _describe_video(unit, spec, via, read, protocol_1_1, uploads_scenes_and_plays_video_sound)
+    unread = (fw.value or 0) <= 0 or (hw.value or 0) <= 0  # as in the reference, a version not above 0 is unknown
+    one_brightness = unread or (fw.at_least("1.09.00") and hw.at_least("3.02.01"))
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
-        unit.menu.palettes(combined=True, video_only=True),
-        via.early_upload_then_start if original else via.upload_then_start,
+        unit.menu.palettes(PALETTE, combined=True, video_only=True),
+        via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
     )
-    if expanded:
-        yield spec.design(unit.menu.layers, via.workshop_then_start)
+    hardware_reported = hw.at_least("0.00.01")
+    offers_layers = unit.protocol == "4/1" or (
+        fw.at_least("1.06.01") if unit.hardware_1x else hardware_reported and fw.at_least("1.07.02")
+    )
+    if offers_layers:
+        layers_wait = 0.12 if unit.hardware_1x else 0.0
+        yield spec.design(
+            unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene.with_before_write_interval(layers_wait)
+        )
     yield spec.reports(
         read.mode,
         read.camera_status,
-        read.sections(4, colour=read.tint, colour_only=original),
+        read.sections(4, colour=read.sections_show_white_rgb, colour_only=protocol_1_1),
         read.video,
-        read.music(original_reply if original else modern_reply),
+        read.music(protocol_1_1_music_reply if protocol_1_1 else styled_music_reply),
     )
 
 
 def _describe_video(
-    unit: Unit, spec: Specification, via: Operations, read: Reports, original: bool, expanded: bool
+    unit: Unit,
+    spec: Specification,
+    via: Operations,
+    read: Reports,
+    protocol_1_1: bool,
+    uploads_scenes_and_plays_video_sound: bool,
 ) -> Iterator[Declaration]:
     fw, hw = unit.firmware, unit.hardware
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
@@ -85,7 +131,7 @@ def _describe_video(
         and board.one_of("1.03.00")
     )
     inline = (
-        original
+        protocol_1_1
         and fw.at_least("1.07.01")
         and hw.at_least("1.00.01")
         and wifi.at_least("1.00.28")
@@ -106,9 +152,13 @@ def _describe_video(
     yield spec.video(
         ("movie", "game"),
         video(offers_brightness=inline),
-        sound=expanded,
-        edges=via.edge_levels(preserve_pair=True) if edges else None,
+        sound=uploads_scenes_and_plays_video_sound,
+        edges=via.edge_levels(preserve_pair=True, start=100) if edges else None,
         brightness=whole,
-        white_balance=white_balance(adjustable=balance and not original),
-        blank_screen=via.blank_screen(10, 120) if edges else None,
+        white_balance=white_balance(adjustable=balance and not protocol_1_1),
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if edges else None,
     )
+
+
+def identify(evidence: Advertised) -> Decision:
+    return listed_rules(evidence, protocols)

@@ -1,5 +1,9 @@
 """Shared base entity: availability, device info and command error translation."""
 
+from collections.abc import Iterator, Mapping
+from dataclasses import replace
+
+from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -7,6 +11,10 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .command_errors import command_error_key
 from .const import DOMAIN, address_id
 from .coordinator import GoveeCoordinator
+from .models.actions import Option
+from .models.appearance import Appearance, AppearanceControl, SettingEdit
+from .models.status import Read
+from .models.vocab import ControlSpec
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent, SegmentBrightness, SegmentColour, SegmentColourTemp
 from .runtime.status import FieldKey
@@ -52,7 +60,18 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
                 ):
                     raise ServiceValidationError(translation_domain=DOMAIN, translation_key="white_bar_brightness")
         submission = CompiledSubmission(resolved) if resolved.parts else None
-        await self._submit(*intents, invalid="invalid_segments", submission=submission)
+        reached = [self._reach(step) for step in intents]
+        await self._submit(*reached, invalid="invalid_segments", submission=submission)
+
+    def _reach(self, step: Intent | None) -> Intent | None:
+        """Address every section the lamp's own controls would; putting an appearance back names them exactly."""
+        sections = self.coordinator.resolved.sections
+        if sections is None or not isinstance(step, SegmentColourTemp | SegmentBrightness):
+            return step
+        reach = sections.white_reach if isinstance(step, SegmentColourTemp) else sections.brightness_reach
+        if reach is None:
+            return step
+        return replace(step, segments=reach(step.segments, lambda section: self._value(("colour", section))))
 
     async def _submit(
         self,
@@ -76,5 +95,90 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
             raise command_error(err) from err
 
 
+def action_options(coordinator: GoveeCoordinator, *, switches: bool) -> list[Option]:
+    """Each option of the lamp's actions once, as one entity serves every action that takes it."""
+    found = {
+        option.name: option
+        for model in coordinator.model.variants
+        for action in model.actions
+        for option in action.options
+        if (option.bounds is None) is switches
+    }
+    return list(found.values())
+
+
+class GoveeActionOption(GoveeEntity):
+    """A value the next press of an action's button uses."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: GoveeCoordinator, option: Option) -> None:
+        super().__init__(coordinator)
+        self._option = option
+        self._attr_translation_key = option.name
+        self._attr_unique_id = f"{self.addr}_{option.name}"
+
+    @property
+    def available(self) -> bool:
+        actions = self.coordinator.resolved.actions
+        return super().available and any(self._option in action.options for action in actions)
+
+    @property
+    def _chosen(self) -> int:
+        return self.coordinator.chosen.get(self._option.name, self._option.default)
+
+    def _keep(self, value: int) -> None:
+        self.coordinator.chosen[self._option.name] = value
+        self.async_write_ha_state()
+
+
 def command_error(err: DeviceCommandError, fallback: str = "device_command_failed") -> HomeAssistantError:
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=command_error_key(err, fallback))
+
+
+class GoveeAppearanceEntity(GoveeEntity):
+    """Part of the lamp's stored look: usable only while that look can be edited."""
+
+    def _value(self, key: FieldKey) -> object:
+        return self.coordinator.device.state.reported(key)
+
+    def _shown_when(self, appearance: Appearance) -> Mapping[str, object] | None:
+        """What this part needs beside an editable look; None where this identity does not have it."""
+        raise NotImplementedError
+
+    @property
+    def available(self) -> bool:
+        appearance = self.coordinator.resolved.appearance
+        if not super().available or appearance is None or (shown := self._shown_when(appearance)) is None:
+            return False
+        required = {**appearance.editable, **shown}
+        return all(self._value(key) == value for key, value in required.items()) and isinstance(
+            self._value(Read.APPEARANCE.value), bytes
+        )
+
+
+class GoveeAppearanceControl(GoveeAppearanceEntity):
+    """A control of the stored look, shown by the platform of its kind."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: GoveeCoordinator, name: str, control: AppearanceControl) -> None:
+        super().__init__(coordinator)
+        self._name = name
+        self._attr_translation_key = name
+        self._attr_unique_id = f"{self.addr}_{name}"
+
+    def _shown_when(self, appearance: Appearance) -> Mapping[str, object] | None:
+        return control.shown_when if (control := appearance.controls.get(self._name)) else None
+
+    async def _edit(self, value: int) -> None:
+        await self._submit(SettingEdit(self._name, value))
+
+
+def appearance_controls[Spec: ControlSpec](
+    coordinator: GoveeCoordinator, kind: type[Spec]
+) -> Iterator[tuple[str, AppearanceControl, Spec]]:
+    if appearance := coordinator.resolved.appearance:
+        for name, control in appearance.controls.items():
+            if isinstance(control.spec, kind):
+                yield name, control, control.spec

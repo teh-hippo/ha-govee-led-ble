@@ -6,7 +6,7 @@ from typing import Any
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..video import VideoContract, WhiteBalanceSteps
-from ..vocab import VideoSettings, WhiteBalanceGains
+from ..vocab import BlankScreenTimerChoices, VideoSettings, WhiteBalanceGains
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -44,7 +44,9 @@ def video(*, offers_brightness: bool) -> VideoContract:
     return VideoContract(
         observe=_observe,
         compose=_compose,
-        authoring=VideoSettings(whole_screen=True),
+        unsaid=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+        levels=(1, 100),
+        authoring=VideoSettings(whole_screen=True, saturation=50, sound_effects=False, softness=50, brightness=50),
         offers_brightness=offers_brightness,
         confirms=("brightness",) if offers_brightness else (),
     )
@@ -79,3 +81,8 @@ _GAINS = tuple(
 
 def white_balance(*, adjustable: bool) -> WhiteBalanceSteps:
     return WhiteBalanceSteps(_GAINS, adjustable)
+
+
+BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
+    low_brightness=(*range(5, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+)

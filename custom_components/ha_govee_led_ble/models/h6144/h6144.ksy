@@ -13,7 +13,7 @@ meta:
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/effect_bodies
 doc: Two 5 m RGBIC strips with 50 physical lights and 15 independently selectable colour sections.
 enums:
@@ -29,7 +29,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -38,7 +38,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   command_write:
@@ -105,7 +105,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::counted_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -151,15 +151,15 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::legacy_static': standard_status::strip_static_reply
-            'standard_status::colour_mode::early_static': standard_status::strip_static_reply
+            'standard_status::colour_mode::static_02': standard_status::strip_static_reply
+            'standard_status::colour_mode::static_0b': standard_status::strip_static_reply
             'standard_status::colour_mode::whole_static': standard_status::strip_static_reply
             'standard_status::colour_mode::static': standard_status::strip_static_reply
             'standard_status::colour_mode::big_endian_static': standard_status::static_indicator
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::single_music': standard_status::strip_music_reply
-            'standard_status::colour_mode::early_music': standard_status::strip_music_reply
+            'standard_status::colour_mode::music_0c': standard_status::strip_music_reply
             'standard_status::colour_mode::styled_music': standard_status::strip_music_reply
             'standard_status::colour_mode::masked_music': standard_status::strip_music_reply
             'standard_status::colour_mode::music': standard_status::strip_music_reply
@@ -182,10 +182,10 @@ types:
             'effect_bodies::upload_subtype::paint_diy': paint_diy
             'effect_bodies::upload_subtype::palette_diy': palette_diy
             'effect_bodies::upload_subtype::music_body': music_body
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::fixed)
+        type: destined_palette(effect_bodies::destination_policy::fixed)
   power_cmd:
     seq:
       - id: is_on
@@ -374,9 +374,7 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed brightness flag, layout and colour stride. Layout 0 holds the palette after the steps; layout 1 holds a colour in each step.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -417,7 +415,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   layered_effect:
@@ -630,7 +628,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -646,7 +644,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -658,11 +656,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -689,7 +687,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -706,9 +704,7 @@ types:
         repeat: eos
   music_body:
     doc: >
-      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
-      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
-      bounds, defaults, style, companion values or physical IC geometry.
+      Music companion body (upload subtype 0x41): the mode, its palette and the mode's own settings.
     seq:
       - id: mode
         type: u1
@@ -757,14 +753,14 @@ types:
       - id: colour_low_byte
         type: u1
   bloom_tail:
-    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    doc: Speed without rhythm, then speed with rhythm.
     seq:
       - id: no_rhythm_speed
         type: u1
       - id: rhythm_speed
         type: u1
   shiny_tail:
-    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    doc: Minimum brightness, maximum brightness and speed.
     seq:
       - id: minimum_brightness
         type: u1
@@ -782,7 +778,7 @@ types:
       - id: speed
         type: u1
   hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    doc: Background RGB, relative brightness, speed, piece length bounds and piece count bounds.
     seq:
       - id: background
         type: shared_values::rgb
@@ -799,7 +795,7 @@ types:
       - id: piece_count_max
         type: u1
   piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    doc: Gradient, key count, speed, then the fewest and most keys off.
     seq:
       - id: gradient
         type: u1
@@ -812,7 +808,7 @@ types:
       - id: off_maximum
         type: u1
   fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    doc: Start point, piece length, piece count and speed.
     seq:
       - id: start_point
         type: u1
@@ -822,11 +818,6 @@ types:
         type: u1
       - id: speed
         type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
   day_and_night_tail:
     doc: 'Day and Night tail; piece count is not logical segment count.'
     seq:
@@ -843,7 +834,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1
@@ -973,14 +964,12 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
-            - lamp_reports::report::detail
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
       - id: raw
@@ -990,33 +979,6 @@ types:
     instances:
       value:
         value: 'raw == 0 ? 1 : raw'
-  detail_reply:
-    seq:
-      - id: kind
-        type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: is_on
-        type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
   ack_reply:
     params:
       - id: protocol

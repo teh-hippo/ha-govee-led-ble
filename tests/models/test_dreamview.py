@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import Domain, frame, lamp_for
+from tests.identified import resolve_for
 
 VIDEO_LAMPS = [
     sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and group.commands.sample
@@ -38,7 +39,7 @@ def _group(sku: str) -> DreamView:
 
 def test_member_limits() -> None:
     assert {sku: _group(sku).max_members for sku in VIDEO_LAMPS} == {
-        "H605C": 5,
+        "H605C": 7,
         "H6097": 7,
         "H6099": 7,
         "H6199": 5,
@@ -61,6 +62,15 @@ async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> No
         assert device.state.reported(Read.DREAMVIEW_SAMPLE.value) == ("part", content)
 
 
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "same"),
+    [("1.09.00", "3.02.01", True), ("1.08.99", "3.02.01", False), ("bad", "3.02.01", True), ("1.08.99", "bad", True)],
+)
+def test_h6199_offers_same_brightness_unless_both_versions_say_it_is_too_old(firmware, hardware, same) -> None:
+    model = resolve_for(MODELS["H6199"], protocol="2/1", firmware=firmware, hardware=hardware)
+    assert model.dreamview is not None and bool(model.dreamview.same_brightness) is same
+
+
 def test_music_group_limits() -> None:
     groups = {
         sku: group.max_members
@@ -69,7 +79,7 @@ def test_music_group_limits() -> None:
         if (group := model.dreamview) is not None and group.commands.sample is None and group.same_brightness
     }
     assert groups == MUSIC_GROUPS
-    assert all(MODELS["H6076"].resolve(protocol=protocol).dreamview for protocol in ("1/1", "2/1"))
+    assert all(resolve_for(MODELS["H6076"], protocol=protocol).dreamview for protocol in ("1/1", "2/1"))
 
 
 @pytest.mark.parametrize("lamp", MUSIC_GROUPS, indirect=True)
@@ -97,3 +107,22 @@ async def test_the_last_member_can_be_dimmed_and_disconnected(lamp, setup_entry)
     for refused in (intents.DreamviewMemberBrightness(limit + 1, 40), intents.DreamviewMemberConnection(limit, True)):
         with pytest.raises(ValueError, match="member"):
             await device.submit(refused)
+
+
+def test_h605c_protocol_1_2_leads_a_module_group_of_seven() -> None:
+    model = resolve_for(MODELS["H605C"], protocol="1/2")
+    assert model.dreamview is not None
+    assert model.dreamview.max_members == 7
+    (switch,) = intents.frames(model, intents.DreamviewSwitch(True))
+    assert switch[:5] == bytes([0x33, 0x60, 0x01, 0x01, 0x01])
+    (sample,) = intents.frames(model, intents.DreamviewSample("part", "movie"))
+    assert sample[:5] == bytes([0x33, 0x60, 0x0A, 0x01, 0x01])
+    intents.frames(model, intents.DreamviewMemberBrightness(7, 40))
+    with pytest.raises(ValueError, match="member"):
+        intents.frames(model, intents.DreamviewMemberBrightness(8, 40))
+    reply = decode(model, frame(0xAA, 0x60, 0x05, *[1, 0] * 5))
+    assert isinstance(reply, Reply)
+    assert reply.fields == {Read.DREAMVIEW_MEMBERS.value: (1, 0) * 5}
+    dreamview = resolve_for(MODELS["H605C"], protocol="1/1").dreamview
+    assert dreamview is not None
+    assert dreamview.max_members == 5

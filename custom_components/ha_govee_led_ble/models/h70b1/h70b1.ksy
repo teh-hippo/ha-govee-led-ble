@@ -58,22 +58,18 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
-          any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
-            - standard_commands::command_op::curtain_direction
+          in-enum: true
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi_cmd
-            'standard_commands::command_op::curtain_direction': flag_cmd
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi_cmd
+            'command_op::curtain_direction': flag_cmd
   status_query:
     seq:
       - id: domain
@@ -138,8 +134,10 @@ types:
         valid:
           any-of:
             - effect_bodies::upload_subtype::palette_scene
+            - effect_bodies::upload_subtype::curtain_scene
             - effect_bodies::upload_subtype::curtain_picture
             - effect_bodies::upload_subtype::curtain_animation
+            - effect_bodies::upload_subtype::curtain_gif
             - effect_bodies::upload_subtype::music_body
       - id: body
         size-eos: true
@@ -147,7 +145,21 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::palette_scene': palette_scene
+            'effect_bodies::upload_subtype::curtain_scene': curtain_scene
+            'effect_bodies::upload_subtype::curtain_animation': curtain_effect
+            'effect_bodies::upload_subtype::curtain_gif': gif_batch
             'effect_bodies::upload_subtype::music_body': curtain
+  curtain_scene:
+    seq:
+      - id: kind
+        type: u1
+        enum: effect_bodies::upload_subtype
+        valid:
+          any-of:
+            - effect_bodies::upload_subtype::curtain_picture
+            - effect_bodies::upload_subtype::curtain_animation
+      - id: body
+        size-eos: true
   power_cmd:
     seq:
       - id: is_on
@@ -309,7 +321,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   curtain:
@@ -485,31 +497,18 @@ types:
         size-eos: true
   detail_reply:
     seq:
-      - id: kind
+      - id: unknown_prefix
         type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
+      - id: switches
+        type: switches_reply
+  switches_reply:
     seq:
       - id: unknown_flags
         type: b7
       - id: is_on
         type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
+      - id: unknown_tail
+        size-eos: true
   ack_reply:
     params:
       - id: protocol
@@ -555,17 +554,50 @@ types:
     seq:
       - id: len_record
         type: u2
+      - id: kind
+        type: u1
+        enum: curtain_layer_kind
+        valid:
+          in-enum: true
       - id: record
-        type: painting
-        size: len_record
+        size: len_record - 1
+        type:
+          switch-on: kind
+          cases:
+            curtain_layer_kind::painting: painting
+            curtain_layer_kind::text: text_line
   painting:
     seq:
-      - id: kind
-        contents: [0]
       - id: len_image
         type: u2
       - id: image
         size: len_image
+      - id: controls
+        type: layer_controls
+  text_line:
+    seq:
+      - id: position
+        type: u1
+        enum: text_position
+        valid:
+          in-enum: true
+      - id: len_value
+        type: u1
+      - id: value
+        size: len_value
+      - id: colour
+        type: shared_values::rgb
+      - id: backdrop
+        contents: [0xff, 0xff, 0xff]
+      - id: glyph_size
+        type: u1
+        enum: text_size
+        valid:
+          in-enum: true
+      - id: controls
+        type: layer_controls
+  layer_controls:
+    seq:
       - id: action
         type: u1
       - id: speed
@@ -576,7 +608,707 @@ types:
         type: u1
       - id: duration
         type: u2
+  gif_batch:
+    doc: One numbered part of a `curtain_gif`; every part repeats the same check bytes.
+    seq:
+      - id: num_batches
+        type: u1
+        valid:
+          min: 1
+      - id: batch
+        type: u1
+        valid:
+          min: 1
+          max: num_batches
+      - id: check
+        size: 8
+      - id: part
+        size-eos: true
+  curtain_gif:
+    doc: An imported GIF, sent in `gif_batch` parts.
+    seq:
+      - id: num_frames
+        type: u1
+        valid:
+          min: 1
+      - id: frames
+        type: gif_frame
+        repeat: expr
+        repeat-expr: num_frames
+  gif_frame:
+    seq:
+      - id: duration
+        doc: Tens of milliseconds.
+        type: u2
+      - id: len_image
+        type: u2
+      - id: image
+        size: len_image
+  curtain_effect:
+    doc: An effect the curtain builds from its own settings.
+    seq:
+      - id: len_effect
+        type: u2
+      - id: effect
+        type: u1
+        enum: curtain_effect_type
+      - id: settings
+        size: len_effect - 1
+        type:
+          switch-on: effect
+          cases:
+            'curtain_effect_type::undulate': undulate
+            'curtain_effect_type::spin': spin
+            'curtain_effect_type::flow': flow
+            'curtain_effect_type::random': random
+            'curtain_effect_type::stacking': stacking
+            'curtain_effect_type::linearity': linearity
+            'curtain_effect_type::smudge': smudge
+  undulate:
+    seq:
+      - id: style
+        type: u1
+        enum: undulate_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: rhythm
+        type: rhythm
+        if: style == undulate_style::rhythm
+      - id: wave_crest
+        type: wave_crest
+        if: style == undulate_style::wave_crest
+      - id: flame
+        type: flame
+        if: style == undulate_style::flame
+      - id: double_helix
+        type: double_helix
+        if: style == undulate_style::double_helix
+      - id: palette
+        type: curtain_palette
+  rhythm:
+    seq:
+      - id: grouping
+        type: u1
+        enum: rhythm_grouping
+        valid:
+          in-enum: true
+      - id: start_x
+        type: u1
+        valid:
+          max: 20
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 20
+      - id: start_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: end_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: group
+        type: rhythm_group
+        if: grouping == rhythm_grouping::individual
+  rhythm_group:
+    doc: The first group's colours, then the area of the second, whose colours follow as the palette.
+    seq:
+      - id: first_palette
+        type: curtain_palette
+      - id: start_x
+        type: u1
+        valid:
+          max: 20
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 20
+      - id: start_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: end_y
+        type: u1
+        valid:
+          min: 1
+          max: 26
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+  wave_crest:
+    seq:
+      - id: max_point
+        type: u1
+        valid:
+          min: 10
+          max: 26
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+  flame:
+    seq:
+      - id: direction
+        type: u1
+        enum: cover_direction
+        valid:
+          in-enum: true
+  double_helix:
+    seq:
+      - id: frequency
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: trail
+        type: u1
+        valid:
+          max: 2
+  spin:
+    seq:
+      - id: style
+        type: u1
+        enum: spin_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: lollipop
+        type: lollipop
+        if: style == spin_style::lollipop
+      - id: windmill
+        type: windmill
+        if: style == spin_style::windmill
+      - id: palette
+        type: curtain_palette
+  lollipop:
+    seq:
+      - id: portions
+        type: u1
+        valid:
+          min: 2
+          max: 10
+  windmill:
+    seq:
+      - id: portions
+        type: u1
+        valid:
+          min: 2
+          max: 10
+      - id: centre_x
+        type: u1
+      - id: centre_y
+        type: u1
+  flow:
+    seq:
+      - id: style
+        type: u1
+        enum: flow_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: flexing
+        type: flexing
+        if: style == flow_style::flexing
+      - id: layer
+        type: layer
+        if: style == flow_style::layer
+      - id: fill
+        type: fill
+        if: style == flow_style::fill
+      - id: alternate
+        type: alternate
+        if: style == flow_style::alternate
+      - id: palette
+        type: curtain_palette
+  flexing:
+    seq:
+      - id: progressive_brightness
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+  layer:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  fill:
+    seq:
+      - id: circuit
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  alternate:
+    seq:
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  direction_point:
+    doc: The shape and centre that an effect moving around, into or out of a point uses.
+    seq:
+      - id: shape
+        type: u1
+        enum: point_shape
+        valid:
+          in-enum: true
+      - id: x
+        type: u1
+      - id: y
+        type: u1
+  random:
+    seq:
+      - id: style
+        type: u1
+        enum: random_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        if: style != random_style::fireworks
+        valid:
+          max: 100
+      - id: bouncing_ball
+        type: bouncing_ball
+        if: style == random_style::bouncing_ball
+      - id: bloom
+        type: bloom
+        if: style == random_style::bloom
+      - id: greedy_snake
+        type: greedy_snake
+        if: style == random_style::greedy_snake
+      - id: candy_crush
+        type: candy_crush
+        if: style == random_style::candy_crush
+      - id: fireworks
+        type: fireworks
+        if: style == random_style::fireworks
+      - id: geometry
+        type: geometry
+        if: style == random_style::geometry
+      - id: palette
+        type: curtain_palette
+  bouncing_ball:
+    seq:
+      - id: quantity
+        type: u1
+        valid:
+          min: 1
+          max: 3
+      - id: trail
+        type: u1
+        valid:
+          max: 2
+  bloom:
+    seq:
+      - id: radius
+        type: u1
+        valid:
+          min: 1
+          max: 5
+      - id: bloom_all
+        type: u1
+        valid:
+          max: 1
+      - id: quantity
+        type: u1
+        valid:
+          min: 1
+          max: 10
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: background
+        type: shared_values::rgb
+        doc: Black leaves the curtain dark behind the blooms.
+      - id: brightness
+        type: u1
+        valid:
+          min: 1
+          max: 15
+  greedy_snake:
+    seq:
+      - id: quantity
+        type: u1
+        valid:
+          min: 1
+          max: 15
+  candy_crush:
+    seq:
+      - id: rectangle_size
+        type: u1
+        enum: rectangle_size
+        valid:
+          in-enum: true
+  fireworks:
+    seq:
+      - id: background
+        type: shared_values::rgb
+        doc: Black leaves the curtain dark behind the fireworks.
+  geometry:
+    seq:
+      - id: num_shapes
+        type: u1
+        valid:
+          min: 1
+          max: 3
+      - id: shapes
+        type: geometry_shape
+        repeat: expr
+        repeat-expr: num_shapes
+      - id: solid
+        type: u1
+        valid:
+          max: 1
+  geometry_shape:
+    seq:
+      - id: shape
+        type: u1
+        enum: point_shape
+        valid:
+          in-enum: true
+      - id: radius
+        type: u1
+        valid:
+          min: 3
+          max: 6
+  stacking:
+    seq:
+      - id: style
+        type: u1
+        enum: stacking_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: layer
+        type: layer
+        if: style == stacking_style::layer
+      - id: fill
+        type: layer
+        if: style == stacking_style::fill
+      - id: fade
+        type: fade
+        if: style == stacking_style::fade
+      - id: release
+        type: fade
+        if: style == stacking_style::release
+      - id: palette
+        type: curtain_palette
+  fade:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: point
+        type: direction_point
+        if: direction == effect_direction::around_point or direction == effect_direction::into_point or direction == effect_direction::out_of_point
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  linearity:
+    seq:
+      - id: style
+        type: u1
+        enum: linearity_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: pixel
+        type: pixel
+        if: style == linearity_style::pixel
+      - id: splice
+        type: splice
+        if: style == linearity_style::splice
+      - id: padding
+        type: padding
+        if: style == linearity_style::padding
+      - id: vibrate
+        type: vibrate
+        if: style == linearity_style::vibrate
+      - id: palette
+        type: curtain_palette
+  pixel:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  splice:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: same_colour
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+      - id: gradient
+        type: u1
+        valid:
+          max: 1
+  padding:
+    seq:
+      - id: progressive_brightness
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+  vibrate:
+    seq:
+      - id: block_length
+        type: u1
+        valid:
+          min: 1
+          max: 50
+      - id: direction
+        type: u1
+        enum: effect_direction
+        valid:
+          in-enum: true
+  smudge:
+    seq:
+      - id: style
+        type: u1
+        enum: smudge_style
+        valid:
+          in-enum: true
+      - id: speed
+        type: u1
+        valid:
+          max: 100
+      - id: cover
+        type: smudge_cover
+        if: style == smudge_style::cover
+      - id: palette
+        type: curtain_palette
+  smudge_cover:
+    seq:
+      - id: colourful
+        type: u1
+        valid:
+          max: 1
+      - id: direction
+        type: u1
+        enum: cover_direction
+        valid:
+          in-enum: true
+  curtain_palette:
+    seq:
+      - id: num_colours
+        type: u1
+        valid:
+          min: 1
+          max: 8
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
 enums:
+  curtain_layer_kind:
+    0: painting
+    2: text
+  text_position:
+    0: top
+    1: middle
+    2: bottom
+  text_size:
+    0: small
+    1: large
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x39: curtain_direction
+  curtain_effect_type:
+    1: undulate
+    2: flow
+    3: random
+    4: stacking
+    5: linearity
+    6: spin
+    7: smudge
+  undulate_style:
+    1: rhythm
+    2: wave_crest
+    3: flame
+    4: double_helix
+  flow_style:
+    1: flexing
+    2: layer
+    3: fill
+    4: alternate
+  random_style:
+    1: bouncing_ball
+    2: bloom
+    3: greedy_snake
+    4: candy_crush
+    5: fireworks
+    6: geometry
+  stacking_style:
+    1: layer
+    2: fill
+    3: fade
+    4: release
+  linearity_style:
+    1: pixel
+    2: splice
+    4: padding
+    5: vibrate
+  rectangle_size:
+    0: small
+    1: medium
+    2: large
+  effect_direction:
+    1: up
+    2: down
+    3: left
+    4: right
+    9: to_middle_vertically
+    10: to_middle_horizontally
+    11: around_point
+    13: into_point
+    14: out_of_point
+    15: snake_from_bottom_left
+    16: snake_from_top_left
+    17: snake_from_top_right
+    18: snake_from_bottom_right
+    19: converge_clockwise
+    20: converge_anticlockwise
+    21: spread_anticlockwise
+    22: spread_clockwise
+  point_shape:
+    0: round
+    1: rectangle
+    2: diamond
+  spin_style:
+    1: lollipop
+    2: windmill
+  rhythm_grouping:
+    1: unified
+    2: individual
+  smudge_style:
+    1: graffiti
+    2: cover
+  cover_direction:
+    1: up
+    2: down
   curtain_marker:
     0x18: picture
     0x19: animation

@@ -1,4 +1,6 @@
+import { cropBox, type GifCrop } from "./gif-model";
 import type { RGB } from "./types";
+import { clamp } from "./ui-utils";
 
 export type Role = "overlay" | "frame" | "background" | "foreground";
 export interface DrawingLayer {
@@ -9,6 +11,21 @@ export interface DrawingLayer {
   duration: number;
   priority: number;
   pixels: (RGB | null)[];
+  brightness?: number;
+  /** Words the light draws itself, on a layer with no painted cells. */
+  text?: DrawingText;
+}
+
+export interface DrawingText { value: string; colour: RGB; size: string; position: string }
+
+export interface TextRules {
+  characters: string;
+  max_length: number;
+  sizes: string[];
+  positions: string[];
+  actions: number[];
+  action: number;
+  colour: RGB;
 }
 
 export interface DrawingContent {
@@ -27,19 +44,25 @@ export interface DrawingCatalogue {
   height: number;
   max_layers: number;
   duration_max: number;
+  durations: number[] | null;
   speed_min: number;
   still: boolean;
+  layer_brightness: boolean;
   cells: number | null;
+  rows: number[] | null;
   modes: Mode[];
   roles: Partial<Record<Role, number>>;
   actions: Record<Target, number[]>;
+  action_names: Record<string, string>;
   targets: Record<Target, [first: number, end: number]>;
   single_actions: number[];
   ordered: [Mode, Role][];
+  text: TextRules | null;
+  pictures: boolean;
   content: DrawingContent;
 }
 
-export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells" | "targets">;
+export type Grid = Pick<DrawingCatalogue, "width" | "height" | "cells" | "rows" | "targets">;
 
 export function ordered(catalogue: DrawingCatalogue, mode: Mode, role: Role) {
   return catalogue.ordered.some(pair => pair[0] === mode && pair[1] === role);
@@ -72,6 +95,24 @@ export function durationAt(percent: number, maximum: number) {
 
 export function durationPosition(duration: number, maximum: number) {
   return 100 * ((duration - 100) / (maximum - 100)) ** (1 / durationCurve);
+}
+
+export function durationScale({ duration_max: maximum, durations }: Pick<DrawingCatalogue, "duration_max" | "durations">) {
+  if (!durations) {
+    return {
+      maximum: 100, step: 0.01,
+      position: (duration: number) => durationPosition(duration, maximum),
+      at: (position: number) => durationAt(position, maximum),
+      adjacent: (duration: number, increase: boolean) => adjacentDuration(duration, increase, maximum),
+    };
+  }
+  const nearest = (duration: number) => durations.reduce((best, listed, index) =>
+    Math.abs(listed - duration) < Math.abs(durations[best] - duration) ? index : best, 0);
+  const at = (position: number) => durations[Math.min(durations.length - 1, Math.max(0, Math.round(position)))];
+  return {
+    maximum: durations.length - 1, step: 1, position: nearest, at,
+    adjacent: (duration: number, increase: boolean) => at(nearest(duration) + (increase ? 1 : -1)),
+  };
 }
 
 export function banks(mode: Mode, catalogue: Pick<DrawingCatalogue, "roles">): Role[] {
@@ -108,8 +149,9 @@ export function actions(target: Target, catalogue: DrawingCatalogue, singleOverl
   return singleOverlay ? choices : choices.filter(action => !catalogue.single_actions.includes(action));
 }
 
-/** The cells on this row; a canvas with fewer cells than its grid shortens its last row. */
-export function rowWidth({ width, height, cells }: Grid, row: number) {
+/** The cells on this row, centred; otherwise a canvas with fewer cells than its grid shortens its last row. */
+export function rowWidth({ width, height, cells, rows }: Grid, row: number) {
+  if (rows) return rows[row];
   return cells !== null && row === height - 1 ? cells - width * row : width;
 }
 
@@ -117,10 +159,23 @@ export function rowOffset(grid: Grid, row: number) {
   return (grid.width - rowWidth(grid, row)) / 2;
 }
 
-export function editable(target: Target, index: number, { width, height, cells, targets }: Grid) {
-  if (index < 0 || index >= (cells ?? width * height)) return false;
+export function editable(target: Target, index: number, grid: Grid) {
+  const { width, height, targets } = grid;
+  if (index < 0 || index >= width * height || index % width >= rowWidth(grid, Math.floor(index / width))) return false;
   const covers = targets[target];
   return !covers || (index >= covers[0] && index < covers[1]);
+}
+
+/** A new text layer, moving and lasting as the selected layer does. */
+export function textLayer(from: DrawingLayer, rules: TextRules): DrawingLayer {
+  return {
+    ...from, priority: 1, pixels: [], action: rules.actions.includes(from.action) ? from.action : rules.action,
+    text: { value: "", colour: [...rules.colour], size: rules.sizes[0], position: rules.positions[0] },
+  };
+}
+
+export function allowedText(value: string, { characters, max_length }: TextRules) {
+  return [...value].filter(character => characters.includes(character)).slice(0, max_length).join("");
 }
 
 export function retarget(layer: DrawingLayer, target: Target, catalogue: DrawingCatalogue) {
@@ -149,6 +204,29 @@ export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: n
       : colour;
   }
   return pixels;
+}
+
+/** A decoded still picture, as full RGBA. */
+export interface Picture { width: number; height: number; rgba: Uint8ClampedArray }
+
+/** Each cell is the picture's colour at the middle of the part it covers, between the four nearest pixels; clear is black. */
+export function picturePixels(picture: Picture, grid: Grid, target: Target, crop: GifCrop): DrawingLayer["pixels"] {
+  const { width, height } = grid;
+  const box = cropBox(picture, grid, crop);
+  return Array.from({ length: width * height }, (_, index) => {
+    if (!editable(target, index, grid)) return null;
+    const x = clamp(box.left + (index % width + 0.5) * box.width / width - 0.5, 0, picture.width - 1);
+    const y = clamp(box.top + (Math.floor(index / width) + 0.5) * box.height / height - 0.5, 0, picture.height - 1);
+    const colour: RGB = [0, 0, 0];
+    for (const [row, down] of [[Math.floor(y), 1 - y % 1], [Math.ceil(y), y % 1]]) {
+      for (const [column, across] of [[Math.floor(x), 1 - x % 1], [Math.ceil(x), x % 1]]) {
+        const offset = (row * picture.width + column) * 4;
+        const share = down * across * picture.rgba[offset + 3] / 255;
+        for (let channel = 0; channel < 3; channel++) colour[channel] += picture.rgba[offset + channel] * share;
+      }
+    }
+    return colour.map(Math.round) as RGB;
+  });
 }
 
 function check(valid: boolean): asserts valid {
@@ -183,14 +261,26 @@ export function decodeDrawing(value: unknown): DrawingContent {
   check(Array.isArray(value.layers) && value.layers.length > 0);
   let count: number | undefined;
   for (const layer of value.layers as unknown[]) {
-    fields(layer, ["role", "target", "action", "speed", "duration", "priority", "pixels"]);
+    const keys = ["role", "target", "action", "speed", "duration", "priority", "pixels"];
+    fields(layer, [...keys, ...["brightness", "text"].filter(key => Object.hasOwn(layer as object, key))]);
+    if (Object.hasOwn(layer, "brightness")) integer(layer.brightness, 0, 100);
     check(roles.includes(layer.role) && typeof layer.target === "string");
+    const written = Object.hasOwn(layer, "text");
     integer(layer.action, 0, actionMax);
     integer(layer.speed, 0, 100);
     integer(layer.duration, 100, durationMax);
     check(Number(layer.duration) % 10 === 0);
     integer(layer.priority, 1, 255);
-    check(Array.isArray(layer.pixels) && layer.pixels.some(Boolean));
+    check(Array.isArray(layer.pixels));
+    if (written) {
+      check(layer.pixels.length === 0);
+      const text = layer.text;
+      fields(text, ["value", "colour", "size", "position"]);
+      check(typeof text.value === "string" && typeof text.size === "string" && typeof text.position === "string");
+      rgb(text.colour);
+      continue;
+    }
+    check(layer.pixels.some(Boolean));
     check(layer.pixels.length === (count ??= layer.pixels.length));
     for (const pixel of layer.pixels) if (pixel !== null) rgb(pixel);
   }
@@ -198,14 +288,25 @@ export function decodeDrawing(value: unknown): DrawingContent {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_max", "speed_min", "still", "cells", "modes", "roles",
-    "actions", "targets", "single_actions", "ordered", "content"]);
+  fields(value, ["width", "height", "max_layers", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
+    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
+  const durations = value.durations;
+  if (durations !== null) {
+    check(Array.isArray(durations) && durations.length > 1);
+    durations.forEach((duration: unknown, index: number) =>
+      integer(duration, index ? Number(durations[index - 1]) + 1 : 100, Number(value.duration_max)));
+  }
   integer(value.speed_min, 0, 100);
-  check(typeof value.still === "boolean");
+  check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean" && typeof value.pictures === "boolean");
   const size = Number(value.width) * Number(value.height);
   if (value.cells !== null) integer(value.cells, 1, size);
+  if (value.rows !== null) {
+    check(Array.isArray(value.rows) && value.rows.length === value.height);
+    for (const row of value.rows) integer(row, 1, Number(value.width));
+    check(value.cells === null || value.rows.reduce((sum: number, row: number) => sum + row, 0) === value.cells);
+  }
   check(Array.isArray(value.modes) && value.modes.length > 0 && value.modes.every(mode => modes.includes(mode)));
   check(typeof value.roles === "object" && value.roles !== null && typeof value.actions === "object" && value.actions !== null);
   for (const [role, limit] of Object.entries(value.roles)) {
@@ -222,9 +323,24 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(Array.isArray(choices) && (target === "all" || Object.hasOwn(value.targets as object, target)));
     for (const action of choices) integer(action, 0, actionMax);
   }
+  check(typeof value.action_names === "object" && value.action_names !== null
+    && Object.entries(value.action_names).every(([action, name]) => /^\d+$/.test(action) && typeof name === "string"));
   check(Array.isArray(value.ordered) && value.ordered.every(pair =>
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
+  if (value.text !== null) {
+    const text = value.text;
+    fields(text, ["characters", "max_length", "sizes", "positions", "actions", "action", "colour"]);
+    check(typeof text.characters === "string");
+    integer(text.max_length, 1, 255);
+    for (const names of [text.sizes, text.positions]) {
+      check(Array.isArray(names) && names.length > 0 && names.every(name => typeof name === "string"));
+    }
+    check(Array.isArray(text.actions) && text.actions.includes(text.action));
+    for (const action of text.actions) integer(action, 0, actionMax);
+    rgb(text.colour);
+  }
   const content = decodeDrawing(value.content);
   check(content.layers[0].pixels.length === size);
+  check(content.layers.every(layer => Object.hasOwn(layer, "brightness") === value.layer_brightness));
   return { ...structuredClone(value), content } as unknown as DrawingCatalogue;
 }

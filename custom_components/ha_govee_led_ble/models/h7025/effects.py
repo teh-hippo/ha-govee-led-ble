@@ -9,47 +9,60 @@ from ...protocol.frame import rgb_node, schema_root, serialize
 from ..editing import EffectError, integer, rgb
 from ..vocab import (
     BLUE,
+    MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_FADE,
     PALETTE_FLOW,
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     PALETTE_STREAM,
-    STANDARD_PALETTE,
     OwnPaletteFamily,
+    PaletteSpec,
     PaletteSubstyle,
     replace,
 )
 
 _WIRE = schema_root("h7025")
 _RGB_SIZE = 3
-_HEAD_SIZE = 4  # effect, speed, variant and colour count
+_HEAD_SIZE = 4  # effect, speed, substyle and colour count
 
 
 @dataclass(frozen=True)
 class _Setting:
+    label: str
     default: int
     low: int
     high: int
+    choices: tuple[str, ...] = ()  # labels for low to high
+
+    def studio(self, name: str) -> dict[str, Any]:
+        return {
+            "name": name,
+            "label": self.label,
+            "min": self.low,
+            "max": self.high,
+            "default": self.default,
+            **({"options": list(self.choices)} if self.choices else {}),
+        }
 
 
 @dataclass(frozen=True, kw_only=True)
 class _BulbFamily(OwnPaletteFamily):
     controls: ClassVar[frozenset[str]] = frozenset({"quantity", "density", "direction", "spray_width", "spray_gap"})
     settings: Mapping[str, _Setting] = field(default_factory=dict)
-    variant_setting: str | None = None  # sent in place of the variant
+    substyle_setting: str | None = None  # sent in place of the substyle
 
     def studio(self) -> dict[str, Any]:
-        return {}
+        return {"settings": [spec.studio(name) for name, spec in self.settings.items()]} if self.settings else {}
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, substyle: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         settings = {
             name: integer(content, name, spec.low, spec.high) if name in content else spec.default
             for name, spec in self.settings.items()
         }
         root = _WIRE.BulbPaletteBody()
         root.family, root.speed = _WIRE.Effect(self.code), speed
-        root.variant = settings.pop(self.variant_setting) if self.variant_setting else variant
+        root.substyle = settings.pop(self.substyle_setting) if self.substyle_setting else substyle
         for name, value in settings.items():
             setattr(root, name, value)
         root.num_colours = len(palette)
@@ -73,43 +86,64 @@ class _BulbFamily(OwnPaletteFamily):
 
 def _family(
     code: int,
+    key: str,
     label: str,
-    *variants: int,
+    *substyles: int,
     second_min: int = 1,
-    variant_setting: str | None = None,
+    substyle_setting: str | None = None,
     settings: Mapping[str, _Setting] | None = None,
 ) -> _BulbFamily:
     return _BulbFamily(
         code,
-        label.lower().replace(" ", "_"),
+        key,
         label,
         tuple(
             PaletteSubstyle(value, str(index), str(index), 1 if index == 1 else second_min)
-            for index, value in enumerate(variants, 1)
+            for index, value in enumerate(substyles, 1)
         ),
         supports_multi=False,
+        speed_min=0,
         settings=settings or {},
-        variant_setting=variant_setting,
+        substyle_setting=substyle_setting,
+        palette_min=1,
+        palette_max=8,
     )
 
 
-_DIRECTION = {"direction": _Setting(1, 1, 2)}
-_SPRAY = {"spray_width": _Setting(3, 1, 5), "spray_gap": _Setting(3, 2, 5)}
+_DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Anticlockwise"))}
+_SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Setting("Spot interval", 3, 2, 5)}
 
-PALETTE = replace(
-    STANDARD_PALETTE,
+PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE,
-        PALETTE_JUMPING,
-        PALETTE_BLINKING,
-        PALETTE_MARQUEE,
-        PALETTE_FLOW,
-        PALETTE_STREAM,
-        _family(12, "Retrace", 5, variant_setting="quantity", settings={"quantity": _Setting(5, 1, 10)}),
-        _family(13, "Spray", 1, 2, settings=_SPRAY),
-        _family(14, "Streamer", 0, 1, second_min=2, settings=_DIRECTION),
-        _family(15, "Glimmer", 1, variant_setting="density", settings={"density": _Setting(1, 0, 2)}),
-        replace(_family(16, "Star Flash", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
-        _family(17, "Pile Up", 0, 1, second_min=2, settings=_DIRECTION),
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        _family(
+            12,
+            "retrace",
+            "Reverse",
+            5,
+            substyle_setting="quantity",
+            settings={"quantity": _Setting("Quantity", 5, 1, 10)},
+        ),
+        _family(13, "spray", "Vibrate", 1, 2, settings=_SPRAY),
+        _family(14, "streamer", "Flowing Light", 0, 1, second_min=2, settings=_DIRECTION),
+        _family(
+            15,
+            "glimmer",
+            "Gleam",
+            1,
+            substyle_setting="density",
+            settings={"density": _Setting("Density", 1, 0, 2, ("Small", "Medium", "Big"))},
+        ),
+        replace(_family(16, "star_flash", "Star", 3), secondary_bounds=(1, 1), secondary_default=BLUE),
+        _family(17, "pile_up", "Stacking", 0, 1, second_min=2, settings=_DIRECTION),
     ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
 )

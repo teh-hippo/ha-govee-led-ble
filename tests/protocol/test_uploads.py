@@ -7,16 +7,17 @@ from custom_components.ha_govee_led_ble.protocol.converters import Rgb
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse
 from custom_components.ha_govee_led_ble.protocol.transport import (
     Transfer,
-    early_uploads,
+    counted_uploads,
+    fragment_batched,
     fragment_byte_indexed,
-    fragment_early,
+    fragment_counted,
     fragment_word_indexed,
     uploads,
     word_indexed_uploads,
     xor_checksum,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
-    early_palette_diy,
+    counted_upload_palette_diy,
     graffiti_scene,
     music_body,
     palette_diy,
@@ -28,11 +29,12 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_commands impor
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.frames import frame
-from tests.lamps import EARLY_RECEIVER, HTRANSFER
+from tests.identified import resolve_for
 from tests.lamps import HRGBIC as STRIP
+from tests.lamps import HTRANSFER, POWER_ONLY_HVIDEO
 
-HRGBIC = STRIP.resolve()
-HVIDEO = EARLY_RECEIVER.resolve()
+HRGBIC = resolve_for(STRIP)
+HVIDEO = resolve_for(POWER_ONLY_HVIDEO)
 SCHEMA = HRGBIC.schema
 PIANO_KEYS = 0x34
 UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
@@ -92,6 +94,16 @@ def test_a_whole_upload_passes() -> None:
     assert guard(SCHEMA, UPLOAD) == UPLOAD
 
 
+def test_an_upload_of_300_frames_wraps_its_count_and_indices_and_still_joins() -> None:
+    body = bytes(index % 251 for index in range(300 * 17 - 3))
+    frames = fragment_byte_indexed(0x99, body)
+    assert len(frames) == 300
+    assert frames[0][2:4] == bytes((1, 300 & 0xFF))
+    assert [frame[1] for frame in frames] == [index & 0xFF for index in range(299)] + [0xFF]
+    (end, envelope), (after, _palette) = uploads([*frames, *UPLOAD])
+    assert (end, after) == (299, 299 + len(UPLOAD)) and envelope[3 : 3 + len(body)] == body
+
+
 @pytest.mark.parametrize(
     ("frames", "reason"),
     [
@@ -110,9 +122,9 @@ def test_a_broken_upload_is_refused(frames: list[bytes], reason: str) -> None:
 @pytest.mark.parametrize(
     ("model", "upload"),
     [
-        (HVIDEO, early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)),
+        (HVIDEO, counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)),
         (HRGBIC, UPLOAD),
-        (HTRANSFER.resolve(), fragment_word_indexed(0x58, bytes(45))),
+        (resolve_for(HTRANSFER), fragment_word_indexed(0x58, bytes(45))),
     ],
 )
 def test_command_before_upload_trailer_is_refused(model, upload) -> None:
@@ -137,12 +149,12 @@ def test_music_settings_must_be_the_modes_own(settings: dict[str, int]) -> None:
 @pytest.mark.parametrize(
     ("transfers", "taken"),
     [
-        pytest.param(frozenset({Transfer.BYTE_INDEX, Transfer.EARLY}), True, id="a-route-takes-a1"),
+        pytest.param(frozenset({Transfer.BYTE_INDEX, Transfer.COUNTED}), True, id="a-route-takes-a1"),
         pytest.param(frozenset({Transfer.BYTE_INDEX}), False, id="no-route-takes-a1"),
     ],
 )
 def test_an_upload_travels_only_in_a_transfer_a_route_declares(transfers, taken: bool) -> None:
-    upload = early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
+    upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
     if taken:
         assert guard(HVIDEO.schema, upload, transfers) == upload
     else:
@@ -162,8 +174,22 @@ def test_word_indexed_upload_round_trip_has_no_padding_and_a_short_terminator(si
     assert len(sent[-1]) == (4 if size <= 12 else (size - 12 - 1) % 16 + 5)
 
 
+@pytest.mark.parametrize(("size", "frames"), [(4, [2]), (21, [2]), (22, [3]), (1636, [97]), (4908, [97] * 3)])
+def test_a_batched_upload_numbers_each_batch_and_repeats_its_check(size: int, frames: list[int]) -> None:
+    body = bytes(i % 251 for i in range(size))
+    sent = fragment_batched(0x5C, body, stamp=0x0102030405060708)
+    batches = list(uploads(sent))
+    assert [end for end, _ in batches] == [sum(frames[: index + 1]) - 1 for index in range(len(frames))]
+    heads = [envelope[2:5] for _, envelope in batches]
+    assert heads == [bytes([0x5C, len(frames), number]) for number in range(1, len(frames) + 1)]
+    checks = {envelope[5:13] for _, envelope in batches}
+    assert len(checks) == 1 and checks.pop()[:6] == bytes.fromhex("030405060708")
+    joined = b"".join(envelope[13:] for _, envelope in batches)
+    assert joined[:size] == body and not joined[size:].strip(b"\0")
+
+
 def test_word_indexed_upload_acknowledges_only_the_end_and_uses_the_subtype() -> None:
-    model = HTRANSFER.resolve()
+    model = resolve_for(HTRANSFER)
     sent = fragment_word_indexed(0x58, bytes(45))
     key = ("ack", 0xA4, 0x58)
     assert reply_keys(model, sent) == [None] * (len(sent) - 1) + [key]
@@ -180,11 +206,11 @@ def test_broken_word_indexed_uploads_are_refused() -> None:
         guard("htransfer", sent)
 
 
-def test_early_upload_requires_ordered_data_between_header_and_trailer() -> None:
-    sent = fragment_early(bytes(32))
+def test_counted_upload_requires_ordered_data_between_header_and_trailer() -> None:
+    sent = fragment_counted(bytes(32))
     for broken in (sent[1:], sent[:-1], [sent[0], sent[-1]], [sent[0], *sent[2:]]):
         with pytest.raises(ValueError, match=r"index|no final frame|data frames"):
-            list(early_uploads(broken))
+            list(counted_uploads(broken))
 
 
 def test_word_indexed_upload_requires_a_header_and_full_continuations() -> None:
@@ -196,13 +222,13 @@ def test_word_indexed_upload_requires_a_header_and_full_continuations() -> None:
         list(word_indexed_uploads([sent[0], short + bytes([xor_checksum(short)]), *sent[2:]]))
 
 
-def test_a_combined_palette_diy_travels_in_early_frames() -> None:
-    upload = early_palette_diy([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
-    assert guard(HVIDEO.schema, upload, frozenset({Transfer.EARLY})) == upload
+def test_a_combined_palette_diy_travels_in_counted_upload_frames() -> None:
+    upload = counted_upload_palette_diy([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
+    assert guard(HVIDEO.schema, upload, frozenset({Transfer.COUNTED})) == upload
 
 
-def test_early_upload_requires_the_matching_full_ack_after_the_trailer() -> None:
-    upload = early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
+def test_counted_upload_requires_the_matching_full_ack_after_the_trailer() -> None:
+    upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
     key = ("ack", 0xA1, 0x02)
     accepted = frame(0xA1, 0x02, 0, 0xFE)
     assert reply_keys(HVIDEO, upload) == [None] * (len(upload) - 1) + [key]

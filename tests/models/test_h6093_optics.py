@@ -10,8 +10,9 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
 from tests.fake_lamp import frame
+from tests.identified import resolve_for
 
-MODEL = MODELS["H6093"].resolve()
+MODEL = resolve_for(MODELS["H6093"])
 
 
 def test_projection_uses_supplied_slot_and_distinct_upload_verdict() -> None:
@@ -73,13 +74,15 @@ def test_simple_projection(index: int, speed: int, expected: str) -> None:
 def test_advanced_projection_retains_inactive_settings() -> None:
     document = defaults()[-1]
     document["aurora"].update(speed=0, direction="down")
-    document["aurora"]["coarse"].update(enabled=False, pattern="stream", brightness=1, speed=100)
+    document["aurora"]["coarse"].update(enabled=False, pattern="rainbow", brightness=1, speed=100)
     document["stars"].update(flicker=False, flicker_speed=17, movement_speed=64)
     assert encode(document) == bytes.fromhex(
         "01 1e00 000102 0001046402 00ff00 0000ff 0132013201 ffffff 013200110140 0000"
     )
     document["aurora"]["enabled"] = False
-    assert encode(document) == bytes.fromhex("01 1600 000101 0001046402 00ff00 0000ff 013200110140 0000")
+    assert encode(document) == bytes.fromhex(
+        "01 1e00 000102 0001046402 00ff00 0000ff 0032013201 ffffff 013200110140 0000"
+    )
     document["stars"]["enabled"] = False
     with pytest.raises(EffectError, match="source"):
         encode(document)
@@ -90,7 +93,7 @@ def test_advanced_projection_retains_inactive_settings() -> None:
     [
         ("speed", True),
         ("speed", 101),
-        ("variant", "fine"),
+        ("layer", "fine"),
         ("direction", "up"),
         ("colours", []),
         ("colours", [[0, 0, 0]] * 9),

@@ -11,8 +11,8 @@ meta:
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
-    - ../../protocol/blocks/early_commands
+    - ../../protocol/blocks/counted_upload
+    - ../../protocol/blocks/register_brightness_commands
     - ../../protocol/blocks/masked_music
     - ../../protocol/blocks/effect_bodies
 doc: An LED strip that can display different colours along its length.
@@ -23,7 +23,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -32,7 +32,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -47,7 +47,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::byte_index_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::counted_upload, framing::prefix::byte_index_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -69,7 +69,7 @@ types:
             - standard_commands::command_op::brightness
             - standard_commands::command_op::multi
             - standard_commands::command_op::gradual
-            - standard_commands::command_op::gradual_early
+            - standard_commands::command_op::gradual_14
       - id: body
         size: 17
         type:
@@ -79,7 +79,7 @@ types:
             'standard_commands::command_op::brightness': brightness_register
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::gradual': flag_cmd
-            'standard_commands::command_op::gradual_early': flag_cmd
+            'standard_commands::command_op::gradual_14': flag_cmd
   multi:
     seq:
       - id: sub
@@ -120,7 +120,7 @@ types:
             - standard_queries::domain::segments
             - standard_queries::domain::colour_segments
             - standard_queries::domain::gradual
-            - standard_queries::domain::gradual_early
+            - standard_queries::domain::gradual_14
       - id: body
         size: 17
         type:
@@ -134,7 +134,7 @@ types:
             'standard_queries::domain::segments': segment_query_body(5)
             'standard_queries::domain::colour_segments': segment_query_body(4)
             'standard_queries::domain::gradual': zero_body
-            'standard_queries::domain::gradual_early': zero_body
+            'standard_queries::domain::gradual_14': zero_body
   status_reply:
     params:
       - id: segment_count
@@ -155,7 +155,7 @@ types:
             - standard_status::domain::segments
             - standard_status::domain::colour_segments
             - standard_status::domain::gradual
-            - standard_status::domain::gradual_early
+            - standard_status::domain::gradual_14
       - id: body
         size: 17
         type:
@@ -169,7 +169,7 @@ types:
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::colour_segments': colour_segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::gradual': flag_reply
-            'standard_status::domain::gradual_early': flag_reply
+            'standard_status::domain::gradual_14': flag_reply
   colour_mode_body:
     seq:
       - id: selector
@@ -184,7 +184,7 @@ types:
             0x04: scene_reply
             0x0a: diy_reply
             0x0b: static_reply
-            0x0c: early_music_reply
+            0x0c: mode_0c_music_reply
             0x0d: static_reply
             0x0e: standard_status::strip_music_reply
             0x11: standard_status::strip_music_reply
@@ -197,18 +197,19 @@ types:
           selector == 0x02 or selector == 0x0b or selector == 0x0d or selector == 0x15 ? standard_status::colour_mode::static :
           selector == 0x14 ? standard_status::colour_mode::big_endian_static :
           selector == 0x04 ? standard_status::colour_mode::scene :
-          selector == 0x0a ? standard_status::colour_mode::diy : standard_status::colour_mode::music
+          selector == 0x0a ? standard_status::colour_mode::diy :
+          selector == 0xf0 ? standard_status::colour_mode::day_sync : standard_status::colour_mode::music
   static_indicator:
     doc: Selects static mode without supplying a colour.
     seq:
       - id: unknown_tail
         size-eos: true
-  early_music_reply:
+  mode_0c_music_reply:
     doc: Energetic and rhythm report only their sensitivity.
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: raw_sensitivity
         type: u1
       - id: has_fixed_colour
@@ -224,8 +225,8 @@ types:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
       has_colour_flag:
         value: >-
-          mode_id == early_commands::music_mode::rolling or mode_id == early_commands::music_mode::spectrum
-          or mode_id == early_commands::music_mode::rhythm_without_style
+          mode_id == register_brightness_commands::music_mode::rolling or mode_id == register_brightness_commands::music_mode::spectrum
+          or mode_id == register_brightness_commands::music_mode::rhythm_without_style
   upload_body:
     seq:
       - id: header
@@ -250,10 +251,10 @@ types:
             'effect_bodies::upload_subtype::paint_diy': paint_diy
             'effect_bodies::upload_subtype::palette_diy': palette_diy
             'effect_bodies::upload_subtype::music_body': music_body
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
-        type: early_palette(effect_bodies::destination_policy::unrestricted)
+        type: destined_palette(effect_bodies::destination_policy::unrestricted)
   power_cmd:
     seq:
       - id: is_on
@@ -295,13 +296,13 @@ types:
   music_selector:
     instances:
       tail_size:
-        value: 'mode_id == early_commands::music_mode::energetic ? 14 : (mode_id == early_commands::music_mode::rhythm ? 9
+        value: 'mode_id == register_brightness_commands::music_mode::energetic ? 14 : (mode_id == register_brightness_commands::music_mode::rhythm ? 9
           : 10)'
     doc: Only rhythm code 0x05 carries a calm flag. Energetic carries no fixed colour.
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: sensitivity
         type: u1
         valid:
@@ -310,15 +311,15 @@ types:
         type: u1
         valid:
           max: 1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
         valid:
           max: 1
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: rgb
         type: shared_values::rgb
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: unknown_tail
         size: tail_size
   masked_music_music_selector:
@@ -470,9 +471,7 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed brightness flag, layout and colour stride. Layout 0 holds the palette after the steps; layout 1 holds a colour in each step.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -513,7 +512,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   layered_effect:
@@ -726,7 +725,7 @@ types:
             _: single_diy
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -742,7 +741,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -754,11 +753,11 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   strike_diy:
     seq:
@@ -785,7 +784,7 @@ types:
         repeat: eos
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -802,9 +801,7 @@ types:
         repeat: eos
   music_body:
     doc: >
-      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
-      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
-      bounds, defaults, style, companion values or physical IC geometry.
+      Music companion body (upload subtype 0x41): the mode, its palette and the mode's own settings.
     seq:
       - id: mode
         type: u1
@@ -853,14 +850,14 @@ types:
       - id: colour_low_byte
         type: u1
   bloom_tail:
-    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    doc: Speed without rhythm, then speed with rhythm.
     seq:
       - id: no_rhythm_speed
         type: u1
       - id: rhythm_speed
         type: u1
   shiny_tail:
-    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    doc: Minimum brightness, maximum brightness and speed.
     seq:
       - id: minimum_brightness
         type: u1
@@ -878,7 +875,7 @@ types:
       - id: speed
         type: u1
   hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    doc: Background RGB, relative brightness, speed, piece length bounds and piece count bounds.
     seq:
       - id: background
         type: shared_values::rgb
@@ -895,7 +892,7 @@ types:
       - id: piece_count_max
         type: u1
   piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    doc: Gradient, key count, speed, then the fewest and most keys off.
     seq:
       - id: gradient
         type: u1
@@ -908,7 +905,7 @@ types:
       - id: off_maximum
         type: u1
   fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    doc: Start point, piece length, piece count and speed.
     seq:
       - id: start_point
         type: u1
@@ -918,11 +915,6 @@ types:
         type: u1
       - id: speed
         type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
   day_and_night_tail:
     doc: 'Day and Night tail; piece count is not logical segment count.'
     seq:
@@ -939,7 +931,7 @@ types:
         enum: effect_bodies::music_start_point
         valid:
           in-enum: true
-  early_palette:
+  destined_palette:
     params:
       - id: allowed
         type: u1
@@ -967,7 +959,7 @@ types:
         type: u1
       - id: unknown_tail
         size-eos: true
-  modern_colour_reply:
+  flag_and_kelvin_reply:
     seq:
       - id: flag
         type: u1
@@ -977,9 +969,9 @@ types:
         size-eos: true
   static_reply:
     instances:
-      modern:
+      colour_layout:
         pos: 0
-        type: modern_colour_reply
+        type: flag_and_kelvin_reply
     seq:
       - id: sub
         type: u1
@@ -1089,50 +1081,19 @@ types:
         valid:
           any-of:
             - lamp_reports::report::brightness
-            - lamp_reports::report::detail
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
-            'lamp_reports::report::detail': detail_reply
   lamp_reports_brightness_reply:
     seq:
-      - id: raw
+      - id: value
+        doc: As the model's brightness reply carries it.
         type: u1
       - id: unknown_tail
         size-eos: true
-    instances:
-      value:
-        value: 'raw == 0 ? 1 : raw'
-  detail_reply:
-    seq:
-      - id: kind
-        type: u1
-        enum: lamp_reports::detail_kind
-      - id: body
-        size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-  light_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: is_on
-        type: b1
-      - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
-        type: part_status_reply
-        repeat: eos
-  part_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: enabled
-        type: b1
   ack_reply:
     params:
       - id: protocol

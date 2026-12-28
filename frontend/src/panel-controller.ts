@@ -414,7 +414,7 @@ export class PanelController {
       await this.requestTransition(() => this.editor.newEffect(entry.kind), returnFocus);
       return;
     }
-    if (entry.kind !== "saved" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing") {
+    if (entry.kind !== "saved" && entry.kind !== "spatial" && entry.kind !== "projection" && entry.kind !== "drawing" && entry.kind !== "gif") {
       await this.requestTransition(
         async () => {
           const owner: EditorOwner = {
@@ -663,9 +663,9 @@ export class PanelController {
           direct = blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount);
         } else if (catalogue) {
           for (const effect of catalogue.palette?.effects ?? []) {
-            const match = effect.variations.find(option => singleTemplateId(effect.family, option.variant) === templateId);
+            const match = effect.styles.find(option => singleTemplateId(effect.family, option.style) === templateId);
             if (!match) continue;
-            direct = blankCustomEffect("palette", catalogue, effect.family, match.variant);
+            direct = blankCustomEffect("palette", catalogue, effect.family, match.style);
             break;
           }
         }

@@ -38,3 +38,11 @@ def test_rotation_cannot_be_encoded_as_a_single_parameter_effect() -> None:
     layer = native.SingleParameterLayer(4, 50, PALETTE)
     with pytest.raises(ValueError, match="invalid native body: single-parameter"):
         native.DiyBody((layer,), (), 0).upload()
+
+
+def test_a_painted_scene_keeps_the_last_group_listed_for_a_colour() -> None:
+    settings = "02 47 64 01 1027 00000000"
+    listed = "0200 ff0010 0102", "0200 000000 0304", "0100 000000 0c"
+    scene = bytes.fromhex(f"20 ff694a 30 00 01 2300 03 1600 0300 {' '.join(listed)} {settings}")
+    kept = bytes.fromhex(f"20 ff694a 30 00 01 1c00 03 0f00 0200 {listed[0]} {listed[2]} {settings}")
+    assert native.paint_scene(scene) == kept

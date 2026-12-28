@@ -9,6 +9,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import own_templates
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60b0 import sources as source_parts
+from custom_components.ha_govee_led_ble.models.h60b0.effects import SECTION_FADES, SOURCE_FADES
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
@@ -21,36 +22,80 @@ from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call
 from tests.fake_lamp import MUSIC_GROUP_READS, bulk_frames, lamp_for
+from tests.identified import resolve_for
 
 
 def _model(revision: int) -> Resolved:
-    return MODELS["H60B0"].resolve(firmware="1.00.12", hardware="3.05.01", protocol=f"1/{revision}")
+    return resolve_for(MODELS["H60B0"], firmware="1.00.12", hardware="3.05.01", protocol=f"1/{revision}")
 
 
 MODEL = _model(2)
 
 
-@pytest.mark.parametrize("protocol", [None, "1/4"])
-def test_unknown_controller_skips_colour_mode(protocol: str | None) -> None:
-    model = MODELS["H60B0"].resolve(protocol=protocol)
-    assert Read.COLOUR_MODE not in model.reads
-    assert Read.COLOUR_MODE in MODEL.reads
-
-
 @pytest.mark.parametrize(
     ("revision", "content", "error"),
     [
-        (2, {"kind": "ripple_compose", "target": "missing"}, "combined scene"),
-        (2, {"kind": "ripple_compose", "target": "dracarys", "speed": 255}, "ripple speed"),
         (2, {"kind": "source_fade", "target": "top", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "speed": 50}, "unsupported source fade target"),
         (3, {"kind": "section_fade", "target": "whole", "speed": 50}, "unsupported source fade target"),
-        (3, {"kind": "section_fade", "target": "top", "speed": 50, "palette": [[255, 0, 0]]}, "two to eight colours"),
+        (3, {"kind": "section_fade", "target": "top_fade", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
+        (
+            3,
+            {
+                "kind": "section_fade",
+                "target": "fade",
+                "speed": 50,
+                "direction": "turn_back",
+                "palette": [[1, 2, 3]] * 2,
+            },
+            "direction",
+        ),
+        (2, {"kind": "source_fade", "target": "fade", "speed": 50, "palette": [[255, 0, 0]]}, "2 to 8 colours"),
+        (3, {"kind": "section_fade", "target": "fade", "speed": 50, "palette": [[1, 2, 3]] * 9}, "2 to 8 colours"),
+        (
+            3,
+            {"kind": "section_fade", "target": "fade", "speed": 50, "palette": [[1, 2, 3]] * 2, "side": {}},
+            "only a top effect",
+        ),
+        (
+            3,
+            {"kind": "section_fade", "target": "fade", "speed": 50, "colourful": True, "palette": [[1, 2, 3]] * 2},
+            "colourful",
+        ),
+        (
+            2,
+            {"kind": "source_fade", "target": "cover", "speed": 50, "direction": "up", "palette": [[1, 2, 3]] * 2},
+            "direction",
+        ),
+        (
+            2,
+            {"kind": "source_fade", "target": "side_fade", "speed": 50, "palette": [[1, 2, 3]] * 2, "side": {}},
+            "only a top effect",
+        ),
+        (
+            1,
+            {
+                "kind": "source_fade",
+                "target": "top_fade",
+                "speed": 50,
+                "flow_rate": 50,
+                "palette": [[1, 2, 3]] * 2,
+                "side": {"target": "meteor", "speed": 50, "palette": [[1, 2, 3]] * 2},
+            },
+            "unsupported source fade target",
+        ),
+        (2, {"kind": "source_fade", "target": "top_rainbow", "speed": 50, "palette": [[1, 2, 3]]}, "2 to 8 colours"),
+        (3, {"kind": "section_fade", "target": "graffiti", "speed": 50, "palette": [[1, 2, 3]]}, "2 to 8 colours"),
+        (
+            3,
+            {"kind": "section_fade", "target": "top_breathe", "speed": 50, "flow_rate": 50, "palette": [[1, 2, 3]]},
+            "2 to 8 colours",
+        ),
     ],
 )
 def test_source_effects_refuse_what_the_lamp_cannot_play(revision: int, content, error) -> None:
     with pytest.raises(EffectError, match=error):
-        compile_content(_model(revision), content, diy_code=None if content["kind"] == "ripple_compose" else 24)
+        compile_content(_model(revision), content, diy_code=24)
 
 
 @pytest.mark.parametrize("revision", [1, 2, 3])
@@ -58,12 +103,42 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     model = _model(revision)
     studio = catalogue(model)
     kind = "section_fade" if revision == 3 else "source_fade"
-    assert "ripple_compose" not in studio["custom_kinds"]
+    assert "ripple_compose" not in model.effects
     templates = own_templates(model)
     fades = [templates[item["id"]] for item in studio["fades"]]
     assert fades == [catalogue_template(model, item["id"]) for item in studio["fades"]]
     assert {fade["kind"] for fade in fades} == {kind}
-    assert [fade["target"] for fade in fades] == ["top" if revision == 3 else "whole", "side"]
+    side = [
+        "fade",
+        "breathe",
+        "twinkle",
+        "rainbow",
+        "graffiti",
+        "flow",
+        "alternate",
+        "gleam",
+        "cover",
+        "colourful",
+        "diffuse",
+        "meteor",
+    ]
+    basic = ["fade", "breathe", "twinkle", "rainbow", "graffiti", "flow", "alternate", "gleam", "cover", "colourful"]
+    top = ["top_fade", "top_breathe", "top_rainbow", "top_twinkle", "top_jump"]
+    advanced = [f"side_{target}" for target in basic]
+    assert [fade["target"] for fade in fades] == (
+        [*side, *top, *top] if revision == 3 else [*basic, *advanced, *top, *top]
+    )
+    single = (
+        {"top_jump"}
+        if revision == 3
+        else {"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}
+    )
+    assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
+    if revision == 3:
+        templates = {fade["target"]: fade for fade in reversed(fades)}
+        assert templates["meteor"]["speed"] == 25
+        assert templates["gleam"]["background"] == [0, 0, 0]
+    assert all(len(fade["palette"]) == 7 for fade in fades)
     for content in fades:
         first = compile_content(model, content, diy_code=1)
         last = compile_content(model, content, diy_code=240)
@@ -71,6 +146,95 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         sent = intents.frames(model, last.intent)
         assert sent[:-1] == intents.frames(model, first.intent)[:-1]
         assert sent[-1] == _frame("33 05 0a f0 00")
+
+
+@pytest.mark.parametrize(
+    ("revision", "content", "body"),
+    [
+        (
+            2,
+            {"target": "gleam", "speed": 9, "background": [1, 2, 3], "palette": [[4, 5, 6]]},
+            "080009 01 010203 01 040506",
+        ),
+        (
+            1,
+            {"target": "cover", "speed": 100, "direction": "anticlockwise", "palette": [[1, 1, 1], [2, 2, 2]]},
+            "090264 02 010101 020202",
+        ),
+        (
+            2,
+            {"target": "side_fade", "speed": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "0d 0000 01 09 0032 02 010101 020202",
+        ),
+        (
+            1,
+            {"target": "top_jump", "speed": 40, "flow_rate": 50, "palette": [[255, 0, 0]]},
+            "0d 0c 08 0028 01 ff0000 01 32 0000",
+        ),
+        (
+            2,
+            {
+                "target": "top_breathe",
+                "speed": 40,
+                "flow_rate": 10,
+                "direction": "turn_back",
+                "palette": [[255, 0, 0]],
+                "side": {"target": "side_gleam", "speed": 9, "background": [1, 2, 3], "palette": [[4, 5, 6]]},
+            },
+            "0d 02 08 0028 01 ff0000 03 0a 08 0a 0009 01 010203 01 040506",
+        ),
+        (
+            3,
+            {"target": "gleam", "speed": 50, "palette": [[4, 5, 6], [4, 5, 6]]},
+            "1400 03 320100 0d 0932 00000000 02 040506 040506 0101",
+        ),
+        (
+            3,
+            {"target": "meteor", "speed": 25, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1100 03 190100 0a 0d1900 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "meteor", "speed": 25, "colourful": True, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1200 04 32010101 0a 0d1901 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "top_twinkle", "speed": 50, "flow_rate": 50, "palette": [[1, 1, 1], [1, 1, 1]]},
+            "1300 0e 320101 05 32 0f64 02 010101 010101 01 01 0101",
+        ),
+        (
+            3,
+            {"target": "twinkle", "speed": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1200 03 320100 0b 05320f64 02 010101 020202 0101",
+        ),
+        (
+            3,
+            {"target": "top_breathe", "speed": 50, "flow_rate": 50, "palette": [[1, 1, 1], [2, 2, 2]]},
+            "1300 0e 320101 03 32 0064 02 010101 020202 01 01 0101",
+        ),
+        (
+            3,
+            {"target": "top_jump", "speed": 40, "flow_rate": 10, "direction": "turn_back", "palette": [[255, 0, 0]]},
+            "0e00 09 0a0301 06 28 01 ff0000 01 01 0101",
+        ),
+        (
+            3,
+            {
+                "target": "top_fade",
+                "speed": 50,
+                "flow_rate": 50,
+                "palette": [[1, 1, 1], [2, 2, 2]],
+                "side": {"target": "meteor", "speed": 25, "colourful": True, "palette": [[3, 3, 3], [4, 4, 4]]},
+            },
+            "1a00 0c 320101 02 32 02 010101 020202 0a 0d 19 01 02 030303 040404 0101",
+        ),
+    ],
+)
+def test_basic_effects_follow_their_own_layout(revision: int, content, body: str) -> None:
+    kind = "section_fade" if revision == 3 else "source_fade"
+    editor = SECTION_FADES if revision == 3 else SOURCE_FADES
+    assert editor.encode({"kind": kind, **content}) == bytes.fromhex(body)
 
 
 def _frame(text: str) -> bytes:
@@ -254,6 +418,25 @@ def test_compound_scene_speed_edits_both_engines(index: int, side: int, ripple: 
     assert [record.body.movement_speed for record in upload.top.records] == [ripple] * 4
 
 
+@pytest.mark.parametrize("index", [0, 1, 2])
+def test_ripples_take_the_page_numbered_as_the_chosen_speed(index: int) -> None:
+    def ripples(option: int | None) -> list[int]:
+        [(_, data)] = uploads(intents.frames(MODEL, intents.Scene("mars", option)))
+        return [r.body.movement_speed for r in parse(schema_root(MODEL.schema).UploadBody, data).body.top.records]
+
+    assert MODEL.scenes is not None
+    pages = {page.page: page.ripple_move for page in MODEL.scenes.by_name["mars"].speed_pages}
+    expected = [pages[index][index]] * len(ripples(None)) if index in pages else ripples(None)
+    assert ripples(index) == expected
+
+
+@pytest.mark.parametrize("revision", [1, 2, 3])
+def test_a_picked_white_keeps_its_temperature_on_the_top_and_side(revision: int) -> None:
+    top, side = intents.frames(_model(revision), intents.SegmentColour(((tuple(range(1, 10)), (255, 174, 84)),)))
+    assert top[:10] == bytes.fromhex("33 05 2c 01 01 ff ae 54 0a 8c")
+    assert side[:10] == bytes.fromhex("33 05 2c 02 01 ff ae 54 0a 8c")
+
+
 def test_pending_or_contradicted_colour_is_not_restored() -> None:
     state = DeviceState(lambda: MODEL, False)
     _observe(state, "aa 05 2c")
@@ -264,7 +447,56 @@ def test_pending_or_contradicted_colour_is_not_restored() -> None:
     _observe(state, "aa a5 03 32 00 00 ff")
     _observe(state, "aa a5 03 32 ff f9 fb")
     assert state.confirmed_colours() is None
-    assert state.value(("colour", 9)) == (255, 249, 251)
+    assert state.value(("colour", 9)) == 6500
+
+
+def test_side_shows_a_temperature_only_when_every_section_reports_its_tint() -> None:
+    state = DeviceState(lambda: MODEL, False)
+    tint = "32 ff f9 fb " * 4
+    _observe(state, f"aa a5 01 {tint}")
+    _observe(state, f"aa a5 02 {tint}")
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    assert [state.value(("colour", n)) for n in range(1, 10)] == [6500] * 9
+    _observe(state, "aa a5 02 32 ff f9 fb 32 ff f9 fb 32 ff f9 fb 32 ff 00 00")
+    assert [state.value(("colour", n)) for n in range(1, 9)] == [(255, 249, 251)] * 7 + [(255, 0, 0)]
+    assert state.value(("colour", 9)) == 6500
+
+
+def _tinted() -> DeviceState:
+    state = DeviceState(lambda: MODEL, False)
+    _observe(state, "aa 05 2c")
+    _observe(state, "aa 42 e0 0000 32 1964 50")
+    for group in (1, 2):
+        _observe(state, f"aa a5 {group:02x}" + " 32 ff f9 fb" * 4)
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    return state
+
+
+def test_a_side_write_waiting_for_its_page_keeps_its_baseline() -> None:
+    state = _tinted()
+    red = {("colour", n): (255, 0, 0) for n in range(1, 9)}
+    generations = state.request(red)
+    state.start_evidence(generations)
+    state.delivered(red)
+    _observe(state, "aa a5 01" + " 32 ff 00 00" * 4)
+    _observe(state, "aa a5 03 32 ff f9 fb")
+    baseline = state.baseline
+    assert baseline is not None
+    assert baseline["colour", 5] == (255, 0, 0)
+
+
+def test_another_page_leaves_a_confirmed_top_write_in_the_baseline() -> None:
+    state = _tinted()
+    red = {("colour", 9): (255, 0, 0)}
+    generations = state.request(red)
+    state.start_evidence(generations)
+    state.confirm(generations)
+    state.finish(generations)
+    state.delivered(red)
+    _observe(state, "aa a5 01" + " 32 ff f9 fb" * 4)
+    baseline = state.baseline
+    assert baseline is not None
+    assert baseline["colour", 9] == (255, 0, 0)
 
 
 @pytest.mark.parametrize(
@@ -371,9 +603,9 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(top).attributes["color_temp_kelvin"] == 6500
-    assert hass.states.get(side).attributes["color_mode"] == "rgb"
+    assert hass.states.get(side).attributes["color_temp_kelvin"] == 6500
     baseline = entry.runtime_data.device.static_snapshot().appearance
-    assert baseline["colour", 1] == (255, 249, 251)
+    assert baseline["colour", 1] == 6500  # a picked white is sent, and kept, as that white
     assert baseline["colour", 9] == 6500
     lamp.segments[8] = (100, (0, 0, 255))
     assert await hass.config_entries.async_reload(entry.entry_id)
