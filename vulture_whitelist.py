@@ -133,3 +133,7 @@ overwrite_confirmed  # existing automations still pass it to apply_custom_effect
 _.__call__  # model folders call the shared menus and operations with their options
 _.line_width
 _.density
+_.unknown_first  # generated breathing programme writer
+_.unknown_second  # generated breathing programme writer
+_.unknown_head  # generated breathing programme writer
+_.len_programme  # generated breathing programme writer

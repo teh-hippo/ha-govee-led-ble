@@ -619,6 +619,21 @@
       }
     },
     "button": {
+      "start_relaxing_breathing": {
+        "name": "Start relaxing breathing"
+      },
+      "start_balance_breathing": {
+        "name": "Start balance breathing"
+      },
+      "start_focus_breathing": {
+        "name": "Start focus breathing"
+      },
+      "start_quick_breathing": {
+        "name": "Start quick breathing"
+      },
+      "stop_breathing": {
+        "name": "Stop breathing"
+      },
       "disconnect_speaker": {
         "name": "Disconnect speaker"
       },

@@ -115,6 +115,21 @@
       }
     },
     "button": {
+      "start_relaxing_breathing": {
+        "default": "mdi:meditation"
+      },
+      "start_balance_breathing": {
+        "default": "mdi:meditation"
+      },
+      "start_focus_breathing": {
+        "default": "mdi:meditation"
+      },
+      "start_quick_breathing": {
+        "default": "mdi:meditation"
+      },
+      "stop_breathing": {
+        "default": "mdi:stop"
+      },
       "disconnect_speaker": {
         "default": "mdi:bluetooth-off"
       },

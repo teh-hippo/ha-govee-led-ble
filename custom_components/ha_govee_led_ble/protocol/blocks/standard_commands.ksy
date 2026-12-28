@@ -67,6 +67,7 @@ enums:
     0x13: music
     0x14: big_endian_static
     0x15: static
+    0x20: breathing
     0x47: scene_groups
   static_sub:
     0x01: colour
@@ -117,6 +118,7 @@ types:
             'multi_sub::video': selectors::picture_capture_video_selector
             'multi_sub::scene': selectors::scene_activate
             'multi_sub::diy': selectors::diy_selector
+            'multi_sub::breathing': selectors::breathing_selector
             'multi_sub::rhythm_flag_music': selectors::rhythm_flag_music_selector
             'multi_sub::music': selectors::music_selector
             'multi_sub::whole_static': whole_colour::colour

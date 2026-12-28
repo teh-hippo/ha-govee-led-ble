@@ -9,6 +9,7 @@ enums:
     0x21: physical_ic_count
     0x22: installed_light_count
     0x30: detail
+    0x31: breathing
     0x40: members
     0x60: dreamview
   detail_kind:

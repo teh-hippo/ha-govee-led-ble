@@ -427,6 +427,7 @@ enums:
     0x5a: ripple_scene
     0x5c: curtain_gif
     0x62: grouped_effect
+    0x70: breathing
     0xa4: scene_group
   paint_effect:
     0x02: cycle

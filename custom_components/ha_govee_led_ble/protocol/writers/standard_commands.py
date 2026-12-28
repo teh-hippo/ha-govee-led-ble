@@ -13,6 +13,7 @@ CaptureRegion = Selectors.CaptureRegion
 # The bytes a static body's segment mask fills, up to the checksum.
 _COLOUR_MASK = 7
 _BRIGHTNESS_MASK = 14
+_BREATHING_PADDING = 15  # zero bytes after the start or stop action
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
 _FLAG_PADDING = 16  # validated zero bytes after the register value, up to the checksum
 
@@ -71,6 +72,14 @@ def configured_strings(count: int) -> bytes:
 def brightness(percent: int) -> bytes:
     root, body = _frame(Cmd.CommandOp.brightness, Cmd.BrightnessCmd)
     body.percent = percent
+    return serialize_frame(root)
+
+
+def breathing(*, start: bool) -> bytes:
+    """Start the uploaded breathing programme, or stop it."""
+    root, body = _multi(Cmd.MultiSub.breathing, Selectors.BreathingSelector)
+    body.action = Selectors.BreathingAction.start if start else Selectors.BreathingAction.stop
+    body.padding = [0] * _BREATHING_PADDING
     return serialize_frame(root)
 
 
