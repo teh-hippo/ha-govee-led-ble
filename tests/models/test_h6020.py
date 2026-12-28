@@ -6,10 +6,11 @@ import pytest
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h6020.status import OWN_PROTOCOL, SWITCHES
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
-from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, word_indexed_uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
@@ -456,3 +457,19 @@ def test_speaker_writes_wait_on_what_is_playing(player: str, switched_off: int, 
         else:
             with pytest.raises(ValueError, match=r"playback|playing"):
                 prepare(value, fresh)
+
+
+@pytest.mark.parametrize(
+    ("scene", "renumbered"),
+    [("karst cave", {212: 2}), ("christmas bell", {436: 2, 588: 3, 758: 4}), ("sunrise", {})],
+)
+def test_a_painted_scene_numbers_its_layers_in_order(scene: str, renumbered: dict[int, int]) -> None:
+    sent = intents.frames(resolve_for(MODELS["H6020"]), intents.Scene(scene))
+
+    [(_end, envelope)] = word_indexed_uploads(sent[:-1])
+    body = envelope[4:]  # after the envelope marker, frame count and upload type
+
+    expected = bytearray(scenes("h6020")[scene].param)
+    for offset, number in renumbered.items():
+        expected[offset] = number
+    assert body.startswith(bytes(expected)) and not any(body[len(expected) :])
