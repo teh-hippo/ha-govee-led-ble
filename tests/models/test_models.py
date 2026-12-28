@@ -848,10 +848,8 @@ def test_strip_palette_admission_and_transfer_are_independent(
                     content["effects"] = [selection, selection]
                 else:
                     content.update(selection)
-                if (
-                    (firmware < "1.03.01" and family.code in {8, 9, 10})
-                    or (combined and not (multi and family.code in {0, 1, 2, 3, 8, 9}))
-                    or (sku == "H6127" and firmware < "1.01.20" and style.key == "rhythm")
+                if (firmware < "1.03.01" and family.code in {8, 9, 10}) or (
+                    combined and not (multi and family.code in {0, 1, 2, 3, 8, 9})
                 ):
                     with pytest.raises(EffectError):
                         compile_content(model, content, diy_code=24)
@@ -862,9 +860,11 @@ def test_strip_palette_admission_and_transfer_are_independent(
                 assert all(len(packet) == 20 and xor_checksum(packet[:-1]) == packet[-1] for packet in wire)
 
 
-@pytest.mark.parametrize("sku", ["H6102", "H6127"])
-@pytest.mark.parametrize(("firmware", "limit"), [("1.01.19", 4), ("1.01.20", 8)])
-def test_strip_palette_colour_limit_from_1_01_20(sku: str, firmware: str, limit: int) -> None:
+@pytest.mark.parametrize(
+    ("sku", "firmware", "limit"),
+    [("H6102", "1.01.19", 4), ("H6102", "1.01.20", 8), ("H6127", "1.01.19", 8), ("H6127", "1.01.20", 8)],
+)
+def test_strip_palette_colour_limit(sku: str, firmware: str, limit: int) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware="1.00.01")
     content = _saved_palette(False)
     content["palette"] = [[1, 2, 3]] * limit
@@ -876,7 +876,7 @@ def test_strip_palette_colour_limit_from_1_01_20(sku: str, firmware: str, limit:
 
 @pytest.mark.parametrize(
     ("sku", "firmware", "styles"),
-    [("H6102", "1.01.19", (8, 6, 7)), ("H6127", "1.01.19", (6, 7)), ("H6127", "1.01.20", (8, 6, 7))],
+    [("H6102", "1.01.19", (8, 6, 7)), ("H6127", "1.01.19", (8, 6, 7)), ("H6127", "1.01.20", (8, 6, 7))],
 )
 def test_strip_music_palette_styles(sku: str, firmware: str, styles: tuple[int, ...]) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware="1.00.01")
@@ -1810,9 +1810,11 @@ def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, 
             assert written[0][:5] == bytes((0x33, 0x05, 0x04, scene.code, 0))
 
 
-@pytest.mark.parametrize("sku", ["H6102", "H6127"])
-@pytest.mark.parametrize(("firmware", "last"), [("1.01.19", ()), ("1.01.20", (15,))])
-def test_first_controller_offers_its_eighth_scene_from_1_01_20(sku: str, firmware: str, last: tuple[int, ...]) -> None:
+@pytest.mark.parametrize(
+    ("sku", "firmware", "last"),
+    [("H6102", "1.01.19", ()), ("H6102", "1.01.20", (15,)), ("H6127", "1.01.19", (15,)), ("H6127", "1.01.20", (15,))],
+)
+def test_first_controller_eighth_scene(sku: str, firmware: str, last: tuple[int, ...]) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware="1.00.02")
     assert model.scenes is not None
     assert model.scenes.selector_codes == {0, 1, 4, 5, 7, 8, 9, *last}
