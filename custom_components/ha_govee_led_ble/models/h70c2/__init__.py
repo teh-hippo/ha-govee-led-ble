@@ -25,6 +25,8 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     white = via.kelvin(2000, 9000)
     lights = 200
@@ -35,7 +37,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(10, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(
         music_with_sprawl_and_graffiti if unit.firmware.at_least("1.00.09") else music,
         via.music,
@@ -49,7 +51,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start,
     )
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start(fixed=800))
-    yield spec.design(unit.menu.layers(templates), via.upload_then_start_as_scene)
+    yield spec.design(
+        unit.menu.layers(templates), via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
+    )
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
     yield spec.reports(read.mode, read.sections(4), on_connect)

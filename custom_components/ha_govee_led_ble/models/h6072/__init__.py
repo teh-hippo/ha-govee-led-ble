@@ -26,6 +26,8 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     levels = unit.firmware.at_least("1.00.11") and unit.hardware.at_least("1.00.01")
     palette_music = (unit.protocol == "1/1" and unit.firmware.at_least("1.03.00")) or (
         unit.protocol == "2/1" and unit.firmware.at_least("2.02.00")
@@ -43,13 +45,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.firmware.at_least("2.04.07"):
         yield LOW_BLUE_LIGHT
     yield spec.scenes(
-        unit.menu.scenes, via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
+        unit.menu.scenes,
+        (
+            via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
+        ).with_before_write_interval(wait_on_1x_or_2_01),
     )
     yield spec.music(music_with_uploaded_palettes if palette_music else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     if levels:
-        yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
+        yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     if levels and unit.firmware.at_least("1.01.00"):
         yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 

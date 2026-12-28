@@ -30,6 +30,8 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True,
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     protocol_2_1 = unit.protocol == "2/1"
     palette_music = unit.firmware.at_least("1.02.00")
@@ -47,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(7, rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(
         music_with_uploaded_palettes if palette_music else MUSIC,
         via.rhythm_flag,
@@ -55,7 +57,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 
     yield spec.reports(

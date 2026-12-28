@@ -15,6 +15,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
     minimum = 2700 if unit.hardware.at_least("1.04.03") else 2200
 
@@ -27,7 +28,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=via.kelvin(minimum, 6500),
     )
     yield spec.sections(14, rgb=colour, brightness=via.set_section_levels)
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
 
     yield spec.reports(read.mode)

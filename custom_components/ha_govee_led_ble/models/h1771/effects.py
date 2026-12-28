@@ -32,7 +32,14 @@ _SECOND = (
 )
 
 _FAMILIES = {
-    957: NativeFamily(EffectKind.DUAL_SECTION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, marked=True, read=read)
+    957: NativeFamily(
+        EffectKind.DUAL_SECTION,
+        Transfer.BYTE_INDEX,
+        NATIVE_BODY_SUBTYPE,
+        marked=True,
+        read=read,
+        before_write_interval=0.0,
+    )
 }
 
 _PRESETS = (

@@ -17,6 +17,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True,
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     bars = spec.parts(left_bar=(1, 2, 3, 4, 5), right_bar=(6, 7, 8, 9, 10))
     white = via.kelvin(2000, 9000)
     colour = white_by_bar(send_section_rgb_and_kelvin, bars.members)
@@ -33,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.actions(via.swap_bars)
     yield BAR_POWER
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(
         MUSIC,
         via.paired_music,

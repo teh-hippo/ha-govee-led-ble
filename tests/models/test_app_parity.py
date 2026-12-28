@@ -50,3 +50,41 @@ def test_tv_backlight_upload_waits(sku: str, hardware: str, scene: float, drawn:
 def test_h605c_offers_no_camera_position() -> None:
     model = resolve_for(MODELS["H605C"])
     assert "camera_position" not in {getattr(each, "name", None) for each in model.settings}
+
+
+SCENE_UPLOAD_WAITS = (
+    "H607C H6042 H6046 H6072 H6076 H60A1 H60B0 H60B2 H1771 H7020 H7025 H7029 H7046 H705A H705F H70C2"
+).split()
+
+
+@pytest.mark.parametrize("sku", SCENE_UPLOAD_WAITS)
+@pytest.mark.parametrize(
+    ("hardware", "wait"), [("1.00.01", 0.12), ("2.01.00", 0.12), ("2.02.00", 0.0), ("3.02.01", 0.0)]
+)
+def test_catalogue_scene_uploads_wait_on_the_oldest_hardware(sku: str, hardware: str, wait: float) -> None:
+    model = resolve_for(MODELS[sku], hardware=hardware)
+    assert model.scenes is not None
+    assert model.scenes.before_write_interval == wait
+
+
+@pytest.mark.parametrize(
+    ("sku", "painted"), [("H705A", True), ("H705F", True), ("H7020", False), ("H7029", False), ("H70C2", False)]
+)
+def test_layered_and_painted_uploads_wait_on_hardware_1(sku: str, painted: bool) -> None:
+    for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.0)):
+        model = resolve_for(MODELS[sku], hardware=hardware)
+        assert before_write_interval(model, LAYERED) == wait
+        if painted:
+            assert before_write_interval(model, PAINT) == wait
+
+
+@pytest.mark.parametrize("sku", ["H6076", "H607C"])
+def test_paint_waits_on_hardware_1(sku: str) -> None:
+    for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.0)):
+        assert before_write_interval(resolve_for(MODELS[sku], hardware=hardware), PAINT) == wait
+
+
+@pytest.mark.parametrize(("sku", "families"), [("H7046", (891, 894, 895)), ("H1771", (957,))])
+def test_scenes_sent_as_a_diy_effect_do_not_wait(sku: str, families: tuple[int, ...]) -> None:
+    model = resolve_for(MODELS[sku], hardware="1.00.01")
+    assert {model.native_families[family].before_write_interval for family in families} == {0.0}

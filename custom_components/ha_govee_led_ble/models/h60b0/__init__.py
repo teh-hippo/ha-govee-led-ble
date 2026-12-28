@@ -22,6 +22,7 @@ connection = Connection(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
@@ -57,7 +58,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, SCENES)
+    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     if unit.protocol == "1/3":
