@@ -152,9 +152,9 @@ H66A0, H8604 and H607C can now set each DreamView member's brightness and connec
 H1771, H1AB2, H6020, H6053, H6072, H6076, H60B0, H60B2, H61E5, H61F5, H705F and H70C2 can now control an existing
 music DreamView group: switch it, set each member's brightness and connection, or use one brightness for them all.
 
-H1A42, H1A43, H1AB2, H61E5, H61F5, H705A, H705F, H70B1, H60A1, H70C2, H7020, H7025, H7029 and H7046 take power from the low bit of every `EE 30` report, whatever its subtype.
+H1A42, H1A43, H1AB2, H61E5, H61F5, H6199, H705A, H705F, H70B1, H60A1, H70C2, H7020, H7025, H7029 and H7046 take power from the low bit of every `EE 30` report, whatever its subtype.
 H60A6 takes whole power and both part switches from every `EE 30` report, whatever its subtype.
-H6006, H600A, H600B, H601C, H6042, H6102, H6117, H6125, H6127, H612A, H6144, H6159, H6179, H617A, H617C, H617E, H617F, H618A, H6199 and H619A ignore `EE 30` reports, as their app pages do.
+H6006, H600A, H600B, H601C, H6042, H6102, H6117, H6125, H6127, H612A, H6144, H6159, H6179, H617A, H617C, H617E, H617F, H618A and H619A ignore `EE 30` reports, as their app pages do.
 H7020, H7029, H705F and H70C2 can now set a white temperature on selected sections, as H7025 and H705A already do.
 H70C2 Paint now always starts as number 800, as the lamp's own sketch control does.  Remove any explicit slot from H70C2 Paint automations.
 H70C2 with firmware 1.00.10 or later can play its sound wave and clap games with the new `start_game` action, and start or stop a clap round with `start_game_round` and `stop_game_round`.
