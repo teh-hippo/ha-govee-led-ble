@@ -19,7 +19,7 @@ from tests.identified import resolve_for
 LAMP_SKU = "H8604"
 
 
-@pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099"])
+@pytest.mark.parametrize("sku", [LAMP_SKU, "H605C", "H6097", "H6099", "H66A0"])
 @pytest.mark.parametrize(
     ("segments", "dimmed"), [((1,), (1, 2, 3)), ((7, 8), (4, 5, 6, 7, 8, 9, 10)), ((14,), (11, 12, 13, 14))]
 )

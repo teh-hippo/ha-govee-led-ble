@@ -29,7 +29,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(14, rgb=colour, white=white, brightness=via.set_section_levels)
+    yield spec.sections(
+        14,
+        rgb=colour,
+        white=white,
+        brightness=via.set_section_levels.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
+    )
     yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
     if calibrate:
         yield spec.actions(CALIBRATE_WHITE_BALANCE)
