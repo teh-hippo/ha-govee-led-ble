@@ -808,7 +808,7 @@ types:
         valid:
           expr: _ % 2 == 0
       - id: pairs
-        type: family_variant
+        type: family_style
         repeat: expr
         repeat-expr: seqlen / 2
       - id: padding
@@ -820,7 +820,7 @@ types:
       - id: colours
         type: shared_values::rgb
         repeat: eos
-  family_variant:
+  family_style:
     seq:
       - id: family
         type: u1

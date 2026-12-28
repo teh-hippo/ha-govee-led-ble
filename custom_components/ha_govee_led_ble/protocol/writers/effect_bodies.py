@@ -22,7 +22,7 @@ _RANDOM_MAX = 25  # most ICs a random selection lights
 
 # Serialised sizes, needed before writing; each counts the schema fields named beside it.
 _RGB = 3
-_PAIR = 2  # family_variant
+_PAIR = 2  # family_style
 _PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
 _PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
 _DIY_HEAD = 4  # family, variant, speed, len_palette
@@ -309,7 +309,7 @@ def _fill_palette(
         body.seqlen = pair_bytes
         body.pairs = []
         for family, variant in pairs:
-            pair = child(EffectBodies.FamilyVariant, body)
+            pair = child(EffectBodies.FamilyStyle, body)
             pair.family, pair.variant = family, variant
             body.pairs.append(pair)
     body.padding = []
