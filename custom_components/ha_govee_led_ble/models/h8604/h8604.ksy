@@ -740,9 +740,8 @@ types:
       - id: layout
         type: b3
         doc: >
-          Packed colour stride, layout and brightness flag. Layout 1 is present in historical cross-SKU data, including stride-5
-          inline records on downlight/backlight catalogues, while a crafted 0x93 body was acknowledged without replacing the
-          active layout-0 body. Layout-1 support is therefore rejected rather than inferred from parser structure.
+          Packed colour stride, layout and brightness flag. Only layout 0 is accepted: parser support alone does not show that
+          this lamp applies layout 1.
       - id: unknown_flag
         type: b1
       - id: colour_stride
@@ -892,10 +891,10 @@ types:
       The reference checks each record's length byte but does not check the end of the final record. Keep the remaining bytes
       when its length overruns.
     seq:
-      - id: len_data
+      - id: len_record
         type: u1
-      - id: data
-        size: '(len_data + 3 < _io.size - _io.pos) ? len_data + 3 : _io.size - _io.pos'
+      - id: record
+        size: '(len_record + 3 < _io.size - _io.pos) ? len_record + 3 : _io.size - _io.pos'
   layered_effect:
     instances:
       header_size:
