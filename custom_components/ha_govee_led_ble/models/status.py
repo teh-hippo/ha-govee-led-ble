@@ -193,6 +193,7 @@ class StandardStatus:
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...] = STANDARD_POLLED
+    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     # What the lamp's combined reply can carry beyond power, brightness and mode. Empty: no combined reply.
     bulk: frozenset[ReadName] = frozenset()
     bulk_connect: BulkReads = ()
@@ -209,7 +210,9 @@ class StandardStatus:
 
     @property
     def reads(self) -> frozenset[ReadName]:
-        return frozenset(step.read for step in self.connect) | frozenset(step.read for step in self.polled)
+        refreshed = (*self.power_refresh(True), *self.power_refresh(False)) if self.power_refresh else ()
+        polled = frozenset(step.read for step in self.polled)
+        return frozenset(step.read for step in self.connect) | polled | frozenset(refreshed)
 
     @property
     def page_size(self) -> int:

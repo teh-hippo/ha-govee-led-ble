@@ -26,9 +26,11 @@ from custom_components.ha_govee_led_ble.models.scenes import Scenes
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
 from custom_components.ha_govee_led_ble.models.vocab import (
     VERSION_READS,
+    Clock,
     ConnectRead,
     Music,
     Pacing,
+    PolledRead,
     QuantitySelection,
     Read,
     Register,
@@ -1295,6 +1297,28 @@ async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -
     await device.refresh()
     read = {data[1] for data in lamp.written}
     assert {Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments} <= read
+    await device.release()
+
+
+def _power_heartbeat(unit, spec, via, read):
+    yield from MODEL.describe(unit, spec, via, read)
+    yield spec.reports(read.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)), read.after_power_change(Read.COLOUR_MODE))
+
+
+async def test_a_power_heartbeat_reads_the_mode_alone_after_power_changes_outside(hass, lamp) -> None:
+    device = heard(Device(hass, ADDRESS, replace(FAST, describe=_power_heartbeat)))
+    device.link.hold = True
+    await device.refresh()
+    lamp.written.clear()
+
+    await device.refresh()
+    assert [data[1] for data in lamp.written] == [Domain.power]
+
+    for _ in range(2):  # off and back on
+        lamp.power = not lamp.power
+        lamp.written.clear()
+        await device.refresh()
+        assert [data[1] for data in lamp.written] == [Domain.power, Domain.colour_mode]
     await device.release()
 
 

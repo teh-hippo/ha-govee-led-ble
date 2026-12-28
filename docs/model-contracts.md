@@ -42,11 +42,14 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   records, the lamp's `OwnProtocol.gathered` puts it together.  It does not replace standalone page queries for
   confirmation.
 - **Kept up to date:** `StandardStatus.polled`, what a held connection asks again and on which clock.
-  It is `STANDARD_POLLED` unless the evidence says otherwise; it is separate from the connect reads, and a value may be
-  in either or both.
+  It is `STANDARD_POLLED` unless the evidence says otherwise, which `Reports.polled` declares; it is separate from the
+  connect reads, and a value may be in either or both.
+- **After power changes outside:** `StandardStatus.power_refresh`, the reads once a poll finds power changed.
+  `Reports.after_power_change` names them for either direction, otherwise `Connection.power_refresh` chooses by the new
+  power.  Without either, everything is read again.
 - **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
-  write-only values or where a read costs too much (one comment says why). Segment colour temperature is confirmed
-  by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
+  write-only values, values the reference never reads, or where a read costs too much (one comment says why).
+  Segment colour temperature is confirmed by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
   `StaticColour.white_bars` names two groups of sections, read the mode first:
   its nonzero per-bar Kelvin values override those sections' rendered page colours.
 - **Section colour:** `StandardStatus.section_colour` describes how a positive mode temperature interacts with

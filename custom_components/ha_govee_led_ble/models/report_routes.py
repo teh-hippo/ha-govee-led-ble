@@ -1,6 +1,6 @@
 """Connection reads and reply layouts selected by a product's observations."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
@@ -62,6 +62,8 @@ def _schedule(
     if model.appearance and not model.appearance.remembered:
         reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
+    if (kept := reports.get("polled")) is not None:
+        polled = cast(tuple[PolledRead, ...], kept.arguments)
     brightness = model.light.brightness
     omitted: set[ReadName] = set()
     if reports.keys().isdisjoint({"mode", "static_mode", "scene"}):
@@ -82,6 +84,13 @@ def _schedule(
     return reads, polled, combined_mode
 
 
+def _either_way(reads: tuple[ReadName, ...]) -> Callable[[bool], tuple[ReadName, ...]]:
+    def refresh(_on: bool) -> tuple[ReadName, ...]:
+        return reads
+
+    return refresh
+
+
 def bind_reports(model: Resolved) -> StandardStatus:
     from .product import MusicReport, SectionReport  # noqa: PLC0415 - product imports the report binder.
 
@@ -100,6 +109,9 @@ def bind_reports(model: Resolved) -> StandardStatus:
     reads, polled, combined_mode = _schedule(model, reports, parts, bulk)
     light = model.light
     mode = reports["mode"].options if "mode" in reports else {}
+    power_refresh = connection.power_refresh
+    if (after := reports.get("after_power_change")) is not None:
+        power_refresh = _either_way(cast(tuple[ReadName, ...], after.arguments))
     return StandardStatus(
         read_music=music.read if music else described_music,
         brightness_reply=light.brightness.decode if light.brightness else brightness_percent,
@@ -108,6 +120,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         connect=reads,
         requires_blending=Read.GRADUAL not in connection.optional_reads,
         polled=polled,
+        power_refresh=power_refresh,
         bulk=bulk,
         bulk_partial=combined_mode or connection.bulk_partial,
         bulk_connect=connection.bulk_connect,

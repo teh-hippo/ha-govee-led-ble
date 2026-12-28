@@ -598,7 +598,7 @@ class Commands:
         self._power_refresh_requested = False
         self._full_refresh_requested = False
         m = self.identity.current
-        refresh = m.product.connection.power_refresh
+        refresh = m.status.power_refresh
         if power_only and refresh is not None:
             pages = operations.segment_pages(m, range(1, m.segments + 1))
             queries = [
@@ -739,7 +739,7 @@ class Commands:
 
     def power_changed_outside(self) -> None:
         """Schedule the model's external power recovery at the next poll."""
-        refresh = self.identity.current.product.connection.power_refresh
+        refresh = self.identity.current.status.power_refresh
         self._power_refresh_requested = refresh is None or bool(refresh(self.state.field("power").observed is True))
 
     def _due(self) -> list[Query]:

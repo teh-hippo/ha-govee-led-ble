@@ -70,6 +70,7 @@ from .status import (
     ConnectRead,
     Pacing,
     PartStatus,
+    PolledRead,
     Read,
     ReadName,
     StandardStatus,
@@ -423,6 +424,16 @@ class Reports:
     def on_connect(*reads: ConnectRead) -> Observation:
         """The first state reads on a connection, where the lamp needs them in its own order."""
         return Observation("on_connect", reads)
+
+    @staticmethod
+    def polled(*reads: PolledRead) -> Observation:
+        """Every read that keeps a held connection up to date, where the lamp asks fewer than the standard ones."""
+        return Observation("polled", reads)
+
+    @staticmethod
+    def after_power_change(*reads: ReadName) -> Observation:
+        """The reads after power changed outside the integration, whichever way it went."""
+        return Observation("after_power_change", reads)
 
     power = Observation("power")
     prefix_status = Observation("prefix_status")
