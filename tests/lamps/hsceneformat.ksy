@@ -1,6 +1,6 @@
 meta:
-  id: hearly
-  title: Test-only HEARLY protocol
+  id: hsceneformat
+  title: Test-only HSCENEFORMAT protocol
   endian: le
   imports:
     - /protocol/blocks/standard_commands
@@ -12,7 +12,7 @@ meta:
     - /protocol/blocks/selectors
     - /protocol/blocks/upload
     - /protocol/blocks/effect_bodies
-doc: A test-only lamp for the early segment command shape.
+doc: A test-only strip with three sections per segment page.
 types:
   write:
     seq:

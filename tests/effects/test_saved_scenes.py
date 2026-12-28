@@ -21,13 +21,12 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Ef
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
 from tests.identified import resolve_for
-from tests.lamps import HEARLY as EARLY_MODEL
+from tests.lamps import HSCENEFORMAT, choices
 from tests.lamps import NATIVE as CEILING_MODEL
-from tests.lamps import choices
 from tests.lamps.editors import STUDIO
 
 LISTED_CEILING_MODEL = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/3")
-CURRENT_EARLY_MODEL = resolve_for(EARLY_MODEL, firmware="1.06.10", hardware="1.00.05")
+CURRENT_SCENE_FORMAT_MODEL = resolve_for(HSCENEFORMAT, firmware="1.06.10", hardware="1.00.05")
 CURRENT_RGBIC_MODEL = resolve_for(STUDIO, firmware="1.06.10", hardware="1.00.05", protocol="10/1")
 
 
@@ -158,7 +157,7 @@ def test_saved_scene_requires_catalogue_identity_even_with_a_body() -> None:
     ("model", "item", "scene"),
     [
         (LISTED_CEILING_MODEL, _saved(18444, 28608), "sunrise"),
-        (CURRENT_EARLY_MODEL, _saved(29884, 41599), "dracarys"),
+        (CURRENT_SCENE_FORMAT_MODEL, _saved(29884, 41599), "dracarys"),
     ],
 )
 def test_a_saved_builtin_scene_sends_what_choosing_the_scene_sends(model: Resolved, item, scene: str) -> None:
@@ -232,7 +231,7 @@ def test_an_edited_layered_scene_keeps_its_own_speeds_without_a_speed_choice() -
     ("model", "saved"),
     [
         (LISTED_CEILING_MODEL, _saved(29884, 41599)),
-        (CURRENT_EARLY_MODEL, _saved(1013, 11836)),
+        (CURRENT_SCENE_FORMAT_MODEL, _saved(1013, 11836)),
     ],
 )
 def test_a_scene_from_another_catalogue_is_refused(model: Resolved, saved: dict[str, object]) -> None:

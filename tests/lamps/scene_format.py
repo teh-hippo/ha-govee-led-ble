@@ -30,7 +30,7 @@ def _scene_menu() -> SceneMenu:
             and "dreamview" not in (path.parent / f"{path.parent.name}.ksy").read_text(encoding="utf-8")
         ):
             return SceneMenu(path.parent.name)
-    raise RuntimeError("Missing early strip test catalogue")
+    raise RuntimeError("Missing scene format test catalogue")
 
 
 _SCENES = _scene_menu()
@@ -51,6 +51,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode, read.sections(3))
 
 
-HEARLY = synthetic(
-    "HEARLY", describe, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("10/1",)
+HSCENEFORMAT = synthetic(
+    "HSCENEFORMAT", describe, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("10/1",)
 )

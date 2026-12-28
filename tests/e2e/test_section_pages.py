@@ -1,16 +1,16 @@
-"""An older HEARLY through HA still reads its section pages and accepts colour changes."""
+"""An HSCENEFORMAT on its first scene format still reads its section pages through HA and accepts colour changes."""
 
 import pytest
 from homeassistant.const import STATE_ON
 
 from tests.fake_lamp import Domain, Speaks
 from tests.identified import resolve_for
-from tests.lamps.early import HEARLY
+from tests.lamps.scene_format import HSCENEFORMAT
 
-ENTITY = "light.govee_hearly"
+ENTITY = "light.govee_hsceneformat"
 OLDER = Speaks(
-    resolve_for(HEARLY, firmware="1.06.00", hardware="1.00.02"),
-    "ihoment_HEARLY_EEFF",
+    resolve_for(HSCENEFORMAT, firmware="1.06.00", hardware="1.00.02"),
+    "ihoment_HSCENEFORMAT_EEFF",
     b"1.06.00",
     b"1.00.02",
     "segments",
@@ -20,7 +20,7 @@ OLDER = Speaks(
 
 @pytest.mark.parametrize("lamp", [OLDER], indirect=True)
 async def test_an_older_lamp_reads_its_sections_and_takes_colour(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry(HEARLY.sku, title="Govee HEARLY")
+    entry = await setup_entry(HSCENEFORMAT.sku, title="Govee HSCENEFORMAT")
     assert entry.state.value == "loaded", entry.reason
     await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "rgb_color": [255, 0, 0]}, blocking=True)
     await hass.async_block_till_done()

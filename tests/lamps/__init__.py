@@ -17,12 +17,12 @@ from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.bulk import BULK
 from tests.lamps.colour import SECTIONED
-from tests.lamps.early import HEARLY
 from tests.lamps.layered import twinkles
 from tests.lamps.music import strip_music
 from tests.lamps.native import ACCUMULATION, NATIVE
 from tests.lamps.pages import HPAGES
 from tests.lamps.parts import INDEXED_PARTS, PARTS
+from tests.lamps.scene_format import HSCENEFORMAT
 from tests.lamps.video import BORDER_VIDEO as BORDER_VIDEO
 from tests.lamps.video import DIRECT_VIDEO as DIRECT_VIDEO
 from tests.lamps.video import HVIDEO
@@ -64,5 +64,5 @@ HTRANSFER = synthetic("HTRANSFER", _receiver, reads=())
 EARLY_RECEIVER = synthetic("HVIDEO", _receiver, reads=())
 SYNTHETIC_MODELS = {
     product.sku: product
-    for product in (HRGBIC, HEARLY, HPAGES, PARTS, INDEXED_PARTS, BULK, NATIVE, ACCUMULATION, HVIDEO)
+    for product in (HRGBIC, HSCENEFORMAT, HPAGES, PARTS, INDEXED_PARTS, BULK, NATIVE, ACCUMULATION, HVIDEO)
 }
