@@ -871,6 +871,19 @@ def test_strip_palette_colour_limit_from_1_01_20(sku: str, firmware: str, limit:
         compile_content(model, content, diy_code=24)
 
 
+@pytest.mark.parametrize(
+    "sku",
+    "H6102 H6117 H6125 H612A H6127 H6144 H6199 H617A H617C H617E H617F H618A H619A H61E5 H61F5 H1A42 H1A43".split(),
+)
+def test_strip_palettes_list_music_last_and_start_chase_fast_in_red_green_and_blue(sku: str) -> None:
+    product = registry.MODELS[sku]
+    model = resolve_for(product, product.protocols[0], firmware="1.06.00", hardware="1.00.03")
+    assert model.palette is not None
+    assert [family.code for family in model.palette.families] == [0, 1, 2, 3, 8, 9, 10, 4]
+    chase = model.palette.families[-2]
+    assert (chase.speed_default, chase.colours_default) == (100, ((255, 0, 0), (0, 255, 0), (0, 0, 255)))
+
+
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
 def test_h6117_palette_mix_from_1_02_03_does_not_gate_eight_colours(protocol: str) -> None:
     base = registry.MODELS["H6117"]

@@ -13,6 +13,7 @@ from ..vocab import (
 )
 from .music import music
 from .paint import PAINT
+from .palette import PALETTE
 from .templates import templates
 
 protocols = ("10/1",)
@@ -44,7 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ).with_before_write_interval(wait_on_1x_or_2_01),
     )
     yield spec.music(music, via.music, sensitivity=(0, 99), before_write_interval=0.3 if unit.hardware_1x else 0.0)
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
     yield spec.design(unit.menu.layers(templates), layers)

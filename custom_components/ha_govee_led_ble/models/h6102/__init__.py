@@ -30,6 +30,7 @@ from ..vocab import (
 from .identity import hardware as hardware
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, music_reply, retained_selector, uploaded_effects
 from .paint import PAINT
+from .palette import PALETTE as DEVICE_PAGE_PALETTE
 from .scenes import SCENES_BELOW_1_03_01
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
@@ -159,7 +160,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     return spec.design(
-        unit.menu.palettes(combined=True),
+        unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
         via.counted_upload_then_start.with_before_write_interval(upload_wait),
         confirm=read.ack,
     )
@@ -188,7 +189,7 @@ def _editors(
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
     )
     yield spec.design(
-        unit.menu.palettes(combined=True),
+        unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
         via.upload_then_start if ten else via.counted_upload_then_start.with_before_write_interval(upload_wait),
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0

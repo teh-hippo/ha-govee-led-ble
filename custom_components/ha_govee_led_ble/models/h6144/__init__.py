@@ -15,6 +15,7 @@ from ..vocab import (
 from .boards import bk_01
 from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
 from .paint import PAINT
+from .palette import PALETTE
 from .templates import templates
 
 protocols = ("1/1", "1/2", "2/1")
@@ -64,7 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         before_write_interval=0.3 if unit.hardware_1x and protocol_1 and fw.at_least("1.07.00") else 0.0,
     )
     yield spec.design(
-        unit.menu.palettes(combined=True),
+        unit.menu.palettes(PALETTE, combined=True),
         via.counted_upload_then_start.with_before_write_interval(scene_wait) if protocol_1 else via.upload_then_start,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
