@@ -6,10 +6,10 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
-    StaticColour,
     colour_from_section_pages_not_mode_0b,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .music import music
 from .outputs import SECTIONS_TO_READ
@@ -32,9 +32,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     installation = via.light_count(1, 20, nominal=20)
     yield spec.settings(installation)
     lights = installation.lights
-    white = via.kelvin(2700, 6500)
-
-    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
+    white = via.kelvin(2700, 6500, palette_aliases=True)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin,
+        white.kelvin,
+        read=colour_from_section_pages_not_mode_0b,
+        agrees=white_or_its_reported_rgb,
+    )
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(min(max(-(-read.reported_lights // 2), 1), 10))
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)

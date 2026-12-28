@@ -83,3 +83,13 @@ def test_strip_swatches_keep_the_alias_and_selected_sections(sku, protocol, last
         frame(bytes.fromhex("33051501ffffff000000000004")),
     ]
     assert requested_fields(model, sections) == {("colour", 1): 9000, ("colour", last): 9000, ("colour", 3): white}
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+def test_h612a_sends_only_swatches_within_its_white_range_as_white(protocol: str) -> None:
+    model = resolve_for(MODELS["H612A"], protocol=protocol)
+    warm, too_warm = (255, 174, 84), (255, 137, 18)
+    assert frames(model, Colour(warm)) == [frame(bytes.fromhex("33051501ffffff0a8cffae54ff03"))]
+    assert frames(model, SegmentColour((((1, 10), warm),))) == [frame(bytes.fromhex("33051501ffffff0a8cffae540102"))]
+    assert frames(model, Colour(too_warm)) == [frame(bytes.fromhex("33051501ff89120000000000ff03"))]
+    assert requested_fields(model, SegmentColour((((1,), warm),))) == {("colour", 1): 2700}

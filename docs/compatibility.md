@@ -148,6 +148,7 @@ H6020 has a diagnostic sensor for its Bluetooth speaker name and the connected p
 H607C and H6022 have a `start_breathing` action with optional colours for each step.
 H6053, H6117, H6125, H6127, H6138, H6139, H613B, H613C, H613D, H613E, H6144, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.
 H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
+H612A sends a picked colour that matches a white from 2700 to 6500 K as that white, for the whole strip and for sections.
 H6138, H6139, H613B, H613C, H613D and H613E send a picked colour that matches the white table with its temperature.
 H6179 names scene 8 **Twinkle** (was Blinking).
 H605C strip direction now uses the register the app's settings page uses, so the diagram you choose is the one shown there.
