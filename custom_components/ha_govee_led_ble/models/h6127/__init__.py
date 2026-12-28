@@ -44,7 +44,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 
 # Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
 # It never reads brightness or the section pages, and reads no mode after a scene or effect, so these writes stand on
-# their acknowledgement.  It sizes the sketch tab to the light count the lamp reports unasked.
+# their acknowledgement.  From 1.03.01 it sizes the sketch tab to the light count the lamp reports unasked.
 _POWER_HEARTBEAT = (
     Reports.on_connect(ConnectRead(Read.POWER)),
     Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
@@ -80,9 +80,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     lights = 50
-    # The reported count is a signed 16-bit value the sketch tab takes as it is.
+    # The reported count is a signed 16-bit value the sketch tab takes as it is.  Below 1.03.01 the device page never
+    # reads it.
     reported = 32767 if unit.name_chosen else None
-    sketched = read.installed_lights(nominal=lights, physical_limit=reported) if unit.name_chosen else Lights(lights)
+    counted = unit.name_chosen and segmented
+    sketched = read.installed_lights(nominal=lights, physical_limit=reported) if counted else Lights(lights)
 
     yield spec.layout(lights=Lights(lights, physical_limit=reported))
     yield spec.colour_pieces(15 if segmented else 1)
@@ -118,8 +120,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
     any_slot = levels and not own_editors and not unit.name_chosen
     yield _paint(unit, spec, via, any_slot=any_slot, lights=sketched, confirm=trusted)
-    if unit.name_chosen:
+    if counted:
         yield spec.reports(*_POWER_HEARTBEAT, read.light_count)
+    elif unit.name_chosen:
+        yield spec.reports(*_POWER_HEARTBEAT)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
     if segmented and not unit.name_chosen:
