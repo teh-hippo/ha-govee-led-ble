@@ -23,7 +23,6 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
-    0x30: strip_direction
     0x31: camera_position
     0x43: dreamview_members
     0x50: dreamview_brightness
@@ -33,6 +32,7 @@ enums:
     0x54: dreamview
     0x60: dreamview_module
     0xa3: gradual
+    0xa7: installation_direction
     0xa9: display_setting
     0xae: relative_brightness
 types:
@@ -97,7 +97,7 @@ types:
             'command_op::dreamview_sample': sample
             'command_op::dreamview_sound': sound
             'command_op::dreamview': flag
-            'command_op::strip_direction': control_value
+            'command_op::installation_direction': installation_direction
             'command_op::camera_position': control_value
             'command_op::gradual': flag_cmd
             'command_op::display_setting': display_setting
@@ -185,7 +185,7 @@ types:
             - standard_queries::domain::dreamview_sample
             - standard_queries::domain::dreamview_sound
             - standard_queries::domain::dreamview
-            - standard_queries::domain::strip_direction
+            - standard_queries::domain::installation_direction
             - standard_queries::domain::camera_status
             - standard_queries::domain::display_setting
             - standard_queries::domain::relative_brightness
@@ -198,6 +198,7 @@ types:
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::dreamview_module': module_query
             'standard_queries::domain::segments': segment_query_body(4)
+            'standard_queries::domain::installation_direction': installation_direction_query
             'standard_queries::domain::display_setting': display_setting_query
             'standard_queries::domain::relative_brightness': relative_brightness_query
             _: zero_body
@@ -245,7 +246,7 @@ types:
             - standard_status::domain::dreamview_sample
             - standard_status::domain::dreamview_sound
             - standard_status::domain::dreamview
-            - standard_status::domain::strip_direction
+            - standard_status::domain::installation_direction
             - standard_status::domain::camera_status
             - standard_status::domain::display_setting
             - standard_status::domain::relative_brightness
@@ -272,7 +273,7 @@ types:
             'standard_status::domain::dreamview_sample': sample_reply
             'standard_status::domain::dreamview_sound': sound_reply
             'standard_status::domain::dreamview': dreamview_flag_reply
-            'standard_status::domain::strip_direction': control_value_reply
+            'standard_status::domain::installation_direction': installation_direction
             'standard_status::domain::camera_status': camera_reply
             'standard_status::domain::display_setting': display_setting_reply
             'standard_status::domain::relative_brightness': standard_status::relative_brightness_reply
@@ -497,12 +498,29 @@ types:
       - id: unknown_tail
         size-eos: true
   control_value:
-    doc: Installation diagrams one to four written 3, 4, 2 and 5; camera at the top (0) or bottom (1).
+    doc: Camera at the top (0) or bottom (1).
     seq:
       - id: value
         type: u1
       - id: unknown_tail
         size-eos: true
+  installation_direction:
+    doc: Installation diagrams one to four as 0 to 3.
+    seq:
+      - id: selector
+        contents: [0x02]
+      - id: value
+        type: u1
+      - id: unknown_tail
+        size-eos: true
+  installation_direction_query:
+    seq:
+      - id: selector
+        contents: [0x02]
+      - id: zeros
+        type: u1
+        valid: 0
+        repeat: eos
   flag_cmd:
     doc: Boolean register body; byte 0 carries 0 or 1 and the remaining bytes are zero.
     seq:
@@ -1224,7 +1242,7 @@ types:
       - id: colour
         type: shared_values::rgb
   control_value_reply:
-    doc: Installation diagrams one to four written 3, 4, 2 and 5; camera at the top (0) or bottom (1).
+    doc: Camera at the top (0) or bottom (1).
     seq:
       - id: value
         type: u1

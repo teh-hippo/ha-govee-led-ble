@@ -59,7 +59,7 @@ async def test_only_a_held_link_asks_again_for_a_silent_setting(
     assert lamp.written.count(query) == times
 
 
-@pytest.mark.parametrize("lamp", ["H605C", "H6097", "H6099", "H66A0", "H8604"], indirect=True)
+@pytest.mark.parametrize("lamp", ["H6097", "H6099", "H66A0", "H8604"], indirect=True)
 async def test_backlights_set_and_confirm_every_installation_diagram(lamp, setup_entry) -> None:
     device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
     spec = lamp.speaks.model.control_spec(Control.STRIP_DIRECTION)
@@ -67,3 +67,20 @@ async def test_backlights_set_and_confirm_every_installation_diagram(lamp, setup
     for _, value in spec.options:
         assert await device.submit(SetRegister(Register.STRIP_DIRECTION, value))
         assert lamp.camera[Domain.strip_direction] == value
+
+
+@pytest.mark.parametrize("lamp", ["H605C"], indirect=True)
+async def test_the_second_tv_backlight_sets_its_diagrams_in_its_own_register(lamp, setup_entry) -> None:
+    device = (await setup_entry("H605C")).runtime_data.device
+    model = lamp.speaks.model
+    assert dict(model.control_spec(Control.STRIP_DIRECTION).options) == {
+        "diagram_1": 0,
+        "diagram_2": 1,
+        "diagram_3": 2,
+        "diagram_4": 3,
+    }
+    (query,) = frames(model, Query("installation_direction"))
+    assert query == bytes.fromhex("aaa702000000000000000000000000000000000f")
+    assert await device.submit(SetRegister(Register.STRIP_DIRECTION, 3))
+    assert bytes.fromhex("33a7020300000000000000000000000000000095") in lamp.written
+    assert device.state.fields[Register.STRIP_DIRECTION].observed == 3

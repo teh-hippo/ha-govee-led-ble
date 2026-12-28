@@ -107,6 +107,7 @@ AUTO_GAINS = bytes(3)  # video_settings.ksy white_balance: not manual
 # Each switch number's byte and bit in the packed device flags.
 _VALUE_REGISTERS = (
     Domain.strip_direction,
+    Domain.installation_direction,
     Domain.camera_position,
     Domain.gradual,
     Domain.gradual_14,
@@ -746,6 +747,8 @@ class Lamp:
             Domain.brightness: bytes([self.brightness]),
             Domain.colour_mode: self.mode or self.static_reply(),
         }
+        if domain == Domain.installation_direction:  # h605c.ksy: a selector precedes the value
+            return frame(QUERY_PREFIX, domain, 2, self.camera[domain])
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])
         if domain == Domain.current_limit:
