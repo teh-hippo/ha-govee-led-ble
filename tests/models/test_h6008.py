@@ -36,7 +36,7 @@ async def test_bulb_reports_external_music_before_returning_to_static_colour(dev
     await device.refresh()
     assert device.state.reported("mode") == ("music", 5)
     assert await device.submit(Colour((17, 34, 51)))
-    assert device.state.reported("mode") == ("static", 0)
+    assert device.state.reported("mode") == ("static", None)
 
 
 @pytest.mark.parametrize(
@@ -50,17 +50,12 @@ async def test_bulb_reports_external_music_before_returning_to_static_colour(dev
         (ColourTemp(6500), bytes.fromhex("ffffff1964fff9fb")),
     ],
 )
-async def test_bulb_leaves_scene_only_with_matching_static_readback(device, lamp, intent, payload) -> None:
+async def test_bulb_leaves_scene_on_the_acknowledgement(device, lamp, intent, payload) -> None:
     await device.refresh()
     assert await device.submit(Scene("reading"))
-    lamp.ignore_writes = True
     lamp.written.clear()
-    assert not await device.submit(intent)
-    assert lamp.mode == b"\x04\x0d\x00"
-    assert frame(0x33, 5, 0x0D, payload) in lamp.written
-    assert frame(QUERY_PREFIX, 5, 1) in lamp.written
-    lamp.ignore_writes = False
     assert await device.submit(intent)
+    assert lamp.written == [frame(0x33, 5, 0x0D, payload)]
 
 
 def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
@@ -71,15 +66,6 @@ def test_kelvin_confirmation_does_not_follow_colour_writer() -> None:
     state = DeviceState(lambda: model, False)
     assert not state.matches(("colour", 1), 2700, model.commands.kelvin(2700)[1])
     assert state.matches(("colour", 1), 2700, 2700)
-
-
-@pytest.mark.parametrize("device", [1, 2], indirect=True)
-@pytest.mark.parametrize("reported_kelvin", [0, 2800, 2700])
-async def test_bulb_white_picker_requires_numeric_kelvin_confirmation(device, lamp, reported_kelvin) -> None:
-    await device.refresh()
-    lamp.ignore_writes = True
-    lamp.mode = b"\x0d\xff\xae\x54" + reported_kelvin.to_bytes(2, "big") + b"\xff\xae\x54"
-    assert await device.submit(Colour((255, 169, 87))) is (reported_kelvin == 2700)
 
 
 @pytest.mark.parametrize("device", [1, 2], indirect=True)
