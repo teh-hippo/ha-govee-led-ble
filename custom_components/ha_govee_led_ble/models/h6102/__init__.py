@@ -94,7 +94,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if segmented:
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
         if pair is None:
-            yield spec.settings(via.gradual(recover=False))
+            yield spec.settings(via.gradual_14(recover=False))
         else:
             yield spec.settings(via.gradual_14 if protocol_1 else via.gradual)
     if fw.at_least("1.01.20") and hw.at_least("1.00.02"):

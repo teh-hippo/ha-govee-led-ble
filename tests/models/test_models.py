@@ -1608,9 +1608,9 @@ def test_strip_catalogue_on_board_two(sku: str) -> None:
 @pytest.mark.parametrize(
     ("protocol", "firmware", "hardware", "gradual", "sections"),
     [
-        (None, "1.03.01", "1.00.03", 0xA3, None),
-        (None, "1.06.00", "1.00.02", 0xA3, None),
-        (None, "1.06.00", "1.00.03", 0xA3, None),
+        (None, "1.03.01", "1.00.03", 0x14, None),
+        (None, "1.06.00", "1.00.02", 0x14, None),
+        (None, "1.06.00", "1.00.03", 0x14, None),
         ("1/1", "1.06.00", "1.00.03", 0x14, 0xA5),
     ],
 )

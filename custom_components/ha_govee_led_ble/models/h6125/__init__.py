@@ -95,7 +95,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     if pair is None:
-        yield spec.settings(via.gradual(recover=False) if segmented else via.gradual_14)
+        yield spec.settings(via.gradual_14(recover=False) if segmented else via.gradual_14)
     else:
         yield spec.settings(via.gradual if piece_page else via.gradual_14)
 
