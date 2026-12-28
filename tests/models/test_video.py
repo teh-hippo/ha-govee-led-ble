@@ -65,8 +65,8 @@ def test_camera_lamps_take_only_the_offered_blank_screen_delays(
         compile_content(model, content)
 
 
-@pytest.mark.parametrize(("seconds", "offered"), [(14, False), (15, True), (300, True), (301, False)])
-def test_hdmi_blank_screen_delay_stays_in_the_offered_range(seconds: int, offered: bool) -> None:
+@pytest.mark.parametrize(("seconds", "offered"), [(14, False), (15, True), (45, False), (300, True), (301, False)])
+def test_hdmi_blank_screen_delay_is_an_offered_one(seconds: int, offered: bool) -> None:
     model = resolve_for(MODELS["H8604"], protocol="1/1")
     content = {"kind": "video", "mode": "movie", "blank_screen": True, "blank_screen_duration_seconds": seconds}
     if offered:

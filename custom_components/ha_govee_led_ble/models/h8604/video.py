@@ -25,6 +25,7 @@ _LEVEL = 50
 _BOX_TAIL = 13  # zero bytes after the box light's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
 _ONE_DELAY = 1  # the only detection the box has
+_DELAYS = (15, 30, *range(60, 301, 60))
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -158,7 +159,7 @@ def video(*, hdr: bool) -> VideoContract:
 
 BLANK_SCREEN = BlankScreenControl(
     BlankScreenPolicy(_ONE_DELAY, 30, 0),
-    delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, 15, 300),
+    delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, _DELAYS[0], _DELAYS[-1], _DELAYS),
     encode=_blank_screen,
     evidence=Read.BLANK_SCREEN,
 )
