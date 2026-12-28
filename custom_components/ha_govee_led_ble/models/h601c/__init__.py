@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection
 from ..vocab import (
     colour_from_mode_reply_not_mode_0b,
     exactly,
@@ -28,8 +28,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.percent,
         rgb=white_swatch_sent_with_kelvin(white.kelvin, read=colour_from_mode_reply_not_mode_0b, agrees=exactly),
         white=white,
-        confirm_rgb=Read.COLOUR_MODE,
-        confirm_white=Read.COLOUR_MODE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(wait))
