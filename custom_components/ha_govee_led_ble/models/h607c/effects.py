@@ -122,7 +122,7 @@ _COMBINED = (
     _WALL,
     _GLOW,
     _CHASE,
-    PaletteFamily(_NONE, "none", "None", _DEFAULT),
+    PaletteFamily(_NONE, "none", "None", _DEFAULT, palette_max=8, supports_multi=True),
 )
 
 

@@ -72,7 +72,7 @@ PALETTE_FAMILIES = (
     ("H6042", "Aurora, Breathe, Chasing, Crossing, Gradient, Jumping, Rainbow, Snow Flake, Twinkle"),
     ("H6046 H6053", "Aurora, Breathe, Chasing, Crossing, Fade, Jumping, Rainbow, Snow Flake, Twinkle"),
     ("H6072 H6076", "Breathe, Crossing, Gradient, Jumping, Music, Rainbow, Stacking, Vibrate"),
-    ("H607C", "Breathe, Crossing, Dripping, Gleam, Gradient, Graffiti, Lava, Rainbow, Strike"),
+    ("H607C", "Breathe, Crossing, Dripping, Gleam, Gradient, Graffiti, Lava, None, Rainbow, Strike"),
     ("H60A1 H7020 H7029", "Chasing, Crossing, Fade, Jumping, Marquee, Rainbow, Twinkle"),
     ("H60B2", "Bloom, Breathe, Dripping, Gleam, Gradient, Graffiti, Jumping, Marquee, Rainbow, Twinkle"),
     ("H6138 H6139 H613B H613C H613D H613E H6159 H6179 H6181 H6182 H6195", "Fade, Jumping, Twinkle"),
