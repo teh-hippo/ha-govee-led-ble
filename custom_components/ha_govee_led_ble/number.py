@@ -9,7 +9,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
-from .entity import GoveeEntity
+from .entity import GoveeAppearanceControl, GoveeEntity, appearance_controls
+from .models.appearance import AppearanceControl
 from .models.vocab import ControlName, LevelSwitchSpec, NumberSpec
 from .runtime.intents import SetLightCount, SetOwn, SetRegister
 
@@ -26,6 +27,10 @@ async def async_setup_entry(
             *(
                 GoveeSwitchLevel(coordinator, control, spec)
                 for control, spec in coordinator.model.control_specs(LevelSwitchSpec)
+            ),
+            *(
+                GoveeAppearanceNumber(coordinator, name, control, spec)
+                for name, control, spec in appearance_controls(coordinator, NumberSpec)
             ),
         ]
     )
@@ -121,3 +126,21 @@ class GoveeSwitchLevel(GoveeEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self._submit(SetOwn(self._control, {"enabled": True, "level": round(value)}))
+
+
+class GoveeAppearanceNumber(GoveeAppearanceControl, NumberEntity):
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_step = 1.0
+
+    def __init__(self, coordinator: GoveeCoordinator, name: str, control: AppearanceControl, spec: NumberSpec) -> None:
+        super().__init__(coordinator, name, control)
+        assert spec.bounds is not None
+        self._attr_native_min_value, self._attr_native_max_value = map(float, spec.bounds)
+
+    @property
+    def native_value(self) -> float | None:
+        value = self._value(self._name)
+        return float(value) if isinstance(value, int) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        await self._edit(round(value))

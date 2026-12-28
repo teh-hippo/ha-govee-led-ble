@@ -1,5 +1,8 @@
 """Shared base entity: availability, device info and command error translation."""
 
+from collections.abc import Iterator, Mapping
+
+from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -7,6 +10,9 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .command_errors import command_error_key
 from .const import DOMAIN, address_id
 from .coordinator import GoveeCoordinator
+from .models.appearance import Appearance, AppearanceControl, SettingEdit
+from .models.status import Read
+from .models.vocab import ControlSpec
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent, SegmentBrightness, SegmentColour, SegmentColourTemp
 from .runtime.status import FieldKey
@@ -78,3 +84,51 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
 
 def command_error(err: DeviceCommandError, fallback: str = "device_command_failed") -> HomeAssistantError:
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=command_error_key(err, fallback))
+
+
+class GoveeAppearanceEntity(GoveeEntity):
+    """Part of the lamp's stored look: usable only while that look can be edited."""
+
+    def _value(self, key: FieldKey) -> object:
+        return self.coordinator.device.state.reported(key)
+
+    def _shown_when(self, appearance: Appearance) -> Mapping[str, object] | None:
+        """What this part needs beside an editable look; None where this identity does not have it."""
+        raise NotImplementedError
+
+    @property
+    def available(self) -> bool:
+        appearance = self.coordinator.resolved.appearance
+        if not super().available or appearance is None or (shown := self._shown_when(appearance)) is None:
+            return False
+        required = {**appearance.editable, **shown}
+        return all(self._value(key) == value for key, value in required.items()) and isinstance(
+            self._value(Read.APPEARANCE.value), bytes
+        )
+
+
+class GoveeAppearanceControl(GoveeAppearanceEntity):
+    """A control of the stored look, shown by the platform of its kind."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: GoveeCoordinator, name: str, control: AppearanceControl) -> None:
+        super().__init__(coordinator)
+        self._name = name
+        self._attr_translation_key = name
+        self._attr_unique_id = f"{self.addr}_{name}"
+
+    def _shown_when(self, appearance: Appearance) -> Mapping[str, object] | None:
+        return control.shown_when if (control := appearance.controls.get(self._name)) else None
+
+    async def _edit(self, value: int) -> None:
+        await self._submit(SettingEdit(self._name, value))
+
+
+def appearance_controls[Spec: ControlSpec](
+    coordinator: GoveeCoordinator, kind: type[Spec]
+) -> Iterator[tuple[str, AppearanceControl, Spec]]:
+    if appearance := coordinator.resolved.appearance:
+        for name, control in appearance.controls.items():
+            if isinstance(control.spec, kind):
+                yield name, control, control.spec

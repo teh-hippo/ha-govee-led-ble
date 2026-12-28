@@ -1,6 +1,7 @@
 """The main light, and a light for each part of a lamp built from separate lights. Optimistic until the model's
 declared evidence confirms, with HA restore-state."""
 
+from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
@@ -27,8 +28,8 @@ from .const import DOMAIN, EFFECT_CUSTOM, EFFECT_OFF
 from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
-from .entity import GoveeEntity, command_error
-from .models.appearance import LightSource, SourceEdit
+from .entity import GoveeAppearanceEntity, GoveeEntity, command_error
+from .models.appearance import Appearance, LightSource, SourceEdit
 from .models.editing import EffectError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
@@ -37,7 +38,7 @@ from .protocol.converters import PERCENT_MAX, Rgb
 from .runtime import intents
 from .runtime.commands import APPEARANCE_EDITS, CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
-from .runtime.status import DAY_SYNC, UNKNOWN_MODE, FieldKey, is_static_mode
+from .runtime.status import DAY_SYNC, UNKNOWN_MODE, is_static_mode
 from .storage import StorageError
 from .studio import get_studio, public_record, source
 from .studio.saved import SourceKind
@@ -95,7 +96,7 @@ class _KeptAppearance(ExtraStoredData):
         return {"appearance": self.body.hex(), APPEARANCE_EDITS: self.edits}
 
 
-class GoveeSourceLight(GoveeEntity, RestoreEntity, LightEntity):
+class GoveeSourceLight(GoveeAppearanceEntity, RestoreEntity, LightEntity):
     """An independently editable source of a currently active native appearance."""
 
     def __init__(self, coordinator: GoveeCoordinator, main: GoveeLight, source: LightSource) -> None:
@@ -107,17 +108,8 @@ class GoveeSourceLight(GoveeEntity, RestoreEntity, LightEntity):
         self._attr_color_mode = ColorMode.RGB if source.colour else ColorMode.BRIGHTNESS
         self._attr_supported_color_modes = {self._attr_color_mode}
 
-    @property
-    def available(self) -> bool:
-        return (
-            super().available
-            and (appearance := self.coordinator.resolved.appearance) is not None
-            and all(self._value(key) == value for key, value in appearance.editable.items())
-            and isinstance(self._value(Read.APPEARANCE.value), bytes)
-        )
-
-    def _value(self, key: FieldKey) -> object:
-        return self.coordinator.device.state.reported(key)
+    def _shown_when(self, appearance: Appearance) -> Mapping[str, object] | None:
+        return next((source.shown_when for source in appearance.sources if source.key == self._source.key), None)
 
     @property
     def extra_restore_state_data(self) -> ExtraStoredData | None:

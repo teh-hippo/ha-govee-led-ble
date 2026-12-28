@@ -11,7 +11,7 @@ from bleak.exc import BleakError
 from kaitaistruct import KaitaiStructError
 
 from ..models.actions import Action
-from ..models.appearance import SourceEdit
+from ..models.appearance import AppearanceEdit, SettingEdit, SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
 from ..models.status import SCHEMA_READS
@@ -470,7 +470,7 @@ class Commands:
                 retained := self.state.reported("music_retained"), int
             ):
                 step = replace(step, retained=retained)
-            if isinstance(step, SourceEdit):
+            if isinstance(step, SourceEdit | SettingEdit):
                 if m.appearance is None:
                     raise ValueError("independent edits require a stored appearance")
                 built.append(operations.Operation(step))
@@ -859,7 +859,7 @@ class Commands:
         try:
             for op in steps:
                 step = op.intent
-                if isinstance(step, SourceEdit):
+                if isinstance(step, SourceEdit | SettingEdit):
                     await self._edit_appearance(m, step)
                     continue
                 # Don't confirm a value that a later step replaces.
@@ -899,7 +899,7 @@ class Commands:
             await self._read_scene_layout()
         return confirmed
 
-    async def _edit_appearance(self, m: Resolved, intent: SourceEdit) -> None:
+    async def _edit_appearance(self, m: Resolved, intent: AppearanceEdit) -> None:
         appearance = m.appearance
         assert appearance is not None
         kept = appearance.remembered
@@ -919,7 +919,7 @@ class Commands:
         observed = await self.read(queries, once=True)
         shown = changed if kept else observed.get(Read.APPEARANCE.value)
         if not required.items() <= observed.items() or shown != changed:
-            raise UnansweredError("the lamp did not confirm the source edit")
+            raise UnansweredError("the lamp did not confirm the edit")
 
     async def _run_action(self, m: Resolved, intent: intents.RunAction, op: operations.Operation) -> None:
         action = m.action(intent.name)

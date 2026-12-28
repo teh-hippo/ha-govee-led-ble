@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields
 from typing import Any
 
-from ...models.appearance import SourceEdit
+from ...models.appearance import AppearanceEdit
 from ...models.editing import OwnBody
 from ...models.geometry import SceneGroupLayout
 from ...models.product import Resolved
@@ -368,7 +368,7 @@ type Intent = (
     | SetSceneGroupLayout
     | MusicIntent
     | VideoIntent
-    | SourceEdit
+    | AppearanceEdit
     | WhiteBalance
     | EdgeBrightness
     | BlankScreen

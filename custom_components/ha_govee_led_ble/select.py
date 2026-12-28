@@ -7,7 +7,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
-from .entity import GoveeEntity
+from .entity import GoveeAppearanceControl, GoveeEntity, appearance_controls
+from .models.appearance import AppearanceControl
 from .models.vocab import ControlName, SelectSpec
 from .runtime.intents import SetRegister
 
@@ -19,7 +20,16 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     async_add_entities(
-        GoveeRegisterSelect(coordinator, control, spec) for control, spec in coordinator.model.control_specs(SelectSpec)
+        [
+            *(
+                GoveeRegisterSelect(coordinator, control, spec)
+                for control, spec in coordinator.model.control_specs(SelectSpec)
+            ),
+            *(
+                GoveeAppearanceSelect(coordinator, name, control, spec)
+                for name, control, spec in appearance_controls(coordinator, SelectSpec)
+            ),
+        ]
     )
 
 
@@ -56,3 +66,19 @@ class GoveeRegisterSelect(GoveeEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         await self._submit(SetRegister(self._register, self._to_wire[option]))
+
+
+class GoveeAppearanceSelect(GoveeAppearanceControl, SelectEntity):
+    def __init__(self, coordinator: GoveeCoordinator, name: str, control: AppearanceControl, spec: SelectSpec) -> None:
+        super().__init__(coordinator, name, control)
+        self._to_option = {wire: option for option, wire in spec.options}
+        self._to_wire = dict(spec.options)
+        self._attr_options = [option for option, _ in spec.options]
+
+    @property
+    def current_option(self) -> str | None:
+        value = self._value(self._name)
+        return self._to_option.get(value) if isinstance(value, int) else None
+
+    async def async_select_option(self, option: str) -> None:
+        await self._edit(self._to_wire[option])
