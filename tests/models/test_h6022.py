@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
     MusicIntent,
+    PaletteDiy,
     Scene,
     SetRegister,
     before_write_interval,
@@ -232,3 +233,11 @@ def test_scene_uploads_wait_only_on_hardware_the_app_paces(sku: str, hardware: s
     model = resolve_for(MODELS[sku], protocol="1/1", hardware=hardware)
     assert model.scenes is not None
     assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == wait
+
+
+@pytest.mark.parametrize(("hardware", "wait"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
+def test_palette_uploads_wait_only_on_hardware_the_app_paces(hardware: str, wait: float) -> None:
+    model = resolve_for(MODELS["H6022"], protocol="1/1", hardware=hardware)
+    palette = PaletteDiy(((5, 0),), 50, ((255, 0, 0),), False, 1)
+
+    assert before_write_interval(model, palette) == wait
