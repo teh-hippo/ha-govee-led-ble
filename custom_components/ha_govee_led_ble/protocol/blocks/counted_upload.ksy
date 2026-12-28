@@ -1,5 +1,5 @@
 meta:
-  id: early_upload
+  id: counted_upload
   title: A1 02 multi-frame upload framing
   endian: le
   imports:

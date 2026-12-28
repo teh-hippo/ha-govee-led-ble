@@ -39,8 +39,8 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_COMMAND,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_COMMAND,
+    COUNTED_UPLOAD_PREFIX,
     ENCRYPTION_UUID,
     FINAL_BYTE_INDEX,
     LIGHT_SERVICE_UUID,
@@ -406,9 +406,9 @@ class Lamp:
             elif write.body.index == 0xFFFF and self.uploads != "unanswered":
                 client.notify(frame(WORD_INDEX_UPLOAD_PREFIX, self._upload, self.uploads == "refused"))
             return
-        if write.header == EARLY_UPLOAD_PREFIX:
+        if write.header == COUNTED_UPLOAD_PREFIX:
             if write.body.index == FINAL_BYTE_INDEX and self.uploads != "unanswered":
-                client.notify(frame(EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND, self.uploads == "refused"))
+                client.notify(frame(COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND, self.uploads == "refused"))
             return
         if write.header == COMMAND_PREFIX:
             if _named(write.body.opcode) == "low_blue_light" and self.refuse_low_blue_light:

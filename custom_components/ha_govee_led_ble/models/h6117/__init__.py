@@ -104,7 +104,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
         palettes,
         via.strip_palette_upload
         if protocol_2_or_3
-        else via.early_upload_then_start.with_before_write_interval(upload_wait),
+        else via.counted_upload_then_start.with_before_write_interval(upload_wait),
     )
 
 
@@ -112,7 +112,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations)
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     return spec.design(
-        unit.menu.palettes(combined=True), via.early_upload_then_start.with_before_write_interval(upload_wait)
+        unit.menu.palettes(combined=True), via.counted_upload_then_start.with_before_write_interval(upload_wait)
     )
 
 
@@ -142,7 +142,7 @@ def _editors(
         unit.menu.palettes(combined=True),
         via.upload_then_start
         if protocol_2_or_3
-        else via.early_upload_then_start.with_before_write_interval(upload_wait),
+        else via.counted_upload_then_start.with_before_write_interval(upload_wait),
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:

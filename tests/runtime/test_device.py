@@ -38,7 +38,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_PREFIX,
     QUERY_PREFIX,
     fragment_byte_indexed,
     uploads,
@@ -156,12 +156,12 @@ FIXED_COUNTED_LAMP = pytest.mark.parametrize(
     [Speaks(resolve_for(FIXED_COUNTED), "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=37)],
     indirect=True,
 )
-EARLY_UPLOAD_MODEL = paced(HVIDEO, FAST.pacing)
-EARLY_UPLOAD_LAMP = pytest.mark.parametrize(
+COUNTED_UPLOAD_MODEL = paced(HVIDEO, FAST.pacing)
+COUNTED_UPLOAD_LAMP = pytest.mark.parametrize(
     "lamp",
     [
         Speaks(
-            resolve_for(EARLY_UPLOAD_MODEL, protocol="1/1", firmware="1.06.01", hardware="1.00.05"),
+            resolve_for(COUNTED_UPLOAD_MODEL, protocol="1/1", firmware="1.06.01", hardware="1.00.05"),
             "synthetic",
             b"1.06.01",
             b"1.00.05",
@@ -174,7 +174,7 @@ EARLY_UPLOAD_LAMP = pytest.mark.parametrize(
     ],
     indirect=True,
 )
-EARLY_UPLOAD_EFFECT = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
+COUNTED_UPLOAD_EFFECT = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
 
 
 @pytest.mark.parametrize(
@@ -1563,11 +1563,11 @@ async def test_a_refused_graffiti_upload_does_not_start_its_scene(device, lamp, 
     assert all(data[0] != COMMAND_PREFIX for data in lamp.written)
 
 
-@EARLY_UPLOAD_LAMP
+@COUNTED_UPLOAD_LAMP
 async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_activation(
     hass, lamp, monkeypatch
 ) -> None:
-    device = heard(Device(hass, ADDRESS, EARLY_UPLOAD_MODEL))
+    device = heard(Device(hass, ADDRESS, COUNTED_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     lamp.uploads = "unanswered"
@@ -1583,14 +1583,14 @@ async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_ac
 
     monkeypatch.setattr(lamp, "handle", capture)
     started = monotonic()
-    task = asyncio.create_task(device.submit(EARLY_UPLOAD_EFFECT))
+    task = asyncio.create_task(device.submit(COUNTED_UPLOAD_EFFECT))
     try:
         await asyncio.wait_for(trailer.wait(), 2)
-        assert all(data[0] == EARLY_UPLOAD_PREFIX for data, _ in sent)
+        assert all(data[0] == COUNTED_UPLOAD_PREFIX for data, _ in sent)
         acknowledged = monotonic()
         lamp.clients[-1].notify(frame(0xA1, 0x02, 0, 0xFE))
         assert await task
-        writes = [(data, sent_at) for data, sent_at in sent if data[0] in (EARLY_UPLOAD_PREFIX, COMMAND_PREFIX)]
+        writes = [(data, sent_at) for data, sent_at in sent if data[0] in (COUNTED_UPLOAD_PREFIX, COMMAND_PREFIX)]
         assert [data[:3] for data, _ in writes] == [
             b"\xa1\x02\x00",
             b"\xa1\x02\x01",
@@ -1609,7 +1609,7 @@ async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_ac
         await device.release()
 
 
-@EARLY_UPLOAD_LAMP
+@COUNTED_UPLOAD_LAMP
 @pytest.mark.parametrize(
     ("ack", "error"),
     [
@@ -1622,7 +1622,7 @@ async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_ac
 async def test_early_upload_invalid_or_premature_acks_do_not_activate_the_item(
     hass, lamp, monkeypatch, ack, error
 ) -> None:
-    device = heard(Device(hass, ADDRESS, EARLY_UPLOAD_MODEL))
+    device = heard(Device(hass, ADDRESS, COUNTED_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     lamp.uploads = "unanswered"
@@ -1639,26 +1639,26 @@ async def test_early_upload_invalid_or_premature_acks_do_not_activate_the_item(
     monkeypatch.setattr(lamp, "handle", answer)
     try:
         with pytest.raises(error):
-            await device.submit(EARLY_UPLOAD_EFFECT)
+            await device.submit(COUNTED_UPLOAD_EFFECT)
         assert lamp.written[-1][:3] == b"\xa1\x02\xff"
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
         await device.release()
 
 
-@EARLY_UPLOAD_LAMP
+@COUNTED_UPLOAD_LAMP
 async def test_a_late_early_upload_ack_cannot_answer_a_later_upload(hass, lamp, monkeypatch) -> None:
-    device = heard(Device(hass, ADDRESS, EARLY_UPLOAD_MODEL))
+    device = heard(Device(hass, ADDRESS, COUNTED_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     lamp.uploads = "unanswered"
     try:
         with pytest.raises(TimeoutError):
-            await device.submit(EARLY_UPLOAD_EFFECT)
+            await device.submit(COUNTED_UPLOAD_EFFECT)
         assert device.link.connected
         lamp.clients[-1].notify(frame(0xA1, 0x02, 0))  # the first upload's acceptance, late
 
         with pytest.raises(TimeoutError):
-            await device.submit(EARLY_UPLOAD_EFFECT)
+            await device.submit(COUNTED_UPLOAD_EFFECT)
         assert len(lamp.clients) == 1
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:

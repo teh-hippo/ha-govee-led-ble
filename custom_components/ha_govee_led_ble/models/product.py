@@ -32,7 +32,7 @@ from .design_routes import Choices, Editors, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
-    EARLY_EDITOR_ROUTE,
+    COUNTED_EDITOR_ROUTE,
     EDITOR_ROUTE,
     SCENE_402_START_ROUTE,
     SCENE_START_ROUTE,
@@ -490,7 +490,7 @@ class Operations(SceneRoutes):
         "gradual", writer=partial(standard_commands.flag, "gradual_14"), query=standard_queries.gradual_14
     )
     music_0c = staticmethod(early_commands.music_selector)
-    early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)
+    counted_upload_then_start = Upload(COUNTED_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")
     upload_then_start_as_scene_402 = Upload(SCENE_402_START_ROUTE)

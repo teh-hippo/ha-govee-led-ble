@@ -59,7 +59,7 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
             upload = _PALETTE_UPLOADS[route.transfer]
             if route.upload_destination:
-                upload = partial(effect_bodies.early_palette_diy, slot=_start_code(route, intent))
+                upload = partial(effect_bodies.counted_upload_palette_diy, slot=_start_code(route, intent))
             return [*upload(pairs, speed, palette, combined=combined), _start(route, intent)]
     route = _transferred(m, EffectKind.LAYERED, Transfer.BYTE_INDEX)
     geometry = None
@@ -68,7 +68,10 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
     return [*effect_bodies.layered_effect(intent.layers, geometry), _start(route, intent)]
 
 
-_PALETTE_UPLOADS = {Transfer.BYTE_INDEX: effect_bodies.palette_diy, Transfer.EARLY: effect_bodies.early_palette_diy}
+_PALETTE_UPLOADS = {
+    Transfer.BYTE_INDEX: effect_bodies.palette_diy,
+    Transfer.COUNTED: effect_bodies.counted_upload_palette_diy,
+}
 
 
 def _transferred(m: Resolved, kind: EffectName, transfer: Transfer) -> EffectRoute:
@@ -184,6 +187,6 @@ def _native(m: Resolved, intent: NativeEffect) -> list[bytes]:
 
 
 def _native_upload(family: NativeFamily, body: bytes) -> Upload:
-    if family.transfer is Transfer.EARLY:
+    if family.transfer is Transfer.COUNTED:
         raise ValueError("native body has no writer for this transfer")
     return Upload(family.subtype, body, family.transfer)

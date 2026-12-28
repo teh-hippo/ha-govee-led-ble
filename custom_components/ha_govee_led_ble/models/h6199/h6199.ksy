@@ -12,7 +12,7 @@ meta:
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/early_commands
     - ../../protocol/blocks/video_settings
     - ../../protocol/blocks/camera_controls
@@ -26,7 +26,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -35,7 +35,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -49,7 +49,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::counted_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -378,7 +378,7 @@ types:
             'effect_bodies::upload_subtype::palette_scene': palette_scene
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::palette_diy': palette_diy
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
         type: destined_palette(effect_bodies::destination_policy::fixed)

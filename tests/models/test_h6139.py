@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.product import Design, Product, R
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
-from custom_components.ha_govee_led_ble.protocol.transport import Transfer, early_uploads, uploads, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, counted_uploads, uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Brightness,
@@ -91,7 +91,7 @@ def test_product_type_chooses_brightness_scale_and_colour_writer(declared, proto
 
 @pytest.mark.parametrize(
     ("protocol_id", "transfer"),
-    [(None, Transfer.EARLY), (TYPE_39, Transfer.BYTE_INDEX)],
+    [(None, Transfer.COUNTED), (TYPE_39, Transfer.BYTE_INDEX)],
 )
 def test_palette_diy_transfer_follows_protocol_type(protocol_id: ProtocolId | None, transfer: Transfer) -> None:
     assert _strip(MODEL, protocol_id).effects[EffectKind.PALETTE].transfer is transfer
@@ -167,7 +167,7 @@ def test_new_palette_effect_upload_precedes_its_authored_start(declared, pair, d
     sent = frames(model, compiled.intent)
     family_byte = 255 if combined else 0
     if pair is None:
-        [(end, body)] = early_uploads(sent)
+        [(end, body)] = counted_uploads(sent)
         assert sent[0][:2] == bytes.fromhex("a1 02")
         assert body[:2] == bytes([0xFE, family_byte])
     else:

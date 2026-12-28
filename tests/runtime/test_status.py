@@ -18,8 +18,8 @@ from custom_components.ha_govee_led_ble.models.status import ColourMode
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import (
     COMMAND_PREFIX,
-    EARLY_UPLOAD_COMMAND,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_COMMAND,
+    COUNTED_UPLOAD_PREFIX,
     QUERY_PREFIX,
 )
 from custom_components.ha_govee_led_ble.protocol.writers import whole_colour
@@ -241,6 +241,6 @@ def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
 
     keys = reply_keys(model, sent)
 
-    upload_ack = ("ack", EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND)
+    upload_ack = ("ack", COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND)
     assert keys == [None] * (len(sent) - 2) + [upload_ack, ("ack", COMMAND_PREFIX, Cmd.CommandOp.multi)]
-    assert decode(model, frame(EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND)) == Ack(upload_ack, True)
+    assert decode(model, frame(COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND)) == Ack(upload_ack, True)

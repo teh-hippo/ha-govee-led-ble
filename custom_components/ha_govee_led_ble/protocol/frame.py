@@ -11,7 +11,7 @@ from .transport import (
     WORD_INDEX_MIN_FRAME_SIZE,
     WORD_INDEX_UPLOAD_PREFIX,
     Transfer,
-    early_uploads,
+    counted_uploads,
     uploads,
     word_indexed_uploads,
     xor_checksum,
@@ -139,10 +139,10 @@ def guard(
             if Transfer.WORD_INDEX not in transfers or not hasattr(root, "WordIndexedUploadBody"):
                 raise RefusedFrameError(f"{schema} takes no A4 uploads")
             _parse_refusing(root.WordIndexedUploadBody, envelope)
-        for _end, body in early_uploads(frames):
-            if Transfer.EARLY not in transfers or not hasattr(root, "EarlyUploadBody"):
+        for _end, body in counted_uploads(frames):
+            if Transfer.COUNTED not in transfers or not hasattr(root, "CountedUploadBody"):
                 raise RefusedFrameError(f"{schema} takes no A1 uploads")
-            _parse_refusing(root.EarlyUploadBody, body)
+            _parse_refusing(root.CountedUploadBody, body)
     except RefusedFrameError:
         raise
     except ValueError as error:

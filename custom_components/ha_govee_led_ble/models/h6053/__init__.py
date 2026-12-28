@@ -55,7 +55,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.early_upload_then_start.with_before_write_interval(upload_wait) if protocol_1_1 else via.upload_then_start,
+        via.counted_upload_then_start.with_before_write_interval(upload_wait)
+        if protocol_1_1
+        else via.upload_then_start,
     )
     if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
         yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)

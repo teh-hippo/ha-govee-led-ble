@@ -95,7 +95,7 @@ def check(model: Product) -> list[str]:
         if root is not None:
             for condition, name in (
                 (Transfer.WORD_INDEX in outcome.transfers, "WordIndexedUploadBody"),
-                (Transfer.EARLY in outcome.transfers, "EarlyUploadBody"),
+                (Transfer.COUNTED in outcome.transfers, "CountedUploadBody"),
                 (bool(outcome.status.bulk or outcome.status.bulk_connect), "BulkPayload"),
             ):
                 message = f"schema has no {name} type"

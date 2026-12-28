@@ -42,9 +42,9 @@ from tests.models import check
 MODELS_DIR = Path(registry.__file__).parent
 FOLDERS = sorted({model.folder for model in MODELS.values()})
 # How bytes travel, and a colour's three bytes.
-COMMON = {"framing", "upload", "upload16", "early_upload", "standard_status"}
+COMMON = {"framing", "upload", "upload16", "counted_upload", "standard_status"}
 COMMON_TYPES = {"shared_values::rgb"}
-MESSAGES = ("write", "upload_body", "word_indexed_upload_body", "early_upload_body", "notify", "bulk_payload")
+MESSAGES = ("write", "upload_body", "word_indexed_upload_body", "counted_upload_body", "notify", "bulk_payload")
 REPLIES = ("notify", "bulk_payload")
 # What tells one message from another may refuse a frame; a value may not.
 TELLS_MESSAGES_APART = {

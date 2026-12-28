@@ -7,7 +7,7 @@ from typing import Any
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_node, serialize
-from ..transport import Upload, fragment_byte_indexed, fragment_early
+from ..transport import Upload, fragment_byte_indexed, fragment_counted
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 Selectors = load_generated_class("selectors", "Selectors")
@@ -260,7 +260,7 @@ def palette_diy(
     )
 
 
-def early_palette_diy(
+def counted_upload_palette_diy(
     pairs: Sequence[tuple[int, int]],
     speed: int,
     palette: Sequence[Rgb],
@@ -272,7 +272,7 @@ def early_palette_diy(
     root.destination = slot
     root.body = child(EffectBodies.PaletteDiy, root)
     length = _fill_palette(root.body, pairs, speed, palette, combined)
-    return fragment_early(serialize(root, 1 + length))
+    return fragment_counted(serialize(root, 1 + length))
 
 
 def palette_diy_body(

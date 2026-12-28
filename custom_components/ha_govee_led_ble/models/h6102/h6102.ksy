@@ -13,7 +13,7 @@ meta:
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/plain_music
 doc: An LED strip that lights the wall behind a TV in several colours at once.
@@ -32,7 +32,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::early_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::byte_index_upload, framing::prefix::counted_upload]
       - id: body
         size: 18
         type:
@@ -41,7 +41,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   command_write:
@@ -124,7 +124,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::early_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::byte_index_upload, framing::prefix::counted_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -265,7 +265,7 @@ types:
             'effect_bodies::upload_subtype::paint_diy': paint_diy
             'effect_bodies::upload_subtype::palette_diy': palette_diy
             'effect_bodies::upload_subtype::music_body': music_body
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
         type: destined_palette(effect_bodies::destination_policy::numbered)

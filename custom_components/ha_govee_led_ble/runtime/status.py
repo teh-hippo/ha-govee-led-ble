@@ -26,14 +26,14 @@ from ..protocol.frame import parse, schema_root
 from ..protocol.transport import (
     BULK_PREFIX,
     BYTE_INDEX_UPLOAD_PREFIX,
-    EARLY_UPLOAD_COMMAND,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_COMMAND,
+    COUNTED_UPLOAD_PREFIX,
     FRAME_SIZE,
     QUERY_PREFIX,
     REPORT_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
     BulkAssembly,
-    early_uploads,
+    counted_uploads,
     uploads,
     word_indexed_uploads,
     xor_checksum,
@@ -495,7 +495,7 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
     word_indexed_ends = {
         end: parse(root.WordIndexedUploadBody, envelope).subtype for end, envelope in word_indexed_uploads(frames)
     }
-    early_upload_ends = {end for end, _body in early_uploads(frames)}
+    counted_upload_ends = {end for end, _body in counted_uploads(frames)}
     keys: list[ReplyKey | None] = []
     for position, frame in enumerate(frames):
         write = parse(root.Write, frame)
@@ -506,8 +506,8 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
             key = (
                 (ACK, WORD_INDEX_UPLOAD_PREFIX, word_indexed_ends[position]) if position in word_indexed_ends else None
             )
-        elif write.header == EARLY_UPLOAD_PREFIX:
-            key = (ACK, EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND) if position in early_upload_ends else None
+        elif write.header == COUNTED_UPLOAD_PREFIX:
+            key = (ACK, COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND) if position in counted_upload_ends else None
         elif write.header == BULK_PREFIX:
             presets = model.device_presets is not None and model.device_presets.combined
             key = (Read.LAMP_PRESETS.value if presets else Read.BULK_STATUS.value, 0)

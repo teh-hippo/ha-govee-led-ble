@@ -30,10 +30,10 @@ WORD_INDEX_MIN_FRAME_SIZE = 4  # protocol, sixteen-bit index and checksum
 _WORD_INDEX_HEADER_SIZE = 3  # protocol and a sixteen-bit index
 _WORD_INDEX_ENVELOPE_HEADER_SIZE = 4  # marker, sixteen-bit count, subtype
 FINAL_BYTE_INDEX = Framing.FinalIndex.byte_index
-EARLY_UPLOAD_PREFIX = Framing.Prefix.early_upload
-EARLY_UPLOAD_COMMAND = load_generated_class("early_upload", "EarlyUpload").FrameBody.command[0]
-_EARLY_HEADER_SIZE = 3  # prefix, command and frame index
-_EARLY_CHUNK_SIZE = FRAME_SIZE - _EARLY_HEADER_SIZE - 1
+COUNTED_UPLOAD_PREFIX = Framing.Prefix.counted_upload
+COUNTED_UPLOAD_COMMAND = load_generated_class("counted_upload", "CountedUpload").FrameBody.command[0]
+_COUNTED_HEADER_SIZE = 3  # prefix, command and frame index
+_COUNTED_CHUNK_SIZE = FRAME_SIZE - _COUNTED_HEADER_SIZE - 1
 _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index
 BODY_SIZE = FRAME_SIZE - _FRAME_HEAD - 1  # what remains before the checksum
 _ENVELOPE_MARKER = load_generated_class("upload", "Upload").Header.marker[0]
@@ -51,7 +51,7 @@ class Transfer(StrEnum):
     BYTE_INDEX = f"{BYTE_INDEX_UPLOAD_PREFIX:02x}"
     BATCHED = f"{BYTE_INDEX_UPLOAD_PREFIX:02x} batched"  # A3 uploads, each carrying one numbered batch of the body
     WORD_INDEX = f"{WORD_INDEX_UPLOAD_PREFIX:02x}"
-    EARLY = f"{EARLY_UPLOAD_PREFIX:02x}"
+    COUNTED = f"{COUNTED_UPLOAD_PREFIX:02x}"
 
 
 def xor_checksum(data: bytes | bytearray) -> int:
@@ -97,24 +97,24 @@ def fragment_batched(type_byte: int, body: bytes, stamp: int | None = None) -> l
     ]
 
 
-def _early_frame(index: int, chunk: bytes = b"") -> bytes:
-    packet = bytes([EARLY_UPLOAD_PREFIX, EARLY_UPLOAD_COMMAND, index, *chunk]).ljust(FRAME_SIZE - 1, b"\0")
+def _counted_frame(index: int, chunk: bytes = b"") -> bytes:
+    packet = bytes([COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND, index, *chunk]).ljust(FRAME_SIZE - 1, b"\0")
     return packet + bytes((xor_checksum(packet),))
 
 
-def fragment_early(body: bytes) -> list[bytes]:
+def fragment_counted(body: bytes) -> list[bytes]:
     """Frame an A1 upload: the data-frame count, the body in data frames counted from 1, then the end frame."""
-    chunks = [body[index : index + _EARLY_CHUNK_SIZE] for index in range(0, len(body), _EARLY_CHUNK_SIZE)]
-    data = [_early_frame(index, chunk) for index, chunk in enumerate(chunks, 1)]
-    return [_early_frame(0, bytes([len(chunks)])), *data, _early_frame(FINAL_BYTE_INDEX)]
+    chunks = [body[index : index + _COUNTED_CHUNK_SIZE] for index in range(0, len(body), _COUNTED_CHUNK_SIZE)]
+    data = [_counted_frame(index, chunk) for index, chunk in enumerate(chunks, 1)]
+    return [_counted_frame(0, bytes([len(chunks)])), *data, _counted_frame(FINAL_BYTE_INDEX)]
 
 
-def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
+def counted_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
     """Each complete A1 upload in a frame list: the position of its end frame, and its padded body."""
     data: list[bytes] | None = None
     count = 0
     for position, frame in enumerate(frames):
-        if frame[0] != EARLY_UPLOAD_PREFIX:
+        if frame[0] != COUNTED_UPLOAD_PREFIX:
             if data is not None:
                 raise ValueError(f"A1 upload interrupted at frame {position}")
             continue
@@ -122,7 +122,7 @@ def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
         if data is None:
             if index != 0:
                 raise ValueError(f"upload frame {position} has index {index}, expected 0")
-            data, count = [], frame[_EARLY_HEADER_SIZE]
+            data, count = [], frame[_COUNTED_HEADER_SIZE]
         elif index == FINAL_BYTE_INDEX:
             if len(data) != count:
                 raise ValueError(f"upload ending at frame {position} has {len(data)} data frames, not {count}")
@@ -131,7 +131,7 @@ def early_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
         elif index != len(data) + 1:
             raise ValueError(f"upload frame {position} has index {index}, expected {len(data) + 1}")
         else:
-            data.append(frame[_EARLY_HEADER_SIZE:-1])
+            data.append(frame[_COUNTED_HEADER_SIZE:-1])
     if data is not None:
         raise ValueError("upload has no final frame")
 

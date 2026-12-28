@@ -46,7 +46,7 @@ connection = Connection(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, listed = unit.firmware, not unit.name_chosen
     upload = (
-        via.early_upload_then_start.with_before_write_interval(0.12)
+        via.counted_upload_then_start.with_before_write_interval(0.12)
         if unit.hardware_1x and not listed
         else via.strip_palette_upload
     )

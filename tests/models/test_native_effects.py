@@ -152,7 +152,7 @@ def test_native_effect_rejects_an_unsupported_upload_format() -> None:
     intent = compiler.compile_content(ACCUMULATION, content).intent
     assert isinstance(intent, NativeEffect)
     family = ACCUMULATION.native_families[intent.family]
-    changed = replace(family, transfer=Transfer.EARLY)
+    changed = replace(family, transfer=Transfer.COUNTED)
     with (
         patch.object(type(ACCUMULATION), "native_families", {intent.family: changed}),
         pytest.raises(ValueError, match="no writer"),

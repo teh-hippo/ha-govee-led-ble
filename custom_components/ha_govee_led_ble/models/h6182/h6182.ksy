@@ -11,7 +11,7 @@ meta:
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
-    - ../../protocol/blocks/early_upload
+    - ../../protocol/blocks/counted_upload
     - ../../protocol/blocks/effect_bodies
 doc: An LED strip that adds coloured backlighting behind a TV.
 enums:
@@ -29,7 +29,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::early_upload, framing::prefix::byte_index_upload]
+          any-of: [framing::prefix::command, framing::prefix::query, framing::prefix::counted_upload, framing::prefix::byte_index_upload]
       - id: body
         size: 18
         type:
@@ -38,7 +38,7 @@ types:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
             'framing::prefix::byte_index_upload': upload::frame_body
-            'framing::prefix::early_upload': early_upload::frame_body
+            'framing::prefix::counted_upload': counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -52,7 +52,7 @@ types:
         type: u1
         enum: framing::prefix
         valid:
-          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::early_upload, framing::prefix::byte_index_upload, framing::prefix::report]
+          any-of: [framing::prefix::query, framing::prefix::command, framing::prefix::counted_upload, framing::prefix::byte_index_upload, framing::prefix::report]
       - id: body
         size: 18
         type:
@@ -195,7 +195,7 @@ types:
         value: header.mode
       colour_only:
         value: header.colour_only
-  early_upload_body:
+  counted_upload_body:
     seq:
       - id: palette
         type: palette_to_destination(effect_bodies::destination_policy::fixed)

@@ -11,7 +11,7 @@ meta:
     - /protocol/blocks/lamp_reports
     - /protocol/blocks/selectors
     - /protocol/blocks/upload
-    - /protocol/blocks/early_upload
+    - /protocol/blocks/counted_upload
     - /protocol/blocks/early_commands
     - /protocol/blocks/video_settings
     - /protocol/blocks/camera_controls
@@ -65,7 +65,7 @@ types:
             0x33: command_write
             0xaa: status_query
             0xa3: upload::frame_body
-            0xa1: early_upload::frame_body
+            0xa1: counted_upload::frame_body
       - id: checksum
         type: u1
   notify:
@@ -294,7 +294,7 @@ types:
             'effect_bodies::upload_subtype::palette_scene': effect_bodies::palette_scene
             'effect_bodies::upload_subtype::layered_effect': effect_bodies::layered_effect
             'effect_bodies::upload_subtype::palette_diy': effect_bodies::palette_diy
-  early_upload_body:
+  counted_upload_body:
     doc: A reassembled A1 upload, including its zero padding to whole frames.
     seq:
       - id: unknown_slot

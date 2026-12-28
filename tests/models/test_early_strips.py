@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_PREFIX,
 )
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -147,9 +147,9 @@ def test_early_10_3_blending_keeps_one_section_with_own_music_and_uploads() -> N
 @pytest.mark.parametrize(
     ("protocol", "prefix"),
     [
-        (None, EARLY_UPLOAD_PREFIX),
-        ("1/1", EARLY_UPLOAD_PREFIX),
-        ("1/2", EARLY_UPLOAD_PREFIX),
+        (None, COUNTED_UPLOAD_PREFIX),
+        ("1/1", COUNTED_UPLOAD_PREFIX),
+        ("1/2", COUNTED_UPLOAD_PREFIX),
         ("10/1", BYTE_INDEX_UPLOAD_PREFIX),
         ("10/2", BYTE_INDEX_UPLOAD_PREFIX),
         ("10/3", BYTE_INDEX_UPLOAD_PREFIX),
@@ -225,7 +225,7 @@ def test_early_palette_uploads_wait_as_the_device_page_does(sku: str, hardware: 
                 sent = frames(model, palette)
             except ValueError:
                 continue
-            if sent[0][0] == EARLY_UPLOAD_PREFIX:
+            if sent[0][0] == COUNTED_UPLOAD_PREFIX:
                 early.add(before_write_interval(model, palette))
     assert early in ({wait}, set())
 
@@ -246,7 +246,7 @@ def test_h6102_early_palettes_wait_as_its_old_or_shared_page_does(
 ) -> None:
     model = resolve_for(MODELS["H6102"], protocol, firmware=firmware, hardware=hardware)
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
-    assert frames(model, palette)[0][0] == EARLY_UPLOAD_PREFIX
+    assert frames(model, palette)[0][0] == COUNTED_UPLOAD_PREFIX
     assert before_write_interval(model, palette) == wait
 
 

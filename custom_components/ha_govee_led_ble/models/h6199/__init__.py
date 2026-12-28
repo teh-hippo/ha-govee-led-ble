@@ -82,7 +82,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.palettes(combined=True, video_only=True),
-        via.early_upload_then_start.with_before_write_interval(wait_before_each_write)
+        via.counted_upload_then_start.with_before_write_interval(wait_before_each_write)
         if protocol_1_1
         else via.upload_then_start.with_before_write_interval(wait_before_each_write),
     )

@@ -70,7 +70,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.reports(read.music(style_by_code if palettes else style_by_flag))
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     upload = (
-        via.strip_palette_upload if type_ten else via.early_upload_then_start.with_before_write_interval(upload_wait)
+        via.strip_palette_upload if type_ten else via.counted_upload_then_start.with_before_write_interval(upload_wait)
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
 

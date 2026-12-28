@@ -30,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     upload = (
         via.strip_palette_upload
         if pair == "2/1"
-        else via.early_upload_then_start.with_before_write_interval(upload_wait)
+        else via.counted_upload_then_start.with_before_write_interval(upload_wait)
     )
     palettes = unit.picker_palettes if protocol_2_1 else unit.hardware_1x and fw.at_least("1.07.00")
     white = via.kelvin(2000, 9000)

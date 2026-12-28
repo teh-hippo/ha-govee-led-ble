@@ -7,17 +7,17 @@ from custom_components.ha_govee_led_ble.protocol.converters import Rgb
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse
 from custom_components.ha_govee_led_ble.protocol.transport import (
     Transfer,
-    early_uploads,
+    counted_uploads,
     fragment_batched,
     fragment_byte_indexed,
-    fragment_early,
+    fragment_counted,
     fragment_word_indexed,
     uploads,
     word_indexed_uploads,
     xor_checksum,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
-    early_palette_diy,
+    counted_upload_palette_diy,
     graffiti_scene,
     music_body,
     palette_diy,
@@ -112,7 +112,7 @@ def test_a_broken_upload_is_refused(frames: list[bytes], reason: str) -> None:
 @pytest.mark.parametrize(
     ("model", "upload"),
     [
-        (HVIDEO, early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)),
+        (HVIDEO, counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)),
         (HRGBIC, UPLOAD),
         (resolve_for(HTRANSFER), fragment_word_indexed(0x58, bytes(45))),
     ],
@@ -139,12 +139,12 @@ def test_music_settings_must_be_the_modes_own(settings: dict[str, int]) -> None:
 @pytest.mark.parametrize(
     ("transfers", "taken"),
     [
-        pytest.param(frozenset({Transfer.BYTE_INDEX, Transfer.EARLY}), True, id="a-route-takes-a1"),
+        pytest.param(frozenset({Transfer.BYTE_INDEX, Transfer.COUNTED}), True, id="a-route-takes-a1"),
         pytest.param(frozenset({Transfer.BYTE_INDEX}), False, id="no-route-takes-a1"),
     ],
 )
 def test_an_upload_travels_only_in_a_transfer_a_route_declares(transfers, taken: bool) -> None:
-    upload = early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
+    upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
     if taken:
         assert guard(HVIDEO.schema, upload, transfers) == upload
     else:
@@ -197,10 +197,10 @@ def test_broken_word_indexed_uploads_are_refused() -> None:
 
 
 def test_early_upload_requires_ordered_data_between_header_and_trailer() -> None:
-    sent = fragment_early(bytes(32))
+    sent = fragment_counted(bytes(32))
     for broken in (sent[1:], sent[:-1], [sent[0], sent[-1]], [sent[0], *sent[2:]]):
         with pytest.raises(ValueError, match=r"index|no final frame|data frames"):
-            list(early_uploads(broken))
+            list(counted_uploads(broken))
 
 
 def test_word_indexed_upload_requires_a_header_and_full_continuations() -> None:
@@ -213,12 +213,12 @@ def test_word_indexed_upload_requires_a_header_and_full_continuations() -> None:
 
 
 def test_a_combined_palette_diy_travels_in_early_frames() -> None:
-    upload = early_palette_diy([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
-    assert guard(HVIDEO.schema, upload, frozenset({Transfer.EARLY})) == upload
+    upload = counted_upload_palette_diy([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
+    assert guard(HVIDEO.schema, upload, frozenset({Transfer.COUNTED})) == upload
 
 
 def test_early_upload_requires_the_matching_full_ack_after_the_trailer() -> None:
-    upload = early_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
+    upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
     key = ("ack", 0xA1, 0x02)
     accepted = frame(0xA1, 0x02, 0, 0xFE)
     assert reply_keys(HVIDEO, upload) == [None] * (len(upload) - 1) + [key]

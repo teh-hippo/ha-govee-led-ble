@@ -619,9 +619,9 @@ def test_palette_admission_rejects_invalid_raw_profiles(palette: PaletteSpec, me
 
 
 def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
-    single = Specification.design(Menus.palettes, Operations.early_upload_then_start)
+    single = Specification.design(Menus.palettes, Operations.counted_upload_then_start)
     model = replace(MODEL, declarations=(MODEL.light, single))
-    assert model.effects[EffectKind.PALETTE].transfer is Transfer.EARLY
+    assert model.effects[EffectKind.PALETTE].transfer is Transfer.COUNTED
     assert EffectKind.PALETTE_COMBINED not in model.effects
     assert MODEL.effects[EffectKind.PALETTE_COMBINED].transfer is Transfer.BYTE_INDEX
 

@@ -28,7 +28,7 @@ from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
-    EARLY_UPLOAD_PREFIX,
+    COUNTED_UPLOAD_PREFIX,
     QUERY_PREFIX,
     REPORT_PREFIX,
 )
@@ -81,7 +81,7 @@ def _camera(
 UPLOADS = _camera()
 NO_UPLOADS = _camera("1.05.00", "3.00.00")
 EARLY = _camera("1.06.00", "1.00.05", protocol=1)
-EARLY_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
+COUNTED_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
 EARLY_MUSIC = 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
 ADDR = "aabbccddeeff"
@@ -222,7 +222,7 @@ async def test_an_effect_this_lamp_does_not_take_is_refused_before_anything_is_s
 @pytest.mark.parametrize(
     ("lamp", "selector"),
     [
-        pytest.param(EARLY_UPLOADS, 402, id="early"),
+        pytest.param(COUNTED_UPLOADS, 402, id="early"),
         pytest.param(UPLOADS, 402, id="standard"),
     ],
     indirect=["lamp"],
@@ -247,7 +247,7 @@ async def test_layered_effects_use_the_resolved_scene_selector(
 @pytest.mark.parametrize(
     ("lamp", "transfer"),
     [
-        pytest.param(EARLY_UPLOADS, EARLY_UPLOAD_PREFIX, id="early"),
+        pytest.param(COUNTED_UPLOADS, COUNTED_UPLOAD_PREFIX, id="early"),
         pytest.param(UPLOADS, BYTE_INDEX_UPLOAD_PREFIX, id="standard"),
     ],
     indirect=["lamp"],
@@ -269,7 +269,7 @@ async def test_combined_palette_uses_the_command_language_transfer(
     assert accepted["success"], accepted
     await hass.async_block_till_done(wait_background_tasks=True)
     assert {
-        frame[0] for frame in lamp.written[mark:] if frame[0] in (EARLY_UPLOAD_PREFIX, BYTE_INDEX_UPLOAD_PREFIX)
+        frame[0] for frame in lamp.written[mark:] if frame[0] in (COUNTED_UPLOAD_PREFIX, BYTE_INDEX_UPLOAD_PREFIX)
     } == {transfer}
 
 
@@ -322,7 +322,7 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
     ("lamp", "scenes"),
     [
         pytest.param(EARLY, ["Breathe"], id="selector-only"),
-        pytest.param(EARLY_UPLOADS, ["Dracarys", "Awaken C"], id="uploads"),  # two scenes behind one selector
+        pytest.param(COUNTED_UPLOADS, ["Dracarys", "Awaken C"], id="uploads"),  # two scenes behind one selector
     ],
     indirect=["lamp"],
 )
@@ -340,7 +340,7 @@ async def test_early_music_and_scenes_run_and_read_back(hass, setup_entry, lamp:
         assert "unconfirmed_state_fields" not in state.attributes
 
 
-@pytest.mark.parametrize("lamp", [EARLY_UPLOADS], indirect=True)
+@pytest.mark.parametrize("lamp", [COUNTED_UPLOADS], indirect=True)
 @pytest.mark.parametrize(
     ("fault", "event", "outcome"),
     [
@@ -950,7 +950,7 @@ async def test_installation_diagrams_replace_binary_directions(hass, setup_entry
         assert hass.states.get(row.entity_id).state == name
 
 
-@_lamps(EARLY_UPLOADS)
+@_lamps(COUNTED_UPLOADS)
 async def test_categories_follow_this_lamps_identity_not_the_models_declaration(hass, setup_entry, lamp) -> None:
     await setup_loaded(setup_entry, MODEL, effect_categories=["advanced"])  # only this identity takes layered effects
     entry = hass.config_entries.async_entries(DOMAIN)[0]
@@ -1002,7 +1002,7 @@ RHYTHM = {
 }
 
 
-@_lamps(UPLOADS, EARLY_UPLOADS)
+@_lamps(UPLOADS, COUNTED_UPLOADS)
 async def test_a_saved_music_profile_shows_as_running(hass, setup_entry, lamp: Lamp, hass_ws_client) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, MODEL, effect_categories=["reactive"], always_include_custom_effects=True)

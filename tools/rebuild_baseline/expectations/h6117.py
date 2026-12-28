@@ -33,7 +33,7 @@ H6117_UNLISTED_CONTROLLER = (
     "master refused an unlisted protocol or hardware controller; the reference chooses its screen by hardware "
     "and the rebuild resolves an unlisted protocol to its newest listed controller"
 )
-H6117_EARLY_UPLOAD_LABELS = (
+H6117_COUNTED_UPLOAD_LABELS = (
     "pact1.1-fw1.02.02-hw1.00.01",
     "pact1.1-fw1.02.03-hw1.00.01",
     "pact1.1-fw1.03.17-hw1.00.01",
@@ -83,7 +83,7 @@ H6117_REFERENCE_DIFFERENCES = (
         "the Colour screen requires hardware 1.00.02 or firmware 1.03.18 for gradual switching",
     ),
     (
-        (*H6117_EARLY_UPLOAD_LABELS, "pact2.1-fw1.", "pact2.1-fw2.", "pact2.1-fw3."),
+        (*H6117_COUNTED_UPLOAD_LABELS, "pact2.1-fw1.", "pact2.1-fw2.", "pact2.1-fw3."),
         ("effect.single-layer.template:single:0:0",),
         "refused",
         "master supplied slot zero; the normal editor allocates DIY destinations 1 through 240",

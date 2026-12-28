@@ -65,7 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(
         unit.menu.palettes(combined=True),
-        via.early_upload_then_start.with_before_write_interval(scene_wait) if protocol_1 else via.upload_then_start,
+        via.counted_upload_then_start.with_before_write_interval(scene_wait) if protocol_1 else via.upload_then_start,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     # The sketch tab starts Paint as number 800 on every firmware; with section brightness the DIY page offers any slot.
