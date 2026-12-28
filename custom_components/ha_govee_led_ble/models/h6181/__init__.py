@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection
 from ..vocab import (
     flagged_or_lowest,
     send_whole_temperature_flag,
@@ -50,8 +50,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             agrees=white_or_its_reported_rgb,
         ),
         white=white,
-        confirm_rgb=Read.COLOUR_MODE,
-        confirm_white=Read.COLOUR_MODE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     if unit.hardware_1x:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
