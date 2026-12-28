@@ -108,8 +108,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene, confirm=trusted
         )
     else:
-        codes = (0, 1, 4, 5, 7, 8, 9, 15) if fw.at_least("1.01.20") else (0, 1, 4, 5, 7, 8, 9)
-        yield spec.scenes(unit.menu.scenes.only(*codes), via.select_scene, confirm=trusted)
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15), via.select_scene, confirm=trusted)
     if own_editors:
         yield from _own_editors(unit, spec, via, ten=ten, confirm=trusted)
     elif unit.name_chosen:

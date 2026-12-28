@@ -402,3 +402,10 @@ def test_h6127_oldest_firmware_takes_eight_colours_and_music_styles(protocol, fi
     assert frames(model, effect)
     with pytest.raises(ValueError):
         frames(model, PaletteDiy(((0, 0), (1, 0)), 50, ((255, 0, 0),), combined=True, code=17))
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", None])
+def test_h6127_oldest_firmware_selects_snow_flake(protocol) -> None:
+    model = resolve_for(MODELS["H6127"], protocol, firmware="1.01.16", hardware="1.00.01")
+    assert model.scenes is not None
+    assert 15 in {scene.code for scene in model.scenes.by_name.values() if model.scenes.accepts(scene)}
