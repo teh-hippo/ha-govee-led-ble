@@ -1494,9 +1494,7 @@ def test_missing_protocol_on_goods_types_17_and_18_skips_gradual_recovery(
 @pytest.mark.parametrize(
     ("sku", "firmware", "hardware"),
     [
-        ("H6102", "1.00.10", "1.00.01"),
         ("H6102", "1.06.00", "1.00.03"),
-        ("H6125", "1.03.00", "1.00.03"),
         ("H6125", "1.06.00", "1.00.03"),
         ("H6127", "1.01.16", "1.00.03"),
         ("H6127", "1.06.00", "1.00.03"),
@@ -1515,11 +1513,23 @@ def test_missing_protocol_on_goods_types_17_to_19_reads_power_alone(sku: str, fi
 
 
 @pytest.mark.parametrize(
+    ("sku", "firmware", "hardware", "setting"),
+    [("H6102", "1.02.00", "1.00.02", Register.CURRENT_LIMIT), ("H6125", "1.03.00", "1.00.03", Register.GRADUAL)],
+)
+def test_missing_protocol_before_1_03_01_reads_the_lamp_page_state(
+    sku: str, firmware: str, hardware: str, setting: Register
+) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=None, firmware=firmware, hardware=hardware)
+    assert [step.read for step in model.status.connect] == [Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE]
+    assert [step.read for step in model.recovery_settings] == [setting]
+    assert model.evidence(Capability.BRIGHTNESS) != ACK
+    assert model.evidence(Capability.SCENE) != ACK
+
+
+@pytest.mark.parametrize(
     ("sku", "firmware", "hardware"),
     [
-        ("H6102", "1.00.10", "1.00.01"),
         ("H6102", "1.06.00", "1.00.03"),
-        ("H6125", "1.03.00", "1.00.03"),
         ("H6125", "1.06.00", "1.00.03"),
         ("H6127", "1.01.16", "1.00.03"),
         ("H6127", "1.06.00", "1.00.03"),

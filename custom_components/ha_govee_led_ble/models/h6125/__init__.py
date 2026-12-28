@@ -33,9 +33,9 @@ name_chosen = True
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
-# Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
-# It never reads brightness or the section pages, and reads no mode after a scene or effect, so these writes stand on
-# their acknowledgement.
+# Without a protocol ID, from 1.03.01, the device page asks only for power, every two seconds, and for the mode once
+# power changes.  It never reads brightness or the section pages, and reads no mode after a scene or effect, so these
+# writes stand on their acknowledgement.
 _POWER_HEARTBEAT = (
     Reports.on_connect(ConnectRead(Read.POWER)),
     Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
@@ -65,7 +65,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = ten or ((protocol_1 or pair is None) and extended)
     # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
-    trusted = read.ack if unit.name_chosen else None
+    heartbeat_only = segmented and unit.name_chosen
+    trusted = read.ack if heartbeat_only else None
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if standard or extended else send_section_rgb,
@@ -79,14 +80,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.colour_pieces(15)
     yield spec.light(
         power=via.power,
-        brightness=brightness(confirm=read.ack) if unit.name_chosen else brightness,
+        brightness=brightness(confirm=read.ack) if heartbeat_only else brightness,
         rgb=colour,
         white=white,
         confirm_white=Read.SEGMENTS if shared_reader and not unit.name_chosen else None,
     )
     yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     if pair is None:
-        yield spec.settings((via.gradual if segmented else via.gradual_14)(recover=False))
+        yield spec.settings(via.gradual(recover=False) if segmented else via.gradual_14)
     else:
         yield spec.settings(via.gradual if standard or pair == "10/3" else via.gradual_14)
 
@@ -106,7 +107,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights, confirm=trusted)
     else:
         yield _palettes_without_protocol(unit, spec, via, read)
-    if unit.name_chosen:
+    if heartbeat_only:
         yield spec.reports(*_POWER_HEARTBEAT)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO

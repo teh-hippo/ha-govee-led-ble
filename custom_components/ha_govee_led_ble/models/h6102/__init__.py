@@ -43,9 +43,9 @@ name_chosen = True
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
 
 
-# Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
-# It never reads brightness or the section pages, and reads no mode after a scene or effect, so these writes stand on
-# their acknowledgement.
+# Without a protocol ID, from 1.03.01, the device page asks only for power, every two seconds, and for the mode once
+# power changes.  It never reads brightness or the section pages, and reads no mode after a scene or effect, so these
+# writes stand on their acknowledgement.
 _POWER_HEARTBEAT = (
     Reports.on_connect(ConnectRead(Read.POWER)),
     Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
@@ -68,7 +68,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = standard or extended
     # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
-    trusted = read.ack if unit.name_chosen else None
+    heartbeat_only = segmented and unit.name_chosen
+    trusted = read.ack if heartbeat_only else None
     white = via.kelvin(2000, 9000)
     colour = (
         StaticColour(
@@ -86,7 +87,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.colour_pieces(15 if segmented else 1)
     yield spec.light(
         power=via.power,
-        brightness=brightness(confirm=read.ack) if unit.name_chosen else brightness,
+        brightness=brightness(confirm=read.ack) if heartbeat_only else brightness,
         rgb=colour,
         white=white,
     )
@@ -119,7 +120,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield _palettes_without_protocol(unit, spec, via, read)
     else:
         yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
-    if unit.name_chosen:
+    if heartbeat_only:
         yield spec.reports(*_POWER_HEARTBEAT)
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
