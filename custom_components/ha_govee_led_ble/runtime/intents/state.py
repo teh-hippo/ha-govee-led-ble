@@ -197,10 +197,13 @@ def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
         for value, segments in colours.items()
     ]
     out += [SegmentColour(((tuple(segments), value),)) for value, segments in gradients.items()]  # type: ignore[arg-type]
-    out += [
+    level_writes: list[Intent] = [
         SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
         for value, segments in levels.items()
     ]
+    writes = {"colour": out, "level": level_writes}
+    order = m.sections.restore_order if m.sections else ("colour", "level")
+    out = [write for field in order for write in writes[field]]
     if not (put_back := m.status.part_status.put_back):
         return out + _parts(m, baseline)
     further: list[Intent] = []

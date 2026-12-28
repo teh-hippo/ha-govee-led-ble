@@ -441,6 +441,7 @@ def test_a_mode_is_named_only_where_the_model_describes_it(sku: str) -> None:
 
 # Current standalone observations, independent of the commands each lamp accepts.
 _STATIC_REPLIES = {
+    (): ("H60A4",),  # This model reads its appearance through the combined status.
     (0x0D,): ("H6022", "H6093", "H70B1"),
     (0x15,): (
         "H1A42",
@@ -883,7 +884,7 @@ def test_mode_reply_identities(sku: str) -> None:
     )
 
     def check(body: bytes, name: str, code: int | None = None) -> None:
-        if sku == "H60A6":
+        if sku in {"H60A4", "H60A6"}:
             bulk = BulkAssembly()
             event = None
             for packet in bulk_frames(bytes((5, len(body))) + body):
@@ -897,8 +898,13 @@ def test_mode_reply_identities(sku: str) -> None:
             assert event.fields["mode"] == (name, code)
 
     check(bytes.fromhex("04 03 01"), "scene", 259)
+    if sku == "H60A4":
+        check(bytes.fromhex("15 01 10 cc"), "static", 4300)
+        check(bytes.fromhex("0a 03 01"), "unknown")
+        check(bytes.fromhex("13 01 25"), "unknown")
+        return
     check(bytes.fromhex("0a 03 01"), "diy", 259)
-    if sku == "H60A6":
+    if sku in {"H60A4", "H60A6"}:
         check(bytes((0x15,)) + bytes(15), "static")
     else:
         (selectors,) = (tags for tags, skus in _STATIC_REPLIES.items() if sku in skus)

@@ -195,6 +195,7 @@ class Sections:
     white: White | None = None
     brightness: Operation | None = None
     confirm: ColourRead | None = None  # None: the section pages
+    restore_order: tuple[Literal["colour", "level"], ...] = ("colour", "level")
 
 
 @dataclass(frozen=True, slots=True)

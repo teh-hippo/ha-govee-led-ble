@@ -960,6 +960,18 @@ class NewModelEvidence:
 
 
 NEW_MODELS: dict[str, NewModelEvidence] = {
+    "H60A4": NewModelEvidence(
+        release_history="No H60A4 registration in v7.41.0 or v10.0.0-rc.5.",
+        branch_history="No H60A4 model registration in master at 955ea586 or its history.",
+        reference="Hardware confirmed a red first section with the 11-section static colour mask.",
+        firmware="1.00.36",
+        hardware="1.04.03",
+        protocol_id=ProtocolId(1, 2),
+        accepted=SegmentColour((((1,), (255, 0, 0)),)),
+        expected_frames=(bytes.fromhex("33051501ff0000000000000001000000000000dc"),),
+        refused=SegmentColour((((12,), (255, 0, 0)),)),
+        refusal_reason="segment 12 out of range 1..11",
+    ),
     "H6008": NewModelEvidence(
         release_history="No H6008 registration in v7.41.0 or v10.0.0-rc.2.",
         branch_history="No H6008 registration in the history of master at df9f0acc or this branch.",
