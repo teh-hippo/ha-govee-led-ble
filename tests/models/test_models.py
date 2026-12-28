@@ -203,10 +203,11 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
         ("1.01.19", "1.00.02", False),
         ("1.01.20", "1.00.01", False),
         ("1.03.00", "1.00.02", True),
-        ("1.03.01", "1.00.02", False),
+        ("1.03.01", "1.00.01", False),
+        ("1.03.01", "1.00.02", True),
     ],
 )
-def test_h6102_current_limit_belongs_to_its_own_page(firmware: str, hardware: str, limit: bool) -> None:
+def test_h6102_current_limit_follows_hardware_1_00_02(firmware: str, hardware: str, limit: bool) -> None:
     model = resolve_for(registry.MODELS["H6102"], protocol="1/1", firmware=firmware, hardware=hardware)
     assert (Control.CURRENT_LIMIT in model.controls) is limit
 

@@ -97,8 +97,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             yield spec.settings(via.gradual(recover=False))
         else:
             yield spec.settings(via.gradual_14 if protocol_1 else via.gradual)
-    if not segmented and fw.at_least("1.01.20") and hw.at_least("1.00.02"):
-        yield spec.settings(via.current_limit)
+    if fw.at_least("1.01.20") and hw.at_least("1.00.02"):
+        yield spec.settings(via.current_limit(recover=not heartbeat_only))
     if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
         yield spec.scenes(
             unit.menu.scenes,

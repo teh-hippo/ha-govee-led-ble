@@ -1353,13 +1353,11 @@ class Resolved:
 
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
-        skip_gradual = any(
-            route.name == "gradual" and route.options.get("recover") is False for route in self.setting_operations
-        )
+        unrecovered = {route.name for route in self.setting_operations if route.options.get("recover") is False}
         return tuple(
             ConnectRead(read, optional=read != Read.GRADUAL or not self.status.requires_blending)
             for read in self.setting_reads
-            if read != Read.GRADUAL or not skip_gradual
+            if read not in unrecovered
         )
 
     @property
