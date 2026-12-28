@@ -452,6 +452,18 @@
       }
     },
     "number": {
+      "flicker_speed": {
+        "name": "Flicker speed"
+      },
+      "movement_speed": {
+        "name": "Movement speed"
+      },
+      "aurora_flow_speed": {
+        "name": "Aurora flow speed"
+      },
+      "aurora_effect_speed": {
+        "name": "Aurora effect speed"
+      },
       "speaker_volume": {
         "name": "Speaker volume"
       },
@@ -466,6 +478,22 @@
       }
     },
     "select": {
+      "aurora_change_type": {
+        "name": "Aurora change type",
+        "state": {
+          "fade": "Fade",
+          "breathe": "Breathe",
+          "stream": "Stream",
+          "blink": "Blink"
+        }
+      },
+      "aurora_channels": {
+        "name": "Aurora channels",
+        "state": {
+          "unified": "Unified",
+          "split": "Split"
+        }
+      },
       "white_noise": {
         "name": "White noise",
         "state": {
@@ -674,6 +702,12 @@
       }
     },
     "switch": {
+      "flicker": {
+        "name": "Flicker"
+      },
+      "movement": {
+        "name": "Movement"
+      },
       "white_noise_enabled": {
         "name": "White noise enabled"
       },

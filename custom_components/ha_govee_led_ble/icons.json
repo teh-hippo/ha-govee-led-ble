@@ -54,6 +54,18 @@
       }
     },
     "number": {
+      "flicker_speed": {
+        "default": "mdi:speedometer"
+      },
+      "movement_speed": {
+        "default": "mdi:speedometer"
+      },
+      "aurora_flow_speed": {
+        "default": "mdi:waves-arrow-right"
+      },
+      "aurora_effect_speed": {
+        "default": "mdi:speedometer"
+      },
       "speaker_volume": {
         "default": "mdi:volume-high"
       },
@@ -68,6 +80,12 @@
       }
     },
     "select": {
+      "aurora_change_type": {
+        "default": "mdi:transition"
+      },
+      "aurora_channels": {
+        "default": "mdi:set-split"
+      },
       "white_noise": {
         "default": "mdi:waves"
       },
@@ -159,6 +177,12 @@
       }
     },
     "switch": {
+      "flicker": {
+        "default": "mdi:shimmer"
+      },
+      "movement": {
+        "default": "mdi:motion"
+      },
       "white_noise_enabled": {
         "default": "mdi:speaker"
       },

@@ -8,7 +8,7 @@ from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import State
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
-from custom_components.ha_govee_led_ble.models.appearance import SourceEdit
+from custom_components.ha_govee_led_ble.models.appearance import SettingEdit, SourceEdit
 from custom_components.ha_govee_led_ble.models.h6093 import projector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
@@ -145,7 +145,7 @@ async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_ent
     lamp.power, lamp.mode = True, b"\x0c"
     entry = await setup_entry(LAMP_SKU)
     assert Read.APPEARANCE not in entry.runtime_data.resolved.reads
-    first = bytes.fromhex("01 64 01 5a 01 5a 01 0a 64 01 32 00 02 00 ff 00 00 00 ff")
+    first = bytes.fromhex("01 64 01 5a 01 5a 01 0a 64 01 32 00 02 00 ff 00 00 00 ff")  # unsplit, green and blue
     stars = hass.states.get("light.govee_h6093_stars")
     assert stars.state == "on" and stars.attributes["brightness"] == 255
     lamp.written.clear()
@@ -164,9 +164,10 @@ async def test_later_projectors_edit_the_copy_last_written(hass, lamp, setup_ent
 async def test_later_projectors_restore_the_newest_copy_when_a_source_saved_a_stale_one(
     hass, lamp, setup_entry
 ) -> None:
-    kept = bytes.fromhex("01 32 00 32 00 32 00 00 64 04 00 00 01 01 02 03")
+    channels = "01 01 01 02 03 01 01 ff ff ff 01 01 02 03"
+    kept = bytes.fromhex("01 32 00 32 00 32 00 00 64 04 00 00" + channels)
     entity = "light.govee_h6093_aurora"
-    stale = bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00 01 01 02 03")
+    stale = bytes.fromhex("01 32 00 32 00 32 01 00 64 04 00 00" + channels)
     mock_restore_cache_with_extra_data(
         hass,
         [
@@ -224,6 +225,15 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
         await asyncio.sleep(0)
     assert all(await asyncio.gather(level, colour))
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
+    assert hass.states.get("light.govee_h6093_coarse_aurora") is None
+    assert hass.states.get("select.govee_h6093_aurora_channels") is None
+    assert hass.states.get("number.govee_h6093_flicker_speed").state == STATE_UNAVAILABLE  # the stars are off
+    await call(hass, "number.govee_h6093_aurora_flow_speed", "set_value", domain="number", value=0)
+    assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
+    gappy = bytes.fromhex("01 20 01 32 00 32 01 05 28 04 00 02 00 00 00 04 05 06")
+    assert projector.edit(gappy, SettingEdit("flicker_speed", 7)) == bytes.fromhex(
+        "01 20 01 07 00 32 01 05 28 04 00 01 04 05 06"
+    )  # black is an empty slot
     current = b""
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="live appearance"):
@@ -233,6 +243,48 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert state.reported(Read.APPEARANCE.value) is not None
     await entry.runtime_data.submit(Scene("emerald aurora"))
     assert state.reported(Read.APPEARANCE.value) is None
+
+
+async def test_later_projectors_edit_each_setting_and_keep_both_colour_layouts(hass, lamp, setup_entry) -> None:
+    lamp.power, lamp.mode = True, b"\x0c"
+    entry = await setup_entry(LAMP_SKU)
+
+    async def sent(domain: str, name: str, service: str, **data: object) -> bytes:
+        await call(hass, f"{domain}.govee_h6093_{name}", service, domain=domain, **data)
+        ((_, envelope),) = uploads(lamp.written)
+        lamp.written.clear()
+        return envelope[3:].rstrip(b"\x00")
+
+    def shown(domain: str, name: str) -> str:
+        return hass.states.get(f"{domain}.govee_h6093_{name}").state
+
+    lamp.written.clear()
+    green_blue, white = "00 ff 00 00 00 ff", "ff ff ff"
+    wire = bytes.fromhex
+    body = await sent("switch", "flicker", "turn_off")
+    assert body.startswith(wire("01 64 00 5a 01 5a 01 0a 64 01 32 00 02" + green_blue))
+    assert shown("number", "flicker_speed") == STATE_UNAVAILABLE
+    await sent("number", "movement_speed", "set_value", value=1)
+    await sent("switch", "movement", "turn_off")
+    await sent("number", "aurora_flow_speed", "set_value", value=20)
+    await sent("number", "aurora_effect_speed", "set_value", value=70)
+    body = await sent("select", "aurora_change_type", "select_option", option="stream")
+    assert body.startswith(wire("01 64 00 5a 00 01 01 14 64 04 46 00 02" + green_blue))
+    assert shown("light", "coarse_aurora") == STATE_UNAVAILABLE
+    head = "01 64 00 5a 00 01 01 14 64 04 46"
+    body = await sent("select", "aurora_channels", "select_option", option="split")
+    assert body.startswith(wire(f"{head} 01 01 02 {green_blue} 01 01 {white}"))
+    body = await sent("light", "fine_aurora", "turn_on", rgb_color=(1, 2, 3))
+    assert body.startswith(wire(f"{head} 01 01 02 {green_blue} 01 01 01 02 03"))
+    body = await sent("light", "coarse_aurora", "turn_off")
+    assert body.startswith(wire(f"{head} 01 00 02 {green_blue} 01 01 01 02 03"))
+    assert shown("light", "coarse_aurora") == "off"
+    with pytest.raises(ValueError, match="each split channel"):
+        await entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6)))
+    body = await sent("select", "aurora_channels", "select_option", option="unified")
+    assert body.startswith(wire(f"{head} 00 02 {green_blue}"))
+    body = await sent("select", "aurora_channels", "select_option", option="split")
+    assert body.startswith(wire(f"{head} 01 00 02 {green_blue} 01 01 01 02 03"))
 
 
 @pytest.mark.parametrize("track", [0, 255])
@@ -305,7 +357,7 @@ async def test_sound_enable_starts_first_track_only_when_enabling(lamp, setup_en
 async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp, setup_entry) -> None:
     entry = await setup_entry(LAMP_SKU)
     submit = entry.runtime_data.submit
-    (volume,) = hass.states.async_entity_ids("number")
+    volume = "number.govee_h6093_speaker_volume"
     lamp.volume = 255
     await entry.runtime_data.device.release()
     await entry.runtime_data.async_refresh()
