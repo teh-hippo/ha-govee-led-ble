@@ -48,8 +48,6 @@ enums:
     0x05: colour_mode
     0x06: firmware
     0x07: hardware
-    0x20: wifi_hardware
-    0x21: wifi_firmware
     0x72: preset_count
     0x73: preset_colours
     0x74: preset_scenes
@@ -309,8 +307,6 @@ types:
             'domain::colour_mode': mode_reply
             'domain::firmware': version_reply
             'domain::hardware': hardware_version_reply
-            'domain::wifi_hardware': version_reply
-            'domain::wifi_firmware': version_reply
             'domain::preset_count': preset_count_reply
             'domain::preset_colours': preset_colours_reply
             'domain::preset_scenes': preset_scenes_reply

@@ -19,7 +19,7 @@ from .video import VIDEO, WHITE_BALANCE
 protocols = ("1/1", "2/1")
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
-identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
+identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware",))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

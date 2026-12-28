@@ -113,8 +113,6 @@ types:
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
-            - standard_queries::domain::wifi_hardware
-            - standard_queries::domain::wifi_firmware
       - id: body
         size: 17
         type:
@@ -135,8 +133,6 @@ types:
             - standard_status::domain::colour_mode
             - standard_status::domain::firmware
             - standard_status::domain::hardware
-            - standard_status::domain::wifi_hardware
-            - standard_status::domain::wifi_firmware
       - id: body
         size: 17
         type:
@@ -147,8 +143,6 @@ types:
             'standard_status::domain::colour_mode': colour_mode_reply
             'standard_status::domain::firmware': version_reply
             'standard_status::domain::hardware': device_info_reply
-            'standard_status::domain::wifi_hardware': version_reply
-            'standard_status::domain::wifi_firmware': version_reply
   upload_body:
     seq:
       - id: header
