@@ -593,6 +593,12 @@ def test_unrecognised_static_layout_does_not_confirm_colour(sku: str) -> None:
     assert event.fields == {"mode": ("unknown", None)}
 
 
+@pytest.mark.parametrize("sku", ["H7020", "H7029"])
+def test_outdoor_string_mode_reply_names_its_temperature(sku: str) -> None:
+    reply = decode(_current(sku), frame(0xAA, 5, 0x15, 1, 0x0F, 0xA0))
+    assert reply == Reply(("colour_mode", 0), {"mode": ("static", 4000)})
+
+
 @pytest.mark.parametrize("sku", _BULB_PAGE)
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
 def test_bulb_picker_preserves_rgb_and_only_pairs_in_range(sku: str, protocol: str) -> None:
@@ -624,19 +630,13 @@ def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, ta
     "sku",
     (
         "H1A42 H1A43 H1AB2 H605C H6072 H6076 H607C H6097 H6099 H60A1 H6199 H61E5 H61F5 "
-        "H66A0 H7020 H7025 H705A H705F H70C2 H8604"
+        "H66A0 H7020 H7025 H7029 H705A H705F H70C2 H8604"
     ).split(),
 )
 def test_negative_section_temperature_never_becomes_a_high_white(sku: str) -> None:
     for model in MODELS[sku].variants:
         event = decode(model, frame(0xAA, 5, 0x15, 1, 255, 255))
         assert isinstance(event, Reply) and event.fields == {"mode": ("static", -1)}
-
-
-@pytest.mark.parametrize("tail", [b"\x0b\xb8", b"\xff\xff"])
-def test_h7029_static_flag_does_not_report_a_temperature(tail: bytes) -> None:
-    event = decode(_current("H7029"), frame(0xAA, 5, 0x15, 1, tail))
-    assert isinstance(event, Reply) and event.fields == {"mode": ("static", None)}
 
 
 @pytest.mark.parametrize("sku", ["H6199", "H705A", "H705F"])
