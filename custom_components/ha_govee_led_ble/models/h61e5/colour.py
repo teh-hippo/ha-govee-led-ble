@@ -27,11 +27,21 @@ class _WhiteForWholeStrip:
         return send_section_rgb_and_kelvin(direct, kelvin, preview, mask)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _WholeStripWhites(StaticColour):
+    """A picked colour is stored as a white only when the whole strip is picked."""
+
+    every_section: int
+
+    def white_of(self, colour: Rgb, sections: int) -> int | None:
+        return StaticColour.white_of(self, colour, sections) if sections == self.every_section else None
+
+
 def colour_of(whites: KelvinRange, sections: int) -> StaticColour:
-    return StaticColour(
-        _WhiteForWholeStrip(whites, sections),
-        colour_from_section_pages,
-        white_or_its_reported_rgb,
+    return _WholeStripWhites(
+        write=_WhiteForWholeStrip(whites, sections),
+        read=colour_from_section_pages,
+        agrees=white_or_its_reported_rgb,
         swatches=whites,
-        fewest_white_sections=sections,
+        every_section=sections,
     )
