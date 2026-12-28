@@ -123,6 +123,17 @@ def test_paired_section_editor_uploads_independent_settings_and_selects_saved_co
         compile_content(MODEL, content, diy_code=0)
 
 
+def test_paired_section_editor_leaves_either_section_dark_but_not_both() -> None:
+    content = catalogue_template(MODEL, "template:native:paired")
+    none = {"family": 0, "style": 0}
+    glow = {"family": 110, "style": 0, "speed": 87, "palette": [[7, 8, 9]], "secondary": [[10, 11, 12]]}
+    content["effects"] = [none, glow]
+    [(_, envelope)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=37).intent))
+    assert envelope[2:].startswith(bytes.fromhex("560b99 0000 6e0a 0057 010a0b0c 01070809"))
+    with pytest.raises(EffectError, match="at least one section"):
+        compile_content(MODEL, {**content, "effects": [none, none]}, diy_code=37)
+
+
 def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
     content = catalogue_template(MODEL, "template:native:113:0")
     content.update(palette=[[1, 2, 3], [4, 5, 6]], secondary=[[7, 8, 9], [10, 11, 12]])

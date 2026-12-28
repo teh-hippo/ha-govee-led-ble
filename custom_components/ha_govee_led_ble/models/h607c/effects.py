@@ -12,6 +12,7 @@ from ..vocab import MUSIC_PALETTE, NO_COLOUR, PaletteDesign, PaletteFamily, Pale
 
 _WIRE = schema_root("h607c")
 _SECTIONS = 2
+_NONE = 0  # a section left without an effect
 _DEFAULT_SPEED = 50
 
 
@@ -57,20 +58,20 @@ def _settings(parent: Any, section: _Section) -> Any:
     return body
 
 
-def _body(sections: tuple[_Section, ...], paired: bool) -> bytes:
+def _body(sections: tuple[_Section | None, ...], paired: bool) -> bytes:
     root = _WIRE.SectionPaletteBody()
     root.padding = []
-    if not paired:
-        root.family = sections[0].family
-        root.single = _settings(root, sections[0])
+    if not paired and (whole := sections[0]):
+        root.family = whole.family
+        root.single = _settings(root, whole)
         return serialize(root, root.encoded_size)
     root.family, root.sections = _WIRE.SectionLayout.paired, []
     for index in range(root.section_count):
         record = child(_WIRE.Section, root)
         record.family = record.len_body = 0
-        if index < len(sections):
-            record.family = sections[index].family
-            record.body = _settings(record, sections[index])
+        if index < len(sections) and (section := sections[index]):
+            record.family = section.family
+            record.body = _settings(record, section)
             record.len_body = record.body.encoded_size
         root.sections.append(record)
     return serialize(root, root.encoded_size)
@@ -121,15 +122,20 @@ _COMBINED = (
     _WALL,
     _GLOW,
     _CHASE,
+    PaletteFamily(_NONE, "none", "None", _DEFAULT),
 )
 
 
-def _section(data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]) -> _Section:
+def _section(
+    data: Mapping[str, Any], families: tuple[PaletteFamily, ...], defaults: Mapping[str, Any]
+) -> _Section | None:
     code = integer(data, "family", 0, 255)
     family = next((item for item in families if item.code == code), None)
     chosen = integer(data, "style", 0, 255)
     if family is None or not any(style.code == chosen for style in family.substyles):
         raise EffectError("unknown section palette effect or style")
+    if code == _NONE:
+        return None
     speed = integer(data if "speed" in data else defaults, "speed", 1, 100)
     if family.fixed_speed is not None and speed != family.fixed_speed:
         raise EffectError(f"{family.label} requires speed {family.fixed_speed}")
@@ -154,8 +160,11 @@ def _encode(content: Mapping[str, Any], effects: Sequence[Any]) -> PaletteDesign
         raise EffectError("a section palette takes a list of effects")
     combined = "effects" in content
     sections = tuple(_section(effect, _COMBINED if combined else _WHOLE, content) for effect in effects)
-    pairs = tuple((section.family, section.style) for section in sections)
-    return PaletteDesign(pairs, sections[0].palette, _body(sections, combined))
+    lit = tuple(section for section in sections if section)
+    if not lit:
+        raise EffectError("a section palette needs an effect on at least one section")
+    pairs = tuple((section.family, section.style) for section in lit)
+    return PaletteDesign(pairs, lit[0].palette, _body(sections, combined))
 
 
 def _templates() -> dict[str, dict[str, Any]]:
