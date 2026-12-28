@@ -217,7 +217,7 @@ def _music(model: Resolved) -> dict[str, Any] | None:
     if Capability.MUSIC not in model.capabilities or model.music is None:
         return None
     return {
-        "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.music.modes],
+        "modes": [{"id": mode.slug, "label": mode.label} for mode in model.music.modes],
         "settings": {mode.slug: _music_settings(mode) for mode in model.music.modes},
         "sensitivity_min": model.music.sensitivity_max if model.music.keeps_sensitivity else 0,
         "sensitivity_max": model.music.sensitivity_max,
@@ -249,7 +249,13 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
         **({"palette": _music_palette(mode)} if mode.preset else {}),
         "style": mode.supports_calm,
         "calm_default": mode.default_calm,
-        "parameters": {key: _music_parameter(spec) for key, spec in mode.parameters.items()},
+        "parameters": {
+            key: {
+                **_music_parameter(spec),
+                **({"option_labels": [choice.label for choice in mode.parts[key]]} if key in mode.parts else {}),
+            }
+            for key, spec in mode.parameters.items()
+        },
         "evidence": "model music preset",
     }
 
@@ -277,7 +283,7 @@ def _video(model: Resolved) -> dict[str, Any] | None:
     if Capability.VIDEO not in model.capabilities or model.video is None:
         return None
     return {
-        "modes": [{"id": mode.slug, "label": mode.slug.replace("_", " ").title()} for mode in model.video.modes],
+        "modes": [{"id": mode.slug, "label": mode.label} for mode in model.video.modes],
         "settings": [
             *(_video_setting(model.video, setting) for setting in video_settings(model)),
             *(_own_video_setting(control) for control in model.video.controls),

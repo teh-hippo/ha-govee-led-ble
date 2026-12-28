@@ -27,6 +27,7 @@ _BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
+    label="Bloom",
 )
 
 _CHANGE = _WIRE.ColourChange
@@ -38,6 +39,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Energetic",
     ),
     MusicMode(
         "rhythm",
@@ -46,6 +48,7 @@ _LIVE = (
         default_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "spectrum",
@@ -53,6 +56,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spectrum",
     ),
     MusicMode(
         "rolling",
@@ -60,6 +64,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Rolling",
     ),
 )
 _OWN = counted_palette(
@@ -70,6 +75,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Splash",
     ),
     MusicMode(
         "spring",
@@ -78,6 +84,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Spring",
     ),
     MusicMode(
         "painting",
@@ -87,6 +94,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Painting",
     ),
     MusicMode(
         "beat",
@@ -96,6 +104,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Beat",
     ),
     MusicMode(
         "windmill",
@@ -105,6 +114,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Windmill",
     ),
     MusicMode(
         "flowing_light",
@@ -114,6 +124,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Flowing Light",
     ),
 )
 

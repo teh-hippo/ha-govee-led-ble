@@ -9,9 +9,15 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Dynamic",
     ),
     MusicMode(
-        "soft", MusicCode.soft, colour_modes=("auto", "specified"), default_colour_mode="auto", supports_calm=False
+        "soft",
+        MusicCode.soft,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+        label="Soft",
     ),
 )
 BLOOM = MusicMode(
@@ -23,6 +29,7 @@ BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
+    label="Bloom",
 )
 SHINY = MusicMode(
     "shiny",
@@ -36,6 +43,7 @@ SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
+    label="Shiny",
 )
 
 _WHOLE = (PaletteSubstyle(0, "whole", "Whole light"),)

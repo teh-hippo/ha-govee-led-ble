@@ -16,13 +16,21 @@ from ..vocab import (
 
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
-        MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
+        MusicMode(
+            "energetic",
+            MusicCode.energetic,
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=False,
+            label="Energetic",
+        ),
         MusicMode(
             "rhythm",
             MusicCode.rhythm,
             supports_calm=True,
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
+            label="Rhythm",
         ),
         MusicMode(
             "spectrum",
@@ -30,6 +38,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             supports_calm=False,
+            label="Spectrum",
         ),
         MusicMode(
             "rolling",
@@ -37,6 +46,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             supports_calm=False,
+            label="Rolling",
         ),
         *sensitivity_alone(
             separation(lights),
@@ -52,6 +62,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
                 colour_modes=(),
                 default_colour_mode=None,
+                label="Bloom",
             ),
             MusicMode(
                 "shiny",
@@ -64,6 +75,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 },
                 colour_modes=(),
                 default_colour_mode=None,
+                label="Shiny",
             ),
         ),
     )

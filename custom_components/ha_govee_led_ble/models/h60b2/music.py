@@ -13,7 +13,13 @@ _STYLE_PARAMETERS = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.dynamic
 
 MUSIC = counted_palette(
     MusicMode(
-        "stippling", _WIRE.HeadsMode.stippling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+        "stippling",
+        _WIRE.HeadsMode.stippling,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Stippling",
     ),
     MusicMode(
         "rhythm",
@@ -23,6 +29,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Rhythm",
     ),
     MusicMode(
         "hopping",
@@ -35,6 +42,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Hopping",
     ),
     MusicMode(
         "colourful",
@@ -44,6 +52,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Colourful",
     ),
     MusicMode(
         "luminous",
@@ -53,9 +62,16 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Luminous",
     ),
     MusicMode(
-        "rolling", _WIRE.HeadsMode.rolling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+        "rolling",
+        _WIRE.HeadsMode.rolling,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Rolling",
     ),
     MusicMode(
         "bloom",
@@ -66,5 +82,6 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Bloom",
     ),
 )

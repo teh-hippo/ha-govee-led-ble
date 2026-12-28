@@ -24,9 +24,15 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Energetic",
     ),
     MusicMode(
-        "rhythm", MusicCode.rhythm, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto"
+        "rhythm",
+        MusicCode.rhythm,
+        supports_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "spectrum",
@@ -34,6 +40,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spectrum",
     ),
     MusicMode(
         "rolling",
@@ -41,6 +48,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Rolling",
     ),
 )
 
@@ -52,6 +60,7 @@ _BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
+    label="Bloom",
 )
 _SHINY = MusicMode(
     "shiny",
@@ -64,6 +73,7 @@ _SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
+    label="Shiny",
 )
 
 
@@ -91,10 +101,10 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             _SHINY,
         ),
         *counted_palette(
-            panel_effect("splash"),
-            panel_effect("orbit"),
-            panel_effect("ripple"),
-            panel_effect("spring"),
-            panel_effect("meteor"),
+            panel_effect("splash", "Splash"),
+            panel_effect("orbit", "Orbit"),
+            panel_effect("ripple", "Ripple"),
+            panel_effect("spring", "Spring"),
+            panel_effect("meteor", "Meteor"),
         ),
     )

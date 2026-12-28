@@ -405,8 +405,8 @@ export class GoveeMusicProfileEditor extends LitElement {
             ?disabled=${this.disabled}
             @change=${(event: Event) => update(key, (event.target as HTMLSelectElement).value)}
           >
-            ${spec.options.map((option) => html`
-              <option value=${option} .selected=${option === selected}>${parameterLabel(option)}</option>
+            ${spec.options.map((option, index) => html`
+              <option value=${option} .selected=${option === selected}>${(spec.kind === "select" && spec.option_labels?.[index]) || parameterLabel(option)}</option>
             `)}
           </select>
         </label>

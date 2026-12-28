@@ -23,7 +23,7 @@ _PRIMARY = (RED, GREEN, BLUE)
 _VERTICAL = MusicParameterSpec.choice(_WIRE.Direction.down)
 
 
-def _vertical(slug: str) -> MusicMode:
+def _vertical(slug: str, label: str) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
@@ -33,10 +33,11 @@ def _vertical(slug: str) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 
-def _switched(slug: str, setting: str) -> MusicMode:
+def _switched(slug: str, label: str, setting: str) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
@@ -45,6 +46,7 @@ def _switched(slug: str, setting: str) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 
@@ -64,9 +66,10 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Cover",
     ),
-    _vertical("flowing_light"),
-    _switched("color_painting", "scatter"),
+    _vertical("flowing_light", "Flowing Light"),
+    _switched("color_painting", "Color Painting", "scatter"),
     MusicMode(
         "fire",
         _WIRE.ModeCode.fire,
@@ -74,10 +77,11 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Fire",
     ),
-    _switched("light_waves", "sync"),
-    _vertical("smudge"),
-    _switched("rhythm", "soft"),
+    _switched("light_waves", "Light Waves", "sync"),
+    _vertical("smudge", "Smudge"),
+    _switched("rhythm", "Rhythm", "soft"),
     MusicMode(
         "sway",
         _WIRE.ModeCode.sway,
@@ -85,6 +89,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Sway",
     ),
     MusicMode(
         "hopping",
@@ -95,6 +100,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Hopping",
     ),
     MusicMode(
         "flow",
@@ -107,6 +113,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Flow",
     ),
     MusicMode(
         "separation",
@@ -117,6 +124,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Separation",
     ),
     MusicMode(
         "luminous",
@@ -126,6 +134,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Luminous",
     ),
     upload=_write_body,
 )

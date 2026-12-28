@@ -24,6 +24,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Rhythm",
     ),
     MusicMode(
         "expansion",
@@ -32,6 +33,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Expansion",
     ),
     MusicMode(
         "piano",
@@ -41,9 +43,16 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Piano",
     ),
     MusicMode(
-        "pulse", _WIRE.BacklightMode.pulse, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+        "pulse",
+        _WIRE.BacklightMode.pulse,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Pulse",
     ),
     MusicMode(
         "flowing",
@@ -53,8 +62,15 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Flowing",
     ),
     MusicMode(
-        "rolling", _WIRE.BacklightMode.rolling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False
+        "rolling",
+        _WIRE.BacklightMode.rolling,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Rolling",
     ),
 )

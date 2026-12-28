@@ -18,7 +18,9 @@ _GRADIENT = {"gradient": MusicParameterSpec("switch", True)}
 _VERTICAL_GRADIENT = {**_GRADIENT, "direction": MusicParameterSpec.choice(_UP)}
 
 
-def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours: int = 1, **settings: int) -> MusicMode:
+def _mode(
+    slug: str, label: str, parameters: dict[str, MusicParameterSpec], minimum_colours: int = 1, **settings: int
+) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
@@ -28,16 +30,28 @@ def _mode(slug: str, parameters: dict[str, MusicParameterSpec], minimum_colours:
         parameters=parameters,
         palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
         supports_calm=False,
+        label=label,
     )
 
 
 MUSIC = counted_palette(
-    _mode("energetic", _STYLE, style=_SOFT),
-    _mode("rhythm", _STYLE, style=_SOFT),
-    _mode("spectrum", _GRADIENT, 3, gradient=1),
-    _mode("rolling", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
-    _mode("separation", _GRADIENT, 2, gradient=1),
-    _mode("hopping", {"gradient": MusicParameterSpec("switch", False)}, gradient=0, companion=25),
-    _mode("fountain", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
-    _mode("meteor", {"direction": MusicParameterSpec.choice(_LEFT)}, direction=_LEFT),
+    _mode("energetic", "Energetic", _STYLE, style=_SOFT),
+    _mode("rhythm", "Rhythm", _STYLE, style=_SOFT),
+    _mode("spectrum", "Spectrum", _GRADIENT, 3, gradient=1),
+    _mode("rolling", "Rolling", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode("separation", "Separation", _GRADIENT, 2, gradient=1),
+    _mode(
+        "hopping",
+        "Hopping",
+        {"gradient": MusicParameterSpec("switch", False)},
+        gradient=0,
+        companion=25,
+    ),
+    _mode("fountain", "Fountain", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode(
+        "meteor",
+        "Meteor",
+        {"direction": MusicParameterSpec.choice(_LEFT)},
+        direction=_LEFT,
+    ),
 )

@@ -92,6 +92,7 @@ class MusicMode:
     upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = effect_bodies.music_body
     starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] | None = None  # None: the lamp's start command
     parts: Mapping[str, tuple[MusicMode, ...]] = field(default_factory=dict)  # what each part can play in this mode
+    label: str = field(kw_only=True)  # the name shown for it
     colour_modes: tuple[Literal["auto", "specified"], ...] = field(kw_only=True)  # () with a preset
     default_colour_mode: Literal["auto", "specified"] | None = field(kw_only=True)
     supports_calm: bool = field(kw_only=True)
@@ -117,7 +118,9 @@ class MusicMode:
                 raise ValueError("a music preset carries its colours, so the mode offers no colour choice")
 
 
-def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, ...]], **defaults: str) -> MusicMode:
+def music_for_parts(
+    slug: str, code: int, parts: Mapping[str, tuple[MusicMode, ...]], *, label: str, **defaults: str
+) -> MusicMode:
     """A mode that plays one effect on each named part."""
     selected = {part: next(mode for mode in modes if mode.slug == defaults[part]) for part, modes in parts.items()}
     return MusicMode(
@@ -137,6 +140,7 @@ def music_for_parts(slug: str, code: int, parts: Mapping[str, tuple[MusicMode, .
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 
@@ -147,15 +151,33 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Dynamic",
     ),
     MusicMode(
-        "soft", MusicCode.soft, colour_modes=("auto", "specified"), default_colour_mode="auto", supports_calm=False
+        "soft",
+        MusicCode.soft,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+        label="Soft",
     ),
 )
 STANDARD_MUSIC_MODES = (
-    MusicMode("energetic", MusicCode.energetic, colour_modes=(), default_colour_mode=None, supports_calm=False),
     MusicMode(
-        "rhythm", MusicCode.rhythm, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto"
+        "energetic",
+        MusicCode.energetic,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Energetic",
+    ),
+    MusicMode(
+        "rhythm",
+        MusicCode.rhythm,
+        supports_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "spectrum",
@@ -163,6 +185,7 @@ STANDARD_MUSIC_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spectrum",
     ),
     MusicMode(
         "rolling",
@@ -170,6 +193,7 @@ STANDARD_MUSIC_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Rolling",
     ),
 )
 

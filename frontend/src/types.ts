@@ -339,7 +339,7 @@ export interface MusicProfileContent {
 export type MusicParameterSpec =
   | { kind: "number"; default: number; min: number; max: number; options: [] }
   | { kind: "switch"; default: boolean; min: 0; max: 0; options: [] }
-  | { kind: "select"; default: string; min: 0; max: 0; options: string[] }
+  | { kind: "select"; default: string; min: 0; max: 0; options: string[]; option_labels?: string[] }
   | { kind: "colour"; default: RGB | null; allow_none?: boolean };
 export interface MusicPalette {
   min: number;

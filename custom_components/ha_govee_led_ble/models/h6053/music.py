@@ -31,6 +31,7 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Energetic",
     ),
     MusicMode(
         "rhythm",
@@ -39,6 +40,7 @@ _BASE_MODES = (
         colour_targets=_TARGETS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "impact",
@@ -47,6 +49,7 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Impact",
     ),
     MusicMode(
         "spray",
@@ -55,6 +58,7 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spray",
     ),
 )
 
@@ -69,6 +73,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Beat",
         ),
         MusicMode(
             "torch",
@@ -77,6 +82,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Torch",
         ),
         MusicMode(
             "rainbow_ring",
@@ -86,6 +92,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Rainbow Ring",
         ),
         MusicMode(
             "glitter",
@@ -94,6 +101,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Glitter",
         ),
     ),
 )

@@ -2190,6 +2190,7 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Piano Keys",
     )
     model = _music_model((custom,), 30)
 

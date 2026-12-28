@@ -16,7 +16,7 @@ from ..vocab import (
 _WIRE = schema_root("h7025")
 
 
-def _mode(slug: str, limits: tuple[int, int] = (1, 8), **settings: int | tuple[int, int, int]) -> MusicMode:
+def _mode(slug: str, label: str, limits: tuple[int, int] = (1, 8), **settings: int | tuple[int, int, int]) -> MusicMode:
     return MusicMode(
         slug,
         _WIRE.ModeCode[slug],
@@ -25,6 +25,7 @@ def _mode(slug: str, limits: tuple[int, int] = (1, 8), **settings: int | tuple[i
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 
@@ -44,30 +45,45 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
     return (
         *(mode for mode in STANDARD_MUSIC_MODES if mode.slug == "rhythm"),
         *counted_palette(
-            _mode("sway"),
+            _mode("sway", "Sway"),
             replace(
-                _mode("flow", direction=_WIRE.FlowDirection.forward, groups=2, lights_per_group=5),
+                _mode(
+                    "flow",
+                    "Flow",
+                    direction=_WIRE.FlowDirection.forward,
+                    groups=2,
+                    lights_per_group=5,
+                ),
                 parameters={
                     "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
                     "groups": MusicParameterSpec("number", 2, 1, 3),
                 },
             ),
             replace(
-                _mode("star", base_colour=(0, 0, 255), distance=3),
+                _mode("star", "Star", base_colour=(0, 0, 255), distance=3),
                 parameters={"base_colour": MusicParameterSpec("colour", (0, 0, 255))},
             ),
-            _mode("twinkle"),
+            _mode("twinkle", "Twinkle"),
             replace(
-                _mode("hopping", background=NO_COLOUR, brightness=3),
+                _mode("hopping", "Hopping", background=NO_COLOUR, brightness=3),
                 parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
             ),
-            replace(_mode("rolling", direction=_WIRE.Direction.spread), parameters={"direction": _ROLLING}),
             replace(
-                _mode("day_and_night", pieces=3, speed=day_and_night_speed(bulbs)),
+                _mode("rolling", "Rolling", direction=_WIRE.Direction.spread),
+                parameters={"direction": _ROLLING},
+            ),
+            replace(
+                _mode(
+                    "day_and_night",
+                    "Day And Night",
+                    pieces=3,
+                    speed=day_and_night_speed(bulbs),
+                ),
                 parameters={"pieces": MusicParameterSpec("number", 3, 1, 3)},
             ),
             _mode(
                 "piano_keys",
+                "Piano Keys",
                 (1, 5),
                 fade=0,
                 pieces=_PIANO_KEYS,
@@ -76,7 +92,12 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                 maximum_off=piano_off_maximum(fewest_off, _PIANO_KEYS),
             ),
             replace(
-                _mode("separation", (2, 8), direction=_WIRE.Direction.spread),
+                _mode(
+                    "separation",
+                    "Separation",
+                    (2, 8),
+                    direction=_WIRE.Direction.spread,
+                ),
                 parameters={"direction": _SEPARATION},
             ),
         ),

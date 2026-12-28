@@ -15,7 +15,15 @@ _CALM = MusicPreset(MUSIC_PALETTE, {"style": _WIRE.MusicStyle.soft})
 _STYLE = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.soft)}
 
 _MODES = (
-    MusicMode("stippling", _CODE.stippling, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "stippling",
+        _CODE.stippling,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Stippling",
+    ),
     MusicMode(
         "bloom",
         _CODE.bloom,
@@ -25,9 +33,17 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Bloom",
     ),
     MusicMode(
-        "shiny", _CODE.shiny, _CALM, parameters=_STYLE, colour_modes=(), default_colour_mode=None, supports_calm=False
+        "shiny",
+        _CODE.shiny,
+        _CALM,
+        parameters=_STYLE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Shiny",
     ),
     MusicMode(
         "rhythm",
@@ -36,6 +52,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Rhythm",
     ),
     MusicMode(
         "flowing_light",
@@ -45,6 +62,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Flowing Light",
     ),
     MusicMode(
         "luminous",
@@ -54,6 +72,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Luminous",
     ),
     MusicMode(
         "hopping",
@@ -77,20 +96,44 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Hopping",
     ),
 )
 
-_NONE = MusicMode("none", _CODE.none, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False)
+_NONE = MusicMode(
+    "none",
+    _CODE.none,
+    _PALETTE,
+    colour_modes=(),
+    default_colour_mode=None,
+    supports_calm=False,
+    label="None",
+)
 
 _TOP = (*(mode for mode in _MODES if mode.slug in {"bloom", "rhythm", "shiny"}), _NONE)
 
 _SIDE = (
     *_MODES,
-    MusicMode("whirlwind", _CODE.whirlwind, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "whirlwind",
+        _CODE.whirlwind,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Whirlwind",
+    ),
     _NONE,
 )
 
 MUSIC = counted_palette(
     *_MODES,
-    music_for_parts("combined", _CODE.combined, {"top": _TOP, "side": _SIDE}, top="bloom", side="stippling"),
+    music_for_parts(
+        "combined",
+        _CODE.combined,
+        {"top": _TOP, "side": _SIDE},
+        top="bloom",
+        side="stippling",
+        label="Combined",
+    ),
 )

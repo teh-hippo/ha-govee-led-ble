@@ -20,6 +20,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Energetic",
     ),
     MusicMode(
         "rhythm",
@@ -27,6 +28,7 @@ MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "bounce",
@@ -34,6 +36,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Bounce",
     ),
     MusicMode(
         "hopping",
@@ -41,9 +44,15 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Hopping",
     ),
     MusicMode(
-        "beat", FloorMusicCode.beat, colour_modes=("auto", "specified"), default_colour_mode="auto", supports_calm=False
+        "beat",
+        FloorMusicCode.beat,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        supports_calm=False,
+        label="Beat",
     ),
     MusicMode(
         "spray",
@@ -51,11 +60,12 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spray",
     ),
 )
 
 
-def _uploaded(slug: str, *, fewest_colours: int = 1) -> MusicMode:
+def _uploaded(slug: str, label: str, *, fewest_colours: int = 1) -> MusicMode:
     return MusicMode(
         slug,
         FloorMusicCode[slug],
@@ -64,6 +74,7 @@ def _uploaded(slug: str, *, fewest_colours: int = 1) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 
@@ -81,6 +92,7 @@ def _separation(lights: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Separation",
     )
 
 
@@ -90,11 +102,11 @@ def music_with_uploaded_palettes(lights: int) -> tuple[MusicMode, ...]:
         replace(energetic, default_colour=RED),
         *inline,
         *sensitivity_alone(
-            _uploaded("skittles", fewest_colours=2),
-            _uploaded("torch"),
-            _uploaded("candy_crush", fewest_colours=3),
-            _uploaded("fusion", fewest_colours=2),
-            _uploaded("shiny", fewest_colours=4),
+            _uploaded("skittles", "Skittles", fewest_colours=2),
+            _uploaded("torch", "Torch"),
+            _uploaded("candy_crush", "Candy Crush", fewest_colours=3),
+            _uploaded("fusion", "Fusion", fewest_colours=2),
+            _uploaded("shiny", "Shiny", fewest_colours=4),
             _separation(lights),
         ),
     )

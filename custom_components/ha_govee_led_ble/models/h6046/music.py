@@ -12,6 +12,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Energetic",
     ),
     MusicMode(
         "rhythm",
@@ -20,6 +21,7 @@ MUSIC = (
         colour_targets=_BARS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "impact",
@@ -28,6 +30,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Impact",
     ),
     MusicMode(
         "spray",
@@ -36,6 +39,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spray",
     ),
     *sensitivity_alone(
         MusicMode(
@@ -46,6 +50,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Beat",
         ),
         MusicMode(
             "torch",
@@ -54,6 +59,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Torch",
         ),
         MusicMode(
             "rainbow_ring",
@@ -63,6 +69,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Rainbow Ring",
         ),
         MusicMode(
             "glitter",
@@ -71,6 +78,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
+            label="Glitter",
         ),
     ),
 )

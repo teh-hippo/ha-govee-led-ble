@@ -57,6 +57,7 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
 
 def _mode(
     slug: str,
+    label: str,
     minimum_colours: int = 1,
     *,
     palette: tuple[Rgb, ...] = MUSIC_PALETTE,
@@ -72,6 +73,7 @@ def _mode(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 
@@ -79,8 +81,8 @@ def _base(colour: Rgb) -> dict[str, MusicParameterSpec]:
     return {"base_colour": MusicParameterSpec("colour", colour), "relative_brightness": _BRIGHTNESS}
 
 
-def _background(slug: str, minimum_colours: int = 1, base: Rgb = BLUE) -> MusicMode:
-    return _mode(slug, minimum_colours, parameters=_base(base), base_colour=base, relative_brightness=20)
+def _background(slug: str, label: str, minimum_colours: int = 1, base: Rgb = BLUE) -> MusicMode:
+    return _mode(slug, label, minimum_colours, parameters=_base(base), base_colour=base, relative_brightness=20)
 
 
 _DANDELION = {
@@ -89,9 +91,10 @@ _DANDELION = {
 }
 
 _FIRST_TAB_BEFORE_RHYTHM = (
-    _background("ripple"),
+    _background("ripple", "Ripple"),
     _mode(
         "separation",
+        "Separation",
         2,
         parameters={"gradient": MusicParameterSpec("switch", False), "direction": MusicParameterSpec.choice(_UPWARD)},
         gradient=0,
@@ -99,39 +102,66 @@ _FIRST_TAB_BEFORE_RHYTHM = (
         reserved=0,
         speed=99,
     ),
-    _mode("flexing", 2),
-    _mode("kaleidoscope", 2),
-    _mode("energetic"),
+    _mode("flexing", "Flexing", 2),
+    _mode("kaleidoscope", "Kaleidoscope", 2),
+    _mode("energetic", "Energetic"),
 )
 _FIRST_TAB_AFTER_RHYTHM = (
-    _background("gridding", 2),
-    _mode("windmill", 3, parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)}, direction=_CLOCKWISE),
+    _background("gridding", "Gridding", 2),
+    _mode(
+        "windmill",
+        "Windmill",
+        3,
+        parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)},
+        direction=_CLOCKWISE,
+    ),
 )
 _SECOND_TAB = (
-    _mode("fire"),
-    _mode("sky", palette=(GREEN,), parameters={"base_colour": MusicParameterSpec("colour", BLUE)}, base_colour=BLUE),
-    _mode("color_painting", parameters=_base(BLUE), reserved=0, base_colour=BLUE, relative_brightness=20),
-    _background("bloom", base=_BLOOM_BASE),
-    _background("meteor_shower"),
-    _background("hopping"),
-    _background("drifting", 3),
+    _mode("fire", "Fire"),
+    _mode(
+        "sky",
+        "Sky",
+        palette=(GREEN,),
+        parameters={"base_colour": MusicParameterSpec("colour", BLUE)},
+        base_colour=BLUE,
+    ),
+    _mode(
+        "color_painting",
+        "Color Painting",
+        parameters=_base(BLUE),
+        reserved=0,
+        base_colour=BLUE,
+        relative_brightness=20,
+    ),
+    _background("bloom", "Bloom", base=_BLOOM_BASE),
+    _background("meteor_shower", "Meteor Shower"),
+    _background("hopping", "Hopping"),
+    _background("drifting", "Drifting", 3),
 )
 
 MUSIC_BELOW_1_00_25 = counted_palette(
     *_FIRST_TAB_BEFORE_RHYTHM,
-    _mode("rhythm", style=1),
-    *_FIRST_TAB_AFTER_RHYTHM,
-    *_SECOND_TAB,
-    _mode("dandelion", 2, parameters=_DANDELION, direction=_RISING, colourful_effect=1),
-    upload=_write_body,
-)
-MUSIC = counted_palette(
-    *_FIRST_TAB_BEFORE_RHYTHM,
-    _mode("beat_a", style=0),
+    _mode("rhythm", "Rhythm", style=1),
     *_FIRST_TAB_AFTER_RHYTHM,
     *_SECOND_TAB,
     _mode(
         "dandelion",
+        "Dandelion",
+        2,
+        parameters=_DANDELION,
+        direction=_RISING,
+        colourful_effect=1,
+    ),
+    upload=_write_body,
+)
+MUSIC = counted_palette(
+    *_FIRST_TAB_BEFORE_RHYTHM,
+    _mode("beat_a", "Beat A", style=0),
+    *_FIRST_TAB_AFTER_RHYTHM,
+    *_SECOND_TAB,
+    _mode(
+        "dandelion",
+        "Dandelion",
         2,
         parameters={**_DANDELION, **_base(BLUE)},
         direction=_RISING,
@@ -139,6 +169,6 @@ MUSIC = counted_palette(
         base_colour=BLUE,
         relative_brightness=20,
     ),
-    _mode("beat_b", style=1),
+    _mode("beat_b", "Beat B", style=1),
     upload=_write_body,
 )

@@ -34,6 +34,7 @@ BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
+    label="Bloom",
 )
 SHINY = MusicMode(
     "shiny",
@@ -46,6 +47,7 @@ SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
+    label="Shiny",
 )
 
 
@@ -77,6 +79,7 @@ def separation(lights: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Separation",
     )
 
 
@@ -111,6 +114,7 @@ def hopping(lights: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Hopping",
     )
 
 
@@ -152,6 +156,7 @@ def _piano_keys(lights: int, *, keys: int, speed: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Piano Keys",
     )
 
 
@@ -198,6 +203,7 @@ def fountain(lights: int, *, fewest_pieces: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Fountain",
     )
 
 
@@ -218,6 +224,7 @@ def _day_and_night(pieces: int, *, speed: int, fastest: int, **count: MusicParam
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Day And Night",
     )
 
 
@@ -258,7 +265,7 @@ def day_and_night_by_speed(lights: int) -> MusicMode:
     return _day_and_night(pieces, speed=min(pieces, fastest), fastest=fastest)
 
 
-def panel_effect(slug: str, *, fewest_colours: int = 1) -> MusicMode:
+def panel_effect(slug: str, label: str, *, fewest_colours: int = 1) -> MusicMode:
     code = CountedPaletteMusic.PanelMode[slug]
     return MusicMode(
         slug,
@@ -268,6 +275,7 @@ def panel_effect(slug: str, *, fewest_colours: int = 1) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label=label,
     )
 
 

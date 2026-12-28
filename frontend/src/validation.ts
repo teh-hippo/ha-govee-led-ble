@@ -335,6 +335,7 @@ function decodeMusicSettings(value: unknown, name: string): void {
     number(parameter.min, `${name}.parameters.${key}.min`);
     number(parameter.max, `${name}.parameters.${key}.max`);
     strings(parameter.options, `${name}.parameters.${key}.options`);
+    if (parameter.option_labels !== undefined) strings(parameter.option_labels, `${name}.parameters.${key}.option_labels`);
   }
 }
 

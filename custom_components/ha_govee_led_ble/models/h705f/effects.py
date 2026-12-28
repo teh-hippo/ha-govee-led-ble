@@ -43,6 +43,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Shiny",
     ),
     MusicMode(
         "jumping",
@@ -53,6 +54,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Jumping",
     ),
     MusicMode(
         "hopping",
@@ -65,6 +67,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Hopping",
     ),
     MusicMode(
         "firefly",
@@ -74,6 +77,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Firefly",
     ),
     MusicMode(
         "rolling",
@@ -83,5 +87,6 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Rolling",
     ),
 )

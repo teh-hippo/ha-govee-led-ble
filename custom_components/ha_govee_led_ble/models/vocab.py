@@ -379,11 +379,12 @@ def part_mask_bits(parts: tuple[_SwitchPosition, ...]) -> int:
 @dataclass(frozen=True)
 class VideoMode:
     slug: str
-    source: int  # what the lamp's camera picture is treated as
+    source: int
+    label: str  # what the lamp's camera picture is treated as
 
 
-MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie)
-GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game)
+MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie, "Movie")
+GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game, "Game")
 
 
 VIDEO_START = 50  # the reference's saturation, softness and brightness before a lamp reports its own

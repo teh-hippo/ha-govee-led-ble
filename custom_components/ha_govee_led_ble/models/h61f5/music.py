@@ -22,9 +22,15 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Energetic",
     ),
     MusicMode(
-        "rhythm", MusicCode.rhythm, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto"
+        "rhythm",
+        MusicCode.rhythm,
+        supports_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        label="Rhythm",
     ),
     MusicMode(
         "spectrum",
@@ -32,6 +38,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Spectrum",
     ),
     MusicMode(
         "rolling",
@@ -39,6 +46,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
+        label="Rolling",
     ),
 )
 
@@ -50,6 +58,7 @@ _BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
+    label="Bloom",
 )
 _SHINY = MusicMode(
     "shiny",
@@ -62,15 +71,40 @@ _SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
+    label="Shiny",
 )
 
 _CODE = schema_root("h61f5").StripMode
 _PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
 _OWN = counted_palette(
-    MusicMode("splash", _CODE.splash, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
-    MusicMode("orbit", _CODE.orbit, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
-    MusicMode("ripple", _CODE.ripple, _PALETTE, colour_modes=(), default_colour_mode=None, supports_calm=False),
+    MusicMode(
+        "splash",
+        _CODE.splash,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Splash",
+    ),
+    MusicMode(
+        "orbit",
+        _CODE.orbit,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Orbit",
+    ),
+    MusicMode(
+        "ripple",
+        _CODE.ripple,
+        _PALETTE,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Ripple",
+    ),
     MusicMode(
         "spring",
         _CODE.spring,
@@ -79,6 +113,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Spring",
     ),
     MusicMode(
         "meteor",
@@ -88,6 +123,7 @@ _OWN = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
+        label="Meteor",
     ),
 )
 
