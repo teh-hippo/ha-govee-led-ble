@@ -215,7 +215,7 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
     "H6053 H6117 H6125 H6127 H6138 H6139 H613B H613C H613D H613E H6144 H6159 H6179 H6181 H6182 H6195 H6199".split(),
 )
 @pytest.mark.parametrize(("hardware", "wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
-def test_early_palette_uploads_wait_as_the_device_page_does(sku: str, hardware: str, wait: float) -> None:
+def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware: str, wait: float) -> None:
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
     early = set()
     for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
@@ -241,7 +241,7 @@ def test_early_palette_uploads_wait_as_the_device_page_does(sku: str, hardware: 
         ("1.03.01", "3.00.01", 0.0),
     ],
 )
-def test_h6102_early_palettes_wait_as_its_old_or_shared_page_does(
+def test_h6102_counted_upload_palettes_wait_as_its_old_or_shared_page_does(
     protocol: str, firmware: str, hardware: str, wait: float
 ) -> None:
     model = resolve_for(MODELS["H6102"], protocol, firmware=firmware, hardware=hardware)

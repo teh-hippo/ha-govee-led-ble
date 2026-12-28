@@ -327,7 +327,7 @@ types:
         type: u1
         repeat: expr
         repeat-expr: num_segment_indices
-  early_palette:
+  counted_upload_palette:
     params:
       - id: allowed
         type: u1

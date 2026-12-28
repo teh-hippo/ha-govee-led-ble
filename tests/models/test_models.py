@@ -1002,7 +1002,7 @@ def test_h6102_saved_palette_prefix_changes_at_remap(pact: int, firmware: str, p
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2"])
 @pytest.mark.parametrize("combined", [False, True])
-def test_h6195_early_palette_keeps_destination_for_activation(protocol: str, combined: bool) -> None:
+def test_h6195_counted_upload_palette_keeps_destination_for_activation(protocol: str, combined: bool) -> None:
     model = resolve_for(registry.MODELS["H6195"], protocol=protocol, firmware="1.07.01", hardware="1.00.01")
     sent = frames(model, compile_content(model, _saved_palette(combined), diy_code=37).intent)
     assert sent[1].startswith(bytes.fromhex("a1 02 01 fe"))
