@@ -2,7 +2,6 @@
 
 from .. import music_labels
 from ..vocab import (
-    LONG_STRIP_LIGHTS,
     MUSIC_PALETTE,
     MusicCode,
     MusicMode,
@@ -15,24 +14,6 @@ from ..vocab import (
     sensitivity_alone,
     separation,
 )
-
-
-def _piano_keys(lights: int) -> MusicMode:
-    """Long strips all start with the same number of keys."""
-    if lights >= LONG_STRIP_LIGHTS:
-        keys = Span(low=9, high=(lights * 3 + 4) // 5, start=15)
-    else:
-        keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
-    speed = 35 if lights > LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
-
-
-def _day_and_night(lights: int) -> MusicMode:
-    """Long strips all start with the same number of pieces."""
-    pieces = 7 if lights >= LONG_STRIP_LIGHTS else lights // 2
-    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
-    count = Span(low=min(pieces, 1), high=most, start=min(pieces, most))
-    return day_and_night(pieces, count=count, speed=Span(1, 100, 20), gradient=False, colours=(1, 8))
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
@@ -72,9 +53,9 @@ def music(lights: int) -> tuple[MusicMode, ...]:
         *sensitivity_alone(
             separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
             hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
-            _piano_keys(lights),
+            piano_keys(lights, keys=Span(8, 15, 11), gradient=False, speed=10, colours=(1, 8)),
             fountain(lights, fewest_pieces=1, direction="two_way", colours=(1, 8)),
-            _day_and_night(lights),
+            day_and_night(7, count=Span(1, 7, 7), speed=Span(1, 100, 20), gradient=False, colours=(1, 8)),
             MusicMode(
                 "bloom",
                 MusicCode.bloom,
