@@ -45,7 +45,7 @@ FAILURES: tuple[Failure, ...] = (
             "extra",
             "Original profile grants commands master withheld for an absent controller or partial pair.",
         )
-        for label in ("fw1.02.16-", "original-controller-name-pact1.none-")
+        for label in ("fw1.02.16-", "identified-by-name-pact1.none-")
         for name in (
             "=brightness.1",
             "=brightness.50",
@@ -61,9 +61,9 @@ FAILURES: tuple[Failure, ...] = (
     *(
         ("H6182", label, "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE)
         for label in (
-            "original-controller-name-fw",
-            "original-controller-name-hw",
-            "original-controller-versions-fw",
+            "identified-by-name-fw",
+            "identified-by-name-hw",
+            "identified-by-versions-fw",
             "pact2.1-",
         )
     ),
@@ -86,7 +86,7 @@ FAILURES: tuple[Failure, ...] = (
     *(
         (
             "H6182",
-            "original-controller-name-hw2.",
+            "identified-by-name-hw2.",
             name,
             "differs",
             "The original controller cannot upload catalogue scenes even on second-generation hardware; "
@@ -99,11 +99,11 @@ FAILURES: tuple[Failure, ...] = (
         for sku, label in (("H6181", "pact10.1-fw1.02.99-hw2.01.00"), ("H6182", "pact2.1-fw1.02.99-hw2.01.00"))
         for name in ("scene.disco", "scene.dusk")
     ),
-    ("H6181", "original-controller-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
-    ("H6181", "original-controller-versions-plaintext", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6181", "identified-by-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6181", "identified-by-versions-plaintext", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     *(
         ("H6181", label, name, "extra", H6181_NO_ID)
-        for label in ("fw1.03.00-hw1.00.03", "original-controller-name-pact1.none", "original-controller-versions-fw")
+        for label in ("fw1.03.00-hw1.00.03", "identified-by-name-pact1.none", "identified-by-versions-fw")
         for name in (
             "brightness.1",
             "brightness.5",
@@ -123,11 +123,11 @@ FAILURES: tuple[Failure, ...] = (
     ),
     *(
         ("H6159", label, "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE)
-        for label in ("original-controller-name-fw", "original-controller-versions-fw")
+        for label in ("identified-by-name-fw", "identified-by-versions-fw")
     ),
     *(
         ("H6159", label, key, kind, reason)
-        for label in ("original-controller-name-fw1.07", "original-controller-versions-fw1.07")
+        for label in ("identified-by-name-fw1.07", "identified-by-versions-fw1.07")
         for key, kind, reason in (
             ("music.bloom", "differs", H6159_MUSIC_BODY + "; the original controller starts it with 0x0e, not 0x13"),
             ("music.radiant", "refused", H6159_MUSIC_NAME),
@@ -138,7 +138,7 @@ FAILURES: tuple[Failure, ...] = (
     *(
         (
             "H6159",
-            "original-controller-name-pact1.none",
+            "identified-by-name-pact1.none",
             key,
             "extra",
             "A type without a code does not select the later controller. The original SKU route still operates; "
@@ -199,8 +199,8 @@ FAILURES: tuple[Failure, ...] = (
             *(
                 (label, "Editor Apply uses its allocated DIY code (1-240); master substituted FE for request zero.")
                 for label in (
-                    "original-controller-name-fw",
-                    "original-controller-versions",
+                    "identified-by-name-fw",
+                    "identified-by-versions",
                     "pact1.1-",
                     "pact10.0-",
                     "pact10.1-",
@@ -218,7 +218,7 @@ FAILURES: tuple[Failure, ...] = (
             "extra",
             "Without a protocol ID the reference opens the original H6138 controls; master withheld these operations.",
         )
-        for label in ("fw1.07.02-hw1.00.01", "original-controller-name-pact1.none")
+        for label in ("fw1.07.02-hw1.00.01", "identified-by-name-pact1.none")
         for name in (
             "=brightness.1",
             "brightness.100",
@@ -246,8 +246,8 @@ FAILURES: tuple[Failure, ...] = (
     *(
         ("H6138", label, name, kind, reason)
         for label in (
-            "original-controller-name-fw1.07",
-            "original-controller-versions",
+            "identified-by-name-fw1.07",
+            "identified-by-versions",
             "pact1.1-fw1.07",
             "pact10.0-",
             "pact10.2-fw2.04.00-hw2.01.",
@@ -273,24 +273,24 @@ FAILURES: tuple[Failure, ...] = (
     ("H6139", "fw1.07.02", "query.brightness", "extra", H6139_ORIGINAL_CONTROLLER),
     ("H6139", "fw1.07.02", "query.colour_mode", "extra", H6139_ORIGINAL_CONTROLLER),
     ("H6139", "fw1.07.02", "scene.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "brightness.1", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "brightness.5", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "rgb.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "color_temp.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "music.dynamic", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "music.soft", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "music.bloom", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "effect.music.", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "query.brightness", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "query.colour_mode", "extra", H6139_ORIGINAL_CONTROLLER),
-    ("H6139", "original-controller-name-pact1.none", "scene.", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "brightness.1", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "brightness.5", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "rgb.", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "color_temp.", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "music.dynamic", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "music.soft", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "music.bloom", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "effect.music.", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "query.brightness", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "query.colour_mode", "extra", H6139_ORIGINAL_CONTROLLER),
+    ("H6139", "identified-by-name-pact1.none", "scene.", "extra", H6139_ORIGINAL_CONTROLLER),
     *(
         ("H6139", label, name, kind, H6139_MUSIC_COMPANIONS)
-        for label in ("original-controller-name-fw1.07", "pact1.1-fw1.07", "pact10.0")
+        for label in ("identified-by-name-fw1.07", "pact1.1-fw1.07", "pact10.0")
         for name, kind in (("music.bloom", "differs"), ("music.radiant", "refused"))
     ),
-    ("H6139", "original-controller-versions", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
-    ("H6139", "original-controller-versions", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
+    ("H6139", "identified-by-versions", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
+    ("H6139", "identified-by-versions", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
     ("H6139", "pact10.2", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
     ("H6139", "pact10.2", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
     ("H6139", "pact10.1-fw2.04.00-hw2.01.", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
@@ -303,8 +303,8 @@ FAILURES: tuple[Failure, ...] = (
     ("H6139", "pact10.1-fw2.04.00-hw3.05.", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
     ("H6139", "pact10.1-fw2.04.00-hw3.99.", "music.bloom", "differs", H6139_MUSIC_COMPANIONS),
     ("H6139", "pact10.1-fw2.04.00-hw3.99.", "music.radiant", "refused", H6139_MUSIC_COMPANIONS),
-    ("H6139", "original-controller-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
-    ("H6139", "original-controller-versions", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6139", "identified-by-name-fw", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
+    ("H6139", "identified-by-versions", "effect.single-layer.", "refused", DIY_DESTINATION_FROM_ONE),
     *(
         ("H6139", label, "effect.single-layer.", "refused", reason)
         for label, reason in (

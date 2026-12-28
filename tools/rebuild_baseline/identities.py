@@ -33,7 +33,7 @@ class Identity(NamedTuple):
 
 UNIDENTIFIED = Identity()
 UNIDENTIFIED_LABEL = "unidentified"
-ORIGINAL_CONTROLLER_LABEL = "original-controller"
+IDENTIFIED_BY_LABEL = "identified-by"
 PLAINTEXT_MARKER_LABEL = "plaintext-marker"
 CONFIGURED_LABEL = "configured"
 BOTH = ("firmware", "hardware")
@@ -58,7 +58,7 @@ def identity_context(identity: Identity) -> dict[str, Any]:
 def label(identity: Identity) -> str:
     parts = []
     if identity.original_controller:
-        parts.append(f"{ORIGINAL_CONTROLLER_LABEL}-{identity.original_controller}")
+        parts.append(f"{IDENTIFIED_BY_LABEL}-{identity.original_controller}")
     if identity.plaintext_marker:
         parts.append(PLAINTEXT_MARKER_LABEL)
     if identity.configured:

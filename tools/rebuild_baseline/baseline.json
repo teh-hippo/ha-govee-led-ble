@@ -7016,7 +7016,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.01","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name": {
+    "identified-by-name": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7039,7 +7039,7 @@
      "context": {"firmware":null,"hardware":null,"original_controller":"name","pact":[null,null]},
      "removed": ["effect.music.template:music:dynamic","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft"]
     },
-    "original-controller-name-fw1.03.00-hw1.00.00": {
+    "identified-by-name-fw1.03.00-hw1.00.00": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7063,7 +7063,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant"]
     },
-    "original-controller-name-fw1.07.02-hw1.00.01": {
+    "identified-by-name-fw1.07.02-hw1.00.01": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7089,7 +7089,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.01","original_controller":"name","pact":[null,null]},
      "removed": []
     },
-    "original-controller-name-pact1.none-fw1.07.02-hw1.00.01": {
+    "identified-by-name-pact1.none-fw1.07.02-hw1.00.01": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6138 RGB LED Strip does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"admission: ValueError: H6138 RGB LED Strip does not support this operation"},
       "brightness.1": {"admission":["ValueError: H6138 RGB LED Strip does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6138 RGB LED Strip does not support this operation"},
@@ -7101,7 +7101,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.01","original_controller":"name","pact":[1,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-versions-fw1.07.02-hw1.00.01": {
+    "identified-by-versions-fw1.07.02-hw1.00.01": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7470,7 +7470,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.01","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name": {
+    "identified-by-name": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7493,7 +7493,7 @@
      "context": {"firmware":null,"hardware":null,"original_controller":"name","pact":[null,null]},
      "removed": ["effect.music.template:music:dynamic","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft"]
     },
-    "original-controller-name-fw1.03.00-hw1.00.00": {
+    "identified-by-name-fw1.03.00-hw1.00.00": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7517,7 +7517,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant"]
     },
-    "original-controller-name-fw1.07.02-hw1.00.01": {
+    "identified-by-name-fw1.07.02-hw1.00.01": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7543,7 +7543,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.01","original_controller":"name","pact":[null,null]},
      "removed": []
     },
-    "original-controller-name-pact1.none-fw1.07.02-hw1.00.01": {
+    "identified-by-name-pact1.none-fw1.07.02-hw1.00.01": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6139 RGB LED Strip does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"admission: ValueError: H6139 RGB LED Strip does not support this operation"},
       "brightness.1": {"admission":["ValueError: H6139 RGB LED Strip does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6139 RGB LED Strip does not support this operation"},
@@ -7555,7 +7555,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.01","original_controller":"name","pact":[1,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-versions-fw1.07.02-hw1.00.01": {
+    "identified-by-versions-fw1.07.02-hw1.00.01": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7924,7 +7924,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.02","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name": {
+    "identified-by-name": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7935,7 +7935,7 @@
      "context": {"firmware":null,"hardware":null,"original_controller":"name","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name-fw1.00.10-hw0.00.00": {
+    "identified-by-name-fw1.00.10-hw0.00.00": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7959,7 +7959,7 @@
      "context": {"firmware":"1.00.10","hardware":"0.00.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant","music.soft"]
     },
-    "original-controller-name-fw1.03.00-hw0.00.00": {
+    "identified-by-name-fw1.03.00-hw0.00.00": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -7982,7 +7982,7 @@
      "context": {"firmware":"1.03.00","hardware":"0.00.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant"]
     },
-    "original-controller-name-fw1.03.00-hw1.00.00": {
+    "identified-by-name-fw1.03.00-hw1.00.00": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -8006,7 +8006,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant"]
     },
-    "original-controller-name-fw1.07.02-hw1.00.02": {
+    "identified-by-name-fw1.07.02-hw1.00.02": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -8032,7 +8032,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.02","original_controller":"name","pact":[null,null]},
      "removed": []
     },
-    "original-controller-name-pact1.none-fw1.07.02-hw1.00.02": {
+    "identified-by-name-pact1.none-fw1.07.02-hw1.00.02": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6159 RGB LED Strip does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"admission: ValueError: H6159 RGB LED Strip does not support this operation"},
       "brightness.1": {"admission":["ValueError: H6159 RGB LED Strip does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6159 RGB LED Strip does not support this operation"},
@@ -8044,7 +8044,7 @@
      "context": {"firmware":"1.07.02","hardware":"1.00.02","original_controller":"name","pact":[1,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-versions-fw1.07.02-hw1.00.02": {
+    "identified-by-versions-fw1.07.02-hw1.00.02": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304060000000000000000000000000000000031"]},
@@ -8994,7 +8994,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.03","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name": {
+    "identified-by-name": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304140000000000000000000000000000000023"]},
@@ -9007,7 +9007,7 @@
      "context": {"firmware":null,"hardware":null,"original_controller":"name","pact":[null,null]},
      "removed": ["effect.music.template:music:dynamic","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft"]
     },
-    "original-controller-name-fw1.03.00-hw1.00.03": {
+    "identified-by-name-fw1.03.00-hw1.00.03": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304140000000000000000000000000000000023"]},
@@ -9029,7 +9029,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.03","original_controller":"name","pact":[null,null]},
      "removed": ["effect.music.template:music:dynamic","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft"]
     },
-    "original-controller-name-pact1.none-fw1.03.00-hw1.00.03": {
+    "identified-by-name-pact1.none-fw1.03.00-hw1.00.03": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6181 RGB TV Backlight does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"admission: ValueError: H6181 RGB TV Backlight does not support this operation"},
       "brightness.1": {"admission":["ValueError: H6181 RGB TV Backlight does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6181 RGB TV Backlight does not support this operation"},
@@ -9041,7 +9041,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.03","original_controller":"name","pact":[1,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-versions-fw1.03.00-hw1.00.03": {
+    "identified-by-versions-fw1.03.00-hw1.00.03": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6181 RGB TV Backlight does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"admission: ValueError: H6181 RGB TV Backlight does not support this operation"},
       "brightness.1": {"admission":["ValueError: H6181 RGB TV Backlight does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6181 RGB TV Backlight does not support this operation"},
@@ -9053,7 +9053,7 @@
      "context": {"firmware":"1.03.00","hardware":"1.00.03","original_controller":"versions","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-versions-plaintext-marker-fw1.03.00-hw1.00.03": {
+    "identified-by-versions-plaintext-marker-fw1.03.00-hw1.00.03": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304140000000000000000000000000000000023"]},
@@ -9329,7 +9329,7 @@
      "context": {"firmware":"1.02.16","hardware":"1.00.01","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name": {
+    "identified-by-name": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6182 RGB TV Backlight does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"admission":["ValueError: H6182 RGB TV Backlight does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6182 RGB TV Backlight does not support this operation","wire":["3304140000000000000000000000000000000023"]},
@@ -9341,7 +9341,7 @@
      "context": {"firmware":null,"hardware":null,"original_controller":"name","pact":[null,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-name-fw1.02.16-hw1.00.01": {
+    "identified-by-name-fw1.02.16-hw1.00.01": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304140000000000000000000000000000000023"]},
@@ -9367,7 +9367,7 @@
      "context": {"firmware":"1.02.16","hardware":"1.00.01","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant","music.soft"]
     },
-    "original-controller-name-hw1.00.00": {
+    "identified-by-name-hw1.00.00": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304140000000000000000000000000000000023"]},
@@ -9393,7 +9393,7 @@
      "context": {"firmware":null,"hardware":"1.00.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant","music.soft"]
     },
-    "original-controller-name-hw2.01.00": {
+    "identified-by-name-hw2.01.00": {
      "changed": {
       "color_temp.below_min": {"args":{"kelvin":1500},"frames":["33050dffffff07d0ff8d0b00000000000000006a"],"outcome":"sent","wire":["330502ffffff01ff8d0b000000000000000000b3"]},
       "color_temp.max": {"args":{"kelvin":9000},"frames":["33050dffffff2328d9e1ff000000000000000008"],"outcome":"sent","wire":["330502ffffff01d9e1ff0000000000000000000d"]},
@@ -9412,7 +9412,7 @@
      "context": {"firmware":null,"hardware":"2.01.00","original_controller":"name","pact":[null,null]},
      "removed": ["music.bloom","music.radiant","music.soft"]
     },
-    "original-controller-name-pact1.none-fw1.02.16-hw1.00.01": {
+    "identified-by-name-pact1.none-fw1.02.16-hw1.00.01": {
      "changed": {
       "brightness.0": {"admission":["ValueError: H6182 RGB TV Backlight does not support this operation"],"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"admission: ValueError: H6182 RGB TV Backlight does not support this operation"},
       "brightness.1": {"admission":["ValueError: H6182 RGB TV Backlight does not support this operation"],"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"refused","refusal":"admission: ValueError: H6182 RGB TV Backlight does not support this operation"},
@@ -9424,7 +9424,7 @@
      "context": {"firmware":"1.02.16","hardware":"1.00.01","original_controller":"name","pact":[1,null]},
      "removed": ["color_temp.below_min","color_temp.max","color_temp.mid","color_temp.min","color_temp.off_grid","effect.music.template:music:dynamic","effect.single-layer.template:single:0:0","music.bloom","music.dynamic","music.dynamic.sensitivity_50","music.radiant","music.soft","rgb.123456","rgb.black","rgb.red","rgb.white","scene.disco","scene.dusk","scene.sunrise"]
     },
-    "original-controller-versions-fw1.02.16-hw1.00.01": {
+    "identified-by-versions-fw1.02.16-hw1.00.01": {
      "changed": {
       "brightness.0": {"args":{"percent":0},"frames":["3304000000000000000000000000000000000037"],"outcome":"refused","refusal":"wire: ValueError: brightness must be an integer from 1 to 100","wire":["ValueError: brightness must be an integer from 1 to 100"]},
       "brightness.1": {"args":{"percent":1},"frames":["3304010000000000000000000000000000000036"],"outcome":"sent","wire":["3304140000000000000000000000000000000023"]},
