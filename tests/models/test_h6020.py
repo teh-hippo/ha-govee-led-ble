@@ -495,3 +495,18 @@ def test_a_scene_speed_is_written_into_the_upload(scene: str, chosen: int | None
     offsets = {"flower field": (151, 266, 378), "fireworks": (3,)}[scene]
     assert tuple(after[offset] for offset in offsets) == written
     assert len(after) == len(before)
+
+
+@pytest.mark.parametrize(
+    ("report", "fields"),
+    [
+        ("01 01 02 fb01", {"white_noise": 507, "phone_connected": 0}),
+        ("01 01 01 fb01", {"white_noise": 0, "phone_connected": 0}),
+        ("01 02 00 0000", {"white_noise": 0, "phone_connected": 1}),
+        ("02 2a", {"speaker_volume": 42}),
+    ],
+)
+def test_the_speaker_reports_what_it_plays_and_its_volume(report: str, fields: dict[str, int]) -> None:
+    decoded = decode(resolve_for(MODELS["H6020"]), _frame(f"ee 70 {report}"))
+    assert isinstance(decoded, Reply)
+    assert decoded.fields == fields

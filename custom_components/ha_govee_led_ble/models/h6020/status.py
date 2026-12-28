@@ -129,6 +129,12 @@ def _detail(m: Resolved, detail: Any) -> Mapping[Any, object]:
     return {**_switches(m, detail.body), **_phone(detail.body)}
 
 
+def _speaker_report(_m: Resolved, report: Any) -> Mapping[Any, object]:
+    if report.kind.name == "volume":
+        return {"speaker_volume": report.body.level}
+    return {**_phone(report.body), **playing(report.body)}
+
+
 def _option(value: object) -> str | None:
     return value if isinstance(value, str) else None
 
@@ -177,6 +183,7 @@ OWN_PROTOCOL = OwnProtocol(
         "speaker_volume": lambda _m, status: {"speaker_volume": status.level},
         "white_noise_switch": lambda _m, status: {"white_noise_enabled": int(status.is_enabled)},
         "detail": _detail,
+        "speaker": _speaker_report,
     },
     gathered=_palette,
 )

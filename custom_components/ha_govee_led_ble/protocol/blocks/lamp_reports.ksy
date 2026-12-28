@@ -12,6 +12,7 @@ enums:
     0x31: breathing
     0x40: members
     0x60: dreamview
+    0x70: speaker
   detail_kind:
     0x12: white_balance_complete
     0x01: light_status

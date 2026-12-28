@@ -37,6 +37,9 @@ enums:
   raster_capacity:
     5: outer
     10: middle
+  speaker_report_kind:
+    1: playing
+    2: volume
   preset_operation:
     3: add
     4: reorder
@@ -1124,6 +1127,7 @@ types:
             - lamp_reports::report::brightness
             - lamp_reports::report::detail
             - lamp_reports::report::dreamview
+            - lamp_reports::report::speaker
       - id: body
         size-eos: true
         type:
@@ -1132,6 +1136,24 @@ types:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': detail_reply
             'lamp_reports::report::dreamview': music_group_report
+            'lamp_reports::report::speaker': speaker_report
+  speaker_report:
+    doc: The speaker changed what it plays, or its volume.
+    seq:
+      - id: kind
+        type: u1
+        enum: speaker_report_kind
+        valid:
+          any-of:
+            - speaker_report_kind::playing
+            - speaker_report_kind::volume
+      - id: body
+        size-eos: true
+        type:
+          switch-on: kind
+          cases:
+            'speaker_report_kind::playing': player_state_reply
+            'speaker_report_kind::volume': speaker_volume_reply
   lamp_reports_brightness_reply:
     seq:
       - id: value
