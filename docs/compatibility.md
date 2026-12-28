@@ -40,6 +40,24 @@ To roll back, restore the full pre-upgrade backup rather than installing older c
 
 ### Breaking changes
 
+Music effects now carry the names the app shows.  Update automations that select one by name (`light.turn_on` `effect`):
+- Energetic is now Energic, except on H6042, H6046 and H6053, where it is Vivid.
+- Day And Night is now Day and Night.
+- H1A42, H1A43, H1AB2 and H61F5: Meteor is now Luminous and Ripple is now UFO.
+- H1771: Expansion is now Flexing, Flowing is now Luminous, Pulse is now Hopping and Piano is now Piano Keys.
+- H6020 and H70B1: Meteor Shower is now Meteor shower.
+- H6022: Meteor is now Meteor shower, Rolling is now Light Waves, Separation is now Color Painting and Fountain is now Dandelion.
+- H6042, H6046 and H6053: Glitter is now Shiny and Rainbow Ring is now Rainbow Circle.  H6042: Jumping Ball is now Bouncing Ball.
+- H6046 and H6053: Impact is now Strike and Spray is now Vibrate.
+- H6072 and H6076: Beat is now Strike, Spray is now Vibrate and Shiny is now Luminous.
+- H607C Paired and H60B0 Combined are now Custom.
+- H60B2: Colourful is now Colorful.
+- H66A0: Painting is now Color Painting.
+- H705A and H705F: Firefly is now Luminous and Jumping is now Heart Beating.
+- H70B1: Colour Flip is now Color Flip, Cross Star is now Crossing and Dream Colour is now Dream color.
+
+Studio's palette effects and styles also carry the app's names, such as Twinkle (was Blinking), Chasing (was Stream), Rainbow (was Flow) and Crossing (was Chase).  Saved effects are unchanged.
+
 Every lamp needs a listed protocol ID in its advertisement or scan response, unless its Bluetooth name chooses the
 controller (H6102, H6117, H6125, H6127, H6138, H6139, H6159, H6181 and H6182).
 Lamps advertising no ID or an unlisted one, such as the recorded H60A6 on 2/1, no longer set up.
@@ -576,6 +594,9 @@ H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather,
 H60A6 Spatial flows turned up, down or left now send the flow the same way the app does.
 H60A6 Gradient Block keeps its minimum blocks below its maximum.  Saved designs with the two equal no longer apply.
 H60A6 Flow, Diffuse and Gather call their switch **Reverse**.
+H60A6 Paint and drawing uploads now pause between packets.
+H607C's two-part effect can leave the pole without an effect.
+H7046 drawings offer all nine movements and speed 0.
 The H60A6 Valentine's Day scene shows its background where it showed black.
 H60B0 on protocol 1/3 needs at least two colours for every side and top fade except Top jump.  Saved fades with one colour no longer apply.
 H60B0 fade templates start with seven colours.  On protocol 1/3, side Gleam starts on a black background and side Meteor at speed 25.
