@@ -34,8 +34,13 @@ from .palette import PALETTE as DEVICE_PAGE_PALETTE
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
+# Four colours a palette, and no rhythm style.
 FOUR_COLOUR_PALETTE = PaletteSpec(
-    families=tuple(replace(family, palette_max=4) for family in PALETTE.families), default_colours=MUSIC_PALETTE[:4]
+    families=tuple(
+        replace(family, palette_max=4, substyles=tuple(style for style in family.substyles if style.key != "rhythm"))
+        for family in PALETTE.families
+    ),
+    default_colours=MUSIC_PALETTE[:4],
 )
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")

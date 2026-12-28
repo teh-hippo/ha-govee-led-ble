@@ -847,8 +847,10 @@ def test_strip_palette_admission_and_transfer_are_independent(
                     content["effects"] = [selection, selection]
                 else:
                     content.update(selection)
-                if (firmware < "1.03.01" and family.code in {8, 9, 10}) or (
-                    combined and not (multi and family.code in {0, 1, 2, 3, 8, 9})
+                if (
+                    (firmware < "1.03.01" and family.code in {8, 9, 10})
+                    or (combined and not (multi and family.code in {0, 1, 2, 3, 8, 9}))
+                    or (sku == "H6127" and firmware < "1.01.20" and style.key == "rhythm")
                 ):
                     with pytest.raises(EffectError):
                         compile_content(model, content, diy_code=24)
@@ -869,6 +871,17 @@ def test_strip_palette_colour_limit_from_1_01_20(sku: str, firmware: str, limit:
     content["palette"] = [[1, 2, 3]] * (limit + 1)
     with pytest.raises(EffectError):
         compile_content(model, content, diy_code=24)
+
+
+@pytest.mark.parametrize(
+    ("sku", "firmware", "styles"),
+    [("H6102", "1.01.19", (8, 6, 7)), ("H6127", "1.01.19", (6, 7)), ("H6127", "1.01.20", (8, 6, 7))],
+)
+def test_strip_music_palette_styles(sku: str, firmware: str, styles: tuple[int, ...]) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware=firmware, hardware="1.00.01")
+    assert model.palette is not None
+    music = next(family for family in model.palette.families if family.key == "music")
+    assert tuple(style.code for style in music.substyles) == styles
 
 
 @pytest.mark.parametrize(
