@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing, Read
+from ..status import Connection, Pacing
 from ..vocab import (
     StaticColour,
     flagged_or_lowest,
@@ -42,8 +42,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if ten
         else StaticColour(send_whole_temperature_flag, flagged_or_lowest(white.kelvin), white_or_its_reported_rgb),
         white=white,
-        confirm_rgb=Read.COLOUR_MODE,
-        confirm_white=Read.COLOUR_MODE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     if pair == "10/2" or fw.at_least("1.03.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload_palette)
