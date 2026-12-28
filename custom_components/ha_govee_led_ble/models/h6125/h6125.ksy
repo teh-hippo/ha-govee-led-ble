@@ -12,7 +12,7 @@ meta:
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/counted_upload
-    - ../../protocol/blocks/early_commands
+    - ../../protocol/blocks/register_brightness_commands
     - ../../protocol/blocks/masked_music
     - ../../protocol/blocks/effect_bodies
 doc: An LED strip that can display different colours along its length.
@@ -209,7 +209,7 @@ types:
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: raw_sensitivity
         type: u1
       - id: has_fixed_colour
@@ -225,8 +225,8 @@ types:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
       has_colour_flag:
         value: >-
-          mode_id == early_commands::music_mode::rolling or mode_id == early_commands::music_mode::spectrum
-          or mode_id == early_commands::music_mode::rhythm_without_style
+          mode_id == register_brightness_commands::music_mode::rolling or mode_id == register_brightness_commands::music_mode::spectrum
+          or mode_id == register_brightness_commands::music_mode::rhythm_without_style
   upload_body:
     seq:
       - id: header
@@ -296,13 +296,13 @@ types:
   music_selector:
     instances:
       tail_size:
-        value: 'mode_id == early_commands::music_mode::energetic ? 14 : (mode_id == early_commands::music_mode::rhythm ? 9
+        value: 'mode_id == register_brightness_commands::music_mode::energetic ? 14 : (mode_id == register_brightness_commands::music_mode::rhythm ? 9
           : 10)'
     doc: Only rhythm code 0x05 carries a calm flag. Energetic carries no fixed colour.
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: sensitivity
         type: u1
         valid:
@@ -311,15 +311,15 @@ types:
         type: u1
         valid:
           max: 1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
         valid:
           max: 1
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: rgb
         type: shared_values::rgb
-        if: mode_id != early_commands::music_mode::energetic
+        if: mode_id != register_brightness_commands::music_mode::energetic
       - id: unknown_tail
         size: tail_size
   masked_music_music_selector:

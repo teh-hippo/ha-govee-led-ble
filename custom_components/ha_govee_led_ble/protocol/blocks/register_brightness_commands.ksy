@@ -1,11 +1,11 @@
 meta:
-  id: early_commands
-  title: Early "33" command language
+  id: register_brightness_commands
+  title: Commands with a brightness register and their own colour and music selectors
   endian: le
   imports:
     - shared_values
 doc: |
-  20-byte command frame of lamps that predate the standard command language. The
+  20-byte command frame that differs from the standard command language. The
   final byte is the XOR of bytes 0 through 18. Power, scene, DIY and video
   selectors are the standard ones; brightness is a register, and static colour
   and music have their own selectors. This root is the shape the writer builds;

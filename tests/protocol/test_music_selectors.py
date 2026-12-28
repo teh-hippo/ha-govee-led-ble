@@ -6,12 +6,12 @@ import pytest
 from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.protocol.frame import parse
-from custom_components.ha_govee_led_ble.protocol.writers import early_commands, masked_music, plain_music
+from custom_components.ha_govee_led_ble.protocol.writers import masked_music, plain_music, register_brightness_commands
 
 
 @pytest.mark.parametrize(("mode", "tail"), [(4, "01123456"), (5, "0001123456")])
 def test_music_0c_rhythm_places_colour_after_optional_style(mode: int, tail: str) -> None:
-    packet = early_commands.music_selector(mode, 49, colour=(18, 52, 86))
+    packet = register_brightness_commands.music_selector(mode, 49, colour=(18, 52, 86))
     assert packet[:-1] == bytes.fromhex(f"33050c{mode:02x}31{tail}").ljust(19, b"\0")
 
 

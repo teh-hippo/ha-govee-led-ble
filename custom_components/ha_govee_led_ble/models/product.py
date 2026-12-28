@@ -13,13 +13,13 @@ from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
     cut_length,
-    early_commands,
     light_count,
     masked_music,
     paired_music,
     parts,
     plain_music,
     power_on,
+    register_brightness_commands,
     standard_commands,
     standard_queries,
     whole_music,
@@ -178,7 +178,7 @@ class Brightness:
 
     def write(self, percent: int) -> bytes:
         if self.register is not None:
-            return early_commands.brightness(self.register.to_wire(percent))
+            return register_brightness_commands.brightness(self.register.to_wire(percent))
         if not 1 <= percent <= PERCENT_MAX:
             raise ValueError("brightness must be between 1 and 100")
         return standard_commands.brightness(percent)
@@ -500,7 +500,7 @@ class Operations(SceneRoutes):
     gradual_14 = Setting(
         "gradual", writer=partial(standard_commands.flag, "gradual_14"), query=standard_queries.gradual_14
     )
-    music_0c = staticmethod(early_commands.music_selector)
+    music_0c = staticmethod(register_brightness_commands.music_selector)
     counted_upload_then_start = Upload(COUNTED_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")

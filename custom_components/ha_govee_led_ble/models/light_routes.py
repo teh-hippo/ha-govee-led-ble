@@ -7,8 +7,8 @@ from ..protocol.converters import (
     brightness_percent,
 )
 from ..protocol.writers import (
-    early_commands,
     parts,
+    register_brightness_commands,
     standard_commands,
 )
 from .vocab import StandardCommands, Writers
@@ -25,7 +25,7 @@ def bind_commands(model: Resolved) -> StandardCommands:
     combined = bool(switch and switch.combined)
     writers = Writers(
         power=light.power or standard_commands.power,
-        brightness=early_commands.brightness if register else standard_commands.brightness,
+        brightness=register_brightness_commands.brightness if register else standard_commands.brightness,
         music_selector=(spec.start if (spec := model.music_spec) else None) or standard_commands.music_selector,
         part_enable=enable if enable and not combined else parts.enable,
         part_mask=enable if combined else None,

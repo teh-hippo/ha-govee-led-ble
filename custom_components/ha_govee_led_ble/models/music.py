@@ -6,7 +6,7 @@ from enum import IntEnum
 from typing import TYPE_CHECKING, Any, Literal
 
 from ..protocol.writers import effect_bodies
-from ..protocol.writers.early_commands import Early
+from ..protocol.writers.register_brightness_commands import Commands
 from ..protocol.writers.standard_commands import Selectors
 
 if TYPE_CHECKING:
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 MusicCode = Selectors.MusicMode
 FloorMusicCode = Selectors.RhythmFlagMusicMode
-Mode0cMusicCode = Early.MusicMode
+Mode0cMusicCode = Commands.MusicMode
 
 type Rgb = tuple[int, int, int]
 

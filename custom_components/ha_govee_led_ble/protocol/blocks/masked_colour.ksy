@@ -6,7 +6,7 @@ meta:
     - shared_values
 doc: |
   This 0x0b dialect places its segment mask directly after RGB.
-  The separate early_commands dialect inserts a numeric Kelvin field first.
+  The separate register_brightness_commands dialect inserts a numeric Kelvin field first.
 seq:
   - id: header
     contents: [0x33, 0x05, 0x0b]

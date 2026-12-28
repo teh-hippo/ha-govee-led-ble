@@ -12,7 +12,7 @@ meta:
     - /protocol/blocks/selectors
     - /protocol/blocks/upload
     - /protocol/blocks/counted_upload
-    - /protocol/blocks/early_commands
+    - /protocol/blocks/register_brightness_commands
     - /protocol/blocks/video_settings
     - /protocol/blocks/camera_controls
     - /protocol/blocks/dreamview
@@ -118,7 +118,7 @@ types:
           switch-on: opcode
           cases:
             'standard_commands::command_op::power': standard_commands::power_cmd
-            'standard_commands::command_op::brightness': early_commands::brightness_register
+            'standard_commands::command_op::brightness': register_brightness_commands::brightness_register
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::display_setting': video_settings::display_setting
             'standard_commands::command_op::relative_brightness': video_settings::relative_brightness
@@ -155,7 +155,7 @@ types:
             'standard_commands::multi_sub::diy': selectors::diy_selector
             'standard_commands::multi_sub::music': selectors::music_selector
             'standard_commands::multi_sub::static': standard_commands::static_cmd
-            'standard_commands::multi_sub::music_0c': early_commands::music_selector
+            'standard_commands::multi_sub::music_0c': register_brightness_commands::music_selector
   status_query:
     seq:
       - id: domain
@@ -367,12 +367,12 @@ types:
     seq:
       - id: mode_id
         type: u1
-        enum: early_commands::music_mode
+        enum: register_brightness_commands::music_mode
       - id: sensitivity
         type: u1
       - id: is_calm
         type: u1
-        if: mode_id == early_commands::music_mode::rhythm
+        if: mode_id == register_brightness_commands::music_mode::rhythm
       - id: has_fixed_colour
         type: u1
         if: has_colour_fields
@@ -384,8 +384,8 @@ types:
     instances:
       has_colour_fields:
         value: >-
-          mode_id == early_commands::music_mode::rolling or mode_id == early_commands::music_mode::spectrum or mode_id ==
-          early_commands::music_mode::rhythm_without_style or mode_id == early_commands::music_mode::rhythm
+          mode_id == register_brightness_commands::music_mode::rolling or mode_id == register_brightness_commands::music_mode::spectrum or mode_id ==
+          register_brightness_commands::music_mode::rhythm_without_style or mode_id == register_brightness_commands::music_mode::rhythm
   whole_static_reply:
     seq:
       - id: rgb

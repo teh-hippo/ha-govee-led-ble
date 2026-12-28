@@ -86,7 +86,7 @@ _.num_steps  # protocol/writers scene serializer
 _.num_segment_indices
 _.segment_indices
 _.seqlen
-_.is_calm  # protocol/writers/early_commands.py music_selector
+_.is_calm  # protocol/writers/register_brightness_commands.py music_selector
 _.static_sub  # protocol/writers/standard_commands.py
 _.reserved  # protocol/writers/standard_commands.py inline video selector
 _.rgb_preview

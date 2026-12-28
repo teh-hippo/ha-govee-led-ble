@@ -15,8 +15,8 @@ from ..protocol.converters import (
 )
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
-    early_commands,
     parts,
+    register_brightness_commands,
     standard_commands,
     standard_queries,
 )
@@ -156,7 +156,7 @@ from .status import (
 )
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
-EARLY_COMMANDS = early_commands
+REGISTER_BRIGHTNESS_COMMANDS = register_brightness_commands
 COLOUR_SEGMENTS = standard_queries.colour_segments
 
 
@@ -435,7 +435,6 @@ __all__ = [
     "DEFAULT_BLANK_LAYER",
     "DISPLAY_SETTING_READS",
     "DYNAMIC_AND_SOFT",
-    "EARLY_COMMANDS",
     "GAME",
     "GREEN",
     "IDENTITY_READS",
@@ -461,6 +460,7 @@ __all__ = [
     "PALETTE_MARQUEE",
     "PALETTE_STREAM",
     "RED",
+    "REGISTER_BRIGHTNESS_COMMANDS",
     "SHINY",
     "STANDARD_CONFIRM",
     "STANDARD_MUSIC_MODES",
