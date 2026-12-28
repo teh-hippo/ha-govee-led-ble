@@ -24,7 +24,7 @@ _PAUSE_MS = 300  # after a breath in or a hold, before the next step
 _UNKNOWN_FIRST, _UNKNOWN_SECOND = 10, 1
 _UNKNOWN_HEAD = 2
 _RGB = 3
-STEP_KINDS = ("inhale", "hold", "exhale")
+_STEP_COLOURS = ("inhale_color", "hold_color", "exhale_color", "second_hold_color")  # in the order steps are played
 _PROGRAMME_HEAD = 8  # brightness to num_steps
 _STEP_HEAD = 5  # kind, seconds, two unknown bytes, num_colours
 _STEP_TAIL = 5
@@ -96,10 +96,11 @@ def upload(programme: Programme, session: Session) -> Upload:
 
 def _recoloured(programme: Programme, chosen: dict[str, Any]) -> Programme:
     """A step has one chosen colour, which takes the place of each of its own."""
-    colours = {StepKind[kind]: chosen.get(f"{kind}_color") for kind in STEP_KINDS}
+    if any(chosen.get(name) for name in _STEP_COLOURS[len(programme.steps) :]):
+        raise ValueError("this breathing programme has no second hold")
     steps = tuple(
-        replace(step, colours=(colour,) * len(step.colours)) if (colour := colours[step.kind]) else step
-        for step in programme.steps
+        replace(step, colours=(colour,) * len(step.colours)) if (colour := chosen.get(name)) else step
+        for name, step in zip(_STEP_COLOURS, programme.steps, strict=False)
     )
     return replace(programme, steps=steps)
 
@@ -120,8 +121,7 @@ def start_action(name: str, programme: Programme, session: Session) -> Action:
         Option("breathing_brightness", session.brightness, _BRIGHTNESS, sets_brightness=True),
         Option("breathing_light_off", int(not session.keeps_light_on)),
     )
-    takes = tuple(f"{kind}_color" for kind in STEP_KINDS)
-    return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options, takes=takes)
+    return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options, takes=_STEP_COLOURS)
 
 
 STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,))

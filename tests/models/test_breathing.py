@@ -127,3 +127,15 @@ async def test_the_action_starts_a_programme_with_chosen_step_colours(hass, setu
     _end, envelope = next(uploads([each for each in lamp.written if each[0] == 0xA3]))
     assert envelope[2:].startswith(bytes((BREATHING,)) + H6022_CHOSEN_COLOURS)
     assert START in lamp.written
+
+
+def test_the_two_holds_of_balance_take_their_own_colours() -> None:
+    model = resolve_for(MODELS["H6022"])
+    chosen = {"hold_color": (4, 5, 6), "second_hold_color": (7, 8, 9)}
+
+    _end, envelope = next(uploads(frames(model, RunAction("start_balance_breathing", chosen))[:-1]))
+    first, second = bytes.fromhex("0204000001040506"), bytes.fromhex("0204000001070809")
+    assert 0 < envelope.index(first) < envelope.index(second)
+
+    with pytest.raises(ValueError, match="no second hold"):
+        frames(model, RunAction("start_relaxing_breathing", chosen))

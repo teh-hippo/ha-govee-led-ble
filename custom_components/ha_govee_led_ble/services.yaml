@@ -13,6 +13,7 @@ start_breathing:
     inhale_color: {selector: {color_rgb:}}
     hold_color: {selector: {color_rgb:}}
     exhale_color: {selector: {color_rgb:}}
+    second_hold_color: {selector: {color_rgb:}}
     duration:
       selector: {number: {min: 1, max: 60, step: 1, unit_of_measurement: min}}
     brightness:

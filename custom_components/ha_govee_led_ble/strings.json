@@ -162,6 +162,7 @@
         "inhale_color": {"name": "Inhale colour", "description": "Colour while breathing in."},
         "hold_color": {"name": "Hold colour", "description": "Colour while holding the breath."},
         "exhale_color": {"name": "Exhale colour", "description": "Colour while breathing out."},
+        "second_hold_color": {"name": "Second hold colour", "description": "Colour while holding after breathing out. Only the balance programme has this step."},
         "duration": {"name": "Duration", "description": "How long to breathe for, in minutes."},
         "brightness": {"name": "Brightness", "description": "Maximum brightness as a percentage."},
         "light_off": {"name": "Light off at the end", "description": "Turn the lamp off when the programme ends."}

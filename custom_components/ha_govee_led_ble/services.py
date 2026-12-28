@@ -57,6 +57,7 @@ _SERVICES: dict[str, dict[Any, Any]] = {
         vol.Optional("inhale_color"): _RGB,
         vol.Optional("hold_color"): _RGB,
         vol.Optional("exhale_color"): _RGB,
+        vol.Optional("second_hold_color"): _RGB,
         vol.Optional("duration"): _whole(1, 60),
         vol.Optional("brightness"): _whole(20, PERCENT_MAX),
         vol.Optional("light_off"): _strict_bool,
