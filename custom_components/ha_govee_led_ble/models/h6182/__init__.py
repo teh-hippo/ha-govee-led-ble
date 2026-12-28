@@ -57,8 +57,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             agrees=white_or_its_reported_rgb,
         ),
         white=white,
-        confirm_rgb=Read.COLOUR_MODE,
-        confirm_white=Read.COLOUR_MODE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     if unit.hardware_1x:
         yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
