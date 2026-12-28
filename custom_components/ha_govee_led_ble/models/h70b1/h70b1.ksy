@@ -541,17 +541,50 @@ types:
     seq:
       - id: len_record
         type: u2
+      - id: kind
+        type: u1
+        enum: curtain_layer_kind
+        valid:
+          in-enum: true
       - id: record
-        type: painting
-        size: len_record
+        size: len_record - 1
+        type:
+          switch-on: kind
+          cases:
+            curtain_layer_kind::painting: painting
+            curtain_layer_kind::text: text_line
   painting:
     seq:
-      - id: kind
-        contents: [0]
       - id: len_image
         type: u2
       - id: image
         size: len_image
+      - id: controls
+        type: layer_controls
+  text_line:
+    seq:
+      - id: position
+        type: u1
+        enum: text_position
+        valid:
+          in-enum: true
+      - id: len_value
+        type: u1
+      - id: value
+        size: len_value
+      - id: colour
+        type: shared_values::rgb
+      - id: backdrop
+        contents: [0xff, 0xff, 0xff]
+      - id: glyph_size
+        type: u1
+        enum: text_size
+        valid:
+          in-enum: true
+      - id: controls
+        type: layer_controls
+  layer_controls:
+    seq:
       - id: action
         type: u1
       - id: speed
@@ -1175,6 +1208,16 @@ types:
         repeat: expr
         repeat-expr: num_colours
 enums:
+  curtain_layer_kind:
+    0: painting
+    2: text
+  text_position:
+    0: top
+    1: middle
+    2: bottom
+  text_size:
+    0: small
+    1: large
   command_op:
     0x01: power
     0x04: brightness
