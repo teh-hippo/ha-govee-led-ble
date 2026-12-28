@@ -134,6 +134,7 @@ types:
         valid:
           any-of:
             - effect_bodies::upload_subtype::palette_scene
+            - effect_bodies::upload_subtype::curtain_scene
             - effect_bodies::upload_subtype::curtain_picture
             - effect_bodies::upload_subtype::curtain_animation
             - effect_bodies::upload_subtype::curtain_gif
@@ -144,9 +145,21 @@ types:
           switch-on: subtype
           cases:
             'effect_bodies::upload_subtype::palette_scene': palette_scene
+            'effect_bodies::upload_subtype::curtain_scene': curtain_scene
             'effect_bodies::upload_subtype::curtain_animation': curtain_effect
             'effect_bodies::upload_subtype::curtain_gif': gif_batch
             'effect_bodies::upload_subtype::music_body': curtain
+  curtain_scene:
+    seq:
+      - id: kind
+        type: u1
+        enum: effect_bodies::upload_subtype
+        valid:
+          any-of:
+            - effect_bodies::upload_subtype::curtain_picture
+            - effect_bodies::upload_subtype::curtain_animation
+      - id: body
+        size-eos: true
   power_cmd:
     seq:
       - id: is_on

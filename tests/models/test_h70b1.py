@@ -34,11 +34,11 @@ def test_curtain_picker_supplies_the_kelvin_colour(protocol) -> None:
 @pytest.mark.parametrize(
     ("protocol", "key", "prefix", "selector"),
     [
-        ("1/1", "rainbow swirl", "53 db e4 ee 64 00 02", "33 05 04 32 1e"),
-        ("2/1", "fire", "54 0b 00 01 03 4e 01", "33 05 04 34 1d"),
+        ("1/1", "rainbow swirl", "0c 53 db e4 ee 64 00 02", "33 05 04 32 1e"),
+        ("2/1", "fire", "0c 54 0b 00 01 03 4e 01", "33 05 04 34 1d"),
     ],
 )
-def test_curtain_scene_replaces_catalogue_marker_before_activation(protocol, key, prefix, selector) -> None:
+def test_curtain_scene_names_its_panel_kind_in_place_of_the_catalogue_marker(protocol, key, prefix, selector) -> None:
     model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol=protocol)
     sent = frames(model, Scene(key))
     [(_, envelope)] = uploads(sent)
