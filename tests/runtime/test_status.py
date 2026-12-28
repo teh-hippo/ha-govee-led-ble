@@ -233,7 +233,7 @@ def test_segmented_bar_kelvin_is_authoritative_over_page_colours(selector: int) 
     assert not state.matches(("colour", 3), 4000, model.commands.kelvin(4000)[1])
 
 
-def test_an_early_upload_waits_for_one_acknowledgement_at_its_end() -> None:
+def test_a_counted_upload_waits_for_one_acknowledgement_at_its_end() -> None:
     model = resolve_for(
         HVIDEO, firmware="1.06.00", hardware="1.00.05", protocol="1/1"
     )  # protocol 1/1 speaks the early language

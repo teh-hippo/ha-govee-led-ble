@@ -1,4 +1,4 @@
-"""Early music dialects must retain their distinct colour and style positions."""
+"""Each music selector keeps its own colour and style positions."""
 
 from collections.abc import Callable
 
@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.protocol.writers import early_commands, 
 
 
 @pytest.mark.parametrize(("mode", "tail"), [(4, "01123456"), (5, "0001123456")])
-def test_early_rhythm_places_colour_after_optional_style(mode: int, tail: str) -> None:
+def test_music_0c_rhythm_places_colour_after_optional_style(mode: int, tail: str) -> None:
     packet = early_commands.music_selector(mode, 49, colour=(18, 52, 86))
     assert packet[:-1] == bytes.fromhex(f"33050c{mode:02x}31{tail}").ljust(19, b"\0")
 
@@ -48,6 +48,6 @@ def test_plain_music_has_no_colour_flag(mode: int, prefix: str) -> None:
 
 
 @pytest.mark.parametrize("writer", [plain_music.music_selector, masked_music.music_selector])
-def test_early_music_refuses_out_of_range_sensitivity(writer: Callable[..., bytes]) -> None:
+def test_music_selectors_refuse_out_of_range_sensitivity(writer: Callable[..., bytes]) -> None:
     with pytest.raises(KaitaiStructError):
         writer(1, 100)

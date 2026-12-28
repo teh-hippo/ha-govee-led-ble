@@ -36,6 +36,6 @@ def test_a_recognised_white_is_written_as_a_temperature() -> None:
         ("spray", None, None, "33050c071e0111010203"),
     ],
 )
-def test_early_music_keeps_its_own_codes(mode: str, calm: bool | None, target: str | None, expected: str) -> None:
+def test_music_0c_keeps_its_own_codes(mode: str, calm: bool | None, target: str | None, expected: str) -> None:
     intent = MusicIntent(mode, 30, calm=calm, colour=(1, 2, 3), colour_target=target, power_on=False)
     assert frames(EARLY, intent)[0].hex().startswith(expected)

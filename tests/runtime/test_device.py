@@ -1588,7 +1588,7 @@ async def test_a_refused_graffiti_upload_does_not_start_its_scene(device, lamp, 
 
 
 @COUNTED_UPLOAD_LAMP
-async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_activation(
+async def test_counted_upload_paces_each_write_and_waits_for_trailer_ack_before_activation(
     hass, lamp, monkeypatch
 ) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED_UPLOAD_MODEL))
@@ -1643,7 +1643,7 @@ async def test_early_upload_paces_each_write_and_waits_for_trailer_ack_before_ac
         pytest.param(None, TimeoutError, id="premature-only"),
     ],
 )
-async def test_early_upload_invalid_or_premature_acks_do_not_activate_the_item(
+async def test_counted_upload_invalid_or_premature_acks_do_not_activate_the_item(
     hass, lamp, monkeypatch, ack, error
 ) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED_UPLOAD_MODEL))
@@ -1671,7 +1671,7 @@ async def test_early_upload_invalid_or_premature_acks_do_not_activate_the_item(
 
 
 @COUNTED_UPLOAD_LAMP
-async def test_a_late_early_upload_ack_cannot_answer_a_later_upload(hass, lamp, monkeypatch) -> None:
+async def test_a_late_counted_upload_ack_cannot_answer_a_later_upload(hass, lamp, monkeypatch) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED_UPLOAD_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     lamp.uploads = "unanswered"

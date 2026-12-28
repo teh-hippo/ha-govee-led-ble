@@ -349,7 +349,7 @@ def test_plain_music_readback_accepts_unknown_mode_and_reported_sensitivity() ->
     assert reply.fields["mode"] == ("music", 7)
 
 
-def test_early_music_readback_ignores_write_limits_and_unused_flags() -> None:
+def test_music_0c_readback_ignores_write_limits_and_unused_flags() -> None:
     reply = decode(resolve_for(MODELS["H6199"], protocol="1/1"), frame(0xAA, 0x05, 0x0C, 5, 100, 2, 2, 1, 2, 3))
 
     assert isinstance(reply, Reply)

@@ -196,7 +196,7 @@ def test_broken_word_indexed_uploads_are_refused() -> None:
         guard("htransfer", sent)
 
 
-def test_early_upload_requires_ordered_data_between_header_and_trailer() -> None:
+def test_counted_upload_requires_ordered_data_between_header_and_trailer() -> None:
     sent = fragment_counted(bytes(32))
     for broken in (sent[1:], sent[:-1], [sent[0], sent[-1]], [sent[0], *sent[2:]]):
         with pytest.raises(ValueError, match=r"index|no final frame|data frames"):
@@ -212,12 +212,12 @@ def test_word_indexed_upload_requires_a_header_and_full_continuations() -> None:
         list(word_indexed_uploads([sent[0], short + bytes([xor_checksum(short)]), *sent[2:]]))
 
 
-def test_a_combined_palette_diy_travels_in_early_frames() -> None:
+def test_a_combined_palette_diy_travels_in_counted_upload_frames() -> None:
     upload = counted_upload_palette_diy([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
     assert guard(HVIDEO.schema, upload, frozenset({Transfer.COUNTED})) == upload
 
 
-def test_early_upload_requires_the_matching_full_ack_after_the_trailer() -> None:
+def test_counted_upload_requires_the_matching_full_ack_after_the_trailer() -> None:
     upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
     key = ("ack", 0xA1, 0x02)
     accepted = frame(0xA1, 0x02, 0, 0xFE)

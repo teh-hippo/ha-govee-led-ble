@@ -2,7 +2,8 @@
 
 Labels name the values: `pact1.1-fw1.06.00-hw1.00.02`; an identity master cannot tell apart is `unidentified`.
 Every input master reads is part of the identity and of its label: protocol ID, firmware, hardware, the Wi-Fi chip's
-versions, whether the versions were configured by hand, and the original-controller qualification.
+versions, whether the versions were configured by hand, and whether the lamp was identified by its name
+(`identified-by-name`) or by its versions without a protocol ID (`identified-by-versions`).
 """
 
 from __future__ import annotations

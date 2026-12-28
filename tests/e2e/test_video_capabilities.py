@@ -326,7 +326,7 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
     ],
     indirect=["lamp"],
 )
-async def test_early_music_and_scenes_run_and_read_back(hass, setup_entry, lamp: Lamp, scenes: list[str]) -> None:
+async def test_music_0c_and_scenes_run_and_read_back(hass, setup_entry, lamp: Lamp, scenes: list[str]) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, MODEL, effect_categories=["scenes", "reactive"])
 
