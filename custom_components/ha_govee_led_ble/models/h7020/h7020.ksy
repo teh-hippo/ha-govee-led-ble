@@ -117,7 +117,7 @@ types:
           cases:
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::hardware': hardware_query_body
-            'standard_queries::domain::segments': segment_query_body(10)
+            'standard_queries::domain::segments': segment_query_body(19)
             _: zero_body
   status_reply:
     params:

@@ -24,10 +24,11 @@ identity_reads = connect_reads(query="configured_strings")
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
-    installation = via.strings((1, 2), bulbs=15, nominal=15, reported_maximum=2)
+    # Any reported count lays out the bulbs, up to the 56 that one colour command can address.
+    installation = via.strings((1, 2), bulbs=15, nominal=15, reported_maximum=127, physical_limit=56)
     bulbs = installation.lights
     yield spec.layout(lights=bulbs)
-    yield spec.colour_pieces(read.reported_lights)
+    yield spec.colour_pieces((bulbs.count or 0) if read.configured else 0)
     yield spec.settings(installation)
     white = via.kelvin(2000, 9000)
 
