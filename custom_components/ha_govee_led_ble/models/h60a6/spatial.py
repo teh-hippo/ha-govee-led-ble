@@ -10,6 +10,8 @@ from . import bodies as native
 
 FAMILY = 797
 _OFFSETS = {1: (0, -50), 2: (0, 50), 3: (50, 0), 4: (-50, 0)}
+_RIGHT = 4
+_CLEARED = -1  # what a turned flow holds in both of its points
 _MAX_COLOURS = 8
 _POINT_LIMIT = 120
 _GAP = 5
@@ -173,9 +175,9 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
         case 1:
             direction = integer(content, "direction", 1, 4)
             x, y = _OFFSETS[direction]
+            points = (0 if direction == _RIGHT else _CLEARED,) * 4
             layers = tuple(
-                native.AreaFlowLayer(speed, palette, x * step, y * step, 50, 50, direction, 0, 0, 0, 0)
-                for step in (1, 2)
+                native.AreaFlowLayer(speed, palette, x * step, y * step, 50, 50, direction, *points) for step in (1, 2)
             )
         case 2 | 3 | 4:
             count = integer(content, "count", 1, 5)

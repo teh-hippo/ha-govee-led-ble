@@ -46,6 +46,10 @@ def test_spatial_reuse_requires_exact_support() -> None:
             "02010000ff0f 13000132ce00323204000000006464010101010203 130001329c00323204000000006464010101010203",
         ),
         (
+            {"template": 1, "direction": 1},
+            "02010000ff0f 13000132 00ce323201 ffffffff 6464010101010203 13000132 009c323201 ffffffff 6464010101010203",
+        ),
+        (
             {"template": 3, "count": 2, "colourful": False, "rebound": True},
             "01010000ff0f 10000232090102013d646401000101010203",
         ),
