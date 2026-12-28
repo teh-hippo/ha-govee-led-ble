@@ -19,7 +19,7 @@ def operations(model: Resolved) -> Iterator[str]:
     yield "identity"
     yield "connection"
     for capability in model.capabilities:
-        yield f"light:{capability.value}"
+        yield f"light:{capability}"
     if brightness := model.light.brightness:
         register = brightness.register
         scale = f"{register.low}-{register.high}" if register else "percent"
@@ -29,25 +29,19 @@ def operations(model: Resolved) -> Iterator[str]:
             if getattr(part.controls, member.name) is not None:
                 yield f"part:{part.key}:{member.name}"
     for control in model.controls:
-        yield f"control:{control.value}"
+        yield f"control:{control}"
     for action in model.actions:
         yield f"action:{action.name}"
     for setting in model.video_settings:
-        yield f"video:{setting.value}"
+        yield f"video:{setting}"
     for design in model.designs:
         for kind in design.kinds:
-            key = f"design:{design.editor.name}:{kind.value}"
+            key = f"design:{design.editor.name}:{kind}"
             yield key
             if kind not in (EffectKind.PALETTE, EffectKind.PALETTE_COMBINED) or not model.palette:
                 continue
-            combined = kind == EffectKind.PALETTE_COMBINED
-            families = (
-                model.palette.section_families
-                if combined and model.palette.section_families
-                else model.palette.families
-            )
-            for family in families:
-                if combined and not family.supports_multi:
+            for family in model.palette.families:
+                if kind == EffectKind.PALETTE_COMBINED and not family.supports_multi:
                     continue
                 for style in family.substyles:
                     yield f"{key}:{family.code}/{style.code}"
@@ -56,10 +50,10 @@ def operations(model: Resolved) -> Iterator[str]:
         if isinstance(report, SectionReport):
             source = "combined" if report.combined else "standalone"
             layout = "colour" if report.colour_only else "level_colour"
-            yield f"report:{report.name}:{source}:{layout}:{report.size}:{report.colour.value}"
+            yield f"report:{report.name}:{source}:{layout}:{report.size}"
     for read in model.reads:
-        yield f"read:{read.value}"
-    for name in ("sync", "sounds", "device_presets", "layout"):
+        yield f"read:{read}"
+    for name in ("dreamview", "device_presets", "layout"):
         if getattr(model, name) is not None:
             yield name
 
@@ -73,9 +67,8 @@ def inventory(skus: list[str]) -> dict[Key, str]:
             versions = (unit.firmware, unit.hardware, unit.wifi_firmware, unit.wifi_hardware)
             sample = " ".join(
                 [
-                    unit.protocol or "-",
-                    "advertised" if unit.advertised else "not-advertised",
-                    *(f"{v[0]}.{v[1]:02}.{v[2]:02}" if (v := version.value) else "-" for version in versions),
+                    "name-chosen" if unit.name_chosen else unit.protocol,
+                    *(version.text or "-" for version in versions),
                 ]
             )
             for operation in operations(model):
@@ -151,8 +144,9 @@ def main() -> None:
         if key not in actual:
             status = "missing"
         gaps |= status not in {"reused", "distinct"}
-        pairs = sorted(MODELS[key[0]].identity.protocol_ids)
-        output.writerow((revisions[key[0]], *key, status, evidence, actual.get(key, ""), ",".join(map(str, pairs))))
+        output.writerow(
+            (revisions[key[0]], *key, status, evidence, actual.get(key, ""), ",".join(MODELS[key[0]].protocols))
+        )
     if args.compare and gaps:
         sys.exit(1)
 
