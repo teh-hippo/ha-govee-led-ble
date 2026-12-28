@@ -2,7 +2,6 @@
 
 from ..vocab import (
     BLUE,
-    CYAN,
     GREEN,
     MUSIC_PALETTE,
     NATIVE_BODY_SUBTYPE,
@@ -19,9 +18,7 @@ from ..vocab import (
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     PALETTE_STREAM,
-    RED,
     VIOLET,
-    YELLOW,
     EffectKind,
     LayeredAreaSpec,
     LayeredMovementSpec,
@@ -45,7 +42,7 @@ _STILL = LayeredMovementSpec(0, 0, False, False, 128)
 
 _SHOWER = preset_layer(
     area=(0, 2),
-    palette=(ORANGE, CYAN),
+    palette=MUSIC_PALETTE[0::3],
     selection=QuantitySelection(1),
     brightness_blocks=brightness_block(1, 0, 1, 2, 255, 10),
     brightness_gradient=True,
@@ -100,20 +97,20 @@ LAYERS = (
         "advanced",
         (
             preset_layer(
-                palette=(RED, ORANGE, YELLOW, GREEN, CYAN, BLUE),
+                palette=MUSIC_PALETTE,
                 selection=RandomSelection(10, 5),
                 brightness_blocks=brightness_block(1, 200, 1, 3, 255, 0),
-                colour_speed=0,
+                colour_speed=200,
                 colour_retention=1,
                 distribution=(False, 1),
                 brightness_gradient=True,
-                selected_movement=_STILL,
+                selected_movement=replace(_STILL, speed=200),
                 overall_movement=LayeredMovementSpec(0, 0, False, False, 239),
             ),
             preset_layer(
                 palette=(BLUE,),
                 selection=QuantitySelection(1),
-                brightness_blocks=brightness_block(20, 0, 20, 0, 51, 51),
+                brightness_blocks=brightness_block(20, 0, 20, 0, 20, 20),
                 colour_speed=0,
                 colour_retention=20,
                 selected_movement=_STILL,
@@ -129,8 +126,8 @@ LAYERS = (
         "advanced",
         (
             _SHOWER,
-            replace(_SHOWER, area=LayeredAreaSpec(2, 2), palette=(RED, GREEN)),
-            replace(_SHOWER, area=LayeredAreaSpec(4, 2), palette=(YELLOW, VIOLET)),
+            replace(_SHOWER, area=LayeredAreaSpec(2, 2), palette=MUSIC_PALETTE[1::3]),
+            replace(_SHOWER, area=LayeredAreaSpec(4, 2), palette=MUSIC_PALETTE[2::3]),
             replace(_SHOWER, area=LayeredAreaSpec(6, 2), palette=(GREEN, ORANGE)),
             replace(_SHOWER, area=LayeredAreaSpec(8, 2), palette=(BLUE, VIOLET)),
         ),
