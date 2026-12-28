@@ -4,7 +4,6 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, SectionLayout
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
@@ -37,25 +36,23 @@ def test_h8604_offers_no_paint() -> None:
     assert model.segments == 14
 
 
-def test_paint_byte_indices_and_group_counts_have_different_limits() -> None:
-    model = resolve_for(MODELS["H1A42"], protocol="1/1", lights=32767)
-    assert model.lights == 32767
-    assert model.paint_count == 256
-    assert model.paint is not None
-    draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
-    red = [255, 0, 0]
-    compile_content(model, {**draft, "segments": [None] + [red] * 255}, diy_code=24)
-    for segments in ([red] * 256, [[i, 0, 0] for i in range(256)]):
-        with pytest.raises(EffectError, match="255 positions"):
-            compile_content(model, {**draft, "segments": segments}, diy_code=24)
-
-
-def test_h6127_paints_every_reported_light_and_wraps_what_one_byte_cannot_hold() -> None:
-    model = resolve_for(MODELS["H6127"], protocol=None, firmware="1.06.00", hardware="1.00.03", lights=300)
+@pytest.mark.parametrize(
+    ("sku", "unit", "diy_code"),
+    [
+        ("H6127", {"protocol": None, "firmware": "1.06.00", "hardware": "1.00.03"}, 800),
+        ("H1A42", {"protocol": "1/1"}, 24),
+        ("H1A43", {"protocol": "1/1"}, 24),
+        ("H1AB2", {"protocol": "1/1"}, 24),
+    ],
+)
+def test_paint_covers_every_reported_light_and_wraps_what_one_byte_cannot_hold(
+    sku: str, unit: dict[str, str | None], diy_code: int
+) -> None:
+    model = resolve_for(MODELS[sku], lights=300, **unit)
     assert model.paint_count == 300 and model.paint is not None
     red, blue = [255, 0, 0], [0, 0, 255]
     draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
-    intent = compile_content(model, {**draft, "segments": [blue] + [red] * 299}, diy_code=800).intent
+    intent = compile_content(model, {**draft, "segments": [blue] + [red] * 299}, diy_code=diy_code).intent
     ((_end, envelope),) = uploads(frames(model, intent))
     body = envelope[3:]
     assert body[6:12] == bytes((2, 1, 0, 0, 255, 0))
