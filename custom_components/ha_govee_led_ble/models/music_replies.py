@@ -1,7 +1,7 @@
 """Tools a lamp picks from, or replaces, to say what its music replies mean."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import Rgb
@@ -68,6 +68,18 @@ def every_colour_inline(data: Any) -> MusicReading:
     body = data.mode_body
     fixed = body.rhythm_flag_colour if data.mode == ColourMode.rhythm_flag_music.value and body.uploaded else body
     return MusicReading(_code(body), _detail(body, fixed))
+
+
+def bar_colours(data: Any) -> MusicReading:
+    """The reply names a colour for each bar, black for one without, so it names one only when they agree."""
+    body = data.mode_body
+    reading = described(body)
+    if not getattr(body, "has_fixed_colour", 0):
+        return reading
+    colours = {rgb(colour) for colour in body.bar_colours} - {(0, 0, 0)}
+    if len(colours) != 1:
+        return reading
+    return MusicReading(reading.mode, replace(reading.detail, colour=colours.pop(), complete=True))
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:
