@@ -26,12 +26,12 @@ def describe(
     later: bool = False,
     dim_ring: bool = True,
     panel_name: str = "panel",
-    early: bool = False,
+    gradual_14: bool = False,
 ) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
-    yield spec.settings(via.gradual_14 if early else via.gradual)
+    yield spec.settings(via.gradual_14 if gradual_14 else via.gradual)
     yield spec.reports(read.mode, read.sections(3))
     if later and not unit.firmware.at_least("1.01.00"):
         return

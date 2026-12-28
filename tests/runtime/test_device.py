@@ -170,7 +170,7 @@ COUNTED_UPLOAD_LAMP = pytest.mark.parametrize(
             "colour_segments",
             4,
             advertised={0x8803: b"\xec\x00\x01\x01"},
-            early=True,
+            kelvin_static=True,
             wifi=(b"1.00.30", b"1.03.00"),
         )
     ],

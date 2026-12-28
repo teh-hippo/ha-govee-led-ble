@@ -30,11 +30,11 @@ from custom_components.ha_govee_led_ble.protocol.writers.standard_commands impor
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.frames import frame
 from tests.identified import resolve_for
-from tests.lamps import EARLY_RECEIVER, HTRANSFER
 from tests.lamps import HRGBIC as STRIP
+from tests.lamps import HTRANSFER, POWER_ONLY_HVIDEO
 
 HRGBIC = resolve_for(STRIP)
-HVIDEO = resolve_for(EARLY_RECEIVER)
+HVIDEO = resolve_for(POWER_ONLY_HVIDEO)
 SCHEMA = HRGBIC.schema
 PIANO_KEYS = 0x34
 UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)

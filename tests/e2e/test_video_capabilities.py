@@ -73,16 +73,16 @@ def _camera(
         "segments" if protocol == 2 else "colour_segments",
         4,
         advertised,
-        early=protocol == 1,
+        kelvin_static=protocol == 1,
         wifi=wifi,
     )
 
 
 UPLOADS = _camera()
 NO_UPLOADS = _camera("1.05.00", "3.00.00")
-EARLY = _camera("1.06.00", "1.00.05", protocol=1)
+SELECTOR_ONLY = _camera("1.06.00", "1.00.05", protocol=1)
 COUNTED_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
-EARLY_MUSIC = 0x0C
+MUSIC_MODE_0C = 0x0C
 MULTI = 0x05  # the opcode carrying mode selectors
 ADDR = "aabbccddeeff"
 CAMERA_ROWS = {
@@ -222,7 +222,7 @@ async def test_an_effect_this_lamp_does_not_take_is_refused_before_anything_is_s
 @pytest.mark.parametrize(
     ("lamp", "selector"),
     [
-        pytest.param(COUNTED_UPLOADS, 402, id="early"),
+        pytest.param(COUNTED_UPLOADS, 402, id="counted-uploads"),
         pytest.param(UPLOADS, 402, id="standard"),
     ],
     indirect=["lamp"],
@@ -247,7 +247,7 @@ async def test_layered_effects_use_the_resolved_scene_selector(
 @pytest.mark.parametrize(
     ("lamp", "transfer"),
     [
-        pytest.param(COUNTED_UPLOADS, COUNTED_UPLOAD_PREFIX, id="early"),
+        pytest.param(COUNTED_UPLOADS, COUNTED_UPLOAD_PREFIX, id="counted-uploads"),
         pytest.param(UPLOADS, BYTE_INDEX_UPLOAD_PREFIX, id="standard"),
     ],
     indirect=["lamp"],
@@ -321,7 +321,7 @@ async def test_saved_palette_is_listed_named_and_reports_custom_after_a_restart(
 @pytest.mark.parametrize(
     ("lamp", "scenes"),
     [
-        pytest.param(EARLY, ["Breathe"], id="selector-only"),
+        pytest.param(SELECTOR_ONLY, ["Breathe"], id="selector-only"),
         pytest.param(COUNTED_UPLOADS, ["Dracarys", "Awaken C"], id="uploads"),  # two scenes behind one selector
     ],
     indirect=["lamp"],
@@ -331,7 +331,7 @@ async def test_music_0c_and_scenes_run_and_read_back(hass, setup_entry, lamp: La
     await setup_loaded(setup_entry, MODEL, effect_categories=["scenes", "reactive"])
 
     state = await call(hass, ENTITY, effect="Energetic")
-    assert lamp.mode is not None and lamp.mode[0] == EARLY_MUSIC
+    assert lamp.mode is not None and lamp.mode[0] == MUSIC_MODE_0C
     assert state.attributes["effect"] == "Energetic"
 
     for scene in scenes:
@@ -675,7 +675,7 @@ async def test_dreamview_the_lamp_reports_unasked_is_taken(hass, hass_client, se
     assert observed["dreamview_members"][:3] == [1, 1, 0]
 
 
-@_lamps(UPLOADS, NO_UPLOADS, EARLY)
+@_lamps(UPLOADS, NO_UPLOADS, SELECTOR_ONLY)
 async def test_same_brightness_is_read_from_firmware_1_09_on_hardware_3_02_01(setup_entry, lamp: Lamp) -> None:
     await setup_loaded(setup_entry, MODEL)
     read = {data[1] for data in lamp.written if data[0] == QUERY_PREFIX}
@@ -902,7 +902,7 @@ def _entry():
     return govee_entry(MODEL.sku, title="Govee HVIDEO")
 
 
-@_lamps(UPLOADS, NO_UPLOADS, EARLY)
+@_lamps(UPLOADS, NO_UPLOADS, SELECTOR_ONLY)
 async def test_camera_controls_write_and_read_back(hass, setup_entry, lamp: Lamp) -> None:
     entry = _entry()
     entry.add_to_hass(hass)

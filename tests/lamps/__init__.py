@@ -61,7 +61,7 @@ HRGBIC = synthetic(
     "HRGBIC", _strip, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("10/1",)
 )
 HTRANSFER = synthetic("HTRANSFER", _receiver, reads=())
-EARLY_RECEIVER = synthetic("HVIDEO", _receiver, reads=())
+POWER_ONLY_HVIDEO = synthetic("HVIDEO", _receiver, reads=())
 SYNTHETIC_MODELS = {
     product.sku: product
     for product in (HRGBIC, HSCENEFORMAT, HPAGES, PARTS, INDEXED_PARTS, BULK, NATIVE, ACCUMULATION, HVIDEO)

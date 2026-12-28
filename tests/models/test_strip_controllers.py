@@ -1,4 +1,4 @@
-"""Controller selection across the early RGBIC firmware boundary."""
+"""Controller selection across the RGBIC strip firmware boundary."""
 
 import asyncio
 from dataclasses import replace
@@ -117,7 +117,7 @@ def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
 
 @pytest.mark.parametrize("selector", [0x02, 0x0B, 0x0D, 0x15])
 @pytest.mark.parametrize("kelvin", [-1, 0, 4000])
-def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
+def test_h6127_1_03_on_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
     model = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     reply = status.decode(model, frame(0xAA, 5, selector, 0, kelvin.to_bytes(2, signed=True)))
     assert isinstance(reply, status.Reply)
@@ -125,7 +125,7 @@ def test_early_10_3_whole_colour_uses_signed_kelvin(selector, kelvin) -> None:
     assert reply.fields.get(("colour", 1)) == (kelvin if kelvin > 0 else None)
 
 
-def test_early_10_3_blending_keeps_one_section_with_own_music_and_uploads() -> None:
+def test_h6127_1_03_on_10_3_blending_keeps_one_section_with_own_music_and_uploads() -> None:
     model = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     assert model.segments == 1
     assert frames(model, Query(Read.COLOUR_MODE)) == [frame(0xAA, 5, 1)]
@@ -217,7 +217,7 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
 @pytest.mark.parametrize(("hardware", "wait"), [("1.00.03", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
 def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware: str, wait: float) -> None:
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
-    early = set()
+    waits = set()
     for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
         for firmware in ("1.02.00", "1.04.00", "1.08.00"):
             model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware=hardware)
@@ -226,8 +226,8 @@ def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware
             except ValueError:
                 continue
             if sent[0][0] == COUNTED_UPLOAD_PREFIX:
-                early.add(before_write_interval(model, palette))
-    assert early in ({wait}, set())
+                waits.add(before_write_interval(model, palette))
+    assert waits in ({wait}, set())
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2"])

@@ -149,7 +149,7 @@ class Speaks:
     advertised: dict[int, bytes] = field(default_factory=lambda: _CHOSEN)  # manufacturer data, keyed as HA keys it
     part_count: int | None = None
     native: bool = False  # native A3/58 acknowledgements carry a prefix before the status
-    early: bool = False  # speaks the early command language: its own colour and music selectors, A1 uploads
+    kelvin_static: bool = False  # static colour-mode replies use static_0b (0x0b), carrying only the Kelvin
     whole_colour: bool = False  # static colour-mode replies use whole_static (0x0d)
     wifi: tuple[bytes, bytes] | None = None  # the Wi-Fi chip's firmware and hardware, on a lamp that has one
     lights: int | None = None  # the lights it counts installed, on a lamp that reports them
@@ -707,7 +707,7 @@ class Lamp:
             if self.speaks.flagged_colour:
                 return b"\x02" + direct + bytes([bool(self.kelvin)]) + companion
             return bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
-        if self.speaks.early:
+        if self.speaks.kelvin_static:
             return bytes([Cmd.MultiSub.static_0b]) + self.kelvin.to_bytes(2)
         if self.bar_kelvin:
             return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + b"".join(k.to_bytes(2) for k in self.bar_kelvin)

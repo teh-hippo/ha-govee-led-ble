@@ -26,7 +26,7 @@ def _h6199(protocol, firmware, hardware):
         ),
         pages="colour_segments" if protocol == 1 else "segments",
         advertised={0x8803: bytes([0xEC, 0, protocol, 1])},
-        early=protocol == 1,
+        kelvin_static=protocol == 1,
         firmware=firmware,
         hardware=hardware,
     )
@@ -84,7 +84,7 @@ def test_workshop_unavailable(sku, protocol, firmware, hardware):
         ("H6042", 402, False),
         ("H6046", 402, False),
         ("H6053", 402, False),
-        pytest.param(_h6199(1, b"1.06.01", b"1.00.00"), 402, False, id="early"),
+        pytest.param(_h6199(1, b"1.06.01", b"1.00.00"), 402, False, id="counted-uploads"),
         pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), 402, False, id="standard"),
         pytest.param(_h6199(2, b"1.07.02", b"3.05.00"), 402, False, id="standard-later-board"),
         pytest.param(_h6199(3, b"1.07.02", b"3.04.00"), 402, False, id="newer-3"),

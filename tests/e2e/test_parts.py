@@ -264,7 +264,7 @@ async def test_a_request_a_part_cannot_take_is_refused_before_anything_is_sent(h
         assert not lamp.power
 
 
-EARLY_GRADUAL = replace(PARTS, describe=partial(describe, early=True))
+GRADUAL_14_PARTS = replace(PARTS, describe=partial(describe, gradual_14=True))
 
 
 @pytest.mark.parametrize(
@@ -296,7 +296,7 @@ async def test_standalone_power_on_behaviour_reads_writes_and_handles_unknown_by
     ("lamp", "register"),
     [
         (Speaks(resolve_for(PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
-        (Speaks(resolve_for(EARLY_GRADUAL), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_14),
+        (Speaks(resolve_for(GRADUAL_14_PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_14),
     ],
     indirect=["lamp"],
 )

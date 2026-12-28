@@ -40,7 +40,7 @@ def _original(firmware: str) -> Speaks:
         "colour_segments",
         4,
         {0x8803: bytes.fromhex("ec000101")},
-        early=True,
+        kelvin_static=True,
         wifi=wifi,
     )
 
