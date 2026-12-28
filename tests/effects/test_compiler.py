@@ -1238,8 +1238,6 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
 
     assert reported.music == Music(strip_music(13), sensitivity_max=99)
     assert reported.segments == (7 if isinstance(sections, SectionLayout) else sections)
-    if isinstance(sections, SectionLayout):
-        assert reported.light_capacity == 20
     # At 13 lights day_and_night allows at most 6 segments, not 10.
     content = music_template(reported, "day_and_night")
     assert compile_content(reported, {**content, "parameters": {**content["parameters"], "segment_count": 6}})

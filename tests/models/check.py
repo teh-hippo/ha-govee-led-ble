@@ -54,7 +54,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.studio.projection import templates
 from tests.fake_lamp import mode_colours
 from tests.frames import frame
-from tests.models import supports_static_restore
+from tests.models import factory_lights, supports_static_restore
 
 _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_RGB,
@@ -345,9 +345,7 @@ def _controls(model: Resolved) -> list[str]:
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
     if Control.LIGHT_COUNT in model.controls and (
-        not isinstance(model.geometry.sections, SectionLayout)
-        or not isinstance(model.light_capacity, int)
-        or model.light_capacity < 1
+        not isinstance(model.geometry.sections, SectionLayout) or factory_lights(model) < 1
     ):
         errors.append("light count control needs a section layout and a positive factory light count")
     if any(action.recounts for action in model.actions) and (
@@ -363,7 +361,7 @@ def _controls(model: Resolved) -> list[str]:
             or strings is None
             or min(strings.counts) < 1
             or strings.per_string < 1
-            or strings.maximum * strings.per_string > (model.light_capacity or 0)
+            or strings.maximum * strings.per_string > factory_lights(model)
             or sum(
                 ConnectRead(read) in model.identity_reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )

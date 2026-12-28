@@ -2214,7 +2214,6 @@ async def test_dynamic_sections_keep_factory_count_below_section_product(hass, l
         lamp.versions[Domain.physical_ic_count] = (19).to_bytes(2)
         await device.submit(Query(Read.PHYSICAL_IC_COUNT))
         assert (device.identity.current.lights, device.identity.current.segments) == (19, 10)
-        assert device.identity.current.light_capacity == 19
     finally:
         await device.release()
 

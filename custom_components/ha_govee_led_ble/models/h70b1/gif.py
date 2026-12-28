@@ -77,15 +77,13 @@ def _frames(raw: Mapping[str, Any]) -> list[_Frame]:
 
 
 def _thinned(images: list[bytes], delays: list[int], count: int) -> list[_Frame]:
-    """Keep `count` frames spread evenly through the GIF, fewer while over the budget.
+    """Keep `count` frames spread evenly through the GIF, fewer while over the budget, which any one frame fits.
 
     Each kept frame lasts until the next, and like the reference that lasting is written over the frame's own delay,
     so a retry after overflowing the budget adds up delays already added.
     """
-    if count < 1:
-        raise EffectError("a frame of this GIF is too detailed for the curtain")
     if count == 1:
-        return [(images[0], delays[0])] if len(images[0]) <= _BUDGET else _thinned(images, delays, 0)
+        return [(images[0], delays[0])]
     step = len(images) // (count - 1)
     spread = (count - 1) * step
     kept: list[int] = []

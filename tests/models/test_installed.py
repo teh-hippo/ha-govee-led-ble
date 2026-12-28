@@ -23,6 +23,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import reply_keys
 from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
+from tests.models import factory_lights
 
 
 @pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H66A0"])
@@ -217,7 +218,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
 async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
     speaks = lamp.speaks
     unreadable = reported >= 0x1000 and speaks.model.sku in UNREADABLE_LARGE_COUNT
-    limit = 0x7FFF if speaks.model.sku == "H8604" else speaks.model.light_capacity
+    limit = 0x7FFF if speaks.model.sku == "H8604" else factory_lights(speaks.model)
     expected = limit if reported > 0 and not unreadable else speaks.lights
     sections = speaks.model.geometry.sections
     lamp.white_balance_position = b"\x01"  # the HDMI-free video lamps report a position before setup completes

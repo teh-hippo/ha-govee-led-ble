@@ -85,12 +85,7 @@ class GoveeNumber(GoveeEntity, NumberEntity):
     def native_max_value(self) -> float:
         if counts := self._counts:
             return float(counts[-1])
-        if self._bounds:
-            return float(self._bounds[1])
-        capacity = self.coordinator.resolved.light_capacity
-        if capacity is None:
-            capacity = max(m.light_capacity for m in self.coordinator.model.variants if m.light_capacity is not None)
-        return float(capacity)
+        return float(self._bounds[1]) if self._bounds else super().native_max_value
 
     @property
     def available(self) -> bool:

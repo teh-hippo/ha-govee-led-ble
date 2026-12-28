@@ -80,6 +80,14 @@ def test_spin_editor_sets_every_layer_and_keeps_its_directions(sku: str) -> None
         draft["grouped"]["value"] = 251
         with pytest.raises(EffectError, match="150 to 250"):
             compile_content(model, draft)
+        for palettes, error in (
+            ([[[1, 2, 3]], [[1, 2, 3]]], "one template colour group"),
+            ([[]], "1 to 8 colours"),
+            ([[[1, 2, 3]] * 9], "1 to 8 colours"),
+        ):
+            draft["grouped"].update(palettes=palettes, value=160)
+            with pytest.raises(EffectError, match=error):
+                compile_content(model, draft)
 
 
 @pytest.mark.parametrize("sku", ["H7020", "H7029"])

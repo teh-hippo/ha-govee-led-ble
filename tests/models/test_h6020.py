@@ -461,6 +461,7 @@ def test_speaker_writes_wait_on_what_is_playing(player: str, switched_off: int, 
         else:
             with pytest.raises(ValueError, match=r"playback|playing"):
                 prepare(value, fresh)
+        assert prepare(value, {}) is None  # nothing is sent until the lamp says what is playing
 
 
 @pytest.mark.parametrize(

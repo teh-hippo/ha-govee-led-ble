@@ -458,6 +458,8 @@ async def test_library_round_trip_and_permissions(hass, setup_entry, hass_ws_cli
     assert denied["error"]["code"] == "unauthorized"
     assert (await ws(client, "devices"))["result"]["devices"] == []
     assert (await ws(client, "device", config_entry_id=entry.entry_id))["error"]["code"] == "unauthorized"
+    er.async_get(hass).async_remove(ENTITY)  # without the light there is no policy to follow
+    assert (await ws(client, "device", config_entry_id=entry.entry_id))["error"]["code"] == "unauthorized"
 
 
 async def test_library_subscription_tracks_other_editors(hass, setup_entry, hass_ws_client) -> None:
@@ -498,8 +500,9 @@ async def test_invalid_apply_requests_leave_lamp_untouched(hass, setup_entry, ha
         {"content": PAINT, "origin_id": "orphan"},
         {"content": PAINT, "diy_code": True},
         {"content": {"kind": "x" * 100000}},
+        {"content": PAINT, "updated_at": "yesterday"},
     ):
-        result = await ws(client, "apply", **target, **fields)
+        result = await ws(client, "apply", **{**target, **fields})
         assert result["error"]["code"] == "invalid_format", result
     stale = await ws(client, "apply", **target, item_id=item["id"], expected_version=2)
     assert stale["error"]["code"] == "conflict"

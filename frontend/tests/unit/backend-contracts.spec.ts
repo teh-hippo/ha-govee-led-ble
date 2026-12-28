@@ -33,6 +33,7 @@ interface LiveBackendContracts {
 
 const repositoryRoot = resolve(import.meta.dirname, "../../..");
 let liveContracts: LiveBackendContracts;
+const BUILD_ALL_LAMPS_MS = 60_000; // Python resolves every lamp first, which a slow machine takes over 10 s to do
 
 beforeAll(() => {
   const python = existsSync(resolve(repositoryRoot, ".venv/bin/python"))
@@ -143,7 +144,7 @@ print(json.dumps({
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
   }));
-});
+}, BUILD_ALL_LAMPS_MS);
 
 const content: EffectContent[] = [
   { kind: "static_rgb", segments: [[255, 0, 0], null], rgb_scale: 100 },

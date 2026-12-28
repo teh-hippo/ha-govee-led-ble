@@ -192,7 +192,7 @@ async def test_light_count_number_updates_segments_live_without_dropping_hold(ha
     assert float(hass.states.get(number_id).state) == 12
     coordinator = entry.runtime_data
     assert coordinator.resolved.lights == 12
-    assert coordinator.resolved.light_capacity == LIGHTS
+    assert float(hass.states.get(number_id).attributes["max"]) == LIGHTS
     assert coordinator.resolved.segments == 3
     snapshot = coordinator.device.static_snapshot()
     assert snapshot is not None
@@ -301,7 +301,7 @@ async def test_an_adjusted_count_never_confirms_a_calibration(hass, setup_entry,
     lamp.power = True
     entry, number_id = await _counted_number(hass, setup_entry)
     device = entry.runtime_data.device
-    count = {"normal": LIGHTS, "maximum": device.identity.current.light_capacity}[requested]
+    count = {"normal": LIGHTS, "maximum": device.identity.current.installation.counts[-1]}[requested]
     lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2)
     lamp.light_count_reply = {4: "unanswered"}  # the lamp applies nothing, so only the readback could confirm it
 

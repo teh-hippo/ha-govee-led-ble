@@ -5,6 +5,7 @@ import io
 import json
 import os
 import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -260,6 +261,11 @@ def _noisy(count: int) -> list[str]:
     return [_png(*(tuple(os.urandom(3)) for _ in range(520))) for _ in range(count)]
 
 
+def test_a_one_frame_gif_keeps_its_picture_and_timing() -> None:
+    _, pictures = _gif_upload((_noisy(1)[0], 700))
+    assert [duration for duration, _ in pictures] == [70]
+
+
 def test_a_gif_too_large_for_the_curtain_keeps_evenly_spread_frames_for_its_whole_length() -> None:
     _, pictures = _gif_upload(*((image, 100) for image in _noisy(9)))
     assert 1 < len(pictures) < 9
@@ -275,6 +281,8 @@ def test_the_most_frames_that_fit_one_upload_all_play_and_save_within_the_docume
 
 
 _RGB = base64.b64decode(_png(*[(0, 0, 0)] * 520))
+_ROWS = zlib.compress(bytes([1] + [0] * 60) * 26)  # each row says it is stored as differences
+_FILTERED = _RGB[:33] + struct.pack(">I", len(_ROWS)) + b"IDAT" + _ROWS + bytes(4)
 _GREY = _RGB.replace(_RGB[8:33], _RGB[8:24] + bytes([8, 0, 0, 0, 0]) + _RGB[29:33])
 
 
@@ -286,6 +294,9 @@ _GREY = _RGB.replace(_RGB[8:33], _RGB[8:24] + bytes([8, 0, 0, 0, 0]) + _RGB[29:3
         ([{"image": base64.b64encode(png([(0, 0, 0)] * 20, 20)).decode(), "duration": 100}], "20 by 26 RGB PNG"),
         ([{"image": base64.b64encode(_GREY).decode(), "duration": 100}], "20 by 26 RGB PNG"),
         ([{"image": "not a picture", "duration": 100}], "20 by 26 RGB PNG"),
+        ([{"image": base64.b64encode(b"GIF89a").decode(), "duration": 100}], "20 by 26 RGB PNG"),
+        ([{"image": base64.b64encode(_FILTERED).decode(), "duration": 100}], "20 by 26 RGB PNG"),
+        (["not a frame"], "only image and duration"),
         ([{"image": base64.b64encode(_RGB[:-20]).decode(), "duration": 100}], "20 by 26 RGB PNG"),
         ([{"image": _png(*[(0, 0, 0)] * 520)}], "only image and duration"),
     ],

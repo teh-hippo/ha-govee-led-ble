@@ -10,9 +10,11 @@ from homeassistant.const import STATE_ON
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h6199.colour import colour_or_its_reported_white
 from custom_components.ha_govee_led_ble.models.h6199.palette import PALETTE
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting
+from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
@@ -294,3 +296,10 @@ def test_scene_uploads_read_the_board_from_the_shape_of_its_hardware(hardware, u
 def test_palette_music_is_sent_at_one_speed() -> None:
     music = next(family for family in PALETTE.families if family.key == "music")
     assert music.fixed_speed == 50
+
+
+def test_protocol_1_1_accepts_the_temperature_it_was_sent_beside_a_picked_colour() -> None:
+    whites = KelvinRange(2000, 9000)
+    assert colour_or_its_reported_white((255, 0, 0), 2000, whites)
+    assert not colour_or_its_reported_white((255, 0, 0), 9000, whites)
+    assert not colour_or_its_reported_white(4000, 2000, whites)

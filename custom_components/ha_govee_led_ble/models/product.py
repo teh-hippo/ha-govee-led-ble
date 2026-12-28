@@ -1294,14 +1294,6 @@ class Resolved:
         return frozenset(values)
 
     @property
-    def light_capacity(self) -> int | None:
-        """The uncut factory light count, preserved when `SectionLayout` resolves a reported count."""
-        sections = self.geometry.sections
-        if isinstance(sections, SectionLayout):
-            return sections.max_lights or self.geometry.lights
-        return self.geometry.lights
-
-    @property
     def lights(self) -> int | None:
         return self.geometry.lights
 
