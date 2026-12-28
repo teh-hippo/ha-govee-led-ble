@@ -938,6 +938,17 @@ def test_preset_sensitivity_skips_upload(sku: str, protocol: str, firmware: str,
         assert frames(model, only) == [start]
 
 
+def test_h1ab2_day_and_night_speed() -> None:
+    model = resolve_for(registry.MODELS["H1AB2"])
+    assert model.music
+    mode = model.music.mode("day_and_night")
+    assert mode and mode.preset
+    assert mode.preset.settings["speed"] == 50
+    assert (mode.parameters["speed"].minimum, mode.parameters["speed"].maximum) == (1, 100)
+    body = b"".join(packet[2:-1] for packet in frames(model, MusicIntent(mode.slug, power_on=False))[:-1])
+    assert bytes((mode.preset.settings["piece_count"], 50, 0)) in body
+
+
 @pytest.mark.parametrize(
     ("sku", "protocol", "firmware"),
     [

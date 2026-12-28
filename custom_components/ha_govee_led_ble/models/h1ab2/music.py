@@ -4,6 +4,7 @@ from ..vocab import (
     MUSIC_PALETTE,
     MusicCode,
     MusicMode,
+    MusicParameterSpec,
     MusicPreset,
     counted_palette,
     fountain,
@@ -66,6 +67,17 @@ _SHINY = MusicMode(
 )
 
 
+def _day_and_night(lights: int) -> MusicMode:
+    """It starts faster than on other strips and takes a wider speed range."""
+    mode = scaled_day_and_night(lights)
+    assert mode.preset
+    return replace(
+        mode,
+        preset=MusicPreset(mode.preset.palette, {**mode.preset.settings, "speed": 50}),
+        parameters={**mode.parameters, "speed": MusicParameterSpec("number", 50, 1, 100)},
+    )
+
+
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_LIVE,
@@ -74,7 +86,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             hopping(lights),
             replace(scaled_piano_keys(lights), code=MusicCode.piano_keys_alternate),
             fountain(lights, fewest_pieces=0),
-            scaled_day_and_night(lights),
+            _day_and_night(lights),
             _BLOOM,
             _SHINY,
         ),
