@@ -105,7 +105,7 @@ types:
     instances:
       count_unreadable:
         value: count >= 0x1000
-        doc: The app's reread of so large a count fails, so the count stays as it was.
+        doc: Rereading so large a count fails, so the count stays as it was.
   write:
     seq:
       - id: header

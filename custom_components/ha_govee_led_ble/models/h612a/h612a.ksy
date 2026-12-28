@@ -924,7 +924,7 @@ types:
     instances:
       count_unreadable:
         value: first_count >= 0x1000 or second_count >= 0x1000
-        doc: The app's reread of so large a count fails, so the count and sections stay as they were.
+        doc: Rereading so large a count fails, so the count and sections stay as they were.
       count:
         value: first_count + second_count
   installed_light_count_reply:

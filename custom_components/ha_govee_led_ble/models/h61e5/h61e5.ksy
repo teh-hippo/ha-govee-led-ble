@@ -1183,7 +1183,7 @@ types:
     instances:
       count_unreadable:
         value: count >= 0x1000
-        doc: The app's reread of so large a count fails, so the count stays as it was.
+        doc: Rereading so large a count fails, so the count stays as it was.
   power_on_reply:
     seq:
       - id: unknown_prefix
