@@ -561,6 +561,11 @@ H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 or late
 H60A6 offers no music.  The light has no music modes of its own; the app's music tab uses the phone's microphone.
 H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
 H60A6 Spatial flows turned up, down or left now send the flow the same way the app does.
+H60A6 Gradient Block keeps its minimum blocks below its maximum.  Saved designs with the two equal no longer apply.
+H60A6 Flow, Diffuse and Gather call their switch **Reverse**.
+H60B0 on protocol 1/3 needs at least two colours for every side and top fade except Top jump.  Saved fades with one colour no longer apply.
+H60B0 fade templates start with seven colours.  On protocol 1/3, side Gleam starts on a black background and side Meteor at speed 25.
+H6093 projection designs with the aurora off keep both aurora channels, both off.
 Saved designs keep their names and templates.  These names are now reserved for new saves.
 The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
 Earlier rebuilds offered preset 15 as family 774, which belongs to H70Dx.
