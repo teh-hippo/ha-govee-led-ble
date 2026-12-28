@@ -377,7 +377,7 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
         "wifi_firmware": wifi_firmware,
         "wifi_hardware": wifi_hardware,
     }
-    controller = context.get("original_controller")
+    controller = context.get("identified_by")
     if sku == "H6182":
         # Replay the command profile directly.  No discovery name was recorded.
         inputs["protocol_id"] = H6182_COMMAND_PROFILES[protocol_type, protocol_code]
@@ -400,7 +400,7 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
         assert session.ready and not session.encrypted
         marker = None
     qualification = {
-        "original_controller": controller,  # "name", "versions" or absent
+        "identified_by": controller,  # "name", "versions" or absent
         "plaintext_marker": marker,
         "configured": configured,
     }

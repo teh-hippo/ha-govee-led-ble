@@ -27,7 +27,7 @@ class Identity(NamedTuple):
     firmware: str | None = None
     hardware: str | None = None
     wifi: tuple[str, str] | None = None  # Wi-Fi firmware, Wi-Fi hardware
-    original_controller: str | None = None  # how the coordinator qualified it: "name" or "versions"
+    identified_by: str | None = None  # how the coordinator qualified the controller: "name" or "versions"
     plaintext_marker: bool = False  # the lamp answered in plaintext, which the versions route may require
     configured: tuple[str, ...] = ()  # which of firmware and hardware were entered by hand, not read
 
@@ -49,7 +49,7 @@ def identity_context(identity: Identity) -> dict[str, Any]:
     }
     optional = {
         "wifi": list(identity.wifi) if identity.wifi else None,
-        "original_controller": identity.original_controller,
+        "identified_by": identity.identified_by,
         "plaintext_marker": identity.plaintext_marker or None,
         "configured": list(identity.configured) or None,
     }
@@ -58,8 +58,8 @@ def identity_context(identity: Identity) -> dict[str, Any]:
 
 def label(identity: Identity) -> str:
     parts = []
-    if identity.original_controller:
-        parts.append(f"{IDENTIFIED_BY_LABEL}-{identity.original_controller}")
+    if identity.identified_by:
+        parts.append(f"{IDENTIFIED_BY_LABEL}-{identity.identified_by}")
     if identity.plaintext_marker:
         parts.append(PLAINTEXT_MARKER_LABEL)
     if identity.configured:
@@ -570,9 +570,9 @@ CAPTURED_LABELS: dict[str, dict[str, Identity]] = {
     },
     "H618A": {
         "unidentified": Identity(),
-        "legacy": Identity(None, None, "1.05.00", "1.00.01"),
+        "fw1.05.00-hw1.00.01": Identity(None, None, "1.05.00", "1.00.01"),
         "pact3-hw3": Identity(3, 1, "1.05.00", "3.00.00"),
-        "modern": Identity(None, None, "1.06.00", "1.00.02"),
+        "fw1.06.00-hw1.00.02": Identity(None, None, "1.06.00", "1.00.02"),
     },
     "H6199": {
         "no-pact": Identity(),

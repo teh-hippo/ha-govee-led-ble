@@ -47,7 +47,7 @@ FAILURES: tuple[Failure, ...] = (
         (sku, label, prefix, "refused", LISTED_PROTOCOL_ONLY)
         for sku, labels in {
             **dict.fromkeys(("H617A", "H617C", "H617E", "H617F", "H619A"), ("fw",)),
-            "H618A": ("modern", "legacy", "fw"),
+            "H618A": ("fw",),
         }.items()
         for label in labels
         for prefix in ("music.", "effect.music.", "effect.advanced.template:native-diy:501")
@@ -69,7 +69,13 @@ FAILURES: tuple[Failure, ...] = (
             "H617C": ("fw1.05.99-hw1.00.02", "fw1.06.00-hw1.00.01", "fw1.06.00-hw1.00.02"),
             "H617E": ("fw1.05.99-hw1.00.02", "fw1.06.00-hw1.00.01", "fw1.06.00-hw1.00.02"),
             "H617F": ("fw1.05.99-hw1.00.03", "fw1.06.00-hw1.00.02", "fw1.06.00-hw1.00.03"),
-            "H618A": ("fw1.06.00-hw1.00.01", "legacy", "modern", "pact3-hw3", "pact3.1-fw1.05.00-hw2.99.99"),
+            "H618A": (
+                "fw1.05.00-hw1.00.01",
+                "fw1.06.00-hw1.00.01",
+                "fw1.06.00-hw1.00.02",
+                "pact3-hw3",
+                "pact3.1-fw1.05.00-hw2.99.99",
+            ),
             "H619A": ("fw1.05.99-hw1.00.02", "fw1.06.00-hw1.00.01", "fw1.06.00-hw1.00.02"),
         }.items()
         for label in labels
@@ -305,7 +311,7 @@ FAILURES: tuple[Failure, ...] = (
     *(
         (sku, label, f"=query.segments.{page}", "extra" if page == last else "differs", SECTIONS_WITH_LEVELS)
         for sku, last, labels in (
-            ("H618A", 5, ("fw1.06.00-hw1.00.01", "legacy", "pact3.1-fw1.05.00-hw2.99.99")),
+            ("H618A", 5, ("fw1.05.00-hw1.00.01", "fw1.06.00-hw1.00.01", "pact3.1-fw1.05.00-hw2.99.99")),
             ("H619A", 4, ("fw1.05.99-hw1.00.02", "fw1.06.00-hw1.00.01")),
         )
         for label in labels

@@ -702,12 +702,12 @@ def _capture(sku: str, p: ModelProfile, identity: Identity) -> dict[str, Any]:
     return records
 
 
-def original_controller_qualified(sku: str, identity: Identity) -> bool:
+def controller_identified(sku: str, identity: Identity) -> bool:
     """The coordinator qualifies by the advertised name, or by the profile's own versions (and marker) without an ID."""
-    if identity.original_controller != "versions":
-        return identity.original_controller == "name"
+    if identity.identified_by != "versions":
+        return identity.identified_by == "name"
     revision = get_profile(sku).original_controller_revision
-    assert revision is not None, f"{sku} has no original-controller versions"
+    assert revision is not None, f"{sku} has no versions that identify its controller"
     return (
         (identity.pact_type, identity.pact_code) == (None, None)
         and (identity.firmware, identity.hardware) == (revision.firmware, revision.hardware)
@@ -734,7 +734,7 @@ def revision_profile(sku: str, identity: Identity) -> ModelProfile:
         firmware=firmware,
         firmware_source=source if firmware is not None else None,
         hardware=hardware,
-        original_controller=original_controller_qualified(sku, identity),
+        original_controller=controller_identified(sku, identity),
     )
 
 
