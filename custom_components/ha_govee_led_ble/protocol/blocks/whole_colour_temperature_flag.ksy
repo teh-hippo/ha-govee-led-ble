@@ -1,6 +1,6 @@
 meta:
-  id: early_whole_colour
-  title: Early whole-device RGB and temperature companion command
+  id: whole_colour_temperature_flag
+  title: Whole-device RGB with a temperature flag and companion RGB
   imports:
     - shared_values
 doc: |

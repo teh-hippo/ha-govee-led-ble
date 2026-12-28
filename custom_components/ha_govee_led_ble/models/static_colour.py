@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
-from ..protocol.writers import early_whole_colour, masked_colour, standard_commands, whole_colour
+from ..protocol.writers import masked_colour, standard_commands, whole_colour, whole_colour_temperature_flag
 from .status import ColourMode
 
 _FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
@@ -154,7 +154,7 @@ send_section_rgb_and_kelvin = standard_commands.static_colour
 send_section_rgb = masked_colour.static_colour
 send_whole = whole_colour.static_colour
 send_whole_preview_in_direct = whole_colour.companion_static_colour
-send_whole_temperature_flag = early_whole_colour.static_colour
+send_whole_temperature_flag = whole_colour_temperature_flag.static_colour
 
 
 @dataclass(frozen=True, slots=True)

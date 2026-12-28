@@ -90,7 +90,7 @@ _.is_calm  # protocol/writers/register_brightness_commands.py music_selector
 _.static_sub  # protocol/writers/standard_commands.py
 _.reserved  # protocol/writers/standard_commands.py inline video selector
 _.rgb_preview
-_.is_temperature  # protocol/writers/early_whole_colour.py; generated colour serializer
+_.is_temperature  # protocol/writers/whole_colour_temperature_flag.py; generated colour serializer
 _.heavy_bass
 _.zeros
 _.num_layers

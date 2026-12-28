@@ -4,7 +4,7 @@ from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import child, rgb_node, serialize_frame
 
-Whole = load_generated_class("early_whole_colour", "EarlyWholeColour")
+Whole = load_generated_class("whole_colour_temperature_flag", "WholeColourTemperatureFlag")
 
 
 def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
