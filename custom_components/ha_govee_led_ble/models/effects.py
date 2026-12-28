@@ -86,6 +86,7 @@ class NativeFamily:
     writes_default_speed: bool = False  # its ranged speed is written even when nobody chose one
     rewrite_scene: Callable[[bytes], bytes] | None = None  # its catalogue body as the lamp's editor writes it
     marked: bool = False  # its catalogue bodies start with a marker that the lamp is never sent
+    before_write_interval: float | None = None  # seconds before each write of its catalogue scenes; None: the route's
 
     def from_catalogue(self, body: bytes) -> bytes:
         if not self.marked:

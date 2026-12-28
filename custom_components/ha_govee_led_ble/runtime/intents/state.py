@@ -123,7 +123,13 @@ def before_write_interval(m: Resolved, intent: Intent) -> float | None:
     if isinstance(intent, MusicIntent):
         return m.music_spec.before_write_interval if m.music_spec else None
     if isinstance(intent, Scene):
-        return m.scenes.before_write_interval if m.scenes else None
+        if m.scenes is None:
+            return None
+        scene = m.scenes.by_name.get(intent.key)
+        family = None if scene is None or scene.native_family is None else m.native_families.get(scene.native_family)
+        if family is not None and family.before_write_interval is not None:
+            return family.before_write_interval
+        return m.scenes.before_write_interval
     route = _route(m, intent)
     return route.before_write_interval if route else None
 
