@@ -198,12 +198,22 @@ def test_the_last_override_naming_the_model_sets_its_speed() -> None:
     assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
 
 
-def test_every_effect_keeps_its_own_speed() -> None:
+def test_brightness_speeds_go_by_position() -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    config = json.loads(entry["speedInfo"]["config"])
+    config[0]["bright"] = [{"brightPage": 7, "brightValue": [1, 2, 3]}]
+    entry["speedInfo"]["config"] = json.dumps(config)
+    [page, *_] = build_catalogue(raw, SKU)["effects"][0]["speed"]["pages"]
+    assert page["brightness"] == [{"block": 0, "values": [1, 2, 3]}]
+
+
+def test_only_the_first_effect_offers_a_speed() -> None:
     raw = _raw()
     scene = raw["data"]["categories"][0]["scenes"][0]
     scene["lightEffects"].append(_effect(12, speedInfo=scene["lightEffects"][0]["speedInfo"]))
     first, second = build_catalogue(raw, SKU)["effects"][:2]
-    assert "speed" in first and "speed" in second
+    assert "speed" in first and "speed" not in second
 
 
 def test_exact_sku_empty_body_override_is_a_direct_scene() -> None:
