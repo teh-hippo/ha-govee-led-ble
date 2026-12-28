@@ -552,6 +552,7 @@ Lamps whose pieces follow their light count take it until they report that count
 H6053 counts as one piece on protocol 1/1 unless the hardware is 1.00.00 or later with firmware 1.00.12 or later, so other bars on 1/1 still take no colour for the whole lamp.
 H60A6 offers no music.  The light has no music modes of its own; the app's music tab uses the phone's microphone.
 H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather, Scanning1, Scanning2, Breathe1, Breathe2, Spin1, Spin2, Gradient Block, Fade and Finger sketch.
+H60A6 Spatial flows turned up, down or left now send the flow the same way the app does.
 Saved designs keep their names and templates.  These names are now reserved for new saves.
 The v7.41.0 native validator accepted only families 797 and 798 for H60A6.
 Earlier rebuilds offered preset 15 as family 774, which belongs to H70Dx.
