@@ -904,6 +904,15 @@ def test_floor_lamp_preset_sensitivity_skips_upload(sku: str, protocol: str, fir
         assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
 
 
+@pytest.mark.parametrize(("sku", "protocol"), [("H6046", "1/1"), ("H6053", "1/1"), ("H6053", "2/1")])
+def test_bar_preset_sensitivity_skips_upload(sku: str, protocol: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware="1.08.00")
+    for slug in ("beat", "torch", "rainbow_ring", "glitter"):
+        full = MusicIntent(slug, 37, power_on=False)
+        packets = frames(model, full)
+        assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
+
+
 @pytest.mark.parametrize("sku", ["H6097", "H6099"])
 def test_tv_backlight_sensitivity_skips_upload(sku: str) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.00.11")

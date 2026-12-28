@@ -14,6 +14,7 @@ from ..vocab import (
     MusicMode,
     MusicPreset,
     replace,
+    sensitivity_alone,
 )
 
 _WIRE = schema_root("h6053")
@@ -59,39 +60,41 @@ _BASE_MODES = (
 
 _WITH_PALETTE_MODES = (
     *_BASE_MODES,
-    MusicMode(
-        "beat",
-        MusicCode.beat_palette,
-        MusicPreset((RED, GREEN, BLUE), {}),
-        palette_range=(2, 8),
-        colour_modes=(),
-        default_colour_mode=None,
-        supports_calm=False,
-    ),
-    MusicMode(
-        "torch",
-        MusicCode.torch,
-        MusicPreset(MUSIC_PALETTE, {}),
-        colour_modes=(),
-        default_colour_mode=None,
-        supports_calm=False,
-    ),
-    MusicMode(
-        "rainbow_ring",
-        MusicCode.shiny_palette,
-        MusicPreset(MUSIC_PALETTE, {}),
-        palette_range=(6, 8),
-        colour_modes=(),
-        default_colour_mode=None,
-        supports_calm=False,
-    ),
-    MusicMode(
-        "glitter",
-        MusicCode.glitter_palette,
-        MusicPreset(MUSIC_PALETTE, {}),
-        colour_modes=(),
-        default_colour_mode=None,
-        supports_calm=False,
+    *sensitivity_alone(
+        MusicMode(
+            "beat",
+            MusicCode.beat_palette,
+            MusicPreset((RED, GREEN, BLUE), {}),
+            palette_range=(2, 8),
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=False,
+        ),
+        MusicMode(
+            "torch",
+            MusicCode.torch,
+            MusicPreset(MUSIC_PALETTE, {}),
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=False,
+        ),
+        MusicMode(
+            "rainbow_ring",
+            MusicCode.shiny_palette,
+            MusicPreset(MUSIC_PALETTE, {}),
+            palette_range=(6, 8),
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=False,
+        ),
+        MusicMode(
+            "glitter",
+            MusicCode.glitter_palette,
+            MusicPreset(MUSIC_PALETTE, {}),
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=False,
+        ),
     ),
 )
 
