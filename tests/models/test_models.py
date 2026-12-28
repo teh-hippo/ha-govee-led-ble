@@ -970,7 +970,6 @@ def test_rgb_palette_controller_and_saved_slot(sku, protocol, transport) -> None
         ("H6102", "1.04.00", "1.00.04"),
         ("H6125", "1.03.01", "1.00.04"),
         ("H6127", "1.04.00", "1.00.04"),
-        ("H6117", "1.06.00", "1.00.02"),
     ],
 )
 def test_name_chosen_controller_keeps_the_device_page_palettes(sku: str, firmware: str, hardware: str) -> None:
@@ -1474,20 +1473,40 @@ def test_strip_catalogue_on_board_two(sku: str) -> None:
 @pytest.mark.parametrize(
     ("protocol", "firmware", "hardware", "gradual", "sections"),
     [
-        (None, "1.03.01", "1.00.03", 0xA3, 0xA2),
-        (None, "1.06.00", "1.00.02", 0xA3, 0xA2),
-        (None, "1.06.00", "1.00.03", 0xA3, 0xA5),
+        (None, "1.03.01", "1.00.03", 0xA3, None),
+        (None, "1.06.00", "1.00.02", 0xA3, None),
+        (None, "1.06.00", "1.00.03", 0xA3, None),
         ("1/1", "1.06.00", "1.00.03", 0x14, 0xA5),
     ],
 )
 @pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
 def test_missing_protocol_on_goods_types_17_and_18_skips_gradual_recovery(
-    sku: str, protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int
+    sku: str, protocol: str | None, firmware: str, hardware: str, gradual: int, sections: int | None
 ) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     assert frames(model, SetRegister(Register.GRADUAL, 1))[0][:3] == bytes([0x33, gradual, 1])
     assert any(step.read == Read.GRADUAL for step in model.recovery_settings) is (protocol is not None)
-    assert frames(model, Query(Read.SEGMENTS, 1))[0][1] == sections
+    if sections is not None:
+        assert frames(model, Query(Read.SEGMENTS, 1))[0][1] == sections
+
+
+@pytest.mark.parametrize(
+    ("sku", "firmware", "hardware"),
+    [
+        ("H6102", "1.00.10", "1.00.01"),
+        ("H6102", "1.06.00", "1.00.03"),
+        ("H6117", "1.06.00", "1.00.02"),
+    ],
+)
+def test_missing_protocol_on_goods_types_17_to_19_reads_power_alone(sku: str, firmware: str, hardware: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=None, firmware=firmware, hardware=hardware)
+    assert [step.read for step in model.status.connect] == [Read.POWER]
+    assert [(step.read, step.clock) for step in model.status.polled] == [(Read.POWER, Clock.EVERY_POLL)]
+    assert model.recovery_settings == ()
+    refresh = model.status.power_refresh
+    assert refresh is not None
+    assert refresh(True) == refresh(False) == (Read.COLOUR_MODE,)
+    assert model.evidence(Capability.BRIGHTNESS) == ACK
 
 
 @pytest.mark.parametrize(
