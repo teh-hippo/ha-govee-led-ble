@@ -1,6 +1,7 @@
 """Known failures for H612A and H617A to H61F5."""
 
 from .reasons import (
+    BLANK_SCREEN_UNREAD_SAME_TONE,
     DIY_DESTINATION_FROM_ONE,
     LIVE_SCREEN_COLOUR_MODE_SELECTOR,
     NORMAL_TEMPLATES,
@@ -316,5 +317,16 @@ FAILURES: tuple[Failure, ...] = (
         )
         for label in labels
         for page in range(1, last + 1)
+    ),
+    *(
+        ("H6199", label, "=video.blank_screen.on", "differs", BLANK_SCREEN_UNREAD_SAME_TONE)
+        for label in (
+            "pact2-frk-fw1.10.4",
+            "pact2.1-fw1.10.02-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+            "pact2.1-fw1.10.04-hw3.02.01-wifi-fw1.00.30-hw1.03.00",
+            "pact2.1-fw1.10.04-hw3.02.10-wifi-fw1.00.33-hw1.03.00",
+            "pact3.1-fw1.10.04-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+            "pact4.1-fw1.10.04-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+        )
     ),
 )

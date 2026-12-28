@@ -145,7 +145,7 @@ def _describe_video(
         edges=via.edge_levels(preserve_pair=True) if edges else None,
         brightness=whole,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
-        blank_screen=via.blank_screen(10, 120) if edges else None,
+        blank_screen=via.blank_screen(10, 300) if edges else None,
     )
 
 
