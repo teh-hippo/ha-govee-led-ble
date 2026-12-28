@@ -279,7 +279,10 @@ H617A, H617C, H617E, H617F, H618A and H619A name their layer templates as the ap
 H6053 on 1/1 has six colour pieces on any hardware from 1.00.00 with firmware from 1.00.12.
 H6042 takes its power from its bars: it is on while either bar is on.  Home Assistant checks the bars instead of the main power.
 H6046 and H6053 take their power from their bar switches in the same way.
-H6046, H6053, H6072, H6102, H6117, H6125, H612A and H6144 change the sensitivity of a music preset without uploading it again.
+H1A42, H1A43, H1AB2, H6046, H6053, H6072, H6102, H6117, H6125, H6127, H612A, H6138, H6139, H613B, H613C, H613D, H613E,
+H6144, H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195 and H619A change the sensitivity of a music preset without uploading it again.
+H1AB2 Day and Night music starts at speed 50 and accepts 1 to 100.
+H6020, and H607C's pole and base choices, list music effects in the lamp's own order.
 H66A0 Chase starts at speed 100 with red, green and blue.  Its own palette effects are named Padding, Battle1, Battle2, Flexing, Smudge1 and Smudge2.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
