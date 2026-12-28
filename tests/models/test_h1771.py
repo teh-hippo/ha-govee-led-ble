@@ -73,7 +73,7 @@ def test_shared_part_record_does_not_change_the_switches() -> None:
     assert not any(isinstance(key, tuple) for key in reply.fields)
 
 
-def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
+def test_reverse_lookup_sends_picked_and_reported_whites_as_temperatures() -> None:
     state = DeviceState(lambda: MODEL, False)
     for text in ("aa 05 15 01 0000", "aa 36 01 01", "aa a5 01 01 ff932c 1e ff932c 28 ccdbff 01 010203"):
         reply = decode(MODEL, _frame(text))
@@ -83,6 +83,6 @@ def test_reverse_lookup_preserves_explicit_rgb_and_aliases() -> None:
     baseline = state.baseline
     assert baseline is not None
     writes = [frame for intent in intents.restore(MODEL, baseline) for frame in intents.frames(MODEL, intent)]
-    assert _frame("33 05 15 01 ff932c 0000 000000 0100") in writes
+    assert _frame("33 05 15 01 ffffff 0898 ff932c 0100") in writes  # a picked white is that white
     assert _frame("33 05 15 01 ffffff 0898 ff932c 0200") in writes
     assert _frame("33 05 15 01 ffffff 2710 ccdbff 0400") in writes

@@ -5,7 +5,12 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_whole, white_or_its_reported_rgb
+from ..vocab import (
+    colour_from_section_pages,
+    send_whole,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .effects import SCENES, SECTION_FADES, SOURCE_FADES
 from .music import MUSIC
 from .presets import PRESETS
@@ -26,7 +31,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.mode(flagged=False))
     yield OWN_PROTOCOL
     white = via.kelvin(2700, 6500)
-    colour = StaticColour(send_whole, colour_from_section_pages, white_or_its_reported_rgb)
+    colour = white_swatch_sent_as_kelvin(
+        send_whole, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
 
     # The reference's top light page fills every piece with any colour and its side page colours only the chosen pieces.
     yield spec.colour_pieces(1)

@@ -88,3 +88,20 @@ def test_paint_waits_on_hardware_1(sku: str) -> None:
 def test_scenes_sent_as_a_diy_effect_do_not_wait(sku: str, families: tuple[int, ...]) -> None:
     model = resolve_for(MODELS[sku], hardware="1.00.01")
     assert {model.native_families[family].before_write_interval for family in families} == {0.0}
+
+
+@pytest.mark.parametrize(
+    ("sku", "sent"),
+    [
+        *(
+            (sku, "33051501ffffff0bb8ffb969")
+            for sku in "H1771 H6042 H6046 H6076 H607C H60A1 H60B2 H7020 H7025 H7029 H7046 H705A H705F H70C2".split()
+        ),
+        ("H6072", "330514ffffff0bb8ffb969"),
+        ("H60B0", "33050dffffff0bb8ffb969"),
+        ("H70B1", "33050dffb9690bb8ffb969"),
+    ],
+)
+def test_a_picked_white_takes_the_temperature_form_of_the_lamp(sku: str, sent: str) -> None:
+    packet = frames(resolve_for(MODELS[sku]), Colour(SWATCH))[-1]
+    assert packet.startswith(bytes.fromhex(sent))

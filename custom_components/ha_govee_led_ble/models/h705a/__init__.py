@@ -5,7 +5,12 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .effects import LAYERED_PRESETS, MUSIC, PALETTE, TEMPLATES
 from .installation import REFRESH_INSTALLATION
 from .paint import PAINT
@@ -20,14 +25,16 @@ identity_reads = connect_reads(query="physical_ic_count")
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
+    white = via.kelvin(2000, 9000)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
     if unit.protocol == "1/2":
         installation = via.strings(range(1, 10), bulbs=12, nominal=36, reported=range(1, 10), physical_limit=224)
         yield spec.settings(installation)
         lights = installation.lights
     else:
         lights = read.installed_lights(nominal=36, maximum=108, physical_limit=224)
-    white = via.kelvin(2000, 9000)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(read.reported_lights // 4)

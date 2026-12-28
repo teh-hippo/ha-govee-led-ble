@@ -6,12 +6,12 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
-    StaticColour,
     colour_from_section_pages,
     described_music,
     every_colour_inline,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .colour import WHITE, static_colour
 from .effects import PALETTE
@@ -36,8 +36,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(8)
-    colour = StaticColour(
-        send_section_rgb_and_kelvin if levels else static_colour, colour_from_section_pages, white_or_its_reported_rgb
+    swatches = via.kelvin(2000, 9000).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin if levels else static_colour,
+        swatches,
+        read=colour_from_section_pages,
+        agrees=white_or_its_reported_rgb,
     )
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
     yield spec.sections(8, rgb=colour, brightness=via.set_section_levels if levels else None)

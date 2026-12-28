@@ -5,7 +5,12 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .colour import BULB_COLOURS, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -25,10 +30,14 @@ connection = Connection(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     lights = read.installed_lights(nominal=1100)
-    white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
 
-    colour = StaticColour(
-        send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb, write_bulbs=three_per_bulb
+    white = via.kelvin(1000, 10000) if unit.protocol == "1/3" else via.kelvin(2700, 6500)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin,
+        white.kelvin,
+        read=colour_from_section_pages,
+        agrees=white_or_its_reported_rgb,
+        write_bulbs=three_per_bulb,
     )
 
     yield spec.layout(lights=lights)

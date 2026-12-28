@@ -5,7 +5,12 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Read
-from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .effects import PALETTE
 from .music import music
 
@@ -19,11 +24,13 @@ connection = Connection(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
+    white = via.kelvin(2700, 6500)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
     # Any reported count lays out the bulbs, up to the 56 that one colour command can address.
     installation = via.strings((1, 2), bulbs=15, nominal=15, reported=range(1, 128), physical_limit=56)
     bulbs = installation.lights
-    white = via.kelvin(2700, 6500)
 
     yield spec.layout(lights=bulbs)
     yield spec.colour_pieces((bulbs.count or 0) if read.configured else 0)

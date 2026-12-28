@@ -586,7 +586,7 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
     assert hass.states.get(top).attributes["color_temp_kelvin"] == 6500
     assert hass.states.get(side).attributes["color_temp_kelvin"] == 6500
     baseline = entry.runtime_data.device.static_snapshot().appearance
-    assert baseline["colour", 1] == (255, 249, 251)
+    assert baseline["colour", 1] == 6500  # a picked white is sent, and kept, as that white
     assert baseline["colour", 9] == 6500
     lamp.segments[8] = (100, (0, 0, 255))
     assert await hass.config_entries.async_reload(entry.entry_id)

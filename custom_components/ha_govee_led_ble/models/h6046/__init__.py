@@ -1,11 +1,19 @@
 """H6046 TV light bars."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, PolledRead, Read
-from ..vocab import bar_colours, send_section_rgb_and_kelvin, white_by_bar
+from ..vocab import (
+    bar_colours,
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_by_bar,
+    white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+)
 from .bar_power import BAR_POWER
 from .effects import PALETTE
 from .music import MUSIC
@@ -20,7 +28,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     bars = spec.parts(left_bar=(1, 2, 3, 4, 5), right_bar=(6, 7, 8, 9, 10))
     white = via.kelvin(2000, 9000)
-    colour = white_by_bar(send_section_rgb_and_kelvin, bars.members)
+    picked = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
+    colour = replace(
+        white_by_bar(send_section_rgb_and_kelvin, bars.members), write=picked.write, swatches=picked.swatches
+    )
 
     yield spec.colour_pieces(5)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
