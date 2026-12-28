@@ -1,7 +1,7 @@
 """The lamp heads' music modes."""
 
 from ...protocol.frame import schema_root
-from ..vocab import MUSIC_PALETTE, ORANGE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h60b2")
 
@@ -27,9 +27,9 @@ MUSIC = counted_palette(
     MusicMode(
         "hopping",
         _WIRE.HeadsMode.hopping,
-        MusicPreset(MUSIC_PALETTE, {"base_colour": ORANGE, "relative_brightness": 25}),
+        MusicPreset(MUSIC_PALETTE, {"base_colour": NO_COLOUR, "relative_brightness": 25}),
         parameters={
-            "base_colour": MusicParameterSpec("colour", ORANGE),
+            "base_colour": MusicParameterSpec("colour", NO_COLOUR),
             "relative_brightness": MusicParameterSpec("number", 25, minimum=1, maximum=100),
         },
         colour_modes=(),
