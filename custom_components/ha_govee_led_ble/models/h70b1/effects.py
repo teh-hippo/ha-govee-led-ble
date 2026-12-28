@@ -12,7 +12,7 @@ from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h70b1")
 _RGB_SIZE = 3
-_HEAD_SIZE = 4  # effect length, effect and variant
+_HEAD_SIZE = 4  # effect length, effect and style
 _PALETTE_HEAD = 1
 _COLUMNS, _ROWS = 20, 26
 
@@ -76,9 +76,9 @@ def _palette(parent: Any, colours: tuple[Rgb, ...]) -> Any:
 
 
 @dataclass(frozen=True)
-class _Variant:
+class _StyleFields:
     style: PaletteSubstyle
-    options: str | None = None  # the field holding this variant's own settings
+    options: str | None = None  # the field holding this style's own settings
     options_type: Any = None
     settings: Mapping[str, _Setting] = field(default_factory=dict)
     implied: Callable[[Any, Mapping[str, Any], _Colours, Mapping[str, _Setting]], int] | None = (
@@ -91,27 +91,27 @@ class _Variant:
 @dataclass(frozen=True, kw_only=True)
 class _CurtainFamily(OwnPaletteFamily):
     body_type: Any
-    variant_type: Callable[[int], Any]
-    variants: tuple[_Variant, ...] = ()
+    style_type: Callable[[int], Any]
+    style_fields: tuple[_StyleFields, ...] = ()
     secondary_label: str | None = None
     secondary_when: tuple[str, int] | None = None  # the setting and value that show the secondary colours
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "substyles", tuple(variant.style for variant in self.variants))
+        object.__setattr__(self, "substyles", tuple(entry.style for entry in self.style_fields))
 
     @property
     def controls(self) -> frozenset[str]:  # type: ignore[override]
-        return frozenset(name for variant in self.variants for name in variant.settings)
+        return frozenset(name for entry in self.style_fields for name in entry.settings)
 
     def studio(self) -> dict[str, Any]:
         settings: dict[tuple[str, _Setting], list[int]] = {}
-        for variant in self.variants:
-            for name, spec in variant.settings.items():
-                settings.setdefault((name, spec), []).append(variant.style.code)
+        for entry in self.style_fields:
+            for name, spec in entry.settings.items():
+                settings.setdefault((name, spec), []).append(entry.style.code)
         studio: dict[str, Any] = {
             "settings": [entry for (name, spec), codes in settings.items() for entry in spec.studio(name, codes)]
         }
-        if secondary := [variant.style.code for variant in self.variants if variant.secondary]:
+        if secondary := [entry.style.code for entry in self.style_fields if entry.secondary]:
             studio["secondary_styles"] = secondary
             if self.secondary_label:
                 studio["secondary_label"] = self.secondary_label
@@ -119,14 +119,14 @@ class _CurtainFamily(OwnPaletteFamily):
                 studio["secondary_when"] = _condition(self.secondary_when)
         return studio if settings else {}
 
-    def _secondary(self, chosen: _Variant, content: Mapping[str, Any]) -> tuple[Rgb, ...]:
+    def _secondary(self, chosen: _StyleFields, content: Mapping[str, Any]) -> tuple[Rgb, ...]:
         shown = chosen.secondary and self.secondary_bounds is not None
         if shown and self.secondary_when is not None:
             name, value = self.secondary_when
             shown = _value(content, name, chosen.settings[name]) == value
         if not shown or self.secondary_bounds is None:
             if "secondary" in content:
-                raise EffectError(f"this {self.label} variant has no secondary colours")
+                raise EffectError(f"this {self.label} style has no secondary colours")
             return ()
         low, high = self.secondary_bounds
         colours = content.get("secondary", [self.secondary_default] if self.secondary_default else [])
@@ -134,10 +134,10 @@ class _CurtainFamily(OwnPaletteFamily):
             raise EffectError(f"{chosen.style.label} requires {low} to {high} secondary colours")
         return tuple(rgb(colour, "secondary") for colour in colours)
 
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
-        chosen = next(entry for entry in self.variants if entry.style.code == variant)
+    def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+        chosen = next(entry for entry in self.style_fields if entry.style.code == style)
         if extra := sorted(name for name in self.controls & content.keys() if name not in chosen.settings):
-            raise EffectError(f"this {self.label} variant has no {', '.join(extra)}")
+            raise EffectError(f"this {self.label} style has no {', '.join(extra)}")
         if fixed := sorted(
             name for name in content.keys() & chosen.settings if len(palette) < chosen.settings[name].palette_min
         ):
@@ -146,7 +146,7 @@ class _CurtainFamily(OwnPaletteFamily):
         root = _WIRE.CurtainEffect()
         root.effect = _WIRE.CurtainEffectType(self.code)
         body = root.settings = child(self.body_type, root)
-        body.variant = self.variant_type(variant)
+        body.style = self.style_type(style)
         written = 0
         if chosen.timed:
             body.speed = speed
@@ -172,8 +172,8 @@ def _palette_size(colours: tuple[Rgb, ...]) -> int:
     return _PALETTE_HEAD + _RGB_SIZE * len(colours)
 
 
-def _style(variant: Any, label: str, palette_min: int) -> PaletteSubstyle:
-    return PaletteSubstyle(int(variant), variant.name, label, palette_min)
+def _style(value: Any, label: str, palette_min: int) -> PaletteSubstyle:
+    return PaletteSubstyle(int(value), value.name, label, palette_min)
 
 
 @dataclass(frozen=True)
@@ -245,11 +245,11 @@ _SMUDGE = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Smudge,
-    variant_type=_WIRE.SmudgeVariant,
-    variants=(
-        _Variant(_style(_WIRE.SmudgeVariant.graffiti, "Graffiti", 1)),
-        _Variant(
-            _style(_WIRE.SmudgeVariant.cover, "Cover", 1),
+    style_type=_WIRE.SmudgeStyle,
+    style_fields=(
+        _StyleFields(_style(_WIRE.SmudgeStyle.graffiti, "Graffiti", 1)),
+        _StyleFields(
+            _style(_WIRE.SmudgeStyle.cover, "Cover", 1),
             "cover",
             _WIRE.SmudgeCover,
             {
@@ -341,16 +341,16 @@ _UNDULATE = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Undulate,
-    variant_type=_WIRE.UndulateVariant,
+    style_type=_WIRE.UndulateStyle,
     secondary_bounds=(1, 8),
     secondary_label="Group 2 colors",
     secondary_when=("grouping", _INDIVIDUAL),
-    variants=(
-        _Variant(
-            _style(_WIRE.UndulateVariant.rhythm, "Rhythm", 1), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm, secondary=True
+    style_fields=(
+        _StyleFields(
+            _style(_WIRE.UndulateStyle.rhythm, "Rhythm", 1), "rhythm", _WIRE.Rhythm, _RHYTHM, _rhythm, secondary=True
         ),
-        _Variant(
-            _style(_WIRE.UndulateVariant.wave_crest, "Wave Crest", 1),
+        _StyleFields(
+            _style(_WIRE.UndulateStyle.wave_crest, "Wave Crest", 1),
             "wave_crest",
             _WIRE.WaveCrest,
             {
@@ -359,14 +359,14 @@ _UNDULATE = _CurtainFamily(
                 "same_colour": _same_colour(0),
             },
         ),
-        _Variant(
-            _style(_WIRE.UndulateVariant.flame, "Flame", 1),
+        _StyleFields(
+            _style(_WIRE.UndulateStyle.flame, "Flame", 1),
             "flame",
             _WIRE.Flame,
             {"direction": _Setting("Direction", 1, 1, 2, _UP_DOWN, _Enum(_WIRE.CoverDirection, "direction"))},
         ),
-        _Variant(
-            _style(_WIRE.UndulateVariant.double_helix, "Double Helix", 2),
+        _StyleFields(
+            _style(_WIRE.UndulateStyle.double_helix, "Double Helix", 2),
             "double_helix",
             _WIRE.DoubleHelix,
             {"frequency": _frequency(4), "trail": _Setting("Trail Effect", 2, 0, 2, _TRAIL)},
@@ -381,13 +381,13 @@ _SPIN = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Spin,
-    variant_type=_WIRE.SpinVariant,
-    variants=(
-        _Variant(
-            _style(_WIRE.SpinVariant.lollipop, "Lollipop", 1), "lollipop", _WIRE.Lollipop, {"portions": _portions(3)}
+    style_type=_WIRE.SpinStyle,
+    style_fields=(
+        _StyleFields(
+            _style(_WIRE.SpinStyle.lollipop, "Lollipop", 1), "lollipop", _WIRE.Lollipop, {"portions": _portions(3)}
         ),
-        _Variant(
-            _style(_WIRE.SpinVariant.windmill, "Windmill", 1),
+        _StyleFields(
+            _style(_WIRE.SpinStyle.windmill, "Windmill", 1),
             "windmill",
             _WIRE.Windmill,
             {
@@ -482,10 +482,10 @@ _FLOW = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Flow,
-    variant_type=_WIRE.FlowVariant,
-    variants=(
-        _Variant(
-            _style(_WIRE.FlowVariant.flexing, "Flexing", 1),
+    style_type=_WIRE.FlowStyle,
+    style_fields=(
+        _StyleFields(
+            _style(_WIRE.FlowStyle.flexing, "Flexing", 1),
             "flexing",
             _WIRE.Flexing,
             {
@@ -495,8 +495,8 @@ _FLOW = _CurtainFamily(
             },
             _point,
         ),
-        _Variant(
-            _style(_WIRE.FlowVariant.layer, "Layer", 1),
+        _StyleFields(
+            _style(_WIRE.FlowStyle.layer, "Layer", 1),
             "layer",
             _WIRE.Layer,
             {
@@ -507,8 +507,8 @@ _FLOW = _CurtainFamily(
             },
             _point,
         ),
-        _Variant(
-            _style(_WIRE.FlowVariant.fill, "Fill", 1),
+        _StyleFields(
+            _style(_WIRE.FlowStyle.fill, "Fill", 1),
             "fill",
             _WIRE.Fill,
             {
@@ -519,8 +519,8 @@ _FLOW = _CurtainFamily(
             },
             _point,
         ),
-        _Variant(
-            _style(_WIRE.FlowVariant.alternate, "Alternate", 1),
+        _StyleFields(
+            _style(_WIRE.FlowStyle.alternate, "Alternate", 1),
             "alternate",
             _WIRE.Alternate,
             {
@@ -570,19 +570,19 @@ _RANDOM = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Random,
-    variant_type=_WIRE.RandomVariant,
+    style_type=_WIRE.RandomStyle,
     secondary_bounds=(1, 1),
     secondary_default=(1, 1, 1),
     secondary_label="Background color",
-    variants=(
-        _Variant(
-            _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball", 1),
+    style_fields=(
+        _StyleFields(
+            _style(_WIRE.RandomStyle.bouncing_ball, "Bouncing Ball", 1),
             "bouncing_ball",
             _WIRE.BouncingBall,
             {"quantity": _Setting(_QUANTITY, 3, 1, 3), "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},
         ),
-        _Variant(
-            _style(_WIRE.RandomVariant.bloom, "Bloom", 1),
+        _StyleFields(
+            _style(_WIRE.RandomStyle.bloom, "Bloom", 1),
             "bloom",
             _WIRE.Bloom,
             {
@@ -595,14 +595,14 @@ _RANDOM = _CurtainFamily(
             _background,
             secondary=True,
         ),
-        _Variant(
-            _style(_WIRE.RandomVariant.greedy_snake, "Greedy Snake", 1),
+        _StyleFields(
+            _style(_WIRE.RandomStyle.greedy_snake, "Greedy Snake", 1),
             "greedy_snake",
             _WIRE.GreedySnake,
             {"bean_quantity": _Setting(_QUANTITY, 15, 1, 15, wire=lambda value: {"quantity": value})},
         ),
-        _Variant(
-            _style(_WIRE.RandomVariant.candy_crush, "Candy Crush", 3),
+        _StyleFields(
+            _style(_WIRE.RandomStyle.candy_crush, "Candy Crush", 3),
             "candy_crush",
             _WIRE.CandyCrush,
             {
@@ -616,8 +616,8 @@ _RANDOM = _CurtainFamily(
                 )
             },
         ),
-        _Variant(
-            _style(_WIRE.RandomVariant.fireworks, "Fireworks", 1),
+        _StyleFields(
+            _style(_WIRE.RandomStyle.fireworks, "Fireworks", 1),
             "fireworks",
             _WIRE.Fireworks,
             {},
@@ -625,8 +625,8 @@ _RANDOM = _CurtainFamily(
             timed=False,
             secondary=True,
         ),
-        _Variant(
-            _style(_WIRE.RandomVariant.geometry, "Geometry", 1),
+        _StyleFields(
+            _style(_WIRE.RandomStyle.geometry, "Geometry", 1),
             "geometry",
             _WIRE.Geometry,
             {
@@ -659,27 +659,27 @@ _STACKING = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Stacking,
-    variant_type=_WIRE.StackingVariant,
-    variants=(
-        _Variant(
-            _style(_WIRE.StackingVariant.layer, "Layer", 1),
+    style_type=_WIRE.StackingStyle,
+    style_fields=(
+        _StyleFields(
+            _style(_WIRE.StackingStyle.layer, "Layer", 1),
             "layer",
             _WIRE.Layer,
             _stacked(2, _D.out_of_point, 1),
             _point,
         ),
-        _Variant(
-            _style(_WIRE.StackingVariant.fill, "Fill", 1), "fill", _WIRE.Layer, _stacked(2, _D.out_of_point, 1), _point
+        _StyleFields(
+            _style(_WIRE.StackingStyle.fill, "Fill", 1), "fill", _WIRE.Layer, _stacked(2, _D.out_of_point, 1), _point
         ),
-        _Variant(
-            _style(_WIRE.StackingVariant.fade, "Fade", 1),
+        _StyleFields(
+            _style(_WIRE.StackingStyle.fade, "Fade", 1),
             "fade",
             _WIRE.Fade,
             _stacked(2, _D.out_of_point, 1, same_colour=0),
             _point,
         ),
-        _Variant(
-            _style(_WIRE.StackingVariant.release, "Release", 1),
+        _StyleFields(
+            _style(_WIRE.StackingStyle.release, "Release", 1),
             "release",
             _WIRE.Fade,
             _stacked(2, _D.out_of_point, 1, same_colour=0),
@@ -708,10 +708,10 @@ _LINEARITY = _CurtainFamily(
     supports_multi=False,
     speed_default=50,
     body_type=_WIRE.Linearity,
-    variant_type=_WIRE.LinearityVariant,
-    variants=(
-        _Variant(
-            _style(_WIRE.LinearityVariant.pixel, "Pixel", 1),
+    style_type=_WIRE.LinearityStyle,
+    style_fields=(
+        _StyleFields(
+            _style(_WIRE.LinearityStyle.pixel, "Pixel", 1),
             "pixel",
             _WIRE.Pixel,
             {
@@ -720,8 +720,8 @@ _LINEARITY = _CurtainFamily(
                 "gradient": _gradient(1),
             },
         ),
-        _Variant(
-            _style(_WIRE.LinearityVariant.splice, "Splice", 1),
+        _StyleFields(
+            _style(_WIRE.LinearityStyle.splice, "Splice", 1),
             "splice",
             _WIRE.Splice,
             {
@@ -731,8 +731,8 @@ _LINEARITY = _CurtainFamily(
                 "gradient": _gradient(0),
             },
         ),
-        _Variant(
-            _style(_WIRE.LinearityVariant.padding, "Padding", 1),
+        _StyleFields(
+            _style(_WIRE.LinearityStyle.padding, "Padding", 1),
             "padding",
             _WIRE.Padding,
             {
@@ -740,8 +740,8 @@ _LINEARITY = _CurtainFamily(
                 "direction": _directions(_D.snake_from_bottom_left, _TRACING),
             },
         ),
-        _Variant(
-            _style(_WIRE.LinearityVariant.vibrate, "Vibrate", 1),
+        _StyleFields(
+            _style(_WIRE.LinearityStyle.vibrate, "Vibrate", 1),
             "vibrate",
             _WIRE.Vibrate,
             {"block_length": _line_length(10), "direction": _directions(_D.snake_from_bottom_left, _TRACING)},

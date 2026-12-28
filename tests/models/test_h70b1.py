@@ -136,7 +136,7 @@ def test_curtain_effect_uploads_the_body_of_the_matching_catalogue_scene(scene, 
         ({"family": 3, "style": 6, "shapes": 2, "shape_2": 2, "radius_2": 6}, "02 00 03 02 06 01"),
     ],
 )
-def test_curtain_effect_writes_each_variant_setting(content, settings) -> None:
+def test_curtain_effect_writes_each_style_setting(content, settings) -> None:
     head = bytes([content["family"], content["style"], 50])
     expected = head + bytes.fromhex(settings) + bytes([2]) + bytes(range(1, 7))
     sent = _uploaded({**content, "speed": 50, "palette": [[1, 2, 3], [4, 5, 6]]})

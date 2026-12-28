@@ -620,9 +620,9 @@ types:
             'curtain_effect_type::smudge': smudge
   undulate:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: undulate_variant
+        enum: undulate_style
         valid:
           in-enum: true
       - id: speed
@@ -631,16 +631,16 @@ types:
           max: 100
       - id: rhythm
         type: rhythm
-        if: variant == undulate_variant::rhythm
+        if: style == undulate_style::rhythm
       - id: wave_crest
         type: wave_crest
-        if: variant == undulate_variant::wave_crest
+        if: style == undulate_style::wave_crest
       - id: flame
         type: flame
-        if: variant == undulate_variant::flame
+        if: style == undulate_style::flame
       - id: double_helix
         type: double_helix
-        if: variant == undulate_variant::double_helix
+        if: style == undulate_style::double_helix
       - id: palette
         type: curtain_palette
   rhythm:
@@ -750,9 +750,9 @@ types:
           max: 2
   spin:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: spin_variant
+        enum: spin_style
         valid:
           in-enum: true
       - id: speed
@@ -761,10 +761,10 @@ types:
           max: 100
       - id: lollipop
         type: lollipop
-        if: variant == spin_variant::lollipop
+        if: style == spin_style::lollipop
       - id: windmill
         type: windmill
-        if: variant == spin_variant::windmill
+        if: style == spin_style::windmill
       - id: palette
         type: curtain_palette
   lollipop:
@@ -787,9 +787,9 @@ types:
         type: u1
   flow:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: flow_variant
+        enum: flow_style
         valid:
           in-enum: true
       - id: speed
@@ -798,16 +798,16 @@ types:
           max: 100
       - id: flexing
         type: flexing
-        if: variant == flow_variant::flexing
+        if: style == flow_style::flexing
       - id: layer
         type: layer
-        if: variant == flow_variant::layer
+        if: style == flow_style::layer
       - id: fill
         type: fill
-        if: variant == flow_variant::fill
+        if: style == flow_style::fill
       - id: alternate
         type: alternate
-        if: variant == flow_variant::alternate
+        if: style == flow_style::alternate
       - id: palette
         type: curtain_palette
   flexing:
@@ -889,34 +889,34 @@ types:
         type: u1
   random:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: random_variant
+        enum: random_style
         valid:
           in-enum: true
       - id: speed
         type: u1
-        if: variant != random_variant::fireworks
+        if: style != random_style::fireworks
         valid:
           max: 100
       - id: bouncing_ball
         type: bouncing_ball
-        if: variant == random_variant::bouncing_ball
+        if: style == random_style::bouncing_ball
       - id: bloom
         type: bloom
-        if: variant == random_variant::bloom
+        if: style == random_style::bloom
       - id: greedy_snake
         type: greedy_snake
-        if: variant == random_variant::greedy_snake
+        if: style == random_style::greedy_snake
       - id: candy_crush
         type: candy_crush
-        if: variant == random_variant::candy_crush
+        if: style == random_style::candy_crush
       - id: fireworks
         type: fireworks
-        if: variant == random_variant::fireworks
+        if: style == random_style::fireworks
       - id: geometry
         type: geometry
-        if: variant == random_variant::geometry
+        if: style == random_style::geometry
       - id: palette
         type: curtain_palette
   bouncing_ball:
@@ -1006,9 +1006,9 @@ types:
           max: 6
   stacking:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: stacking_variant
+        enum: stacking_style
         valid:
           in-enum: true
       - id: speed
@@ -1017,16 +1017,16 @@ types:
           max: 100
       - id: layer
         type: layer
-        if: variant == stacking_variant::layer
+        if: style == stacking_style::layer
       - id: fill
         type: layer
-        if: variant == stacking_variant::fill
+        if: style == stacking_style::fill
       - id: fade
         type: fade
-        if: variant == stacking_variant::fade
+        if: style == stacking_style::fade
       - id: release
         type: fade
-        if: variant == stacking_variant::release
+        if: style == stacking_style::release
       - id: palette
         type: curtain_palette
   fade:
@@ -1054,9 +1054,9 @@ types:
           max: 1
   linearity:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: linearity_variant
+        enum: linearity_style
         valid:
           in-enum: true
       - id: speed
@@ -1065,16 +1065,16 @@ types:
           max: 100
       - id: pixel
         type: pixel
-        if: variant == linearity_variant::pixel
+        if: style == linearity_style::pixel
       - id: splice
         type: splice
-        if: variant == linearity_variant::splice
+        if: style == linearity_style::splice
       - id: padding
         type: padding
-        if: variant == linearity_variant::padding
+        if: style == linearity_style::padding
       - id: vibrate
         type: vibrate
-        if: variant == linearity_variant::vibrate
+        if: style == linearity_style::vibrate
       - id: palette
         type: curtain_palette
   pixel:
@@ -1138,9 +1138,9 @@ types:
           in-enum: true
   smudge:
     seq:
-      - id: variant
+      - id: style
         type: u1
-        enum: smudge_variant
+        enum: smudge_style
         valid:
           in-enum: true
       - id: speed
@@ -1149,7 +1149,7 @@ types:
           max: 100
       - id: cover
         type: smudge_cover
-        if: variant == smudge_variant::cover
+        if: style == smudge_style::cover
       - id: palette
         type: curtain_palette
   smudge_cover:
@@ -1188,29 +1188,29 @@ enums:
     5: linearity
     6: spin
     7: smudge
-  undulate_variant:
+  undulate_style:
     1: rhythm
     2: wave_crest
     3: flame
     4: double_helix
-  flow_variant:
+  flow_style:
     1: flexing
     2: layer
     3: fill
     4: alternate
-  random_variant:
+  random_style:
     1: bouncing_ball
     2: bloom
     3: greedy_snake
     4: candy_crush
     5: fireworks
     6: geometry
-  stacking_variant:
+  stacking_style:
     1: layer
     2: fill
     3: fade
     4: release
-  linearity_variant:
+  linearity_style:
     1: pixel
     2: splice
     4: padding
@@ -1241,13 +1241,13 @@ enums:
     0: round
     1: rectangle
     2: diamond
-  spin_variant:
+  spin_style:
     1: lollipop
     2: windmill
   rhythm_grouping:
     1: unified
     2: individual
-  smudge_variant:
+  smudge_style:
     1: graffiti
     2: cover
   cover_direction:

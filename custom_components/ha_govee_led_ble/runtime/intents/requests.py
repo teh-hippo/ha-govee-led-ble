@@ -297,7 +297,7 @@ class PaintDiy:
 
 @dataclass(frozen=True)
 class PaletteDiy:
-    """A palette DIY body: one family and variant, or a combination of them, activated by `code`."""
+    """A palette DIY body: one family and style, or a combination of them, activated by `code`."""
 
     pairs: tuple[tuple[int, int], ...]
     speed: int

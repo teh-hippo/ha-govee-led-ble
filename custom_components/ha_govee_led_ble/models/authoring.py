@@ -90,7 +90,7 @@ class OwnPaletteFamily(PaletteFamily, ABC):
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
 
     @abstractmethod
-    def body(self, variant: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
+    def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         """The upload body for saved content, refusing settings the effect does not have."""
 
     @abstractmethod
@@ -149,7 +149,7 @@ STRIP_NON_MUSIC_FAMILIES = (
 class PaletteDesign:
     """A palette effect in the lamp's own format."""
 
-    pairs: tuple[tuple[int, int], ...]  # the family and variant of each effect
+    pairs: tuple[tuple[int, int], ...]  # the family and style of each effect
     palette: tuple[Rgb, ...]
     body: bytes
 
@@ -175,23 +175,23 @@ class PaletteSpec:
     def own_body(self, pairs: tuple[tuple[int, int], ...]) -> bool:
         """Whether the lamp builds the body itself."""
         own = {family.code for family in self.families if isinstance(family, OwnPaletteFamily)}
-        return self.encode is not None or any(code in own for code, _variant in pairs)
+        return self.encode is not None or any(code in own for code, _style in pairs)
 
     def colour_bounds(self, pairs: tuple[tuple[int, int], ...]) -> tuple[int, int]:
         by_code = {family.code: family for family in self.families}
         if not pairs or any(
             type(code) is not int
-            or type(variant) is not int
+            or type(chosen) is not int
             or code not in by_code
-            or all(style.code != variant for style in by_code[code].substyles)
-            for code, variant in pairs
+            or all(option.code != chosen for option in by_code[code].substyles)
+            for code, chosen in pairs
         ):
             raise ValueError("palette needs known effect families and styles")
         minimum = max(
-            max(by_code[code].palette_min, style.palette_min)
-            for code, variant in pairs
-            for style in by_code[code].substyles
-            if style.code == variant
+            max(by_code[code].palette_min, option.palette_min)
+            for code, chosen in pairs
+            for option in by_code[code].substyles
+            if option.code == chosen
         )
         return minimum, min(by_code[code].palette_max for code, _ in pairs)
 
