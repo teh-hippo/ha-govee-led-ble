@@ -66,7 +66,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
     trusted = read.ack if unit.name_chosen else None
-    white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
+    white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = _colour(white, levels=levels, segmented=segmented, shared_reader=shared_reader)
     brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     lights = 50

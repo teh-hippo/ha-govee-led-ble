@@ -445,3 +445,10 @@ def test_picked_white_keeps_its_colour_beside_the_temperature_flag(sku, protocol
     kelvin = model.settable_colour.white_of((255, 169, 87), model.segments)
     assert kelvin == 2700
     assert frames(model, Colour((255, 169, 87))) == [frame(0x33, 5, 2, 0xFF, 0xFF, 0xFF, 1, 255, 169, 87)]
+
+
+@pytest.mark.parametrize(("protocol", "low"), [("10/1", 2700), ("10/2", 2700), ("10/3", 2000), (None, 2700)])
+def test_h6127_shared_page_of_10_3_offers_the_wider_whites(protocol, low) -> None:
+    model = resolve_for(MODELS["H6127"], protocol, firmware="1.01.20", hardware="1.00.01")
+    assert model.commands.kelvin.low == low
+    assert model.sections is None
