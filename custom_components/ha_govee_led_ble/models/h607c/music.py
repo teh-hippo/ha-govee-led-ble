@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...protocol.frame import schema_root
+from .. import music_labels
 from ..music import music_for_parts
 from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
@@ -42,7 +43,7 @@ _PALETTE_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "hopping",
@@ -66,7 +67,7 @@ _PALETTE_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Hopping",
+        label=music_labels.HOPPING,
     ),
     MusicMode(
         "fusion",
@@ -76,7 +77,7 @@ _PALETTE_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Fusion",
+        label=music_labels.FUSION,
     ),
     MusicMode(
         "luminous",
@@ -86,7 +87,7 @@ _PALETTE_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Luminous",
+        label=music_labels.LUMINOUS,
     ),
     MusicMode(
         "fantasy",
@@ -107,7 +108,7 @@ _SOFT_AND_SPRING_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Stippling",
+        label=music_labels.STIPPLING,
     ),
     MusicMode(
         "splash",
@@ -116,7 +117,7 @@ _SOFT_AND_SPRING_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Splash",
+        label=music_labels.SPLASH,
     ),
     MusicMode(
         "spring",
@@ -126,7 +127,7 @@ _SOFT_AND_SPRING_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Spring",
+        label=music_labels.SPRING,
     ),
 )
 
@@ -147,7 +148,7 @@ _PART_SOFT_AND_SPRING_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Strike",
+        label=music_labels.STRIKE,
     ),
 )
 
@@ -158,7 +159,7 @@ _NONE = MusicMode(
     colour_modes=(),
     default_colour_mode=None,
     supports_calm=False,
-    label="None",
+    label=music_labels.NONE,
 )
 
 _POLE = (
@@ -170,7 +171,7 @@ _POLE = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Torch",
+        label=music_labels.TORCH,
     ),
     *_PART_SOFT_AND_SPRING_MODES,
     _NONE,
@@ -185,7 +186,7 @@ _BASE = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Whirlwind",
+        label=music_labels.WHIRLWIND,
     ),
     *(
         replace(mode, preset=_PALETTE, colour_modes=(), default_colour_mode=None) if mode.slug == "splash" else mode
@@ -196,7 +197,7 @@ _BASE = (
 
 MUSIC = counted_palette(
     music_for_parts(
-        "paired", _CODE.paired, {"pole": _POLE, "base": _BASE}, pole="hopping", base="rhythm", label="Paired"
+        "paired", _CODE.paired, {"pole": _POLE, "base": _BASE}, pole="hopping", base="rhythm", label=music_labels.CUSTOM
     ),
     *_PALETTE_MODES,
     *_SOFT_AND_SPRING_MODES,

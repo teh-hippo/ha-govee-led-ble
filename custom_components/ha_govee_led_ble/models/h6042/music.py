@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, schema_root, serialize_frame
+from .. import music_labels
 from ..vocab import (
     BLUE,
     GREEN,
@@ -46,7 +47,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.VIVID,
     ),
     MusicMode(
         "rhythm",
@@ -56,7 +57,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "jumping_ball",
@@ -67,7 +68,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Jumping Ball",
+        label="Bouncing Ball",
     ),
     MusicMode(
         "luminous",
@@ -77,7 +78,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Luminous",
+        label=music_labels.LUMINOUS,
     ),
     MusicMode(
         "beat",
@@ -87,7 +88,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Beat",
+        label=music_labels.BEAT,
     ),
     MusicMode(
         "torch",
@@ -97,7 +98,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Torch",
+        label=music_labels.TORCH,
     ),
     MusicMode(
         "rainbow_ring",
@@ -107,7 +108,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rainbow Ring",
+        label=music_labels.RAINBOW_CIRCLE,
     ),
     MusicMode(
         "glitter",
@@ -117,7 +118,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Glitter",
+        label=music_labels.SHINY,
     ),
     starts=selector,
 )

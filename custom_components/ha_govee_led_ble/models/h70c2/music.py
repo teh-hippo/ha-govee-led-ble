@@ -1,5 +1,6 @@
 """The string light's music effects, for its light count."""
 
+from .. import music_labels
 from ..music import MusicCode
 from ..vocab import (
     MUSIC_PALETTE,
@@ -45,7 +46,7 @@ _INLINE = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Energetic",
+            label=music_labels.ENERGIC,
         )
     ),
     MusicMode(
@@ -54,7 +55,7 @@ _INLINE = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -62,7 +63,7 @@ _INLINE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -70,7 +71,7 @@ _INLINE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 _BLOOM = MusicMode(
@@ -81,7 +82,7 @@ _BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
-    label="Bloom",
+    label=music_labels.BLOOM,
 )
 _SHINY = MusicMode(
     "shiny",
@@ -94,7 +95,7 @@ _SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
-    label="Shiny",
+    label=music_labels.SHINY,
 )
 
 

@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 
 from ..protocol.writers import counted_palette_music
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
+from . import music_labels
 from .music import (
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
@@ -34,7 +35,7 @@ BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
-    label="Bloom",
+    label=music_labels.BLOOM,
 )
 SHINY = MusicMode(
     "shiny",
@@ -47,7 +48,7 @@ SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
-    label="Shiny",
+    label=music_labels.SHINY,
 )
 
 
@@ -79,7 +80,7 @@ def separation(lights: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Separation",
+        label=music_labels.SEPARATION,
     )
 
 
@@ -114,7 +115,7 @@ def hopping(lights: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Hopping",
+        label=music_labels.HOPPING,
     )
 
 
@@ -156,7 +157,7 @@ def _piano_keys(lights: int, *, keys: int, speed: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Piano Keys",
+        label=music_labels.PIANO_KEYS,
     )
 
 
@@ -224,7 +225,7 @@ def _day_and_night(pieces: int, *, speed: int, fastest: int, **count: MusicParam
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Day And Night",
+        label=music_labels.DAY_AND_NIGHT,
     )
 
 

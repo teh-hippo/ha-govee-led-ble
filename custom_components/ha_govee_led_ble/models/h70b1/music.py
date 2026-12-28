@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body
+from .. import music_labels
 from ..vocab import BLUE, MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h70b1")
@@ -28,7 +29,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Meteor Shower",
+        label=music_labels.METEOR_SHOWER,
     ),
     MusicMode(
         "cross_star",
@@ -37,7 +38,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Cross Star",
+        label="Crossing",
     ),
     MusicMode(
         "dream_colour",
@@ -47,7 +48,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Dream Colour",
+        label="Dream color",
     ),
     MusicMode(
         "floating_mist",
@@ -71,7 +72,7 @@ _MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "falling_sand",
@@ -93,7 +94,7 @@ _EXTENDED = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Colour Flip",
+        label="Color Flip",
     ),
     MusicMode(
         "christmas_night",

@@ -23,7 +23,7 @@ ENERGETIC_WITH_PALETTE = MusicMode(
     colour_modes=(),
     default_colour_mode=None,
     supports_calm=False,
-    label="Energetic",
+    label="Energic",
 )
 
 

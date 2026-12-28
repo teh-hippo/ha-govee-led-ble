@@ -1,6 +1,7 @@
 """The matrix's music modes."""
 
 from ...protocol.frame import schema_root
+from .. import music_labels
 from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h6022")
@@ -35,22 +36,22 @@ def _mode(
 
 
 MUSIC = counted_palette(
-    _mode("energetic", "Energetic", _STYLE, style=_SOFT),
-    _mode("rhythm", "Rhythm", _STYLE, style=_SOFT),
-    _mode("spectrum", "Spectrum", _GRADIENT, 3, gradient=1),
-    _mode("rolling", "Rolling", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
-    _mode("separation", "Separation", _GRADIENT, 2, gradient=1),
+    _mode("energetic", music_labels.ENERGIC, _STYLE, style=_SOFT),
+    _mode("rhythm", music_labels.RHYTHM, _STYLE, style=_SOFT),
+    _mode("spectrum", music_labels.SPECTRUM, _GRADIENT, 3, gradient=1),
+    _mode("rolling", music_labels.LIGHT_WAVES, _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode("separation", music_labels.COLOR_PAINTING, _GRADIENT, 2, gradient=1),
     _mode(
         "hopping",
-        "Hopping",
+        music_labels.HOPPING,
         {"gradient": MusicParameterSpec("switch", False)},
         gradient=0,
         companion=25,
     ),
-    _mode("fountain", "Fountain", _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode("fountain", music_labels.DANDELION, _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
     _mode(
         "meteor",
-        "Meteor",
+        music_labels.METEOR_SHOWER,
         {"direction": MusicParameterSpec.choice(_LEFT)},
         direction=_LEFT,
     ),

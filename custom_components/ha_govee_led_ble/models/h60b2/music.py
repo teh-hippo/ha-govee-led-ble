@@ -1,6 +1,7 @@
 """The lamp heads' music modes."""
 
 from ...protocol.frame import schema_root
+from .. import music_labels
 from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h60b2")
@@ -19,7 +20,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Stippling",
+        label=music_labels.STIPPLING,
     ),
     MusicMode(
         "rhythm",
@@ -29,7 +30,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "hopping",
@@ -42,7 +43,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Hopping",
+        label=music_labels.HOPPING,
     ),
     MusicMode(
         "colourful",
@@ -52,7 +53,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Colourful",
+        label="Colorful",
     ),
     MusicMode(
         "luminous",
@@ -62,7 +63,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Luminous",
+        label=music_labels.LUMINOUS,
     ),
     MusicMode(
         "rolling",
@@ -71,7 +72,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
     MusicMode(
         "bloom",
@@ -82,6 +83,6 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Bloom",
+        label=music_labels.BLOOM,
     ),
 )

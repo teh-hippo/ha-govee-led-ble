@@ -1,6 +1,7 @@
 """The bulb string's music modes."""
 
 from ...protocol.frame import schema_root
+from .. import music_labels
 from ..music_effects import day_and_night_speed, piano_off_maximum, piano_off_minimum, scaled_piano_speed
 from ..vocab import (
     MUSIC_PALETTE,
@@ -45,11 +46,11 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
     return (
         *(mode for mode in STANDARD_MUSIC_MODES if mode.slug == "rhythm"),
         *counted_palette(
-            _mode("sway", "Sway"),
+            _mode("sway", music_labels.SWAY),
             replace(
                 _mode(
                     "flow",
-                    "Flow",
+                    music_labels.FLOW,
                     direction=_WIRE.FlowDirection.forward,
                     groups=2,
                     lights_per_group=5,
@@ -65,17 +66,17 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
             ),
             _mode("twinkle", "Twinkle"),
             replace(
-                _mode("hopping", "Hopping", background=NO_COLOUR, brightness=3),
+                _mode("hopping", music_labels.HOPPING, background=NO_COLOUR, brightness=3),
                 parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
             ),
             replace(
-                _mode("rolling", "Rolling", direction=_WIRE.Direction.spread),
+                _mode("rolling", music_labels.ROLLING, direction=_WIRE.Direction.spread),
                 parameters={"direction": _ROLLING},
             ),
             replace(
                 _mode(
                     "day_and_night",
-                    "Day And Night",
+                    music_labels.DAY_AND_NIGHT,
                     pieces=3,
                     speed=day_and_night_speed(bulbs),
                 ),
@@ -83,7 +84,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
             ),
             _mode(
                 "piano_keys",
-                "Piano Keys",
+                music_labels.PIANO_KEYS,
                 (1, 5),
                 fade=0,
                 pieces=_PIANO_KEYS,
@@ -94,7 +95,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
             replace(
                 _mode(
                     "separation",
-                    "Separation",
+                    music_labels.SEPARATION,
                     (2, 8),
                     direction=_WIRE.Direction.spread,
                 ),

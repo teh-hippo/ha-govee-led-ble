@@ -1,5 +1,6 @@
 """Music, palette and layered effects for the bulb string."""
 
+from .. import music_labels
 from ..layer_patterns import ribbon_look, spin_look
 from ..layered_presets import shared_look_templates
 from ..music import MusicCode
@@ -62,7 +63,7 @@ MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -70,7 +71,7 @@ MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -78,7 +79,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -86,6 +87,6 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )

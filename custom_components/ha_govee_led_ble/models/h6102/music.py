@@ -7,6 +7,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers.masked_music import Music as MaskedMusic
 from ...protocol.writers.plain_music import Music as PlainMusic
+from .. import music_labels
 from ..authoring import PALETTE_MUSIC
 from ..music_replies import MusicReading, described_music
 from ..static_colour import rgb
@@ -36,7 +37,7 @@ STANDARD_MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -44,7 +45,7 @@ STANDARD_MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -52,7 +53,7 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -60,7 +61,7 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 MASKED_MUSIC = (
@@ -70,7 +71,7 @@ MASKED_MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -78,7 +79,7 @@ MASKED_MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -86,7 +87,7 @@ MASKED_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -94,7 +95,7 @@ MASKED_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 PLAIN_MUSIC = (
@@ -104,7 +105,7 @@ PLAIN_MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -112,7 +113,7 @@ PLAIN_MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -121,7 +122,7 @@ PLAIN_MUSIC = (
         default_colour_mode="specified",
         default_colour=RED,
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -130,7 +131,7 @@ PLAIN_MUSIC = (
         default_colour_mode="specified",
         default_colour=RED,
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 
@@ -172,7 +173,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
             colour_modes=(),
             default_colour_mode=None,
-            label="Bloom",
+            label=music_labels.BLOOM,
         ),
         MusicMode(
             "shiny",
@@ -185,7 +186,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             },
             colour_modes=(),
             default_colour_mode=None,
-            label="Shiny",
+            label=music_labels.SHINY,
         ),
     )
 

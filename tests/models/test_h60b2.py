@@ -143,7 +143,7 @@ async def test_music_survives_reconnect_and_restores_colour(hass, setup_entry, l
     entry = await setup_entry(PRODUCT.sku)
     entity = "light.govee_h60b2"
     await call(hass, entity, rgb_color=[128, 0, 255], brightness=153)
-    for name, code in (("Bloom", 0x43), ("Rhythm", 0x4B), ("Stippling", 0x83), ("Colourful", 0x63), ("Luminous", 0x51)):
+    for name, code in (("Bloom", 0x43), ("Rhythm", 0x4B), ("Stippling", 0x83), ("Colorful", 0x63), ("Luminous", 0x51)):
         state = await call(hass, entity, effect=name)
         assert state.attributes["effect"] == name and not state.attributes.get("assumed_state")
         lamp.mode = bytes([0x0F, code, 0x63, 0, 1, 0xFF])
@@ -176,7 +176,7 @@ async def test_music_follows_lamp_on_setup_poll_and_reload(hass, setup_entry, la
     lamp.mode = bytes.fromhex("0f 63 63 00 01 ff")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(entity).attributes["effect"] == "Colourful"
+    assert hass.states.get(entity).attributes["effect"] == "Colorful"
     state = await call(hass, entity, effect="off")
     assert state.attributes["effect"] == "off"
     assert state.attributes["rgb_color"] == (128, 0, 255)

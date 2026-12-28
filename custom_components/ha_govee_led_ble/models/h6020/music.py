@@ -6,6 +6,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers.effect_bodies import Subtype
+from .. import music_labels
 from ..vocab import (
     BLUE,
     GREEN,
@@ -94,7 +95,7 @@ _FIRST_TAB_BEFORE_RHYTHM = (
     _background("ripple", "Ripple"),
     _mode(
         "separation",
-        "Separation",
+        music_labels.SEPARATION,
         2,
         parameters={"gradient": MusicParameterSpec("switch", False), "direction": MusicParameterSpec.choice(_UPWARD)},
         gradient=0,
@@ -102,22 +103,22 @@ _FIRST_TAB_BEFORE_RHYTHM = (
         reserved=0,
         speed=99,
     ),
-    _mode("flexing", "Flexing", 2),
+    _mode("flexing", music_labels.FLEXING, 2),
     _mode("kaleidoscope", "Kaleidoscope", 2),
-    _mode("energetic", "Energetic"),
+    _mode("energetic", music_labels.ENERGIC),
 )
 _FIRST_TAB_AFTER_RHYTHM = (
     _background("gridding", "Gridding", 2),
     _mode(
         "windmill",
-        "Windmill",
+        music_labels.WINDMILL,
         3,
         parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)},
         direction=_CLOCKWISE,
     ),
 )
 _SECOND_TAB = (
-    _mode("fire", "Fire"),
+    _mode("fire", music_labels.FIRE),
     _mode(
         "sky",
         "Sky",
@@ -127,26 +128,26 @@ _SECOND_TAB = (
     ),
     _mode(
         "color_painting",
-        "Color Painting",
+        music_labels.COLOR_PAINTING,
         parameters=_base(BLUE),
         reserved=0,
         base_colour=BLUE,
         relative_brightness=20,
     ),
-    _background("bloom", "Bloom", base=_BLOOM_BASE),
-    _background("meteor_shower", "Meteor Shower"),
-    _background("hopping", "Hopping"),
+    _background("bloom", music_labels.BLOOM, base=_BLOOM_BASE),
+    _background("meteor_shower", music_labels.METEOR_SHOWER),
+    _background("hopping", music_labels.HOPPING),
     _background("drifting", "Drifting", 3),
 )
 
 MUSIC_BELOW_1_00_25 = counted_palette(
     *_FIRST_TAB_BEFORE_RHYTHM,
-    _mode("rhythm", "Rhythm", style=1),
+    _mode("rhythm", music_labels.RHYTHM, style=1),
     *_FIRST_TAB_AFTER_RHYTHM,
     *_SECOND_TAB,
     _mode(
         "dandelion",
-        "Dandelion",
+        music_labels.DANDELION,
         2,
         parameters=_DANDELION,
         direction=_RISING,
@@ -161,7 +162,7 @@ MUSIC = counted_palette(
     *_SECOND_TAB,
     _mode(
         "dandelion",
-        "Dandelion",
+        music_labels.DANDELION,
         2,
         parameters={**_DANDELION, **_base(BLUE)},
         direction=_RISING,

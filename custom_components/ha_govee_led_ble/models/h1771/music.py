@@ -1,6 +1,7 @@
 """The backlight's music modes."""
 
 from ...protocol.frame import schema_root
+from .. import music_labels
 from ..vocab import MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h1771")
@@ -24,7 +25,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "expansion",
@@ -33,7 +34,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Expansion",
+        label=music_labels.FLEXING,
     ),
     MusicMode(
         "piano",
@@ -43,7 +44,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Piano",
+        label=music_labels.PIANO_KEYS,
     ),
     MusicMode(
         "pulse",
@@ -52,7 +53,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Pulse",
+        label=music_labels.HOPPING,
     ),
     MusicMode(
         "flowing",
@@ -62,7 +63,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Flowing",
+        label=music_labels.LUMINOUS,
     ),
     MusicMode(
         "rolling",
@@ -71,6 +72,6 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )

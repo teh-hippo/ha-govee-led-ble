@@ -3,6 +3,7 @@
 from typing import Any
 
 from ...protocol.converters import Rgb
+from .. import music_labels
 from ..music_replies import MusicReading, described
 from ..vocab import REGISTER_BRIGHTNESS_COMMANDS, Mode0cMusicCode, MusicCode, MusicMode
 
@@ -13,7 +14,7 @@ PROTOCOL_1_1_MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -21,7 +22,7 @@ PROTOCOL_1_1_MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -29,7 +30,7 @@ PROTOCOL_1_1_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -37,7 +38,7 @@ PROTOCOL_1_1_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 STANDARD_MUSIC = (
@@ -47,7 +48,7 @@ STANDARD_MUSIC = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -55,7 +56,7 @@ STANDARD_MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -63,7 +64,7 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -71,7 +72,7 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 

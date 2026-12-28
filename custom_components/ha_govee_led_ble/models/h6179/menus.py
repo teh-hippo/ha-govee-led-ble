@@ -1,5 +1,6 @@
 """The strip's music and palette menus."""
 
+from .. import music_labels
 from ..vocab import MUSIC_PALETTE, MusicCode, MusicMode, MusicPreset, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
@@ -9,7 +10,7 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Dynamic",
+        label=music_labels.DYNAMIC,
     ),
     MusicMode(
         "soft",
@@ -17,7 +18,7 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Soft",
+        label=music_labels.SOFT,
     ),
 )
 BLOOM = MusicMode(
@@ -29,7 +30,7 @@ BLOOM = MusicMode(
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
-    label="Bloom",
+    label=music_labels.BLOOM,
 )
 SHINY = MusicMode(
     "shiny",
@@ -43,7 +44,7 @@ SHINY = MusicMode(
     },
     colour_modes=(),
     default_colour_mode=None,
-    label="Shiny",
+    label=music_labels.SHINY,
 )
 
 _WHOLE = (PaletteSubstyle(0, "whole", "Whole light"),)

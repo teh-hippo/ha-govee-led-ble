@@ -1,5 +1,6 @@
 """Music for the pair of bars."""
 
+from .. import music_labels
 from ..vocab import BLUE, GREEN, MUSIC_PALETTE, RED, BarMask, MusicCode, MusicMode, MusicPreset, sensitivity_alone
 
 _BARS = {name: BarMask[name] for name in ("left_bar", "right_bar")}
@@ -12,7 +13,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.VIVID,
     ),
     MusicMode(
         "rhythm",
@@ -21,7 +22,7 @@ MUSIC = (
         colour_targets=_BARS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "impact",
@@ -30,7 +31,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Impact",
+        label=music_labels.STRIKE,
     ),
     MusicMode(
         "spray",
@@ -39,7 +40,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spray",
+        label=music_labels.VIBRATE,
     ),
     *sensitivity_alone(
         MusicMode(
@@ -50,7 +51,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Beat",
+            label=music_labels.BEAT,
         ),
         MusicMode(
             "torch",
@@ -59,7 +60,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Torch",
+            label=music_labels.TORCH,
         ),
         MusicMode(
             "rainbow_ring",
@@ -69,7 +70,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Rainbow Ring",
+            label=music_labels.RAINBOW_CIRCLE,
         ),
         MusicMode(
             "glitter",
@@ -78,7 +79,7 @@ MUSIC = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Glitter",
+            label=music_labels.SHINY,
         ),
     ),
 )

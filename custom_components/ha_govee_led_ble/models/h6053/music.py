@@ -4,6 +4,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import paired_music
 from ...protocol.writers.standard_commands import Cmd
+from .. import music_labels
 from ..vocab import (
     BLUE,
     GREEN,
@@ -31,7 +32,7 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.VIVID,
     ),
     MusicMode(
         "rhythm",
@@ -40,7 +41,7 @@ _BASE_MODES = (
         colour_targets=_TARGETS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "impact",
@@ -49,7 +50,7 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Impact",
+        label=music_labels.STRIKE,
     ),
     MusicMode(
         "spray",
@@ -58,7 +59,7 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spray",
+        label=music_labels.VIBRATE,
     ),
 )
 
@@ -73,7 +74,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Beat",
+            label=music_labels.BEAT,
         ),
         MusicMode(
             "torch",
@@ -82,7 +83,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Torch",
+            label=music_labels.TORCH,
         ),
         MusicMode(
             "rainbow_ring",
@@ -92,7 +93,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Rainbow Ring",
+            label=music_labels.RAINBOW_CIRCLE,
         ),
         MusicMode(
             "glitter",
@@ -101,7 +102,7 @@ _WITH_PALETTE_MODES = (
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Glitter",
+            label=music_labels.SHINY,
         ),
     ),
 )

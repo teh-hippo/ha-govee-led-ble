@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from ..protocol.writers import effect_bodies
 from ..protocol.writers.register_brightness_commands import Commands
 from ..protocol.writers.standard_commands import Selectors
+from . import music_labels
 
 if TYPE_CHECKING:
     from .product import Resolved
@@ -151,7 +152,7 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Dynamic",
+        label=music_labels.DYNAMIC,
     ),
     MusicMode(
         "soft",
@@ -159,7 +160,7 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Soft",
+        label=music_labels.SOFT,
     ),
 )
 STANDARD_MUSIC_MODES = (
@@ -169,7 +170,7 @@ STANDARD_MUSIC_MODES = (
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -177,7 +178,7 @@ STANDARD_MUSIC_MODES = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "spectrum",
@@ -185,7 +186,7 @@ STANDARD_MUSIC_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spectrum",
+        label=music_labels.SPECTRUM,
     ),
     MusicMode(
         "rolling",
@@ -193,7 +194,7 @@ STANDARD_MUSIC_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )
 

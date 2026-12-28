@@ -1,5 +1,6 @@
 """H705A menus: music, palettes and layered presets."""
 
+from .. import music_labels
 from ..layer_patterns import spin_look
 from ..layered_presets import shared_look_templates
 from ..vocab import (
@@ -43,7 +44,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Shiny",
+        label=music_labels.SHINY,
     ),
     MusicMode(
         "jumping",
@@ -54,7 +55,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Jumping",
+        label=music_labels.HEART_BEATING,
     ),
     MusicMode(
         "hopping",
@@ -67,7 +68,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Hopping",
+        label=music_labels.HOPPING,
     ),
     MusicMode(
         "firefly",
@@ -77,7 +78,7 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Firefly",
+        label=music_labels.LUMINOUS,
     ),
     MusicMode(
         "rolling",
@@ -87,6 +88,6 @@ MUSIC = counted_palette(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Rolling",
+        label=music_labels.ROLLING,
     ),
 )

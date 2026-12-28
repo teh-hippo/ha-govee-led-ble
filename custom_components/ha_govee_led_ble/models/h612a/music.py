@@ -1,5 +1,6 @@
 """The strip's music effects, for its light count."""
 
+from .. import music_labels
 from ..vocab import (
     MUSIC_PALETTE,
     MusicCode,
@@ -22,7 +23,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=(),
             default_colour_mode=None,
             supports_calm=False,
-            label="Energetic",
+            label=music_labels.ENERGIC,
         ),
         MusicMode(
             "rhythm",
@@ -30,7 +31,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             supports_calm=True,
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
-            label="Rhythm",
+            label=music_labels.RHYTHM,
         ),
         MusicMode(
             "spectrum",
@@ -38,7 +39,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             supports_calm=False,
-            label="Spectrum",
+            label=music_labels.SPECTRUM,
         ),
         MusicMode(
             "rolling",
@@ -46,7 +47,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             supports_calm=False,
-            label="Rolling",
+            label=music_labels.ROLLING,
         ),
         *sensitivity_alone(
             separation(lights),
@@ -62,7 +63,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
                 colour_modes=(),
                 default_colour_mode=None,
-                label="Bloom",
+                label=music_labels.BLOOM,
             ),
             MusicMode(
                 "shiny",
@@ -75,7 +76,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 },
                 colour_modes=(),
                 default_colour_mode=None,
-                label="Shiny",
+                label=music_labels.SHINY,
             ),
         ),
     )

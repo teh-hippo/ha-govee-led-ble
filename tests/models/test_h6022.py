@@ -134,7 +134,7 @@ async def test_compact_music_readback_preserves_the_previous_white(hass, lamp, s
     device = (await setup_entry("H6022")).runtime_data.device
     lamp.clients[-1].notify(frame(0xAA, 5, bytes.fromhex("13 39 63 01 01 ff 00 00")))
     await hass.async_block_till_done()
-    assert hass.states.get("light.govee_h6022").attributes["effect"] == "Energetic"
+    assert hass.states.get("light.govee_h6022").attributes["effect"] == "Energic"
     assert device.state.inline_music is None
     snapshot = device.static_snapshot()
     assert snapshot is not None and snapshot.appearance["colour", 1] == 2700

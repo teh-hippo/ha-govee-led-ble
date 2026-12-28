@@ -1,5 +1,6 @@
 """The lamp's music effects."""
 
+from .. import music_labels
 from ..vocab import (
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
@@ -20,7 +21,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Energetic",
+        label=music_labels.ENERGIC,
     ),
     MusicMode(
         "rhythm",
@@ -28,7 +29,7 @@ MUSIC = (
         supports_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        label="Rhythm",
+        label=music_labels.RHYTHM,
     ),
     MusicMode(
         "bounce",
@@ -36,7 +37,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Bounce",
+        label=music_labels.BOUNCE,
     ),
     MusicMode(
         "hopping",
@@ -44,7 +45,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Hopping",
+        label=music_labels.HOPPING,
     ),
     MusicMode(
         "beat",
@@ -52,7 +53,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Beat",
+        label=music_labels.STRIKE,
     ),
     MusicMode(
         "spray",
@@ -60,7 +61,7 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
-        label="Spray",
+        label=music_labels.VIBRATE,
     ),
 )
 
@@ -92,7 +93,7 @@ def _separation(lights: int) -> MusicMode:
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Separation",
+        label=music_labels.SEPARATION,
     )
 
 
@@ -102,11 +103,11 @@ def music_with_uploaded_palettes(lights: int) -> tuple[MusicMode, ...]:
         replace(energetic, default_colour=RED),
         *inline,
         *sensitivity_alone(
-            _uploaded("skittles", "Skittles", fewest_colours=2),
-            _uploaded("torch", "Torch"),
-            _uploaded("candy_crush", "Candy Crush", fewest_colours=3),
-            _uploaded("fusion", "Fusion", fewest_colours=2),
-            _uploaded("shiny", "Shiny", fewest_colours=4),
+            _uploaded("skittles", music_labels.SKITTLES, fewest_colours=2),
+            _uploaded("torch", music_labels.TORCH),
+            _uploaded("candy_crush", music_labels.CANDY_CRUSH, fewest_colours=3),
+            _uploaded("fusion", music_labels.FUSION, fewest_colours=2),
+            _uploaded("shiny", music_labels.LUMINOUS, fewest_colours=4),
             _separation(lights),
         ),
     )
