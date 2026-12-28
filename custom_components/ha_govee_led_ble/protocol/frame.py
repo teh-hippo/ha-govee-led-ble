@@ -12,6 +12,7 @@ from .transport import (
     WORD_INDEX_UPLOAD_PREFIX,
     Transfer,
     counted_uploads,
+    upload_runs,
     uploads,
     word_indexed_uploads,
     xor_checksum,
@@ -121,7 +122,13 @@ def guard(
     """Parse every frame, and every reassembled upload, back with the model's root schema. An upload travels only in
     the transfers the model's effect routes declare; A3 carries scenes and music bodies on every lamp."""
     root = schema_root(schema)
-    for frame in frames:
+    try:
+        runs = list(upload_runs(frames))
+    except ValueError:
+        runs = []  # refused below, once each frame is checked
+    # Past 255 frames an upload's index wraps to 0 mid-body; the reassembled upload checks those frames instead.
+    wrapped = {position for start, end in runs for position in range(start + 1, end + 1) if frames[position][1] == 0}
+    for position, frame in enumerate(frames):
         if (
             len(frame) != FRAME_SIZE
             and not (
@@ -131,7 +138,8 @@ def guard(
             )
         ) or xor_checksum(frame[:-1]) != frame[-1]:
             raise RefusedFrameError(f"malformed frame {frame.hex()}")
-        _parse_refusing(root.Write, frame)
+        if position not in wrapped:
+            _parse_refusing(root.Write, frame)
     try:
         for _end, envelope in uploads(frames):
             _parse_refusing(root.UploadBody, envelope)

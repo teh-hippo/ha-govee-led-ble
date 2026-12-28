@@ -19,6 +19,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
     frames,
 )
+from custom_components.ha_govee_led_ble.runtime.status import reply_keys
 from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
 
@@ -60,6 +61,17 @@ def test_h6127_paints_every_reported_light_and_wraps_what_one_byte_cannot_hold()
     assert body[6:12] == bytes((2, 1, 0, 0, 255, 0))
     assert body[12:16] == bytes((299 & 0xFF, 255, 0, 0))
     assert body[16:315] == bytes(index & 0xFF for index in range(1, 300))
+
+
+def test_h6127_sends_a_sketch_of_300_frames_as_the_app_numbers_them() -> None:
+    model = resolve_for(MODELS["H6127"], protocol=None, firmware="1.06.00", hardware="1.00.03", lights=5080)
+    assert model.paint is not None
+    draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
+    intent = compile_content(model, {**draft, "segments": [[255, 0, 0]] * 5080}, diy_code=800).intent
+    written = frames(model, intent)
+    assert [frame[1] for frame in written[:300]] == [index & 0xFF for index in range(299)] + [0xFF]
+    assert written[0][3] == 300 & 0xFF
+    assert [key is not None for key in reply_keys(model, written)[:300]] == [False] * 299 + [True]
 
 
 UNREADABLE_LARGE_COUNT = {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5", "H7046"}

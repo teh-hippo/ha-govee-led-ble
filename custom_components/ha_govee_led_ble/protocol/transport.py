@@ -67,17 +67,16 @@ def _byte_indexed_frame(index: int, chunk: bytes) -> bytes:
 
 
 def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
-    """Fragment one A3 body using the data-frame and terminator rules."""
+    """Fragment one A3 body using the data-frame and terminator rules.  The frame count and each frame index keep only
+    their low byte, so an upload of more than 255 frames passes indices 0xff and 0 before its final frame."""
     data = bytes([type_byte]) + body
     chunk_count = math.ceil((len(data) + _ENVELOPE_HEAD) / BODY_SIZE)
-    if chunk_count > FINAL_BYTE_INDEX:
-        raise ValueError(f"an A3 upload holds at most {FINAL_BYTE_INDEX} frames, not {chunk_count}")
     trailing_terminator = chunk_count == 1
-    payload = bytes([_ENVELOPE_MARKER, chunk_count + (1 if trailing_terminator else 0)]) + data
+    payload = bytes([_ENVELOPE_MARKER, (chunk_count + (1 if trailing_terminator else 0)) & 0xFF]) + data
     chunks = [payload[index : index + BODY_SIZE] for index in range(0, len(payload), BODY_SIZE)]
     last = len(chunks) - 1
     packets = [
-        _byte_indexed_frame(index if trailing_terminator or index != last else FINAL_BYTE_INDEX, chunk)
+        _byte_indexed_frame(index & 0xFF if trailing_terminator or index != last else FINAL_BYTE_INDEX, chunk)
         for index, chunk in enumerate(chunks)
     ]
     if trailing_terminator:
@@ -141,24 +140,41 @@ def counted_uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
 def uploads(frames: Sequence[bytes]) -> Iterator[tuple[int, bytes]]:
     """Each complete upload in a frame list: the position of its last frame, and its padded Kaitai envelope.
     Frames are already whole and checksummed; this checks only how they join."""
-    pending: list[bytes] = []
+    for start, end in upload_runs(frames):
+        yield end, b"".join(frame[_FRAME_HEAD:-1] for frame in frames[start : end + 1])
+
+
+def upload_runs(frames: Sequence[bytes]) -> Iterator[tuple[int, int]]:
+    """The first and last position of each complete A3 upload.  Indices wrap past 0xff, so 0xff ends an upload only
+    where the frames so far match the header's count, and is passed over where the next frame continues the body at
+    index 0 rather than opening another upload with the envelope marker."""
+    start: int | None = None
     for position, frame in enumerate(frames):
         if frame[0] != BYTE_INDEX_UPLOAD_PREFIX:
-            if pending:
+            if start is not None:
                 raise ValueError(f"A3 upload interrupted at frame {position}")
             continue
-        index = frame[1]
-        if index != len(pending) and not (pending and index == FINAL_BYTE_INDEX):
-            raise ValueError(f"upload frame {position} has index {index}, expected {len(pending)}")
-        pending.append(frame)
+        index, sent = frame[1], 0 if start is None else position - start
+        if index != sent & 0xFF and not (sent and index == FINAL_BYTE_INDEX):
+            raise ValueError(f"upload frame {position} has index {index}, expected {sent & 0xFF}")
+        if start is None:
+            start = position
         if index == FINAL_BYTE_INDEX:
-            envelope = b"".join(part[_FRAME_HEAD:-1] for part in pending)
-            count = envelope[_ENVELOPE_HEAD - 1]
-            if count != len(pending):  # the schema checks the marker; only the count spans frames
-                raise ValueError(f"upload ending at frame {position} has a bad envelope")
-            yield position, envelope
-            pending = []
-    if pending:
+            if frames[start][_FRAME_HEAD + _ENVELOPE_HEAD - 1] != (sent + 1) & 0xFF:
+                if sent & 0xFF != FINAL_BYTE_INDEX:  # the schema checks the marker; only the count spans frames
+                    raise ValueError(f"upload ending at frame {position} has a bad envelope")
+                continue
+            following = frames[position + 1] if position + 1 < len(frames) else None
+            if (
+                sent & 0xFF == FINAL_BYTE_INDEX
+                and following is not None
+                and following[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, 0))
+                and following[_FRAME_HEAD] != _ENVELOPE_MARKER
+            ):
+                continue
+            yield start, position
+            start = None
+    if start is not None:
         raise ValueError("upload has no final frame")
 
 

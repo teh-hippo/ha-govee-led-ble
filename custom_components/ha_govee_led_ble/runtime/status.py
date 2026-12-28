@@ -498,11 +498,12 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
     counted_upload_ends = {end for end, _body in counted_uploads(frames)}
     keys: list[ReplyKey | None] = []
     for position, frame in enumerate(frames):
+        if frame[0] == BYTE_INDEX_UPLOAD_PREFIX:  # past 255 frames a data frame's index wraps to an opening one
+            keys.append((ACK, BYTE_INDEX_UPLOAD_PREFIX, ends[position]) if position in ends else None)
+            continue
         write = parse(root.Write, frame)
         key: ReplyKey | None = None
-        if write.header == BYTE_INDEX_UPLOAD_PREFIX:
-            key = (ACK, BYTE_INDEX_UPLOAD_PREFIX, ends[position]) if position in ends else None
-        elif write.header == WORD_INDEX_UPLOAD_PREFIX:
+        if write.header == WORD_INDEX_UPLOAD_PREFIX:
             key = (
                 (ACK, WORD_INDEX_UPLOAD_PREFIX, word_indexed_ends[position]) if position in word_indexed_ends else None
             )

@@ -94,6 +94,16 @@ def test_a_whole_upload_passes() -> None:
     assert guard(SCHEMA, UPLOAD) == UPLOAD
 
 
+def test_an_upload_of_300_frames_wraps_its_count_and_indices_and_still_joins() -> None:
+    body = bytes(index % 251 for index in range(300 * 17 - 3))
+    frames = fragment_byte_indexed(0x99, body)
+    assert len(frames) == 300
+    assert frames[0][2:4] == bytes((1, 300 & 0xFF))
+    assert [frame[1] for frame in frames] == [index & 0xFF for index in range(299)] + [0xFF]
+    (end, envelope), (after, _palette) = uploads([*frames, *UPLOAD])
+    assert (end, after) == (299, 299 + len(UPLOAD)) and envelope[3 : 3 + len(body)] == body
+
+
 @pytest.mark.parametrize(
     ("frames", "reason"),
     [
