@@ -311,7 +311,7 @@ types:
   bar_music_reply:
     doc: Uploaded modes 73, 80, 81 and 82 report only the mode and sensitivity.  The others report a colour for each bar.
     params:
-      - id: early
+      - id: is_mode_0c
         type: bool
     seq:
       - id: mode_id
@@ -320,7 +320,7 @@ types:
         type: u1
       - id: style
         type: u1
-        if: mode_id == 3 or (early and mode_id == 5)
+        if: mode_id == 3 or (is_mode_0c and mode_id == 5)
       - id: has_fixed_colour
         type: u1
         if: not uploaded
