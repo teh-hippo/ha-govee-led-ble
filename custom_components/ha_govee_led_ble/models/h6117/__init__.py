@@ -91,22 +91,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(via.gradual(recover=shared_reader and not heartbeat_only))
     if shared_reader and pair == "3/1":
         yield spec.settings(via.power_return(readable=False))
-    if shared_reader and (protocol_2_or_3 or fw.at_least("1.04.00")):
-        yield spec.scenes(
-            unit.menu.scenes,
-            (
-                via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=False)
-            ).with_before_write_interval(scene_wait),
-            confirm=trusted,
+    if shared_reader:
+        upload = (
+            via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=fw.below("1.04.00"))
         )
+        yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait), confirm=trusted)
     else:
-        yield spec.scenes(
-            unit.menu.scenes.only(
-                *((0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22) if shared_reader else (0, 1, 4, 5, 7, 8, 9, 15))
-            ),
-            via.select_scene,
-            confirm=trusted,
-        )
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15), via.select_scene, confirm=trusted)
     # From hardware 1.00.02 the lamp's music and custom effects follow its protocol ID; without one only the device
     # page's palette list remains.
     if not shared_reader:

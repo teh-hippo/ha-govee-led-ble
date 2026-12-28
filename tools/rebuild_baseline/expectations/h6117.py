@@ -276,6 +276,18 @@ H6117_REFERENCE_DIFFERENCES = (
 )
 FAILURES: tuple[Failure, ...] = (
     *(
+        (
+            "H6117",
+            f"pact1.1-fw{version}-hw1.00.02",
+            f"scene.{scene}",
+            "extra",
+            "master listed only the plain scenes below firmware 1.04; from hardware 1.00.02 the screen takes every "
+            "scene from the library, with no filter by format",
+        )
+        for version in ("1.03.18", "1.03.99")
+        for scene in ("awaken c", "dracarys", "green reign", "halloween-a")
+    ),
+    *(
         ("H6117", label, "segment.color_temp.", "refused", SECTION_WHITE)
         for label in (
             "pact1.1-fw1.06.00-hw1.00.02",

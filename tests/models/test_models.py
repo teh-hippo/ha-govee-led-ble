@@ -1337,11 +1337,10 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     assert [preset.preset_id for preset in code_two.layered_presets] == list(range(20, 33))
     assert not below_1_04_00.layered_presets
     assert below_1_04_00.scenes is not None and below_1_04_00.scenes.selector_codes == RGBIC_LOCAL_SCENES
-    assert bk_below_1_04_00.scenes is not None and not bk_below_1_04_00.scenes.uploads
-    assert bk_below_1_04_00.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_below_1_04_00.scenes is not None and bk_below_1_04_00.scenes.uploads
+    assert bk_below_1_04_00.scenes.selector_codes == frozenset()
     assert bk_below_1_04_00.layered_presets == code_two.layered_presets
-    assert bk_no_firmware.scenes is not None and not bk_no_firmware.scenes.uploads
-    assert bk_no_firmware.scenes.selector_codes == RGBIC_LOCAL_SCENES
+    assert bk_no_firmware.scenes is not None and bk_no_firmware.scenes.uploads
     assert not bk_no_firmware.layered_presets
     assert all(model.music and model.music.has_preset("separation") for model in (telink_music, current, bk))
 
@@ -1697,7 +1696,7 @@ def test_h6125_editors_follow_the_controller(
     assert bool(catalogue["layered"]) is layered
     assert model.scenes is not None
     codes = {scene.code for scene in model.scenes.by_name.values() if model.scenes.accepts(scene)}
-    assert codes.issubset({4, 5, 7, 8, 9, 10, 15, 16, 21, 22}) is (protocol is None and firmware == "1.03.00")
+    assert codes.issubset({4, 5, 7, 8, 9, 10, 15, 16, 21, 22}) is (firmware == "1.03.00")
 
 
 @pytest.mark.parametrize(
@@ -1746,7 +1745,7 @@ def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
 @pytest.mark.parametrize(
     ("firmware", "hardware", "unversioned", "versioned"),
     [
-        ("1.03.99", "1.00.02", False, False),
+        ("1.03.99", "1.00.02", True, True),
         ("1.04.00", "1.00.02", True, False),
         ("1.05.99", "1.00.02", True, False),
         ("1.06.00", "1.00.02", True, True),
@@ -1758,7 +1757,6 @@ def test_h6117_layered_scene_format_gates(
 ) -> None:
     model = resolve_for(registry.MODELS["H6117"], protocol=protocol, firmware=firmware, hardware=hardware)
     assert model.scenes is not None
-    unversioned = unversioned or (protocol in ("2/1", "2/2", "3/1") and hardware == "1.00.02")
     for key, accepted in (("dracarys", unversioned), ("green reign", versioned)):
         if accepted:
             *upload, activate = frames(model, Scene(key))
@@ -1789,24 +1787,20 @@ def test_h6117_gradual_follows_colour_screen(firmware: str, hardware: str) -> No
 def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, hardware: str) -> None:
     model = resolve_for(registry.MODELS["H6117"], protocol="1/1", firmware=firmware, hardware=hardware)
     assert model.scenes is not None
-    old_codes = {0, 1, 4, 5, 7, 8, 9, 15}
-    new_codes = {10, 16, 21, 22}
-    hardware_1_00_02 = hardware == "1.00.02"
-    if hardware_1_00_02 and firmware == "1.10.00":
+    if hardware == "1.00.02":
         assert model.scenes.uploads and not model.scenes.selector_codes
         assert frames(model, Scene("green reign"))
         return
-    assert model.scenes.selector_codes == (old_codes | new_codes if hardware_1_00_02 else old_codes)
+    old_codes = {0, 1, 4, 5, 7, 8, 9, 15}
+    assert model.scenes.selector_codes == old_codes
     for key, scene in model.scenes.by_name.items():
-        if scene.code not in old_codes | new_codes:
-            continue
-        if scene.code in new_codes and not hardware_1_00_02:
-            with pytest.raises(ValueError, match="needs a scene format"):
-                frames(model, Scene(key))
-        else:
+        if scene.code in old_codes:
             written = frames(model, Scene(key))
             assert len(written) == 1
             assert written[0][:5] == bytes((0x33, 0x05, 0x04, scene.code, 0))
+        elif scene.code in {10, 16, 21, 22}:
+            with pytest.raises(ValueError, match="needs a scene format"):
+                frames(model, Scene(key))
 
 
 @pytest.mark.parametrize(

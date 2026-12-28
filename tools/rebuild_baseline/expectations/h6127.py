@@ -178,6 +178,16 @@ H6127_REFERENCE_DIFFERENCES = (
 )
 FAILURES: tuple[Failure, ...] = (
     *(
+        (
+            "H6127",
+            "fw1.03.01-hw1.00.03",
+            f"scene.{scene}",
+            "extra",
+            "without a protocol ID the settings screen takes every scene from the library below firmware 1.04 too",
+        )
+        for scene in ("awaken c", "dracarys", "green reign", "halloween-a")
+    ),
+    *(
         ("H6127", label, "segment.color_temp.", "refused", SECTION_WHITE)
         for label in (*H6127_EXTENDED, *H6127_NORMAL_LATER, "pact10.2-", "pact10.3-")
     ),

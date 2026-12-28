@@ -26,7 +26,7 @@ STRIP = MODELS["H61F5"]
     [
         (None, None, None, False, False),
         ("1.04.00", "1.00.01", (2, 1), False, False),
-        ("1.03.99", "1.00.02", (1, 1), False, False),
+        ("1.03.99", "1.00.02", (1, 1), False, True),
         ("1.03.99", "1.00.02", (2, 1), True, True),
         ("1.04.00", "1.00.02", (1, 1), True, True),
     ],

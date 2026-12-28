@@ -100,10 +100,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             yield spec.settings(via.gradual_14 if protocol_1 else via.gradual)
     if fw.at_least("1.01.20") and hw.at_least("1.00.02"):
         yield spec.settings(via.current_limit(recover=not heartbeat_only))
-    if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
+    if fw.at_least("1.04.00") or (segmented and pair != "1/1"):
+        # Below 1.04.00 only protocols 1/2 and 10/2 leave scenes out by their format.
+        unfiltered = fw.below("1.04.00") and pair not in ("1/2", "10/2")
         yield spec.scenes(
             unit.menu.scenes,
-            via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait),
+            via.layered_scenes(any_scene_format=extended or unfiltered).with_before_write_interval(scene_wait),
             confirm=trusted,
         )
     else:

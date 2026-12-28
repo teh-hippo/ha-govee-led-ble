@@ -53,13 +53,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
     yield spec.settings(via.gradual)
-    if fw.at_least("1.04.00") or pair == "1/2":
-        yield spec.scenes(
-            unit.menu.scenes,
-            (via.select_or_upload if levels else via.layered_scenes(any_scene_format=False)).with_before_write_interval(
-                scene_wait
-            ),
-        )
+    if fw.at_least("1.04.00") or pair != "1/1":
+        unfiltered = fw.below("1.04.00") and pair == "2/1"
+        upload = via.select_or_upload if levels else via.layered_scenes(any_scene_format=unfiltered)
+        yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait))
     else:
         yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
