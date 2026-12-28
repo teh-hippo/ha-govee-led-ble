@@ -80,9 +80,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     lights = 50
-    sketched = read.installed_lights(nominal=lights) if unit.name_chosen else Lights(lights)
+    # The reported count is a signed 16-bit value the sketch tab takes as it is.
+    reported = 32767 if unit.name_chosen else None
+    sketched = read.installed_lights(nominal=lights, physical_limit=reported) if unit.name_chosen else Lights(lights)
 
-    yield spec.layout(lights=lights)
+    yield spec.layout(lights=Lights(lights, physical_limit=reported))
     yield spec.colour_pieces(15 if segmented else 1)
     yield spec.light(
         power=via.power,
