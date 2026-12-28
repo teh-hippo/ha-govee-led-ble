@@ -254,7 +254,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case "colour_segments" if Read.SEGMENTS in model.reads:
             colours = enumerate(data.colours, _first(data.group_size, data.group))
             return Reply((domain, 0), {("colour", n): _rgb(colour) for n, colour in colours})
-        case Read.GRADUAL | "gradual_early":
+        case Read.GRADUAL | "gradual_14":
             return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
         case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
             return Reply((domain, 0), {domain: int(data.value == 1)})

@@ -69,7 +69,7 @@ types:
             - standard_commands::command_op::brightness
             - standard_commands::command_op::multi
             - standard_commands::command_op::gradual
-            - standard_commands::command_op::gradual_early
+            - standard_commands::command_op::gradual_14
       - id: body
         size: 17
         type:
@@ -79,7 +79,7 @@ types:
             'standard_commands::command_op::brightness': brightness_register
             'standard_commands::command_op::multi': multi
             'standard_commands::command_op::gradual': flag_cmd
-            'standard_commands::command_op::gradual_early': flag_cmd
+            'standard_commands::command_op::gradual_14': flag_cmd
   multi:
     seq:
       - id: sub
@@ -120,7 +120,7 @@ types:
             - standard_queries::domain::segments
             - standard_queries::domain::colour_segments
             - standard_queries::domain::gradual
-            - standard_queries::domain::gradual_early
+            - standard_queries::domain::gradual_14
       - id: body
         size: 17
         type:
@@ -134,7 +134,7 @@ types:
             'standard_queries::domain::segments': segment_query_body(5)
             'standard_queries::domain::colour_segments': segment_query_body(4)
             'standard_queries::domain::gradual': zero_body
-            'standard_queries::domain::gradual_early': zero_body
+            'standard_queries::domain::gradual_14': zero_body
   status_reply:
     params:
       - id: segment_count
@@ -155,7 +155,7 @@ types:
             - standard_status::domain::segments
             - standard_status::domain::colour_segments
             - standard_status::domain::gradual
-            - standard_status::domain::gradual_early
+            - standard_status::domain::gradual_14
       - id: body
         size: 17
         type:
@@ -169,7 +169,7 @@ types:
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::colour_segments': colour_segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::gradual': flag_reply
-            'standard_status::domain::gradual_early': flag_reply
+            'standard_status::domain::gradual_14': flag_reply
   colour_mode_body:
     seq:
       - id: selector

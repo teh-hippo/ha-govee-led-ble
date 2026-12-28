@@ -45,7 +45,7 @@ seq:
         'domain::source_parts': zero_body
         'domain::gradual': zero_body
         'domain::logo': zero_body
-        'domain::gradual_early': zero_body
+        'domain::gradual_14': zero_body
         'domain::relative_brightness': video_settings::relative_brightness_query
         'domain::display_setting': video_settings::display_setting_query
         'domain::dreamview_members': zero_body
@@ -71,7 +71,7 @@ enums:
     0x07: hardware
     0x0e: current_limit
     0x0f: configured_strings
-    0x14: gradual_early
+    0x14: gradual_14
     0x20: wifi_hardware
     0x21: wifi_firmware
     0x30: strip_direction

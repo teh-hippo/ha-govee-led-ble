@@ -93,7 +93,7 @@ types:
             - standard_queries::domain::colour_segments
             - standard_queries::domain::segments
             - standard_queries::domain::gradual
-            - standard_queries::domain::gradual_early
+            - standard_queries::domain::gradual_14
       - id: body
         size: 17
         type:
@@ -107,7 +107,7 @@ types:
             'standard_queries::domain::colour_segments': segment_query_body(4)
             'standard_queries::domain::segments': segment_query_body(5)
             'standard_queries::domain::gradual': zero_body
-            'standard_queries::domain::gradual_early': zero_body
+            'standard_queries::domain::gradual_14': zero_body
   notify:
     params:
       - id: segment_count
@@ -150,7 +150,7 @@ types:
             - standard_status::domain::colour_segments
             - standard_status::domain::segments
             - standard_status::domain::gradual
-            - standard_status::domain::gradual_early
+            - standard_status::domain::gradual_14
       - id: body
         size: 17
         type:
@@ -164,7 +164,7 @@ types:
             'standard_status::domain::colour_segments': colour_segment_page_reply(segment_count, 4)
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::gradual': flag_reply
-            'standard_status::domain::gradual_early': flag_reply
+            'standard_status::domain::gradual_14': flag_reply
   mode_reply:
     seq:
       - id: selector

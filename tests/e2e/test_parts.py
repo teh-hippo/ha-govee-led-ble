@@ -296,7 +296,7 @@ async def test_standalone_power_on_behaviour_reads_writes_and_handles_unknown_by
     ("lamp", "register"),
     [
         (Speaks(resolve_for(PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual),
-        (Speaks(resolve_for(EARLY_GRADUAL), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_early),
+        (Speaks(resolve_for(EARLY_GRADUAL), NAME, b"1.00.00", b"1.00.00", "segments", 3), Domain.gradual_14),
     ],
     indirect=["lamp"],
 )

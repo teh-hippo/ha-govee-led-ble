@@ -1774,7 +1774,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
 
     _check_segment_query_bounds(model)
 
-    # Alternate query domains (`gradual_early`, `colour_segments`) must also be refused when unused.
+    # Alternate query domains (`gradual_14`, `colour_segments`) must also be refused when unused.
     used_query_domains = set(_used_query_domains(resolved_all))
     for domain in standard_queries.Query.Domain:
         if domain.name not in used_query_domains:

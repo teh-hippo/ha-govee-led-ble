@@ -65,8 +65,8 @@ def gradual() -> bytes:
     return query("gradual")
 
 
-def gradual_early() -> bytes:
-    return query("gradual_early")
+def gradual_14() -> bytes:
+    return query("gradual_14")
 
 
 def power_on_behaviour() -> bytes:

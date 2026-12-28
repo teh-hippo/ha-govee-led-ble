@@ -76,7 +76,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if pair is None and segmented:
         yield spec.settings(via.gradual(recover=False))
     else:
-        yield spec.settings(via.gradual if standard or pair == "10/3" else via.early_gradual)
+        yield spec.settings(via.gradual if standard or pair == "10/3" else via.gradual_14)
 
     if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
         yield spec.scenes(

@@ -486,8 +486,8 @@ class Operations(SceneRoutes):
 
     camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))
     current_limit = Operation("current_limit", writer=partial(standard_commands.flag, "current_limit"))
-    early_gradual = Setting(
-        "gradual", writer=partial(standard_commands.flag, "gradual_early"), query=standard_queries.gradual_early
+    gradual_14 = Setting(
+        "gradual", writer=partial(standard_commands.flag, "gradual_14"), query=standard_queries.gradual_14
     )
     music_0c = staticmethod(early_commands.music_selector)
     early_upload_then_start = Upload(EARLY_EDITOR_ROUTE)

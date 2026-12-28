@@ -109,7 +109,7 @@ _VALUE_REGISTERS = (
     Domain.strip_direction,
     Domain.camera_position,
     Domain.gradual,
-    Domain.gradual_early,
+    Domain.gradual_14,
     Domain.curtain_direction,
 )
 HEALTHY = 1  # camera_controls.ksy camera_status

@@ -17,7 +17,7 @@ enums:
     0x07: hardware
     0x0e: current_limit
     0x0f: configured_strings
-    0x14: gradual_early
+    0x14: gradual_14
     0x20: wifi_hardware
     0x21: wifi_firmware
     0x30: strip_direction
