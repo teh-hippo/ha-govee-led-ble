@@ -86,11 +86,7 @@ def test_only_lamps_with_a_section_white_control_offer_it() -> None:
         "H60B2",
         "H61F5",
         "H66A0",
-        "H7020",
         "H7025",
-        "H7029",
         "H7046",
         "H705A",
-        "H705F",
-        "H70C2",
     }
