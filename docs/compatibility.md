@@ -592,6 +592,7 @@ H6102, H6125, H6127 and H6117 (hardware 1.00.02 on) without a protocol ID now re
 Without a protocol ID, their scene, palette, Paint and music writes are confirmed by the lamp's acknowledgement, with no mode read-back.
 H6127 without a protocol ID sizes Paint from any light count the lamp reports unasked, up to 256 lights.
 Colour, white and section writes are confirmed without reading the mode back.  When an effect was running, it shows as off once the write is confirmed.
+A colour temperature restored from a save made before the command temperature was stored separately is read as the displayed temperature, so a translated lamp such as H6072 may show a slightly different Kelvin after its first restart.
 H6006, H6008, H600A, H600B, H601C, H6138, H6139, H613B to H613E, H6181, H6182 and H6195 confirm colour and white writes by the lamp's acknowledgement.
 On protocol 1/x, H6117 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01.
 From hardware 1.00.02 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
@@ -645,7 +646,7 @@ Known baseline limits:
   [`REFUSED_IDENTITIES`](../tools/rebuild_baseline/expectations/) grades the identity refusal before byte replay.
   Keep the name-chosen controller's byte records and test the admissible names separately.
 
-- The baseline keeps its recorded labels (`baseline.json` "revisions": `legacy`, `modern`, `pact…`);
+- The baseline keeps its recorded labels (`baseline.json` "revisions": version labels such as `fw1.06.00-hw1.00.02`, and `pact…`);
   `tests/models/test_baseline.py` maps each to an identity from its recorded context.
 - [The inventory](../tools/rebuild_baseline/identities.py) pins the historical commit, SKUs, revision labels and
   identity inputs, including models not yet registered.  Missing expected records are a coverage defect.
