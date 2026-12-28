@@ -27,7 +27,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content,
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.h605c.video import InlineVideoState, VideoSubmode
+from custom_components.ha_govee_led_ble.models.h605c.video import CaptureStyle, InlineVideoState
 from custom_components.ha_govee_led_ble.models.identity import (
     Advertised,
     IdentityUnresolvedError,
@@ -629,7 +629,7 @@ def _frames(model: Resolved, sent: Intent) -> list[bytes]:
         return sent.frames(model, retained=bytes(2), count=4)
     if isinstance(sent, VideoIntent) and model.video and model.video.fresh and not sent.settings:
         # A recorded builder call supplies every setting but the H605C's zones. Never invent more than those.
-        shown = InlineVideoState(VideoSubmode.ONE, 0, 50, False, 50, (50, 60, 70, 80))
+        shown = InlineVideoState(CaptureStyle.SOLID, 0, 50, False, 50, (50, 60, 70, 80))
         return edit_video(model, sent, shown if model.video.inline_zones else None)[0]
     if isinstance(sent, PartPower) and model.commands.writers.part_mask:
         part = next(part for part in model.parts if part.key == sent.key)
@@ -847,7 +847,7 @@ def _check_inline_template(model: Resolved, profile: Intent, payload: dict[str, 
     assert payload["mode"] == "movie"
     assert isinstance(profile, VideoIntent)
     assert profile == VideoIntent("movie")
-    before = InlineVideoState(VideoSubmode.ZERO, 1, 37, True, 24, (11, 32, 53, 74))
+    before = InlineVideoState(CaptureStyle.VIVID, 1, 37, True, 24, (11, 32, 53, 74))
     activation, shown = edit_video(model, profile, before)
     assert shown == {"video_inline": replace(before, source=0)}
     assert len(activation) == 1

@@ -11,14 +11,19 @@ from ..video import VIDEO_ZONES, Captures, FreshVideo, VideoContract, VideoReque
 from ..vocab import VIDEO_START, WhiteBalanceGains
 
 
-class VideoSubmode(IntEnum):
-    ZERO = 0
-    ONE = 1
-    TWO = 2
+class CaptureStyle(IntEnum):
+    VIVID = 0
+    SOLID = 1
+    SMOOTH = 2
 
 
-THREE_MODES = Captures((("smooth", VideoSubmode.TWO), ("vivid", VideoSubmode.ZERO), ("solid", VideoSubmode.ONE)))
-TWO_REGIONS = Captures((("part", VideoSubmode.ZERO), ("all", VideoSubmode.ONE)))
+class CaptureRegion(IntEnum):
+    PART = 0
+    ALL = 1
+
+
+THREE_STYLES = Captures((("smooth", CaptureStyle.SMOOTH), ("vivid", CaptureStyle.VIVID), ("solid", CaptureStyle.SOLID)))
+TWO_REGIONS = Captures((("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)))
 _FIELD = "inline"
 
 
@@ -53,7 +58,8 @@ class InlineVideo(FreshVideo):
         return cast(InlineVideoState | None, fields.get(_FIELD))
 
     def first(self, source: int) -> InlineVideoState:
-        return InlineVideoState(VideoSubmode.ZERO, source, VIDEO_START, False, VIDEO_START, (0, 0, 0, 0))
+        start = CaptureStyle.VIVID if self.captures is THREE_STYLES else CaptureRegion.PART
+        return InlineVideoState(start, source, VIDEO_START, False, VIDEO_START, (0, 0, 0, 0))
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> InlineVideoState | None:
         if draft or (last is not None and not same_lamp):
@@ -64,7 +70,7 @@ class InlineVideo(FreshVideo):
         offered = [value for _name, value in self.captures.choices]
         if asked.capture is not None and asked.capture not in offered:
             raise ValueError("this identity does not support that video submode")
-        if asked.whole_screen is not None and (self.captures is THREE_MODES or asked.capture is not None):
+        if asked.whole_screen is not None and (self.captures is THREE_STYLES or asked.capture is not None):
             raise ValueError("Boolean capture area is not valid for this video layout")
         if asked.zones is None:
             return
@@ -76,7 +82,7 @@ class InlineVideo(FreshVideo):
 
     def edit(self, source: int, asked: VideoRequest, current: InlineVideoState | None) -> InlineVideoState:
         given: dict[str, Any] = {
-            "submode": asked.capture if asked.whole_screen is None else VideoSubmode(int(asked.whole_screen)),
+            "submode": asked.capture if asked.whole_screen is None else CaptureRegion(int(asked.whole_screen)),
             "saturation": asked.saturation,
             "sound_effects": asked.sound_effects,
             "softness": asked.softness,
@@ -122,8 +128,8 @@ def _observe(reply: Any) -> Mapping[str, object]:
     return {_FIELD: state.as_read}
 
 
-def video(*, three_modes: bool, zones: bool) -> VideoContract:
-    captures = THREE_MODES if three_modes else TWO_REGIONS
+def video(*, three_styles: bool, zones: bool) -> VideoContract:
+    captures = THREE_STYLES if three_styles else TWO_REGIONS
     return VideoContract(observe=_observe, fresh=InlineVideo(captures, zones), captures=captures)
 
 

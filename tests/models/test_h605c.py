@@ -9,7 +9,7 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.h605c.video import THREE_MODES, InlineVideoState, VideoSubmode
+from custom_components.ha_govee_led_ble.models.h605c.video import THREE_STYLES, CaptureStyle, InlineVideoState
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
@@ -52,7 +52,7 @@ def test_signed_video_values_survive_saturation_edit(raw: int, saturation: int, 
     assert isinstance(reply, Reply)
     observed = reply.fields["video_inline"]
     assert isinstance(observed, InlineVideoState)
-    assert observed == InlineVideoState(VideoSubmode.ONE, 0, saturation, True, softness, (10, 20, 30, 40))
+    assert observed == InlineVideoState(CaptureStyle.SOLID, 0, saturation, True, softness, (10, 20, 30, 40))
     packets, _ = edit_video(model, VideoIntent("movie", saturation=37), observed)
     assert packets[0][5:8] == bytes([37, 1, softness])
 
@@ -132,7 +132,7 @@ async def test_native_video_resumes_last_reported_settings_after_static(
             await call(hass, entity, effect="Movie")
         assert not any(packet[:2] == b"\x33\x05" for packet in lamp.written[mark:])
         complete = VideoIntent(
-            "movie", capture=VideoSubmode.TWO, saturation=5, sound_effects=True, softness=24, zones=(10, 20, 30, 40)
+            "movie", capture=CaptureStyle.SMOOTH, saturation=5, sound_effects=True, softness=24, zones=(10, 20, 30, 40)
         )
         assert await device.submit(complete)
         assert lamp.mode is not None and lamp.mode[:2] == bytes([0, 2])
@@ -163,7 +163,7 @@ def test_independent_video_limits(firmware: str, wifi: str, zones: bool, third: 
     assert model.video is not None
     assert (VideoSetting.RELATIVE_BRIGHTNESS in model.video.registers) is zones
     assert any(step.read == Read.RELATIVE_BRIGHTNESS and step.optional for step in model.recovery_settings) is zones
-    assert (model.video.contract.captures is THREE_MODES) is third
+    assert (model.video.contract.captures is THREE_STYLES) is third
 
 
 @pytest.mark.parametrize(

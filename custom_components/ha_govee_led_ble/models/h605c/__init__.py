@@ -47,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(MUSIC, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
-        video(three_modes=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
+        video(three_styles=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
         sound=True,
         edges=via.edge_levels if edges else None,
         brightness=whole,
