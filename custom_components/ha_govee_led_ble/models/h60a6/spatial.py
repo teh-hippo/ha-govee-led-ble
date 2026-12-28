@@ -83,7 +83,10 @@ def controls() -> dict[str, dict[str, Any]]:
         },
         "breathe": {"ranges": {"count": {"min": 1, "max": 30}}, "labels": {"count": "Lights"}},
         "gradient_block": {
-            "ranges": {"block_min": {"min": 1, "max": "count"}, "count": {"min": "block_min", "max": 12}},
+            "ranges": {
+                "block_min": {"min": 1, "max": "count", "gap": 1},
+                "count": {"min": "block_min", "max": 12, "gap": 1},
+            },
             "labels": {"block_min": "Minimum blocks", "count": "Maximum blocks"},
         },
         "fade": {},
@@ -204,8 +207,8 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
         case 9 | 10:
             layers = (native.RandomBreathingLayer(speed, palette, integer(content, "count", 1, 30), 10 - template),)
         case 13:
-            upper = integer(content, "count", 1, 12)
-            lower = integer(content, "block_min", 1, upper) if "block_min" in content else 1
+            upper = integer(content, "count", 2, 12)
+            lower = integer(content, "block_min", 1, upper - 1) if "block_min" in content else 1
             layers = (native.RandomGradientLayer(speed, palette, lower, upper),)
         case 14:
             layers = (native.SingleParameterLayer(8, speed, palette),)

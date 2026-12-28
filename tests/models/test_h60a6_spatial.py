@@ -84,6 +84,8 @@ def test_line_replay() -> None:
         {"template": 11},
         {"template": 7, "direction": 1},
         {"template": 13, "block_min": 3},
+        {"template": 13, "block_min": 7, "count": 7},
+        {"template": 13, "count": 1},
         {"template": 11, "direction": 8, "count": 5, "trail": 7, "interval": 5},
         {"palette": []},
     ],
