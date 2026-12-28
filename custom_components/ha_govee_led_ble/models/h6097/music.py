@@ -5,6 +5,7 @@ from ..vocab import (
     RED,
     MusicCode,
     MusicMode,
+    MusicParameterSpec,
     MusicPreset,
     day_and_night_by_speed,
     fountain,
@@ -14,6 +15,17 @@ from ..vocab import (
     separation,
 )
 
+# The energetic editor chooses automatic or one colour, of which the lamp is sent only the low byte.
+_ENERGETIC_COLOUR = {
+    "colour_mode": MusicParameterSpec(
+        "select",
+        "specified",
+        options=("auto", "specified"),
+        writes=lambda choice: {"fixed_colour": int(choice == "specified")},
+    ),
+    "colour": MusicParameterSpec("colour", RED, writes=lambda colour: {"colour_low_byte": colour[2]}),
+}
+
 
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
@@ -22,6 +34,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 "energetic",
                 MusicCode.energetic,
                 MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
+                parameters=_ENERGETIC_COLOUR,
                 colour_modes=(),
                 default_colour_mode=None,
                 supports_calm=False,
