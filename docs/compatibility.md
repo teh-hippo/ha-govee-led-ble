@@ -452,10 +452,11 @@ The main H6093 light now switches the whole lamp, speaker included.  A new **Pro
 and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
 H6093 now offers a hidden **Speaker pairing** switch.  On protocols 1/2 and 2/1, a hidden **Disconnect speaker** button is available only while a Bluetooth speaker is connected.
 On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look edited.
-H6093 scenes now start with the sound the app links to them, such as insects with Forest.  Turn it off with the sound switches.
+H6093 scenes now start with the sound the app links to them, such as Song of Insects with Forest, and a scene kept on its button keeps that sound.  Turn it off with the sound switches.
+H6093 local sounds now use the app's names, such as Deep Sea and Drizzle; automations that select a sound need the new name.  The two aurora channels are now Aurora waves and Aurora flows.
 H60A6 plain scenes and every H6093 scene wait 120 ms before each write on hardware 1.x and 2.01.
 H6093 adds live controls for flicker, movement, and the aurora's flow speed, change type and effect speed.
-On protocols 1/2 and 2/1, **Aurora channels** can be split.  **Coarse aurora** and **Fine aurora** then set the colours, and the Aurora light takes none.
+On protocols 1/2 and 2/1, **Aurora channels** can be split.  **Aurora waves** and **Aurora flows** then set the colours, and the Aurora light takes none.
 H6020 now reads its music sensitivity back from the lamp.
 H1AB2's **Sparkle** template now moves through seven colours.  **Colorful meteor shower** starts with the rainbow on its first three groups.
 H6046 and H6053 now read back a music colour shared by both bars.

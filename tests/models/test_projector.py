@@ -24,6 +24,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetRegister,
     frames,
 )
+from custom_components.ha_govee_led_ble.runtime.intents.effects import preset_scene
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.conftest import call
 from tests.fake_lamp import frame, lamp_for
@@ -225,7 +226,7 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
         await asyncio.sleep(0)
     assert all(await asyncio.gather(level, colour))
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
-    assert hass.states.get("light.govee_h6093_coarse_aurora") is None
+    assert hass.states.get("light.govee_h6093_aurora_waves") is None
     assert hass.states.get("select.govee_h6093_aurora_channels") is None
     assert hass.states.get("number.govee_h6093_flicker_speed").state == STATE_UNAVAILABLE  # the stars are off
     await call(hass, "number.govee_h6093_aurora_flow_speed", "set_value", domain="number", value=0)
@@ -270,15 +271,15 @@ async def test_later_projectors_edit_each_setting_and_keep_both_colour_layouts(h
     await sent("number", "aurora_effect_speed", "set_value", value=70)
     body = await sent("select", "aurora_change_type", "select_option", option="stream")
     assert body.startswith(wire("01 64 00 5a 00 01 01 14 64 04 46 00 02" + green_blue))
-    assert shown("light", "coarse_aurora") == STATE_UNAVAILABLE
+    assert shown("light", "aurora_waves") == STATE_UNAVAILABLE
     head = "01 64 00 5a 00 01 01 14 64 04 46"
     body = await sent("select", "aurora_channels", "select_option", option="split")
     assert body.startswith(wire(f"{head} 01 01 02 {green_blue} 01 01 {white}"))
-    body = await sent("light", "fine_aurora", "turn_on", rgb_color=(1, 2, 3))
+    body = await sent("light", "aurora_flows", "turn_on", rgb_color=(1, 2, 3))
     assert body.startswith(wire(f"{head} 01 01 02 {green_blue} 01 01 01 02 03"))
-    body = await sent("light", "coarse_aurora", "turn_off")
+    body = await sent("light", "aurora_waves", "turn_off")
     assert body.startswith(wire(f"{head} 01 00 02 {green_blue} 01 01 01 02 03"))
-    assert shown("light", "coarse_aurora") == "off"
+    assert shown("light", "aurora_waves") == "off"
     with pytest.raises(ValueError, match="each split channel"):
         await entry.runtime_data.submit(SourceEdit("aurora", True, colour=(4, 5, 6)))
     body = await sent("select", "aurora_channels", "select_option", option="unified")
@@ -545,3 +546,12 @@ def test_a_scene_starts_with_its_linked_sound(protocol: str) -> None:
     assert starts[8647] == frame(0x33, 5, 4, 0xC7, 0x21, 5)
     assert starts[8717] == frame(0x33, 5, 4, 0x0D, 0x22, 16)
     assert sum(sent[5] != 0 for sent in starts.values()) == 30
+
+
+def test_a_scene_kept_on_the_button_keeps_its_sound() -> None:
+    model = resolve_for(PRODUCT, protocol="1/1")
+    assert model.scenes is not None
+    forest = next(key for key, scene in model.scenes.by_name.items() if scene.code == 8647)
+    assert model.device_presets is not None
+    _records, sent = model.device_presets.add((), preset_scene(model, forest))
+    assert sent[0] == bytes.fromhex("a3000105 0b01c72105 053c000216 000a000101 69".replace(" ", ""))

@@ -170,7 +170,7 @@ def scene_upload(
 
 
 def preset_scene(m: Resolved, key: str) -> StoredScene:
-    """A catalogue scene as the lamp's own button keeps it: at its default speed, without music."""
+    """A catalogue scene as the lamp's own button keeps it, at its default speed."""
     scene, upload = scene_upload(m, key)
     return StoredScene(scene.code, upload)
 

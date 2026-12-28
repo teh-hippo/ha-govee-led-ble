@@ -417,10 +417,10 @@
         "name": "Aurora"
       },
       "coarse_aurora": {
-        "name": "Coarse aurora"
+        "name": "Aurora waves"
       },
       "fine_aurora": {
-        "name": "Fine aurora"
+        "name": "Aurora flows"
       },
       "stars": {
         "name": "Stars"
@@ -619,24 +619,24 @@
       "local_sound": {
         "name": "Local sound",
         "state": {
-          "deep_water": "Deep water",
-          "night_sky": "Night sky",
+          "deep_sea": "Deep Sea",
+          "starry_sky": "Starry Sky",
           "lullaby": "Lullaby",
-          "woodland_birds": "Woodland birds",
-          "summer_insects": "Summer insects",
-          "light_rain": "Light rain",
-          "running_water": "Running water",
-          "ocean_surf": "Ocean surf",
-          "fire": "Fire",
-          "rain_drops": "Rain drops",
-          "bird_calls": "Bird calls",
-          "waterside_breeze": "Waterside breeze",
+          "wind_chime": "Wind Chime",
+          "song_of_insects": "Song of Insects",
+          "drizzle": "Drizzle",
+          "river": "River",
+          "surge": "Surge",
+          "bonfire": "Bonfire",
+          "raindrops_in_mountains": "Raindrops in Mountains",
+          "bird_chirp": "Bird Chirp",
+          "breeze": "Breeze",
           "wind": "Wind",
-          "calm": "Calm",
-          "upbeat": "Upbeat",
-          "night_music": "Night music",
+          "quiet": "Quiet",
+          "happy_tune": "Happy Tune",
+          "music_box": "Music Box",
           "clock": "Clock",
-          "train": "Train"
+          "little_train": "Little Train"
         }
       }
     },

@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.frame import guard
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, fragment_byte_indexed, uploads
-from custom_components.ha_govee_led_ble.runtime.intents import Query, frames, preset_scene
+from custom_components.ha_govee_led_ble.runtime.intents import Query, Scene, frames, preset_scene
 from custom_components.ha_govee_led_ble.runtime.intents.effects import scene_upload
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode, reply_keys
 from tests.fake_lamp import frame
@@ -279,13 +279,13 @@ def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
     presets = model.device_presets
     assert presets is not None and model.scenes is not None
     head = b"\x03\x01" if sku == "H6020" else b"\x01"
-    music = bytes(1 if sku == "H6093" else 2)
     for name, scene in model.scenes.by_name.items():
         if not model.scenes.accepts(scene):
             continue
-        _, frames = presets.add((), preset_scene(model, name))
-        assert guard(model.schema, frames) == frames
-        [(_, envelope)] = uploads(frames)
+        music = frames(model, Scene(name))[-1][5:6] if sku == "H6093" else bytes(2)
+        _, sent_frames = presets.add((), preset_scene(model, name))
+        assert guard(model.schema, sent_frames) == sent_frames
+        [(_, envelope)] = uploads(sent_frames)
         start = b"\x0b" + head + scene.code.to_bytes(2, "little") + music
         assert envelope[2:].startswith(start)
         kept = envelope[2 + len(start) :]

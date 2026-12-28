@@ -5,6 +5,7 @@ from dataclasses import replace
 from ...protocol.frame import schema_root
 from ...protocol.transport import Upload
 from ..separate_presets import separate_presets
+from .scenes import scene_sound
 
 _STORED_SCENE = 5
 
@@ -14,5 +15,9 @@ def _stored(upload: Upload) -> Upload:
 
 
 PRESETS = separate_presets(
-    scenes=8, operations=schema_root("h6093").PresetOperation, music_code_bytes=1, stored=_stored
+    scenes=8,
+    operations=schema_root("h6093").PresetOperation,
+    music_code_bytes=1,
+    stored=_stored,
+    scene_sound=scene_sound,
 )

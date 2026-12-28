@@ -32,8 +32,10 @@ def separate_presets(
     operations: Any = _WIRE.SeparateOperation,
     music_code_bytes: int = _CODE_BYTES,
     stored: Callable[[Upload], Upload] = lambda upload: upload,
+    scene_sound: Callable[[int], int] = lambda _code: 0,
 ) -> DevicePresets:
-    """`stored` gives the form a preset keeps a scene in, where that differs from playing it.
+    """`stored` gives the form a preset keeps a scene in, where that differs from playing it,
+    and `scene_sound` the sound it keeps with a scene's code.
     Each call describes another lamp's lists, so a lamp keeps the result."""
 
     def request(replies: tuple[Any, ...]) -> bytes | None:
@@ -73,7 +75,7 @@ def separate_presets(
                 raise ValueError("Lamp preset inventory is full")
             record = scene_preset(value)
             edit = _WIRE.SeparateScene(music_code_bytes)
-            edit.scene_code, edit.music_code = value.code, bytes(music_code_bytes)
+            edit.scene_code, edit.music_code = value.code, scene_sound(value.code).to_bytes(music_code_bytes)
             size = store(edit, StoredScene(value.code, value.upload and stored(value.upload)))
             size += 1 + _CODE_BYTES + music_code_bytes
             return (*current, record), Upload(Subtype.lamp_presets, serialize(edit, size)).frames
