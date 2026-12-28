@@ -160,6 +160,8 @@ H70B1 Rhythm offers Individual groups, each with its own area and colours.  Bloo
 H70B1 can import a GIF.  Studio fits as many frames as the curtain can hold, spread evenly through the GIF.
 H70B1 curtain effects now start with the same values as the app.  Bloom and Fireworks backgrounds are now the app's dimmest white.
 H70B1 Spin accepts one colour, and Candy Crush needs three colours.
+H70B1 Lollipop and Windmill take one colour, keeping three portions round the centre.  Flexing, Layer, Fill and Bouncing Ball take one colour.
+H70B1 Bloom brightness goes down to 1.  GIF imports keep as many frames as the app does.
 
 On older H6102, H6117 and H6127 controllers, Studio no longer offers an automatic colour for Spectrum and Rolling.
 Those controllers only take a fixed colour, and **Automatic** played red.
