@@ -58,6 +58,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self.address = entry.unique_id
         self.model = model
         latch = hass.data.setdefault(ENCRYPTION_LATCHES, {}).setdefault(self.address, EncryptionLatch())
+        self.chosen: dict[str, int] = {}  # action options, kept by their entities
         self.device = Device(hass, self.address, model, latch=latch)
         self.effect_confirmation: tuple[int, int] | None = None
         self.device.on_change = self._on_device_change

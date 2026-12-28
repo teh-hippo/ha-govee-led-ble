@@ -34,7 +34,9 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
         HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))
     )
     model = resolve_for(product)
-    coordinator = Mock(model=product, resolved=model, address=ADDRESS, available=True, last_update_success=True)
+    coordinator = Mock(
+        model=product, resolved=model, address=ADDRESS, available=True, last_update_success=True, chosen={}
+    )
     coordinator.submit = AsyncMock(side_effect=CalibrationUncertainError())
     entry = Mock(runtime_data=coordinator)
     entities: list[Entity] = []

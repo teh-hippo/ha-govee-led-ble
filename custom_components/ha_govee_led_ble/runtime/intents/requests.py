@@ -85,6 +85,7 @@ class RunAction:
     """Do something once that the lamp declares by name."""
 
     name: str
+    options: Mapping[str, int] = field(default_factory=dict)  # those chosen; the rest take their defaults
 
 
 @dataclass(frozen=True)

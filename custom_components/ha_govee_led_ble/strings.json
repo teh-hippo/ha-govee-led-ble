@@ -452,6 +452,14 @@
       }
     },
     "number": {
+      "breathing_brightness": {
+        "name": "Breathing max brightness",
+        "unit_of_measurement": "%"
+      },
+      "breathing_duration": {
+        "name": "Breathing duration",
+        "unit_of_measurement": "min"
+      },
       "flicker_speed": {
         "name": "Flicker speed"
       },
@@ -717,6 +725,9 @@
       }
     },
     "switch": {
+      "breathing_light_off": {
+        "name": "Light off after breathing"
+      },
       "flicker": {
         "name": "Flicker"
       },

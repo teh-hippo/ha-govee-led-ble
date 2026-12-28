@@ -10,6 +10,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .command_errors import command_error_key
 from .const import DOMAIN, address_id
 from .coordinator import GoveeCoordinator
+from .models.actions import Option
 from .models.appearance import Appearance, AppearanceControl, SettingEdit
 from .models.status import Read
 from .models.vocab import ControlSpec
@@ -80,6 +81,43 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
         except DeviceCommandError as err:
             raise command_error(err) from err
+
+
+def action_options(coordinator: GoveeCoordinator, *, switches: bool) -> list[Option]:
+    """Each option of the lamp's actions once, as one entity serves every action that takes it."""
+    found = {
+        option.name: option
+        for model in coordinator.model.variants
+        for action in model.actions
+        for option in action.options
+        if (option.bounds is None) is switches
+    }
+    return list(found.values())
+
+
+class GoveeActionOption(GoveeEntity):
+    """A value the next press of an action's button uses."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(self, coordinator: GoveeCoordinator, option: Option) -> None:
+        super().__init__(coordinator)
+        self._option = option
+        self._attr_translation_key = option.name
+        self._attr_unique_id = f"{self.addr}_{option.name}"
+
+    @property
+    def available(self) -> bool:
+        actions = self.coordinator.resolved.actions
+        return super().available and any(self._option in action.options for action in actions)
+
+    @property
+    def _chosen(self) -> int:
+        return self.coordinator.chosen.get(self._option.name, self._option.default)
+
+    def _keep(self, value: int) -> None:
+        self.coordinator.chosen[self._option.name] = value
+        self.async_write_ha_state()
 
 
 def command_error(err: DeviceCommandError, fallback: str = "device_command_failed") -> HomeAssistantError:

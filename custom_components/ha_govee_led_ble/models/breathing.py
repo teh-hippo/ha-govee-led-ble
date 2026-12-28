@@ -8,7 +8,7 @@ from ..protocol.frame import child, rgb_node, schema_root, serialize
 from ..protocol.transport import Upload
 from ..protocol.writers import standard_commands
 from ..protocol.writers.effect_bodies import Subtype
-from .actions import Action
+from .actions import Action, Option
 from .status import Read
 
 _WIRE = schema_root("breathing")
@@ -17,6 +17,8 @@ ProgrammeCode = _WIRE.ProgrammeCode
 
 _MS_PER_SECOND = 1000
 _SECONDS_PER_MINUTE = 60
+_MINUTES = (1, 60)
+_BRIGHTNESS = (20, 100)
 _PAUSE_MS = 300  # after a breath in or a hold, before the next step
 _UNKNOWN_FIRST, _UNKNOWN_SECOND = 10, 1
 _UNKNOWN_HEAD = 2
@@ -54,7 +56,7 @@ class Programme:
 
 @dataclass(frozen=True)
 class Session:
-    """The settings a programme is uploaded with."""
+    """The settings a programme is uploaded with, until others are chosen."""
 
     minutes: int
     brightness: int
@@ -90,7 +92,8 @@ def upload(programme: Programme, session: Session) -> Upload:
     return Upload(Subtype.breathing, serialize(root, 2 + size))
 
 
-def _start(programme: Programme, session: Session) -> list[bytes]:
+def _start(programme: Programme, **chosen: int) -> list[bytes]:
+    session = Session(chosen["breathing_duration"], chosen["breathing_brightness"], not chosen["breathing_light_off"])
     return [*upload(programme, session).frames, standard_commands.breathing(start=True)]
 
 
@@ -99,7 +102,12 @@ def _stop() -> bytes:
 
 
 def start_action(name: str, programme: Programme, session: Session) -> Action:
-    return Action(name, partial(_start, programme, session), then=(Read.COLOUR_MODE,))
+    options = (
+        Option("breathing_duration", session.minutes, _MINUTES),
+        Option("breathing_brightness", session.brightness, _BRIGHTNESS, sets_brightness=True),
+        Option("breathing_light_off", int(not session.keeps_light_on)),
+    )
+    return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options)
 
 
 STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,))

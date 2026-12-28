@@ -2,17 +2,24 @@
 
 from collections.abc import Sequence
 
-from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.components.number import NumberEntity, NumberMode, RestoreNumber
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
-from .entity import GoveeAppearanceControl, GoveeEntity, appearance_controls
+from .entity import (
+    GoveeActionOption,
+    GoveeAppearanceControl,
+    GoveeEntity,
+    action_options,
+    appearance_controls,
+)
+from .models.actions import Option
 from .models.appearance import AppearanceControl
 from .models.vocab import ControlName, LevelSwitchSpec, NumberSpec
-from .runtime.intents import SetLightCount, SetOwn, SetRegister
+from .runtime.intents import Brightness, SetLightCount, SetOwn, SetRegister
 
 PARALLEL_UPDATES = 0
 
@@ -32,6 +39,7 @@ async def async_setup_entry(
                 GoveeAppearanceNumber(coordinator, name, control, spec)
                 for name, control, spec in appearance_controls(coordinator, NumberSpec)
             ),
+            *(GoveeOptionNumber(coordinator, option) for option in action_options(coordinator, switches=False)),
         ]
     )
 
@@ -144,3 +152,27 @@ class GoveeAppearanceNumber(GoveeAppearanceControl, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         await self._edit(round(value))
+
+
+class GoveeOptionNumber(GoveeActionOption, RestoreNumber):
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_step = 1.0
+
+    def __init__(self, coordinator: GoveeCoordinator, option: Option) -> None:
+        super().__init__(coordinator, option)
+        assert option.bounds is not None
+        self._attr_native_min_value, self._attr_native_max_value = map(float, option.bounds)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        if (last := await self.async_get_last_number_data()) is not None and last.native_value is not None:
+            self.coordinator.chosen[self._option.name] = round(last.native_value)
+
+    @property
+    def native_value(self) -> float:
+        return float(self._chosen)
+
+    async def async_set_native_value(self, value: float) -> None:
+        if self._option.sets_brightness:
+            await self._submit(Brightness(round(value)))
+        self._keep(round(value))

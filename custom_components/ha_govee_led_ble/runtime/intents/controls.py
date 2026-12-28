@@ -80,10 +80,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             return [_kelvin(m, segments, kelvin, companion)]
         case PartPower(key, on, mask):
             return [_part_power(m, key, on, mask)]
-        case RunAction(name):
+        case RunAction(name, options):
             if (action := m.action(name)) is None:
                 raise ValueError(f"{m.sku} with this identity cannot {name.replace('_', ' ')}")
-            return action.frames()
+            return action.frames(options)
         case Query(Read.COLOUR_MODE, standalone=True):
             return [m.status.queries.colour_mode()]
         case Query(Read.SEGMENTS, group, standalone=True):

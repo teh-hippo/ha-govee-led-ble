@@ -54,6 +54,12 @@
       }
     },
     "number": {
+      "breathing_brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "breathing_duration": {
+        "default": "mdi:timer-outline"
+      },
       "flicker_speed": {
         "default": "mdi:speedometer"
       },
@@ -192,6 +198,9 @@
       }
     },
     "switch": {
+      "breathing_light_off": {
+        "default": "mdi:lightbulb-off-outline"
+      },
       "flicker": {
         "default": "mdi:shimmer"
       },

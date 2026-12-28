@@ -65,3 +65,31 @@ async def test_the_buttons_start_and_stop_it(hass, setup_entry, lamp) -> None:
         entity_id = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS.replace(':', '').lower()}_{name}")
         await call(hass, entity_id, "press", domain="button")
         assert command in lamp.written
+
+
+# H607C relaxing chosen at 1 minute and 30 %, going off at the end: 3 rounds.
+H607C_CHOSEN = bytes.fromhex("3800 1e 0300 0a 00 01 01 03")
+
+
+@pytest.mark.parametrize("lamp", [lamp_for("H607C")], indirect=True, ids=["H607C"])
+async def test_the_next_start_uses_the_settings_kept_across_a_reload(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry(lamp.speaks.model.sku)
+    registry = er.async_get(hass)
+
+    def entity(domain, name):
+        return registry.async_get_entity_id(domain, DOMAIN, f"{ADDRESS.replace(':', '').lower()}_{name}")
+
+    before = len(lamp.written)
+    await call(hass, entity("number", "breathing_duration"), "set_value", domain="number", value=1)
+    await call(hass, entity("switch", "breathing_light_off"), "turn_on", domain="switch")
+    assert len(lamp.written) == before
+    await call(hass, entity("number", "breathing_brightness"), "set_value", domain="number", value=30)
+    assert frame(0x33, 0x04, 30) in lamp.written
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    lamp.written.clear()
+    await call(hass, entity("button", "start_relaxing_breathing"), "press", domain="button")
+
+    _end, envelope = next(uploads([each for each in lamp.written if each[0] == 0xA3]))
+    assert envelope[3:].startswith(H607C_CHOSEN)

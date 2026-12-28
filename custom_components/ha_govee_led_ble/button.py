@@ -42,4 +42,4 @@ class GoveeAction(GoveeEntity, ButtonEntity):
         )
 
     async def async_press(self) -> None:
-        await self._submit(RunAction(self._action))
+        await self._submit(RunAction(self._action, dict(self.coordinator.chosen)))
