@@ -13,7 +13,7 @@ from ..identity import (
     name_form,
     unnamed,
 )
-from ..product import Declaration, Operations, Reports, Specification, Unit
+from ..product import Declaration, Observation, Operations, Reports, Specification, Unit
 from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
     StaticColour,
@@ -34,7 +34,8 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 
 
 # Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
-# It never reads brightness or the section pages, so their writes stand on their acknowledgement.
+# It never reads brightness or the section pages, and reads no mode after a scene or effect, so these writes stand on
+# their acknowledgement.
 _POWER_HEARTBEAT = (
     Reports.on_connect(ConnectRead(Read.POWER)),
     Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
@@ -64,6 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = ten or ((protocol_1 or pair is None) and extended)
     # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
+    trusted = read.ack if unit.name_chosen else None
     white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
     colour = StaticColour(
         send_section_rgb_and_kelvin if standard or extended else send_section_rgb,
@@ -90,16 +92,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
         yield spec.scenes(
-            unit.menu.scenes, via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait)
+            unit.menu.scenes,
+            via.layered_scenes(any_scene_format=extended).with_before_write_interval(scene_wait),
+            confirm=trusted,
         )
     elif segmented:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+        yield spec.scenes(
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene, confirm=trusted
+        )
     else:
-        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene)
+        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene, confirm=trusted)
     if own_editors or not unit.name_chosen:
-        yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights)
+        yield from _editors(unit, spec, via, own=own_editors, ten=ten, levels=levels, lights=lights, confirm=trusted)
     else:
-        yield _palettes_without_protocol(unit, spec, via)
+        yield _palettes_without_protocol(unit, spec, via, read)
     if unit.name_chosen:
         yield spec.reports(*_POWER_HEARTBEAT)
     if segmented:
@@ -111,16 +117,26 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
 
 
-def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations) -> Declaration:
+def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Declaration:
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     return spec.design(
-        unit.menu.palettes(combined=True), via.counted_upload_then_start.with_before_write_interval(upload_wait)
+        unit.menu.palettes(combined=True),
+        via.counted_upload_then_start.with_before_write_interval(upload_wait),
+        confirm=read.ack,
     )
 
 
 def _editors(
-    unit: Unit, spec: Specification, via: Operations, *, own: bool, ten: bool, levels: bool, lights: int
+    unit: Unit,
+    spec: Specification,
+    via: Operations,
+    *,
+    own: bool,
+    ten: bool,
+    levels: bool,
+    lights: int,
+    confirm: Observation | None,
 ) -> Iterator[Declaration]:
     """Music and custom effects, from the lamp's own editors below 1.03.01 or the protocol ID's from then on."""
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -143,10 +159,13 @@ def _editors(
         via.music if standard else via.masked_music if masked else via.music_0c,
         sensitivity=(0, 99),
         before_write_interval=0.3 if unit.hardware_1x and masked and fw.at_least("1.07.00") else 0.0,
+        confirm=confirm,
     )
     if not ten:
         yield spec.design(
-            unit.menu.palettes(combined=True), via.counted_upload_then_start.with_before_write_interval(upload_wait)
+            unit.menu.palettes(combined=True),
+            via.counted_upload_then_start.with_before_write_interval(upload_wait),
+            confirm=confirm,
         )
     elif own:
         yield spec.design(unit.menu.palettes(combined=True), via.strip_palette_upload)
