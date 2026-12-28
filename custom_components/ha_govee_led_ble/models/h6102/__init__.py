@@ -15,7 +15,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Observation, Operations, Reports, Specification, Unit, White
-from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
+from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     MUSIC_PALETTE,
     SHORT_LIST_NAMES,
@@ -31,6 +31,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .identity import hardware as hardware
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, music_reply, retained_selector, uploaded_effects
 from .paint import PAINT
@@ -50,7 +51,7 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 # Without a protocol ID, from 1.03.01, the device page asks only for power, every two seconds, and for the mode once
@@ -163,7 +164,7 @@ def _own_editors(
     unit: Unit, spec: Specification, via: Operations, *, confirm: Observation | None
 ) -> Iterator[Declaration]:
     """The lamp's own music and palettes, with four colours a palette below 1.01.20 and 300 ms between packets."""
-    yield spec.music(PLAIN_MUSIC, retained_selector, keeps_sensitivity=True, confirm=confirm)
+    yield spec.music(PLAIN_MUSIC, retained_selector, sensitivity=(0, 99), keeps_sensitivity=True, confirm=confirm)
     palettes = (
         unit.menu.palettes(PALETTE, combined=True)
         if unit.firmware.at_least("1.01.20")
@@ -216,7 +217,7 @@ def _editors(
         layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates), layers)
+        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
 
 
 def identify(evidence: Advertised) -> Decision:

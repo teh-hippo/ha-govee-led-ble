@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from typing import Any, ClassVar, cast
 
 from ..protocol.converters import PERCENT_MAX
@@ -12,7 +12,6 @@ from .vocab import (
     ACK,
     GAME,
     MOVIE,
-    VIDEO_START,
     BlankScreenPolicy,
     BlankScreenTimerChoices,
     Evidence,
@@ -23,7 +22,6 @@ from .vocab import (
 )
 
 VIDEO_ZONES = ("left", "top", "right", "bottom")
-PICTURE_RANGE = (1, PERCENT_MAX)
 
 
 @dataclass(frozen=True)
@@ -79,8 +77,8 @@ class Captures:
     """The picture areas or styles a lamp offers in place of a full or part screen."""
 
     choices: tuple[tuple[str, object], ...]
-    title: str = "Capture region"
-    label: str = "Capture mode"
+    title: str
+    label: str
     partial: bool = False
 
 
@@ -140,10 +138,12 @@ class VideoContract:
     """How a lamp reads its video mode, writes it, and which values a user may ask for."""
 
     observe: Callable[[Any], Mapping[str, object]]  # its schema's video reply to fields
+    levels: tuple[int, int]  # the saturation, softness and brightness a user may ask for
+    authoring: VideoSettings  # what Studio starts from
     compose: Callable[[int, VideoSettings, Mapping[str, object]], bytes] | None = None
+    unsaid: VideoSettings | None = None  # what `compose` is given for the settings a request leaves out
     fresh: FreshVideo | None = None
     captures: Captures | None = None
-    authoring: VideoSettings = field(default_factory=VideoSettings)  # what Studio starts from
     offers_brightness: bool = False  # the mode command carries an editable whole-strip level
     confirms: tuple[str, ...] = ()  # settings the mode reply must match
     carried: tuple[str, ...] = ()  # further reported fields the command repeats
@@ -182,7 +182,7 @@ class WhiteBalanceSteps(WhiteBalance):
 
     setting: ClassVar[str] = "white_balance"
     gains: tuple[WhiteBalanceGains, ...]
-    adjustable: bool = True
+    adjustable: bool
 
     @property
     def positions(self) -> range:
@@ -207,10 +207,11 @@ class WhiteBalanceScale(WhiteBalance):
 
     setting: ClassVar[str] = "white_balance_position"
     evidence: ClassVar[Evidence] = Read.WHITE_BALANCE
+    scale: range
 
     @property
     def positions(self) -> range:
-        return video_settings.WHITE_BALANCE_POSITIONS
+        return self.scale
 
     @property
     def control(self) -> dict[str, Any]:
@@ -232,18 +233,16 @@ def _timed_blank_screen(enabled: bool, policy: BlankScreenPolicy) -> bytes:
 @dataclass(frozen=True)
 class BlankScreenControl:
     policy: BlankScreenPolicy  # sent when a profile names none
-    timers: BlankScreenTimerChoices = field(default_factory=BlankScreenTimerChoices)
+    timers: BlankScreenTimerChoices | None = None  # None: it takes one delay instead
     delay: VideoNumber | None = None  # one delay in place of a detection and its timers
     encode: Callable[[bool, BlankScreenPolicy], bytes] = _timed_blank_screen
     evidence: Evidence = ACK
 
 
-def timed_blank_screen(
-    low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices | None = None
-) -> BlankScreenControl:
+def timed_blank_screen(low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices) -> BlankScreenControl:
     """A blank screen is one tone by default, after a delay for each detection."""
     policy = BlankScreenPolicy(int(video_settings.Video.BlankScreenDetection.same_tone), low_brightness, same_tone)
-    return BlankScreenControl(policy, timers or BlankScreenTimerChoices())
+    return BlankScreenControl(policy, timers)
 
 
 @dataclass(frozen=True)
@@ -284,6 +283,8 @@ class PictureVideo(FreshVideo):
     capture: str  # the request field that names it
     reported: str  # the reply field that shows it
     start: object
+    start_level: int  # saturation and softness before the lamp has shown its own
+    levels: tuple[int, int]
     writer: Callable[[int, PictureSettings], bytes]
     remembers: bool = False  # returning to video resumes the settings the lamp last showed
 
@@ -291,7 +292,7 @@ class PictureVideo(FreshVideo):
         capture, saturation, sound_effects, softness = values
         if type(capture) is not type(self.start) or type(sound_effects) is not bool:
             return None
-        low, high = PICTURE_RANGE
+        low, high = self.levels
         if any(type(value) is not int or not low <= value <= high for value in (saturation, softness)):
             return None
         return PictureSettings(capture, cast(int, saturation), sound_effects, cast(int, softness))
@@ -302,7 +303,7 @@ class PictureVideo(FreshVideo):
         return self._usable(*(fields.get(key) for key in (self.reported, "saturation", "sound_effects", "softness")))
 
     def first(self, source: int) -> PictureSettings:
-        return PictureSettings(self.start, VIDEO_START, False, VIDEO_START)
+        return PictureSettings(self.start, self.start_level, False, self.start_level)
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> PictureSettings | None:
         if draft:
@@ -370,8 +371,13 @@ def _region(source: int, settings: PictureSettings) -> bytes:
     )
 
 
-# Movie or Game, with a separate full or part capture region.
-CAPTURE_REGION_VIDEO = VideoContract(
-    observe=_observe_region,
-    fresh=PictureVideo("whole_screen", "whole_screen", False, _region, remembers=True),
-)
+def capture_region_video(
+    *, levels: tuple[int, int], start: VideoSettings, whole_screen: bool, start_level: int, remembers: bool
+) -> VideoContract:
+    """Movie or Game, with a separate full or part capture region."""
+    return VideoContract(
+        observe=_observe_region,
+        levels=levels,
+        authoring=start,
+        fresh=PictureVideo("whole_screen", "whole_screen", whole_screen, start_level, levels, _region, remembers),
+    )

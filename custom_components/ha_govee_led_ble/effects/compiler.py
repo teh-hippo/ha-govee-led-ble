@@ -8,7 +8,7 @@ from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
 from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
-from ..models.video import PICTURE_RANGE, BlankScreenControl, Video, VideoNumber
+from ..models.video import BlankScreenControl, Video, VideoNumber
 from ..models.vocab import (
     BlankScreenPolicy,
     BlankScreenTimerChoices,
@@ -383,11 +383,13 @@ def _capture_mode(model: Resolved, video: Video, capture: object) -> object:
     return options[capture]
 
 
-def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices) -> BlankScreenPolicy | None:
+def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices | None) -> BlankScreenPolicy | None:
     if not any(content.get(key) is not None for key in _BLANK_POLICY):
         return None
     if content.get("blank_screen") is None:
         raise EffectError("a blank-screen policy needs blank_screen")
+    if choices is None:
+        raise EffectError("this lamp has no blank-screen timers")
     detection, low, same = _BLANK_POLICY
     policy = BlankScreenPolicy(
         integer(content, detection, min(_BLANK_DETECTIONS), max(_BLANK_DETECTIONS)),
@@ -421,7 +423,7 @@ def _own_settings(content: Mapping[str, Any], video: Video) -> list[intents.Vide
 
 def _video_blank_policy(content: Mapping[str, Any], blank: BlankScreenControl | None) -> BlankScreenPolicy | None:
     if blank is None or blank.delay is None:
-        return _blank_policy(content, BlankScreenTimerChoices() if blank is None else blank.timers)
+        return _blank_policy(content, None if blank is None else blank.timers)
     if any(content.get(key) is not None for key in _BLANK_POLICY):
         raise EffectError("this blank screen takes a single delay")
     if content.get(blank.delay.key) is None:
@@ -464,11 +466,11 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
     if (capture := content.get("capture_mode")) is not None:
         given["capture"] = _capture_mode(model, video, capture)
     if content.get("saturation") is not None:
-        given["saturation"] = integer(content, "saturation", *PICTURE_RANGE)
+        given["saturation"] = integer(content, "saturation", *video.contract.levels)
     if content.get("sound_effects") is not None:
         given["sound_effects"] = _flag(content, "sound_effects")
     if content.get("sound_effects_softness") is not None:
-        given["softness"] = integer(content, "sound_effects_softness", *PICTURE_RANGE)
+        given["softness"] = integer(content, "sound_effects_softness", *video.contract.levels)
     zones = _video_zones(video, content.get("relative_brightness"))
     blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
     policy = _video_blank_policy(content, video.blank_screen)

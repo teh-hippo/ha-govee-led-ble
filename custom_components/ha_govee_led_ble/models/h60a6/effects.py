@@ -214,7 +214,7 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 
 
 DRAWING = Drawing(
-    Canvas(48, 6, 5, cells=len(PAINT.wire_indices), rows=_RINGS),
+    Canvas(48, 6, 5, cells=len(PAINT.wire_indices), rows=_RINGS, speed_min=0),
     _body,
     duration=(10000, 30000),
     durations=(*range(100, 1000, 100), *range(1000, 30001, 1000)),
@@ -223,4 +223,5 @@ DRAWING = Drawing(
     slowest=0,
     layer_brightness=True,
     modes=("overlay", "animation"),
+    speed=50,
 ).editor

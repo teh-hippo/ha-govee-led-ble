@@ -20,7 +20,7 @@ class Canvas:
     width: int
     height: int
     layers: int
-    speed_min: int = 0
+    speed_min: int
     max_upload_frames: int | None = None
     cells: int | None = None
     rows: tuple[int, ...] = ()  # the cells on each row, centred, where rows differ in length
@@ -95,14 +95,14 @@ class Drawing:
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
     duration: tuple[int, int]  # default and longest
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
+    speed: int
+    slowest: int  # the least speed the editor offers
+    modes: tuple[str, ...]
     durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
     action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
-    speed: int = 50
-    slowest: int = 1  # the least speed the editor offers
     still: bool = False  # a layer at speed zero holds still
     layer_brightness: bool = False  # each layer has its own brightness, from 0
-    modes: tuple[str, ...] = tuple(_MODES)
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use

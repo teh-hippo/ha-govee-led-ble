@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
-from custom_components.ha_govee_led_ble.models.status import Connection, Read
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
 from tests.identified import synthetic
 from tests.lamps.colour import SECTIONED
 
@@ -72,6 +72,10 @@ PARTS = synthetic("HPART", describe)
 INDEXED_PARTS = synthetic(
     "HINDEXED",
     _indexed,
-    Connection(section_pages_report_static_appearance_in_any_mode=False, optional_reads=(Read.PARTS,)),
+    Connection(
+        section_pages_report_static_appearance_in_any_mode=False,
+        optional_reads=(Read.PARTS,),
+        pacing=Pacing(identity_interval=0.0),
+    ),
     reads=(),
 )

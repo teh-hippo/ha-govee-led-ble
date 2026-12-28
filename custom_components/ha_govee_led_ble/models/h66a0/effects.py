@@ -21,12 +21,12 @@ _MARQUEE = (
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True),
-        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True),
-        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
         PaletteFamily(
             10,
             "chase",
@@ -36,9 +36,16 @@ PALETTE = PaletteSpec(
             supports_multi=False,
             speed_default=100,
             colours_default=(RED, GREEN, BLUE),
+            palette_min=1,
         ),
         PaletteFamily(
-            37, "padding", "Padding", (PaletteSubstyle(0, "padding", "Padding"),), supports_multi=False, palette_max=8
+            37,
+            "padding",
+            "Padding",
+            (PaletteSubstyle(0, "padding", "Padding"),),
+            supports_multi=False,
+            palette_max=8,
+            palette_min=1,
         ),
         PaletteFamily(
             38,
@@ -47,9 +54,16 @@ PALETTE = PaletteSpec(
             (PaletteSubstyle(0, "battle1", "Battle1"), PaletteSubstyle(1, "battle2", "Battle2")),
             supports_multi=False,
             palette_max=8,
+            palette_min=1,
         ),
         PaletteFamily(
-            39, "flexing", "Flexing", (PaletteSubstyle(0, "flexing", "Flexing"),), supports_multi=False, palette_max=8
+            39,
+            "flexing",
+            "Flexing",
+            (PaletteSubstyle(0, "flexing", "Flexing"),),
+            supports_multi=False,
+            palette_max=8,
+            palette_min=1,
         ),
         PaletteFamily(
             40,
@@ -58,6 +72,7 @@ PALETTE = PaletteSpec(
             (PaletteSubstyle(0, "smudge1", "Smudge1"), PaletteSubstyle(1, "smudge2", "Smudge2")),
             supports_multi=False,
             palette_max=8,
+            palette_min=1,
         ),
     ),
     combined_speed_min=1,

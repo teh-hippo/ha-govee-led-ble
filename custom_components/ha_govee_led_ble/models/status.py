@@ -71,9 +71,9 @@ class SectionsToRead:
 class Pacing:
     """Timeouts and operation intervals in seconds."""
 
+    identity_interval: float  # before each identity read; the lamp says how long
     reply: float = 6.0
     read: float = 3.0
-    identity_interval: float = 0.0
     idle_release: float = 3.0
     hold_poll: float = 2.0
     state_poll: float = 15.0
@@ -85,7 +85,7 @@ class Pacing:
 class Connection:
     # Section and part fields set the static baseline in any mode.
     section_pages_report_static_appearance_in_any_mode: bool
-    pacing: Pacing = Pacing()
+    pacing: Pacing
     power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()

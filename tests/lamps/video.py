@@ -18,7 +18,6 @@ from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
-    STANDARD_MUSIC_MODES,
     Mode0cMusicCode,
     MusicMode,
     Register,
@@ -28,6 +27,9 @@ from custom_components.ha_govee_led_ble.protocol.writers import camera_controls,
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
+from tests.lamps.layered import BLANK_LAYER
+from tests.lamps.music import STANDARD_MUSIC_MODES
+from tests.lamps.picture import BLANK_SCREEN_TIMERS
 
 _GRADIENT = Setting(
     "gradient",
@@ -153,7 +155,7 @@ def describe(
         sound=expanded,
         edges=via.edge_levels if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
-        blank_screen=via.blank_screen(10, 120) if edges else None,
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if edges else None,
     )
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
@@ -162,7 +164,7 @@ def describe(
         via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
     )
     if expanded:
-        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
+        yield spec.design(unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.camera_status, read.sections(4, colour_only=protocol_1_1), read.video)
 
 
@@ -173,13 +175,16 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         ("movie", "game"),
         _CAMERA.contract,
         border=border,
-        blank_screen=via.blank_screen(10, 120) if border else None,
-        white_balance=None if border else WhiteBalanceScale(),
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if border else None,
+        white_balance=None if border else WhiteBalanceScale(scale=range(1, 101)),
     )
     yield spec.reports(read.mode, read.sections(4), read.video)
 
 
 HVIDEO = synthetic("HVIDEO", describe, protocols=_PROTOCOLS, reads=_READS)
-_FAST = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(reply=0.02, read=0.02))
+_FAST = Connection(
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0),
+)
 BORDER_VIDEO = synthetic("HVIDEO", partial(_picture, border=True), _FAST, protocols=_PROTOCOLS, reads=_READS)
 DIRECT_VIDEO = synthetic("HVIDEO", partial(_picture, border=False), _FAST, protocols=_PROTOCOLS, reads=_READS)

@@ -48,6 +48,7 @@ def _switched(slug: str, label: str, setting: str) -> MusicMode:
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        palette_range=(1, 8),
     )
 
 
@@ -79,6 +80,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.FIRE,
+        palette_range=(1, 8),
     ),
     _switched("light_waves", music_labels.LIGHT_WAVES, "sync"),
     _vertical("smudge", "Smudge"),
@@ -91,6 +93,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SWAY,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "hopping",
@@ -115,6 +118,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.FLOW,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "separation",

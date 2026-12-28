@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read, ReadName
+from ..status import Connection, Pacing, Read, ReadName
 from ..vocab import (
     colour_from_section_pages,
     described_music,
@@ -13,6 +13,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import MUSIC, music_with_uploaded_palettes
 from .paint import PAINT
@@ -26,7 +27,11 @@ def _mode_and_pages(_on: bool) -> tuple[ReadName, ...]:
 
 
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True, power_refresh=_mode_and_pages)
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True,
+    power_refresh=_mode_and_pages,
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -60,7 +65,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01))
+    yield spec.design(
+        unit.menu.layers(blank=BLANK_LAYER),
+        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01),
+    )
 
     yield spec.reports(
         read.mode,

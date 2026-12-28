@@ -8,7 +8,7 @@ from typing import Any, ClassVar, cast
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..video import VIDEO_ZONES, Captures, FreshVideo, VideoContract, VideoRequest, WhiteBalanceSteps
-from ..vocab import VIDEO_START, WhiteBalanceGains
+from ..vocab import BlankScreenTimerChoices, VideoSettings, WhiteBalanceGains
 
 
 class CaptureStyle(IntEnum):
@@ -22,9 +22,14 @@ class CaptureRegion(IntEnum):
     ALL = 1
 
 
-THREE_STYLES = Captures((("smooth", CaptureStyle.SMOOTH), ("vivid", CaptureStyle.VIVID), ("solid", CaptureStyle.SOLID)))
-TWO_REGIONS = Captures((("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)))
+THREE_STYLES = Captures(
+    (("smooth", CaptureStyle.SMOOTH), ("vivid", CaptureStyle.VIVID), ("solid", CaptureStyle.SOLID)),
+    "Capture region",
+    "Capture mode",
+)
+TWO_REGIONS = Captures((("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)), "Capture region", "Capture mode")
 _FIELD = "inline"
+_START_LEVEL = 50  # saturation and softness before the lamp has shown its own
 
 
 @dataclass(frozen=True)
@@ -59,7 +64,7 @@ class InlineVideo(FreshVideo):
 
     def first(self, source: int) -> InlineVideoState:
         start = CaptureStyle.VIVID if self.captures is THREE_STYLES else CaptureRegion.PART
-        return InlineVideoState(start, source, VIDEO_START, False, VIDEO_START, (0, 0, 0, 0))
+        return InlineVideoState(start, source, _START_LEVEL, False, _START_LEVEL, (0, 0, 0, 0))
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> InlineVideoState | None:
         if draft or (last is not None and not same_lamp):
@@ -130,7 +135,13 @@ def _observe(reply: Any) -> Mapping[str, object]:
 
 def video(*, three_styles: bool, zones: bool) -> VideoContract:
     captures = THREE_STYLES if three_styles else TWO_REGIONS
-    return VideoContract(observe=_observe, fresh=InlineVideo(captures, zones), captures=captures)
+    return VideoContract(
+        observe=_observe,
+        levels=(1, 100),
+        authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+        fresh=InlineVideo(captures, zones),
+        captures=captures,
+    )
 
 
 _GAINS = tuple(
@@ -163,4 +174,8 @@ _GAINS = tuple(
         (21, 5),
     )
 )
-WHITE_BALANCE = WhiteBalanceSteps(_GAINS)
+WHITE_BALANCE = WhiteBalanceSteps(_GAINS, adjustable=True)
+
+BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
+    low_brightness=(*range(5, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+)

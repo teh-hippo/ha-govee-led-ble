@@ -11,6 +11,7 @@ PALETTE = PaletteSpec(
             (PaletteSubstyle(1, "1", "Gradient 1"), PaletteSubstyle(0, "2", "Gradient 2")),
             palette_max=8,
             supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
             5,
@@ -23,6 +24,7 @@ PALETTE = PaletteSpec(
             ),
             palette_max=8,
             supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
             1,
@@ -31,6 +33,7 @@ PALETTE = PaletteSpec(
             (PaletteSubstyle(2, "1", "Jumping 1"), PaletteSubstyle(0, "2", "Jumping 2")),
             palette_max=8,
             supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
             24,
@@ -39,9 +42,16 @@ PALETTE = PaletteSpec(
             (PaletteSubstyle(0, "default", "Default"),),
             palette_max=8,
             supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            10,
+            "chase",
+            "Crossing",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
             9,
@@ -50,9 +60,16 @@ PALETTE = PaletteSpec(
             (PaletteSubstyle(13, "1", "Rainbow 1"), PaletteSubstyle(14, "2", "Rainbow 2")),
             palette_max=8,
             supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            25, "jet", "Vibrate", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            25,
+            "jet",
+            "Vibrate",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
             4,
@@ -67,6 +84,7 @@ PALETTE = PaletteSpec(
             ),
             supports_multi=False,
             palette_max=8,
+            palette_min=1,
         ),
     ),
     basic_speed_min=0,

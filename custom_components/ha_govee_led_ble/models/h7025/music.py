@@ -2,17 +2,9 @@
 
 from ...protocol.frame import schema_root
 from .. import music_labels
-from ..music_effects import day_and_night_speed, piano_off_maximum, piano_off_minimum, scaled_piano_speed
-from ..vocab import (
-    MUSIC_PALETTE,
-    NO_COLOUR,
-    STANDARD_MUSIC_MODES,
-    MusicMode,
-    MusicParameterSpec,
-    MusicPreset,
-    counted_palette,
-    replace,
-)
+from ..music import MusicCode
+from ..music_effects import LONG_STRIP_LIGHTS, piano_off_maximum, piano_off_minimum
+from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette, replace
 
 _WIRE = schema_root("h7025")
 
@@ -42,9 +34,17 @@ _PIANO_KEYS = 5
 
 def music(bulbs: int) -> tuple[MusicMode, ...]:
     """Piano keys and day and night follow the installed bulbs."""
+    long = bulbs >= LONG_STRIP_LIGHTS
     fewest_off = piano_off_minimum(bulbs)
     return (
-        *(mode for mode in STANDARD_MUSIC_MODES if mode.slug == "rhythm"),
+        MusicMode(
+            "rhythm",
+            MusicCode.rhythm,
+            supports_calm=True,
+            colour_modes=("auto", "specified"),
+            default_colour_mode="auto",
+            label=music_labels.RHYTHM,
+        ),
         *counted_palette(
             _mode("sway", music_labels.SWAY),
             replace(
@@ -78,7 +78,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                     "day_and_night",
                     music_labels.DAY_AND_NIGHT,
                     pieces=3,
-                    speed=day_and_night_speed(bulbs),
+                    speed=20 if long else 10,
                 ),
                 parameters={"pieces": MusicParameterSpec("number", 3, 1, 3)},
             ),
@@ -88,7 +88,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                 (1, 5),
                 fade=0,
                 pieces=_PIANO_KEYS,
-                speed=scaled_piano_speed(bulbs),
+                speed=35 if long else 10,
                 minimum_off=fewest_off,
                 maximum_off=piano_off_maximum(fewest_off, _PIANO_KEYS),
             ),

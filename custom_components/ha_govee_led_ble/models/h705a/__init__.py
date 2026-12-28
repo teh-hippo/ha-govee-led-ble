@@ -4,13 +4,14 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, ConnectRead, Read
+from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import LAYERED_PRESETS, MUSIC, PALETTE, TEMPLATES
 from .installation import REFRESH_INSTALLATION
 from .paint import PAINT
@@ -18,7 +19,7 @@ from .paint import PAINT
 protocols = ("1/1", "1/2")
 layer_templates = TEMPLATES
 name_chosen = False
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 identity_reads = connect_reads(query="physical_ic_count")
 
 
@@ -52,7 +53,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if lights.count is not None:
         yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     yield spec.design(
-        unit.menu.layers(LAYERED_PRESETS), via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x)
+        unit.menu.layers(LAYERED_PRESETS, blank=BLANK_LAYER),
+        via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x),
     )
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))

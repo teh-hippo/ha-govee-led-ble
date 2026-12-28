@@ -81,12 +81,12 @@ PAINT = PaintSpec(
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE,
-        PALETTE_JUMPING,
-        replace(PALETTE_BLINKING, substyles=PALETTE_JUMPING.substyles),
-        PALETTE_MARQUEE,
-        PALETTE_STREAM,
-        PALETTE_FLOW,
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
     ),
     basic_speed_min=1,
     combined_speed_min=0,

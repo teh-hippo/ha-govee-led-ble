@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection, Pacing, Read
 from ..vocab import (
     INDIVIDUAL_SWITCHES,
     colour_from_section_pages,
@@ -20,7 +20,11 @@ from .sections import WHITE_SECTIONS
 protocols = ("1/1",)
 name_chosen = False
 identity_reads = connect_reads(hardware_wait_seconds=6)
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True, optional_reads=(Read.PARTS,))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True,
+    optional_reads=(Read.PARTS,),
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

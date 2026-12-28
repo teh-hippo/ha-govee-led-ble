@@ -21,14 +21,20 @@ _MARQUEE = (
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True),
-        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True),
-        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
         PaletteFamily(
-            10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), supports_multi=False, palette_max=8
+            10,
+            "chase",
+            "Crossing",
+            (PaletteSubstyle(0, "default", "Default"),),
+            supports_multi=False,
+            palette_max=8,
+            palette_min=1,
         ),
     ),
     basic_speed_min=0,

@@ -33,14 +33,14 @@ from tests.identified import resolve_for
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE,
-        PALETTE_JUMPING,
-        PALETTE_BLINKING,
-        PALETTE_MARQUEE,
-        PALETTE_MUSIC,
-        PALETTE_STREAM,
-        PALETTE_FLOW,
-        PALETTE_CHASE,
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_MUSIC.offer("rhythm", "spectrum", "rolling", colours=(1, 8), combines=False),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_CHASE.offer("default", colours=(1, 3), combines=False),
     ),
     basic_speed_min=1,
     combined_speed_min=0,

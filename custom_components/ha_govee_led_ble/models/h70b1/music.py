@@ -30,6 +30,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.METEOR_SHOWER,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "cross_star",
@@ -39,6 +40,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Crossing",
+        palette_range=(1, 8),
     ),
     MusicMode(
         "dream_colour",
@@ -49,6 +51,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Dream color",
+        palette_range=(1, 8),
     ),
     MusicMode(
         "floating_mist",
@@ -59,6 +62,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Floating Mist",
+        palette_range=(1, 8),
     ),
     MusicMode(
         "spectrum",
@@ -73,6 +77,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "falling_sand",
@@ -82,6 +87,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Falling Sand",
+        palette_range=(1, 8),
     ),
 )
 
@@ -95,6 +101,7 @@ _EXTENDED = (
         default_colour_mode=None,
         supports_calm=False,
         label="Color Flip",
+        palette_range=(1, 8),
     ),
     MusicMode(
         "christmas_night",
@@ -105,6 +112,7 @@ _EXTENDED = (
         default_colour_mode=None,
         supports_calm=False,
         label="Christmas Night",
+        palette_range=(1, 8),
     ),
 )
 

@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from ..protocol.writers.effect_bodies import Layer, LayerSelection, QuantitySelection
 from .editing import EffectError, integer, rgb
-from .music import MUSIC_PALETTE_MAX, Rgb
+from .music import Rgb
 
 type LayeredReply = Literal["status", "prefix_status"]
 
@@ -97,9 +97,10 @@ class SharedLook:
     speed: Callable[[LayeredLayerSpec, int], LayeredLayerSpec]
 
 
-def shared_look_templates(recipe: str, looks: Sequence[SharedLook]) -> LayerTemplates:
+def shared_look_templates(recipe: str, looks: Sequence[SharedLook], *, colours: tuple[int, int]) -> LayerTemplates:
     """Templates whose editor gives every layer of a preset the same colours and speed."""
     by_id = {look.preset.preset_id: look for look in looks}
+    fewest, most = colours
 
     def template(preset_id: int, _lights: int) -> dict[str, Any]:
         look = by_id[preset_id]
@@ -127,10 +128,10 @@ def shared_look_templates(recipe: str, looks: Sequence[SharedLook]) -> LayerTemp
         if not isinstance(palettes, list) or len(palettes) != 1:
             raise EffectError("expected one template colour group")
         palette = palettes[0]
-        if not isinstance(palette, list) or not 1 <= len(palette) <= MUSIC_PALETTE_MAX:
-            raise EffectError(f"Colours needs 1 to {MUSIC_PALETTE_MAX} colours")
-        colours = tuple(rgb(colour, "Colours") for colour in palette)
-        return tuple(replace(look.speed(layer, value), palette=colours) for layer in look.preset.layers)
+        if not isinstance(palette, list) or not fewest <= len(palette) <= most:
+            raise EffectError(f"Colours needs {fewest} to {most} colours")
+        chosen = tuple(rgb(colour, "Colours") for colour in palette)
+        return tuple(replace(look.speed(layer, value), palette=chosen) for layer in look.preset.layers)
 
     return LayerTemplates(recipe, template, expand)
 
@@ -147,45 +148,6 @@ def refit_bloom(layers: Sequence[Layer], lights: int) -> list[Layer]:
     )
     return [*layers[:first], *swept, *layers[_BLOOM_LAYERS:]]
 
-
-DEFAULT_BLANK_LAYER = LayeredLayerSpec(
-    area=LayeredAreaSpec(0, 10),
-    selection=QuantitySelection(1),
-    brightness_algorithm=0,
-    brightness_gradient=False,
-    unknown_type_high=0,
-    unknown_type_low=0,
-    brightness_blocks=(
-        LayeredBrightnessBlock(
-            brightest_retention=20,
-            change_speed=128,
-            darkest_retention=20,
-            order=0,
-            scope_high=255,
-            scope_low=0,
-        ),
-    ),
-    distribution=LayeredDistributionSpec(backwards=False, method=1, unknown_extensions=0),
-    colour_speed=128,
-    colour_retention=20,
-    palette=((255, 0, 0), (0, 0, 255)),
-    selected_movement=LayeredMovementSpec(
-        direction=0,
-        distance=1,
-        enabled=False,
-        enter_exit=False,
-        speed=128,
-    ),
-    overall_movement=LayeredMovementSpec(
-        direction=0,
-        distance=1,
-        enabled=False,
-        enter_exit=False,
-        speed=128,
-    ),
-    priority=0,
-    excess=b"",
-)
 
 _NO_MOVEMENT = LayeredMovementSpec(0, 0, False, False, 0)
 

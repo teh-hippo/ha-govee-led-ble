@@ -13,13 +13,7 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Part, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import (
-    ACK,
-    KelvinRange,
-    ProtocolId,
-    Read,
-    StandardCommands,
-)
+from custom_components.ha_govee_led_ble.models.vocab import ACK, KelvinRange, ProtocolId, Read, StandardCommands
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents

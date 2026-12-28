@@ -4,13 +4,14 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import music
 from .paint import PAINT
@@ -19,7 +20,7 @@ from .video import BLANK_SCREEN_TIMERS, CALIBRATE_WHITE_BALANCE, CONTRAST, OWN, 
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 layer_templates = TEMPLATES
 
@@ -66,7 +67,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     yield spec.design(
-        unit.menu.layers(layers), via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x)
+        unit.menu.layers(layers, blank=BLANK_LAYER),
+        via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x),
     )
 
     sections = read.sections(4, colour=read.steady_reply_fills_sections_white)

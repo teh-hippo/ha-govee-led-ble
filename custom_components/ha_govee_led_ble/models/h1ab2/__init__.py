@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     CutLength,
     colour_from_section_pages,
@@ -12,13 +12,14 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import LAYERS, NATIVE, PAINT, PALETTE
 from .music import music
 
 protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count")
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))
 _WHOLE_METRES = range(10, 51, 10)  # ten lights a metre, 1 to 5 m
 
 
@@ -34,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(min(read.reported_lights, 10))
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(lights.groups(1, limit=10), rgb=colour, brightness=via.set_section_levels)
+    yield spec.sections(lights.groups(1, limit=10, round_up=True), rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return, via.cut_length(lights, _WHOLE_METRES, CutLength.Form.listed))
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
@@ -48,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     layers = via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x)
-    yield spec.design(unit.menu.layers(LAYERS), layers)
+    yield spec.design(unit.menu.layers(LAYERS, blank=BLANK_LAYER), layers)
     yield spec.design(unit.menu.accumulation(NATIVE), via.upload_then_start("a3", fixed=254))
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))

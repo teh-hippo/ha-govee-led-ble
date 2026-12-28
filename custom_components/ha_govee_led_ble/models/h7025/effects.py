@@ -104,6 +104,7 @@ def _family(
         supports_multi=False,
         settings=settings or {},
         substyle_setting=substyle_setting,
+        palette_min=1,
         palette_max=8,
     )
 
@@ -113,12 +114,12 @@ _SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Set
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE,
-        PALETTE_JUMPING,
-        PALETTE_BLINKING,
-        PALETTE_MARQUEE,
-        PALETTE_FLOW,
-        PALETTE_STREAM,
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
         _family(
             12,
             "retrace",

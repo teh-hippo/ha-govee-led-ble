@@ -26,6 +26,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.RHYTHM,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "expansion",
@@ -35,6 +36,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.FLEXING,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "piano",
@@ -54,6 +56,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "flowing",
@@ -73,5 +76,6 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ROLLING,
+        palette_range=(1, 8),
     ),
 )

@@ -4,20 +4,21 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import MUSIC, music_reply, selector
 from .video import BLANK_SCREEN, CALIBRATE_HDR, OWN, controls, video
 
 protocols = ("1/1", "2/1", "3/1")
 name_chosen = False
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 
 
@@ -60,7 +61,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.actions(CALIBRATE_HDR)
     yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x))
+    yield spec.design(
+        unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
+    )
 
     yield spec.reports(read.mode, read.sections(4), read.video, read.music(music_reply))
 

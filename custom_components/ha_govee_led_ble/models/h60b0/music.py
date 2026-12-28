@@ -24,6 +24,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.STIPPLING,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "bloom",
@@ -45,6 +46,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SHINY,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "rhythm",
@@ -54,6 +56,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.RHYTHM,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "flowing_light",
@@ -98,6 +101,7 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
+        palette_range=(1, 8),
     ),
 )
 
@@ -109,6 +113,7 @@ _NONE = MusicMode(
     default_colour_mode=None,
     supports_calm=False,
     label=music_labels.NONE,
+    palette_range=(1, 8),
 )
 
 _TOP = (*(mode for mode in _MODES if mode.slug in {"bloom", "rhythm", "shiny"}), _NONE)
@@ -123,6 +128,7 @@ _SIDE = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.WHIRLWIND,
+        palette_range=(1, 8),
     ),
     _NONE,
 )
@@ -136,5 +142,6 @@ MUSIC = counted_palette(
         top="bloom",
         side="stippling",
         label=music_labels.CUSTOM,
+        colours=(1, 8),
     ),
 )

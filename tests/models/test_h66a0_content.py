@@ -46,7 +46,12 @@ def test_normal_editor_choices_and_starts() -> None:
 async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp, monkeypatch) -> None:
     device = heard(
         Device(
-            hass, ADDRESS, replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.1, read=0.03)))
+            hass,
+            ADDRESS,
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.1, read=0.03, identity_interval=0.0)),
+            ),
         )
     )
     device.link.hold = True

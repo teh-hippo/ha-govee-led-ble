@@ -33,7 +33,6 @@ from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as S
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
-from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.music import bind_music
 from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation
 from custom_components.ha_govee_led_ble.models.product import (
@@ -53,7 +52,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     colour_from_mode_reply_not_mode_0b,
     flagged,
 )
-from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, WhiteBalanceScale
+from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     COLOUR_SEGMENTS,
@@ -123,7 +122,9 @@ from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame, mode_colours
 from tests.identified import protocol_ids, resolve_for
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
+from tests.lamps.layered import BLANK_LAYER
 from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
+from tests.lamps.picture import CAPTURE_REGION_VIDEO
 lazy from tests.models.check import check
 
 RGBIC_LOCAL_SCENES = {0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}
@@ -136,7 +137,7 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
         declarations=(
             *tuple(d for d in model.declarations if d not in (model.music_spec, model.layout)),
             Specification.layout(lights=lights),
-            Specification.music(music, Operations.music),
+            Specification.music(music, Operations.music, sensitivity=(0, 99)),
         ),
     )
 
@@ -1200,7 +1201,7 @@ def test_h6127_protocol_10_3_blends_on_the_gradual_register() -> None:
     ],
 )
 def test_authored_layers_use_their_own_default_destination(model: Resolved) -> None:
-    content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
+    content = {"kind": "layered", "layers": [preset_layer_content(BLANK_LAYER)]}
 
     default = compile_content(model, content)
     assert default.mode == ("scene", 402)
@@ -1895,7 +1896,7 @@ def test_cut_length_is_whole_metres_or_the_last_light_within_them(sku: str, coun
 
 def test_counted_layer_upload_starts_with_its_format_scene_code() -> None:
     model = resolve_for(registry.MODELS["H70C2"], protocol="1/1", firmware="1.00.14", hardware="1.00.00")
-    content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
+    content = {"kind": "layered", "layers": [preset_layer_content(BLANK_LAYER)]}
     compiled = compile_content(model, content)
 
     assert [frame.hex() for frame in frames(model, compiled.intent)] == [
@@ -2186,6 +2187,7 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         default_colour_mode=None,
         supports_calm=False,
         label="Piano Keys",
+        palette_range=(1, 8),
     )
     model = _music_model((custom,), 30)
 

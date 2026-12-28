@@ -8,9 +8,8 @@ from ..effects.native import content as native_content
 from ..effects.templates import layered_template, native_template_id, own_templates
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
-from ..models.video import PICTURE_RANGE, Video, VideoControl
+from ..models.video import Video, VideoControl
 from ..models.vocab import (
-    DEFAULT_BLANK_LAYER,
     Capability,
     EffectKind,
     EffectName,
@@ -188,7 +187,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
                     "id": style.key,
                     "label": style.label,
                     "style": style.code,
-                    **({"palette_min": style.palette_min} if style.palette_min > family.palette_min else {}),
+                    **({"palette_min": style.palette_min} if (style.palette_min or 0) > family.palette_min else {}),
                 }
                 for style in family.substyles
             ],
@@ -200,8 +199,9 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
 def _layered(model: Resolved) -> dict[str, Any] | None:
     if EffectKind.LAYERED not in model.effects:
         return None
+    assert model.editors.blank_layer is not None
     return {
-        "default_layer": preset_layer_content(DEFAULT_BLANK_LAYER),
+        "default_layer": preset_layer_content(model.editors.blank_layer),
         "templates": [
             {
                 "id": f"template:native-diy:{preset.preset_id}",
@@ -261,7 +261,7 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
 
 
 def _music_palette(mode: MusicMode) -> dict[str, Any]:
-    assert mode.preset is not None
+    assert mode.preset is not None and mode.palette_range is not None
     minimum, maximum = mode.palette_range
     return {"min": minimum, "max": maximum, "default": [list(colour) for colour in mode.preset.palette]}
 
@@ -369,8 +369,8 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                 "control": {
                     "kind": "number",
                     "default": defaults.softness,
-                    "min": PICTURE_RANGE[0],
-                    "max": PICTURE_RANGE[1],
+                    "min": video.contract.levels[0],
+                    "max": video.contract.levels[1],
                 },
             },
             partial=video.fresh is not None,
@@ -410,13 +410,13 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                 "default_detection": policy.detection,
                 "default_low_brightness_seconds": policy.low_brightness_seconds,
                 "default_same_tone_seconds": policy.same_tone_seconds,
-                "timer_choices": blank.timers._asdict(),
+                "timer_choices": blank.timers._asdict() if blank.timers else None,
             },
         )
     if setting is VideoSetting.SATURATION:
         return scalar(
             "Saturation",
-            number(setting.value, "Saturation", defaults.saturation, *PICTURE_RANGE),
+            number(setting.value, "Saturation", defaults.saturation, *video.contract.levels),
             partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHITE_BALANCE:

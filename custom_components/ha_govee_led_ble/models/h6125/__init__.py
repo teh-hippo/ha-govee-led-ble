@@ -15,7 +15,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Observation, Operations, Reports, Specification, Unit
-from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
+from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     SHORT_LIST_NAMES,
     StaticColour,
@@ -27,6 +27,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .music import MASKED_MUSIC, RHYTHM_WITHOUT_STYLE_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .paint import PAINT
 from .palette import PALETTE
@@ -36,7 +37,7 @@ from .templates import templates
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))
 
 
 # Without a protocol ID, from 1.03.01, the device page asks only for power, every two seconds, and for the mode once
@@ -199,7 +200,7 @@ def _editors(
         layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates), layers)
+        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
 
 
 def identify(evidence: Advertised) -> Decision:

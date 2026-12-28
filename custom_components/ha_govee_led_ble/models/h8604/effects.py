@@ -27,12 +27,12 @@ _MUSIC = (
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True),
-        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True),
-        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
         PaletteFamily(
             10,
             "chase",
@@ -42,8 +42,9 @@ PALETTE = PaletteSpec(
             supports_multi=False,
             speed_default=100,
             colours_default=(RED, GREEN, BLUE),
+            palette_min=1,
         ),
-        PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False, fixed_speed=50, palette_max=8),
+        PaletteFamily(4, "music", "Music", _MUSIC, supports_multi=False, fixed_speed=50, palette_max=8, palette_min=1),
     ),
     combined_speed_min=1,
     basic_speed_min=1,

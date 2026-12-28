@@ -12,12 +12,12 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
-from custom_components.ha_govee_led_ble.models.status import Connection
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.bulk import BULK
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import twinkles
+from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import strip_music
 from tests.lamps.native import ACCUMULATION, NATIVE
 from tests.lamps.pages import HPAGES
@@ -49,7 +49,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.sections(3))
 
 
@@ -58,7 +58,10 @@ def _receiver(unit: Unit, spec: Specification, via: Operations, read: Reports) -
 
 
 HRGBIC = synthetic(
-    "HRGBIC", _strip, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("10/1",)
+    "HRGBIC",
+    _strip,
+    Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0)),
+    protocols=("10/1",),
 )
 HTRANSFER = synthetic("HTRANSFER", _receiver, reads=())
 POWER_ONLY_HVIDEO = synthetic("HVIDEO", _receiver, reads=())

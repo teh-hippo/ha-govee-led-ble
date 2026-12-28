@@ -34,7 +34,9 @@ SPEAKS = Speaks(
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -> None:
     model = SPEAKS.model
-    product = replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.05, read=0.05)))
+    product = replace(
+        PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.05, read=0.05, identity_interval=0.0))
+    )
     template = video_template(model, "game")
     projection = catalogue(model)["video"]
     assert projection is not None
@@ -65,7 +67,9 @@ async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
 async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp) -> None:
     model = SPEAKS.model
-    product = replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02)))
+    product = replace(
+        PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0))
+    )
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
     device = heard(Device(hass, ADDRESS, product))
@@ -139,7 +143,10 @@ async def test_blank_screen_read_reports_the_lamp_policy_after_an_ack(hass, lamp
         Device(
             hass,
             ADDRESS,
-            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02))),
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+            ),
         )
     )
     try:

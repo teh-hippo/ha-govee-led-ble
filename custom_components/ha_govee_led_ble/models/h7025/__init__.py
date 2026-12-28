@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection, Pacing, Read
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
@@ -18,7 +18,9 @@ protocols = ("1/1",)
 name_chosen = False
 identity_reads = connect_reads(versions=(), query="configured_strings")
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS)
+    section_pages_report_static_appearance_in_any_mode=False,
+    bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS),
+    pacing=Pacing(identity_interval=0.0),
 )
 
 

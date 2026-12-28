@@ -67,7 +67,7 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 
 
 DRAWING = Drawing(
-    Canvas(20, 26, 5, max_upload_frames=97),
+    Canvas(20, 26, 5, max_upload_frames=97, speed_min=0),
     _body,
     duration=(500, 30000),
     speed=0,
@@ -85,4 +85,5 @@ DRAWING = Drawing(
         colour=(255, 0, 0),
     ),
     pictures=True,
+    slowest=1,
 ).editor

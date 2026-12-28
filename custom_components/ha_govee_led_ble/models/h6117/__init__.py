@@ -29,6 +29,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .paint import PAINT
 from .palette import PALETTE as DEVICE_PAGE_PALETTE
@@ -171,7 +172,7 @@ def _editors(
         layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates), layers)
+        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
 
 
 def identify(evidence: Advertised) -> Decision:

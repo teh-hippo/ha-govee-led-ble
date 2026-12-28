@@ -120,6 +120,8 @@ Declare extra [identity reads](model-contracts.md#status-and-confirmation) in `i
 `connection` describes link behaviour.  In `describe(unit, spec, via, read)`, use `unit` for identity and menus,
 `spec` for what the product offers, `via` for how to perform it and `read` for observations.
 See [H6008](../custom_components/ha_govee_led_ble/models/h6008/__init__.py) for a complete example.
+Give shared builders this lamp's limits and starting values, such as `hopping(lights, brightness=Span(0, 50, 25), ...)`.
+If a value is missing the type checker refuses it.  Never answer that with a shared default.
 Pair each editor with its apply operation.  Declaration order is not command order.
 
 ## What only one lamp does

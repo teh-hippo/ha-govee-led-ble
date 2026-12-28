@@ -1,6 +1,16 @@
 """Video as the H6099 takes it."""
 
-from ..video import CAPTURE_REGION_VIDEO, WhiteBalanceScale
+from ..video import WhiteBalanceScale, capture_region_video
+from ..vocab import BlankScreenTimerChoices, VideoSettings
 
-VIDEO = CAPTURE_REGION_VIDEO
-WHITE_BALANCE = WhiteBalanceScale()
+VIDEO = capture_region_video(
+    levels=(1, 100),
+    start=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+    whole_screen=False,
+    start_level=50,
+    remembers=True,
+)
+WHITE_BALANCE = WhiteBalanceScale(scale=range(1, 101))
+BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
+    low_brightness=(*range(5, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+)

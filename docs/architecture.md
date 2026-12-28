@@ -46,6 +46,7 @@ Tests preserve independently established expectations; they do not establish dev
 3. A model composes typed declarations.  The selected operations determine its capabilities.
    The model chooses which presets it offers, their order, editor limits and activation route.
    Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
+   The model passes its limits and starting values to that code, which has none of its own to fall back on.
    Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
    without sharing a command number. Where formats differ, each model supplies its own writer and reply reader.
    Represent a distinct operation explicitly rather than approximating it with an unrelated capability.

@@ -65,7 +65,7 @@ class PaletteSubstyle:
     code: int
     key: str
     label: str
-    palette_min: int = 1
+    palette_min: int | None = None  # None: its effect's own fewest
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ class PaletteFamily:
     substyles: tuple[PaletteSubstyle, ...] = ()
     palette_max: int = field(kw_only=True)
     supports_multi: bool = field(kw_only=True)
-    palette_min: int = 1
+    palette_min: int = field(kw_only=True)
     secondary_bounds: tuple[int, int] | None = None
     fixed_speed: int | None = None
     secondary_default: Rgb | None = None
@@ -100,17 +100,53 @@ class OwnPaletteFamily(PaletteFamily, ABC):
         """The controls and defaults Studio shows."""
 
 
-_WHOLE = PaletteSubstyle(0, "whole", "Whole")
-_CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
-_SECTION_STYLES = (_WHOLE, PaletteSubstyle(1, "sections", "Subsection"), _CYCLE)
+@dataclass(frozen=True)
+class PaletteEffect:
+    """A palette effect's codes and names.  A lamp offers the styles it has, within its own limits."""
+
+    code: int
+    key: str
+    label: str
+    styles: tuple[PaletteSubstyle, ...]
+
+    def offer(
+        self,
+        *styles: str,
+        colours: tuple[int, int],
+        combines: bool,
+        label: str | None = None,
+        fixed_speed: int | None = None,
+        speed_default: int | None = None,
+        colours_default: tuple[Rgb, ...] = (),
+    ) -> PaletteFamily:
+        named = {style.key: style for style in self.styles}
+        return PaletteFamily(
+            self.code,
+            self.key,
+            label or self.label,
+            tuple(named[key] for key in styles),
+            palette_min=colours[0],
+            palette_max=colours[1],
+            supports_multi=combines,
+            fixed_speed=fixed_speed,
+            speed_default=speed_default,
+            colours_default=colours_default,
+        )
+
+
+_SECTION_STYLES = (
+    PaletteSubstyle(0, "whole", "Whole"),
+    PaletteSubstyle(1, "sections", "Subsection"),
+    PaletteSubstyle(2, "cycle", "Cycle"),
+)
 _DIRECTION_STYLES = (
     PaletteSubstyle(9, "clockwise", "Clockwise"),
     PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
 )
-PALETTE_FADE = PaletteFamily(0, "fade", "Fade", _SECTION_STYLES, palette_max=8, supports_multi=True)
-PALETTE_JUMPING = PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True)
-PALETTE_BLINKING = PaletteFamily(2, "blinking", "Twinkle", _SECTION_STYLES, palette_max=8, supports_multi=True)
-PALETTE_MARQUEE = PaletteFamily(
+PALETTE_FADE = PaletteEffect(0, "fade", "Fade", _SECTION_STYLES)
+PALETTE_JUMPING = PaletteEffect(1, "jumping", "Jumping", _SECTION_STYLES)
+PALETTE_BLINKING = PaletteEffect(2, "blinking", "Twinkle", _SECTION_STYLES)
+PALETTE_MARQUEE = PaletteEffect(
     3,
     "marquee",
     "Marquee",
@@ -119,10 +155,8 @@ PALETTE_MARQUEE = PaletteFamily(
         PaletteSubstyle(4, "gathered", "Gather"),
         PaletteSubstyle(5, "dispersive", "Disperse"),
     ),
-    palette_max=8,
-    supports_multi=True,
 )
-PALETTE_MUSIC = PaletteFamily(
+PALETTE_MUSIC = PaletteEffect(
     4,
     "music",
     "Music",
@@ -131,14 +165,10 @@ PALETTE_MUSIC = PaletteFamily(
         PaletteSubstyle(6, "spectrum", "Spectrum"),
         PaletteSubstyle(7, "rolling", "Rolling"),
     ),
-    supports_multi=False,
-    palette_max=8,
 )
-PALETTE_STREAM = PaletteFamily(8, "stream", "Chasing", _DIRECTION_STYLES, palette_max=8, supports_multi=True)
-PALETTE_FLOW = PaletteFamily(9, "flow", "Rainbow", _DIRECTION_STYLES, palette_max=8, supports_multi=True)
-PALETTE_CHASE = PaletteFamily(
-    10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), palette_max=3, supports_multi=False
-)
+PALETTE_STREAM = PaletteEffect(8, "stream", "Chasing", _DIRECTION_STYLES)
+PALETTE_FLOW = PaletteEffect(9, "flow", "Rainbow", _DIRECTION_STYLES)
+PALETTE_CHASE = PaletteEffect(10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),))
 
 
 @dataclass(frozen=True)
@@ -184,7 +214,7 @@ class PaletteSpec:
         ):
             raise ValueError("palette needs known effect families and styles")
         minimum = max(
-            max(by_code[code].palette_min, option.palette_min)
+            max(by_code[code].palette_min, option.palette_min or 0)
             for code, chosen in pairs
             for option in by_code[code].substyles
             if option.code == chosen
@@ -206,7 +236,10 @@ def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
         or type(family.palette_min) is not int
         or type(family.palette_max) is not int
         or not 1 <= family.palette_min <= family.palette_max <= _COLOURS_MAX
-        or any(not 1 <= style.palette_min <= family.palette_max for style in family.substyles)
+        or any(
+            style.palette_min is not None and not 1 <= style.palette_min <= family.palette_max
+            for style in family.substyles
+        )
         or not isinstance(family.supports_multi, bool)
         for family in families
     ):

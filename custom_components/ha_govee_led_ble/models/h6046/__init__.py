@@ -4,9 +4,10 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, PolledRead, Read
+from ..status import Clock, Connection, Pacing, PolledRead, Read
 from ..vocab import bar_colours
 from .bar_power import BAR_POWER
+from .blank_layer import BLANK_LAYER
 from .colour import colour_of
 from .effects import PALETTE
 from .music import MUSIC
@@ -14,7 +15,11 @@ from .music import MUSIC
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True, part_poll=Clock.EVERY_POLL)
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True,
+    part_poll=Clock.EVERY_POLL,
+    pacing=Pacing(identity_interval=0.0),
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -43,7 +48,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=True,
     )
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01))
+    yield spec.design(
+        unit.menu.layers(blank=BLANK_LAYER),
+        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01),
+    )
 
     yield spec.reports(
         read.switch_mask,

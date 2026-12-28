@@ -48,6 +48,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.VIVID,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "rhythm",
@@ -58,6 +59,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.RHYTHM,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "jumping_ball",
@@ -79,6 +81,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "beat",
@@ -89,6 +92,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.BEAT,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "torch",
@@ -99,6 +103,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.TORCH,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "rainbow_ring",
@@ -109,6 +114,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.RAINBOW_CIRCLE,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "glitter",
@@ -119,6 +125,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SHINY,
+        palette_range=(1, 8),
     ),
     starts=selector,
 )

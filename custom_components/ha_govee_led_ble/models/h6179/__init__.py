@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, NameForm, connect_reads, listed_rules, name_form, unnamed
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     signed,
     style_by_code,
@@ -18,7 +18,7 @@ from .music import capped_styled_music
 protocols = ("1/1", "10/1", "10/2")
 name_chosen = False
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

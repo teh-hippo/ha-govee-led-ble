@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNE
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, Captures
+from custom_components.ha_govee_led_ble.models.video import Captures
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
@@ -39,6 +39,7 @@ from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
 from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO
 from tests.lamps import HVIDEO as MODEL
+from tests.lamps.picture import CAPTURE_REGION_VIDEO
 from tests.lamps.video import describe
 from tests.studio_client import apply_custom_effect, live, saved, ws
 

@@ -5,31 +5,85 @@ from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
 PALETTE = PaletteSpec(
     families=(
         PaletteFamily(
-            0, "fade", "Fade", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            0,
+            "fade",
+            "Fade",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            1, "jumping", "Jumping", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            1,
+            "jumping",
+            "Jumping",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            2, "blinking", "Twinkle", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            2,
+            "blinking",
+            "Twinkle",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            5, "breathe", "Breathe", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            5,
+            "breathe",
+            "Breathe",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            8, "stream", "Chasing", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            8,
+            "stream",
+            "Chasing",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            9, "flow", "Rainbow", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            9,
+            "flow",
+            "Rainbow",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            10,
+            "chase",
+            "Crossing",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            11, "snow", "Snow Flake", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            11,
+            "snow",
+            "Snow Flake",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
         PaletteFamily(
-            13, "aurora", "Aurora", (PaletteSubstyle(0, "default", "Default"),), palette_max=8, supports_multi=True
+            13,
+            "aurora",
+            "Aurora",
+            (PaletteSubstyle(0, "default", "Default"),),
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
         ),
     ),
     combined_speed_min=1,

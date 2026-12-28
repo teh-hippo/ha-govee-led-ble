@@ -28,7 +28,7 @@ from . import section_colour
 from .actions import Action
 from .appearance import Appearance
 from .capabilities import Capability
-from .design_routes import Choices, Editors, bind_designs
+from .design_routes import Choices, Editors, Layers, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
@@ -52,7 +52,7 @@ from .identity import (
     Rejected,
 )
 from .lamp_presets import DevicePresets
-from .layered_presets import LayerTemplates
+from .layered_presets import LayeredLayerSpec, LayerTemplates
 from .light_routes import bind_commands
 from .music import bind_music
 from .music_replies import ReadMusic
@@ -176,6 +176,7 @@ class Menu:
     paint_count: int | None = None
     choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
     editor: Editor | None = None  # the lamp's own editor, where shared code has none
+    blank_layer: LayeredLayerSpec | None = None  # what a new layered effect starts with
 
     def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None, **options: object) -> Menu:
         return replace(self, choices=choices, editor=editor, options=Options(options))
@@ -372,7 +373,7 @@ class Design:
 class Music:
     programmes: tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
     start: Callable[..., bytes] | None = None  # None: every effect brings its own
-    sensitivity: tuple[int, int] | None = None
+    sensitivity: tuple[int, int] = field(kw_only=True)
     confirm: Observation | None = None  # None: the mode reply
     keeps_sensitivity: bool = False
     keeps_choices: bool = False
@@ -400,7 +401,7 @@ class Lights:
     strings: ConfiguredStrings | None = None
     physical_limit: int | None = None
 
-    def groups(self, size: int, *, limit: int, round_up: bool = True) -> SectionLayout:
+    def groups(self, size: int, *, limit: int, round_up: bool) -> SectionLayout:
         return SectionLayout(size, limit, round_up, self.maximum)
 
 
@@ -639,7 +640,11 @@ class Menus:
     drawing = Menu("drawing")
     dual_section = Menu("dual_section")
     grouped = Menu("grouped")
-    layers = Menu("layers")
+
+    @staticmethod
+    def layers(choices: Layers | None = None, *, blank: LayeredLayerSpec) -> Menu:
+        return Menu("layers", choices=choices, blank_layer=blank)
+
     native_diy = Menu("native_diy")
     native_paint = Menu("native_paint")
 
@@ -1065,7 +1070,7 @@ class Resolved:
         layout = self.layout
         count = self.sections.count if self.sections else 1
         if isinstance(count, Lights):
-            count = count.groups(1, limit=count.maximum or count.count or 1)
+            count = count.groups(1, limit=count.maximum or count.count or 1, round_up=True)
         fit = any(EffectKind.LAYERED in design.kinds for design in self.designs)
         if layout is None:
             return Geometry(count, fit_layered=fit)

@@ -42,4 +42,7 @@ DRAWING = Drawing(
     actions={"all": (*range(9), *_ROTATION)},
     single_actions=frozenset(_ROTATION),
     ordered=(("mixed", "overlay"),),
+    speed=50,
+    slowest=1,
+    modes=("overlay", "animation", "mixed"),
 ).editor

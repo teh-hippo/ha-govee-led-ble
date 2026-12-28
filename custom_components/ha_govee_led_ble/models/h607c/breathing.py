@@ -14,26 +14,45 @@ _PINK = (255, 130, 155)
 BREATHING = (
     start_action(
         "start_relaxing_breathing",
-        Programme(ProgrammeCode.relaxing, (inhale(4, *_WARM), hold(7, _BLUE), exhale(8, _GREEN))),
+        Programme(
+            ProgrammeCode.relaxing, (inhale(4, *_WARM, pause_ms=300), hold(7, _BLUE, pause_ms=300), exhale(8, _GREEN))
+        ),
         _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
     ),
     start_action(
         "start_balance_breathing",
         Programme(
             ProgrammeCode.balance,
-            (inhale(4, *_WARM), hold(4, _BLUE), exhale(4, _GREEN), hold(4, _BLUE, pause_ms=0)),
+            (
+                inhale(4, *_WARM, pause_ms=300),
+                hold(4, _BLUE, pause_ms=300),
+                exhale(4, _GREEN),
+                hold(4, _BLUE, pause_ms=0),
+            ),
         ),
         _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
     ),
     start_action(
         "start_focus_breathing",
-        Programme(ProgrammeCode.focus, (inhale(4, *_DUSK), hold(4, _AMBER), exhale(6, _PINK))),
+        Programme(
+            ProgrammeCode.focus, (inhale(4, *_DUSK, pause_ms=300), hold(4, _AMBER, pause_ms=300), exhale(6, _PINK))
+        ),
         _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
     ),
     start_action(
         "start_quick_breathing",
-        Programme(ProgrammeCode.quick, (inhale(3, *_DUSK), hold(3, _AMBER), exhale(3, _PINK))),
+        Programme(
+            ProgrammeCode.quick, (inhale(3, *_DUSK, pause_ms=300), hold(3, _AMBER, pause_ms=300), exhale(3, _PINK))
+        ),
         _SESSION,
+        minutes=(1, 60),
+        brightness=(20, 100),
     ),
     STOP,
 )

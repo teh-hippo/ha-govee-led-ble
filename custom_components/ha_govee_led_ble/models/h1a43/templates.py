@@ -35,7 +35,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         for identifier, scene, name, layers, refit in (
             (20, 501, "Brilliant1", brilliant_layers(gradual=True), None),
             (21, 501, "Brilliant2", brilliant_layers(gradual=False), None),
-            (22, 502, "Colorful starry sky", starry_sky_layers(lights), None),
+            (22, 502, "Colorful starry sky", starry_sky_layers(lights, most_stars=25), None),
             (23, 503, "Colorful meteor1", meteor, None),
             (24, 503, "Colorful meteor2", meteor_reverse, None),
             (25, 504, "Colorful meteor shower1", shower, None),

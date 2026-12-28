@@ -56,11 +56,13 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 
 
 DRAWING = Drawing(
-    Canvas(_WIDTH, _HEIGHT, _LAYERS),
+    Canvas(_WIDTH, _HEIGHT, _LAYERS, speed_min=0),
     _body,
     duration=(3000, 25000),
     slowest=0,
     actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
     targets={"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)},
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
+    speed=50,
+    modes=("overlay", "animation", "mixed"),
 ).editor

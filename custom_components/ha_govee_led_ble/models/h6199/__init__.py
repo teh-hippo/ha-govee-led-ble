@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection, Pacing, Read
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
@@ -12,6 +12,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .boards import frk_v1
 from .colour import SendShownRgbAndKelvin, colour_or_its_reported_white
 from .music import (
@@ -23,7 +24,7 @@ from .music import (
 )
 from .palette import PALETTE
 from .settings import GRADIENT, STRIP_DIRECTION
-from .video import video, white_balance
+from .video import BLANK_SCREEN_TIMERS, video, white_balance
 
 protocols = ("1/1", "2/1", "3/1", "4/1")
 name_chosen = False
@@ -31,6 +32,7 @@ identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL),
+    pacing=Pacing(identity_interval=0.0),
 )
 
 
@@ -100,7 +102,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     if offers_layers:
         layers_wait = 0.12 if unit.hardware_1x else 0.0
-        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(layers_wait))
+        yield spec.design(
+            unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene.with_before_write_interval(layers_wait)
+        )
     yield spec.reports(
         read.mode,
         read.camera_status,
@@ -152,7 +156,7 @@ def _describe_video(
         edges=via.edge_levels(preserve_pair=True) if edges else None,
         brightness=whole,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
-        blank_screen=via.blank_screen(10, 300) if edges else None,
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if edges else None,
     )
 
 

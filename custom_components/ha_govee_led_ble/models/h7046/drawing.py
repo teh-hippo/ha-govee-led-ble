@@ -28,11 +28,12 @@ def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: 
 
 
 DRAWING = Drawing(
-    Canvas(10, 6, 3, cells=55),
+    Canvas(10, 6, 3, cells=55, speed_min=0),
     _body,
     duration=(2000, 30000),
     actions={"all": tuple(range(9))},
     slowest=0,
     modes=("overlay", "animation"),
     ordered=(("animation", "frame"),),
+    speed=50,
 ).editor

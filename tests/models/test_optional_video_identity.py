@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, RunA
 from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
 from tests.lamps import HVIDEO
 
-PACING = Pacing(reply=0.05, read=0.05)
+PACING = Pacing(reply=0.05, read=0.05, identity_interval=0.0)
 PICTURE = MODELS["H6099"]
 
 

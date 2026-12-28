@@ -3,6 +3,7 @@
 from .. import music_labels
 from ..layer_patterns import spin_look
 from ..layered_presets import shared_look_templates
+from ..music import MusicCode
 from ..vocab import (
     MUSIC_PALETTE,
     PALETTE_BLINKING,
@@ -11,7 +12,6 @@ from ..vocab import (
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     PALETTE_STREAM,
-    STANDARD_MUSIC_MODES,
     CountedPaletteMusic,
     LayeredPreset,
     MusicMode,
@@ -20,19 +20,18 @@ from ..vocab import (
     PaletteSpec,
     bulb_spin_layers,
     counted_palette,
-    replace,
 )
 
 _DIRECTION = MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)
 
 PALETTE = PaletteSpec(
     families=(
-        replace(PALETTE_FADE, label="Gradient"),
-        PALETTE_JUMPING,
-        PALETTE_BLINKING,
-        PALETTE_MARQUEE,
-        PALETTE_STREAM,
-        PALETTE_FLOW,
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, label="Gradient"),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
     ),
     basic_speed_min=0,
     combined_speed_min=0,
@@ -40,12 +39,23 @@ PALETTE = PaletteSpec(
     default_colours=MUSIC_PALETTE,
 )
 LAYERED_PRESETS = (
-    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
-    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
+    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
+    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
 )
-TEMPLATES = shared_look_templates("h705f_looks", (spin_look(LAYERED_PRESETS[0]), spin_look(LAYERED_PRESETS[1])))
+TEMPLATES = shared_look_templates(
+    "h705f_looks",
+    (spin_look(LAYERED_PRESETS[0], speeds=(150, 250, 248)), spin_look(LAYERED_PRESETS[1], speeds=(150, 250, 248))),
+    colours=(1, 8),
+)
 MUSIC = counted_palette(
-    *(mode for mode in STANDARD_MUSIC_MODES if mode.slug == "energetic"),
+    MusicMode(
+        "energetic",
+        MusicCode.energetic,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.ENERGIC,
+    ),
     MusicMode(
         "shiny",
         CountedPaletteMusic.OutdoorMode.shiny,
@@ -54,6 +64,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SHINY,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "jumping",
@@ -78,6 +89,7 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "firefly",
@@ -98,5 +110,6 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ROLLING,
+        palette_range=(1, 8),
     ),
 )

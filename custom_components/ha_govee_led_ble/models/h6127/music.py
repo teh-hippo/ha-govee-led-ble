@@ -5,6 +5,7 @@ from ...protocol.writers.plain_music import Music as PlainMusic
 from .. import music_labels
 from ..authoring import PALETTE_MUSIC
 from ..vocab import (
+    LONG_STRIP_LIGHTS,
     MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_FADE,
@@ -15,10 +16,11 @@ from ..vocab import (
     MusicMode,
     MusicPreset,
     PaletteSpec,
-    capped_day_and_night,
-    capped_piano_keys,
+    Span,
+    day_and_night,
     fountain,
     hopping,
+    piano_keys,
     sensitivity_alone,
     separation,
 )
@@ -129,13 +131,31 @@ PLAIN_MUSIC = (
 )
 
 
+def _piano_keys(lights: int) -> MusicMode:
+    """Long strips all start with the same number of keys."""
+    if lights >= LONG_STRIP_LIGHTS:
+        keys = Span(low=9, high=(lights * 3 + 4) // 5, start=15)
+    else:
+        keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
+    speed = 35 if lights > LONG_STRIP_LIGHTS else 10
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+
+
+def _day_and_night(lights: int) -> MusicMode:
+    """Long strips all start with the same number of pieces."""
+    pieces = 7 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    count = Span(low=min(pieces, 1), high=most, start=min(pieces, most))
+    return day_and_night(pieces, count=count, speed=Span(1, 100, 20), gradient=False, colours=(1, 8))
+
+
 def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
     return sensitivity_alone(
-        separation(lights),
-        hopping(lights),
-        capped_piano_keys(lights),
-        fountain(lights, fewest_pieces=1),
-        capped_day_and_night(lights),
+        separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
+        hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+        _piano_keys(lights),
+        fountain(lights, fewest_pieces=1, direction="two_way", colours=(1, 8)),
+        _day_and_night(lights),
         MusicMode(
             "bloom",
             MusicCode.bloom,
@@ -145,6 +165,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=(),
             default_colour_mode=None,
             label=music_labels.BLOOM,
+            palette_range=(1, 8),
         ),
         MusicMode(
             "shiny",
@@ -158,12 +179,19 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=(),
             default_colour_mode=None,
             label=music_labels.SHINY,
+            palette_range=(1, 8),
         ),
     )
 
 
 PALETTE = PaletteSpec(
-    families=(PALETTE_FADE, PALETTE_JUMPING, PALETTE_BLINKING, PALETTE_MARQUEE, PALETTE_MUSIC),
+    families=(
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
+        PALETTE_MUSIC.offer("rhythm", "spectrum", "rolling", colours=(1, 8), combines=False),
+    ),
     basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,

@@ -4,13 +4,14 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, ConnectRead, Read
+from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE, PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE
 from .game import OWN as GAMES
 from .music import music, music_with_sprawl_and_graffiti
@@ -21,7 +22,7 @@ protocols = ("1/1", "2/1")
 layer_templates = TEMPLATES
 name_chosen = False
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -54,7 +55,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start(fixed=800))
     yield spec.design(
-        unit.menu.layers(templates), via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
+        unit.menu.layers(templates, blank=BLANK_LAYER),
+        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x),
     )
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))

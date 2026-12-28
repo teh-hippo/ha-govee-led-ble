@@ -22,7 +22,10 @@ async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
         Device(
             hass,
             ADDRESS,
-            replace(product, connection=replace(product.connection, pacing=Pacing(reply=0.02, read=0.02))),
+            replace(
+                product,
+                connection=replace(product.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+            ),
         )
     )
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
@@ -73,7 +76,10 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
         Device(
             hass,
             ADDRESS,
-            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02))),
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+            ),
         )
     )
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])

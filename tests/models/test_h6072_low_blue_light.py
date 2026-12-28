@@ -18,7 +18,9 @@ from tests.fake_lamp import ADDRESS, Domain, heard, lamp_for
 
 _ADDR = ADDRESS.replace(":", "").lower()
 _LAMP = MODELS["H6072"]
-LOW_BLUE = replace(_LAMP, connection=replace(_LAMP.connection, pacing=Pacing(reply=0.05, read=0.05)))
+LOW_BLUE = replace(
+    _LAMP, connection=replace(_LAMP.connection, pacing=Pacing(reply=0.05, read=0.05, identity_interval=0.0))
+)
 LOW_BLUE_LAMP = pytest.mark.parametrize("lamp", [replace(lamp_for("H6072"), firmware=b"2.04.07")], indirect=True)
 
 

@@ -14,7 +14,6 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneOperation, 
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Operations, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
-from custom_components.ha_govee_led_ble.models.vocab import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
 from custom_components.ha_govee_led_ble.protocol.transport import Upload, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
@@ -24,6 +23,7 @@ from tests.identified import resolve_for
 from tests.lamps import HSCENEFORMAT, choices
 from tests.lamps import NATIVE as CEILING_MODEL
 from tests.lamps.editors import STUDIO
+from tests.lamps.layered import BLANK_LAYER
 
 LISTED_CEILING_MODEL = resolve_for(CEILING_MODEL, firmware="1.00.41", hardware="1.04.03", protocol="1/3")
 CURRENT_SCENE_FORMAT_MODEL = resolve_for(HSCENEFORMAT, firmware="1.06.10", hardware="1.00.05")
@@ -118,7 +118,7 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
 
 
 def test_preset_and_scene_layers_share_one_content_shape() -> None:
-    expected = preset_layer_content(DEFAULT_BLANK_LAYER)
+    expected = preset_layer_content(BLANK_LAYER)
     body = (
         parse(
             EffectBodies.LayeredEffect,
@@ -132,7 +132,7 @@ def test_preset_and_scene_layers_share_one_content_shape() -> None:
 
 
 def test_unknown_catalogue_selection_preserves_parameters_and_layer_alignment() -> None:
-    expected = preset_layer_content(DEFAULT_BLANK_LAYER)
+    expected = preset_layer_content(BLANK_LAYER)
     encoded = layered_effect_body((layer_from_content(expected),), None)
     record = parse(EffectBodies.LayeredEffect, encoded).records[0]
     raw = serialize(record.body, record.len_body)
@@ -147,9 +147,7 @@ def test_unknown_catalogue_selection_preserves_parameters_and_layer_alignment() 
 
 def test_saved_scene_requires_catalogue_identity_even_with_a_body() -> None:
     with pytest.raises(EffectError, match="catalogue entry"):
-        compile_content(
-            CURRENT_RGBIC_MODEL, {"kind": "scene_layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
-        )
+        compile_content(CURRENT_RGBIC_MODEL, {"kind": "scene_layered", "layers": [preset_layer_content(BLANK_LAYER)]})
 
 
 @pytest.mark.parametrize(

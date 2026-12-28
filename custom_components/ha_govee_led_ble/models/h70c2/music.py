@@ -3,15 +3,17 @@
 from .. import music_labels
 from ..music import MusicCode
 from ..vocab import (
+    LONG_STRIP_LIGHTS,
     MUSIC_PALETTE,
     RED,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
-    day_and_night_by_speed,
+    Span,
+    day_and_night,
     fountain,
     hopping,
-    scaled_piano_keys,
+    piano_keys,
     sensitivity_alone,
     separation,
 )
@@ -47,6 +49,7 @@ _INLINE = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.ENERGIC,
+            palette_range=(1, 8),
         )
     ),
     MusicMode(
@@ -83,6 +86,7 @@ _BLOOM = MusicMode(
     colour_modes=(),
     default_colour_mode=None,
     label=music_labels.BLOOM,
+    palette_range=(1, 8),
 )
 _SHINY = MusicMode(
     "shiny",
@@ -96,18 +100,38 @@ _SHINY = MusicMode(
     colour_modes=(),
     default_colour_mode=None,
     label=music_labels.SHINY,
+    palette_range=(1, 8),
 )
+
+
+def _piano_keys(lights: int) -> MusicMode:
+    """Long strips start with more keys the longer they are."""
+    if lights >= LONG_STRIP_LIGHTS:
+        keys = Span(low=9, high=(lights * 3 + 4) // 5, start=(lights * 3 + 9) // 10)
+    else:
+        keys = Span(low=(lights + 1) // 2, high=lights, start=(lights * 3 + 3) // 4)
+    speed = 35 if lights >= LONG_STRIP_LIGHTS else 10
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+
+
+def _day_and_night(lights: int) -> MusicMode:
+    """The piece count is fixed by the strip and sets the starting speed, which alone can be changed."""
+    pieces = max(1, (lights * 7 + 49) // 50 if lights >= LONG_STRIP_LIGHTS else lights // 2)
+    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    fastest = min(max(1, most), 50)
+    speed = Span(1, fastest, min(pieces, fastest))
+    return day_and_night(pieces, count=None, speed=speed, gradient=False, colours=(1, 8))
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_INLINE,
         *sensitivity_alone(
-            separation(lights),
-            hopping(lights),
-            scaled_piano_keys(lights),
-            fountain(lights, fewest_pieces=0),
-            day_and_night_by_speed(lights),
+            separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
+            hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+            _piano_keys(lights),
+            fountain(lights, fewest_pieces=0, direction="two_way", colours=(1, 8)),
+            _day_and_night(lights),
             _BLOOM,
             _SHINY,
         ),

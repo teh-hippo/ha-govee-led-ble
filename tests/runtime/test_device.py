@@ -75,7 +75,7 @@ from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speak
 from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import twinkles
+from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import strip_music
 from tests.runtime.products import paced, pair
 
@@ -88,8 +88,10 @@ def _strip(unit, spec, via, read):
 MODEL = replace(HRGBIC, describe=_strip)
 PAIRED_MUSIC = pair(music_only=True)
 LAMP_SKU = MODEL.sku
-FAST = paced(MODEL, Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
-SLOW = paced(MODEL, Pacing(reply=0.05, read=0.1))
+FAST = paced(
+    MODEL, Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0, identity_interval=0.0)
+)  # every poll reads all
+SLOW = paced(MODEL, Pacing(reply=0.05, read=0.1, identity_interval=0.0))
 
 
 def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
@@ -112,7 +114,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
     yield spec.reports(read.mode, read.switch_mask, read.sections(3))
 
 
-COMBINED_PARTS = paced(replace(PARTS, describe=_combined), Pacing(reply=0.02, read=0.02))
+COMBINED_PARTS = paced(replace(PARTS, describe=_combined), Pacing(reply=0.02, read=0.02, identity_interval=0.0))
 
 
 COMBINED_LAMP = pytest.mark.parametrize(
@@ -127,7 +129,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
         yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-        yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
+        yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
     else:
         installation = via.light_count(1, capacity, nominal=capacity)
         lights = installation.lights
@@ -136,7 +138,10 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     white = via.kelvin(2700, 6500)
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(
-        14 if fixed else lights.groups(2, limit=10), rgb=SECTIONED, white=white, brightness=via.set_section_levels
+        14 if fixed else lights.groups(2, limit=10, round_up=True),
+        rgb=SECTIONED,
+        white=white,
+        brightness=via.set_section_levels,
     )
     yield spec.reports(read.mode, read.sections(3))
 
@@ -742,7 +747,7 @@ async def test_current_limit_confirmation_needs_fresh_readback(
         yield from PARTS.describe(unit, spec, via, read)
         yield spec.settings(via.current_limit)
 
-    model = paced(replace(PARTS, describe=describe), Pacing(reply=0.02, read=0.02))
+    model = paced(replace(PARTS, describe=describe), Pacing(reply=0.02, read=0.02, identity_interval=0.0))
     device = heard(Device(hass, ADDRESS, model))
     lamp.current_limit = initial
     try:
@@ -2154,7 +2159,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
             assert await device.submit(Query(Read.PHYSICAL_IC_COUNT))
             current = device.identity.current
             assert (current.segments, current.lights) == (14, count)
-            assert current.music == Music(strip_music(count))
+            assert current.music == Music(strip_music(count), sensitivity_max=99)
             assert current.layered_presets[0].layers[1].selection == QuantitySelection(count // 5, continuous=True)
 
         lamp.versions[Domain.firmware] = b"0.99.00"

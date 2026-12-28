@@ -48,7 +48,7 @@ def _inline(unit, spec, via, read, *, three=True):
 
 def _product(**options):
     described = replace(PARTS, sku="HINLINE", describe=partial(_inline, **options), connection=connection)
-    return paced(described, Pacing(reply=0.05, read=0.05))
+    return paced(described, Pacing(reply=0.05, read=0.05, identity_interval=0.0))
 
 
 MODEL = resolve_for(_product())

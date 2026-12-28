@@ -100,9 +100,9 @@ def brilliant_layers(*, gradual: bool) -> tuple[LayeredLayerSpec, ...]:
     return tuple(replace(layer, colour_retention=50) for layer in layers) if gradual else layers
 
 
-def starry_sky_layers(lights: int) -> tuple[LayeredLayerSpec, ...]:
-    """Two sets of stars, up to two in five lights each."""
-    star_max = max(1, min(25, lights * 2 // 5))
+def starry_sky_layers(lights: int, *, most_stars: int) -> tuple[LayeredLayerSpec, ...]:
+    """Two sets of stars, up to two in five lights each and never more than the lamp allows."""
+    star_max = max(1, min(most_stars, lights * 2 // 5))
     return tuple(
         preset_layer(
             palette=palette,
@@ -249,26 +249,26 @@ BULB_RIBBON = (
 )
 
 
-def spin_look(preset: LayeredPreset) -> SharedLook:
+def spin_look(preset: LayeredPreset, *, speeds: tuple[int, int, int]) -> SharedLook:
     """Every layer moves at the edited speed."""
 
     def speed(layer: LayeredLayerSpec, value: int) -> LayeredLayerSpec:
         return replace(layer, selected_movement=replace(layer.selected_movement, speed=value))
 
-    return SharedLook(preset, (150, 250, 248), speed)
+    return SharedLook(preset, speeds, speed)
 
 
-def ribbon_look(preset: LayeredPreset) -> SharedLook:
+def ribbon_look(preset: LayeredPreset, *, speeds: tuple[int, int, int]) -> SharedLook:
     """Every layer changes colour and brightness at the edited speed."""
 
     def speed(layer: LayeredLayerSpec, value: int) -> LayeredLayerSpec:
         blocks = tuple(replace(block, change_speed=value) for block in layer.brightness_blocks)
         return replace(layer, colour_speed=value, brightness_blocks=blocks)
 
-    return SharedLook(preset, (150, 253, 202), speed)
+    return SharedLook(preset, speeds, speed)
 
 
-def bulb_spin_layers(directions: tuple[int, ...], *, brightness_order: int = 3) -> tuple[LayeredLayerSpec, ...]:
+def bulb_spin_layers(directions: tuple[int, ...], *, brightness_order: int) -> tuple[LayeredLayerSpec, ...]:
     size = len(directions)
     return tuple(
         LayeredLayerSpec(

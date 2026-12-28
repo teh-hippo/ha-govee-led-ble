@@ -11,7 +11,7 @@ from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video import CAPTURE_REGION_VIDEO, PictureVideo
+from custom_components.ha_govee_led_ble.models.video import PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -23,6 +23,7 @@ from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
 from tests.identified import resolve_for
 from tests.lamps import PARTS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.picture import BLANK_SCREEN_TIMERS, CAPTURE_REGION_VIDEO
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
@@ -38,7 +39,7 @@ def _picture(unit, spec, via, read, *, settings=False):
         _FORGETFUL,
         sound=True,
         edges=via.edge_levels if settings else None,
-        blank_screen=via.blank_screen(10, 120) if settings else None,
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
     )
     yield spec.reports(read.mode, read.video)
 
@@ -46,7 +47,7 @@ def _picture(unit, spec, via, read, *, settings=False):
 def _product(*, settings=False):
     return paced(
         replace(PARTS, sku="HPICTURE", describe=partial(_picture, settings=settings)),
-        Pacing(reply=0.05, read=0.05),
+        Pacing(reply=0.05, read=0.05, identity_interval=0.0),
     )
 
 

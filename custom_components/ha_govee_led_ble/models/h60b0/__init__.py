@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, Read
+from ..status import Clock, Connection, Pacing, Read
 from ..vocab import (
     colour_from_section_pages,
     send_whole,
@@ -23,6 +23,7 @@ connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, "source_parts", "source_mode"),
     part_poll=Clock.STATE,
+    pacing=Pacing(identity_interval=0.0),
 )
 
 

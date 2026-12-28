@@ -36,7 +36,7 @@ from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
 from tests.identified import resolve_for
 from tests.lamps.editors import COMPACT, COUNTED, PRESET, STANDARD
 from tests.lamps.editors import STUDIO as MODEL
-from tests.lamps.layered import twinkles
+from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
 LAMP_SKU = MODEL.sku
@@ -109,7 +109,7 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield from PRESET.describe(unit, spec, via, read)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start("a4", fixed=254))
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start("a4", fixed=254))
 
 
 @pytest.mark.parametrize("lamp", [editor_lamp(replace(MODEL, describe=_mixed_editors))], indirect=True)

@@ -2,6 +2,9 @@
 
 from custom_components.ha_govee_led_ble.models.layered_presets import LayeredLayerSpec
 from custom_components.ha_govee_led_ble.models.vocab import (
+    BLUE,
+    RED,
+    LayeredMovementSpec,
     LayeredPreset,
     QuantitySelection,
     brightness_block,
@@ -33,3 +36,16 @@ def _twinkle(lights: int) -> tuple[LayeredLayerSpec, ...]:
             distribution=(False, 2),
         ),
     )
+
+
+BLANK_LAYER = preset_layer(
+    palette=(RED, BLUE),
+    selection=QuantitySelection(1),
+    brightness_blocks=brightness_block(20, 128, 20, 0, 255, 0),
+    colour_speed=128,
+    colour_retention=20,
+    area=(0, 10),
+    distribution=(False, 1),
+    selected_movement=LayeredMovementSpec(0, 1, False, False, 128),
+    overall_movement=LayeredMovementSpec(0, 1, False, False, 128),
+)

@@ -20,7 +20,9 @@ from tests.lamps import INDEXED_PARTS
 MODEL = replace(
     INDEXED_PARTS,
     connection=replace(
-        INDEXED_PARTS.connection, pacing=Pacing(reply=0.02, read=0.02), optional_reads=(Read.POWER, Read.PARTS)
+        INDEXED_PARTS.connection,
+        pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0),
+        optional_reads=(Read.POWER, Read.PARTS),
     ),
 )
 RESOLVED = resolve_for(MODEL)

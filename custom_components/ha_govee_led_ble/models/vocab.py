@@ -64,7 +64,6 @@ from .effects import (
 from .geometry import Geometry, SectionLayout
 from .layer_patterns import BULB_RIBBON, bulb_spin_layers
 from .layered_presets import (
-    DEFAULT_BLANK_LAYER,
     LayeredAreaSpec,
     LayeredMovementSpec,
     LayeredPreset,
@@ -75,14 +74,12 @@ from .layered_presets import (
 from .music import (
     BLUE,
     CYAN,
-    DYNAMIC_AND_SOFT,
     GREEN,
     MUSIC_PALETTE,
     MUSIC_PALETTE_MAX,
     NO_COLOUR,
     ORANGE,
     RED,
-    STANDARD_MUSIC_MODES,
     VIOLET,
     YELLOW,
     FloorMusicCode,
@@ -93,21 +90,18 @@ from .music import (
     MusicParameterSpec,
     MusicPreset,
     Rgb,
+    Span,
     calm_by_default,
 )
 from .music_effects import (
-    BLOOM,
-    SHINY,
+    LONG_STRIP_LIGHTS,
     SeparationGradient,
-    capped_day_and_night,
-    capped_piano_keys,
     counted_palette,
-    day_and_night_by_speed,
+    day_and_night,
     fountain,
     hopping,
     panel_effect,
-    scaled_day_and_night,
-    scaled_piano_keys,
+    piano_keys,
     sensitivity_alone,
     separation,
 )
@@ -386,18 +380,15 @@ MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie, "Movie
 GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game, "Game")
 
 
-VIDEO_START = 50  # the reference's saturation, softness and brightness before a lamp reports its own
-
-
 @dataclass(frozen=True)
 class VideoSettings:
-    """What a video mode command carries besides its source: the reference's values until the lamp reports its own."""
+    """What a video mode command carries besides its source."""
 
-    whole_screen: bool | int = False  # a number only where the lamp reported something other than 0 or 1
-    saturation: int = VIDEO_START
-    sound_effects: bool = False
-    softness: int = VIDEO_START
-    brightness: int = VIDEO_START
+    whole_screen: bool | int  # a number only where the lamp reported something other than 0 or 1
+    saturation: int
+    sound_effects: bool
+    softness: int
+    brightness: int
 
 
 @dataclass(frozen=True)
@@ -412,8 +403,8 @@ class BlankScreenPolicy:
 class BlankScreenTimerChoices(NamedTuple):
     """Delays offered for explicit edits, in seconds; not limits on register values."""
 
-    low_brightness: tuple[int, ...] = (*range(5, 60), *range(60, 301, 60))
-    same_tone: tuple[int, ...] = tuple(range(120, 1801, 60))
+    low_brightness: tuple[int, ...]
+    same_tone: tuple[int, ...]
 
 
 class WhiteBalanceGains(NamedTuple):
@@ -425,21 +416,19 @@ class WhiteBalanceGains(NamedTuple):
 
 __all__ = [
     "ACK",
-    "BLOOM",
     "BLUE",
     "BULB_RIBBON",
     "COLOUR_SEGMENTS",
     "CONTROL_SPECS",
     "COUNT_READS",
     "CYAN",
-    "DEFAULT_BLANK_LAYER",
     "DISPLAY_SETTING_READS",
-    "DYNAMIC_AND_SOFT",
     "GAME",
     "GREEN",
     "IDENTITY_READS",
     "INDIVIDUAL_SWITCHES",
     "INSTALLATION_DIAGRAMS",
+    "LONG_STRIP_LIGHTS",
     "MOVIE",
     "MUSIC_PALETTE",
     "MUSIC_PALETTE_MAX",
@@ -461,10 +450,8 @@ __all__ = [
     "PALETTE_STREAM",
     "RED",
     "REGISTER_BRIGHTNESS_COMMANDS",
-    "SHINY",
     "SHORT_LIST_NAMES",
     "STANDARD_CONFIRM",
-    "STANDARD_MUSIC_MODES",
     "STRING_COUNTS",
     "VIOLET",
     "YELLOW",
@@ -522,6 +509,7 @@ __all__ = [
     "SensorSpec",
     "SeparationGradient",
     "Slider",
+    "Span",
     "StandardCommands",
     "Start",
     "StaticColour",
@@ -535,14 +523,12 @@ __all__ = [
     "brightness_block",
     "bulb_spin_layers",
     "calm_by_default",
-    "capped_day_and_night",
-    "capped_piano_keys",
     "colour_from_mode_reply",
     "colour_from_mode_reply_not_mode_0b",
     "colour_from_section_pages",
     "colour_from_section_pages_not_mode_0b",
     "counted_palette",
-    "day_and_night_by_speed",
+    "day_and_night",
     "described_music",
     "every_colour_inline",
     "exactly",
@@ -551,10 +537,9 @@ __all__ = [
     "fountain",
     "hopping",
     "panel_effect",
+    "piano_keys",
     "preset_layer",
     "replace",
-    "scaled_day_and_night",
-    "scaled_piano_keys",
     "send_section_rgb",
     "send_section_rgb_and_kelvin",
     "send_whole",

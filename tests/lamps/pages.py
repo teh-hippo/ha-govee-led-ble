@@ -12,11 +12,11 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import Connection, Read
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import twinkles
+from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import strip_music
 
 
@@ -57,10 +57,13 @@ def describe(
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.sections(4 if four else 3))
 
 
 HPAGES = synthetic(
-    "HPAGES", describe, Connection(section_pages_report_static_appearance_in_any_mode=True), protocols=("2/1", "3/1")
+    "HPAGES",
+    describe,
+    Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0)),
+    protocols=("2/1", "3/1"),
 )

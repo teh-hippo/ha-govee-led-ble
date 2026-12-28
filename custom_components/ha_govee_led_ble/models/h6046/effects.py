@@ -4,19 +4,19 @@ from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
 
 _DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
 
-_FADE = PaletteFamily(0, "fade", "Fade", _DEFAULT, palette_max=8, supports_multi=True)
+_FADE = PaletteFamily(0, "fade", "Fade", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1)
 
-_JUMPING = PaletteFamily(1, "jumping", "Jumping", _DEFAULT, palette_max=8, supports_multi=True)
+_JUMPING = PaletteFamily(1, "jumping", "Jumping", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1)
 
-_BREATHE = PaletteFamily(5, "breathe", "Breathe", _DEFAULT, palette_max=8, supports_multi=True)
+_BREATHE = PaletteFamily(5, "breathe", "Breathe", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1)
 
 _REST = (
-    PaletteFamily(2, "blinking", "Twinkle", _DEFAULT, palette_max=8, supports_multi=True),
-    PaletteFamily(13, "aurora", "Aurora", _DEFAULT, palette_max=8, supports_multi=True),
-    PaletteFamily(11, "snow", "Snow Flake", _DEFAULT, palette_max=8, supports_multi=True),
-    PaletteFamily(8, "stream", "Chasing", _DEFAULT, palette_max=8, supports_multi=True),
-    PaletteFamily(10, "chase", "Crossing", _DEFAULT, palette_max=8, supports_multi=True),
-    PaletteFamily(9, "flow", "Rainbow", _DEFAULT, palette_max=8, supports_multi=True),
+    PaletteFamily(2, "blinking", "Twinkle", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
+    PaletteFamily(13, "aurora", "Aurora", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
+    PaletteFamily(11, "snow", "Snow Flake", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
+    PaletteFamily(8, "stream", "Chasing", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
+    PaletteFamily(10, "chase", "Crossing", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
+    PaletteFamily(9, "flow", "Rainbow", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
 )
 
 PALETTE = PaletteSpec(

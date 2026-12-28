@@ -68,6 +68,7 @@ _PALETTE_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "fusion",
@@ -97,6 +98,7 @@ _PALETTE_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Fantasy",
+        palette_range=(1, 8),
     ),
 )
 
@@ -109,6 +111,7 @@ _SOFT_AND_SPRING_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.STIPPLING,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "splash",
@@ -118,6 +121,7 @@ _SOFT_AND_SPRING_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SPLASH,
+        palette_range=(1, 8),
     ),
     MusicMode(
         "spring",
@@ -160,6 +164,7 @@ _NONE = MusicMode(
     default_colour_mode=None,
     supports_calm=False,
     label=music_labels.NONE,
+    palette_range=(1, 8),
 )
 
 _POLE = (
@@ -172,6 +177,7 @@ _POLE = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.TORCH,
+        palette_range=(1, 8),
     ),
     *_PART_SOFT_AND_SPRING_MODES,
     _NONE,
@@ -187,6 +193,7 @@ _BASE = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.WHIRLWIND,
+        palette_range=(1, 8),
     ),
     *(
         replace(mode, preset=_PALETTE, colour_modes=(), default_colour_mode=None) if mode.slug == "splash" else mode
@@ -197,7 +204,13 @@ _BASE = (
 
 MUSIC = counted_palette(
     music_for_parts(
-        "paired", _CODE.paired, {"pole": _POLE, "base": _BASE}, pole="hopping", base="rhythm", label=music_labels.CUSTOM
+        "paired",
+        _CODE.paired,
+        {"pole": _POLE, "base": _BASE},
+        pole="hopping",
+        base="rhythm",
+        label=music_labels.CUSTOM,
+        colours=(1, 8),
     ),
     *_PALETTE_MODES,
     *_SOFT_AND_SPRING_MODES,

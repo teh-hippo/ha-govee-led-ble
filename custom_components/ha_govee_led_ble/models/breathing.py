@@ -18,9 +18,6 @@ ProgrammeCode = _WIRE.ProgrammeCode
 
 _MS_PER_SECOND = 1000
 _SECONDS_PER_MINUTE = 60
-_MINUTES = (1, 60)
-_BRIGHTNESS = (20, 100)
-_PAUSE_MS = 300  # after a breath in or a hold, before the next step
 _UNKNOWN_FIRST, _UNKNOWN_SECOND = 10, 1
 _UNKNOWN_HEAD = 2
 _RGB = 3
@@ -35,14 +32,14 @@ class Step:
     kind: int
     seconds: int
     colours: tuple[Rgb, ...]
-    pause_ms: int  # counted into the length of a round, never sent
+    pause_ms: int  # before the next step; counted into the length of a round, never sent
 
 
-def inhale(seconds: int, *colours: Rgb) -> Step:
-    return Step(StepKind.inhale, seconds, colours, _PAUSE_MS)
+def inhale(seconds: int, *colours: Rgb, pause_ms: int) -> Step:
+    return Step(StepKind.inhale, seconds, colours, pause_ms)
 
 
-def hold(seconds: int, *colours: Rgb, pause_ms: int = _PAUSE_MS) -> Step:
+def hold(seconds: int, *colours: Rgb, pause_ms: int) -> Step:
     return Step(StepKind.hold, seconds, colours, pause_ms)
 
 
@@ -115,10 +112,12 @@ def _stop() -> bytes:
     return standard_commands.breathing(start=False)
 
 
-def start_action(name: str, programme: Programme, session: Session) -> Action:
+def start_action(
+    name: str, programme: Programme, session: Session, *, minutes: tuple[int, int], brightness: tuple[int, int]
+) -> Action:
     options = (
-        Option("breathing_duration", session.minutes, _MINUTES),
-        Option("breathing_brightness", session.brightness, _BRIGHTNESS, sets_brightness=True),
+        Option("breathing_duration", session.minutes, minutes),
+        Option("breathing_brightness", session.brightness, brightness, sets_brightness=True),
         Option("breathing_light_off", int(not session.keeps_light_on)),
     )
     return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options, takes=_STEP_COLOURS)

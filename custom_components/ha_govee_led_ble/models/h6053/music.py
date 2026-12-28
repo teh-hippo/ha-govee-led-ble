@@ -84,6 +84,7 @@ _WITH_PALETTE_MODES = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.TORCH,
+            palette_range=(1, 8),
         ),
         MusicMode(
             "rainbow_ring",
@@ -103,6 +104,7 @@ _WITH_PALETTE_MODES = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.SHINY,
+            palette_range=(1, 8),
         ),
     ),
 )

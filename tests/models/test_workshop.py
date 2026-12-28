@@ -8,7 +8,6 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
@@ -16,6 +15,7 @@ from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy
 from tests.fake_lamp import ADDRESS, heard, lamp_for
 from tests.identified import resolve_for
+from tests.lamps.layered import BLANK_LAYER
 
 
 def _h6199(protocol, firmware, hardware):
@@ -46,7 +46,7 @@ def _h6199(protocol, firmware, hardware):
 )
 def test_workshop_unavailable(sku, protocol, firmware, hardware):
     model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
-    content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
+    content = {"kind": "layered", "layers": [preset_layer_content(BLANK_LAYER)]}
     with pytest.raises(EffectError):
         compile_content(model, content, draft=True)
 
@@ -101,7 +101,7 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()
-        content = {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
+        content = {"kind": "layered", "layers": [preset_layer_content(BLANK_LAYER)]}
         effect = compile_content(device.identity.current, content, draft=True)
         assert effect.mode == ("scene", selector)
         lamp.layered_reply_prefix = int((response == "refused") == fallback)
@@ -155,7 +155,7 @@ async def test_h6199_waits_before_layer_writes_on_hardware_1x_and_never_before_p
     monkeypatch.setattr(lamp, "handle", write)
     monkeypatch.setattr(asyncio, "sleep", record)
     layered = compile_content(
-        device.identity.current, {"kind": "layered", "layers": [preset_layer_content(DEFAULT_BLANK_LAYER)]}
+        device.identity.current, {"kind": "layered", "layers": [preset_layer_content(BLANK_LAYER)]}
     )
     try:
         palette = PaletteDiy(((0, 0),), 50, ((255, 0, 0),) * 8, combined=True, code=1)

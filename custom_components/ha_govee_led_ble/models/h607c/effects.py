@@ -37,7 +37,9 @@ _LAVA = PaletteFamily(114, "lava", "Lava", _DEFAULT, palette_min=3, palette_max=
 
 _WALL = PaletteFamily(109, "colour_wall", "Graffiti", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True)
 
-_GLOW = PaletteFamily(110, "glow", "Gleam", _DEFAULT, secondary_bounds=(1, 1), palette_max=8, supports_multi=True)
+_GLOW = PaletteFamily(
+    110, "glow", "Gleam", _DEFAULT, secondary_bounds=(1, 1), palette_max=8, supports_multi=True, palette_min=1
+)
 
 _CHASE = PaletteFamily(111, "chase", "Crossing", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True)
 
@@ -83,7 +85,7 @@ _WHOLE = (
     PaletteFamily(108, "stream", "Rainbow", _STREAM, palette_min=2, palette_max=8, supports_multi=True),
     _LAVA,
     _WALL,
-    PaletteFamily(112, "shock", "Strike", _NUMBERED_STYLES, supports_multi=False, palette_max=8),
+    PaletteFamily(112, "shock", "Strike", _NUMBERED_STYLES, supports_multi=False, palette_max=8, palette_min=1),
     _GLOW,
     PaletteFamily(
         113,
@@ -122,7 +124,7 @@ _COMBINED = (
     _WALL,
     _GLOW,
     _CHASE,
-    PaletteFamily(_NONE, "none", "None", _DEFAULT, palette_max=8, supports_multi=True),
+    PaletteFamily(_NONE, "none", "None", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
 )
 
 

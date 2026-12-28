@@ -4,13 +4,14 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, ConnectRead, PolledRead, Read, ReadName
+from ..status import Clock, Connection, ConnectRead, Pacing, PolledRead, Read, ReadName
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import MUSIC
 from .own import BAR_POWER, OWN
@@ -24,7 +25,9 @@ def _shown(_on: bool) -> tuple[ReadName, ...]:
 
 
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True, power_refresh=_shown)
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True, power_refresh=_shown, pacing=Pacing(identity_interval=0.0)
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -44,7 +47,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.music(MUSIC, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01))
+    yield spec.design(
+        unit.menu.layers(blank=BLANK_LAYER),
+        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01),
+    )
 
     yield spec.reports(
         read.mode,

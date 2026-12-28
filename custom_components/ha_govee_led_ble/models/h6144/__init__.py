@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     SHORT_LIST_NAMES,
     StaticColour,
@@ -15,6 +15,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .boards import bk_01
 from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
 from .paint import PAINT
@@ -24,7 +25,7 @@ from .templates import templates
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -85,7 +86,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates), layers)
+        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
     yield spec.reports(
         read.mode,
         read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels),

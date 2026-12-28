@@ -4,13 +4,14 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection
+from ..status import Connection, Pacing
 from ..vocab import (
     colour_from_section_pages_not_mode_0b,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .music import music
 from .outputs import SECTIONS_TO_READ
 from .paint import PAINT
@@ -23,6 +24,7 @@ identity_reads = connect_reads(query="physical_ic_count")
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=True,
     sections_to_read=SECTIONS_TO_READ,
+    pacing=Pacing(identity_interval=0.0),
 )
 
 
@@ -51,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
-    yield spec.design(unit.menu.layers(templates), layers)
+    yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.sections_show_white_rgb), read.light_count)
 

@@ -3,12 +3,11 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, NamedTuple
 
 from ..protocol.writers import effect_bodies
 from ..protocol.writers.register_brightness_commands import Commands
 from ..protocol.writers.standard_commands import Selectors
-from . import music_labels
 
 if TYPE_CHECKING:
     from .product import Resolved
@@ -18,6 +17,15 @@ FloorMusicCode = Selectors.RhythmFlagMusicMode
 Mode0cMusicCode = Commands.MusicMode
 
 type Rgb = tuple[int, int, int]
+
+
+class Span(NamedTuple):
+    """What an effect's setting may be, and where it starts."""
+
+    low: int
+    high: int
+    start: int
+
 
 RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
     (0xFF, 0x00, 0x00),
@@ -46,6 +54,12 @@ class MusicParameterSpec:
     allow_none: bool = False
     wire_values: tuple[int, ...] = ()
     writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None  # None: the preset setting of the same name
+
+    @classmethod
+    def number(
+        cls, span: Span, writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None
+    ) -> MusicParameterSpec:
+        return cls("number", span.start, span.low, span.high, writes=writes)
 
     @classmethod
     def choice(cls, default: IntEnum, *options: IntEnum) -> MusicParameterSpec:
@@ -88,7 +102,7 @@ class MusicMode:
     calm_settings: Mapping[bool, Mapping[str, int]] = field(default_factory=dict)  # what each style uploads
     sensitivity_alone: bool = False  # the reference changes it without a new upload
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
-    palette_range: tuple[int, int] = (1, MUSIC_PALETTE_MAX)
+    palette_range: tuple[int, int] | None = None  # how many colours the preset may hold; None without one
     colour_targets: Mapping[str, int] = field(default_factory=dict)
     upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = effect_bodies.music_body
     starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] | None = None  # None: the lamp's start command
@@ -99,8 +113,9 @@ class MusicMode:
     supports_calm: bool = field(kw_only=True)
 
     def __post_init__(self) -> None:
-        minimum, maximum = self.palette_range
-        if not 1 <= minimum <= maximum <= MUSIC_PALETTE_MAX:
+        if (self.preset is None) is not (self.palette_range is None):
+            raise ValueError("a music mode states a palette range when it has a preset, and only then")
+        if self.palette_range and not 1 <= self.palette_range[0] <= self.palette_range[1] <= MUSIC_PALETTE_MAX:
             raise ValueError("invalid music palette range")
         if self.colour_targets and (
             self.preset is not None
@@ -112,7 +127,8 @@ class MusicMode:
             or len(set(self.colour_targets.values())) != len(self.colour_targets)
         ):
             raise ValueError("music colour targets need distinct positive masks and a fixed-colour selector")
-        if self.preset is not None:
+        if self.preset is not None and self.palette_range is not None:
+            minimum, maximum = self.palette_range
             if not minimum <= len(self.preset.palette) <= maximum:
                 raise ValueError("music preset palette is outside its mode's range")
             if self.colour_modes or self.default_colour_mode is not None:
@@ -125,7 +141,13 @@ def calm_by_default(modes: Sequence[MusicMode]) -> tuple[MusicMode, ...]:
 
 
 def music_for_parts(
-    slug: str, code: int, parts: Mapping[str, tuple[MusicMode, ...]], *, label: str, **defaults: str
+    slug: str,
+    code: int,
+    parts: Mapping[str, tuple[MusicMode, ...]],
+    *,
+    label: str,
+    colours: tuple[int, int],
+    **defaults: str,
 ) -> MusicMode:
     """A mode that plays one effect on each named part."""
     selected = {part: next(mode for mode in modes if mode.slug == defaults[part]) for part, modes in parts.items()}
@@ -143,6 +165,7 @@ def music_for_parts(
             for part, modes in parts.items()
         },
         parts=parts,
+        palette_range=colours,
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -150,66 +173,12 @@ def music_for_parts(
     )
 
 
-DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
-    MusicMode(
-        "dynamic",
-        MusicCode.dynamic,
-        colour_modes=("auto", "specified"),
-        default_colour_mode="auto",
-        supports_calm=False,
-        label=music_labels.DYNAMIC,
-    ),
-    MusicMode(
-        "soft",
-        MusicCode.soft,
-        colour_modes=("auto", "specified"),
-        default_colour_mode="auto",
-        supports_calm=False,
-        label=music_labels.SOFT,
-    ),
-)
-STANDARD_MUSIC_MODES = (
-    MusicMode(
-        "energetic",
-        MusicCode.energetic,
-        colour_modes=(),
-        default_colour_mode=None,
-        supports_calm=False,
-        label=music_labels.ENERGIC,
-    ),
-    MusicMode(
-        "rhythm",
-        MusicCode.rhythm,
-        supports_calm=True,
-        colour_modes=("auto", "specified"),
-        default_colour_mode="auto",
-        label=music_labels.RHYTHM,
-    ),
-    MusicMode(
-        "spectrum",
-        MusicCode.spectrum,
-        colour_modes=("auto", "specified"),
-        default_colour_mode="auto",
-        supports_calm=False,
-        label=music_labels.SPECTRUM,
-    ),
-    MusicMode(
-        "rolling",
-        MusicCode.rolling,
-        colour_modes=("auto", "specified"),
-        default_colour_mode="auto",
-        supports_calm=False,
-        label=music_labels.ROLLING,
-    ),
-)
-
-
 @dataclass(frozen=True)
 class Music:
     """The effects a lamp plays at its light count."""
 
     modes: tuple[MusicMode, ...]
-    sensitivity_max: int = 99
+    sensitivity_max: int
     keeps_sensitivity: bool = False  # the lamp never takes a new one, so starting an effect repeats what it reported
     keeps_choices: bool = False  # an effect starts with the style, and colour, the lamp last reported
     keeps_colour: bool = False  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
@@ -247,20 +216,19 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
         modes = modes(lights) if lights else ()
     if spec.start is None and any(mode.starts is None for mode in modes):
         raise ValueError("music needs a start command")
-    limits = {} if spec.sensitivity is None else {"sensitivity_max": spec.sensitivity[1]}
     return Music(
         modes,
         keeps_sensitivity=spec.keeps_sensitivity,
         keeps_choices=spec.keeps_choices,
         keeps_colour=spec.keeps_colour,
-        **limits,
+        sensitivity_max=spec.sensitivity[1],
     )
 
 
 def check_music_palette(mode: MusicMode, palette: Sequence[object]) -> None:
-    minimum, maximum = mode.palette_range
-    if mode.preset is None:
+    if mode.palette_range is None:
         raise ValueError(f"music mode {mode.slug} has no editable palette")
+    minimum, maximum = mode.palette_range
     if not minimum <= len(palette) <= maximum:
         raise ValueError(f"music palette must contain {minimum} to {maximum} colours")
 

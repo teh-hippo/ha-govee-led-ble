@@ -33,12 +33,12 @@ _MARQUEE = (
 
 PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True),
-        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True),
-        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True),
-        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True),
+        PaletteFamily(0, "fade", "Fade", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(1, "jumping", "Jumping", (_WHOLE, _CYCLE), palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(2, "blinking", "Twinkle", _SECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(3, "marquee", "Marquee", _MARQUEE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(8, "stream", "Chasing", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(9, "flow", "Rainbow", _DIRECTIONS, palette_max=8, supports_multi=True, palette_min=1),
         PaletteFamily(
             10,
             "chase",
@@ -47,6 +47,7 @@ PALETTE = PaletteSpec(
             palette_max=3,
             supports_multi=False,
             colours_default=(RED, GREEN, BLUE),
+            palette_min=1,
         ),
     ),
     combined_speed_min=1,
@@ -55,11 +56,19 @@ PALETTE = PaletteSpec(
     default_colours=MUSIC_PALETTE,
 )
 LAYERS = (
-    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1, 3)), scene_code=508),
-    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1)), scene_code=508),
+    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1, 3), brightness_order=3), scene_code=508),
+    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
     LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
 )
-TEMPLATES = shared_look_templates("h7020_looks", (spin_look(LAYERS[0]), spin_look(LAYERS[1]), ribbon_look(LAYERS[2])))
+TEMPLATES = shared_look_templates(
+    "h7020_looks",
+    (
+        spin_look(LAYERS[0], speeds=(150, 250, 248)),
+        spin_look(LAYERS[1], speeds=(150, 250, 248)),
+        ribbon_look(LAYERS[2], speeds=(150, 253, 202)),
+    ),
+    colours=(1, 8),
+)
 MUSIC = (
     MusicMode(
         "energetic",

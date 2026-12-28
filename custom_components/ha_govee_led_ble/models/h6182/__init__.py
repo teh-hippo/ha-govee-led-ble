@@ -15,7 +15,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, ConnectRead, Read
+from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     flagged_or_lowest,
     send_whole_temperature_flag,
@@ -33,7 +33,7 @@ from .status import BRIGHTNESS_REPORTS
 protocols = ("2/1",)
 name_chosen = True
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 name_chosen_reads = (ConnectRead(Read.FIRMWARE, optional=True), ConnectRead(Read.HARDWARE))
 
 

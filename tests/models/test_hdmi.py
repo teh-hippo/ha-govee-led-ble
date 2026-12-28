@@ -86,7 +86,8 @@ def test_hdmi_studio_fields_compile_and_guard_box_and_calibration(hdr) -> None:
 @pytest.fixture
 async def device(hass, lamp):
     model = replace(
-        MODELS[LAMP_SKU], connection=replace(MODELS[LAMP_SKU].connection, pacing=Pacing(reply=0.05, read=0.05))
+        MODELS[LAMP_SKU],
+        connection=replace(MODELS[LAMP_SKU].connection, pacing=Pacing(reply=0.05, read=0.05, identity_interval=0.0)),
     )
     device = heard(Device(hass, ADDRESS, model))
     lamp.ignore_writes = True

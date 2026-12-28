@@ -26,7 +26,10 @@ async def test_existing_group_reads_and_writes(hass, lamp, monkeypatch):
         Device(
             hass,
             ADDRESS,
-            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03))),
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03, identity_interval=0.0)),
+            ),
         )
     )
     handle = lamp.handle
@@ -63,7 +66,10 @@ async def test_only_the_matching_setting_ack_confirms(hass, lamp, monkeypatch, m
         Device(
             hass,
             ADDRESS,
-            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03))),
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03, identity_interval=0.0)),
+            ),
         )
     )
     handle = lamp.handle
@@ -98,7 +104,10 @@ async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypat
         Device(
             hass,
             ADDRESS,
-            replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03))),
+            replace(
+                PRODUCT,
+                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03, identity_interval=0.0)),
+            ),
         )
     )
     handle = lamp.handle

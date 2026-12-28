@@ -4,26 +4,29 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read
+from ..status import Connection, Pacing, Read
 from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .direction import OWN as DIRECTION_PROTOCOL
 from .direction import SETTING as STRIP_DIRECTION
 from .effects import PALETTE
 from .music import MUSIC, music_reply, selector
 from .paint import PAINT
-from .video import WHITE_BALANCE, video
+from .video import BLANK_SCREEN_TIMERS, WHITE_BALANCE, video
 
 protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
 # Its mode reply carries the zone levels too, so an earlier separate reading must not stand in for them.
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS})
+    section_pages_report_static_appearance_in_any_mode=False,
+    fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}),
+    pacing=Pacing(identity_interval=0.0),
 )
 
 
@@ -62,7 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         edges=via.edge_levels if edges else None,
         brightness=whole,
         white_balance=WHITE_BALANCE,
-        blank_screen=via.blank_screen(10, 300) if wifi.at_least("1.00.08") else None,
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if wifi.at_least("1.00.08") else None,
     )
     if unit.protocol == "1/2":
         yield spec.sync(via.video_group, max_members=7, same_brightness=True)
@@ -70,7 +73,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.sync(via.separate_group, max_members=5, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x))
+    yield spec.design(
+        unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
+    )
 
     yield spec.reports(
         read.mode,

@@ -142,7 +142,9 @@ def controls(*, hdr: bool) -> tuple[VideoControl, ...]:
 _VIDEO = VideoContract(
     observe=_observe,
     compose=_compose,
-    authoring=VideoSettings(whole_screen=True, saturation=PERCENT_MAX),
+    unsaid=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+    levels=(1, 100),
+    authoring=VideoSettings(whole_screen=True, saturation=PERCENT_MAX, sound_effects=False, softness=50, brightness=50),
     confirms=("whole_screen", "softness", "sound_effects", "saturation"),
 )
 _HDR_VIDEO = replace(

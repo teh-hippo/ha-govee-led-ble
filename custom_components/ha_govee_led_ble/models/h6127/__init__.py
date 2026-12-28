@@ -15,7 +15,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Lights, Observation, Operations, Reports, Specification, Unit, White
-from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
+from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     SHORT_LIST_NAMES,
     StaticColour,
@@ -29,6 +29,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .paint import PAINT
 from .palette import PALETTE as DEVICE_PAGE_PALETTE
@@ -38,7 +39,7 @@ from .templates import templates
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
 identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False)
+connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 
 
 # Without a protocol ID, from 1.03.01, the device page asks only for power, every two seconds, and for the mode once
@@ -207,7 +208,7 @@ def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -
     layers = via.upload_then_start_as_scene.with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
     if levels:
         layers = layers.with_authored_brightness_algorithm(1)
-    return spec.design(unit.menu.layers(templates), layers)
+    return spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
 
 
 def _paint(
