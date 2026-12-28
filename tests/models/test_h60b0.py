@@ -85,6 +85,12 @@ MODEL = _model(2)
             "unsupported source fade target",
         ),
         (2, {"kind": "source_fade", "target": "top_rainbow", "speed": 50, "palette": [[1, 2, 3]]}, "2 to 8 colours"),
+        (3, {"kind": "section_fade", "target": "graffiti", "speed": 50, "palette": [[1, 2, 3]]}, "2 to 8 colours"),
+        (
+            3,
+            {"kind": "section_fade", "target": "top_breathe", "speed": 50, "flow_rate": 50, "palette": [[1, 2, 3]]},
+            "2 to 8 colours",
+        ),
     ],
 )
 def test_source_effects_refuse_what_the_lamp_cannot_play(revision: int, content, error) -> None:
@@ -123,11 +129,16 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         [*side, *top, *top] if revision == 3 else [*basic, *advanced, *top, *top]
     )
     single = (
-        {"graffiti", "gleam", "diffuse", "top_breathe", "top_twinkle", "top_jump"}
+        {"top_jump"}
         if revision == 3
         else {"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}
     )
     assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
+    if revision == 3:
+        templates = {fade["target"]: fade for fade in reversed(fades)}
+        assert templates["meteor"]["speed"] == 25
+        assert templates["gleam"]["background"] == [0, 0, 0]
+    assert all(len(fade["palette"]) == 7 for fade in fades)
     for content in fades:
         first = compile_content(model, content, diy_code=1)
         last = compile_content(model, content, diy_code=240)
@@ -172,7 +183,11 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
             },
             "0d 02 08 0028 01 ff0000 03 0a 08 0a 0009 01 010203 01 040506",
         ),
-        (3, {"target": "gleam", "speed": 50, "palette": [[4, 5, 6]]}, "1100 03 320100 0a 0932 01010100 01 040506 0101"),
+        (
+            3,
+            {"target": "gleam", "speed": 50, "palette": [[4, 5, 6], [4, 5, 6]]},
+            "1400 03 320100 0d 0932 00000000 02 040506 040506 0101",
+        ),
         (
             3,
             {"target": "meteor", "speed": 25, "palette": [[1, 1, 1], [2, 2, 2]]},
@@ -185,8 +200,8 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         ),
         (
             3,
-            {"target": "top_twinkle", "speed": 50, "flow_rate": 50, "palette": [[1, 1, 1]]},
-            "1000 0b 320101 05 32 0f64 01 010101 01 01 0101",
+            {"target": "top_twinkle", "speed": 50, "flow_rate": 50, "palette": [[1, 1, 1], [1, 1, 1]]},
+            "1300 0e 320101 05 32 0f64 02 010101 010101 01 01 0101",
         ),
         (
             3,

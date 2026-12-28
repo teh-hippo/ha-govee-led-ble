@@ -11,6 +11,7 @@ from ...protocol.transport import Upload
 from ...protocol.writers.effect_bodies import EffectBodies, SpeedPage, Subtype, apply_speed, layered_scene
 from ..catalogue import SceneOperation
 from ..editing import Editor, EffectError, integer, rgb
+from ..music import MUSIC_PALETTE
 from ..scenes import SceneRoute
 
 _WIRE = schema_root("h60b0")
@@ -184,6 +185,8 @@ class _Kind:
     companions: Mapping[str, str]
     single: frozenset[str]
     combined: Mapping[str, str]
+    gleam_background: Rgb
+    speeds: Mapping[str, int]  # where a template starts below or above the usual speed
 
     def least(self, target: str) -> int:
         return 1 if target in self.single else 2
@@ -213,7 +216,7 @@ def _part(content: Mapping[str, Any], kind: _Kind, targets: Mapping[str, str], *
         integer(content, "speed", 1, PERCENT_MAX),
         tuple(rgb(item, "fade colour") for item in palette),
         directions[direction],
-        rgb(content["background"], "background colour") if "background" in content else (1, 1, 1),
+        rgb(content["background"], "background colour") if "background" in content else kind.gleam_background,
         integer(content, "flow_rate", 0, PERCENT_MAX) if target in _TOP else 50,
         switch,
     )
@@ -251,21 +254,26 @@ def _directions(target: str) -> tuple[str, ...]:
     return tuple(_DIRECTIONS) if _base(target) == "cover" else ()
 
 
-def _template(kind: str, target: str) -> dict[str, Any]:
-    template: dict[str, Any] = {"kind": kind, "target": target, "speed": 50, "palette": [[255, 0, 0], [0, 0, 255]]}
+def _template(kind: _Kind, target: str) -> dict[str, Any]:
+    template: dict[str, Any] = {
+        "kind": kind.name,
+        "target": target,
+        "speed": kind.speeds.get(target, 50),
+        "palette": [list(colour) for colour in MUSIC_PALETTE],
+    }
     if _directions(target):
         template["direction"] = "clockwise"
     if target in _TOP:
         template["flow_rate"] = 50
     if _base(target) == "gleam":
-        template["background"] = [1, 1, 1]
+        template["background"] = list(kind.gleam_background)
     return template
 
 
 def _combined(kind: _Kind, target: str) -> dict[str, Any]:
-    side = _template(kind.name, next(iter(kind.companions)))
+    side = _template(kind, next(iter(kind.companions)))
     del side["kind"]
-    return {**_template(kind.name, target), "side": side}
+    return {**_template(kind, target), "side": side}
 
 
 def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]:
@@ -273,7 +281,7 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
     if _directions(target):
         item["directions"] = list(_directions(target))
     if _base(target) == "gleam":
-        item["background"] = [1, 1, 1]
+        item["background"] = list(kind.gleam_background)
     if kind is _SECTION and target == "meteor":
         item["colourful"] = True
     if target in _TOP:
@@ -293,7 +301,7 @@ def _fades(kind: _Kind, encode: Callable[[Mapping[str, Any]], bytes]) -> Editor:
         },
         encode,
         templates={
-            **{ids[target]: _template(kind.name, target) for target in kind.targets},
+            **{ids[target]: _template(kind, target) for target in kind.targets},
             **{pairs[target]: _combined(kind, target) for target in pairs},
         },
     )
@@ -323,13 +331,17 @@ _SOURCE = _Kind(
     _ADVANCED_SIDE,
     frozenset({"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}),
     _PAIRS,
+    gleam_background=(1, 1, 1),
+    speeds={},
 )
 _SECTION = _Kind(
     "section_fade",
     {**_SIDE_TARGETS, **_TOP_TARGETS},
     _SIDE_TARGETS,
-    frozenset({"graffiti", "gleam", "diffuse", "top_breathe", "top_twinkle", "top_jump"}),
+    frozenset({"top_jump"}),
     _PAIRS,
+    gleam_background=(0, 0, 0),
+    speeds={"meteor": 25},
 )
 SOURCE_FADES = _fades(_SOURCE, _encode_fade)
 SECTION_FADES = _fades(_SECTION, _encode_section)
