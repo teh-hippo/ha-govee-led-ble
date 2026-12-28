@@ -721,8 +721,9 @@ class Lamp:
             flags = self.projector_flags | int(self.parts[0]) << 6
             speaker = self.playing << 7 | int(self.bluetooth_speaker) << 6
             return frame(QUERY_PREFIX, domain, flags, self.brightness, speaker, self.track, self.volume)
-        if domain == Domain.indexed_parts and self.speaks.model.status.part_status.individual:
-            return frame(QUERY_PREFIX, domain, bytes(self.parts))
+        if domain == Domain.indexed_parts:
+            individual = self.speaks.model.status.part_status.individual
+            return frame(QUERY_PREFIX, domain, bytes(self.parts) if individual else bytes([self.power]))
         if domain == Domain.parts:
             mask = self.part_mask_override
             if mask is None:

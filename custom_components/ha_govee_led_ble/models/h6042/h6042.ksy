@@ -119,6 +119,7 @@ types:
         valid:
           any-of:
             - standard_queries::domain::power
+            - standard_queries::domain::indexed_parts
             - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
             - standard_queries::domain::firmware
@@ -133,6 +134,7 @@ types:
           switch-on: domain
           cases:
             'standard_queries::domain::power': zero_body
+            'standard_queries::domain::indexed_parts': zero_body
             'standard_queries::domain::brightness': zero_body
             'standard_queries::domain::colour_mode': colour_mode_query_body
             'standard_queries::domain::firmware': zero_body

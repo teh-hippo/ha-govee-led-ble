@@ -4,11 +4,11 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Read, ReadName
+from ..status import Clock, Connection, ConnectRead, PolledRead, Read, ReadName
 from ..vocab import StaticColour, colour_from_section_pages, send_section_rgb_and_kelvin, white_or_its_reported_rgb
 from .effects import PALETTE
 from .music import MUSIC
-from .own import OWN
+from .own import BAR_POWER, OWN
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -37,7 +37,22 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
+    yield spec.reports(
+        read.mode,
+        read.sections(4, colour=read.steady_reply_fills_sections_white),
+        read.on_connect(
+            ConnectRead(Read.POWER),
+            ConnectRead(Read.BRIGHTNESS),
+            ConnectRead(BAR_POWER),
+            ConnectRead(Read.COLOUR_MODE),
+        ),
+        read.polled(
+            PolledRead(BAR_POWER, Clock.EVERY_POLL),
+            PolledRead(Read.BRIGHTNESS, Clock.STATE),
+            PolledRead(Read.COLOUR_MODE, Clock.STATE),
+            PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
+        ),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:
