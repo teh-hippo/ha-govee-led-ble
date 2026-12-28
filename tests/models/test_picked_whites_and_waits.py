@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     before_write_interval,
     frames,
 )
+from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from tests.identified import resolve_for
 
 TV_BACKLIGHTS = ("H6097", "H6099", "H605C", "H66A0", "H8604")
@@ -121,3 +122,9 @@ def test_floor_lamp_layered_uploads_wait_on_the_oldest_hardware(sku: str) -> Non
 def test_h60a6_sends_a_picked_white_as_that_white(protocol: str, sent: str) -> None:
     packet = frames(resolve_for(MODELS["H60A6"], protocol=protocol), Colour(SWATCH))[-1]
     assert packet.startswith(bytes.fromhex(sent))
+
+
+def test_h60a6_shows_a_picked_white_as_a_colour_where_it_offers_no_temperature() -> None:
+    for protocol, shown in (("1/2", SWATCH), ("1/3", 3000)):
+        fields = requested_fields(resolve_for(MODELS["H60A6"], protocol=protocol), Colour(SWATCH))
+        assert {fields["colour", section] for section in range(1, 14)} == {shown}

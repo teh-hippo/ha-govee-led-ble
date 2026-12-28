@@ -7,13 +7,11 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read, ReadName
 from ..vocab import (
     colour_from_mode_reply,
-    colour_from_section_pages,
-    send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
-    white_swatch_sent_as_kelvin,
     white_swatch_sent_with_kelvin,
 )
 from .calibration import RING_CALIBRATION
+from .colour import section_colour
 from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -41,9 +39,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     one_colour = white_swatch_sent_with_kelvin(
         whites.kelvin, read=colour_from_mode_reply, agrees=white_or_its_reported_rgb
     )
-    sections = white_swatch_sent_as_kelvin(
-        send_section_rgb_and_kelvin, whites.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
-    )
+    sections = section_colour(whites.kelvin, shows_whites=white is not None)
     lights = 133
 
     yield spec.layout(lights=lights)
