@@ -278,7 +278,7 @@ H617A, H617C, H617E, H617F, H618A and H619A name their layer templates as the ap
 H6053 on 1/1 has six colour pieces on any hardware from 1.00.00 with firmware from 1.00.12.
 H6042 takes its power from its bars: it is on while either bar is on.  Home Assistant checks the bars instead of the main power.
 H6046 and H6053 take their power from their bar switches in the same way.
-H6046, H6053 and H6072 change the sensitivity of a music preset without uploading it again.
+H6046, H6053, H6072, H6102, H6117, H6125, H612A and H6144 change the sensitivity of a music preset without uploading it again.
 H66A0 Chase starts at speed 100 with red, green and blue.  Its own palette effects are named Padding, Battle1, Battle2, Flexing, Smudge1 and Smudge2.
 
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
@@ -402,10 +402,10 @@ On hardware 1.x and 2.01 they wait 120 ms before each scene write.
 Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects keep the brightness algorithm each layer was given.
 H1A42, H1A43, H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.00 on 1/1 and 1/2), H6102, H6125 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
-Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant 1 and 2,
-Colorful starry sky, Colorful meteor 1 and 2, Colorful meteor shower 1 and 2 and Sparkle.
+Brilliant / Colorful 1 and 2, Colorful Sky, Meteor 1 and 2, Meteor Shower 1 and 2 and Shine are now Brilliant1 and 2,
+Colorful starry sky, Colorful meteor1 and 2, Colorful meteor shower1 and 2 and Sparkle.
 H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
-On H1A42, H1A43, H61E5 and H61F5 the numbered templates are now named without a space, as the lamp's app names them:
+On these lamps the numbered templates are now named without a space, as the lamp's app names them:
 Brilliant1 and 2, Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
 H66A0 names its layer templates the same way: Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
 H1AB2 names Shine as Sparkle, Meteor Shower as Colorful meteor shower and Accumulation and Accumulation Return as Stacking1 and Stacking2.
