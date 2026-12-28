@@ -19,7 +19,7 @@ Leaving the editor does not restore the light.
 If something else changes the light's colour or effect, the next Live edit stops Live and Studio says why.
 A successful Apply or newer light command takes precedence.
 On H70C2, changing only sensitivity in a confirmed Live preview keeps the uploaded music settings on the lamp,
-except for Energetic, Rhythm, Spectrum and Rolling.  After reconnecting, Studio sends the full settings again.
+except for Energic, Rhythm, Spectrum and Rolling.  After reconnecting, Studio sends the full settings again.
 **Effect off** restores a known static appearance only when the light accepts a static colour command.
 
 ## External Edit
@@ -53,8 +53,8 @@ On H607C, changing the pole or base in paired music keeps the separate palettes 
 
 H607C paired palettes start with both pole and base.  Choose **Remove base** for a pole-only effect or **Add base** to restore the default base without changing the pole.
 
-H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Chase or Blinking with Sections in older drafts before applying.
-For Blinking, choose Whole strip or Cycle.
+H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Crossing or Twinkle with Subsection in older drafts before applying.
+For Twinkle, choose Whole or Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 
@@ -91,7 +91,7 @@ Deletion does not erase the design from the light.  Uploads can replace designs 
 
 The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
 The H6008 Smart LED Bulb is a single RGBWW bulb with whole-bulb dimming, RGB colour, 2700–6500 K white, built-in scenes and custom palette effects.
-On these bulbs, choose **Single** to animate the whole bulb with Fade, Jumping, Blinking or Breathe, or **Multi** to mix styles.
+On these bulbs, choose **Single** to animate the whole bulb with Gradient, Jumping, Twinkle or Breathe, or **Multi** to mix styles.
 
 ### Strips: H613B, H613C, H613D, H613E, H6144, H6159 and H6195
 
@@ -103,7 +103,7 @@ Before firmware 1.03.00, protocol 65535/255 offers seven scenes.
 Protocols 10/1 and 10/2 offer the full catalogue even on earlier firmware.
 
 The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
-Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Blinking, separately or combined.
+Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Twinkle, separately or combined.
 Use the light's effect list for scenes and onboard music available on your controller.
 
 H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
@@ -139,15 +139,15 @@ On H60A6, the ring supports colour and colour temperature on its segments on sup
 Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
 
 H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
-On protocol 1/1 and 1/2, choose Fade, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colourful for the whole light, or **Side fade**.
-On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side, or **Top fade**.
+On protocol 1/1 and 1/2, choose Gradient, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colorful for the whole light, or **Side gradient**.
+On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side, or **Top gradient**.
 Graffiti, Gleam and Diffuse accept a single colour; the others need two.  Cover turns clockwise or anticlockwise, and Gleam has a background colour.
-On protocol 1/3, Top breathe, Top twinkle and Top jump also accept a single colour, and Meteor can be colourful with or without a top effect.
+On protocol 1/3, Top breathe, Top twinkle and Top jumping also accept a single colour, and Meteor can be colourful with or without a top effect.
 
-H6022 offers eleven Basic choices across Breath, Gradual, Fire, Stream, Fantasy, Colour wall and Shimmer, without Mixed.
-Gradual and Stream need at least two colours.  Only Stream, Fantasy and Colour wall allow speed zero.
-H6022 music sets Energetic and Rhythm to Dynamic or Soft, and turns Gradient on or off for the other modes except Meteor.
-Rolling and Fountain move up or down, and Meteor left or right.  Spectrum needs at least three colours;
+H6022 offers eleven Basic choices across Breathe, Gradient, Fire, Rainbow, Dream, Graffiti and Gleam, without Mixed.
+Gradient and Rainbow need at least two colours.  Only Rainbow, Dream and Graffiti allow speed zero.
+H6022 music sets Energic and Rhythm to Dynamic or Soft, and turns Gradient on or off for the other modes except Meteor shower.
+Light Waves and Dandelion move up or down, and Meteor shower left or right.  Spectrum needs at least three colours;
 Rolling, Separation and Fountain need two.
 
 On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
@@ -201,20 +201,20 @@ The curtain takes one upload of about 4.9 KB of pictures.
 Studio keeps as many frames as fit, spread evenly through the GIF, each lasting until the next.
 Plain pictures fit about 60 frames, and detailed ones fewer.
 **Smudge** plays up to eight colours as **Graffiti** or **Cover**.  **Cover** also offers **Colorful** and an up or down **Direction**.
-**Undulate** plays as **Rhythm**, **Wave Crest**, **Flame** or **Double Helix**.  Wave Crest sets the **Max Point**, **Frequency** and whether the waves share a colour.
-Rhythm sets where its blocks start across the curtain, their **Color Block Length**, **Frequency** and **Colour**, and its **Y-axis Range**.
+**Undulate** plays as **Ribbon**, **Mountain Peak**, **Flame** or **Double Helix**.  Mountain Peak sets the **Max Point**, **Frequency** and whether the waves share a colour.
+Ribbon sets where its blocks start across the curtain, their **Color Block Length**, **Frequency** and **Colour**, and its **Y-axis Range**.
 The range spans at least 10 rows and 5 more than the block length.  With **Group Effect** set to **Individual**, a second group has its own settings and **Group 2 colors**.
 Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect**.
 **Spin** plays as **Lollipop** or **Windmill** with 2 to 10 **Equal Portions**.  Windmill turns around a corner or the centre of the curtain.
 With one colour, Spin keeps three portions round the centre, as on the app's Basic page.
-**Flow** plays as **Flexing**, **Layer**, **Fill** or **Alternate**, each with a **Direction**.
-Flexing and Alternate move towards the middle or in and out around a point.  Layer and Fill move up, down, left, right, into a point or out of one.
+**Flow** plays as **Flexing**, **Rippling**, **Rise & Fall** or **Alternate**, each with a **Direction**.
+Flexing and Alternate move towards the middle or in and out around a point.  Rippling and Rise & Fall move up, down, left, right, into a point or out of one.
 A point direction also sets the **Point Shape** and one of nine **Effect Center Point** positions.
-Flexing sets **Progressive Brightness**, Layer sets the **Color Block Length** and Fill sets **Circuit**.  Layer, Fill and Alternate offer a **Gradient Effect**.
-**Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Geometry**.
+Flexing sets **Progressive Brightness**, Rippling sets the **Color Block Length** and Rise & Fall sets **Circuit**.  Rippling, Rise & Fall and Alternate offer a **Gradient Effect**.
+**Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Bounce**.
 Bouncing Ball sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans.  Candy Crush takes 3 to 8 colours and sets a **Rectangle Size**.
 Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 1 to 15.
-Geometry draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
+Bounce draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
 Fireworks has no speed.  Bloom and Fireworks play on a **Background color**, the dimmest white unless another is chosen.
 **Stacking** plays as **Layer**, **Fill**, **Fade** or **Release** with the Layer directions, **Color Block Length** and **Gradient Effect**.
 Fade and Release also choose whether the blocks share a **Colour**.
