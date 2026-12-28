@@ -898,3 +898,9 @@ async def test_a_string_count_guessed_from_an_odd_count_is_still_written(setup_e
 
     assert await entry.runtime_data.device.submit(SetRegister(Register.CONFIGURED_STRINGS, chosen))
     assert (frame(0x33, 0x0F, chosen) in lamp.written) is sent
+
+
+def test_h7020_rhythm_starts_soft() -> None:
+    model = resolve_for(MODELS["H7020"])
+    assert frames(model, MusicIntent("rhythm"))[-1][:8] == bytes.fromhex("3305130363010000")
+    assert frames(model, MusicIntent("rhythm", calm=False))[-1][:8] == bytes.fromhex("3305130363000000")

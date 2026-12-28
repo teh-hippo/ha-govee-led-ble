@@ -73,6 +73,7 @@ MUSIC = (
         "rhythm",
         MusicCode.rhythm,
         supports_calm=True,
+        default_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
