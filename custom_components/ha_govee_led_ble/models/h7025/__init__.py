@@ -11,7 +11,7 @@ from .music import music
 
 protocols = ("1/1",)
 name_chosen = False
-identity_reads = connect_reads(versions=())
+identity_reads = connect_reads(versions=(), query="configured_strings")
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS)
 )
@@ -19,11 +19,14 @@ connection = Connection(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
-    bulbs = 15
+    # Any reported count lays out the bulbs, up to the 56 that one colour command can address.
+    installation = via.strings((1, 2), bulbs=15, nominal=15, reported_maximum=127, physical_limit=56)
+    bulbs = installation.lights
     white = via.kelvin(2700, 6500)
 
     yield spec.layout(lights=bulbs)
-    yield spec.colour_pieces(15)
+    yield spec.colour_pieces((bulbs.count or 0) if read.configured else 0)
+    yield spec.settings(installation)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(bulbs, rgb=colour, white=white, brightness=via.set_section_levels)
     yield spec.settings(via.power_return)

@@ -46,6 +46,7 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0x0f: configured_strings
     0x41: power_on_behaviour
 types:
   bulk_payload:
@@ -165,6 +166,19 @@ types:
             'command_op::brightness': brightness_cmd
             'command_op::multi': multi
             'command_op::power_on_behaviour': setting
+            'command_op::configured_strings': configured_strings_cmd(2)
+  configured_strings_cmd:
+    params:
+      - id: maximum
+        type: u1
+    seq:
+      - id: count
+        type: u1
+        valid:
+          min: 1
+          max: maximum
+      - id: padding
+        contents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   multi:
     seq:
       - id: sub
@@ -195,6 +209,7 @@ types:
             - standard_queries::domain::power
             - standard_queries::domain::brightness
             - standard_queries::domain::colour_mode
+            - standard_queries::domain::configured_strings
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::segments
       - id: body
@@ -203,7 +218,7 @@ types:
           switch-on: domain
           cases:
             'standard_queries::domain::colour_mode': colour_mode_query_body
-            'standard_queries::domain::segments': segment_query_body(4)
+            'standard_queries::domain::segments': segment_query_body(14)
             _: zero_body
   status_reply:
     params:
@@ -220,6 +235,7 @@ types:
             - standard_status::domain::power
             - standard_status::domain::brightness
             - standard_status::domain::colour_mode
+            - standard_status::domain::configured_strings
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::segments
       - id: body
@@ -230,6 +246,7 @@ types:
             'standard_status::domain::power': power_reply
             'standard_status::domain::brightness': brightness_reply
             'standard_status::domain::colour_mode': colour_mode
+            'standard_status::domain::configured_strings': configured_strings_reply
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
@@ -367,6 +384,12 @@ types:
           in-enum: true
       - id: unknown_tail
         size: 15
+  configured_strings_reply:
+    seq:
+      - id: count
+        type: s1
+      - id: unknown_tail
+        size-eos: true
   colour_mode_query_body:
     seq:
       - id: selector
