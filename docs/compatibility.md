@@ -387,6 +387,7 @@ are available but hidden.  **Disconnect speaker** is shown and works only while 
 Shield mode needs firmware 1.00.36, hardware 3.06.02, Wi-Fi firmware 1.02.21 and Wi-Fi hardware 1.05.04 or later.
 Switching the speaker on also starts pairing.
 H6020 now offers its speaker's **White noise** sounds, a **White noise enabled** switch and **Speaker volume**.
+H7029 now reads the colour temperature the lamp is showing from its mode reply.
 H6020 now shows **Battery** and **Temperature** sensors from the combined reply and the lamp's battery reports.
 Battery shows charging, charged, standby, energy-saving standby or one of five levels, as the Govee app does.
 Energy-saving standby needs energy saving on, and follows the **Energy saving** switch as soon as it changes.
