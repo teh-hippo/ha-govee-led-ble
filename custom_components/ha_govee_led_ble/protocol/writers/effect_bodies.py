@@ -25,7 +25,7 @@ _RGB = 3
 _PAIR = 2  # family_style
 _PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
 _PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
-_DIY_HEAD = 4  # family, variant, speed, len_palette
+_DIY_HEAD = 4  # family, style, speed, len_palette
 
 SelectType = SharedValues.SelectType
 
@@ -253,7 +253,7 @@ def palette_diy(
     *,
     combined: bool,
 ) -> list[bytes]:
-    """Upload a palette DIY body: one family and variant, or a combination of them."""
+    """Upload a palette DIY body: one family and style, or a combination of them."""
     return fragment_byte_indexed(
         Subtype.palette_diy,
         palette_diy_body(pairs, speed, palette, combined=combined),
@@ -295,7 +295,7 @@ def _fill_palette(
 ) -> int:
     root.family = EffectBodies.DiyFamily.combined if combined else pairs[0][0]
     body = root.body = child(EffectBodies.CombinedDiy if combined else EffectBodies.SingleDiy, root)
-    body.variant = 0 if combined else pairs[0][1]
+    body.style = 0 if combined else pairs[0][1]
     size = _DIY_HEAD
     body.speed = speed
     palette_bytes = _RGB * len(palette)
@@ -308,9 +308,9 @@ def _fill_palette(
         size += 1 + pair_bytes
         body.seqlen = pair_bytes
         body.pairs = []
-        for family, variant in pairs:
+        for family, style in pairs:
             pair = child(EffectBodies.FamilyStyle, body)
-            pair.family, pair.variant = family, variant
+            pair.family, pair.style = family, style
             body.pairs.append(pair)
     body.padding = []
     return size

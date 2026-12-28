@@ -362,11 +362,11 @@ types:
     seq:
       - id: family
         type: u1
-      - id: variant
+      - id: style
         type: u1
   single_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
@@ -383,7 +383,7 @@ types:
         repeat: eos
   combined_diy:
     seq:
-      - id: variant
+      - id: style
         type: u1
       - id: speed
         type: u1
