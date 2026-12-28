@@ -10,9 +10,11 @@ Only on explicit invocation or publication request, never inferred from merge or
 
 1. With an existing tag, verify only.  Otherwise check exact current master passed Validate.
    Continue the RC series by default.  Show the SHA, last stable, current RC, calculated tag, user-facing
-   breaks and [upgrade warning](../../../docs/release-publication.md) before dispatch approval.
+   breaks, [upgrade warning](../../../docs/release-publication.md) and the release summary, about five plain
+   sentences, before dispatch approval.
    For a major override explain why continuing is unsuitable and the stable-release consequences.
-   Breaking markers alone never justify it.  Recheck master before dispatching `Release` with `release_type=rc`.
+   Breaking markers alone never justify it.  Recheck master before dispatching `Release` with `release_type=rc`
+   and the approved `summary`.
 2. Verify successful run, source SHA, published prerelease, tag commit, immutability, notes, packaged
    version and downloaded checksum.  Stop on stale, failed or incomplete evidence.
    Candidates up to `v10.0.0-rc.2` predate immutability; report that rather than failing them.

@@ -11,6 +11,9 @@ on the validated revision with the same tag history (exclude PR candidates in a 
 Compare with the last stable release and show `bash scripts/upgrade-warning.sh <proposed-tag>`.
 The workflow includes this warning while the temporary profile migration ships, regardless of release number.
 
+Every dispatch needs `summary`: about five plain sentences on what changed for users.
+The notes are the warning, the summary and one link to all changes, never a commit list.
+
 ## Intentionally starting a major version
 
 To move directly from an existing RC series to the next major RC without publishing a stable version,
@@ -20,8 +23,8 @@ Use it once, not for subsequent candidates or stable publication.
 For a skipped stable major, review the eventual stable calculation separately before dispatch.
 
 Select `force_major=true` for an operator-requested major version.
-For example, `gh workflow run release.yml --ref master -f release_type=rc -f force_major=true` uses Python Semantic Release's standard `--major` option.
-Notes cover all changes since the last stable release.
+For example, `gh workflow run release.yml --ref master -f release_type=rc -f force_major=true -f summary="$summary"` uses Python Semantic Release's standard `--major` option.
+Write the summary for all changes since the last stable release; the link covers the same range.
 Subsequent manually dispatched candidates continue normal RC numbering.
 
 When that candidate is ready for stable, select `release_type=stable` and `force_major=true` again.
@@ -75,7 +78,7 @@ For a failed master publication:
 2. If publication is incomplete, check the saved release metadata before removing any draft.
    Confirm its versioning step completed and the remote tag exists.
    Check newer published versions; GitHub's latest stable must remain the newest stable release.
-   Download the failed run's `release-<tag>` artefact, which preserves the release commit, tag, prerelease flag and original Semantic Release notes.
+   Download the failed run's `release-<tag>` artefact, which preserves the release commit, tag, prerelease flag and original notes.
    Recovery requires that original metadata; investigate if it is missing.
    If an incomplete draft remains, recheck `isDraft` and remove only the draft with `gh release delete <tag> --yes`.
    Do not delete the remote tag or pass `--cleanup-tag`.
