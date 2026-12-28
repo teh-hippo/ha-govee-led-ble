@@ -1679,7 +1679,7 @@ def test_missing_protocol_on_goods_types_17_to_19_trusts_effect_acknowledgements
 @pytest.mark.parametrize(
     ("protocol", "firmware", "editors", "painted", "layered"),
     [
-        ("10/3", "1.03.00", True, False, False),
+        ("10/3", "1.03.00", True, True, True),
         ("10/3", "1.03.01", True, True, True),
         (None, "1.03.00", True, False, False),
         (None, "1.03.01", False, False, False),
