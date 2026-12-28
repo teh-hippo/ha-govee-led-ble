@@ -60,7 +60,7 @@ CONTROLS = {
     "aurora_change_type": _control(
         SelectSpec(
             "aurora_change_type",
-            tuple((name, Wire.LightPattern[name].value) for name in ("fade", "breathe", "stream", "blink")),
+            tuple((name, Wire.LightPattern[name].value) for name in ("gradient", "breathe", "rainbow", "twinkle")),
         ),
         aurora=True,
     ),

@@ -269,7 +269,7 @@ async def test_later_projectors_edit_each_setting_and_keep_both_colour_layouts(h
     await sent("switch", "movement", "turn_off")
     await sent("number", "aurora_flow_speed", "set_value", value=20)
     await sent("number", "aurora_effect_speed", "set_value", value=70)
-    body = await sent("select", "aurora_change_type", "select_option", option="stream")
+    body = await sent("select", "aurora_change_type", "select_option", option="rainbow")
     assert body.startswith(wire("01 64 00 5a 00 01 01 14 64 04 46 00 02" + green_blue))
     assert shown("light", "aurora_waves") == STATE_UNAVAILABLE
     head = "01 64 00 5a 00 01 01 14 64 04 46"
@@ -363,7 +363,7 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
     await entry.runtime_data.device.release()
     await entry.runtime_data.async_refresh()
     assert float(hass.states.get(volume).state) == 255
-    for register, value in (("local_volume", 101), ("local_sound", 254)):
+    for register, value in (("local_volume", 101), ("local_volume", 0), ("local_sound", 254)):
         with pytest.raises(ValueError, match="does not accept"):
             frames(entry.runtime_data.resolved, SetRegister(register, value))
     for register, value in (("local_volume", 100), ("local_sound", 18), ("quiet_start", 1)):

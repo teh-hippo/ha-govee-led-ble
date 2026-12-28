@@ -503,10 +503,10 @@
       "aurora_change_type": {
         "name": "Aurora change type",
         "state": {
-          "fade": "Fade",
+          "gradient": "Gradient",
           "breathe": "Breathe",
-          "stream": "Stream",
-          "blink": "Blink"
+          "rainbow": "Rainbow",
+          "twinkle": "Twinkle"
         }
       },
       "aurora_channels": {

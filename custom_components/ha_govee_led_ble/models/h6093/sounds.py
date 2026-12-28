@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..product import Prepared, Setting
 from ..status import Read
@@ -110,6 +111,6 @@ SOUNDS = (
     Setting(
         "local_volume",
         writer=_volume,
-        spec=NumberSpec(Read.PARTS, enabled_default=True, register="local_volume", bounds=(0, 100)),
+        spec=NumberSpec(Read.PARTS, enabled_default=True, register="local_volume", bounds=(1, PERCENT_MAX)),
     ),
 )

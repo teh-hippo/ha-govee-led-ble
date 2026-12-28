@@ -18,10 +18,10 @@ enums:
     1: unified
     2: split
   light_pattern:
-    1: fade
+    1: gradient
     2: breathe
-    3: blink
-    4: stream
+    3: twinkle
+    4: rainbow
   preset_operation:
     0x24: count
     0x26: scenes

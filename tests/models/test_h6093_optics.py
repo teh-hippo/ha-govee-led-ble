@@ -74,7 +74,7 @@ def test_simple_projection(index: int, speed: int, expected: str) -> None:
 def test_advanced_projection_retains_inactive_settings() -> None:
     document = defaults()[-1]
     document["aurora"].update(speed=0, direction="down")
-    document["aurora"]["coarse"].update(enabled=False, pattern="stream", brightness=1, speed=100)
+    document["aurora"]["coarse"].update(enabled=False, pattern="rainbow", brightness=1, speed=100)
     document["stars"].update(flicker=False, flicker_speed=17, movement_speed=64)
     assert encode(document) == bytes.fromhex(
         "01 1e00 000102 0001046402 00ff00 0000ff 0132013201 ffffff 013200110140 0000"

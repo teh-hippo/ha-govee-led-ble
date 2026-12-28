@@ -86,8 +86,10 @@ export function decodeProjection(value: unknown): ProjectionContent {
   return result;
 }
 
+const channelNames: Record<string, string> = { coarse: "Waves", fine: "Flows" };
+
 function title(value: string) {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+  return channelNames[value] ?? value.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
 export function projectionLabel(content: ProjectionContent): string {
