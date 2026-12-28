@@ -747,7 +747,7 @@ class Lamp:
             Domain.brightness: bytes([self.brightness]),
             Domain.colour_mode: self.mode or self.static_reply(),
         }
-        if domain == Domain.installation_direction:  # h605c.ksy: a selector precedes the value
+        if domain == Domain.installation_direction:  # a selector precedes the value
             return frame(QUERY_PREFIX, domain, 2, self.camera[domain])
         if domain in self.camera:
             return frame(QUERY_PREFIX, domain, self.camera[domain])
