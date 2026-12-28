@@ -114,7 +114,7 @@ _HEAT = ("normal", "too_hot")
 
 
 def _battery(battery: Any) -> Mapping[Any, object]:
-    """As the app shows it: charging, then standby, then a full charge, hide the level."""
+    """As the reference shows it: charging, then standby, then a full charge, hide the level."""
     if battery.charging:
         charge = "charged" if battery.charged else "charging"
     elif battery.standby or battery.charged:
@@ -125,8 +125,8 @@ def _battery(battery: Any) -> Mapping[Any, object]:
 
 
 def _shown_charge(charge: object, plain_standby: object, energy_saving: object) -> str | None:
-    """With energy saving on, the app shows a standby without the plain bit as energy-saving standby.
-    Until energy saving is read, the app holds it off."""
+    """With energy saving on, the reference shows a standby without the plain bit as energy-saving standby.
+    Until energy saving is read, the reference holds it off."""
     if charge == "standby" and not plain_standby and energy_saving:
         return "energy_saving_standby"
     return _option(charge)

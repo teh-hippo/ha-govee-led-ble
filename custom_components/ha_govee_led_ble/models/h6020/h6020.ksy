@@ -1393,15 +1393,15 @@ types:
       charging:
         value: (flags & 0x80) != 0
       level:
-        doc: Five steps; the app shows any other value as the highest.
+        doc: Five steps; the reference shows any other value as the highest.
         value: (flags >> 4) & 7
       charged:
         value: (flags & 0x08) != 0
       plain_standby:
-        doc: With energy saving on, the app shows standby while this is set and energy-saving standby while it is clear.
+        doc: With energy saving on, the reference shows standby while this is set and energy-saving standby while it is clear.
         value: (flags & 0x04) != 0
       too_hot:
-        doc: The app warns that the lamp is too hot while this is set.
+        doc: The reference warns that the lamp is too hot while this is set.
         value: (flags & 0x02) != 0
       standby:
         value: (flags & 0x01) != 0

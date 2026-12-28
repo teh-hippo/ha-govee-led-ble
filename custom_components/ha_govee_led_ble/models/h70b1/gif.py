@@ -14,7 +14,7 @@ from ..editing import Editor, EffectError, integer
 
 _WIRE = schema_root("h70b1")
 _COLUMNS, _ROWS = 20, 26
-_BUDGET = 4908  # the frames' images together, without their heads, as the app counts them
+_BUDGET = 4908  # the frames' images together, without their heads, as the reference counts them
 _FRAME_HEAD = 4  # duration and image length
 _MAX_FRAMES = 255
 _MAX_DURATION = 0xFFFF  # hundredths of a second
@@ -79,7 +79,7 @@ def _frames(raw: Mapping[str, Any]) -> list[_Frame]:
 def _thinned(images: list[bytes], delays: list[int], count: int) -> list[_Frame]:
     """Keep `count` frames spread evenly through the GIF, fewer while over the budget.
 
-    Each kept frame lasts until the next, and like the app that lasting is written over the frame's own delay,
+    Each kept frame lasts until the next, and like the reference that lasting is written over the frame's own delay,
     so a retry after overflowing the budget adds up delays already added.
     """
     if count < 1:

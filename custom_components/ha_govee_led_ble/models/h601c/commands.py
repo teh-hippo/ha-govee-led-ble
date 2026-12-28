@@ -4,7 +4,7 @@ from ...protocol.frame import child, schema_root, serialize_frame
 
 
 def light_end() -> bytes:
-    """Sent once the connect reads are done, as the app does."""
+    """Sent once the connect reads are done, as the reference does."""
     wire = schema_root("h601c")
     root = wire.Write()
     root.header = schema_root("framing").Prefix.command

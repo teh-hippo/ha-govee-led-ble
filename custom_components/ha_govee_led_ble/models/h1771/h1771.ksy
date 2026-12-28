@@ -415,7 +415,7 @@ types:
         valid:
           any-of: [bulk_status::domain::power_on_behaviour, bulk_status::domain::indexed_parts]
   settings_and_sections_domains:
-    doc: The app reads Gradual with the settings even though it keeps that switch off for this lamp.
+    doc: The reference reads Gradual with the settings even though it keeps that switch off for this lamp.
     seq:
       - id: domains
         contents: [0x41, 0x36, 0xa3, 0xa5]
