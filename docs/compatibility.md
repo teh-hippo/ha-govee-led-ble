@@ -402,6 +402,11 @@ The main H6093 light now switches the whole lamp, speaker included.  A new **Pro
 and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
 H6093 now offers a hidden **Speaker pairing** switch.  On protocols 1/2 and 2/1, a hidden **Disconnect speaker** button is available only while a Bluetooth speaker is connected.
 On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look edited.
+H6093 adds live controls for flicker, movement, and the aurora's flow speed, change type and effect speed.
+On protocols 1/2 and 2/1, **Aurora channels** can be split.  **Coarse aurora** and **Fine aurora** then set the colours, and the Aurora light takes none.
+H6020 now reads its music sensitivity back from the lamp.
+H6046 and H6053 now read back a music colour shared by both bars.
+H607C and H6022 add buttons for guided breathing: **Start relaxing**, **balance**, **focus** and **quick breathing**, and **Stop breathing**.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
@@ -568,6 +573,7 @@ H60A6 native presets now carry the app's names: Flow1 to Flow4, Diffuse, Gather,
 H60A6 Spatial flows turned up, down or left now send the flow the same way the app does.
 H60A6 Gradient Block keeps its minimum blocks below its maximum.  Saved designs with the two equal no longer apply.
 H60A6 Flow, Diffuse and Gather call their switch **Reverse**.
+The H60A6 Valentine's Day scene shows its background where it showed black.
 H60B0 on protocol 1/3 needs at least two colours for every side and top fade except Top jump.  Saved fades with one colour no longer apply.
 H60B0 fade templates start with seven colours.  On protocol 1/3, side Gleam starts on a black background and side Meteor at speed 25.
 H6093 projection designs with the aurora off keep both aurora channels, both off.
