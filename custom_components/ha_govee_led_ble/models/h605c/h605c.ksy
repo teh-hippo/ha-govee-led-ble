@@ -23,7 +23,6 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
-    0x31: camera_position
     0x43: dreamview_members
     0x50: dreamview_brightness
     0x51: dreamview_saturation
@@ -98,7 +97,6 @@ types:
             'command_op::dreamview_sound': sound
             'command_op::dreamview': flag
             'command_op::installation_direction': installation_direction
-            'command_op::camera_position': control_value
             'command_op::gradual': flag_cmd
             'command_op::display_setting': display_setting
             'command_op::relative_brightness': relative_brightness
@@ -177,7 +175,6 @@ types:
             - standard_queries::domain::physical_ic_count
             - standard_queries::domain::gradual
             - standard_queries::domain::segments
-            - standard_queries::domain::camera_position
             - standard_queries::domain::dreamview_module
             - standard_queries::domain::dreamview_members
             - standard_queries::domain::dreamview_brightness
@@ -238,7 +235,6 @@ types:
             - standard_status::domain::physical_ic_count
             - standard_status::domain::gradual
             - standard_status::domain::segments
-            - standard_status::domain::camera_position
             - standard_status::domain::dreamview_module
             - standard_status::domain::dreamview_members
             - standard_status::domain::dreamview_brightness
@@ -265,7 +261,6 @@ types:
             'standard_status::domain::physical_ic_count': physical_ic_count_reply
             'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
-            'standard_status::domain::camera_position': control_value_reply
             'standard_status::domain::dreamview_module': module_reply
             'standard_status::domain::dreamview_members': connections_reply
             'standard_status::domain::dreamview_brightness': levels_reply
@@ -350,8 +345,8 @@ types:
         type: u2le
   music_selector:
     doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+      Modes with an uploaded body report only the mode and sensitivity. The others add a style, a fixed-colour
+      flag and a colour, which the flag may leave unused.
     seq:
       - id: mode_id
         type: u1
@@ -366,7 +361,7 @@ types:
         if: has_inline_style
       - id: rgb
         type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
+        if: has_inline_style
     instances:
       has_inline_style:
         value: >-
@@ -494,13 +489,6 @@ types:
       - id: is_on
         type: u1
       - id: softness
-        type: u1
-      - id: unknown_tail
-        size-eos: true
-  control_value:
-    doc: Camera at the top (0) or bottom (1).
-    seq:
-      - id: value
         type: u1
       - id: unknown_tail
         size-eos: true
@@ -1241,13 +1229,6 @@ types:
         type: u1
       - id: colour
         type: shared_values::rgb
-  control_value_reply:
-    doc: Camera at the top (0) or bottom (1).
-    seq:
-      - id: value
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   module_reply:
     seq:
       - id: setting

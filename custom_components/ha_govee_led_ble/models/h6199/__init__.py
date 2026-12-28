@@ -10,9 +10,10 @@ from ..vocab import (
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .boards import frk_v1
-from .colour import send_shown_rgb_and_kelvin
+from .colour import SendShownRgbAndKelvin, colour_or_its_reported_white
 from .music import (
     PROTOCOL_1_1_MUSIC,
     STANDARD_MUSIC,
@@ -41,11 +42,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         or (fw.at_least("1.06.01") and unit.hardware_1x)
         or (fw.at_least("1.07.02") and frk_v1(hw))
     )
-    white = via.kelvin(2000, 9000)
-    colour = StaticColour(
-        send_shown_rgb_and_kelvin if protocol_1_1 else send_section_rgb_and_kelvin,
-        colour_from_section_pages,
-        white_or_its_reported_rgb,
+    white = via.kelvin(2000, 9000, palette_aliases=True)
+    colour = (
+        StaticColour(
+            SendShownRgbAndKelvin(white.kelvin),
+            colour_from_section_pages,
+            colour_or_its_reported_white,
+            swatches=white.kelvin,
+        )
+        if protocol_1_1
+        else white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+        )
     )
 
     yield spec.colour_pieces(15)

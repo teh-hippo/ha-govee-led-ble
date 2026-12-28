@@ -6,10 +6,10 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
-    StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .effects import PALETTE
 from .music import music
@@ -23,8 +23,12 @@ identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmwa
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    colour = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, palette_aliases=True)
+    colour = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     lights = read.installed_lights(nominal=50)
 
     yield spec.layout(lights=lights)
@@ -38,7 +42,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
 
-    yield spec.scenes(unit.menu.scenes, via.layered_scenes(any_scene_format=True))
+    yield spec.scenes(
+        unit.menu.scenes,
+        via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_on_1x_or_2_01),
+    )
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.video(
         ("movie", "game"),
@@ -51,8 +58,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sync(via.movie_first_group, max_members=7, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x))
 
     yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.sections_show_white_rgb), read.video)
 

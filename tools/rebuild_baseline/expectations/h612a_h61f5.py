@@ -45,6 +45,25 @@ ZERO_COUNT_AT_FEW_LIGHTS = (
 LISTED_PROTOCOL_ONLY = "The reference offers music and DIY only to a lamp reporting its listed protocol."
 FAILURES: tuple[Failure, ...] = (
     *(
+        (
+            "H6199",
+            "pact1",
+            f"={name}",
+            "differs",
+            "Master sent a picked colour with no temperature; the reference sends the matching white's, else 2000 K.",
+        )
+        for name in (
+            "rgb.123456",
+            "rgb.black",
+            "rgb.red",
+            "rgb.white",
+            "segment.color.all",
+            "segment.color.first",
+            "segment.color.half",
+            "segment.color.two_groups",
+        )
+    ),
+    *(
         (sku, label, prefix, "refused", LISTED_PROTOCOL_ONLY)
         for sku, labels in {
             **dict.fromkeys(("H617A", "H617C", "H617E", "H617F", "H619A"), ("fw",)),
