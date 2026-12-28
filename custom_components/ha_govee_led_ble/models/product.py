@@ -206,8 +206,8 @@ class Controls:
     brightness: Brightness | None = None
     rgb: StaticColour | None = None
     white: White | None = None
-    confirm_rgb: ColourRead | None = None
-    confirm_white: ColourRead | None = None
+    confirm_rgb: ColourRead | Observation | None = None  # `Reports.ack`: the lamp accepting the write
+    confirm_white: ColourRead | Observation | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -732,6 +732,14 @@ class Unit:
         )
 
 
+def _colour_evidence(source: ColourRead | Observation) -> Evidence:
+    if source == Reports.ack:
+        return ACK
+    if isinstance(source, Observation):
+        raise ValueError(f"colour is not confirmed by {source.name}")
+    return source
+
+
 def reported_hardware(firmware: str | None, hardware: str | None) -> str | None:
     return hardware
 
@@ -1245,9 +1253,9 @@ class Resolved:
     def evidence(self, capability: Capability | EffectName) -> Evidence | None:
         """What confirms a capability. A section write trusts its ACK where the section pages are not read."""
         if capability is Capability.RGB and self.light.confirm_rgb:
-            return self.light.confirm_rgb
+            return _colour_evidence(self.light.confirm_rgb)
         if capability is Capability.COLOUR_TEMP and self.light.confirm_white:
-            return self.light.confirm_white
+            return _colour_evidence(self.light.confirm_white)
         if capability in (Capability.SEGMENT_RGB, Capability.SEGMENT_COLOUR_TEMP) and (
             self.sections and self.sections.confirm
         ):
