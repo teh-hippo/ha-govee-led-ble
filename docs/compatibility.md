@@ -154,7 +154,8 @@ H612A sends a picked colour that matches a white from 2700 to 6500 K as that whi
 H61F5, H1A42, H1A43 and H1AB2 do the same across their own white range, and H61E5 does so only for the whole strip.
 H61E5, H61F5, H1A42, H1A43 and H1AB2 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
 A colour that matches a white in the lamp's range is now kept as that white in H1A42, H1A43, H1AB2, H6020, H61E5 and H61F5 button presets.
-Fountain on H61E5, H61F5 and H70C2, and Day and Night on H1A42, H1A43, H1AB2, H61E5, H61F5, H66A0 and H70C2, start with no pieces on lengths too short for one.
+Fountain on H61E5, H61F5 and H70C2, and Day and Night on H1A42, H1A43, H1AB2, H61E5, H61F5, H66A0 and H70C2, start with no pieces on lengths too short for one.  Day and Night then offers no piece choice.
+H70C2 Day and Night starts at speed 28 and offers speeds 1 to 40; its number of pieces is fixed.
 H6138, H6139, H613B, H613C, H613D and H613E send a picked colour that matches the white table with its temperature.
 H6179 names scene 8 **Twinkle** (was Blinking).
 H605C strip direction now uses the register the app's settings page uses, so the diagram you choose is the one shown there.

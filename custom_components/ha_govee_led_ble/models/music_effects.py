@@ -213,7 +213,7 @@ def _segment_count(count: int) -> Mapping[str, int]:
 
 
 def _pieces_max(lights: int) -> int:
-    return max(1, lights // 2 if lights < LONG_STRIP_LIGHTS else (lights + 4) // 5)
+    return lights // 2 if lights < LONG_STRIP_LIGHTS else (lights + 4) // 5
 
 
 def _day_and_night(pieces: int, *, speed: int, fastest: int, **count: MusicParameterSpec) -> MusicMode:
@@ -262,7 +262,7 @@ def scaled_day_and_night(lights: int) -> MusicMode:
 def day_and_night_by_speed(lights: int) -> MusicMode:
     """The piece count is fixed by the strip and sets the starting speed, which alone can be changed."""
     pieces = max(1, _scaled_pieces(lights))
-    fastest = min(_pieces_max(lights), _PIECE_SPEED_MAX)
+    fastest = min(max(1, _pieces_max(lights)), _PIECE_SPEED_MAX)
     return _day_and_night(pieces, speed=min(pieces, fastest), fastest=fastest)
 
 
