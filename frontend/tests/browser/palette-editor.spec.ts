@@ -67,7 +67,7 @@ test("paired palettes can drop and restore only the base", async ({ page }) => {
   await expect(add).toHaveCount(0);
 });
 
-test("a setting shows only on the variations that have it and is dropped when leaving them", async ({ page }) => {
+test("a setting shows only on the styles that have it and is dropped when leaving them", async ({ page }) => {
   const context = page.getByTestId("custom-context");
   const editor = context.locator("govee-custom-effect-editor");
   await editor.evaluate(element => {
@@ -78,15 +78,15 @@ test("a setting shows only on the variations that have it and is dropped when le
     target.content = { ...target.content!, style: 1 } as typeof target.content;
   });
   const direction = context.getByRole("combobox", { name: "Direction" });
-  const variation = context.getByRole("combobox", { name: "Variation" });
+  const style = context.getByRole("combobox", { name: "Style" });
   await expect(direction).toHaveCount(0);
 
-  await variation.selectOption("2");
+  await style.selectOption("2");
   await direction.selectOption("1");
   const content = () => editor.evaluate(element => (element as HTMLElementTagNameMap["govee-custom-effect-editor"]).content);
   await expect.poll(content).toMatchObject({ style: 2, direction: 1 });
 
-  await variation.selectOption("1");
+  await style.selectOption("1");
   await expect(direction).toHaveCount(0);
   expect(await content()).not.toHaveProperty("direction");
 });

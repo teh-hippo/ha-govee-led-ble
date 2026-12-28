@@ -1047,7 +1047,7 @@ test.each([
   else expect(templateDefault).not.toHaveBeenCalled();
 });
 
-test("single-layer template identity must match an offered family and variation exactly", async () => {
+test("single-layer template identity must match an offered family and style exactly", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;

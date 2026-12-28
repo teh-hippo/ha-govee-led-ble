@@ -216,8 +216,8 @@ session open (`33 46 00`), the saved layout (`33 48 01`) and close (`33 46 01`),
 keeps at least one light and the groups cover the reported total.  Only groups of ten or more lights can be split.
 
 `PaletteSpec.combined_families` offers a different menu when effects are combined.  Where each combined effect plays on
-its own part of the lamp, `combined_names` names those parts and each has its own family, variant, speed and colours.
-`PaletteSubstyle.palette_min` can increase the family minimum for a specific variation.
+its own part of the lamp, `combined_names` names those parts and each has its own family, style, speed and colours.
+`PaletteSubstyle.palette_min` can increase the family minimum for a specific style.
 `PaletteFamily.secondary_default` supplies a single initial background colour for new palettes.
 An `OwnPaletteFamily` in the lamp's folder checks its own settings, builds its body and tells Studio its controls.
 Its `studio()` can limit a setting to some styles (`styles`) or to another setting's value (`when`).

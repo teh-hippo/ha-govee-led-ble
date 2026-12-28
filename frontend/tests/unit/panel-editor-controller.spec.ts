@@ -112,7 +112,7 @@ test("Star Flash starts with an independent blue secondary colour", () => {
   expect(draft).toMatchObject({ secondary: [[0, 0, 255]] });
 });
 
-test("conditional settings and secondary colours follow the variation and the setting they depend on", () => {
+test("conditional settings and secondary colours follow the style and the setting they depend on", () => {
   const source = testCatalogue();
   const palette = source.palette!;
   palette.effects = [{
@@ -173,7 +173,7 @@ test("family bounds survive decoding and intersect across selected effects", () 
   expect(blankCustomEffect("palette", catalogue, 1)).toMatchObject({ palette: [[1, 2, 3], [1, 2, 3]] });
 });
 
-test("a setting keeps the variations that have it through decoding", () => {
+test("a setting keeps the styles that have it through decoding", () => {
   const source = testCatalogue();
   const palette = source.palette!;
   const direction = { name: "direction", label: "Direction", min: 1, max: 2, default: 2, options: ["Up", "Down"], styles: [2] };
@@ -278,7 +278,7 @@ test("Drawing changes do not create a second Undo history", () => {
   expect(model.content).toMatchObject({ background: [255, 0, 0] });
 });
 
-test("direct accumulation presets are listed, decoded and remain editable in both variants", () => {
+test("direct accumulation presets are listed, decoded and remain editable in both presets", () => {
   const catalogue = structuredClone(testCatalogue());
   catalogue.painted = null;
   catalogue.palette = null;
@@ -748,7 +748,7 @@ test("explicit template selection previews once while automatic opening only pop
   expect(scheduleEdited).toHaveBeenCalledWith("committed", undefined);
 });
 
-test.each([false, true])("actual music controller uses Bloom variant style %s through open/create/reset/mode change", (style) => {
+test.each([false, true])("actual music controller uses Bloom style %s through open/create/reset/mode change", (style) => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   const selected = device("entry-a", "TEST-DEST");

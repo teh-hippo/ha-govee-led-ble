@@ -148,7 +148,7 @@ export function blankCustomEffect(
   const chosenStyle = style === undefined
     ? selected.styles[0]
     : selected.styles.find(candidate => candidate.style === style);
-  if (!chosenStyle) throw new Error("The device catalogue has no matching variation.");
+  if (!chosenStyle) throw new Error("The device catalogue has no matching style.");
   const pair = { family: selected.family, style: chosenStyle.style };
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
   const speed = Math.max(minRate, Math.min(selected.rate_default ?? 50, selected.rate_max));

@@ -171,8 +171,8 @@ test("scene-group layout edits split, resize and reverse groups before an explic
   }));
 });
 
-for (const variant of [0, 1]) {
-  test(`accumulation variant ${variant + 1} edits, saves and reopens in Studio`, async ({ page }) => {
+for (const preset of [0, 1]) {
+  test(`accumulation preset ${preset + 1} edits, saves and reopens in Studio`, async ({ page }) => {
     await page.evaluate(async () => {
       const modulePath = "/src/panel.ts";
       const { GoveeLedEffectStudio } = await import(modulePath);
@@ -246,22 +246,22 @@ for (const variant of [0, 1]) {
     const live = page.getByRole("button", { name: "Live", exact: true });
     await expect(live).toBeVisible();
     if (await live.getAttribute("aria-pressed") === "true") await live.click();
-    await page.getByRole("button", { name: variant ? "Accumulation 2" : "New", exact: true }).click();
+    await page.getByRole("button", { name: preset ? "Accumulation 2" : "New", exact: true }).click();
     const speed = page.getByRole("slider", { name: "Speed", exact: true });
     await expect(speed).toHaveValue("50");
     await speed.focus();
     await speed.press("ArrowRight");
     await panel.getByRole("combobox", { name: "Direction", exact: true }).selectOption("2");
     await page.getByRole("button", { name: "Add colour", exact: true }).click();
-    await panel.getByRole("textbox", { name: "Effect name" }).fill(`My accumulation ${variant + 1}`);
+    await panel.getByRole("textbox", { name: "Effect name" }).fill(`My accumulation ${preset + 1}`);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel).toHaveAttribute("data-saved", /"speed":51/);
-    await expect(panel).toHaveAttribute("data-saved-name", `My accumulation ${variant + 1}`);
+    await expect(panel).toHaveAttribute("data-saved-name", `My accumulation ${preset + 1}`);
     const saved = JSON.parse((await panel.getAttribute("data-saved"))!);
-    expect(saved).toMatchObject({ kind: "accumulation", preset_id: variant, speed: 51, direction: 2, return_flag: Boolean(variant) });
+    expect(saved).toMatchObject({ kind: "accumulation", preset_id: preset, speed: 51, direction: 2, return_flag: Boolean(preset) });
     expect(saved.palette).toHaveLength(2);
-    await page.getByRole("button", { name: `Accumulation ${variant ? 1 : 2}`, exact: true }).click();
-    await page.getByRole("button", { name: `My accumulation ${variant + 1} User-created effect`, exact: true }).click();
+    await page.getByRole("button", { name: `Accumulation ${preset ? 1 : 2}`, exact: true }).click();
+    await page.getByRole("button", { name: `My accumulation ${preset + 1} User-created effect`, exact: true }).click();
     await expect(speed).toHaveValue("51");
     await expect(panel.getByRole("combobox", { name: "Direction", exact: true })).toHaveValue("2");
     await expect(panel.getByRole("button", { name: /^Edit colour [12],/ })).toHaveCount(2);
@@ -269,7 +269,7 @@ for (const variant of [0, 1]) {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel).toHaveAttribute("data-updated", /"speed":52/);
     expect(JSON.parse((await panel.getAttribute("data-updated"))!)).toMatchObject({
-      kind: "accumulation", preset_id: variant, speed: 52, direction: 2, return_flag: Boolean(variant), palette: saved.palette,
+      kind: "accumulation", preset_id: preset, speed: 52, direction: 2, return_flag: Boolean(preset), palette: saved.palette,
     });
   });
 }
