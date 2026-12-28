@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import colour_from_mode_reply, white_or_its_reported_rgb, white_swatch_sent_with_kelvin
+from .breathing import BREATHING
 from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
@@ -39,6 +40,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
     yield PRESETS
+    for action in BREATHING:
+        yield spec.actions(action)
     yield spec.reports(read.mode)
 
 

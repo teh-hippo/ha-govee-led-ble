@@ -53,6 +53,101 @@ enums:
     0x74: preset_scenes
     0xa3: gradual
 types:
+  breathing_upload:
+    doc: A guided breathing programme of inhale, hold and exhale lights, then zero padding to whole frames.
+    seq:
+      - id: len_programme
+        type: u2
+      - id: programme
+        type: breathing_programme
+        size: len_programme
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  breathing_programme:
+    seq:
+      - id: brightness
+        type: u1
+        valid:
+          min: 20
+          max: 100
+      - id: rounds
+        type: u2
+      - id: unknown_first
+        type: u1
+        valid: 10
+      - id: keeps_light_on
+        type: u1
+        valid:
+          max: 1
+      - id: unknown_second
+        type: u1
+        valid: 1
+      - id: code
+        doc: 1 relaxing, 2 balance, 3 focus, 4 quick.
+        type: u1
+        valid:
+          min: 1
+          max: 4
+      - id: num_steps
+        type: u1
+      - id: steps
+        type: breathing_step_record
+        repeat: expr
+        repeat-expr: num_steps
+  breathing_step_record:
+    seq:
+      - id: len_step
+        type: u2
+      - id: step
+        type: breathing_step
+        size: len_step
+  breathing_step:
+    seq:
+      - id: kind
+        doc: 1 inhale, 2 hold, 3 exhale.
+        type: u1
+        valid:
+          min: 1
+          max: 3
+      - id: seconds
+        type: u1
+      - id: unknown_head
+        type: u1
+        valid: 0
+        repeat: expr
+        repeat-expr: 2
+      - id: num_colours
+        type: u1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: num_colours
+      - id: unknown_tail
+        type: u1
+        valid: 0
+        repeat: expr
+        repeat-expr: 5
+  breathing_selector:
+    doc: Starts the uploaded breathing programme (1), or stops the one playing (2).
+    seq:
+      - id: action
+        type: u1
+        valid:
+          min: 1
+          max: 2
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  breathing_report:
+    doc: Sent unasked while a programme plays; 1 a step, 2 finished, 3 rounds done, 4 interrupted.
+    seq:
+      - id: kind
+        type: u1
+      - id: detail
+        size-eos: true
   upload_body:
     seq:
       - id: header
@@ -60,7 +155,7 @@ types:
       - id: subtype
         type: u1
         valid:
-          any-of: [0x04, 0x0b, 0x41, 0x58]
+          any-of: [0x04, 0x0b, 0x41, 0x58, 0x70]
       - id: body
         type:
           switch-on: subtype
@@ -69,6 +164,7 @@ types:
             0x0b: preset_edit
             0x41: compact_music_body
             0x58: matrix_scene
+            0x70: breathing_upload
   matrix_scene:
     seq:
       - id: discriminator
@@ -351,6 +447,7 @@ types:
         enum: standard_commands::multi_sub
         valid:
           any-of:
+            - standard_commands::multi_sub::breathing
             - standard_commands::multi_sub::scene
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::whole_static
@@ -364,6 +461,7 @@ types:
             0x0a: diy_selector
             0x0d: colour
             0x13: music_selector
+            0x20: breathing_selector
   music_selector:
     seq:
       - id: mode
@@ -715,6 +813,7 @@ types:
           any-of:
             - lamp_reports::report::brightness
             - lamp_reports::report::detail
+            - lamp_reports::report::breathing
       - id: body
         size-eos: true
         type:
@@ -722,6 +821,7 @@ types:
           cases:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': detail_reply
+            'lamp_reports::report::breathing': breathing_report
   lamp_reports_brightness_reply:
     seq:
       - id: value
