@@ -567,6 +567,8 @@ export interface DiyEffectSetting {
   options?: string[];
   variants?: number[];
   when?: DiyEffectCondition;
+  /** Fewer colours keep this setting at its default. */
+  palette_min?: number;
 }
 export interface DiyEffectFamily {
   settings?: DiyEffectSetting[];

@@ -137,6 +137,22 @@ test("conditional settings and secondary colours follow the variation and the se
   expect(other).not.toHaveProperty("secondary");
 });
 
+test("a setting with a colour minimum leaves fewer colours at its default", () => {
+  const source = testCatalogue();
+  const palette = source.palette!;
+  palette.effects = [{
+    ...palette.effects[0], family: 2,
+    settings: [{ name: "portions", label: "Equal Portions", min: 2, max: 10, default: 3, palette_min: 2 }],
+  }];
+  const catalogue = decodeModelEffectCatalogue(source);
+  const family = catalogue.palette!.effects[0];
+  const draft = blankCustomEffect("palette", catalogue, 2);
+  if (draft.kind !== "palette") throw new Error("missing single mode");
+  const two = { ...draft, palette: [[1, 2, 3], [4, 5, 6]], portions: 5 } as typeof draft;
+  expect(normalisePaletteContent(family, two)).toMatchObject({ portions: 5 });
+  expect(normalisePaletteContent(family, { ...two, palette: [[1, 2, 3]] })).not.toHaveProperty("portions");
+});
+
 test("an effect with its own starting colours uses them instead of the lamp palette", () => {
   const source = testCatalogue();
   const palette = source.palette!;

@@ -29,6 +29,7 @@ class _Setting:
     starts: tuple[str, tuple[tuple[int, int], ...]] | None = (
         None  # the setting whose value picks this one's start, and each start
     )
+    palette_min: int = 1  # fewer colours come from the Basic page, which keeps this setting at its start
 
     def fields(self, name: str, value: int) -> dict[str, Any]:
         return {name: value} if self.wire is None else self.wire(value)
@@ -49,6 +50,7 @@ class _Setting:
             "variants": variants,
             **({"options": list(self.choices)} if self.choices else {}),
             **({"when": _condition(self.when)} if self.when else {}),
+            **({"palette_min": self.palette_min} if self.palette_min > 1 else {}),
         }
         if self.starts is None:
             return [entry]
@@ -136,6 +138,10 @@ class _CurtainFamily(OwnPaletteFamily):
         chosen = next(entry for entry in self.variants if entry.style.code == variant)
         if extra := sorted(name for name in self.controls & content.keys() if name not in chosen.settings):
             raise EffectError(f"this {self.label} variant has no {', '.join(extra)}")
+        if fixed := sorted(
+            name for name in content.keys() & chosen.settings if len(palette) < chosen.settings[name].palette_min
+        ):
+            raise EffectError(f"{chosen.style.label} with {len(palette)} colour(s) has no {', '.join(fixed)}")
         colours = _Colours(palette, self._secondary(chosen, content))
         root = _WIRE.CurtainEffect()
         root.effect = _WIRE.CurtainEffectType(self.code)
@@ -200,6 +206,9 @@ _CENTRES = ("Top left", "Top right", "Centre", "Bottom left", "Bottom right")
 _CENTRE_POINTS = ((0, _ROWS - 1), (_COLUMNS - 1, _ROWS - 1), (_COLUMNS // 2, _ROWS // 2), (0, 0), (_COLUMNS - 1, 0))
 
 
+_ADVANCED_SPIN_COLOURS = 2  # the Basic page takes one colour, with three portions round the centre
+
+
 def _switch(label: str, default: int) -> _Setting:
     return _Setting(label, default, 0, 1, _ON_OFF)
 
@@ -217,7 +226,7 @@ def _frequency(default: int) -> _Setting:
 
 
 def _portions(default: int) -> _Setting:
-    return _Setting("Equal Portions", default, 2, 10)
+    return _Setting("Equal Portions", default, 2, 10, palette_min=_ADVANCED_SPIN_COLOURS)
 
 
 def _block_length(default: int, high: int) -> _Setting:
@@ -381,7 +390,12 @@ _SPIN = _CurtainFamily(
             _style(_WIRE.SpinVariant.windmill, "Windmill", 1),
             "windmill",
             _WIRE.Windmill,
-            {"portions": _portions(3), "centre": _Setting("Effect Center Point", 2, 0, 4, _CENTRES, _centre)},
+            {
+                "portions": _portions(3),
+                "centre": _Setting(
+                    "Effect Center Point", 2, 0, 4, _CENTRES, _centre, palette_min=_ADVANCED_SPIN_COLOURS
+                ),
+            },
         ),
     ),
 )
@@ -471,7 +485,7 @@ _FLOW = _CurtainFamily(
     variant_type=_WIRE.FlowVariant,
     variants=(
         _Variant(
-            _style(_WIRE.FlowVariant.flexing, "Flexing", 2),
+            _style(_WIRE.FlowVariant.flexing, "Flexing", 1),
             "flexing",
             _WIRE.Flexing,
             {
@@ -482,7 +496,7 @@ _FLOW = _CurtainFamily(
             _point,
         ),
         _Variant(
-            _style(_WIRE.FlowVariant.layer, "Layer", 2),
+            _style(_WIRE.FlowVariant.layer, "Layer", 1),
             "layer",
             _WIRE.Layer,
             {
@@ -494,7 +508,7 @@ _FLOW = _CurtainFamily(
             _point,
         ),
         _Variant(
-            _style(_WIRE.FlowVariant.fill, "Fill", 2),
+            _style(_WIRE.FlowVariant.fill, "Fill", 1),
             "fill",
             _WIRE.Fill,
             {
@@ -562,7 +576,7 @@ _RANDOM = _CurtainFamily(
     secondary_label="Background color",
     variants=(
         _Variant(
-            _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball", 2),
+            _style(_WIRE.RandomVariant.bouncing_ball, "Bouncing Ball", 1),
             "bouncing_ball",
             _WIRE.BouncingBall,
             {"quantity": _Setting(_QUANTITY, 3, 1, 3), "trail": _Setting("Trail Effect", 1, 0, 2, _TRAIL)},
@@ -576,7 +590,7 @@ _RANDOM = _CurtainFamily(
                 "bloom_all": _switch("Bloom All", 1),
                 "bloom_quantity": _Setting(_QUANTITY, 8, 1, 10, wire=lambda value: {"quantity": value}),
                 "same_colour": _same_colour(0),
-                "brightness": _Setting("Brightness", 10, 5, 15),
+                "brightness": _Setting("Brightness", 10, 1, 15),
             },
             _background,
             secondary=True,

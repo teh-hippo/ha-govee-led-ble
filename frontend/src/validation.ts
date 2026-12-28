@@ -369,6 +369,7 @@ function decodeDiyEffectSetting(value: unknown, name: string): import("./types")
       variants: array(setting.variants, `${name}.variants`).map((variant, index) => number(variant, `${name}.variants[${index}]`)),
     }),
     ...(setting.when === undefined ? {} : { when: decodeDiyEffectCondition(setting.when, `${name}.when`) }),
+    ...(setting.palette_min === undefined ? {} : { palette_min: number(setting.palette_min, `${name}.palette_min`) }),
   };
 }
 

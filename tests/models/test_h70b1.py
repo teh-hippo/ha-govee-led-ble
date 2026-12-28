@@ -207,9 +207,12 @@ def test_random_takes_a_background_colour_only_where_it_has_one(content, error) 
         _uploaded({"speed": 50, "palette": [[1, 2, 3]], "secondary": [[0, 0, 0]], **content})
 
 
-def test_bouncing_ball_needs_two_colours() -> None:
-    with pytest.raises(EffectError, match="2 to 8 colours"):
-        _uploaded({"family": 3, "variant": 1, "speed": 50, "palette": [[1, 2, 3]]})
+@pytest.mark.parametrize("setting", ["portions", "centre"])
+def test_one_colour_windmill_keeps_the_basic_pages_portions_and_centre(setting) -> None:
+    windmill = {"family": 6, "variant": 2, "speed": 50, "palette": [[1, 2, 3]]}
+    assert _uploaded(windmill)[6:9] == bytes.fromhex("03 0a 0d")
+    with pytest.raises(EffectError, match=f"1 colour.*no {setting}"):
+        _uploaded({**windmill, setting: 3})
 
 
 def _png(*colours: tuple[int, int, int]) -> str:
