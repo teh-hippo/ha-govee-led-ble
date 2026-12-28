@@ -716,6 +716,14 @@
           "level_5": "Full"
         }
       },
+      "speaker_name": {
+        "name": "Bluetooth speaker name",
+        "state_attributes": {
+          "connected_phone": {
+            "name": "Connected phone"
+          }
+        }
+      },
       "temperature": {
         "name": "Temperature",
         "state": {

@@ -374,6 +374,13 @@ class Lamp:
                 return False
         return True
 
+    def _handle_bulk_query(self, client: FakeClient, data: bytes, body: Any) -> None:
+        if data[1] == 6:  # the Bluetooth names, with no phone connected
+            names = bytes((0, 0, 8)) + b"GVH0000A"
+            client.notify(frame(0xAC, 0, (1).to_bytes(2, "little"), len(names), 6, 1, names))
+        elif not hasattr(body, "selector") and hasattr(body, "domains"):
+            self._handle_bulk(client, body.domains)
+
     def handle(self, client: FakeClient, data: bytes) -> None:
         self.written.append(data)
         if self.on_write is not None:
@@ -397,9 +404,7 @@ class Lamp:
                     client.notify(answer)
             return
         if write.header == BULK_PREFIX:
-            if hasattr(write.body, "selector"):
-                return
-            self._handle_bulk(client, write.body.domains)
+            self._handle_bulk_query(client, data, write.body)
             return
         if write.header == WORD_INDEX_UPLOAD_PREFIX:
             if write.body.index == 0:

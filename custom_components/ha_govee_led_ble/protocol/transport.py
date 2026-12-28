@@ -248,14 +248,15 @@ class BulkAssembly:
     final_size: int = 0
     completed: bytes = b""  # the last whole response, until taken
     asking: bool = True  # pieces count only while their question is outstanding
+    command: int = 0  # what was asked for, where a lamp has more than one such question
 
     def reset(self) -> None:
         self.chunks.clear()
         self.count = self.final_size = 0
 
-    def ask(self, asking: bool) -> None:
+    def ask(self, asking: bool, command: int = 0) -> None:
         self.reset()
-        self.asking = asking
+        self.asking, self.command = asking, command
 
     def accept(self, index: int, payload: bytes, count: int = 0, final_size: int = 0) -> bytes | None:
         if not self.asking:

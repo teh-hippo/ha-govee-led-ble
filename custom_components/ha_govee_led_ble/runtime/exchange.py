@@ -336,7 +336,7 @@ class Exchange:
             event = waiter = None
             try:
                 if asking:
-                    self._bulk.ask(True)  # before settling, so an owed bulk answer is assembled and paid
+                    self._bulk.ask(True, frame[1])  # before settling, so an owed bulk answer is assembled and paid
                 final = index == len(frames) - 1
                 waiter = await self._arm(
                     key, on_ack if final else None, wait, before_write if final else None, geometry

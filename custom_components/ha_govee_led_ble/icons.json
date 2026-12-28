@@ -168,6 +168,9 @@
       }
     },
     "sensor": {
+      "speaker_name": {
+        "default": "mdi:speaker-wireless"
+      },
       "logo": {
         "default": "mdi:watermark"
       },

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.frame import child, parse, schema_root, serialize_frame
 from ..actions import Action
-from ..own_protocol import OwnProtocol
+from ..own_protocol import BulkReply, OwnProtocol
 from ..part_status import packed_switches
 from ..product import Setting
 from ..section_colour import SectionColour, WhiteReport
@@ -87,6 +87,17 @@ def combined_query() -> bytes:
     return serialize_frame(root)
 
 
+def speaker_names_query() -> bytes:
+    root = _WIRE.SpeakerNamesQuery()
+    root.padding = bytes(16)
+    return serialize_frame(root)
+
+
+def _speaker_names(data: bytes) -> Mapping[Any, object]:
+    names = parse(_WIRE.SpeakerNames, data)
+    return {"speaker_names": (names.lamp, names.phone if names.connected == 1 else "")}
+
+
 def _switches(m: Resolved, status: Any) -> Mapping[Any, object]:
     values = {name: getattr(status, name, None) for name in SWITCHES if name in m.registers}
     return {name: int(value) for name, value in values.items() if value is not None}
@@ -96,6 +107,7 @@ def _phone(status: Any) -> Mapping[Any, object]:
     return {"phone_connected": int(status.phone_connected)}
 
 
+_NAMES_COMMAND = 6
 _LEVELS = ("level_5", "level_1", "level_2", "level_3", "level_4")
 _CHARGE = ("charging", "charged", "standby", "energy_saving_standby", *sorted(_LEVELS))
 _HEAT = ("normal", "too_hot")
@@ -171,8 +183,18 @@ OWN_PROTOCOL = OwnProtocol(
     sensors={
         "battery": SensorSpec("battery", _CHARGE, state=_shown_charge, held=("plain_standby", "energy_saving")),
         "temperature": SensorSpec("temperature", _HEAT, state=_option),
+        "speaker_name": SensorSpec(
+            "speaker_names",
+            (),
+            state=lambda names: names[0] if names else None,
+            attributes=lambda names: {"connected_phone": names[1] or None} if isinstance(names, tuple) else None,
+        ),
     },
-    queries=dict.fromkeys((Read.BULK_STATUS, "device_settings", "battery", "temperature"), combined_query),
+    queries={
+        **dict.fromkeys((Read.BULK_STATUS, "device_settings", "battery", "temperature"), combined_query),
+        "speaker_names": speaker_names_query,
+    },
+    bulk_replies={_NAMES_COMMAND: BulkReply("speaker_names", _speaker_names)},
     replies={
         "device_settings": lambda m, status: {
             **packed_switches(m, status),

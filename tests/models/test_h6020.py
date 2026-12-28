@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, bulk_frames, heard
+from tests.frames import frame
 from tests.identified import resolve_for
 
 MODEL = MODELS["H6020"]
@@ -84,6 +85,7 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
     assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [
         _frame(_GROUP),
         _frame("aa a3"),
+        _frame("ac 06 01"),
         *MUSIC_GROUP_READS,
     ]
     assert device.identity.firmware == lamp.speaks.firmware.decode()
@@ -134,7 +136,8 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
 @pytest.mark.parametrize("identity", ["1/1", "1/2"])
 def test_no_touch_key_without_protocol_three(identity: str) -> None:
     model = resolve_for(MODEL, protocol=identity)
-    assert model.controls == {Control.GRADUAL, "battery", "temperature"} | _SPEAKER_AND_ENERGY | _SPEAKER_CONTROLS
+    reported = {Control.GRADUAL, "battery", "temperature", "speaker_name"}
+    assert model.controls == reported | _SPEAKER_AND_ENERGY | _SPEAKER_CONTROLS
     reply = decode(model, _frame("ac 00 0100 06 0300 4204 40000080"))
     assert isinstance(reply, Reply)
     assert "touch_key" not in reply.fields
@@ -510,3 +513,17 @@ def test_the_speaker_reports_what_it_plays_and_its_volume(report: str, fields: d
     decoded = decode(resolve_for(MODELS["H6020"]), _frame(f"ee 70 {report}"))
     assert isinstance(decoded, Reply)
     assert decoded.fields == fields
+
+
+def test_the_bluetooth_names_are_asked_for_and_read_over_several_frames() -> None:
+    model = resolve_for(MODELS["H6020"])
+    frames = intents.frames(model, intents.Query("speaker_names"))
+    assert frames == [_frame("ac 06 01")]
+    names = bytes((1, 8)) + b"my phone" + bytes((10,)) + b"ihoment_20"
+    bulk = BulkAssembly()
+    bulk.ask(True, 6)
+    first = frame(0xAC, 0, 2, 0, len(names) - 12, 6, 1, names[:12])
+    assert decode(model, first, bulk) is None
+    reply = decode(model, frame(0xAC, 0xFF, names[12:]), bulk)
+    assert isinstance(reply, Reply)
+    assert reply.fields == {"speaker_names": ("ihoment_20", "my phone")}

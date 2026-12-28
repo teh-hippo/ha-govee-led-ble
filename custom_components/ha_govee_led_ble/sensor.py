@@ -28,7 +28,6 @@ async def async_setup_entry(
 
 class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_device_class = SensorDeviceClass.ENUM
 
     def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: SensorSpec) -> None:
         super().__init__(coordinator)
@@ -36,7 +35,9 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
         self._read, self._spec = spec.read, spec
         self._attr_translation_key = control
         self._attr_unique_id = f"{self.addr}_{control}"
-        self._attr_options = list(spec.options)
+        if spec.options:  # a name the lamp reports is free text
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = list(spec.options)
 
     @property
     def available(self) -> bool:

@@ -127,7 +127,7 @@ types:
             'framing::prefix::word_index_upload': upload16::frame_body
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
-            'framing::prefix::bulk': device_settings_query_body
+            'framing::prefix::bulk': bulk_query_body
       - id: checksum
         type: u1
   notify:
@@ -982,6 +982,53 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  bulk_query_body:
+    doc: Asked whole and answered over several frames. The settings are command 3, the Bluetooth names command 6.
+    seq:
+      - id: command
+        type: u1
+        valid:
+          any-of: [3, 6]
+      - id: num_domains
+        type: u1
+        valid:
+          expr: '_ == (command == 3 ? 7 : 1)'
+      - id: domains
+        size: num_domains
+        if: command == 3
+        valid:
+          expr: '_ == [0x42, 0x36, 0x7a, 0x71, 0x79, 0xa5, 0x41]'
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  speaker_names_query:
+    seq:
+      - id: header
+        contents: [0xac]
+      - id: command
+        contents: [0x06, 0x01]
+      - id: padding
+        size: 16
+      - id: checksum
+        type: u1
+  speaker_names:
+    doc: The phone connected for audio, then the name the lamp pairs under.
+    seq:
+      - id: connected
+        type: u1
+      - id: len_phone
+        type: u1
+      - id: phone
+        type: str
+        size: len_phone
+        encoding: UTF-8
+      - id: len_lamp
+        type: u1
+      - id: lamp
+        type: str
+        size: len_lamp
+        encoding: UTF-8
   device_settings_query:
     seq:
       - id: header
@@ -1143,10 +1190,6 @@ types:
       - id: kind
         type: u1
         enum: speaker_report_kind
-        valid:
-          any-of:
-            - speaker_report_kind::playing
-            - speaker_report_kind::volume
       - id: body
         size-eos: true
         type:
@@ -1224,9 +1267,11 @@ types:
       - id: final_size
         type: u1
       - id: command
-        contents: [0x03]
+        type: u1
+        valid:
+          any-of: [3, 6]
       - id: discriminator
-        contents: [0x00]
+        type: u1
       - id: payload
         size: 12
   ack_reply:

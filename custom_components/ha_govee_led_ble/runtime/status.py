@@ -162,6 +162,9 @@ def _decode_bulk(
         )
         if data is None:
             return None
+        if bulk is not None and (own := model.own.bulk_replies.get(bulk.command)):
+            bulk.take()  # not a list of records, so nothing else may read it as one
+            return Reply((own.read, 0), dict(own.decode(data)))
         if model.device_presets and model.device_presets.combined:
             return Reply((Read.LAMP_PRESETS.value, 0), {Read.LAMP_PRESETS.value: data})
         if model.appearance:
@@ -513,7 +516,8 @@ def reply_keys(model: Resolved, frames: list[bytes]) -> list[ReplyKey | None]:
             key = (ACK, COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND) if position in counted_upload_ends else None
         elif write.header == BULK_PREFIX:
             presets = model.device_presets is not None and model.device_presets.combined
-            key = (Read.LAMP_PRESETS.value if presets else Read.BULK_STATUS.value, 0)
+            own = model.own.bulk_replies.get(frame[1])
+            key = (own.read if own else Read.LAMP_PRESETS.value if presets else Read.BULK_STATUS.value, 0)
         elif write.header == QUERY_PREFIX:
             query = write.body
             domain = query.domain.name
