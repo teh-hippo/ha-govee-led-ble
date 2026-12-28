@@ -14,7 +14,7 @@ from ..identity import (
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import ColourMode, Connection, Pacing
+from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
@@ -32,6 +32,15 @@ from .templates import templates
 protocols = ("1/1", "1/2", "2/1", "2/2", "3/1")
 name_chosen = True
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.12))
+
+
+# Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
+# It never reads brightness or the section pages, so their writes stand on their acknowledgement.
+_POWER_HEARTBEAT = (
+    Reports.on_connect(ConnectRead(Read.POWER)),
+    Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
+    Reports.after_power_change(Read.COLOUR_MODE),
+)
 # Tags that only the shared reader reports.
 _SHARED_READER_MODES = frozenset({ColourMode.music_0c, ColourMode.styled_music, ColourMode.big_endian_static})
 
@@ -54,15 +63,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         colour = StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
     lights = 50
+    brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
+    heartbeat_only = shared_reader and unit.name_chosen
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
     yield spec.light(
-        power=via.power, brightness=via.scaled(6, 254) if unit.hardware_1x else via.percent, rgb=colour, white=white
+        power=via.power,
+        brightness=brightness(confirm=read.ack) if heartbeat_only else brightness,
+        rgb=colour,
+        white=white,
     )
     if segmented:
         yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
-        yield spec.settings(via.gradual(recover=shared_reader))
+        yield spec.settings(via.gradual(recover=shared_reader and not heartbeat_only))
     if shared_reader and pair == "3/1":
         yield spec.settings(via.power_return(readable=False))
     if shared_reader and (protocol_2_or_3 or fw.at_least("1.04.00")):
@@ -87,10 +101,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield _palettes_without_protocol(unit, spec, via)
     else:
         yield from _editors(unit, spec, via, protocol_2_or_3=protocol_2_or_3, levels=levels, lights=lights)
+    if heartbeat_only:
+        yield spec.reports(*_POWER_HEARTBEAT)
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_SHARED_READER_MODES))
     if not shared_reader and segmented:
         yield spec.reports(read.sections(4, colour_only=True))
-    elif shared_reader:
+    elif shared_reader and not heartbeat_only:
         report = read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         yield spec.reports(report)
 

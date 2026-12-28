@@ -970,6 +970,7 @@ def test_rgb_palette_controller_and_saved_slot(sku, protocol, transport) -> None
         ("H6102", "1.04.00", "1.00.04"),
         ("H6125", "1.03.01", "1.00.04"),
         ("H6127", "1.04.00", "1.00.04"),
+        ("H6117", "1.06.00", "1.00.02"),
     ],
 )
 def test_name_chosen_controller_keeps_the_device_page_palettes(sku: str, firmware: str, hardware: str) -> None:
