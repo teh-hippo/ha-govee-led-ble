@@ -43,8 +43,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.device_presets(limit=6)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start)
-    yield spec.design(unit.menu.layers(templates), via.upload_then_start_as_scene_402)
+    wait_on_1x = 0.12 if unit.hardware_1x else 0.0
+    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    layers = via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x)
+    yield spec.design(unit.menu.layers(templates), layers)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
 

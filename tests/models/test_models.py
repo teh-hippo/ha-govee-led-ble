@@ -1487,6 +1487,17 @@ def test_authored_layers_keep_their_brightness_algorithm_and_wait_as_templates_d
     assert model.music_spec.before_write_interval == music_wait
 
 
+@pytest.mark.parametrize("sku", ["H61E5", "H61F5", "H1A42", "H1A43", "H1AB2"])
+@pytest.mark.parametrize(("hardware", "wait"), [("1.00.03", 0.12), ("3.00.01", 0.0)])
+def test_paint_and_layers_wait_before_each_packet_on_hardware_1x(sku: str, hardware: str, wait: float) -> None:
+    model = resolve_for(registry.MODELS[sku], hardware=hardware, lights=36)
+    paint = projection.catalogue(model)["painted"]
+    painted = {"kind": "painted", **paint["defaults"], "segments": [[1, 2, 3]] + [None] * (paint["count"] - 1)}
+    layered = layered_template(model, model.layered_presets[0].preset_id)
+    for content in (painted, layered):
+        assert before_write_interval(model, compile_content(model, content, diy_code=24).intent) == wait
+
+
 @pytest.mark.parametrize(("lights", "offered"), [(None, False), (0, False), (-1, False), (1, True)])
 def test_layer_menu_needs_a_positive_light_count(lights, offered) -> None:
     model = resolve_for(HRGBIC)
