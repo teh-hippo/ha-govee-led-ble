@@ -301,7 +301,7 @@ test.describe("bulb looks", () => {
     const before = await seconds();
     await page.getByRole("slider", { name: "Speed" }).press("End");
     await expect.poll(seconds).toBeLessThan(before);
-    await page.getByRole("combobox", { name: "Variation" }).selectOption({ label: "Up" });
+    await page.getByRole("combobox", { name: "Style" }).selectOption({ label: "Up" });
     await expect.poll(motion).toEqual({ arrow: '"↑"', name: "rise" });
     await page.getByRole("combobox", { name: "Effect", exact: true }).selectOption({ label: "Chase" });
     await expect(stage).toHaveClass(/still/);

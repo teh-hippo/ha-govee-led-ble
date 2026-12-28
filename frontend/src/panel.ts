@@ -1748,7 +1748,7 @@ export class GoveeLedEffectStudio extends LitElement {
 
         ${!isStatic ? html`<section class="card">
           <div class="parameter-stack">
-            ${this.renderPaintedVariationField()}
+            ${this.renderPaintedEffectField()}
             ${physical ? html`
               <govee-single-colour-field
                 label="Background colour"
@@ -1879,23 +1879,23 @@ export class GoveeLedEffectStudio extends LitElement {
     `;
   }
 
-  private renderPaintedVariationField() {
+  private renderPaintedEffectField() {
     if (!isPaintedEffectContent(this.content)) {
       return nothing;
     }
     const content = this.content;
-    const variations = this.model.editorCatalogue?.painted?.effects ?? [];
-    const knownVariation = variations.some(
-      (variation) => variation.id === content.effect,
+    const paintedEffects = this.model.editorCatalogue?.painted?.effects ?? [];
+    const knownPaintedEffect = paintedEffects.some(
+      (paintedEffect) => paintedEffect.id === content.effect,
     );
-    if (knownVariation && variations.length <= 1) {
+    if (knownPaintedEffect && paintedEffects.length <= 1) {
       return nothing;
     }
     return html`
       <label class="field">
-        <span class="parameter-label">Variation</span>
+        <span class="parameter-label">Painted effect</span>
         <select
-          aria-label="Variation"
+          aria-label="Painted effect"
           .value=${content.effect}
           ?disabled=${this.editorDisabled}
           @change=${(event: Event) =>
@@ -1907,20 +1907,20 @@ export class GoveeLedEffectStudio extends LitElement {
               "committed",
             )}
         >
-          ${knownVariation
+          ${knownPaintedEffect
             ? nothing
             : html`
                 <option value=${content.effect}>
-                  Unknown variation ${content.effect}
+                  Unknown painted effect ${content.effect}
                 </option>
               `}
-          ${variations.map(
-            (variation) => html`
+          ${paintedEffects.map(
+            (paintedEffect) => html`
               <option
-                value=${variation.id}
-                ?selected=${variation.id === content.effect}
+                value=${paintedEffect.id}
+                ?selected=${paintedEffect.id === content.effect}
               >
-                ${variation.label}
+                ${paintedEffect.label}
               </option>
             `,
           )}
@@ -2165,11 +2165,11 @@ export class GoveeLedEffectStudio extends LitElement {
             `unknown:${this.content.family}`;
     }
     if (isPaintedEffectContent(this.content)) {
-      const variation = this.shadowRoot?.querySelector<HTMLSelectElement>(
-        'select[aria-label="Variation"]',
+      const paintedEffect = this.shadowRoot?.querySelector<HTMLSelectElement>(
+        'select[aria-label="Painted effect"]',
       );
-      if (variation) {
-        variation.value = this.content.effect;
+      if (paintedEffect) {
+        paintedEffect.value = this.content.effect;
       }
     }
   }
