@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.frame import guard
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, fragment_byte_indexed, uploads
 from custom_components.ha_govee_led_ble.runtime.intents import Query, frames, preset_scene
+from custom_components.ha_govee_led_ble.runtime.intents.effects import scene_upload
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode, reply_keys
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
@@ -292,7 +293,9 @@ def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
         elif stored is None or scene.speed_default is not None or scene.param[:1] == b"\x00":
             assert kept[0] != 0xFF
         else:
-            assert kept.startswith(stored(scene.param))
+            # A painted H6020 scene is kept as it is uploaded, with its layers numbered.
+            sent = scene_upload(model, name)[1] if sku == "H6020" else None
+            assert kept.startswith(stored(sent.body if sent else scene.param))
 
 
 def test_separate_lists_cannot_put_a_scene_before_a_colour() -> None:
