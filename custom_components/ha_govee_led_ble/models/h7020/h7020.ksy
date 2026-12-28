@@ -108,7 +108,6 @@ types:
             - standard_queries::domain::hardware
             - standard_queries::domain::configured_strings
             - standard_queries::domain::power_on_behaviour
-            - standard_queries::domain::gradual
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -138,7 +137,6 @@ types:
             - standard_status::domain::hardware
             - standard_status::domain::configured_strings
             - standard_status::domain::power_on_behaviour
-            - standard_status::domain::gradual
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -152,7 +150,6 @@ types:
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::configured_strings': configured_strings_reply
             'standard_status::domain::power_on_behaviour': boolean_reply
-            'standard_status::domain::gradual': flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   colour_mode:
     seq:
@@ -673,13 +670,6 @@ types:
     instances:
       state:
         value: 'enabled != 0 ? 1 : 0'
-  flag_reply:
-    doc: Only the first byte is the value.
-    seq:
-      - id: value
-        type: u1
-      - id: unknown_tail
-        size-eos: true
   segment_page_reply:
     doc: |
       Brightness and colour by segment. A page can have more slots than segments;
