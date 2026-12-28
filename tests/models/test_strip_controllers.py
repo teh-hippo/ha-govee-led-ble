@@ -400,7 +400,7 @@ def test_h6127_oldest_firmware_takes_eight_colours_and_music_styles(protocol, fi
     model = resolve_for(MODELS["H6127"], protocol, firmware=firmware, hardware="1.00.01")
     effect = PaletteDiy(((4, 8),), 50, ((255, 0, 0),) * 8, combined=False, code=17)
     assert frames(model, effect)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="combine"):
         frames(model, PaletteDiy(((0, 0), (1, 0)), 50, ((255, 0, 0),), combined=True, code=17))
 
 
@@ -409,3 +409,39 @@ def test_h6127_oldest_firmware_selects_snow_flake(protocol) -> None:
     model = resolve_for(MODELS["H6127"], protocol, firmware="1.01.16", hardware="1.00.01")
     assert model.scenes is not None
     assert 15 in {scene.code for scene in model.scenes.by_name.values() if model.scenes.accepts(scene)}
+
+
+_WARM_SWATCH = (255, 141, 11)
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "hardware"),
+    [
+        ("H6102", "10/1", "1.03.01", "1.00.01"),
+        ("H6102", None, "1.06.00", "1.00.03"),
+        ("H6117", "2/1", "1.06.00", "1.00.02"),
+        ("H6125", "10/2", "1.03.01", "1.00.01"),
+        ("H6127", "1/1", "1.06.00", "1.00.03"),
+        ("H6144", "1/1", "1.06.00", "1.00.01"),
+    ],
+)
+def test_picked_white_is_sent_and_kept_as_that_white_with_temperature(sku, protocol, firmware, hardware) -> None:
+    model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware=hardware)
+    sent = frame(0x33, 5, 0x15, 1, 0xFF, 0xFF, 0xFF, 0x07, 0xD0, *_WARM_SWATCH, 0xFF, 0x7F)
+    assert frames(model, Colour(_WARM_SWATCH)) == [sent]
+    assert model.settable_colour.white_of(_WARM_SWATCH, model.segments) == 2000
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "hardware"),
+    [
+        ("H6117", "1/1", "1.03.00", "1.00.01"),
+        ("H6127", "1/1", "1.03.00", "1.00.01"),
+        ("H6127", "10/3", "1.01.20", "1.00.01"),
+    ],
+)
+def test_picked_white_keeps_its_colour_beside_the_temperature_flag(sku, protocol, firmware, hardware) -> None:
+    model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware=hardware)
+    kelvin = model.settable_colour.white_of((255, 169, 87), model.segments)
+    assert kelvin == 2700
+    assert frames(model, Colour((255, 169, 87))) == [frame(0x33, 5, 2, 0xFF, 0xFF, 0xFF, 1, 255, 169, 87)]

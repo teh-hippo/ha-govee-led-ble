@@ -25,6 +25,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     send_whole_temperature_flag,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .paint import PAINT
@@ -57,15 +58,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     protocol_2_or_3 = pair in ("2/1", "2/2", "3/1")
     levels = shared_reader and (protocol_2_or_3 or fw.at_least("1.06.00"))
     white = via.kelvin(2000, 9000)
-    if shared_reader or segmented:
-        reads = colour_from_section_pages_not_mode_0b if shared_reader else colour_from_section_pages
-        colour = StaticColour(
-            send_section_rgb_and_kelvin if shared_reader and fw.at_least("1.06.00") else send_section_rgb,
-            reads,
-            white_or_its_reported_rgb,
+    reads = colour_from_section_pages_not_mode_0b if shared_reader else colour_from_section_pages
+    if shared_reader and fw.at_least("1.06.00"):
+        colour = white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin, white.kelvin, read=reads, agrees=white_or_its_reported_rgb
         )
+    elif shared_reader or segmented:
+        colour = StaticColour(send_section_rgb, reads, white_or_its_reported_rgb)
     else:
-        colour = StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
+        colour = white_swatch_sent_as_kelvin(
+            send_whole_temperature_flag, white.kelvin, read=flagged, agrees=white_or_its_reported_rgb
+        )
     lights = 50
     brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     heartbeat_only = shared_reader and unit.name_chosen

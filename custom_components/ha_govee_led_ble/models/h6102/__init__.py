@@ -14,7 +14,7 @@ from ..identity import (
     name_form,
     unnamed,
 )
-from ..product import Declaration, Observation, Operations, Reports, Specification, Unit
+from ..product import Declaration, Observation, Operations, Reports, Specification, Unit, White
 from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
     MUSIC_PALETTE,
@@ -27,6 +27,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     send_whole_temperature_flag,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .identity import hardware as hardware
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, music_reply, retained_selector, uploaded_effects
@@ -78,15 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     heartbeat_only = segmented and unit.name_chosen
     trusted = read.ack if heartbeat_only else None
     white = via.kelvin(2000, 9000)
-    colour = (
-        StaticColour(
-            send_section_rgb_and_kelvin if levels else send_section_rgb,
-            colour_from_section_pages_not_mode_0b,
-            white_or_its_reported_rgb,
-        )
-        if segmented or levels
-        else StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
-    )
+    colour = _colour(white, levels=levels, segmented=segmented)
     lights = 60
     brightness = via.percent if segmented and not unit.hardware_1x else via.scaled(20, 254)
 
@@ -145,6 +138,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield SCENES_BELOW_1_03_01
         yield spec.reports(read.mode(unused=_MODES_FROM_1_03_01), read.nothing_unasked)
+
+
+def _colour(white: White, *, levels: bool, segmented: bool) -> StaticColour:
+    """A picked white goes out as that white where the lamp takes section brightness."""
+    if levels:
+        return white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin,
+            white.kelvin,
+            read=colour_from_section_pages_not_mode_0b,
+            agrees=white_or_its_reported_rgb,
+        )
+    if segmented:
+        return StaticColour(send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
+    return StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
 
 
 def _own_editors(

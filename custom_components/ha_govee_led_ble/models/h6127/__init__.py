@@ -14,7 +14,7 @@ from ..identity import (
     name_form,
     unnamed,
 )
-from ..product import Declaration, Lights, Observation, Operations, Reports, Specification, Unit
+from ..product import Declaration, Lights, Observation, Operations, Reports, Specification, Unit, White
 from ..status import Clock, ColourMode, Connection, ConnectRead, PolledRead, Read
 from ..vocab import (
     StaticColour,
@@ -25,6 +25,7 @@ from ..vocab import (
     send_section_rgb_and_kelvin,
     send_whole_temperature_flag,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_effects
 from .paint import PAINT
@@ -66,15 +67,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     own_editors = not segmented
     trusted = read.ack if unit.name_chosen else None
     white = via.kelvin(2000, 9000) if segmented else via.kelvin(2700, 6500)
-    colour = StaticColour(
-        send_section_rgb_and_kelvin if levels else send_section_rgb if segmented else send_whole_temperature_flag,
-        colour_from_section_pages_not_mode_0b
-        if segmented
-        else colour_from_mode_reply_not_mode_0b
-        if shared_reader
-        else flagged,
-        white_or_its_reported_rgb,
-    )
+    colour = _colour(white, levels=levels, segmented=segmented, shared_reader=shared_reader)
     brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     lights = 50
     # The reported count is a signed 16-bit value the sketch tab takes as it is.  Below 1.03.01 the device page never
@@ -128,6 +121,25 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
         )
     yield spec.reports(read.mode if shared_reader else read.mode(unused=_SECTION_CONTROLLER_MODES))
+
+
+def _colour(white: White, *, levels: bool, segmented: bool, shared_reader: bool) -> StaticColour:
+    """A picked white goes out as that white, except on sections that take no brightness."""
+    if levels:
+        return white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin,
+            white.kelvin,
+            read=colour_from_section_pages_not_mode_0b,
+            agrees=white_or_its_reported_rgb,
+        )
+    if segmented:
+        return StaticColour(send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
+    return white_swatch_sent_as_kelvin(
+        send_whole_temperature_flag,
+        white.kelvin,
+        read=colour_from_mode_reply_not_mode_0b if shared_reader else flagged,
+        agrees=white_or_its_reported_rgb,
+    )
 
 
 def _own_editors(

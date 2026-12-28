@@ -11,6 +11,7 @@ from ..vocab import (
     send_section_rgb,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
 )
 from .boards import bk_01
 from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
@@ -32,10 +33,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
     ) or (fw.at_least("1.06.00") and hw.at_least("1.00.01") and hw.below("2.00.00"))
     white = via.kelvin(2000, 9000)
-    colour = StaticColour(
-        send_section_rgb_and_kelvin if levels else send_section_rgb,
-        colour_from_section_pages_not_mode_0b,
-        white_or_its_reported_rgb,
+    colour = (
+        white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin,
+            white.kelvin,
+            read=colour_from_section_pages_not_mode_0b,
+            agrees=white_or_its_reported_rgb,
+        )
+        if levels
+        else StaticColour(send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
     )
     lights = 50
 
