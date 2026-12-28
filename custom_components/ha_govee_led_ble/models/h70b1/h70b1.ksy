@@ -308,7 +308,7 @@ types:
         type: palette_step
       - id: colour
         type: shared_values::rgb
-      - id: unknown_extra
+      - id: unknown_stride_tail
         type: u2
         if: _parent.colour_stride == 5
   curtain:

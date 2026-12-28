@@ -430,7 +430,7 @@ export interface SceneStepContent {
   colour: RGB;
   value: number;
   inline_colour: RGB | null;
-  unknown_extra: number | null;
+  unknown_stride_tail: number | null;
 }
 export interface PaletteSceneContent {
   kind: "scene_palette";

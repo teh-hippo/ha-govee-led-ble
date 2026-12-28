@@ -110,7 +110,7 @@ test("scene content clones do not share editable colour arrays", () => {
     colour_stride: 3,
     unknown_flag: false,
     brightness_flag: true,
-    steps: [{ value: 1, colour: [1, 2, 3], inline_colour: null, unknown_extra: null }],
+    steps: [{ value: 1, colour: [1, 2, 3], inline_colour: null, unknown_stride_tail: null }],
     palette: [[4, 5, 6]],
     speed_index: null,
     padding_len: 0,

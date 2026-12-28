@@ -160,7 +160,7 @@ const content: EffectContent[] = [
   { kind: "scene_builtin", template: { scene_id: 1, effect_id: 2 }, speed_index: null },
   { kind: "scene_palette", template: { scene_id: 1, effect_id: 2 }, layout: 0, colour_stride: 3,
     brightness_flag: true, unknown_flag: false, steps: [{
-      colour: [255, 0, 0], value: 100, inline_colour: null, unknown_extra: null,
+      colour: [255, 0, 0], value: 100, inline_colour: null, unknown_stride_tail: null,
     }], palette: [[255, 0, 0]], speed_index: null, padding_len: 0 },
   { kind: "scene_layered", template: { scene_id: 1, effect_id: 2 }, layers: [], speed_index: 0, padding_len: 0 },
 ];

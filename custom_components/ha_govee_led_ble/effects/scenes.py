@@ -94,7 +94,7 @@ def _decode_palette(param: bytes) -> dict[str, Any]:
         "brightness_flag": bool(root.brightness_flag),
         "unknown_flag": bool(root.unknown_flag),
         "steps": [
-            {"colour": _rgb(step.colour), "value": step.value, "inline_colour": None, "unknown_extra": None}
+            {"colour": _rgb(step.colour), "value": step.value, "inline_colour": None, "unknown_stride_tail": None}
             for step in root.steps
         ],
         "palette": [_rgb(colour) for colour in root.palette],

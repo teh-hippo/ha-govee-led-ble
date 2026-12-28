@@ -258,7 +258,7 @@ def test_palette_scene_layout_zero_round_trips_but_layout_one_is_not_uploadable(
                 "colour": [255, 0, 0],
                 "value": 1,
                 "inline_colour": None,
-                "unknown_extra": None,
+                "unknown_stride_tail": None,
             }
         ],
         "palette": [[255, 0, 0]],
@@ -268,7 +268,7 @@ def test_palette_scene_layout_zero_round_trips_but_layout_one_is_not_uploadable(
     decoded = catalogue_content(CURRENT_RGBIC_MODEL, scene, encode(CURRENT_RGBIC_MODEL, content, scene))
 
     assert decoded["unknown_flag"] is False
-    assert decoded["steps"][0]["unknown_extra"] is None
+    assert decoded["steps"][0]["unknown_stride_tail"] is None
     assert catalogue_content(CURRENT_RGBIC_MODEL, scene, b"\x03")["kind"] == "scene_builtin"
     layout_one = bytes.fromhex("9301ff0000000100ff00")
     assert catalogue_content(CURRENT_RGBIC_MODEL, scene, layout_one)["kind"] == "scene_builtin"
