@@ -18,7 +18,7 @@ _WIRE = schema_root("h60b0")
 Light = _WIRE.Light
 Setting = _WIRE.SourceSetting
 _TOP, _BOTTOM = 1, 3
-_TINTS = KelvinRange(1000, 10000)
+_REPORTED_KELVIN = KelvinRange(1000, 10000)
 _SIDE_SECTIONS = tuple(("colour", n) for n in range(1, 9))
 _TOP_SECTION = 9
 
@@ -102,18 +102,18 @@ def _appearance(m: Resolved, data: Any) -> Mapping[Any, object]:
 
 
 def shown_sections(latest: Mapping[Any, object]) -> Mapping[Any, object]:
-    """The top shows a reported temperature tint as that temperature, and the side does when all its sections agree."""
+    """The top shows a reported temperature's colour as that temperature; the side does when its sections agree."""
     shown: dict[Any, object] = {}
-    if (kelvin := _tint_kelvin(latest.get(("colour", _TOP_SECTION)))) is not None:
+    if (kelvin := _reported_kelvin(latest.get(("colour", _TOP_SECTION)))) is not None:
         shown["colour", _TOP_SECTION] = kelvin
     side = {latest.get(key) for key in _SIDE_SECTIONS}
-    if len(side) == 1 and (kelvin := _tint_kelvin(side.pop())) is not None:
+    if len(side) == 1 and (kelvin := _reported_kelvin(side.pop())) is not None:
         shown.update(dict.fromkeys(_SIDE_SECTIONS, kelvin))
     return shown
 
 
-def _tint_kelvin(colour: object) -> int | None:
-    return _TINTS.kelvin_of(colour) if isinstance(colour, tuple) else None
+def _reported_kelvin(colour: object) -> int | None:
+    return _REPORTED_KELVIN.kelvin_of(colour) if isinstance(colour, tuple) else None
 
 
 def _mode_appearance(m: Resolved, reply: Any) -> Mapping[Any, object]:
