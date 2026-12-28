@@ -581,6 +581,7 @@ H6117 uses a 6–254 brightness register on 1.x hardware and percentages otherwi
 Below hardware 1.00.02, H6117 supports up to eight colours and offers Mixed palettes from firmware 1.02.03.
 Below hardware 1.00.02, every H6117 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 From hardware 1.00.02, a name-chosen H6117 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
+H6102, H6125, H6127 and H6117 (hardware 1.00.02 on) without a protocol ID now read power alone, every two seconds, and the mode after power changes.  Brightness, colour and section writes are confirmed by acknowledgement, and section colours are no longer read.
 On protocol 1/x, H6117 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01.
 From hardware 1.00.02 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
