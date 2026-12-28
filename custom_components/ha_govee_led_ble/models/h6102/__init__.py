@@ -20,6 +20,7 @@ from ..vocab import (
     MUSIC_PALETTE,
     PaletteSpec,
     StaticColour,
+    calm_by_default,
     colour_from_section_pages_not_mode_0b,
     flagged,
     replace,
@@ -193,6 +194,8 @@ def _editors(
         )
     )
     inline = STANDARD_MUSIC if ten else MASKED_MUSIC
+    if not uploaded_music:
+        inline = calm_by_default(inline)
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if ten else via.masked_music,

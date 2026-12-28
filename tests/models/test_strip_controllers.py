@@ -458,3 +458,21 @@ def test_h6127_without_protocol_id_reads_full_state_below_1_03_01() -> None:
     model = resolve_for(MODELS["H6127"], None, firmware="1.01.20", hardware="1.00.01")
     assert {Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE} <= {step.read for step in model.status.connect}
     assert model.evidence(Capability.BRIGHTNESS) != ACK
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "calm_modes"),
+    [
+        ("H6102", "10/1", "1.03.01", {"energetic", "rhythm", "spectrum", "rolling"}),
+        ("H6102", "1/1", "1.03.01", {"rhythm"}),
+        ("H6117", "2/1", "1.06.00", {"rhythm"}),
+        ("H6125", "10/1", "1.03.01", {"energetic", "rhythm", "spectrum", "rolling"}),
+        ("H6127", "10/1", "1.03.01", {"energetic", "rhythm", "spectrum", "rolling"}),
+        ("H6144", "2/1", "1.06.00", {"energetic", "rhythm", "spectrum", "rolling"}),
+    ],
+)
+def test_protocol_editors_start_music_in_the_soft_style(sku, protocol, firmware, calm_modes) -> None:
+    model = resolve_for(MODELS[sku], protocol, firmware=firmware, hardware="1.00.02")
+    calm = {mode.slug for mode in model.music.modes if mode.default_calm}
+    assert calm >= calm_modes
+    assert frames(model, MusicIntent("rhythm", 50)) == frames(model, MusicIntent("rhythm", 50, calm=True))

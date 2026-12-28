@@ -1,7 +1,7 @@
 """Music mode data and shared music behaviour."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import IntEnum
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -117,6 +117,11 @@ class MusicMode:
                 raise ValueError("music preset palette is outside its mode's range")
             if self.colour_modes or self.default_colour_mode is not None:
                 raise ValueError("a music preset carries its colours, so the mode offers no colour choice")
+
+
+def calm_by_default(modes: Sequence[MusicMode]) -> tuple[MusicMode, ...]:
+    """The modes of an editor that starts them in the soft style."""
+    return tuple(replace(mode, default_calm=True) for mode in modes)
 
 
 def music_for_parts(

@@ -18,6 +18,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     StaticColour,
+    calm_by_default,
     colour_from_section_pages,
     colour_from_section_pages_not_mode_0b,
     flagged,
@@ -158,6 +159,8 @@ def _editors(
         )
     )
     inline = STANDARD_MUSIC if protocol_2_or_3 else MASKED_MUSIC
+    if not uploaded_music:
+        inline = calm_by_default(inline)
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if protocol_2_or_3 else via.masked_music,

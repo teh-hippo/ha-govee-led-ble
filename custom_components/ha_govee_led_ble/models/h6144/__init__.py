@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection
 from ..vocab import (
     StaticColour,
+    calm_by_default,
     colour_from_section_pages_not_mode_0b,
     send_section_rgb,
     send_section_rgb_and_kelvin,
@@ -65,6 +66,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")
     )
     inline = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
+    if not uploaded_music:
+        inline = calm_by_default(inline)
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if protocol_1 else via.music,

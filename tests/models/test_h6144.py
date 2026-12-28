@@ -21,15 +21,15 @@ def test_versioned_scenes_require_section_levels(firmware, supported) -> None:
 
 
 @pytest.mark.parametrize(
-    ("pair", "firmware", "hardware", "colour", "music", "rhythm"),
+    ("pair", "firmware", "hardware", "colour", "music", "rhythm", "style"),
     [
-        (ProtocolId(1, 1), "1.05.99", "1.00.01", 0x0B, 0x11, 17),
-        (ProtocolId(1, 2), "1.07.00", "1.00.01", 0x15, 0x11, 17),
-        (ProtocolId(2, 1), "2.03.99", "2.01.00", 0x15, 0x13, 3),
-        (ProtocolId(2, 1), "2.04.00", "2.01.00", 0x15, 0x13, 3),
+        (ProtocolId(1, 1), "1.05.99", "1.00.01", 0x0B, 0x11, 17, (1,)),
+        (ProtocolId(1, 2), "1.07.00", "1.00.01", 0x15, 0x11, 17, ()),
+        (ProtocolId(2, 1), "2.03.99", "2.01.00", 0x15, 0x13, 3, (1,)),
+        (ProtocolId(2, 1), "2.04.00", "2.01.00", 0x15, 0x13, 3, ()),
     ],
 )
-def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music, rhythm) -> None:
+def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music, rhythm, style) -> None:
     model = resolve_for(MODELS["H6144"], firmware=firmware, hardware=hardware, protocol=str(pair))
     if colour == 0x0B:
         command = frame(0x33, 5, colour, 17, 34, 51, 1, 0)
@@ -38,7 +38,9 @@ def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music
         command = frame(0x33, 5, colour, 1, 17, 34, 51, bytes(5), 1, 0)
         page = frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 3)
     assert frames(model, SegmentColour((((1,), (17, 34, 51)),))) == [command]
-    assert frames(model, MusicIntent("rhythm", sensitivity=37, power_on=False)) == [frame(0x33, 5, music, rhythm, 37)]
+    assert frames(model, MusicIntent("rhythm", sensitivity=37, power_on=False)) == [
+        frame(0x33, 5, music, rhythm, 37, *style)
+    ]
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
 
     def observe(packet: bytes) -> None:

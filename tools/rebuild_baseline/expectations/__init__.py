@@ -20,6 +20,7 @@ from . import (
     h6127,
     h6138_h6182,
     shared,
+    soft_style,
 )
 from .admission import NOT_READY_PINNED
 from .reasons import Failure
@@ -41,4 +42,5 @@ KNOWN_FAILURES: tuple[Failure, ...] = (
     *h6138_h6182.FAILURES,
     *h66a0_h8604.FAILURES,
     *shared.FAILURES,
+    *soft_style.FAILURES,
 )

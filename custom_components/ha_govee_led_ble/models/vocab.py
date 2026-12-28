@@ -93,6 +93,7 @@ from .music import (
     MusicParameterSpec,
     MusicPreset,
     Rgb,
+    calm_by_default,
 )
 from .music_effects import (
     BLOOM,
@@ -532,6 +533,7 @@ __all__ = [
     "bar_colours",
     "brightness_block",
     "bulb_spin_layers",
+    "calm_by_default",
     "capped_day_and_night",
     "capped_piano_keys",
     "colour_from_mode_reply",
