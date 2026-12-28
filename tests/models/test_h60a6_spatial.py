@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.h60a6.effects import DRAWING
 from custom_components.ha_govee_led_ble.models.h60a6.native import painted
 from custom_components.ha_govee_led_ble.models.h60a6.spatial import body, defaults
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.runtime.intents import frames
+from custom_components.ha_govee_led_ble.runtime.intents import before_write_interval, frames
 from tests.identified import resolve_for
 
 MODEL = resolve_for(MODELS["H60A6"])
@@ -147,3 +147,8 @@ def test_carousel_orders_layers_with_their_own_brightness() -> None:
 def test_invalid_layers(changes: dict[str, Any]) -> None:
     with pytest.raises(EffectError):
         DRAWING.encode(_content("overlay", changes))
+
+
+def test_painting_leaves_a_gap_before_each_frame() -> None:
+    content = DRAWING.studio()["drawing"]["content"]
+    assert before_write_interval(MODEL, compile_content(MODEL, content, diy_code=37).intent) == 0.015
