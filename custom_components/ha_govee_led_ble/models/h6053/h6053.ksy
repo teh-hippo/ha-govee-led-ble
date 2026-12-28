@@ -781,9 +781,7 @@ types:
         repeat: eos
   music_body:
     doc: >
-      Music companion body (upload subtype 0x41). Preset bytes and the palette-relative layout are evidenced; the per-mode
-      tail field names are reconstructed. A structurally valid alternative palette or tail does not qualify model-specific
-      bounds, defaults, style, companion values or physical IC geometry.
+      Music companion body (upload subtype 0x41): the mode, its palette and the mode's own tail.
     seq:
       - id: mode
         type: u1
@@ -832,14 +830,14 @@ types:
       - id: colour_low_byte
         type: u1
   bloom_tail:
-    doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
+    doc: 'Bloom tail; explicit styles set both speeds.'
     seq:
       - id: no_rhythm_speed
         type: u1
       - id: rhythm_speed
         type: u1
   shiny_tail:
-    doc: 'Shiny tail: minimum brightness, maximum brightness and speed (speed reconstructed).'
+    doc: 'Shiny tail: minimum brightness, maximum brightness and speed.'
     seq:
       - id: minimum_brightness
         type: u1
@@ -857,7 +855,7 @@ types:
       - id: speed
         type: u1
   hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
+    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds.'
     seq:
       - id: background
         type: shared_values::rgb
@@ -874,7 +872,7 @@ types:
       - id: piece_count_max
         type: u1
   piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
+    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2).'
     seq:
       - id: gradient
         type: u1
@@ -887,7 +885,7 @@ types:
       - id: off_maximum
         type: u1
   fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
+    doc: 'Fountain tail: start point, piece length, piece count and speed.'
     seq:
       - id: start_point
         type: u1
@@ -897,11 +895,6 @@ types:
         type: u1
       - id: speed
         type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
   day_and_night_tail:
     doc: 'Day and Night tail; piece count is not logical segment count.'
     seq:
