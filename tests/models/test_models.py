@@ -896,6 +896,27 @@ def _saved_palette(combined: bool) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
+    ("sku", "protocol", "firmware", "hardware"),
+    [
+        ("H6102", "1/1", "1.07.00", "1.00.02"),
+        ("H6117", "1/1", "1.07.00", "1.00.02"),
+        ("H6125", "1/1", "1.07.00", "1.00.03"),
+        ("H612A", "2/1", "1.00.00", "3.01.00"),
+        ("H6144", "1/1", "1.07.00", "1.00.01"),
+    ],
+)
+def test_strip_preset_sensitivity_skips_upload(sku: str, protocol: str, firmware: str, hardware: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
+    assert model.music
+    presets = [mode for mode in model.music.modes if mode.preset is not None]
+    assert len(presets) == 7
+    for mode in presets:
+        only = MusicIntent(mode.slug, 37, sensitivity_only=True, power_on=False)
+        start = frames(model, MusicIntent(mode.slug, 37, power_on=False))[-1]
+        assert frames(model, only) == [start]
+
+
+@pytest.mark.parametrize(
     ("sku", "protocol", "firmware"),
     [
         ("H6072", "1/1", "1.03.00"),

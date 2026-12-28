@@ -11,6 +11,7 @@ from ..vocab import (
     capped_piano_keys,
     fountain,
     hopping,
+    sensitivity_alone,
     separation,
 )
 
@@ -88,7 +89,7 @@ RHYTHM_WITHOUT_STYLE_MUSIC = (
 
 
 def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
-    return (
+    return sensitivity_alone(
         separation(lights),
         hopping(lights),
         capped_piano_keys(lights),

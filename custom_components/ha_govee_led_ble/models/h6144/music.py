@@ -12,6 +12,7 @@ from ..vocab import (
     capped_piano_keys,
     fountain,
     hopping,
+    sensitivity_alone,
     separation,
 )
 
@@ -93,7 +94,7 @@ def short_energetic_selector(mode_id: int, sensitivity: int, *, calm: bool = Fal
 
 
 def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
-    return (
+    return sensitivity_alone(
         separation(lights),
         hopping(lights),
         capped_piano_keys(lights),
