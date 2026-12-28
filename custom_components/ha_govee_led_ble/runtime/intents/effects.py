@@ -112,7 +112,8 @@ def _start_code(route: EffectRoute, intent: Uploaded) -> int:
 
 def _scene(m: Resolved, key: str, speed_option: int | None = None, body: bytes | None = None) -> list[bytes]:
     scene, upload = scene_upload(m, key, speed_option, body)
-    return [*(upload.frames if upload else ()), standard_commands.scene_selector(scene.code)]
+    start = (m.scenes.start if m.scenes else None) or standard_commands.scene_selector
+    return [*(upload.frames if upload else ()), start(scene.code)]
 
 
 def scene_upload(

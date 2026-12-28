@@ -133,3 +133,12 @@ def test_h60a6_shows_a_picked_white_as_a_colour_where_it_offers_no_temperature()
     for protocol, shown in (("1/2", SWATCH), ("1/3", 3000)):
         fields = requested_fields(resolve_for(MODELS["H60A6"], protocol=protocol), Colour(SWATCH))
         assert {fields["colour", section] for section in range(1, 14)} == {shown}
+
+
+@pytest.mark.parametrize(("hardware", "wait"), [("1.00.00", 0.12), ("2.01.00", 0.12), ("3.00.00", 0.0)])
+def test_scene_waits_follow_the_hardware_and_the_scene_kind(hardware: str, wait: float) -> None:
+    ring, projector = (resolve_for(MODELS[sku], hardware=hardware) for sku in ("H60A6", "H6093"))
+    assert ring.scenes is not None and projector.scenes is not None
+    assert {before_write_interval(projector, Scene(key)) for key in projector.scenes.by_name} == {wait}
+    waits = {scene.native_family: before_write_interval(ring, Scene(key)) for key, scene in ring.scenes.by_name.items()}
+    assert waits == {None: wait, 797: 0.0, 798: 0.015}

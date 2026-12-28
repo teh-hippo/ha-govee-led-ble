@@ -41,6 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     sections = section_colour(whites.kelvin, shows_whites=white is not None)
     lights = 133
+    plain_scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(13 if levels else 1)
@@ -72,7 +73,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield from map(spec.actions, RING_CALIBRATION)
     yield spec.settings(via.power_return)
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload)
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(plain_scene_wait))
     yield spec.design(unit.menu.native_diy(NATIVE), via.upload_then_start("a3", fixed=254))
     yield spec.design(
         unit.menu.native_paint, via.upload_then_start("a4", fixed=254).with_before_write_interval(LARGE_PACKET_GAP)

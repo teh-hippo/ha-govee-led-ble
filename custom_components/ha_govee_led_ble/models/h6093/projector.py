@@ -10,9 +10,7 @@ from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node,
 from ...protocol.transport import Upload, fragment_byte_indexed
 from ..actions import Action
 from ..appearance import Appearance, AppearanceControl, AppearanceEdit, LightSource, SettingEdit, SourceEdit
-from ..catalogue import SceneOperation
 from ..product import Setting
-from ..scenes import SceneRoute
 from ..status import Read
 from ..vocab import NumberSpec, SelectSpec, SwitchSpec
 from .status import PROJECTION
@@ -279,11 +277,4 @@ APPEARANCE_SPLIT = replace(
     activate=activate_kept,
     remembered=lambda: _UNEDITED,
     controls=CONTROLS | CHANNEL_CONTROL,
-)
-
-SCENES = SceneRoute(
-    operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
-    native_upload=scene,
-    native_speeds=speeds,
-    confirm_start=True,
 )

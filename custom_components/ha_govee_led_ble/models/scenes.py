@@ -28,6 +28,7 @@ class SceneRoute:
     native_speeds: Callable[[bytes, Any], bytes] | None = None  # takes the catalogue's own speed option
     # The lamp's own upload of a composed scene and its speed option.
     compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
+    start: Callable[[int], bytes] | None = None  # the lamp's own command to start a scene by its code
     confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
     before_write_interval: float | None = None  # seconds before each write of a scene request
 
@@ -119,6 +120,7 @@ def bind_scenes(
         native_upload=route.native_upload,
         native_speeds=route.native_speeds,
         compose=route.compose,
+        start=route.start,
         confirm_start=route.confirm_start,
         before_write_interval=route.before_write_interval,
     )

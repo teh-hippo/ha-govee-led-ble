@@ -8,6 +8,7 @@ from ..status import Clock, Connection
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
+from .scenes import SCENES
 from .sounds import SOUNDS
 
 protocols = ("1/1", "1/2", "2/1")
@@ -18,6 +19,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     live = unit.protocol == "1/1"
+    scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
 
     yield spec.colour_pieces(1)
     yield spec.light(power=via.power, brightness=via.percent)
@@ -32,7 +34,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield projector.APPEARANCE if live else projector.APPEARANCE_SPLIT
     if not live:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
-    yield spec.scenes(unit.menu.scenes, projector.SCENES)
+    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(scene_wait))
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),

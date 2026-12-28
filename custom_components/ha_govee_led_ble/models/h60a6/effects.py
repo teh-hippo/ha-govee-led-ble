@@ -176,6 +176,7 @@ _FAMILIES = {
         bodies.open_diy,
         bodies.layer_speeds,
         marked=True,
+        before_write_interval=0.0,
     ),
     798: NativeFamily(
         EffectKind.NATIVE_PAINT,

@@ -395,7 +395,9 @@ def test_projector_scene_upload_strips_marker_before_selection() -> None:
     assert model.scenes is not None
     for name, scene in model.scenes.by_name.items():
         packets = frames(model, Scene(name))
-        assert packets[-1] == frame(0x33, 5, 4, scene.code.to_bytes(2, "little"))
+        start, sound = packets[-1][:5], packets[-1][5]
+        assert start == bytes((0x33, 5, 4)) + scene.code.to_bytes(2, "little")
+        assert sound <= 18 and not any(packets[-1][6:19])
         if scene.code == 99:
             assert len(packets) == 1
         else:
@@ -533,3 +535,13 @@ def test_projector_observes_source_flags_independently_of_levels_and_palette(pal
     assert not projector.observed(b"\xff" + appearance[1:])["stars"]
     with pytest.raises(ValueError, match="invalid projector appearance"):
         projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit("stars", False))
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+def test_a_scene_starts_with_its_linked_sound(protocol: str) -> None:
+    model = resolve_for(PRODUCT, protocol=protocol)
+    assert model.scenes is not None
+    starts = {scene.code: frames(model, Scene(key))[-1] for key, scene in model.scenes.by_name.items()}
+    assert starts[8647] == frame(0x33, 5, 4, 0xC7, 0x21, 5)
+    assert starts[8717] == frame(0x33, 5, 4, 0x0D, 0x22, 16)
+    assert sum(sent[5] != 0 for sent in starts.values()) == 30

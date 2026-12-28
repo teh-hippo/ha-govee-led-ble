@@ -35,6 +35,10 @@ _TRACKS = (
 )
 
 
+def track_code(name: str) -> int:
+    return _TRACKS.index(name) + _FIRST
+
+
 def _play(track: int, playing: int = 1) -> bytes:
     command = _WIRE.Command()
     command.opcode = _WIRE.CommandOp.playback
