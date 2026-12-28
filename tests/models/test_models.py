@@ -921,6 +921,17 @@ def test_h6072_mode_query_is_independent_of_section_levels(protocol: str, firmwa
     assert frames(model, Query(Read.COLOUR_MODE))[0][:3] == bytes.fromhex("aa 05 01")
 
 
+@pytest.mark.parametrize(
+    ("firmware", "hardware", "layers"),
+    [("1.01.01", "1.00.01", True), ("1.01.00", "1.00.01", False), ("1.01.01", "1.00.00", False)],
+)
+def test_h6072_offers_layers_from_firmware_1_01_01_on_hardware_1_00_01(
+    firmware: str, hardware: str, layers: bool
+) -> None:
+    model = resolve_for(registry.MODELS["H6072"], protocol="1/1", firmware=firmware, hardware=hardware)
+    assert (EffectKind.LAYERED in model.effects) == layers
+
+
 @pytest.mark.parametrize("sku", ["H1AB2", "H612A", "H61E5", "H61F5", "H6072", "H6076"])
 def test_strip_editor_requires_a_confirmed_slot(sku: str) -> None:
     base = registry.MODELS[sku]
