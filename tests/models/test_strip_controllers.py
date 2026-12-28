@@ -247,8 +247,6 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
 )
 @pytest.mark.parametrize("hardware", ["1.00.03", "2.01.05", "3.00.01"])
 def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware: str) -> None:
-    follows_hardware = sku in {"H6117", "H6125", "H6127", "H6144"} and hardware == "3.00.01"
-    wait = 0.0 if follows_hardware else 0.12
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
     waits = set()
     for protocol in (*protocol_ids(MODELS[sku]), *((None,) if MODELS[sku].name_chosen else ())):
@@ -260,7 +258,7 @@ def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware
                 continue
             if sent[0][0] == COUNTED_UPLOAD_PREFIX:
                 waits.add(before_write_interval(model, palette))
-    assert waits in ({wait}, set())
+    assert waits in ({0.12}, set())
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2"])

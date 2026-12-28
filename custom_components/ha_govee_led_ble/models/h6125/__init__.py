@@ -124,10 +124,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Declaration:
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
-    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     return spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(upload_wait),
+        via.counted_upload_then_start.with_before_write_interval(0.12),
         confirm=read.ack,
     )
 
@@ -144,7 +143,6 @@ def _editors(
     confirm: Observation | None,
 ) -> Iterator[Declaration]:
     """Music and custom effects, from the lamp's own editors below 1.03.01 or the protocol ID's from then on."""
-    upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     protocol_1 = pair in ("1/1", "1/2")
     standard = ten and not own
@@ -169,7 +167,7 @@ def _editors(
     if not ten:
         yield spec.design(
             unit.menu.palettes(PALETTE, combined=True),
-            via.counted_upload_then_start.with_before_write_interval(upload_wait),
+            via.counted_upload_then_start.with_before_write_interval(0.12),
             confirm=confirm,
         )
     elif own:

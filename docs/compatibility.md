@@ -141,10 +141,12 @@ Other RGB colours remain unpaired.
 
 H600A, H600B and H601C now match H6006 and H6008.  Colour and white changes are confirmed by reading the light's mode.
 H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01, and never before palette packets.
+H6020, H60A6 and H7046 pause 15 ms before each packet of a large upload.
+H7020 music Rhythm starts in its soft style.
 H6020 built-in drawn and painted scenes have a speed setting.
 H6020 has a diagnostic sensor for its Bluetooth speaker name and the connected phone, and picks up sound and volume changes made on the lamp.
 H607C and H6022 have a `start_breathing` action with optional colours for each step.
-H6053, H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.
+H6053, H6117, H6125, H6127, H6138, H6139, H613B, H613C, H613D, H613E, H6144, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.
 H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
 H6138, H6139, H613B, H613C, H613D and H613E send a picked colour that matches the white table with its temperature.
 H6179 names scene 8 **Twinkle** (was Blinking).
@@ -327,7 +329,7 @@ It sends authored layered effects with brightness algorithm 1 where it offers se
 From firmware 1.03.01, an unsolicited H6102 brightness report of zero shows the lowest level.  Earlier firmware shows zero.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
 H6144 offers Paint on every firmware.  Without section brightness it always starts as number 800.
-On protocol 1/x, H6144 waits 120 ms before each A1 palette upload packet and each scene write on hardware 1.x or 2.01.
+On protocol 1/x, H6144 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 H6144 offers uploaded music on protocol 1/x with hardware 1.x from firmware 1.07.00, and on 2/1 with hardware 2.01 from firmware 2.04.00.
 Other H6144 controllers offer only the built-in music modes.
@@ -351,8 +353,7 @@ Other registered protocols change from 2700–6500 K to 2000–9000 K at firmwar
 Below firmware 1.03.01, every H6125 controller offers only its own music, palettes and scenes 4, 5, 7–10, 15, 16, 21 and 22,
 without Paint or layer templates.
 From firmware 1.03.01, a name-chosen H6125 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
-Except on protocol 10/x, H6125 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01, before and after firmware 1.03.01.
-From firmware 1.03.01 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
+From firmware 1.03.01 H6125 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x from firmware 1.07.00.
 It sends authored layered effects with brightness algorithm 1 where it offers section brightness.
@@ -366,8 +367,7 @@ without Paint or layer templates.
 From firmware 1.03.01, a name-chosen H6127 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 A name-chosen H6127 from firmware 1.03.01 offers Gradual with the standard command and no recovery query.
 With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800.
-Except on protocol 10/x, H6127 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01, before and after firmware 1.03.01.
-From firmware 1.03.01 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
+From firmware 1.03.01 H6127 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x from firmware 1.07.00.
 It sends authored layered effects with brightness algorithm 1 where it offers section brightness.
@@ -660,8 +660,7 @@ H6127 without a protocol ID from firmware 1.03.01 sizes Paint from any light cou
 Colour, white and section writes are confirmed without reading the mode back.  When an effect was running, it shows as off once the write is confirmed.
 A colour temperature restored from a save made before the command temperature was stored separately is read as the displayed temperature, so a translated lamp such as H6072 may show a slightly different Kelvin after its first restart.
 H6006, H6008, H600A, H600B, H601C, H6138, H6139, H613B to H613E, H6181, H6182 and H6195 confirm colour and white writes by the lamp's acknowledgement.
-On protocol 1/x, H6117 waits 120 ms before each A1 palette upload packet on hardware 1.x or 2.01.
-From hardware 1.00.02 it also waits 120 ms before each scene write on hardware 1.x or 2.01.
+From hardware 1.00.02 H6117 waits 120 ms before each scene write on hardware 1.x or 2.01.
 On hardware 1.x it waits 120 ms before each Paint and layered effect write.
 On protocol 1/x, H6117 offers uploaded music on any firmware.
 On hardware 1.x it waits 300 ms before each uploaded music write on protocol 1/x.
