@@ -7,11 +7,9 @@ import pytest
 from homeassistant.components.light import ColorMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
-from homeassistant.core import State
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.capabilities import Capability
@@ -335,17 +333,6 @@ async def test_translated_kelvin_survives_a_restart(hass, setup_entry, lamp) -> 
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(entity).attributes["color_temp_kelvin"] == 4400
-
-
-@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
-async def test_restored_command_kelvin_shows_as_translated_kelvin(hass, setup_entry, lamp) -> None:
-    entity = "light.govee_h6072"
-    lamp.power = True
-    lamp.segments = [(100, (255, 238, 222))] * 8
-    attributes = {"color_mode": "color_temp", "color_temp_kelvin": 5500}
-    mock_restore_cache_with_extra_data(hass, [(State(entity, STATE_ON, attributes), attributes)])
-    await setup_entry("H6072")
     assert hass.states.get(entity).attributes["color_temp_kelvin"] == 4400
 
 

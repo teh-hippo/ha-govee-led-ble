@@ -406,9 +406,6 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
             command = saved.get(_COMMAND_KELVIN)
             if type(command) is not int or self._kelvin.to_display(command) != kelvin:
                 command = self._kelvin.from_display(kelvin)
-                # Older restore rows stored the command temperature directly.
-                if self._kelvin(kelvin)[1] == self._colours()[0]:
-                    command = kelvin
             self._kelvin_hint = self._kelvin(command)[0]
 
     @callback
