@@ -195,13 +195,9 @@ def encode(content: Mapping[str, Any]) -> bytes:
         raise EffectError("select an aurora channel")
     if not enabled and not stars.enabled:
         raise EffectError("select a projection source")
-    return _body(
-        integer(aurora, "speed", 0, 100),
-        _choice(aurora, "direction", DIRECTIONS),
-        stars,
-        coarse if enabled else replace(coarse, enabled=False),
-        fine if enabled else None,
-    )
+    if not enabled:
+        coarse, fine = replace(coarse, enabled=False), replace(fine, enabled=False)
+    return _body(integer(aurora, "speed", 0, 100), _choice(aurora, "direction", DIRECTIONS), stars, coarse, fine)
 
 
 PROJECTION = Editor(

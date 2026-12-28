@@ -80,7 +80,9 @@ def test_advanced_projection_retains_inactive_settings() -> None:
         "01 1e00 000102 0001046402 00ff00 0000ff 0132013201 ffffff 013200110140 0000"
     )
     document["aurora"]["enabled"] = False
-    assert encode(document) == bytes.fromhex("01 1600 000101 0001046402 00ff00 0000ff 013200110140 0000")
+    assert encode(document) == bytes.fromhex(
+        "01 1e00 000102 0001046402 00ff00 0000ff 0032013201 ffffff 013200110140 0000"
+    )
     document["stars"]["enabled"] = False
     with pytest.raises(EffectError, match="source"):
         encode(document)
