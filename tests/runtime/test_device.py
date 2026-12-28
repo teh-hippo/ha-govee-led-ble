@@ -1016,7 +1016,12 @@ async def test_direct_white_balance_refresh_cannot_settle_a_queued_or_running_wr
         await device.release()
 
 
-async def test_direct_white_balance_superseded_confirmation_cannot_release_a_newer_guard(hass) -> None:
+@pytest.mark.parametrize(
+    "lamp",
+    [Speaks(resolve_for(DIRECT_VIDEO), "synthetic", b"1.10.04", b"3.02.01", "segments", 4)],
+    indirect=True,
+)
+async def test_direct_white_balance_superseded_confirmation_cannot_release_a_newer_guard(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, DIRECT_VIDEO))
     older = device.state.request({"white_balance": 100})
     newer = device.state.request({"white_balance": 75})

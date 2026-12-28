@@ -815,6 +815,7 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
 
     def __init__(self, device, *args, disconnected_callback=None, **kwargs) -> None:
         # Skip the platform backend; this client only talks to the fake lamp.
+        self.lamp = FakeClient.lamp
         self.lost = disconnected_callback
         self.connected, self.cache_cleared = True, False
         self.callback: Any = None
