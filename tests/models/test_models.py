@@ -884,9 +884,17 @@ def _saved_palette(combined: bool) -> dict[str, object]:
     return content
 
 
-@pytest.mark.parametrize("protocol", ["1/1", "2/1"])
-def test_h6076_preset_sensitivity_skips_upload(protocol: str) -> None:
-    model = resolve_for(registry.MODELS["H6076"], protocol=protocol, firmware="1.02.00")
+@pytest.mark.parametrize(
+    ("sku", "protocol", "firmware"),
+    [
+        ("H6072", "1/1", "1.03.00"),
+        ("H6072", "2/1", "2.02.00"),
+        ("H6076", "1/1", "1.02.00"),
+        ("H6076", "2/1", "1.02.00"),
+    ],
+)
+def test_floor_lamp_preset_sensitivity_skips_upload(sku: str, protocol: str, firmware: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware)
     assert model.music
     for slug in ("skittles", "torch", "candy_crush", "fusion", "shiny", "separation"):
         full = MusicIntent(slug, 37, power_on=False)

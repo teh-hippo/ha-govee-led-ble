@@ -10,6 +10,7 @@ from ..vocab import (
     MusicPreset,
     SeparationGradient,
     replace,
+    sensitivity_alone,
 )
 
 MUSIC = (
@@ -88,10 +89,12 @@ def music_with_uploaded_palettes(lights: int) -> tuple[MusicMode, ...]:
     return (
         replace(energetic, default_colour=RED),
         *inline,
-        _uploaded("skittles", fewest_colours=2),
-        _uploaded("torch"),
-        _uploaded("candy_crush", fewest_colours=3),
-        _uploaded("fusion", fewest_colours=2),
-        _uploaded("shiny", fewest_colours=4),
-        _separation(lights),
+        *sensitivity_alone(
+            _uploaded("skittles", fewest_colours=2),
+            _uploaded("torch"),
+            _uploaded("candy_crush", fewest_colours=3),
+            _uploaded("fusion", fewest_colours=2),
+            _uploaded("shiny", fewest_colours=4),
+            _separation(lights),
+        ),
     )
