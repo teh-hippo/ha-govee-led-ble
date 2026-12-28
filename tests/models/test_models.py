@@ -922,9 +922,9 @@ def test_h6072_mode_query_is_independent_of_section_levels(protocol: str, firmwa
 
 @pytest.mark.parametrize(
     ("firmware", "hardware", "layers"),
-    [("1.01.01", "1.00.01", True), ("1.01.00", "1.00.01", False), ("1.01.01", "1.00.00", False)],
+    [("1.01.00", "1.00.01", True), ("1.00.17", "1.00.01", False), ("1.01.01", "1.00.00", False)],
 )
-def test_h6072_offers_layers_from_firmware_1_01_01_on_hardware_1_00_01(
+def test_h6072_offers_layers_with_section_levels_from_firmware_1_01_00(
     firmware: str, hardware: str, layers: bool
 ) -> None:
     model = resolve_for(registry.MODELS["H6072"], protocol="1/1", firmware=firmware, hardware=hardware)
