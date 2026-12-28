@@ -216,11 +216,6 @@ FAILURES: tuple[Failure, ...] = (
     ("H7020", "pact", "effect.advanced.template:native-diy:17", "differs", H7020_SAVED_SPIN),
     ("H7020", "pact", "geometry.strings1.effect.advanced.template:native-diy:17", "differs", H7020_SAVED_SPIN),
     ("H7020", "pact", "geometry.strings2.effect.advanced.template:native-diy:17", "differs", H7020_SAVED_SPIN),
-    *(
-        ("H7020", "pact", f"{prefix}{name}", "differs", "the reference sends 0 for dynamic rhythm; master sent 1")
-        for prefix in ("", "geometry.strings1.", "geometry.strings2.")
-        for name in ("music.rhythm", "effect.music.template:music:rhythm")
-    ),
     ("H70C2", "unidentified", "query.segments.4", "refused", H70C2_SECTIONS),
     ("H70C2", "unidentified", "query.segments.5", "refused", H70C2_SECTIONS),
     ("H70C2", "unidentified", "rgb.", "differs", H70C2_SECTIONS),

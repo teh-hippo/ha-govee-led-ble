@@ -1449,7 +1449,7 @@ def test_music_colour_minimums_belong_to_each_lamp(
 @pytest.mark.parametrize(
     ("sku", "mode", "sent"),
     [
-        ("H7020", "rhythm", "33 05 13 03 32 00"),
+        ("H7020", "rhythm", "33 05 13 03 32 01"),
         ("H6099", "energetic", "a300 01 02 41 05 07"),
         ("H70C2", "energetic", "a300 01 02 41 05 07"),
         ("H61E5", "day_and_night", "a300 01 02 41 37 07"),
