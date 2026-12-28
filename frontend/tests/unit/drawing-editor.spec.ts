@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, durationScale, ordered, paintLine, reorder, retarget, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
-import { bulb, cells, picture, targeted } from "../drawing-catalogues";
+import { actions, capacity, composition, decodeDrawing, decodeDrawingCatalogue, durationAt, durationPosition, durationScale, ordered, paintLine, reorder, retarget, allowedText, textLayer, type DrawingContent, type DrawingLayer } from "../../src/drawing-model";
+import { bulb, cells, picture, targeted, words } from "../drawing-catalogues";
 
 it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
   expect(Math.abs(durationPosition(1000, 30000) - 25)).toBeLessThan(2);
@@ -148,4 +148,20 @@ it("lays rows of different lengths out centred and paints only their cells", () 
   expect(() => decodeDrawingCatalogue({ ...catalogue, rows: [1, 4, 3] })).toThrow();
   const pixels = paintLine(drawing(4, 3).layers[0], catalogue, 0, 9, [0, 0, 255]);
   expect(pixels.flatMap((pixel, index) => pixel ? [index] : [])).toEqual([0, 6, 9]);
+});
+
+it("starts a text layer with the motion and time of the selected layer, where text has that motion", () => {
+  const painted = { ...drawing(20, 26).layers[0], action: 1, speed: 7 };
+  const layer = textLayer(painted, words);
+  expect([layer.action, layer.speed, layer.duration, layer.pixels]).toEqual([3, 7, painted.duration, []]);
+  expect(layer.text).toEqual({ value: "", colour: [255, 0, 0], size: "small", position: "top" });
+  expect(textLayer({ ...painted, action: 4 }, words).action).toBe(4);
+  const content = { ...drawing(20, 26), layers: [painted, { ...layer, action: 255 }] };
+  expect(decodeDrawing(content)).toEqual(content);
+  expect(decodeDrawingCatalogue({ ...picture(drawing(20, 26)), text: words }).text).toEqual(words);
+});
+
+it("keeps only characters the light can show, up to its length", () => {
+  expect(allowedText("Hi% né!", words)).toBe("Hi n!");
+  expect(allowedText("a".repeat(60), words)).toHaveLength(50);
 });

@@ -10,6 +10,20 @@ export interface DrawingLayer {
   priority: number;
   pixels: (RGB | null)[];
   brightness?: number;
+  /** Words the light draws itself, on a layer with no painted cells. */
+  text?: DrawingText;
+}
+
+export interface DrawingText { value: string; colour: RGB; size: string; position: string }
+
+export interface TextRules {
+  characters: string;
+  max_length: number;
+  sizes: string[];
+  positions: string[];
+  actions: number[];
+  action: number;
+  colour: RGB;
 }
 
 export interface DrawingContent {
@@ -41,6 +55,7 @@ export interface DrawingCatalogue {
   targets: Record<Target, [first: number, end: number]>;
   single_actions: number[];
   ordered: [Mode, Role][];
+  text: TextRules | null;
   content: DrawingContent;
 }
 
@@ -148,6 +163,18 @@ export function editable(target: Target, index: number, grid: Grid) {
   return !covers || (index >= covers[0] && index < covers[1]);
 }
 
+/** A new text layer, moving and lasting as the selected layer does. */
+export function textLayer(from: DrawingLayer, rules: TextRules): DrawingLayer {
+  return {
+    ...from, priority: 1, pixels: [], action: rules.actions.includes(from.action) ? from.action : rules.action,
+    text: { value: "", colour: [...rules.colour], size: rules.sizes[0], position: rules.positions[0] },
+  };
+}
+
+export function allowedText(value: string, { characters, max_length }: TextRules) {
+  return [...value].filter(character => characters.includes(character)).slice(0, max_length).join("");
+}
+
 export function retarget(layer: DrawingLayer, target: Target, catalogue: DrawingCatalogue) {
   if (layer.pixels.some((pixel, i) => pixel !== null && !editable(target, i, catalogue))) return undefined;
   const choices = actions(target, catalogue);
@@ -209,15 +236,25 @@ export function decodeDrawing(value: unknown): DrawingContent {
   let count: number | undefined;
   for (const layer of value.layers as unknown[]) {
     const keys = ["role", "target", "action", "speed", "duration", "priority", "pixels"];
-    fields(layer, Object.hasOwn(layer as object, "brightness") ? [...keys, "brightness"] : keys);
+    fields(layer, [...keys, ...["brightness", "text"].filter(key => Object.hasOwn(layer as object, key))]);
     if (Object.hasOwn(layer, "brightness")) integer(layer.brightness, 0, 100);
     check(roles.includes(layer.role) && typeof layer.target === "string");
-    integer(layer.action, 0, actionMax);
+    const written = Object.hasOwn(layer, "text");
+    integer(layer.action, 0, written ? 255 : actionMax);
     integer(layer.speed, 0, 100);
     integer(layer.duration, 100, durationMax);
     check(Number(layer.duration) % 10 === 0);
     integer(layer.priority, 1, 255);
-    check(Array.isArray(layer.pixels) && layer.pixels.some(Boolean));
+    check(Array.isArray(layer.pixels));
+    if (written) {
+      check(layer.pixels.length === 0);
+      const text = layer.text;
+      fields(text, ["value", "colour", "size", "position"]);
+      check(typeof text.value === "string" && typeof text.size === "string" && typeof text.position === "string");
+      rgb(text.colour);
+      continue;
+    }
+    check(layer.pixels.some(Boolean));
     check(layer.pixels.length === (count ??= layer.pixels.length));
     for (const pixel of layer.pixels) if (pixel !== null) rgb(pixel);
   }
@@ -226,7 +263,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
-    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "content"]);
+    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_max, 100, durationMax);
   const durations = value.durations;
@@ -264,6 +301,18 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     && Object.entries(value.action_names).every(([action, name]) => /^\d+$/.test(action) && typeof name === "string"));
   check(Array.isArray(value.ordered) && value.ordered.every(pair =>
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
+  if (value.text !== null) {
+    const text = value.text;
+    fields(text, ["characters", "max_length", "sizes", "positions", "actions", "action", "colour"]);
+    check(typeof text.characters === "string");
+    integer(text.max_length, 1, 255);
+    for (const names of [text.sizes, text.positions]) {
+      check(Array.isArray(names) && names.length > 0 && names.every(name => typeof name === "string"));
+    }
+    check(Array.isArray(text.actions) && text.actions.includes(text.action));
+    for (const action of text.actions) integer(action, 0, 255);
+    rgb(text.colour);
+  }
   const content = decodeDrawing(value.content);
   check(content.layers[0].pixels.length === size);
   check(content.layers.every(layer => Object.hasOwn(layer, "brightness") === value.layer_brightness));

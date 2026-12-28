@@ -417,9 +417,9 @@ export class PanelModel {
     if (this.geometryPending || this.draftSizeMismatch) return false;
     if (this.content.kind === "grouped") return this.content.groups.some(group => group.bulbs.length) &&
       this.content.groups.every(group => !group.bulbs.length || group.child.kind !== "drawing" ||
-        group.child.layers.every(layer => layer.pixels.some(Boolean)));
+        group.child.layers.every(layer => layer.text || layer.pixels.some(Boolean)));
     if (this.content.kind === "scene_groups") return !this.sceneGroupsDraftError;
-    if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.pixels.some(Boolean));
+    if (this.content.kind === "drawing") return this.content.layers.every(layer => layer.text || layer.pixels.some(Boolean));
     if (this.content.kind === "gif") return this.content.frames.length > 0;
     return this.content.kind !== "static_rgb" || this.content.segments.every(colour => colour !== null);
   }

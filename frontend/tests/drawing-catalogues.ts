@@ -3,7 +3,7 @@ import type { DrawingCatalogue, DrawingContent } from "../src/drawing-model";
 const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const plain = {
   speed_min: 1, still: false, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: {},
-  layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_max: 30000, durations: null,
+  layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_max: 30000, durations: null, text: null,
 } satisfies Partial<DrawingCatalogue>;
 
 export const picture = (content: DrawingContent): DrawingCatalogue =>
@@ -21,3 +21,7 @@ export const bulb = (content: DrawingContent): DrawingCatalogue => ({
   ...plain, width: 10, height: 6, max_layers: 3, cells: 55, modes: ["overlay", "animation"],
   actions: { all: [0, 1, 2, 3, 4, 5, 6] }, ordered: [["animation", "frame"]], content,
 });
+export const words = {
+  characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ !", max_length: 50,
+  sizes: ["small", "large"], positions: ["top", "middle", "bottom"], actions: [255, 3, 4], action: 3, colour: [255, 0, 0],
+} satisfies DrawingCatalogue["text"];

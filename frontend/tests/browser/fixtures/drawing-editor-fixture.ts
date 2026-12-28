@@ -1,16 +1,17 @@
 import { css, html, LitElement } from "lit";
 import { decodeDrawingCatalogue, renderDrawing } from "../../../src/drawing-editor";
 import { blankDrawing } from "../../../src/drawing-model";
-import { picture } from "../../drawing-catalogues";
+import { picture, words } from "../../drawing-catalogues";
 import { studioBaseStyles, studioCardStyles, studioTokenStyles } from "../../../src/studio-styles";
 
-const catalogue = decodeDrawingCatalogue(picture({
+const offered = new URLSearchParams(location.search);
+const catalogue = decodeDrawingCatalogue({ ...picture({
   kind: "drawing", mode: "overlay", background: [255, 255, 255], brightness: 100,
   layers: [{
     role: "overlay", target: "all", action: 0, speed: 0, duration: 500, priority: 1,
     pixels: [[255, 0, 0], ...Array(519).fill(null)],
   }],
-}));
+}), text: offered.has("text") ? words : null });
 
 class DrawingFixture extends LitElement {
   static override styles = [studioTokenStyles, studioBaseStyles, studioCardStyles, css`

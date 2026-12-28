@@ -4,7 +4,7 @@ import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import { bulbStyles } from "./bulb-styles";
 import {
   actions, banks, blankDrawing, capacity, composition, durationScale, editable, paintLine, reorder, retarget,
-  ordered, rowOffset, rowWidth, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
+  allowedText, ordered, rowOffset, rowWidth, textLayer, type DrawingCatalogue, type DrawingContent, type DrawingLayer, type Role,
 } from "./drawing-model";
 import "./reorderable-strip";
 import "./single-colour-field";
@@ -28,7 +28,7 @@ const tools = [
 ] as const;
 const layerName = (role: Role) => role === "overlay" ? "layer" : role;
 const actionNames: Record<number, string> = {
-  0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None",
+  0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None", 255: "None",
 };
 
 export function renderDrawing(content: DrawingContent, catalogue: DrawingCatalogue, disabled: boolean, change: Change) {
@@ -146,7 +146,7 @@ class DrawingEditor extends LitElement {
   }
 
   private begin(event: PointerEvent) {
-    if (this.disabled || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
+    if (this.disabled || this.layer.text || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
     const start = this.point(event);
     if (!editable(this.layer.target, start, this.catalogue)) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
@@ -184,7 +184,7 @@ class DrawingEditor extends LitElement {
     const pixels = this.stroke?.pixels ?? displayed.pixels;
     const others = mode === "overlay" ? layers.filter((_, i) => i !== this.selected).reverse() : [];
     context.clearRect(0, 0, canvas.width, canvas.height);
-    pixels.forEach((pixel, index) => {
+    Array.from({ length: width * this.catalogue.height }, (_, index) => pixels[index] ?? null).forEach((pixel, index) => {
       if (!editable(displayed.target, index, this.catalogue)) return;
       const x = (index % width + rowOffset(this.catalogue, Math.floor(index / width))) * size;
       const y = Math.floor(index / width) * size;
@@ -201,7 +201,7 @@ class DrawingEditor extends LitElement {
         context.fillRect(x + 1, y + 1, size - 2, size - 2);
       }
       context.globalAlpha = 1;
-      if (!pixel && !playing) {
+      if (!pixel && !playing && !displayed.text) {
         context.fillStyle = "#8888";
         context.fillRect(x + size / 2 - 2, y + size / 2 - 2, 4, 4);
       }
@@ -257,6 +257,11 @@ class DrawingEditor extends LitElement {
             ?disabled=${layers.length < 2} @click=${() => playing ? this.stopPreview() : this.play()}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d=${playing ? "M5 5h14v14H5Z" : "M6 4v16l14-8Z"}></path></svg>
           </button>` : nothing}
+        ${this.catalogue.text && role === this.layer.role ? html`
+          <button slot="actions" class="compact-action" title="Add text ${name}" aria-label="Add text ${name}"
+            ?disabled=${this.disabled || capacity(role, layers, this.catalogue) <= 0}
+            @click=${() => this.commit({ layers: [...layers, textLayer(this.layer, this.catalogue.text!)] }, layers.length)}>T</button>
+        ` : nothing}
         ${role === this.layer.role ? html`
           <button slot="actions" class="compact-action" title="Duplicate ${name}" aria-label="Duplicate ${name}"
             ?disabled=${this.disabled || capacity(role, layers, this.catalogue) <= 0}
@@ -345,8 +350,10 @@ class DrawingEditor extends LitElement {
   }
 
   private detail() {
-    const { target, role, priority, speed, action, brightness } = this.layer;
-    const still = this.catalogue.still && speed === 0;
+    const { target, role, priority, speed, action, brightness, text } = this.layer;
+    // A text layer names its own motions, "None" among them, so it is not also offered as "Still".
+    const offersStill = this.catalogue.still && !text;
+    const still = offersStill && speed === 0;
     const shared = !Object.keys(this.catalogue.roles).length;
     const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
     const { mode, layers } = this.content;
@@ -368,8 +375,8 @@ class DrawingEditor extends LitElement {
           const value = (event.target as HTMLSelectElement).value;
           this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? 50 : speed });
         }}>
-          ${this.catalogue.still ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
-          ${actions(target, this.catalogue, mode === "overlay" && layers.length === 1)
+          ${offersStill ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
+          ${(text ? this.catalogue.text!.actions : actions(target, this.catalogue, mode === "overlay" && layers.length === 1))
             .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>
       </label>
@@ -381,7 +388,36 @@ class DrawingEditor extends LitElement {
     </div>`;
   }
 
+  private historyButtons() {
+    return html`
+      <button ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
+      <button class="redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>`;
+  }
+
+  private textTools() {
+    const text = this.layer.text!;
+    const rules = this.catalogue.text!;
+    const update = (patch: Partial<typeof text>) => this.patch({ text: { ...text, ...patch } });
+    return html`<section class="card stack">
+        <div class="parameter-options toolbar" role="group" aria-label="Drawing tools">${this.historyButtons()}</div>
+        <label class="field"><span class="parameter-label">Text</span>
+          <input type="text" .value=${text.value} maxlength=${rules.max_length} ?disabled=${this.disabled}
+            @change=${(event: Event) => {
+              const input = event.target as HTMLInputElement;
+              input.value = allowedText(input.value, rules);
+              update({ value: input.value });
+            }}>
+        </label>
+        <p class="muted">English letters, digits and common punctuation. The grid does not show the text.</p>
+        ${this.colour("Text colour", text.colour, colour => update({ colour }))}
+        ${this.choices("Size", text.size, rules.sizes, size => update({ size }))}
+        ${this.choices("Position", text.position, rules.positions, position => update({ position }))}
+        ${this.detail()}
+      </section>`;
+  }
+
   private drawingTools() {
+    if (this.layer.text) return this.textTools();
     const playing = this.previewFrame !== undefined;
     return html`<section class="card stack">
         <div class="parameter-options toolbar" role="group" aria-label="Drawing tools">
@@ -389,8 +425,7 @@ class DrawingEditor extends LitElement {
             <button type="button" aria-pressed=${this.tool === tool} ?disabled=${this.disabled || playing} @click=${() => this.tool = tool}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${path}></path></svg>${label}
             </button>`)}
-          <button ?disabled=${this.disabled || !this.past.length} @click=${() => this.history(false)}>${undoIcon}Undo</button>
-          <button class="redo" ?disabled=${this.disabled || !this.future.length} @click=${() => this.history(true)}>${undoIcon}Redo</button>
+          ${this.historyButtons()}
           <button ?disabled=${this.disabled || playing || !this.layer.pixels.some(Boolean)}
             title="Clear this ${layerName(this.layer.role)}" @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"></path></svg>Clear ${layerName(this.layer.role)}</button>
@@ -411,7 +446,7 @@ class DrawingEditor extends LitElement {
         ${this.drawingTools()}
         <section class="card">
           <div class=${bulb ? "globe" : ""}>
-          <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || this.previewFrame !== undefined}
+          <canvas width=${width * 36} height=${height * 36} aria-label="Drawing grid" aria-disabled=${this.disabled || !!this.layer.text || this.previewFrame !== undefined}
             @pointerdown=${this.begin} @pointermove=${this.move} @pointerup=${this.finish}
             @pointercancel=${this.finish} @lostpointercapture=${this.finish}></canvas>
           </div>

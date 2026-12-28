@@ -14,6 +14,16 @@ RGB_SIZE = 3
 
 
 @dataclass(frozen=True)
+class Text:
+    """Words the lamp draws itself; `size` and `position` are named by the lamp."""
+
+    value: bytes
+    colour: Rgb
+    size: str
+    position: str
+
+
+@dataclass(frozen=True)
 class Layer:
     role: str
     target: str
@@ -23,6 +33,7 @@ class Layer:
     priority: int
     pixels: tuple[Rgb | None, ...]
     brightness: int = 100
+    text: Text | None = None  # in place of painted cells
 
 
 def colour_groups(wire: Any, body: Any, layer: Layer) -> None:
