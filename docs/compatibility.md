@@ -152,6 +152,7 @@ H617A, H617F, H618A, H6199, H61E5, H61F5, H66A0, H7020, H7025, H7029, H705F, H70
 A picked colour that matches a white in the lamp's range is sent as that white, and may then show as a temperature, on H1771, H6042, H6046, H605C, H6072, H6076, H607C, H6097, H6099,
 H60A1, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604.
 Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
+H1771's two-section editor starts with both sections on, each breathing at 1700 K.
 H605C no longer offers camera position, which the app does not offer for it.
 H6199, H605C and H8604 music effects start with the style last used, and on H605C and H8604 the colour too.
 H6042 has updated speeds for seven scenes: Cornfield, Ripple, Christmas, Halloween, Easter, Warm and Falling in Love.

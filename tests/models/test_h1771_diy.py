@@ -108,3 +108,9 @@ def test_section_fields_must_fit_the_selected_effect(template, change, message) 
     content["second"].update(change)
     with pytest.raises(EffectError, match=message):
         compile_content(MODEL, content, diy_code=5)
+
+
+def test_the_two_section_editor_starts_with_both_sections_at_1700_kelvin() -> None:
+    content = catalogue_template(MODEL, "template:h1771:both")
+    [(_, body)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=1).intent))
+    assert bytes.fromhex("1000060001013264a4060600010f3264a406") in bytes(body)

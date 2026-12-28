@@ -51,6 +51,7 @@ _PRESETS = (
         NativePreset(n, f"Section 2 {name}", 957, DualBody(None, layer, basic=True), template=f"1:{n - 100}")
         for n, (name, layer) in enumerate(_SECOND, 100)
     ),
+    NativePreset(200, "Both sections", 957, DualBody(_FIRST[0][1], _SECOND[0][1]), template="both"),
 )
 
 NATIVE = NativeEffects(_FAMILIES, _PRESETS)
