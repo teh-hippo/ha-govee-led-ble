@@ -67,12 +67,18 @@ def defaults() -> list[dict[str, Any]]:
 
 def controls() -> dict[str, dict[str, Any]]:
     """What Studio may change on each motion; a range may end at another field."""
-    laps = {"ranges": {"count": {"min": 1, "max": 5}}, "labels": {"count": "Laps"}}
+    laps = {"ranges": {"count": {"min": 1, "max": 5}}, "labels": {"count": "Laps", "rebound": "Reverse"}}
     motions: dict[str, dict[str, Any]] = {
         "flow": {
             "options": {"direction": ("right", "up", "down", "left", "line_2", "line_3", "line_4")},
             "ranges": {"count": {"min": 1, "max": 5}},
-            "labels": {"count": "Points", "line_2": "Flow 2", "line_3": "Flow 3", "line_4": "Flow 4"},
+            "labels": {
+                "count": "Points",
+                "rebound": "Reverse",
+                "line_2": "Flow 2",
+                "line_3": "Flow 3",
+                "line_4": "Flow 4",
+            },
         },
         "diffuse": laps,
         "gather": laps,
