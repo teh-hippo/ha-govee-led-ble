@@ -92,7 +92,7 @@ async def device(hass, lamp):
     device = heard(Device(hass, ADDRESS, model))
     lamp.ignore_writes = True
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize(

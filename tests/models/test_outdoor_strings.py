@@ -324,7 +324,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
         assert unconfirmed is not None
         assert ("gradient", 3) not in unconfirmed and ("gradient", 20) in unconfirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_h7046_canvas_takes_one_or_three_colours_for_each_bulb() -> None:

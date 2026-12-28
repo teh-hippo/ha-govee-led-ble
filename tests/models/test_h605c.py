@@ -123,7 +123,7 @@ async def test_native_video_resumes_last_reported_settings_after_static(
         lamp.versions[Domain.firmware] = b"1.01.01"
     elif identity_change == "new-wifi-firmware":
         lamp.versions[Domain.wifi_firmware] = b"1.00.19"
-    await device.release()
+    await device.link.release()
     await device.refresh()
 
     mark = len(lamp.written)

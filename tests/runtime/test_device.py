@@ -194,10 +194,9 @@ async def test_independent_music_target_requests_survive_queueing(hass, lamp) ->
         {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3], "colour_target": "left_bar"},
     ).intent
     assert isinstance(left, MusicIntent)
-    left = replace(left, power_on=False)
-    right = MusicIntent("rhythm", colour=(4, 5, 6), colour_target="right_bar", power_on=False)
+    right = MusicIntent("rhythm", colour=(4, 5, 6), colour_target="right_bar")
     lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
-    blocker = asyncio.create_task(device.submit(MusicIntent("rhythm", power_on=False)))
+    blocker = asyncio.create_task(device.submit(MusicIntent("rhythm")))
     await asyncio.wait_for(lamp.write_started.wait(), 1)
 
     async def submit(intent: MusicIntent, started: asyncio.Event) -> bool:
@@ -211,7 +210,7 @@ async def test_independent_music_target_requests_survive_queueing(hass, lamp) ->
     lamp.write_gate.set()
     assert all(await asyncio.gather(blocker, first, second))
     assert [packet[7] for packet in lamp.written if packet[:3] == b"\x33\x05\x13"][1:] == [1, 16]
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -226,7 +225,7 @@ async def test_combined_parts_preserve_the_other_part(hass, lamp, before, key, o
     lamp.written.clear()
     assert await device.submit(PartPower(key, on))
     assert [packet[2] for packet in lamp.written if packet[:2] == b"\x33\x33"] == [after]
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -248,7 +247,7 @@ async def test_combined_parts_read_fresh_and_serialise_competing_writes(hass, la
         b"\x33\x33\x00",
         b"\xaa\x33\x00",
     ]
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -264,7 +263,7 @@ async def test_combined_parts_refuse_a_missing_fresh_mask(hass, lamp) -> None:
     assert device.state.field(("part", 0)).requested is None
     with pytest.raises(ValueError, match="fresh complete mask"):
         frames(resolve_for(COMBINED_PARTS), PartPower("panel", False))
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -278,7 +277,7 @@ async def test_combined_parts_read_an_unknown_mask_as_all_off(hass, lamp, unknow
     assert await device.submit(PartPower("ring", False))
     assert [packet[:3] for packet in lamp.written if packet[:2] == b"\x33\x33"] == [b"\x33\x33\x00"]
     assert [device.state.value(("part", n)) for n in (0, 4)] == [False, False]
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -289,7 +288,7 @@ async def test_part_mask_read_without_combined_writer(hass, lamp) -> None:
     await device.refresh()
     assert device.state.field(("part", 0)).observed is True
     assert device.state.field(("part", 4)).observed is False
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -310,7 +309,7 @@ async def test_combined_parts_confirm_both_values(hass, lamp, monkeypatch) -> No
     lamp.parts[1] = True
     await device.commands.read([Query(Read.PARTS)])
     assert device.state.field(("part", 0)).confirmed
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -331,7 +330,7 @@ async def test_deferred_part_write_succeeds_after_a_missing_ack(hass, lamp, monk
         assert await device.submit(PartPower("panel", False))
         assert device.link.generation == generation
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @COMBINED_LAMP
@@ -365,7 +364,7 @@ async def test_a_late_part_reply_cannot_answer_the_next_part_read(hass, lamp, mo
     assert device.state.value(("part", 0)) is False
     assert device.state.value(("part", 4)) is False
     assert lamp.parts == [False, False]
-    await device.release()
+    await device.link.release()
 
 
 async def test_a_version_reply_is_read_while_no_rules_can_be_chosen(hass, lamp) -> None:
@@ -376,7 +375,7 @@ async def test_a_version_reply_is_read_while_no_rules_can_be_chosen(hass, lamp) 
         _ = device.identity.current
     lamp.clients[-1].notify(frame(QUERY_PREFIX, Domain.firmware, b"1.07.02"))
     assert device.identity.firmware == "1.07.02"
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -392,7 +391,7 @@ async def test_relative_swap_is_not_retried_and_refreshes_after_missing_ack(hass
         await device.submit(RunAction("swap_bars"))
     assert sum(packet[:2] == b"\x33\x34" for packet in lamp.written) == 1
     assert (baseline := device.state.baseline) is not None and baseline["colour", 10] == (255, 0, 0)
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -402,7 +401,7 @@ async def test_two_relative_swap_requests_are_not_coalesced(hass, lamp) -> None:
     lamp.written.clear()
     assert all(await asyncio.gather(device.submit(RunAction("swap_bars")), device.submit(RunAction("swap_bars"))))
     assert sum(packet[:2] == b"\x33\x34" for packet in lamp.written) == 2
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -415,14 +414,14 @@ async def test_relative_swap_with_incomplete_readback_cannot_restore_stale_colou
     assert await device.submit(RunAction("swap_bars"))
     assert device.static_snapshot() is None
     assert device.state.value(("colour", 1)) is None
-    await device.release()
+    await device.link.release()
 
 
 @pytest.fixture
 async def device(hass, lamp):
     device = heard(Device(hass, ADDRESS, FAST))
     yield device
-    await device.release()
+    await device.link.release()
 
 
 def _presets_kept_apart(sku: str) -> bool | None:
@@ -466,7 +465,7 @@ async def preset_device(hass, lamp):
 
     with patch.object(lamp, "handle", respond):
         yield device, inventories
-        await device.release()
+        await device.link.release()
 
 
 @PRESET_LAMP
@@ -573,7 +572,7 @@ async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None
             assert await presets(PresetEdit(remove=1)) == [red, *expected]
             expected = [red, *expected]
         assert await presets(PresetEdit(remove=len(expected))) == expected[:-1]
-    await device.release()
+    await device.link.release()
 
 
 async def test_unsupported_lamp_presets_do_not_connect(device, lamp) -> None:
@@ -665,14 +664,14 @@ async def test_queued_segment_rechecks_geometry_on_a_held_link(hass, lamp) -> No
             await pending
         assert all(packet[0] == QUERY_PREFIX for packet in lamp.written[mark:])
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_rebuilding_after_reconnect_preserves_a_newer_edit(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, _variable_sections()))
     try:
         await device.refresh()
-        await device.release()
+        await device.link.release()
         lamp.versions[Domain.firmware] = b"9.00.00"
         lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
         first = asyncio.create_task(device.submit(Brightness(40)))
@@ -688,7 +687,7 @@ async def test_rebuilding_after_reconnect_preserves_a_newer_edit(hass, lamp) -> 
         assert item.requested == 60 and item.confirmed and not item.pending
         assert lamp.brightness == 60
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lamp) -> None:
@@ -699,7 +698,7 @@ async def test_the_baseline_takes_its_geometry_from_the_lamps_identity(hass, lam
 
     baseline = device.state.baseline
     assert baseline is not None and ("colour", ONE_PAGE + 1) not in baseline
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -763,7 +762,7 @@ async def test_current_limit_confirmation_needs_fresh_readback(
         assert (item.requested, item.confirmed) == (1, confirmed)
         assert frame(0xAA, 0x0E) in lamp.written[before:]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -797,7 +796,7 @@ async def test_black_border_needs_fresh_matching_selector_readback(hass, lamp, r
         assert frame(COMMAND_PREFIX, Domain.display_setting, 0x0B, 1, 1) in lamp.written[before:]
         assert frame(QUERY_PREFIX, Domain.display_setting, 0x0B) in lamp.written[before:]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -824,7 +823,7 @@ async def test_black_border_unknown_state_and_firmware_admission_do_not_write(ha
         assert frame(QUERY_PREFIX, Domain.display_setting, 0x0B) not in lamp.written[before:]
         assert VideoSetting.BLACK_BORDER not in device.identity.current.video_settings
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("length", [0, 1, 255])
@@ -866,7 +865,7 @@ async def test_direct_white_balance_needs_fresh_position_readback(hass, lamp, re
         assert (item.requested, item.confirmed) == (position, response == "match")
         assert frame(QUERY_PREFIX, Domain.display_setting, 6) in lamp.written
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_video_does_not_inherit_a_saved_profile() -> None:
@@ -920,7 +919,7 @@ async def test_direct_white_balance_queued_reply_cannot_confirm_a_later_write(ha
         if response in ("mismatch", "unsolicited"):
             assert item.observed == 50
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_preflight_guard_can_stop_a_command_after_link_setup(device, lamp) -> None:
@@ -964,7 +963,7 @@ async def test_direct_white_balance_awaits_confirmation(hass, lamp, prewrite_rep
         assert lamp.white_balance_position == bytes([100])
         assert device.state.field("white_balance").observed == 100
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -1013,7 +1012,7 @@ async def test_direct_white_balance_refresh_cannot_settle_a_queued_or_running_wr
             assert item.confirmed and item.requested is None
         assert device.state.field("white_balance").observed == (100 if matches else 50)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -1069,7 +1068,7 @@ async def test_direct_white_balance_cancel_before_lock_withdraws_only_its_genera
             assert not item.pending and item.requested is None
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written[mark:])
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -1125,7 +1124,7 @@ async def test_direct_white_balance_cancel_newer_request_preserves_an_older_infl
         await device.refresh()
         assert device.state.field("white_balance").observed == (50 if outcome == "mismatch" else 100)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -1170,7 +1169,7 @@ async def test_direct_white_balance_error_after_write_keeps_uncertainty_until_la
         assert item.confirmed and item.requested is None
         assert device.state.field("white_balance").observed == 100
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("length", [0, 1, 255])
@@ -1241,7 +1240,7 @@ async def test_group_brightness_expands_the_write_and_requires_every_section(has
         with pytest.raises(ValueError, match="out of range"):
             await device.submit(SegmentBrightness((3, 16), 55))
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, lamp) -> None:
@@ -1266,7 +1265,7 @@ async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, 
     device.state.finish(next_request)
     notify(frame(QUERY_PREFIX, Domain.segments, 1, bytes.fromhex("64ffd5a164ffd5a1")))
     assert not device.state.confirmed(next_request)
-    await device.release()
+    await device.link.release()
 
 
 async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
@@ -1290,7 +1289,7 @@ async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
     assert state.confirmed(power)
     state.observe({("colour", 1): 4000})
     assert state.confirmed(colour)
-    await device.release()
+    await device.link.release()
 
 
 async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -> None:
@@ -1307,7 +1306,7 @@ async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -
     await device.refresh()
     read = {data[1] for data in lamp.written}
     assert {Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments} <= read
-    await device.release()
+    await device.link.release()
 
 
 def _power_heartbeat(unit, spec, via, read):
@@ -1329,7 +1328,7 @@ async def test_a_power_heartbeat_reads_the_mode_alone_after_power_changes_outsid
         lamp.written.clear()
         await device.refresh()
         assert [data[1] for data in lamp.written] == [Domain.power, Domain.colour_mode]
-    await device.release()
+    await device.link.release()
 
 
 @COMBINED_LAMP
@@ -1346,7 +1345,7 @@ async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lam
     assert {Domain.power, Domain.brightness, Domain.colour_mode, Domain.segments} <= {data[1] for data in lamp.written}
     assert device.state.reported("power") is True
     assert device.state.reported("brightness") == 37
-    await device.release()
+    await device.link.release()
 
 
 async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(hass, lamp) -> None:
@@ -1361,7 +1360,7 @@ async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(
     await asyncio.sleep(clock)  # the clock itself is what the poll waits for
     await device.refresh()
     assert Domain.segments in {data[1] for data in lamp.written}
-    await device.release()
+    await device.link.release()
 
 
 async def test_runtime_trace_distinguishes_timeout_stale_notification_and_matched_ack(
@@ -1376,7 +1375,7 @@ async def test_runtime_trace_distinguishes_timeout_stale_notification_and_matche
     lamp.uploads = "unanswered"
     with pytest.raises(UnansweredError):
         await device.submit(upload)
-    await device.release()
+    await device.link.release()
     lamp.uploads = "accepted"
     handle = lamp.handle
 
@@ -1491,7 +1490,7 @@ async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypat
         with pytest.raises(BleakError):
             await device.submit(Scene("test"))
     finally:
-        await device.release()
+        await device.link.release()
     assert len(sent) > 1
     assert not device.state.field("mode").confirmed
     snapshot = device.link.trace.snapshot()
@@ -1537,9 +1536,9 @@ async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, 
     await device.refresh()
     events = timeline(lamp, monkeypatch)
     try:
-        await device.submit(MusicIntent("separation", power_on=False))
+        await device.submit(MusicIntent("separation"))
     finally:
-        await device.release()
+        await device.link.release()
     writes = [index for index, event in enumerate(events) if event != 0.02]
     assert len(writes) > 2
     assert all(index and events[index - 1] == 0.02 for index in writes)
@@ -1558,7 +1557,7 @@ async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lam
     try:
         await device.submit(Scene("test"))
     finally:
-        await device.release()
+        await device.link.release()
     writes = [index for index, event in enumerate(events) if event != 0.02]
     assert len(writes) > 2 and events[writes[-1]] == COMMAND_PREFIX
     assert all(index and events[index - 1] == 0.02 for index in writes)
@@ -1577,7 +1576,7 @@ async def test_a_scene_confirmed_by_its_ack_reads_nothing_back(hass, lamp, monke
     try:
         assert await device.submit(Scene("402"))
     finally:
-        await device.release()
+        await device.link.release()
     assert all(data[0] != QUERY_PREFIX for data in lamp.written)
     mode = device.state.field("mode")
     assert mode.confirmed and device.state.value("mode") == ("scene", 402)
@@ -1659,7 +1658,7 @@ async def test_counted_upload_paces_each_write_and_waits_for_trailer_ack_before_
         if not task.done():
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
-        await device.release()
+        await device.link.release()
 
 
 @COUNTED_UPLOAD_LAMP
@@ -1696,7 +1695,7 @@ async def test_counted_upload_invalid_or_premature_acks_do_not_activate_the_item
         assert lamp.written[-1][:3] == b"\xa1\x02\xff"
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @COUNTED_UPLOAD_LAMP
@@ -1715,7 +1714,7 @@ async def test_a_late_counted_upload_ack_cannot_answer_a_later_upload(hass, lamp
         assert len(lamp.clients) == 1
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("arrives", ["before", "while_waiting"])
@@ -1798,7 +1797,7 @@ async def test_queued_bar_kelvin_coalesces_only_with_matching_rgb_target(hass, l
             reads = [packet[1] for packet in lamp.written[start + 1 :] if packet[0] == QUERY_PREFIX]
             assert reads[:2] == [Domain.colour_mode, Domain.segments]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def _proxy_error(code: object) -> BleakError:
@@ -1829,7 +1828,7 @@ class _ProxyError(Exception):
 )
 async def test_every_failure_closes_the_client(device, lamp, where, error, stale) -> None:
     await device.refresh()
-    await device.release()
+    await device.link.release()
     lamp.fail[where] = error
 
     with pytest.raises(type(error)):
@@ -1871,7 +1870,7 @@ async def test_failed_connect_and_disconnect_leave_the_link_reusable(device, lam
     await device.refresh()
     retired = lamp.clients[-1]
     with patch.object(retired, "disconnect", side_effect=BleakError("already gone")):
-        await device.release()
+        await device.link.release()
     with pytest.raises(BleakError, match="Not connected"):
         await device.link.write(frame(QUERY_PREFIX, Domain.power))
     await device.refresh()
@@ -1916,7 +1915,7 @@ async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp
 
     assert len(lamp.clients) == 1
     assert device.state.field("power").confirmed
-    await device.release()
+    await device.link.release()
 
 
 async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
@@ -1931,7 +1930,7 @@ async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(
     assert sum(data[:2] == bytes((COMMAND_PREFIX, Domain.colour_mode)) for data in lamp.written[before:]) == 2
     assert len(lamp.clients) == 1
     await asyncio.sleep(SLOW.pacing.reply * 2)  # the last acknowledgement arrives
-    await device.release()
+    await device.link.release()
 
 
 async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeypatch) -> None:
@@ -1962,7 +1961,7 @@ async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeyp
 
     assert device.state.reported("power") is lamp.power
     assert {Domain.brightness, Domain.colour_mode} <= {data[1] for data in lamp.written}  # the poll saw the change
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize("late", [False, True], ids=["missing", "late"])
@@ -2014,7 +2013,7 @@ async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, la
         assert queries(lamp, Domain.colour_mode) == 1
         assert queries(lamp, Domain.brightness) == 1
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_poll(hass, lamp) -> None:
@@ -2029,7 +2028,7 @@ async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_
 
     assert {Domain.power, Domain.brightness, Domain.colour_mode} <= {data[1] for data in lamp.written}
     assert len(lamp.clients) == 1
-    await device.release()
+    await device.link.release()
 
 
 async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(hass, lamp) -> None:
@@ -2053,7 +2052,7 @@ async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(
         assert queries(lamp, Domain.colour_mode) == 1
         assert len(lamp.clients) == 1 and device.link.connected
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, lamp) -> None:
@@ -2072,7 +2071,7 @@ async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, l
 
     assert len(lamp.clients) == 2
     assert loop.time() - started < pacing.reply / 2  # no wait for an answer the closed link can never bring
-    await device.release()
+    await device.link.release()
 
 
 async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, lamp) -> None:
@@ -2085,7 +2084,7 @@ async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, la
     await device.submit(Brightness(40))
     assert device.link.connected
     assert device.state.field("brightness").confirmed
-    await device.release()
+    await device.link.release()
 
 
 async def test_a_reconnect_reads_identity_before_the_command_and_state_after(hass, device, lamp) -> None:
@@ -2096,7 +2095,7 @@ async def test_a_reconnect_reads_identity_before_the_command_and_state_after(has
     device.link.hold = True
     await device.refresh()
     assert queries(lamp, Domain.firmware) == 1
-    await device.release()
+    await device.link.release()
     assert device.connection_evidence() is None
     lamp.versions[Domain.firmware] = b"1.09.00"  # updated while disconnected
     before = len(lamp.written)
@@ -2131,7 +2130,7 @@ async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass,
     device = heard(Device(hass, ADDRESS, COUNTED))
     try:
         await device.refresh()
-        await device.release()
+        await device.link.release()
         lamp.written.clear()
         lamp.drop[Domain.physical_ic_count] = MAX_CONSECUTIVE_MISSES + 1
 
@@ -2149,7 +2148,7 @@ async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass,
             await device.submit(SegmentColour((((10,), (4, 5, 6)),)))
         assert [data[12:14] for data in lamp.written if data[:4] == b"\x33\x05\x15\x01"] == [b"\x3f\x00"]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @FIXED_COUNTED_LAMP
@@ -2175,7 +2174,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
         await device.submit(Query(Read.PHYSICAL_IC_COUNT))
         assert device.identity.physical_ic_count == 30
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @FIXED_COUNTED_LAMP
@@ -2189,7 +2188,7 @@ async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass
         assert device.identity.missing == ["installed light count"]
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -2220,7 +2219,7 @@ async def test_dynamic_sections_keep_factory_count_below_section_product(hass, l
         await device.submit(Query(Read.PHYSICAL_IC_COUNT))
         assert (device.identity.current.lights, device.identity.current.segments) == (19, 10)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @COUNTED_LAMP
@@ -2229,7 +2228,7 @@ async def test_cancelled_installed_count_read_retires_the_held_subscription(hass
     device.link.hold = True
     try:
         await device.refresh()
-        await device.release()
+        await device.link.release()
         lamp.written.clear()
         queried = asyncio.Event()
         reply = lamp.query_reply
@@ -2252,7 +2251,7 @@ async def test_cancelled_installed_count_read_retires_the_held_subscription(hass
             await device.submit(Colour((1, 2, 3)))
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @COUNTED_LAMP
@@ -2284,7 +2283,7 @@ async def test_queued_masks_use_the_confirmed_calibration_on_a_held_link(hass, l
         assert isinstance(refused, ValueError)
         assert lamp.clients == [client] and client.connected
     finally:
-        await device.release()
+        await device.link.release()
 
 
 BRIGHTNESS_QUERY = bytes([QUERY_PREFIX, Domain.brightness])
@@ -2323,7 +2322,7 @@ async def test_a_command_goes_ahead_of_the_reads_on_a_new_link(hass, lamp, readi
         assert device.state.reported("brightness") == lamp.brightness
         assert len(lamp.clients) == 1
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_reads_resume_after_each_queued_command(hass, lamp) -> None:
@@ -2342,7 +2341,7 @@ async def test_reads_resume_after_each_queued_command(hass, lamp) -> None:
         assert _queries(lamp).count(BRIGHTNESS_QUERY) == len(commands) + 1
         assert bytes([QUERY_PREFIX, Domain.segments]) in _queries(lamp)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_reads_left_by_a_command_do_not_reopen_a_lost_link(hass, lamp) -> None:
@@ -2363,7 +2362,7 @@ async def test_reads_left_by_a_command_do_not_reopen_a_lost_link(hass, lamp) -> 
         await hass.async_block_till_done()
         assert len(lamp.clients) == 1
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_an_explicit_read_finishes_before_a_queued_command(hass, lamp) -> None:
@@ -2382,7 +2381,7 @@ async def test_an_explicit_read_finishes_before_a_queued_command(hass, lamp) -> 
         command = written.index(bytes([COMMAND_PREFIX, 0x01]))
         assert bytes([QUERY_PREFIX, Domain.segments]) in written[:command]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("due", ["everything", "routine"])
@@ -2409,7 +2408,7 @@ async def test_a_check_on_an_open_released_link_gives_way(hass, lamp, due: str) 
         assert written[written.index(BRIGHTNESS_QUERY) + 1] == POWER_COMMAND
         assert len(lamp.clients) == 1
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("link", ["new", "open"])
@@ -2419,7 +2418,7 @@ async def test_reads_that_give_way_do_not_settle_an_unconfirmed_request(device, 
     assert not await device.submit(Brightness(40))
     lamp.ignore_writes = False
     if link == "new":
-        await device.release()
+        await device.link.release()
     else:
         device.commands.power_changed_outside()
     commands: list[asyncio.Task[bool]] = []
@@ -2468,7 +2467,7 @@ async def test_a_command_cancelled_as_the_reads_wake_does_not_stall_them(hass, l
             await commands[0]
         assert bytes([QUERY_PREFIX, Domain.segments]) in _queries(lamp)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def _refusing(lamp, error: BaseException, times: int, opcode: bytes):
@@ -2566,7 +2565,7 @@ async def test_a_send_that_may_have_arrived_is_not_repeated(device, lamp, failur
 @pytest.mark.parametrize("stuck", ["start_notify", "write_gatt_char"])
 async def test_a_stuck_send_frees_the_light_for_the_next_command(device, lamp, stuck: str) -> None:
     await device.refresh()
-    await device.release()
+    await device.link.release()
     send = getattr(FakeClient, stuck)
     hung: list[FakeClient] = []
 

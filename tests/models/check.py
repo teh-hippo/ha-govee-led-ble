@@ -23,7 +23,6 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
-    COLOUR_SEGMENTS,
     IDENTITY_READS,
     RED,
     STRING_COUNTS,
@@ -48,13 +47,13 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.protocol.writers import parts as part_writers
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
-from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query, colour_segments
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from custom_components.ha_govee_led_ble.studio.projection import templates
 from tests.fake_lamp import mode_colours
 from tests.frames import frame
 from tests.models import factory_lights, supports_static_restore
+from tests.templates import templates
 
 _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_RGB,
@@ -85,7 +84,7 @@ def check(model: Product) -> list[str]:
         ]
     except (ImportError, AttributeError) as error:
         errors.append(
-            f"schema {model.schema} is not generated ({error}): add models/{model.folder}/{model.schema}.ksy,"
+            f"schema {model.schema} is not generated ({error}): add models/{model.product.folder}/{model.schema}.ksy,"
             " then run make protocol"
         )
 
@@ -309,8 +308,8 @@ def _music_targets(model: Resolved) -> list[str]:
                 try:
                     intents.frames(
                         model,
-                        intents.MusicIntent(mode.slug, colour=(1, 2, 3), power_on=False, colour_target=target),
-                    )
+                        intents.MusicIntent(mode.slug, colour=(1, 2, 3), colour_target=target),
+                    )[1:]
                 except (KeyError, TypeError, ValueError) as error:
                     errors.append(f"music {mode.slug} colour target {target} cannot be written: {error}")
     return errors
@@ -361,7 +360,7 @@ def _controls(model: Resolved) -> list[str]:
             or strings is None
             or min(strings.counts) < 1
             or strings.per_string < 1
-            or strings.maximum * strings.per_string > factory_lights(model)
+            or max(strings.counts) * strings.per_string > factory_lights(model)
             or sum(
                 ConnectRead(read) in model.identity_reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )
@@ -518,7 +517,7 @@ def _settings(model: Resolved) -> list[str]:
         supports_static_restore(model)
         and Capability.SEGMENT_BRIGHTNESS in model.capabilities
         and model.evidence(Capability.SEGMENT_BRIGHTNESS) != ACK
-        and model.status.queries.segments is COLOUR_SEGMENTS
+        and model.status.queries.segments is colour_segments
     ):
         errors.append("segment brightness is written, but the segment pages this identity reads carry colour only")
     errors += _controls(model)

@@ -56,7 +56,7 @@ async def test_existing_group_reads_and_writes(hass, lamp, monkeypatch):
             assert await device.submit(action)
             assert frame(0x33, 0x60, setting, *payload) in wire
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
@@ -95,7 +95,7 @@ async def test_only_the_matching_setting_ack_confirms(hass, lamp, monkeypatch, m
             assert await device.submit(action) is (matching == 0)
         assert writes == [frame(0x33, 0x60, 9, 41)]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
@@ -129,7 +129,7 @@ async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypat
         assert len(lamp.clients) == 1
         assert frame(0xAA, 0x60, 9) not in lamp.written
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_unknown_selector_and_damaged_frames_are_not_replies():

@@ -69,7 +69,7 @@ async def test_light_and_base_switch_independently(hass, lamp, code: int) -> Non
         assert isinstance(reply, Reply)
         assert reply.fields == {"power": True, ("part", 0): False, ("part", 1): True}
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
@@ -99,7 +99,7 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
     assert lamp.written == [_frame(query) for query in ("aa 01", "aa 04", "aa 05 01", "aa a5 01", "aa a5 02")]
     lamp.written.clear()
     assert await device.submit(intents.SegmentBrightness((6,), 60))
-    await device.release()
+    await device.link.release()
     assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [_frame("aa a5 02"), _frame("aa 01")]
 
 

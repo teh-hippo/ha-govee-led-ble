@@ -95,7 +95,7 @@ async def test_combined_partial_reply_publishes_only_present_records_without_ret
     )
     assert device.state.value("brightness") == 100
     assert not [packet for packet in lamp.written if packet[:4] == bytes([0xAC, 3, 1, 0xA3])]
-    await device.release()
+    await device.link.release()
 
 
 @GRADUAL_LAMP
@@ -114,7 +114,7 @@ async def test_partial_combined_reply_keeps_earlier_observations(hass, lamp) -> 
     assert device.state.value(("colour", resolve_for(GRADUAL_BULK).segments)) == (255, 255, 255)
     assert len([packet for packet in lamp.written if packet[0] == 0xAC]) == 1
     assert device.link.connected
-    await device.release()
+    await device.link.release()
 
 
 def test_combined_gradual_treats_nonstandard_flag_as_off() -> None:
@@ -137,7 +137,7 @@ async def test_combined_gradual_confirms_a_write_from_a_fresh_reply(hass, lamp) 
     assert await device.submit(SetRegister(Register.GRADUAL, 1))
     assert device.state.value("gradual") == 1
     assert [packet[:5] for packet in lamp.written if packet[0] == 0xAC] == [bytes([0xAC, 3, 2, 0xA5, 0xA3])]
-    await device.release()
+    await device.link.release()
 
 
 @GRADUAL_LAMP
@@ -157,7 +157,7 @@ async def test_partial_combined_reply_cannot_confirm_a_missing_write_value(hass,
     await device.refresh()
     refreshed = device.state.field("gradual")
     assert refreshed.observed == 1 and refreshed.confirmed
-    await device.release()
+    await device.link.release()
 
 
 @_lamp(STRICT_GRADUAL_BULK)
@@ -175,7 +175,7 @@ async def test_strict_combined_reads_retry_each_required_value(hass, lamp, missi
     assert device.state.value("mode") == ("static", 0)
     assert device.state.value("gradual") == 0
     assert device.state.value(("colour", resolve_for(STRICT_GRADUAL_BULK).segments)) == (255, 255, 255)
-    await device.release()
+    await device.link.release()
 
 
 @GRADUAL_LAMP
@@ -233,7 +233,7 @@ async def test_a_complete_bulk_reply_supplies_the_fields_it_actually_reports(has
     assert device.state.value("brightness") == 100
     assert device.state.value(("part", 0)) is False
     assert device.state.value(("part", 1)) is True
-    await device.release()
+    await device.link.release()
 
 
 @LAMP
@@ -244,7 +244,7 @@ async def test_no_part_state_is_invented_when_setup_does_not_report_it(hass, lam
     lamp.clients[-1].notify(frame(0xEE, 0x30, 1, 1, 1, 0))
     assert device.state.value(("part", 0)) is True
     assert device.state.value(("part", 1)) is False
-    await device.release()
+    await device.link.release()
 
 
 def test_partial_duplicate_and_reordered_bulk_replies_never_publish_fields() -> None:
@@ -331,7 +331,7 @@ async def test_partial_bulk_data_does_not_cross_a_planned_reconnection(hass, lam
     async with device.link.session():
         lamp.clients[-1].notify(replies[1])
     assert device.state.value("brightness") == 100
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize("bad", [bytes([0xA3, 0]), bytes([4, 1, 10, 4, 1, 50])], ids=["refused", "duplicate"])

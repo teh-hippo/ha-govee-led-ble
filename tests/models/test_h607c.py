@@ -181,7 +181,7 @@ async def test_part_switch_is_settled_by_its_acknowledgement(
     assert device.state.field(("part", 1)).confirmed is acknowledged
     assert lamp.written[0] == frame(0x33, 0x30, 1, 0)
     assert PARTS not in lamp.written
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize(("mode", "code"), [("stippling", 131), ("splash", 132)])

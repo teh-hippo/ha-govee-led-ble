@@ -97,9 +97,10 @@ def test_truncated_markers_are_refused(payload: bytes) -> None:
     assert err.value.reason is EncryptionReason.INVALID_MARKER
 
 
-def test_v2_handshake_and_key_derivation_match_fixed_vectors() -> None:
+def test_v2_handshake_and_key_derivation_match_fixed_vectors(monkeypatch) -> None:
+    monkeypatch.setattr("os.urandom", lambda size: NONCE)
     assert derive_v2_key(SKU, MAC) == EXPECTED_KEY
-    assert build_v2_request(CLIENT_IV, nonce=NONCE) == EXPECTED_REQUEST
+    assert build_v2_request(CLIENT_IV) == EXPECTED_REQUEST
     assert is_v2_handshake(EXPECTED_RESPONSE) is True
     assert is_v2_handshake(POWER_ON_FRAME) is False
     assert open_v2_response(EXPECTED_RESPONSE) == (DEVICE_IV, EXPECTED_KEY)
@@ -164,11 +165,6 @@ def test_v2_split_handshake_discards_invalid_assembly(invalid: bytes) -> None:
     ("call_fn", "reason"),
     [
         pytest.param(lambda: build_v2_request(b"short"), EncryptionReason.INVALID_KEY_LENGTH, id="bad-iv-size"),
-        pytest.param(
-            lambda: build_v2_request(CLIENT_IV, nonce=b"short"),
-            EncryptionReason.INVALID_KEY_LENGTH,
-            id="bad-nonce-size",
-        ),
         pytest.param(lambda: derive_v2_key(b"ABCD", MAC), EncryptionReason.INVALID_KEY_LENGTH, id="bad-sku-size"),
         pytest.param(
             lambda: open_v2_response(b"\xe7\x11\x01" + EXPECTED_RESPONSE[3:]),
@@ -233,8 +229,6 @@ def test_v2_frame_rejects_invalid_bounds(call_fn, reason: EncryptionReason) -> N
 
 def test_incomplete_handshake_inputs_cannot_start_a_session() -> None:
     with pytest.raises(EncryptionError):
-        build_v1_request(V1Step.session_key, random=b"")
-    with pytest.raises(EncryptionError):
         v1_transform(POWER_ON_FRAME, b"", encrypt=True)
     with pytest.raises(EncryptionError):
         V2Handshake(CLIENT_IV, max_payload=19)
@@ -244,8 +238,9 @@ def test_incomplete_handshake_inputs_cannot_start_a_session() -> None:
         V2Handshake(CLIENT_IV, max_payload=20).receive(SPLIT_RESPONSE[:-1])
 
 
-def test_v1_framing_matches_fixed_vectors_and_keeps_length() -> None:
-    assert build_v1_request(V1Step.session_key, random=bytes(range(17))) == V1_REQUEST
+def test_v1_framing_matches_fixed_vectors_and_keeps_length(monkeypatch) -> None:
+    monkeypatch.setattr("os.urandom", lambda size: bytes(range(size)))
+    assert build_v1_request(V1Step.session_key) == V1_REQUEST
     reply = open_v1_reply(V1_KEY_REPLY)
     assert (reply.step, bytes(reply.body.key)) == (V1Step.session_key, V1_SESSION_KEY)
     assert v1_transform(POWER_ON_FRAME, V1_SESSION_KEY, encrypt=True) == V1_POWER_ON_FRAME

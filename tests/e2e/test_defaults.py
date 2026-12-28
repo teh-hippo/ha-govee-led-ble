@@ -135,7 +135,7 @@ async def test_invalid_defaults_leave_the_previous_lamp_selection_intact(hass) -
     ):
         with pytest.raises(EffectError):
             await defaults.set_scene("desk", target, *pair, {**content, **edit}, UPDATED_AT)
-    assert defaults.saved_scene("desk", "forest", FOREST, 0) == Scene("forest", 0, FOREST.param)
+    assert defaults.saved_scene("desk", "forest", FOREST) == Scene("forest", SAVED_SPEED, FOREST.param)
     assert defaults.saved("desk", model, Brightness(50)) is None
     await defaults.forget_entry("desk")
     assert defaults.saved_scene("desk", "forest", FOREST) is None

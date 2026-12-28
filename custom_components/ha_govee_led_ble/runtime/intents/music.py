@@ -76,7 +76,7 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
         raise ValueError("part palettes require music with separate parts")
     else:
         upload = mode.upload(mode.code, preset.palette, preset.settings) if preset else []
-    return [*([m.commands.writers.power(True)] if intent.power_on else []), *upload, selector]
+    return [m.commands.writers.power(True), *upload, selector]
 
 
 def _music_colour_target(mode: MusicMode, target: str | None, colour: Rgb | None) -> int | None:

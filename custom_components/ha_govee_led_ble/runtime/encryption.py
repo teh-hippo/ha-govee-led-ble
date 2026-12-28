@@ -60,10 +60,6 @@ class EncryptionSession:
         self._held: list[bytes] = []
         self._flag_decided = False
 
-    @property
-    def encrypted(self) -> bool:
-        return self._cipher is not None
-
     def observe_advertisement(self, *, encrypted: bool | None) -> bool:
         """Record an advertisement and report whether the session, open or opening on the old flag, must close."""
         if encrypted is None or encrypted == self._latch.encrypted:

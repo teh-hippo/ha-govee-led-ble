@@ -62,7 +62,6 @@ class GoveeNumber(GoveeEntity, NumberEntity):
             self._attr_native_min_value = float(spec.bounds[0])
         self._attr_translation_key = control
         self._attr_unique_id = f"{self.addr}_{control}"
-        self._attr_entity_registry_visible_default = spec.visible_default
         self._attr_entity_registry_enabled_default = spec.enabled_default
 
     @property

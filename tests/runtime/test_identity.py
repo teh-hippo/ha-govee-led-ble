@@ -50,7 +50,6 @@ def test_listed_id_selects_its_rules_and_others_are_rejected() -> None:
         _ = identity.current
     identity.advertisement(_advertising(LISTED), NAME)
     assert identity.current.lights == 12
-    assert identity.identified.choice == ProtocolRules(LISTED, "10/1")
 
 
 def test_missing_id_waits_for_the_active_scan_then_is_rejected() -> None:

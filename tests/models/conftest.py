@@ -14,4 +14,4 @@ async def listening_device(hass, lamp):
         async with device.link.session():
             yield device, lamp.clients[-1].notify
     finally:
-        await device.release()
+        await device.link.release()

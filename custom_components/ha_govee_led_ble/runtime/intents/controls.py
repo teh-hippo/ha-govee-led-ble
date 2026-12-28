@@ -152,7 +152,7 @@ def _query(m: Resolved, read: ReadName, group: int) -> bytes:
         return bulk_status.query((read,))
     queries = m.status.queries
     if read == Read.POWER:
-        return queries.power()
+        return standard_queries.power()
     if read == Read.APPEARANCE and m.appearance:
         return m.appearance.query()
     if read == Read.PARTS and (part_query := m.status.part_status.query):

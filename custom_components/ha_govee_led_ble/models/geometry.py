@@ -30,10 +30,6 @@ class ConfiguredStrings:
     """The highest count the lamp's reply lays out, which can exceed the counts a user can choose."""
 
     @property
-    def maximum(self) -> int:
-        return max(self.counts)
-
-    @property
     def options(self) -> tuple[tuple[str, int], ...]:
         return tuple((str(count), count) for count in self.counts)
 

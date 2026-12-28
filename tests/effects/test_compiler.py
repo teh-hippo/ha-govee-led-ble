@@ -69,6 +69,7 @@ from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import STANDARD_MUSIC_MODES, strip_music
 from tests.lamps.picture import CAPTURE_REGION_VIDEO
+from tests.templates import templates
 
 type Menu = tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]
 
@@ -279,7 +280,7 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int) -> None:
     content["parameters"]["direction"] = "counterclockwise"
     intent = compile_content(model, content).intent
     assert isinstance(intent, MusicIntent)
-    upload, _, selector = frames(model, replace(intent, sensitivity=50, power_on=False))
+    _, upload, _, selector = frames(model, replace(intent, sensitivity=50))
     assert upload[4:11] == bytes((0x41, code, 1, 1, 2, 3, 1))
     assert selector[:5] == bytes((0x33, 5, 0x13, code, 50))
     assert frames(model, replace(intent, sensitivity=50, sensitivity_only=True)) == [selector]
@@ -288,7 +289,7 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int) -> None:
 def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> None:
     mode = MusicMode("plain", 5, colour_modes=(), default_colour_mode=None, supports_calm=False, label="Plain")
     model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
-    [selector] = frames(model, MusicIntent("plain", 40, power_on=False))
+    [selector] = frames(model, MusicIntent("plain", 40))[1:]
     assert selector[:5] == bytes.fromhex("3305130528")
     with pytest.raises(ValueError, match="has no fixed colour"):
         frames(model, MusicIntent("plain", 40, colour=(1, 2, 3)))
@@ -366,7 +367,7 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
     content.update(parameters={"relative_brightness": 30, "background": [4, 5, 6]}, palette=[[7, 8, 9]])
     intent = compile_content(model, content).intent
     assert isinstance(intent, MusicIntent)
-    upload, _, selector = frames(model, replace(intent, power_on=False))
+    _, upload, _, selector = frames(model, intent)
     assert upload[4:14] == bytes.fromhex("4148010708090405061e")
     assert selector[:5] == bytes.fromhex("3305134863")
 
@@ -393,11 +394,11 @@ def test_counted_palette_music_uses_mode_specific_palette_limits() -> None:
     content["parameters"] = {"relative_brightness": 30}
     compiled = compile_content(model, content)
     assert isinstance(compiled.intent, MusicIntent)
-    sent = frames(model, replace(compiled.intent, power_on=False))
+    sent = frames(model, compiled.intent)[1:]
     assert sent[0][4:17] == bytes.fromhex("4148020102030405060000001e")
     assert sent[-1][:5] == bytes.fromhex("3305134832")
     with pytest.raises(ValueError, match="2 to 3"):
-        frames(model, MusicIntent("hopping", palette=((1, 2, 3),), power_on=False))
+        frames(model, MusicIntent("hopping", palette=((1, 2, 3),)))
 
 
 def test_music_select_parameter_uses_its_declared_wire_value() -> None:
@@ -413,7 +414,7 @@ def test_music_select_parameter_uses_its_declared_wire_value() -> None:
         palette_range=(1, 8),
     )
     model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
-    sent = frames(model, MusicIntent("directional", parameters=(("direction", "down"),), power_on=False))
+    sent = frames(model, MusicIntent("directional", parameters=(("direction", "down"),)))[1:]
     assert sent[0][4:11] == bytes.fromhex("414a0101020301")
     with pytest.raises(ValueError, match="wire values"):
         MusicParameterSpec("select", "up", options=("up", "down"), wire_values=(0,))
@@ -435,14 +436,14 @@ def test_music_body_format_follows_resolved_identity() -> None:
     model = _music_product(strip_music, from_threshold=compact)
     standard = resolve_for(model, firmware="1.00.00")
     resolved_compact = resolve_for(replace(model, sku="MUSICCOUNTED"), firmware="2.00.00")
-    intent = MusicIntent("hopping", sensitivity=50, power_on=False)
+    intent = MusicIntent("hopping", sensitivity=50)
     assert frames(standard, intent) != frames(resolved_compact, intent)
-    assert frames(resolved_compact, intent)[0][4:14] == bytes.fromhex("41480101020300000019")
+    assert frames(resolved_compact, intent)[1][4:14] == bytes.fromhex("41480101020300000019")
 
 
 @pytest.mark.parametrize("field", ["brightness_algorithm", "unknown_type_high", "unknown_type_low"])
 def test_named_layer_flags_are_range_checked(field: str) -> None:
-    content = copy.deepcopy(projection.templates(MODEL)[ADVANCED])
+    content = copy.deepcopy(templates(MODEL)[ADVANCED])
     content["layers"][0][field] = 16
 
     with pytest.raises(EffectError):
@@ -823,7 +824,7 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
     ):
         with pytest.raises(EffectError):
             compile_content(model, content)
-    intent = replace(compile_content(model, {**base, "colour_target": "left"}).intent, power_on=False)
+    intent = compile_content(model, {**base, "colour_target": "left"}).intent
     other_identity = _music_model(
         (
             MusicMode(
@@ -840,11 +841,11 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
     with pytest.raises(ValueError, match="no colour target"):
         frames(other_identity, intent)
     with pytest.raises(ValueError, match="fixed colour"):
-        frames(model, MusicIntent("rhythm", colour_target="left", power_on=False))
+        frames(model, MusicIntent("rhythm", colour_target="left"))
 
 
 def test_targeted_music_cannot_use_a_selector_that_discards_the_target() -> None:
-    intent = MusicIntent("rhythm", colour=(1, 2, 3), colour_target="left", power_on=False)
+    intent = MusicIntent("rhythm", colour=(1, 2, 3), colour_target="left")
     with pytest.raises(ValueError, match="cannot target"):
         frames(PAIRED_MUSIC, replace(intent, sensitivity_only=True))
 
@@ -886,10 +887,10 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
     content = {"kind": "music", "mode": "rhythm", "sensitivity": 30, "colour": [1, 2, 3], "colour_target": "left"}
     with pytest.raises(EffectError):
         compile_content(model, {**content, "calm": True})
-    intent = replace(compile_content(model, content).intent, power_on=False)
+    intent = compile_content(model, content).intent
     old = resolve_for(product, firmware="1.00.00")
     new = resolve_for(product, firmware="2.00.00")
-    assert frames(new, intent)[0][7] == 1
+    assert frames(new, intent)[1][7] == 1
     with pytest.raises(ValueError, match="no colour target"):
         frames(old, intent)
 

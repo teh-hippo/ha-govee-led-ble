@@ -484,8 +484,6 @@ def test_uploaded_floor_music_has_no_inline_colour(sku: str, code: int) -> None:
 def test_energetic_takes_a_fixed_colour_on_splash_lamps(sku, protocol) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol)
     assert catalogue(model)["music"]["settings"]["energetic"]["colour"]
-    selected = intents.frames(model, intents.MusicIntent("energetic", 50, colour=(1, 2, 3), power_on=False))
+    selected = intents.frames(model, intents.MusicIntent("energetic", 50, colour=(1, 2, 3)))[1:]
     assert selected == [frame(0x33, 5, 0x13, 5, 50, 0, 1, 1, 2, 3)]
-    assert intents.frames(model, intents.MusicIntent("energetic", 50, power_on=False)) == [
-        frame(0x33, 5, 0x13, 5, 50, 0, 0)
-    ]
+    assert intents.frames(model, intents.MusicIntent("energetic", 50))[1:] == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]

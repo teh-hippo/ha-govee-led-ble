@@ -5,7 +5,7 @@ from typing import Any
 from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
-from ..effects.templates import layered_template, native_template_id, own_templates
+from ..effects.templates import native_template_id
 from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
 from ..models.video import Video, VideoControl
@@ -92,21 +92,6 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
         "scenes": scenes,
         "layout": {"max_groups": model.scene_grouping.most, "min_group_lights": MIN_GROUP_LIGHTS},
     }
-
-
-def templates(model: Resolved) -> dict[str, dict[str, Any]]:
-    found = {
-        f"template:native-diy:{preset.preset_id}": layered_template(model, preset.preset_id)
-        for preset in model.layered_presets
-    }
-    found.update(
-        {
-            native_template_id(model, preset): native_content(preset.body, preset.family, preset_id=preset.preset_id)
-            for preset in model.native_presets
-        }
-    )
-    found.update(own_templates(model))
-    return found
 
 
 def video_settings(model: Resolved) -> tuple[VideoSetting, ...]:

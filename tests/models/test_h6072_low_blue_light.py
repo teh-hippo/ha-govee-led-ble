@@ -48,7 +48,7 @@ async def test_low_blue_toggle_preserves_zero_from_reply(hass, lamp) -> None:
     assert [packet[:7] for packet in lamp.written] == [bytes((0x33, 0xBA, 1, 1, 100, 100, 0))]
     assert device.state.field("low_blue_light_enabled").confirmed
     assert device.state.field("low_blue_light_enabled").observed is False
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -64,7 +64,7 @@ async def test_low_blue_slider_writes_enabled_and_level_without_readback(hass, l
     assert device.state.value("low_blue_light_level") == level
     assert device.state.field("low_blue_light_level").observed == 100
     assert device.state.field("low_blue_light_level").confirmed
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -76,7 +76,7 @@ async def test_low_blue_slider_rejects_invalid_values_without_writing(hass, lamp
     with pytest.raises(ValueError, match="invalid low-blue-light setting"):
         await device.submit(_low_blue(True, level))
     assert not lamp.written
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -90,7 +90,7 @@ async def test_low_blue_refusal_withdraws_both_requested_values(hass, lamp) -> N
     assert device.state.value("low_blue_light_enabled") is False
     assert device.state.value("low_blue_light_level") == 100
     assert lamp.low_blue_light == (False, 100)
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -103,7 +103,7 @@ async def test_low_blue_unknown_level_uses_fallback_without_observing_it(hass, l
     assert lamp.low_blue_light == (False, 100)
     assert device.state.field("low_blue_light_level").observed is None
     assert device.state.value("low_blue_light_level") is None
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -120,7 +120,7 @@ async def test_low_blue_queued_slider_does_not_change_in_flight_toggle(hass, lam
 
     assert all(await asyncio.gather(toggle, slider))
     assert [packet[6] for packet in lamp.written if packet[:3] == b"\x33\xba\x01"] == [100, 1]
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -134,7 +134,7 @@ async def test_low_blue_matching_reply_cannot_replace_missing_ack(hass, lamp) ->
     assert device.state.field("low_blue_light_level").observed == 1
     assert not device.state.field("low_blue_light_enabled").confirmed
     assert not device.state.field("low_blue_light_level").confirmed
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP
@@ -148,7 +148,7 @@ async def test_low_blue_toggle_uses_last_acknowledged_level_after_unanswered_wri
 
     assert await device.submit(_low_blue(False))
     assert lamp.low_blue_light == (False, 20)
-    await device.release()
+    await device.link.release()
 
 
 @LOW_BLUE_LAMP

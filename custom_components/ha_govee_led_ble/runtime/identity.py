@@ -15,7 +15,7 @@ from ..models.identity import (
     discovery_sku,
     name_form,
 )
-from ..models.product import Identified, Product, Resolved
+from ..models.product import Product, Resolved
 from ..models.status import ConnectRead, Read, ReadName
 from ..models.versions import parse
 from ..protocol.advertisement import ProtocolId, protocol_id
@@ -183,10 +183,6 @@ class Identity:
             configured_strings=self.configured_strings if installed else None,
             scene_groups=self.scene_groups if installed else (),
         )
-
-    @property
-    def identified(self) -> Identified:
-        return self._identified
 
     def factory_geometry(self) -> Geometry:
         return self.resolve(installed=False).geometry

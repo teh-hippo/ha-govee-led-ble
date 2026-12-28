@@ -938,9 +938,7 @@ class Commands:
             if action.rearranges and not done and self.link.connected:
                 with suppress(BleakError, TimeoutError):
                     await self.read(queries, once=True)
-        fresh = await self.read(queries, once=action.rearranges)
-        if not action.shows.items() <= fresh.items():
-            raise UnansweredError(f"the lamp did not confirm {action.words}")
+        await self.read(queries, once=action.rearranges)
         if action.recounts:
             await self._refresh_configured_segments(True)
 

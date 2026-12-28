@@ -118,7 +118,7 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
         starts = [packet[:5] for packet in lamp.written if packet.startswith(b"\x33\x05\x04")]
         assert starts == ([b"\x33\x05\x04" + selector.to_bytes(2, "little")] if response == "accepted" else [])
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -169,4 +169,4 @@ async def test_h6199_waits_before_layer_writes_on_hardware_1x_and_never_before_p
             else:
                 assert not [event for event in events if event != "write"]
     finally:
-        await device.release()
+        await device.link.release()

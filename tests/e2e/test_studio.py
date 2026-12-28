@@ -846,7 +846,7 @@ async def test_apply_refuses_changed_identity_before_upload(hass, setup_entry, l
     device = coordinator.device
     studio = get_studio(hass)
     assert studio is not None
-    await device.release()
+    await device.link.release()
     mark = len(lamp.written)
     changed = resolve_for(MODEL, firmware="1.05.00")
 
@@ -870,7 +870,7 @@ async def test_live_refuses_changed_identity_before_upload(hass, setup_entry, la
     coordinator = entry.runtime_data
     client = await hass_ws_client(hass)
     device = coordinator.device
-    await device.release()
+    await device.link.release()
     mark = len(lamp.written)
     lamp.versions[Domain.firmware] = b"1.05.00"
     assert (await live(client, entry, 1, FADE))["success"]

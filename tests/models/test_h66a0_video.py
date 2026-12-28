@@ -61,7 +61,7 @@ async def test_profile_edits_and_confirms_each_style_independently(hass, lamp) -
         assert not await device.submit(compile_content(model, {**template, key: "solid"}).intent)
         assert not device.state.field("video_picture_style").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
@@ -86,7 +86,7 @@ async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp)
             assert not await device.submit(intent)
             assert not device.state.field("hdr_contrast").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("identity", ["1/1", "2/1"])
@@ -158,7 +158,7 @@ async def test_blank_screen_read_reports_the_lamp_policy_after_an_ack(hass, lamp
         assert await device.submit(Query(Read.BLANK_SCREEN))
         assert device.state.field("blank_screen").observed == (True, setting.policy)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_profiles_keep_source_and_style_independent() -> None:

@@ -360,7 +360,7 @@ async def test_projector_audio_uses_fresh_track_and_confirms_settings(hass, lamp
     submit = entry.runtime_data.submit
     volume = "number.govee_h6093_speaker_volume"
     lamp.volume = 255
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     await entry.runtime_data.async_refresh()
     assert float(hass.states.get(volume).state) == 255
     for register, value in (("local_volume", 101), ("local_volume", 0), ("local_sound", 254)):

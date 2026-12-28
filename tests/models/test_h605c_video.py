@@ -77,7 +77,7 @@ async def device(hass, lamp):
     lamp.mode = INITIAL
     device = heard(Device(hass, ADDRESS, MODEL.product))
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize("submode", list(CaptureStyle))
@@ -110,7 +110,7 @@ async def test_silent_zone_register_leaves_inline_video_usable(hass, lamp) -> No
         await device.refresh()
         assert device.state.reported(key) == (60, 70, 80, 90)
         assert lamp.written.count(query) == 1
-        await device.release()
+        await device.link.release()
 
         lamp.drop[domain] = 100
         await device.refresh()
@@ -123,7 +123,7 @@ async def test_silent_zone_register_leaves_inline_video_usable(hass, lamp) -> No
         assert lamp.mode == bytes([0, 2, 1, *INITIAL[3:]])
         assert not any(item[:2] == bytes([COMMAND_PREFIX, domain]) for item in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_profile_compiles_into_one_inline_zone_write(device, lamp) -> None:
@@ -171,7 +171,7 @@ async def test_two_submode_boolean_request_can_enter_video(hass, lamp) -> None:
         assert await device.submit(replace(FULL, capture=None, whole_screen=False))
         assert lamp.mode == bytes([0, 0, 1, 40, 0, 1, 0, 12, 23, 34, 45])
     finally:
-        await device.release()
+        await device.link.release()
 
 
 async def test_complete_profile_can_enter_video(device, lamp) -> None:

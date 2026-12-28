@@ -84,7 +84,6 @@ NO_UPLOADS = _camera("1.05.00", "3.00.00")
 SELECTOR_ONLY = _camera("1.06.00", "1.00.05", protocol=1)
 COUNTED_UPLOADS = _camera("1.06.01", "1.00.05", protocol=1)
 MUSIC_MODE_0C = 0x0C
-MULTI = 0x05  # the opcode carrying mode selectors
 ADDR = "aabbccddeeff"
 CAMERA_ROWS = {
     ("select", f"{ADDR}_strip_direction"),
@@ -183,7 +182,7 @@ async def test_video_modes_are_the_default_effects_and_run(hass, setup_entry, la
     assert "unconfirmed_state_fields" not in state.attributes
     assert not any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
     (entry,) = hass.config_entries.async_entries(DOMAIN)
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     await entry.runtime_data.async_refresh()
     assert any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
 

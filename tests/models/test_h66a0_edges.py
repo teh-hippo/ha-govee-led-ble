@@ -67,7 +67,7 @@ async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
         ]
         assert not device.state.field("relative_brightness").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [SPEAKS], indirect=True)
@@ -90,7 +90,7 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
         assert lamp.mode[1] == 1
         assert [f for f in lamp.written if f[1] == 0xAE or f[:3] == b"\x33\xa9\x0b"] == [frame(0xAA, 0xAE, 1)]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)
@@ -108,4 +108,4 @@ async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> N
         assert await device.submit(EdgeBrightness(levels))
         assert [f for f in lamp.written if f[1] == 0xAE] == [query, frame(0x33, 0xAE, 1, count, *levels, 42, 17), query]
     finally:
-        await device.release()
+        await device.link.release()

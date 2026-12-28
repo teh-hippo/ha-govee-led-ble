@@ -27,10 +27,17 @@ types:
       - id: opcode
         type: u1
         enum: standard_commands::command_op
-        valid: standard_commands::command_op::multi
+        valid:
+          any-of:
+            - standard_commands::command_op::multi
+            - standard_commands::command_op::power
       - id: body
         size: 17
-        type: multi
+        type:
+          switch-on: opcode
+          cases:
+            'standard_commands::command_op::multi': multi
+            'standard_commands::command_op::power': standard_commands::power_cmd
   multi:
     seq:
       - id: sub

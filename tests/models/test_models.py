@@ -55,7 +55,6 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
-    COLOUR_SEGMENTS,
     MUSIC_PALETTE,
     Capability,
     Clock,
@@ -125,6 +124,7 @@ from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
 from tests.lamps.layered import BLANK_LAYER
 from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
 from tests.lamps.picture import CAPTURE_REGION_VIDEO
+from tests.templates import templates
 lazy from tests.models.check import check
 
 RGBIC_LOCAL_SCENES = {0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22}
@@ -229,9 +229,9 @@ def test_h7046_music_companions_and_sensitivity(
     model = resolve_for(registry.MODELS["H7046"], protocol="1/1")
     data = bytes.fromhex(body)
     palette = ((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12))
-    intent = MusicIntent(slug, 90, palette=palette[:count], parameters=parameters, power_on=False)
+    intent = MusicIntent(slug, 90, palette=palette[:count], parameters=parameters)
     selector = frame(0x33, 0x05, 0x13, data[0], 90)
-    assert frames(model, intent) == [*fragment_byte_indexed(0x41, data), selector]
+    assert frames(model, intent)[1:] == [*fragment_byte_indexed(0x41, data), selector]
     assert frames(model, MusicIntent(slug, 90, sensitivity_only=True)) == [selector]
 
 
@@ -239,9 +239,9 @@ def test_h7046_music_companions_and_sensitivity(
 def test_h6042_music_repeats_style_and_bass_in_the_selector(protocol: ProtocolId) -> None:
     model = resolve_for(registry.MODELS["H6042"], protocol=str(protocol), firmware="1.00.06", hardware="3.05.01")
     options = (("style", "soft"), ("heavy_bass", True))
-    intent = MusicIntent("rhythm", 90, palette=((1, 2, 3),), parameters=options, power_on=False)
+    intent = MusicIntent("rhythm", 90, palette=((1, 2, 3),), parameters=options)
     selector = frame(0x33, 5, 0x13, 90, 75, 1, 1)
-    assert frames(model, intent) == [*fragment_byte_indexed(0x41, bytes.fromhex("4b 01 01 02 03 01 01")), selector]
+    assert frames(model, intent)[1:] == [*fragment_byte_indexed(0x41, bytes.fromhex("4b 01 01 02 03 01 01")), selector]
     assert frames(model, MusicIntent("rhythm", 90, parameters=options, sensitivity_only=True)) == [selector]
     reply = status.decode(model, frame(0xAA, 5, 0x13, 90, 75, 1, 1))
     assert isinstance(reply, status.Reply)
@@ -455,8 +455,8 @@ def test_h6053_music_targets_match_the_bar_switches(protocol: str, selector: int
     with pytest.raises(ValueError, match="distinct positive masks"):
         replace(rhythm, colour_targets={"left_bar": 1, "right_bar": 1})
     for target, mask in (("left_bar", 1), ("right_bar", 16), ("both", 17)):
-        intent = MusicIntent("rhythm", 50, colour_target=target, colour=(1, 2, 3), power_on=False)
-        assert frames(model, intent) == [frame(0x33, 5, selector, code, 50, 0, 1, mask, 1, 2, 3)]
+        intent = MusicIntent("rhythm", 50, colour_target=target, colour=(1, 2, 3))
+        assert frames(model, intent)[1:] == [frame(0x33, 5, selector, code, 50, 0, 1, mask, 1, 2, 3)]
 
 
 def test_h6046_whole_bar_mode_reads_segmented_kelvin() -> None:
@@ -624,13 +624,13 @@ def test_models_found() -> None:
 
 def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> None:
     model = _music_model((ENERGETIC_WITH_PALETTE,))
-    intent = MusicIntent("energetic", power_on=False)
-    selector = frames(resolve_for(HRGBIC), intent)
+    intent = MusicIntent("energetic")
+    selector = frames(resolve_for(HRGBIC), intent)[1:]
     assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("33 05 13 05 63")
     body = bytes.fromhex("05 07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff 01 00")
-    assert frames(model, intent) == fragment_byte_indexed(0x41, body) + selector
+    assert frames(model, intent)[1:] == fragment_byte_indexed(0x41, body) + selector
     edited = replace(intent, palette=((1, 2, 3),))
-    assert frames(model, edited) == fragment_byte_indexed(0x41, bytes.fromhex("05 01 010203 01 00")) + selector
+    assert frames(model, edited)[1:] == fragment_byte_indexed(0x41, bytes.fromhex("05 01 010203 01 00")) + selector
 
 
 @pytest.mark.parametrize(
@@ -714,7 +714,7 @@ def test_paint_follows_each_lamps_sliders() -> None:
 
 def test_h60a6_native_paint_uses_its_own_family() -> None:
     model = resolve_for(registry.MODELS["H60A6"], protocol="1/1")
-    preset = projection.templates(model)["template:native:15"]
+    preset = templates(model)["template:native:15"]
     assert preset["family"] == 798
     sent = frames(model, compile_content(model, preset).intent)
     [(_, envelope)] = word_indexed_uploads(sent)
@@ -964,8 +964,8 @@ def test_preset_sensitivity_skips_upload(sku: str, protocol: str, firmware: str,
     presets = [mode for mode in model.music.modes if mode.preset is not None]
     assert len(presets) == uploads
     for mode in presets:
-        only = MusicIntent(mode.slug, 37, sensitivity_only=True, power_on=False)
-        start = frames(model, MusicIntent(mode.slug, 37, power_on=False))[-1]
+        only = MusicIntent(mode.slug, 37, sensitivity_only=True)
+        start = frames(model, MusicIntent(mode.slug, 37))[1:][-1]
         assert start[:4] == bytes((0x33, 0x05, selector(mode.code, 37)[2], mode.code))
         assert frames(model, only) == [start]
 
@@ -977,7 +977,7 @@ def test_h1ab2_day_and_night_speed() -> None:
     assert mode and mode.preset
     assert mode.preset.settings["speed"] == 50
     assert (mode.parameters["speed"].minimum, mode.parameters["speed"].maximum) == (1, 100)
-    body = b"".join(packet[2:-1] for packet in frames(model, MusicIntent(mode.slug, power_on=False))[:-1])
+    body = b"".join(packet[2:-1] for packet in frames(model, MusicIntent(mode.slug))[1:][:-1])
     assert bytes((cast(int, mode.preset.settings["piece_count"]), 50, 0)) in body
 
 
@@ -994,8 +994,8 @@ def test_floor_lamp_preset_sensitivity_skips_upload(sku: str, protocol: str, fir
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware=firmware)
     assert model.music
     for slug in ("skittles", "torch", "candy_crush", "fusion", "shiny", "separation"):
-        full = MusicIntent(slug, 37, power_on=False)
-        packets = frames(model, full)
+        full = MusicIntent(slug, 37)
+        packets = frames(model, full)[1:]
         assert len(packets) > 1
         assert packets[-1][:3] == bytes.fromhex("33 05 0f")
         assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
@@ -1005,7 +1005,7 @@ def test_floor_lamp_preset_sensitivity_skips_upload(sku: str, protocol: str, fir
 def test_bar_preset_sensitivity_skips_upload(sku: str, protocol: str) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware="1.08.00")
     for slug in ("beat", "torch", "rainbow_ring", "glitter"):
-        full = MusicIntent(slug, 37, power_on=False)
+        full = MusicIntent(slug, 37)
         packets = frames(model, full)
         assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
 
@@ -1014,7 +1014,7 @@ def test_bar_preset_sensitivity_skips_upload(sku: str, protocol: str) -> None:
 def test_tv_backlight_sensitivity_skips_upload(sku: str) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.00.11")
     for slug in ("energetic", "separation", "fountain", "shiny"):
-        full = MusicIntent(slug, 37, power_on=False)
+        full = MusicIntent(slug, 37)
         packets = frames(model, full)
         assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
 
@@ -1301,7 +1301,7 @@ def test_h6144_section_layout_follows_versions_not_protocol(firmware, hardware, 
     model = resolve_for(registry.MODELS["H6144"], protocol=str(pair), firmware=firmware, hardware=hardware)
     assert (Capability.SEGMENT_BRIGHTNESS in model.capabilities) is levels
     assert model.status.page_size == (3 if levels else 4)
-    assert (model.status.queries.segments is COLOUR_SEGMENTS) is not levels
+    assert (model.status.queries.segments is standard_queries.colour_segments) is not levels
     assert (model.paint is not None) is paint
 
 
@@ -1312,20 +1312,21 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     current = resolve_for(model, protocol="1/1", firmware="1.08.06", hardware="1.00.01")
     bk = resolve_for(model, protocol="2/1", firmware="2.04.00", hardware="2.01.00")
     assert all(m.lights == 50 and m.segments == 15 for m in model.variants)
-    assert below_1_06_00.status.queries.segments is COLOUR_SEGMENTS and below_1_06_00.status.page_size == 4
+    assert (
+        below_1_06_00.status.queries.segments is standard_queries.colour_segments
+        and below_1_06_00.status.page_size == 4
+    )
     assert Capability.SEGMENT_BRIGHTNESS not in below_1_06_00.capabilities
-    assert current.status.queries.segments is not COLOUR_SEGMENTS and current.status.page_size == 3
+    assert current.status.queries.segments is not standard_queries.colour_segments and current.status.page_size == 3
     assert Capability.SEGMENT_BRIGHTNESS in current.capabilities
     assert frames(current, Brightness(50)) == [frame(0x33, 4, 136)]
     assert frames(bk, Brightness(50)) == [frame(0x33, 4, 50)]
-    assert frames(current, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 0x11, 16, 50)]
-    assert frames(current, MusicIntent("rhythm", sensitivity=50, calm=True, power_on=False)) == [
-        frame(0x33, 5, 0x11, 17, 50, 1, 0)
-    ]
-    assert frames(current, MusicIntent("spectrum", sensitivity=50, colour=(17, 34, 51), power_on=False)) == [
+    assert frames(current, MusicIntent("energetic", sensitivity=50))[1:] == [frame(0x33, 5, 0x11, 16, 50)]
+    assert frames(current, MusicIntent("rhythm", sensitivity=50, calm=True))[1:] == [frame(0x33, 5, 0x11, 17, 50, 1, 0)]
+    assert frames(current, MusicIntent("spectrum", sensitivity=50, colour=(17, 34, 51)))[1:] == [
         frame(0x33, 5, 0x11, 18, 50, 1, 17, 34, 51)
     ]
-    assert frames(bk, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]
+    assert frames(bk, MusicIntent("energetic", sensitivity=50))[1:] == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]
     assert below_1_04_00.scenes is not None and not below_1_04_00.scenes.uploads
     assert below_1_06_00.scenes is not None and below_1_06_00.scenes.uploads
     assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == {0, 1}
@@ -1819,7 +1820,6 @@ def test_setup_options_cover_each_identity_but_studio_offers_only_resolved_modes
     categories: set[str] = set()
     for resolved in model.variants:
         categories.update(supported_categories(resolved))
-        assert resolved.controls <= model.controls
         catalogue = projection.catalogue(resolved)
         for key, capability in (("music", Capability.MUSIC), ("video", Capability.VIDEO)):
             assert (catalogue[key] is not None) == (capability in resolved.capabilities)

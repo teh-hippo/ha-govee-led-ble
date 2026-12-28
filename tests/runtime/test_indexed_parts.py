@@ -93,7 +93,7 @@ async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty
         assert device.identity.hardware == expected
         assert not device.identity.missing
         assert lamp.written[-1][:2] == b"\xaa\x36"
-        await device.release()
+        await device.link.release()
     assert sum(packet[:2] == b"\xaa\x07" for packet in lamp.written) == MAX_CONSECUTIVE_MISSES + 6
 
 
@@ -119,7 +119,7 @@ async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None
     with pytest.raises(BleakError, match="send failed"):
         await device.refresh()
     assert attempts == 4  # the send and its resends, then no further identity interval
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -130,12 +130,12 @@ async def test_optional_indexed_read_seeds_only_heads_and_silence_stays_unknown(
     await device.refresh()
     assert [device.state.field(("part", n)).observed for n in range(3)] == [True, False, True]
     assert device.state.value("power") is None
-    await device.release()
+    await device.link.release()
     lamp.drop[Domain.indexed_parts] = 1
     device = heard(Device(hass, ADDRESS, MODEL))
     await device.refresh()
     assert [device.state.value(("part", n)) for n in range(3)] == [None, None, None]
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -152,7 +152,7 @@ async def test_indexed_ack_updates_master_without_read(hass, lamp) -> None:
     assert [device.state.value(("part", n)) for n in (0, 2)] == [True, True]
     assert device.state.value("power") is True
     assert device.state.field("power").observed is None
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -166,7 +166,7 @@ async def test_indexed_unknown_heads_cannot_prove_all_off(hass, lamp) -> None:
     assert await device.submit(PartPower("middle", True))
     assert device.state.value("power") is True
     assert device.state.value(("part", 0)) is None
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -187,7 +187,7 @@ async def test_indexed_last_event_wins_even_within_one_write(hass, lamp, monkeyp
     assert device.state.value("power") is not report_first
     assert device.state.value(("part", 1)) is not report_first
     assert device.state.field(("part", 1)).observed is True
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -230,7 +230,7 @@ async def test_indexed_report_is_not_ack_and_a_late_ack_cannot_answer_the_next_w
     next_index = next(part.enable for part in RESOLVED.parts if part.key == next_key)
     assert not device.state.field(("part", next_index)).confirmed
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 2
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -262,7 +262,7 @@ async def test_indexed_competing_writes_keep_newer_generation_and_refusal(hass, 
     assert first_ack.is_set() and results[0] is True and isinstance(results[1], RejectedError)
     assert device.state.field(("part", 0)).requested is None
     assert len(lamp.written) == 2
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -313,7 +313,7 @@ async def test_cancelled_queued_head_withdraws_only_its_unsent_generation(hass, 
         assert await replacement
         assert not device.state.field(("part", 1)).pending
     assert device.state.value(("part", 1)) is True
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -367,7 +367,7 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
     await device.refresh()
     assert device.state.value(("part", 0)) is True and device.state.field(("part", 0)).observed is True
     assert sum(packet[:2] == b"\x33\x36" for packet in lamp.written) == 1
-    await device.release()
+    await device.link.release()
 
 
 @INDEXED_LAMP
@@ -400,4 +400,4 @@ async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lam
     assert device.state.field(("part", 0)).requested is None
     assert device.state.value(("part", 0)) is False
     assert not device.link.connected
-    await device.release()
+    await device.link.release()

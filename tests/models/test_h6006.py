@@ -26,7 +26,7 @@ LAMP_SKU = "H6006"
 async def device(hass, lamp):
     device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize("intent", [Colour((17, 34, 51)), ColourTemp(4000)])

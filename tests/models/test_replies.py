@@ -34,7 +34,6 @@ from tests.identified import protocol_ids, resolve_for
 from tests.models import check
 
 MODELS_DIR = Path(registry.__file__).parent
-FOLDERS = sorted({model.folder for model in MODELS.values()})
 # How bytes travel, and a colour's three bytes.
 COMMON = {"framing", "upload", "upload16", "counted_upload", "standard_status"}
 COMMON_TYPES = {"shared_values::rgb"}
@@ -217,9 +216,7 @@ def test_h8604_music_keeps_a_zero_before_the_fixed_colour(mode: str, calm: bool 
         wifi_firmware="2.02.11",
         wifi_hardware="2.01.11",
     )
-    (frame_sent,) = intents.frames(
-        model, intents.MusicIntent(mode, sensitivity=50, calm=calm, colour=colour, power_on=False)
-    )
+    (frame_sent,) = intents.frames(model, intents.MusicIntent(mode, sensitivity=50, calm=calm, colour=colour))[1:]
     assert frame_sent == frame(*bytes.fromhex(sent))
 
 
@@ -322,7 +319,7 @@ def test_h607c_brightness_report_is_its_second_byte() -> None:
 @pytest.mark.parametrize(("calm", "style"), [(True, 0), (False, 1)])
 def test_h6199_protocol_1_1_rhythm_style(calm: bool, style: int) -> None:
     model = resolve_for(MODELS["H6199"], firmware="1.07.02", hardware="1.00.01", protocol="1/1")
-    (sent,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=50, calm=calm, power_on=False))
+    (sent,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=50, calm=calm))[1:]
     assert sent[:6] == bytes([0x33, 0x05, 0x0C, 0x05, 50, style])
 
 
@@ -400,8 +397,8 @@ def test_device_music_selection_is_acknowledged_but_reported_by_style(sku: str) 
                 assert event.inline_music and event.inline_music.style == style
                 assert event.inline_music.colour == (17, 34, 51)
                 assert explain(model, packet) is None
-        soft = intents.MusicIntent("soft", 50, power_on=False)
-        assert intents.frames(model, soft) == [frame(0x33, 5, 0x13, 1, 50)]
+        soft = intents.MusicIntent("soft", 50)
+        assert intents.frames(model, soft)[1:] == [frame(0x33, 5, 0x13, 1, 50)]
         assert intents.evidence(model, soft) == ACK
         for hardware, expected, evidence in (
             ("2.01.00", 1, Read.COLOUR_MODE),
@@ -1241,7 +1238,7 @@ async def test_bar_power_recovery_reads_mode_brightness_then_both_pages(setup_en
         lamp.written.clear()
         await device.commands.refresh()
     finally:
-        await device.release()
+        await device.link.release()
     assert [packet[1] for packet in lamp.written] == [5, 4, 0xA5, 0xA5]
     assert [packet[2] for packet in lamp.written[-2:]] == [1, 2]
 
@@ -1432,12 +1429,10 @@ def test_music_colour_minimums_belong_to_each_lamp(
     modes = {mode.slug: mode for mode in model.music.modes}
     for slug, minimum in minimums.items():
         assert modes[slug].palette_range == (minimum, 8)
-        intents.frames(model, intents.MusicIntent(slug, 50, palette=((255, 0, 0),) * minimum, power_on=False))
+        intents.frames(model, intents.MusicIntent(slug, 50, palette=((255, 0, 0),) * minimum))[1:]
         if minimum > 1:
             with pytest.raises(ValueError, match="palette must contain"):
-                intents.frames(
-                    model, intents.MusicIntent(slug, 50, palette=((255, 0, 0),) * (minimum - 1), power_on=False)
-                )
+                intents.frames(model, intents.MusicIntent(slug, 50, palette=((255, 0, 0),) * (minimum - 1)))[1:]
 
 
 @pytest.mark.parametrize(
@@ -1452,7 +1447,7 @@ def test_music_colour_minimums_belong_to_each_lamp(
 )
 def test_corrected_music_commands(sku: str, mode: str, sent: str) -> None:
     model = resolve_for(registry.MODELS[sku], firmware="2.05.00", hardware="3.02.00", protocol=str(ProtocolId(1, 1)))
-    first, *rest = intents.frames(model, intents.MusicIntent(mode, 50, power_on=False))
+    first, *rest = intents.frames(model, intents.MusicIntent(mode, 50))[1:]
     assert first.startswith(bytes.fromhex(sent))
     if mode == "day_and_night":
         assert rest[0][11:14] == bytes((6, 20, 0))

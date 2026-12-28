@@ -25,6 +25,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Sce
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
 from tests.identified import resolve_for
+from tests.templates import templates
 
 ACCUMULATION = resolve_for(lamps.ACCUMULATION)
 HRGBIC = resolve_for(lamps.HRGBIC)
@@ -81,7 +82,7 @@ def test_accumulation_template_round_trips_and_uses_its_upload_route(variant, li
     )
     template = catalogue_template(model, f"template:native:{variant}")
     assert projection.catalogue(model)["accumulations"][variant]["id"] == f"template:native:{variant}"
-    assert projection.templates(model)[f"template:native:{variant}"] == template
+    assert templates(model)[f"template:native:{variant}"] == template
     compiled = compiler.compile_content(model, template)
     assert isinstance(compiled.intent, NativeEffect)
     body = compiled.intent.body
@@ -163,7 +164,7 @@ def test_native_effect_rejects_an_unsupported_upload_format() -> None:
 @pytest.mark.parametrize("preset_id", [1, 2])
 def test_existing_native_template_ids_resolve_through_generic_defaults(preset_id) -> None:
     template_id = f"template:native:{preset_id}"
-    assert catalogue_template(NATIVE, template_id) == projection.templates(NATIVE)[template_id]
+    assert catalogue_template(NATIVE, template_id) == templates(NATIVE)[template_id]
 
 
 @pytest.mark.parametrize("template_id", ["template:native:-1", "template:native:01", "template:native:2"])
@@ -361,7 +362,7 @@ def test_invalid_diy_layer_values_are_refused(field, value) -> None:
 
 
 def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monkeypatch) -> None:
-    folder = tmp_path / NATIVE.folder
+    folder = tmp_path / NATIVE.product.folder
     folder.mkdir()
     effects = []
     for i, content in enumerate((DIY, PAINT), 1):
@@ -385,7 +386,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         json.dumps(
             {
                 "schema_version": 1,
-                "sku": NATIVE.folder.upper(),
+                "sku": NATIVE.product.folder.upper(),
                 "categories": [{"id": 1, "name": "Scenes"}],
                 "effects": effects,
             }
@@ -394,7 +395,9 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     monkeypatch.setattr(catalogue, "MODELS_DIR", tmp_path)
     model = replace(
         NATIVE,
-        declarations=tuple(Scenes(NATIVE.folder) if isinstance(item, Scenes) else item for item in NATIVE.declarations),
+        declarations=tuple(
+            Scenes(NATIVE.product.folder) if isinstance(item, Scenes) else item for item in NATIVE.declarations
+        ),
     )
     assert model.scenes is not None
     for i, transfer in ((1, 0xA3), (2, 0xA4)):

@@ -30,7 +30,6 @@ class GoveeAction(GoveeEntity, ButtonEntity):
         self._action = action.name
         self._attr_translation_key = action.name
         self._attr_unique_id = f"{self.addr}_{action.name}"
-        self._attr_entity_registry_visible_default = action.offered
 
     @property
     def available(self) -> bool:

@@ -38,9 +38,7 @@ def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music
         command = frame(0x33, 5, colour, 1, 17, 34, 51, bytes(5), 1, 0)
         page = frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 3)
     assert frames(model, SegmentColour((((1,), (17, 34, 51)),))) == [command]
-    assert frames(model, MusicIntent("rhythm", sensitivity=37, power_on=False)) == [
-        frame(0x33, 5, music, rhythm, 37, *style)
-    ]
+    assert frames(model, MusicIntent("rhythm", sensitivity=37))[1:] == [frame(0x33, 5, music, rhythm, 37, *style)]
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
 
     def observe(packet: bytes) -> None:

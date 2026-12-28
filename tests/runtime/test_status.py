@@ -206,7 +206,7 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
 @pytest.mark.parametrize(("target", "mask"), [("left_bar", 0x01), ("right_bar", 0x10), (None, 0x11)])
 def test_paired_music_colours_the_chosen_light(target: str | None, mask: int) -> None:
     model = resolve_for(pair())
-    sent = frames(model, MusicIntent("rhythm", 30, colour=(1, 2, 3), power_on=False, colour_target=target))
+    sent = frames(model, MusicIntent("rhythm", 30, colour=(1, 2, 3), colour_target=target))[1:]
     assert sent[0][:11] == bytes([0x33, 5, 0x13, 3, 30, 0, 1, mask, 1, 2, 3])
     assert reply_keys(model, sent) == [("ack", 0x33, 5)]
 

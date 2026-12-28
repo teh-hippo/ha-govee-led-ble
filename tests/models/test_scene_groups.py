@@ -130,7 +130,7 @@ async def test_scene_groups_needs_full_fresh_mode_reply(
     await device.refresh()
     assert device.identity.current.scene_groups == ((9, True), (7, False), (11, True))
     assert device.state.reported(Read.SCENE_GROUPS) == device.identity.current.scene_groups
-    await device.release()
+    await device.link.release()
     assert device.identity.current.scene_groups
     apply = lamp.apply_command
 
@@ -159,7 +159,7 @@ async def test_scene_groups_needs_full_fresh_mode_reply(
     assert relevant[6][:2] == b"\xaa\x05"
     assert device.state.field("mode").confirmed is (readback == "match")
     assert device.state.field(SCENE_ASSIGNMENTS).confirmed is (readback == "match")
-    await device.release()
+    await device.link.release()
 
 
 @SCENE_GROUP_LAMP
@@ -179,7 +179,7 @@ async def test_deferred_groups_do_not_replace_a_newer_scene(hass, lamp, scene_gr
         await asyncio.gather(groups, scene)
         assert mode.requested == ("scene", 0x1234) and not mode.pending
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @SCENE_GROUP_LAMP
@@ -191,7 +191,7 @@ async def test_scene_groups_refuses_missing_or_changed_layout_before_upload(
     device = heard(Device(hass, ADDRESS, SCENE_GROUP_MODEL))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
-    await device.release()
+    await device.link.release()
     lamp.written.clear()
     if changed is None:
         del lamp.versions[0x48]
@@ -202,7 +202,7 @@ async def test_scene_groups_refuses_missing_or_changed_layout_before_upload(
     assert all(packet[0] == 0xAA for packet in lamp.written)
     assert device.identity.current.scene_groups != ((9, True), (7, False), (11, True))
     assert await device.submit(Brightness(50))
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.usefixtures("scene_group_catalogue")
@@ -243,7 +243,7 @@ async def test_scene_group_layout_saves_inside_the_editor_and_reads_back(
         i for i, packet in enumerate(lamp.written) if packet == frame(0xAA, 0x48)
     )
     assert device.identity.current.scene_groups == (groups if saved else current)
-    await device.release()
+    await device.link.release()
 
 
 @SCENE_GROUP_LAMP
@@ -258,7 +258,7 @@ async def test_scene_group_layout_refuses_a_layout_changed_since_it_was_seen(has
     with pytest.raises(ValueError, match="layout changed"):
         await device.submit(SetSceneGroupLayout(seen, ((20, False), (7, False))))
     assert all(packet[0] == 0xAA for packet in lamp.written)
-    await device.release()
+    await device.link.release()
 
 
 def test_scene_group_layout_plan_keeps_every_light_in_a_nonempty_group() -> None:
@@ -368,14 +368,14 @@ async def test_installation_change_rereads_the_scene_group_layout(hass, lamp) ->
     await device.submit(SetRegister(Register.CONFIGURED_STRINGS, 9))
     assert frame(0xAA, 0x48) in lamp.written
     assert device.identity.current.scene_groups == ((108, False),)
-    await device.release()
+    await device.link.release()
 
 
 @SCENE_GROUP_LAMP
 async def test_a_check_that_dies_during_identity_keeps_the_wifi_rules(hass, setup_entry, lamp, quick_reads) -> None:
     lamp.versions[0x48] = GROUP_LAYOUT
     coordinator = (await setup_entry("H705F")).runtime_data
-    await coordinator.device.release()
+    await coordinator.device.link.release()
     hardware = lamp.versions.pop(Domain.hardware)
 
     await coordinator.async_refresh()

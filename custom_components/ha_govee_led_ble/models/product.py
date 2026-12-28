@@ -8,7 +8,7 @@ from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal, Self
 
-from ..protocol.converters import PERCENT_MAX, BrightnessRegister, KelvinRange, brightness_percent
+from ..protocol.converters import BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
@@ -44,7 +44,6 @@ from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayo
 from .identity import (
     Advertised,
     AwaitAdvertisement,
-    Choice,
     Decision,
     IdentityUnresolvedError,
     NameChosen,
@@ -199,13 +198,6 @@ class Brightness:
 
     def __call__(self, *, confirm: Observation) -> Brightness:
         return replace(self, confirm=confirm)
-
-    def write(self, percent: int) -> bytes:
-        if self.register is not None:
-            return register_brightness_commands.brightness(self.register.to_wire(percent))
-        if not 1 <= percent <= PERCENT_MAX:
-            raise ValueError("brightness must be between 1 and 100")
-        return standard_commands.brightness(percent)
 
     def decode(self, raw: int) -> int:
         return self.register.from_wire(raw) if self.register else brightness_percent(raw)
@@ -814,10 +806,6 @@ class Identified:
     evidence: Advertised
     decision: Decision
 
-    @property
-    def choice(self) -> Choice | None:
-        return self.decision if isinstance(self.decision, ProtocolRules | NameChosen) else None
-
 
 @dataclass(frozen=True, kw_only=True)
 class Product:
@@ -844,10 +832,6 @@ class Product:
         if name_chosen and self.name_chosen_reads is not None:
             return self.name_chosen_reads
         return self.identity_reads
-
-    @cached_property
-    def controls(self) -> frozenset[ControlName]:
-        return frozenset(control for variant in self.variants for control in variant.controls)
 
     def control_specs[T: ControlSpec](self, kind: type[T]) -> Iterator[tuple[ControlName, T]]:
         for control in dict.fromkeys((*Control, *(name for each in self.variants for name in each.listed_controls))):
@@ -966,10 +950,6 @@ class Resolved:
     @property
     def identity_reads(self) -> tuple[ConnectRead, ...]:
         return self.product.reads_for(name_chosen=self.unit.name_chosen)
-
-    @property
-    def folder(self) -> str:
-        return self.product.folder
 
     @cached_property
     def music(self) -> MusicOptions | None:
@@ -1187,10 +1167,6 @@ class Resolved:
     @property
     def setting_operations(self) -> tuple[Operation, ...]:
         return tuple(route for route in self.settings if isinstance(route, Operation))
-
-    @property
-    def operations(self) -> tuple[Operation, ...]:
-        return tuple(item for item in self.declarations if isinstance(item, Operation))
 
     @property
     def actions(self) -> tuple[Action, ...]:

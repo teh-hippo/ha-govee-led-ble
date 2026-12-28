@@ -18,7 +18,6 @@ from ..protocol.writers import (
     parts,
     register_brightness_commands,
     standard_commands,
-    standard_queries,
 )
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.cut_length import CutLength
@@ -150,7 +149,6 @@ from .status import (
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
 REGISTER_BRIGHTNESS_COMMANDS = register_brightness_commands
-COLOUR_SEGMENTS = standard_queries.colour_segments
 
 
 class VideoSetting(StrEnum):
@@ -240,7 +238,6 @@ class SensorSpec:
 class NumberSpec:
     read: ReadName
     _: KW_ONLY
-    visible_default: bool = True
     enabled_default: bool = False
     register: RegisterName | None = None
     bounds: tuple[int, int] | None = None
@@ -418,7 +415,6 @@ __all__ = [
     "ACK",
     "BLUE",
     "BULB_RIBBON",
-    "COLOUR_SEGMENTS",
     "CONTROL_SPECS",
     "COUNT_READS",
     "CYAN",

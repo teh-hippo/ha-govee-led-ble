@@ -68,7 +68,7 @@ async def test_versions_alone_cannot_authorise_a_command(hass, lamp) -> None:
         device.advertisement({0x8803: bytes.fromhex("ec000a01")}, lamp.speaks.name)
         assert await device.submit(Brightness(50))
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def _frame(payload: str) -> bytes:
@@ -148,7 +148,7 @@ def test_brightness_scale_and_music_selector_follow_the_controller(
 ) -> None:
     model = _lamp(name, protocol)
     assert frames(model, Brightness(50)) == [_frame(brightness)]
-    assert frames(model, MusicIntent("soft", 50, power_on=False)) == [_frame(music)]
+    assert frames(model, MusicIntent("soft", 50))[1:] == [_frame(music)]
 
 
 @pytest.mark.parametrize(

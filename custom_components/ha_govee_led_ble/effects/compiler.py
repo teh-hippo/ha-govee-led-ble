@@ -660,14 +660,7 @@ def _static_rgb(content: Mapping[str, Any], model: Resolved) -> intents.SegmentC
     return intents.SegmentColour(tuple((tuple(indices), colour) for colour, indices in groups.items()))
 
 
-def _diy_code(
-    model: Resolved,
-    route: EffectRoute | None,
-    supplied: int | None,
-    *,
-    fallback: int | None = None,
-    caller_required: bool = True,
-) -> int:
+def _diy_code(model: Resolved, route: EffectRoute | None, supplied: int | None) -> int:
     if route is None:
         raise EffectError(f"{model.sku} has no upload route for this effect")
     if route.fixed_code is not None:
@@ -679,9 +672,7 @@ def _diy_code(
             return route.destination(supplied)
         except ValueError as err:
             raise EffectError(f"{model.sku} {err}") from err
-    code = supplied if supplied is not None else fallback if fallback is not None else route.default_code
-    if code is None:
-        code = supplied if supplied is not None and caller_required else fallback
+    code = supplied if supplied is not None else route.default_code
     if code is None or isinstance(code, bool) or not 0 <= code <= _DIY_CODE_MAX:
         raise EffectError(f"DIY code must be an integer from 0 to {_DIY_CODE_MAX}")
     return code

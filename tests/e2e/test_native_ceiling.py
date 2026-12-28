@@ -6,17 +6,17 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.runtime.status import decode
-from custom_components.ha_govee_led_ble.studio import projection as studio
 from tests.fake_lamp import Speaks, frame
 from tests.identified import resolve_for
 from tests.lamps import NATIVE
 from tests.studio_client import live, ws
+from tests.templates import templates
 
 ENTITY = "light.govee_hnative"
 NAME = "ihoment_NATIVE_EEFF"
 MODEL = resolve_for(NATIVE, firmware="1.00.41", hardware="1.04.03")
 PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
-TEMPLATE = next(iter(studio.templates(MODEL).values()))
+TEMPLATE = next(iter(templates(MODEL).values()))
 
 
 def _lamp(code: int, firmware: str = "1.00.41") -> Speaks:

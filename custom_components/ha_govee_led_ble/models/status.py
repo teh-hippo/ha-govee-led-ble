@@ -147,7 +147,6 @@ STANDARD_POLLED = (
 class Queries:
     """The standalone query each read uses, standard unless named; a rule swaps any of them by version."""
 
-    power: Callable[[], bytes] = standard_queries.power
     colour_mode: Callable[[], bytes] = standard_queries.colour_mode
     segments: Callable[[int], bytes] = standard_queries.segments
     gradual: Callable[[], bytes] = standard_queries.gradual

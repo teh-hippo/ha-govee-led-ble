@@ -39,8 +39,8 @@ def test_a_recognised_white_is_written_as_a_temperature() -> None:
     ],
 )
 def test_music_0c_keeps_its_own_codes(mode: str, calm: bool | None, target: str | None, expected: str) -> None:
-    intent = MusicIntent(mode, 30, calm=calm, colour=(1, 2, 3), colour_target=target, power_on=False)
-    assert frames(FW_1_00_11, intent)[0].hex().startswith(expected)
+    intent = MusicIntent(mode, 30, calm=calm, colour=(1, 2, 3), colour_target=target)
+    assert frames(FW_1_00_11, intent)[1].hex().startswith(expected)
 
 
 def test_music_0c_reports_the_colour_both_bars_share() -> None:

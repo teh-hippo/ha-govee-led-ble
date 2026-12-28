@@ -98,7 +98,6 @@ class Rejected:
     reason: RejectReason
 
 
-type Choice = ProtocolRules | NameChosen
 type Decision = ProtocolRules | NameChosen | AwaitAdvertisement | Rejected
 
 

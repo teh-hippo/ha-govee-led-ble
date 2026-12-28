@@ -98,10 +98,6 @@ class Device:
     async def refresh(self, *, give_way: bool = True) -> None:
         await self.commands.refresh(give_way=give_way)
 
-    async def release(self) -> None:
-        self.commands.cancel()
-        await self.link.release()
-
     async def shutdown(self) -> None:
         self.commands.cancel()
         self.commands.reset()

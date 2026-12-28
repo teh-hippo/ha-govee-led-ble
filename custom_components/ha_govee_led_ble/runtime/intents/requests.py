@@ -125,7 +125,6 @@ class MusicIntent:
     palette: tuple[Rgb, ...] | None = None
     parameters: tuple[tuple[str, Any], ...] = ()
     auto_colour: bool = False
-    power_on: bool = True
     sensitivity_only: bool = False
     colour_target: str | None = None
     whole_colour: bool = False

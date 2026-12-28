@@ -72,7 +72,7 @@ async def test_strip_palette_upload_paces_through_activation(hass, lamp, gap: fl
             await device.submit(effect)
         assert writes == [(BYTE_INDEX_UPLOAD_PREFIX, 0.0), (BYTE_INDEX_UPLOAD_PREFIX, gap), (COMMAND_PREFIX, gap)]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("sku", ["H6125", "H6127"])
@@ -161,7 +161,7 @@ def test_h6127_1_03_on_10_3_blending_keeps_one_section_with_own_music_and_upload
     model = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="1.00.04", protocol="10/3")
     assert model.segments == 1
     assert frames(model, Query(Read.COLOUR_MODE)) == [frame(0xAA, 5, 1)]
-    assert frames(model, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]
+    assert frames(model, MusicIntent("energetic", sensitivity=50))[1:] == [frame(0x33, 5, 1, 0, 50)]
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 7, combined=False, code=17)
     assert frames(model, palette)[0][0] == BYTE_INDEX_UPLOAD_PREFIX
     reply = status.decode(model, frame(0xAA, 5, 1, 0, 50))
@@ -173,7 +173,7 @@ def test_h6127_1_03_on_10_3_blending_keeps_one_section_with_own_music_and_upload
 
     previous = resolve_for(MODELS["H6127"], firmware="1.03.00", hardware="2.01.00", protocol="10/2")
     assert Read.GRADUAL not in previous.setting_reads
-    assert frames(previous, MusicIntent("energetic", sensitivity=50, power_on=False)) == [frame(0x33, 5, 1, 0, 50)]
+    assert frames(previous, MusicIntent("energetic", sensitivity=50))[1:] == [frame(0x33, 5, 1, 0, 50)]
 
 
 @pytest.mark.parametrize(
@@ -221,9 +221,9 @@ async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp
 )
 def test_a_first_board_strip_gets_time_to_store_each_music_packet(sku: str, protocol: str | None) -> None:
     model = resolve_for(MODELS[sku], firmware="1.07.00", hardware="1.00.01", protocol=protocol)
-    sent = frames(model, MusicIntent("bloom", 50, power_on=False))
+    sent = frames(model, MusicIntent("bloom", 50))[1:]
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in sent) > 1
-    assert before_write_interval(model, MusicIntent("bloom", 50, power_on=False)) == 0.3
+    assert before_write_interval(model, MusicIntent("bloom", 50)) == 0.3
 
 
 @pytest.mark.parametrize(
@@ -351,9 +351,9 @@ def test_uploaded_music_follows_the_page_that_offers_it(
 @pytest.mark.parametrize("sku", ["H6138", "H6159", "H6182"])
 def test_a_name_chosen_strip_before_1_03_offers_only_dynamic_music(sku: str) -> None:
     model = resolve_for(MODELS[sku], firmware="1.02.99", hardware="2.00.01")
-    assert frames(model, MusicIntent("dynamic", 50, power_on=False))
+    assert frames(model, MusicIntent("dynamic", 50))[1:]
     with pytest.raises(ValueError, match=r"(?i)music"):
-        frames(model, MusicIntent("soft", 50, power_on=False))
+        frames(model, MusicIntent("soft", 50))
 
 
 @pytest.mark.parametrize(

@@ -82,10 +82,10 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     frames,
     steps,
 )
-from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import frame
 from tests.identified import names, protocol_ids, resolve_for
 from tests.lamps import DIRECT_VIDEO, HRGBIC
+from tests.templates import templates as lamp_templates
 from tools.rebuild_baseline.expectations import (
     KNOWN_FAILURES,
     NOT_READY_PINNED,
@@ -179,7 +179,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
         for m in MODELS[sku].variants
     ]
     for resolved in candidates:
-        authored = dict(projection.templates(resolved))
+        authored = dict(lamp_templates(resolved))
         if resolved.sku == "H60B2":
             authored["template:native-diy:fade"] = {
                 "kind": PALETTE_KIND,
@@ -397,7 +397,7 @@ def _inputs(sku: str, label: str) -> dict[str, Any]:
     if sku == "H6181" and marker:
         session = EncryptionSession("00:00:00:00:00:00", EncryptionLatch())
         session.select(b"\x00")
-        assert session.ready and not session.encrypted
+        assert session.ready and session.encode(b"query") == (b"query",)
         marker = None
     qualification = {
         "identified_by": controller,  # "name", "versions" or absent

@@ -87,4 +87,4 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)
     finally:
-        await device.release()
+        await device.link.release()

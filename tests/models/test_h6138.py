@@ -99,7 +99,7 @@ async def test_fresh_truncated_record_cannot_issue_a_name_chosen_controller_writ
         assert await device.submit(Brightness(50))
         assert [p for p in lamp.written if p[0] == 0x33] == [frame(0x33, 4, b"\x32")]
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def _observed(model: Product, pair: ProtocolId) -> Resolved:

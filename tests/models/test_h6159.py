@@ -53,7 +53,7 @@ async def test_name_chosen_firmware_recovery_preserves_scene_access(hass, lamp, 
     assert sum(frame[:2] == b"\xaa\x06" for frame in lamp.written) == (2 if misses else 1)
     if misses == 1:
         device = entry.runtime_data.device
-        await device.release()
+        await device.link.release()
         lamp.drop[Domain.firmware] = 2
         await device.refresh()
         assert identity.firmware == "1.07.02"

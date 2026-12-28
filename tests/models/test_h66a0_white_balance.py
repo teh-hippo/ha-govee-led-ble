@@ -38,12 +38,12 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
     assert lamp.written.count(query) == 1
     for value, expected in ((0, False), (None, False), (1, True), (None, True)):
         reply = None if value is None else frame(0xAA, 0xA9, 0x13, 0, value)
-        await device.release()
+        await device.link.release()
         lamp.written.clear()
         await device.refresh()
         assert lamp.written.count(query) == 1
         assert device.state.reported(DIAGNOSTIC) is expected
-    await device.release()
+    await device.link.release()
     lamp.drop[Domain.power] = 100
     with pytest.raises(UnansweredError, match="power"):
         await device.refresh()
@@ -132,7 +132,7 @@ async def test_calibration_only_finishes_on_its_report(hass, lamp, monkeypatch, 
             client.notify(frame(0xEE, 0x30, 0x12))
             assert await pending
         client.notify(frame(0xEE, 0x30, 0x12))
-    await device.release()
+    await device.link.release()
     assert device.state.value(DIAGNOSTIC) is None
 
 
@@ -160,4 +160,4 @@ async def test_a_refused_calibration_owes_no_completion(hass, lamp, monkeypatch)
     async with asyncio.timeout(PRODUCT.pacing.reply):
         assert await device.submit(RunAction("calibrate_white_balance"))  # its own report finishes it
     assert len(lamp.clients) == 1
-    await device.release()
+    await device.link.release()

@@ -27,7 +27,7 @@ async def device(hass, lamp, request):
     protocol = getattr(request, "param", 2)
     device.advertisement({0x8801: bytes((0xEC, 0, protocol, 1))}, lamp.speaks.name)
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.mark.parametrize("device", [1, 2], indirect=True)

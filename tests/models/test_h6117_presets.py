@@ -146,7 +146,7 @@ async def test_refused_normal_template_upload_does_not_start_the_scene(hass, lam
         assert lamp.written[-1][:2] == b"\xa3\xff"
         assert not any(packet.startswith(b"\x33\x05\x04") for packet in lamp.written)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_replay_pre_extraction_stored_layers() -> None:
@@ -180,7 +180,7 @@ async def test_strip_saved_templates_confirm_by_family_after_upload(hass, lamp) 
         assert not await device.submit(compile_content(model, layered_template(model, 20)).intent)
         assert not device.state.field("mode").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [STRIP.sku], indirect=True)
@@ -197,7 +197,7 @@ async def test_strip_gradual_requires_fresh_ble_readback(hass, lamp) -> None:
         assert not await device.submit(SetRegister(Register.GRADUAL, 0))
         assert not device.state.field("gradual").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 def test_an_edited_template_is_fitted_like_a_built_effect() -> None:

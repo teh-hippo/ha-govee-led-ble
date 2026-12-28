@@ -53,7 +53,7 @@ async def test_temperature_report_fills_heads_with_its_tint_at_full_level(hass, 
                 assert device.state.field(("colour", 2)).observed == (30, 40, 50)
             await device.link.release()
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @LAMP
@@ -131,10 +131,10 @@ async def test_external_music_cannot_confirm_onboard_rhythm(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, PRODUCT))
     try:
         await device.refresh()
-        assert not await device.submit(MusicIntent("rhythm", sensitivity=99, power_on=False))
+        assert not await device.submit(MusicIntent("rhythm", sensitivity=99))
         assert not device.state.field("mode").confirmed
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", [_lamp("1.00.07", "3.05.00")], indirect=True)
@@ -203,7 +203,7 @@ async def test_indexed_first_and_last_head_and_master_switch(hass, lamp) -> None
         assert await device.submit(Power(on))
         assert [device.state.value(("part", n)) for n in range(3)] == [on] * 3
         assert not any(device.state.field(("part", n)).pending for n in range(3))
-    await device.release()
+    await device.link.release()
 
 
 @LAMP
@@ -230,7 +230,7 @@ async def test_rejected_head_off_keeps_master_ack_over_older_observation(hass, l
     assert device.state.value("power") is True
     assert device.state.value(("part", 0)) is True
     assert device.state.field(("part", 0)).observed is False
-    await device.release()
+    await device.link.release()
 
 
 @LAMP
@@ -256,7 +256,7 @@ async def test_master_ack_sets_all_heads_until_a_later_report(hass, lamp, monkey
     assert await device.submit(Power(True))
     assert [device.state.value(("part", n)) for n in range(3)] == [True, report_first, report_first]
     assert device.state.field(("part", 1)).observed is False
-    await device.release()
+    await device.link.release()
 
 
 @LAMP
@@ -274,7 +274,7 @@ async def test_music_survives_reconnect(hass, lamp, body: str, onboard: int | No
             assert device.state.value("mode") == ("music", onboard)
             await device.link.release()
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @LAMP
@@ -288,7 +288,7 @@ async def test_hardware_read_blocks_on_silence_not_on_empty(hass, lamp) -> None:
             await device.refresh()
         assert device.identity.hardware == expected
         assert device.state.value("power") is not None
-        await device.release()
+        await device.link.release()
     assert [packet[:3] for packet in lamp.written[:4]] == [
         b"\xaa\x06\0",
         b"\xaa\x07\x03",

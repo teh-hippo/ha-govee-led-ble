@@ -104,7 +104,6 @@ def test_direct_and_music_power_follow_the_resolved_writer() -> None:
         assert frames(alternate, Power(on)) == [standard(not on)]
     music = MusicIntent("rhythm")
     assert frames(alternate, music) == [standard(False), *frames(model, music)[1:]]
-    assert frames(alternate, replace(music, power_on=False)) == frames(model, music)[1:]
 
 
 def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identity() -> None:

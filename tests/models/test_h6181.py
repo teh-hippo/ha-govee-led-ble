@@ -140,10 +140,8 @@ def test_name_chosen_controller_has_no_inline_music_settings() -> None:
 @pytest.mark.parametrize("firmware", ["2.03.99", "2.04.00"])
 def test_gbk_dynamic_and_soft_use_onboard_rhythm_styles(protocol_id: tuple[int, int], firmware: str) -> None:
     model = _lamp("GBK_", protocol_id, firmware, "2.01.00")
-    assert frames(model, MusicIntent("dynamic", 42, colour=(12, 34, 56), power_on=False)) == [
-        _frame("330513002a00010c2238")
-    ]
-    assert frames(model, MusicIntent("soft", 50, power_on=False)) == [_frame("3305130132")]
+    assert frames(model, MusicIntent("dynamic", 42, colour=(12, 34, 56)))[1:] == [_frame("330513002a00010c2238")]
+    assert frames(model, MusicIntent("soft", 50))[1:] == [_frame("3305130132")]
 
 
 @pytest.mark.parametrize(
@@ -159,7 +157,7 @@ def test_v24_effect_upload_has_the_reference_palette_and_style_before_start(
     mode: str, calm: bool | None, code: str, tail: str
 ) -> None:
     model = _lamp("GBK_", (10, 1), "2.04.00", "2.01.00")
-    assert frames(model, MusicIntent(mode, calm=calm, power_on=False)) == [
+    assert frames(model, MusicIntent(mode, calm=calm))[1:] == [
         _frame(f"a300010241{code}07ff0000ff7f00ffff0000ff00"),
         _frame(f"a3ff0000ff00ffff8b00ff{tail}"),
         _frame(f"330513{code}63"),
@@ -242,7 +240,7 @@ async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entr
     lamp.mode = bytes.fromhex("13 01 32 00 00")
     coordinator = (await setup_entry("H6181")).runtime_data
     state = coordinator.device.state
-    assert await coordinator.submit(MusicIntent("soft", 50, power_on=False))
+    assert await coordinator.submit(MusicIntent("soft", 50))
     if reconnect:
         await coordinator.device.link.release()
     handle = lamp.handle
@@ -255,7 +253,7 @@ async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entr
 
     monkeypatch.setattr(lamp, "handle", reject)
     with pytest.raises(RejectedError):
-        await coordinator.submit(MusicIntent("dynamic", 50, power_on=False))
+        await coordinator.submit(MusicIntent("dynamic", 50))
     assert state.value("mode") == ("music", 1)
     assert state.field("mode").observed == ("music", 0)
     revision = state.appearance_revision
@@ -273,13 +271,16 @@ async def test_style_report_before_music_ack_cannot_replace_it(
     lamp.written.clear()
 
     def respond(client, packet):
+        if packet[:2] == b"\x33\x01":  # the power-on that precedes the selector
+            client.notify(_frame("330100"))
+            return
         lamp.written.append(packet)
         client.notify(_frame("aa051300320001112233"))
         if ack is not None:
             client.notify(_frame(f"3305{ack:02x}"))
 
     monkeypatch.setattr(lamp, "handle", respond)
-    intent = MusicIntent("soft", 50, power_on=False)
+    intent = MusicIntent("soft", 50)
     if ack == 1:
         with pytest.raises(RejectedError):
             await coordinator.submit(intent)

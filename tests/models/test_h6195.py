@@ -62,9 +62,7 @@ def test_advertised_music_picker_uses_its_own_style_byte(firmware, hardware, pal
     identity.observe((2, 1), "Govee_H6195_EEFF")
     identity.update({"firmware": firmware, "hardware": hardware})
     model = identity.current
-    assert frames(model, MusicIntent("soft", 37, colour=(17, 34, 51), power_on=False)) == [
-        _packet("33 05 13 01 25 00 01 11 22 33")
-    ]
+    assert frames(model, MusicIntent("soft", 37, colour=(17, 34, 51)))[1:] == [_packet("33 05 13 01 25 00 01 11 22 33")]
     reply = status.decode(model, _packet("aa 05 13 01 25 00 01 11 22 33"))
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("music", 1 if palette else 0)
@@ -73,7 +71,7 @@ def test_advertised_music_picker_uses_its_own_style_byte(firmware, hardware, pal
     modes = [mode.slug for mode in model.music.modes]
     assert modes == (["dynamic", "soft", "bloom", "shiny"] if palette else ["dynamic", "soft"])
     if palette:
-        upload, *rest = frames(model, MusicIntent("bloom", 37, power_on=False))
+        upload, *rest = frames(model, MusicIntent("bloom", 37))[1:]
         assert upload.startswith(bytes.fromhex("a3 00 01 02 41 30"))
         assert rest[-1] == _packet("33 05 13 30 25")
 

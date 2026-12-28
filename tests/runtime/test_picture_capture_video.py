@@ -76,7 +76,7 @@ async def device(hass, lamp, model):
     lamp.mode = INITIAL
     device = heard(Device(hass, ADDRESS, model.product))
     yield device
-    await device.release()
+    await device.link.release()
 
 
 @pytest.fixture

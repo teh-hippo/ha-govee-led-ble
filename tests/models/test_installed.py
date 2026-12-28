@@ -92,7 +92,7 @@ async def test_failed_output_read_does_not_replace_the_installation(hass, lamp, 
         assert device.identity.physical_ic_count == 14
         assert device.commands.read_sections == 10
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
@@ -120,7 +120,7 @@ async def test_output_sections_size_only_the_current_read(hass, lamp, quick_read
         assert [p[2] for p in lamp.written if p.startswith(b"\xaa\xa5")] == [1]
         assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
@@ -142,7 +142,7 @@ async def test_every_section_stays_controllable_after_calibration(hass, lamp, qu
         assert (device.identity.current.lights, device.identity.current.segments) == (14, 7)
         assert await device.submit(SegmentColour((((7,), (1, 2, 3)),)))
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize(
@@ -156,7 +156,7 @@ async def test_cut_length_is_confirmed_by_the_count_the_lamp_reports(hass, lamp,
         assert await device.submit(SetLightCount(count))
         assert lamp.lights == device.identity.current.lights == count
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
@@ -173,7 +173,7 @@ async def test_missing_bulk_count_cannot_authorise_old_segments(hass, lamp) -> N
         assert not any(packet[0] == 0x33 for packet in lamp.written)
         assert await device.submit(Brightness(70))
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
@@ -210,7 +210,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
             await device.submit(intent)
         assert sum(packet[0] == 0x33 for packet in lamp.written) == int(restore)
     finally:
-        await device.release()
+        await device.link.release()
 
 
 @pytest.mark.parametrize("lamp", COUNTING, indirect=True)
@@ -247,4 +247,4 @@ async def test_a_count_of_0x1000_or_more_leaves_the_count_as_it_was(hass, lamp, 
         assert device.identity.physical_ic_count == 14
         assert device.state.field(Read.PHYSICAL_IC_COUNT.value).observed is None
     finally:
-        await device.release()
+        await device.link.release()

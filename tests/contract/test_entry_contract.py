@@ -148,7 +148,7 @@ async def test_availability_recovers_when_a_scanner_sees_the_lamp_again(hass, se
         patch.object(bluetooth, "async_register_callback") as register,
     ):
         entry = await setup_entry(MODEL.sku)
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     info = bluetooth.async_last_service_info(hass, ADDRESS)
     track.call_args.args[1](info)
     assert hass.states.get(ENTITY).state == "unavailable"
@@ -174,7 +174,7 @@ async def test_setup_reports_a_lamp_that_has_not_been_seen(setup_entry, lamp) ->
 
 async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp, caplog) -> None:
     entry = await setup_entry(MODEL.sku)
-    await entry.runtime_data.device.release()
+    await entry.runtime_data.device.link.release()
     clients = len(lamp.clients)
 
     caplog.set_level(logging.INFO, logger="custom_components.ha_govee_led_ble.coordinator")

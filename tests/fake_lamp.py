@@ -23,7 +23,7 @@ from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import FlaggedOrLowest, flagged
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import COLOUR_SEGMENTS, Control, OwnPaletteFamily, SwitchSpec
+from custom_components.ha_govee_led_ble.models.vocab import Control, OwnPaletteFamily, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
@@ -53,7 +53,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import Cmd
-from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import Query, colour_segments
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests import ADDRESS
@@ -220,7 +220,7 @@ def lamp_for(sku: str) -> Speaks:
         chosen.evidence.name,
         firmware,
         hardware,
-        "colour_segments" if resolved.status.queries.segments is COLOUR_SEGMENTS else "segments",
+        "colour_segments" if resolved.status.queries.segments is colour_segments else "segments",
         resolved.status.segment_group_size or 3,
         part_count=len(resolved.parts) or None,
         native=bool(
