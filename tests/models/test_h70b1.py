@@ -268,7 +268,7 @@ def test_a_gif_too_large_for_the_curtain_keeps_evenly_spread_frames_for_its_whol
 
 def test_the_most_frames_that_fit_one_upload_all_play_and_save_within_the_document_limit() -> None:
     black = _png(*[(0, 0, 0)] * 520)
-    fitting = 4907 // (len(base64.b64decode(black)) + 4)
+    fitting = 4908 // len(base64.b64decode(black))
     content = content_document({"kind": "gif", "frames": [{"image": black, "duration": 100}] * fitting})
     assert len(_gif_upload(*((frame["image"], frame["duration"]) for frame in content["frames"]))[1]) == fitting
     assert len(_gif_upload(*[(black, 100)] * (fitting + 1))[1]) < fitting + 1

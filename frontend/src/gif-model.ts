@@ -1,5 +1,5 @@
-/** The light's grid, and the bytes one upload holds for pictures, counting `frame_head` bytes more for each frame. */
-export interface GifCatalogue { width: number; height: number; budget: number; frame_head: number }
+/** The light's grid, and the bytes the kept pictures may add up to. */
+export interface GifCatalogue { width: number; height: number; budget: number }
 /** A frame as the light stores it: a PNG in base64, and its milliseconds. */
 export interface GifFrame { image: string; duration: number }
 export interface GifContent { kind: "gif"; frames: GifFrame[] }
@@ -231,13 +231,13 @@ export async function pngFrame(pixels: Uint8Array, width: number): Promise<Uint8
 type Picture = { image: Uint8Array; duration: number };
 
 /** Spreads frames evenly through the GIF, each lasting until the next, fewer while the pictures overflow one upload. */
-export function fitFrames(frames: Picture[], catalogue: Pick<GifCatalogue, "budget" | "frame_head">): Picture[] {
+export function fitFrames(frames: Picture[], catalogue: Pick<GifCatalogue, "budget">): Picture[] {
   return thinFrames(frames, frames.map(frame => frame.duration), catalogue, frames.length);
 }
 
 /** Each kept frame's lasting is written over its own delay, as the app does, so a retry after overflowing adds up delays already added. */
-function thinFrames(frames: Picture[], delays: number[], catalogue: Pick<GifCatalogue, "budget" | "frame_head">, count: number): Picture[] {
-  const size = (frame: Picture) => frame.image.length + catalogue.frame_head;
+function thinFrames(frames: Picture[], delays: number[], catalogue: Pick<GifCatalogue, "budget">, count: number): Picture[] {
+  const size = (frame: Picture) => frame.image.length;
   if (count < 1) throw new GifError("A frame of this GIF is too detailed for the light.");
   if (count === 1) return size(frames[0]) <= catalogue.budget ? [{ image: frames[0].image, duration: delays[0] }] : thinFrames(frames, delays, catalogue, 0);
   const step = Math.floor(frames.length / (count - 1));
@@ -287,9 +287,7 @@ export function decodeGifContent(value: Record<string, unknown>): GifContent {
 }
 
 export function decodeGifCatalogue(value: unknown): GifCatalogue {
-  const { width, height, budget, frame_head } = (value ?? {}) as Record<string, unknown>;
-  if (![width, height, budget].every(number => Number.isInteger(number) && Number(number) >= 1) || !Number.isInteger(frame_head) || Number(frame_head) < 0) {
-    throw new Error("The GIF catalogue needs a width, height, budget and frame head.");
-  }
-  return { width: Number(width), height: Number(height), budget: Number(budget), frame_head: Number(frame_head) };
+  const { width, height, budget } = (value ?? {}) as Record<string, unknown>;
+  if (![width, height, budget].every(number => Number.isInteger(number) && Number(number) >= 1)) throw new Error("The GIF catalogue needs a width, height and budget.");
+  return { width: Number(width), height: Number(height), budget: Number(budget) };
 }
