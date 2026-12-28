@@ -726,6 +726,18 @@ types:
       - id: effect
         size: len_effect
         type: graffiti_effect_payload
+  sprite_scene:
+    seq:
+      - id: len_effect
+        type: u2
+      - id: kind
+        type: u1
+      - id: speed
+        type: u1
+      - id: rest
+        size-eos: true
+        valid:
+          expr: _.size == len_effect - 2
   scene_effect_payload:
     seq:
       - id: kind

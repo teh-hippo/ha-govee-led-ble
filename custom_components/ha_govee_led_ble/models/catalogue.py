@@ -57,6 +57,7 @@ class Scene:
     speed_pages: tuple[SpeedPage, ...] = ()
     native_speeds: tuple[Any, ...] = ()  # each speed option as the catalogue writes it, for the lamp to apply
     speed_range: tuple[int, int] | None = None
+    layer_speeds: tuple[tuple[int, int, int], ...] = ()  # layer group, layer, its speed at the default
 
     def accepts_speed(self, value: object) -> bool:
         low, high = self.speed_range or (0, self.speed_options - 1)
@@ -135,10 +136,10 @@ def scenes(catalogue: str) -> dict[str, Scene]:
         if key in out:
             raise ValueError(f"duplicate scene name {key!r} in {catalogue}")
         speed = effect.get("speed")
-        ranged = speed is not None and set(speed) == {"minimum", "maximum", "default"}
+        ranged = speed is not None and set(speed) - {"layers"} == {"minimum", "maximum", "default"}
         if ranged and (
             effect["scene_type"] != SceneType.NATIVE
-            or not all(type(n) is int for n in speed.values())
+            or not all(type(speed[key]) is int for key in ("minimum", "maximum", "default"))
             or not 0 <= speed["minimum"] <= speed["default"] <= speed["maximum"] <= _BYTE_MAX
         ):
             raise ValueError("invalid scene speed range")
@@ -154,6 +155,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
             speed_pages=() if speed is None or ranged else speed_pages(speed),
             speed_range=(speed["minimum"], speed["maximum"]) if ranged else None,
             native_speeds=_native_speeds(speed or {}),
+            layer_speeds=tuple((group, layer, value) for group, layer, value in (speed or {}).get("layers", ())),
         )
     return out
 

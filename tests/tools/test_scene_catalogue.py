@@ -59,6 +59,36 @@ def test_matrix_catalogue_speed(config, expected) -> None:
     assert speed == (None if expected is None else {"minimum": 1, "maximum": 100, "default": expected})
 
 
+@pytest.mark.parametrize(
+    ("family", "config", "expected"),
+    [
+        (764, {"speed": {"defSpeed": 70, "speedRange": [30, 98]}}, {"minimum": 30, "maximum": 98, "default": 70}),
+        (764, {"direction": {"defDirIndex": 1, "supportDirections": [9, 8]}}, None),
+        (
+            770,
+            {
+                "minSpeedValue": 5,
+                "maxSpeedValue": 95,
+                "currentSpeedValue": 20,
+                "foregroud": [{"speedValue": 9, "layerFlag": 2, "layerIndex": 0}],
+                "backgroud": [
+                    {"speedValue": 20, "layerFlag": 1, "layerIndex": 0},
+                    {"speedValue": 10, "layerFlag": 0, "layerIndex": 1},
+                ],
+            },
+            {"minimum": 5, "maximum": 95, "default": 20, "layers": [[0, 0, 20], [2, 0, 9]]},
+        ),
+    ],
+)
+def test_drawn_and_painted_catalogue_speeds(family, config, expected) -> None:
+    raw = _raw()
+    entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
+    param = base64.b64encode(b"\x50\x01\x00\x16").decode()
+    entry.update(sceneType=5, diyEffectCode=[family], scenceParam=param, scenceName="")
+    entry["speedInfo"] = {"supSpeed": True, "config": json.dumps(config)}
+    assert build_catalogue(raw, SKU)["effects"][0].get("speed") == expected
+
+
 def _layered_param(count: int = 1) -> str:
     layer = Layer(
         0,

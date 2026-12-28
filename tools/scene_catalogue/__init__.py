@@ -12,13 +12,15 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.protocol.frame import parse
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies
 
-from .rules import RASTER_FAMILIES, annotations_for, normalise
+from .rules import annotations_for, normalise
 
 _SINGLE_SPEED_FAMILIES = frozenset({891, 894, 895})  # their speed lists hold one number for each option
 API_URL = "https://app2.govee.com/appsku/v1/light-effect-libraries"
 APP_VERSION = "9999999"
 TIMEOUT_SECONDS = 30
 OVERRIDE_FIELDS = frozenset({"shared_identity", "music_code"})
+# The painted scene's layer groups, in the order its body holds them.
+_PAINTED_GROUPS = ("backgroud", "overly", "foregroud")
 _PAGE_FIELDS = (("moveIn", "move_in"), ("moveAll", "move_all"), ("color", "colour_speed"))
 _RIPPLE_FIELDS = (("shuiBoWenLiudongSpeed", "ripple_move"), ("shuiBoWenColorSpeed", "ripple_colour"))
 
@@ -80,8 +82,33 @@ def _matrix_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
     default = roles.get(1, 0)
     if default <= 0:
         default = roles.get(2)
+    return _ranged_speed(low, high, default, label)
+
+
+def _sprite_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
+    if (settings := config.get("speed")) is None:
+        return None  # a direction choice alone is not a speed control
+    low, high = settings["speedRange"]
+    return _ranged_speed(low, high, settings["defSpeed"], label)
+
+
+def _painted_speed(config: dict[str, Any], label: str) -> dict[str, Any] | None:
+    # A layer flagged 1 or 2 follows the chosen speed, in proportion to its own value.
+    layers = [
+        [group, int(layer["layerIndex"]), int(layer["speedValue"])]
+        for group, name in enumerate(_PAINTED_GROUPS)
+        for layer in config.get(name) or []
+        if layer.get("layerFlag") in (1, 2)
+    ]
+    if not layers:
+        return None
+    low, high, default = (config[key] for key in ("minSpeedValue", "maxSpeedValue", "currentSpeedValue"))
+    return {**_ranged_speed(low, high, default, label), "layers": layers}
+
+
+def _ranged_speed(low: int, high: int, default: int, label: str) -> dict[str, int]:
     if not all(type(n) is int for n in (low, high, default)) or not 0 <= low <= default <= high <= 255:
-        raise ValueError(f"{label}: invalid matrix speed range or default")
+        raise ValueError(f"{label}: invalid scene speed range or default")
     return {"minimum": low, "maximum": high, "default": default}
 
 
@@ -147,8 +174,10 @@ def _speed(effect: dict[str, Any], speed_info: dict[str, Any], scene_type: int, 
         return None
     config = json.loads(speed_info.get("config") or "[]")
     if scene_type == SceneType.NATIVE and isinstance(config, dict):
-        if effect.get("diyEffectCode") in RASTER_FAMILIES:
-            return None
+        if effect.get("diyEffectCode") == [764]:
+            return _sprite_speed(config, label)
+        if effect.get("diyEffectCode") == [770]:
+            return _painted_speed(config, label)
         if effect.get("diyEffectCode") == [712] and "speeds" not in config and config.get("defSpeedIndex") == -1:
             return None
         if effect.get("diyEffectCode") == [693]:

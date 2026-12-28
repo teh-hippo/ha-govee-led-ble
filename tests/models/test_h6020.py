@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Regis
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, word_indexed_uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents.effects import scene_upload
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
 from tests.conftest import call
@@ -473,3 +474,24 @@ def test_a_painted_scene_numbers_its_layers_in_order(scene: str, renumbered: dic
     for offset, number in renumbered.items():
         expected[offset] = number
     assert body.startswith(bytes(expected)) and not any(body[len(expected) :])
+
+
+@pytest.mark.parametrize(
+    ("scene", "chosen", "written"),
+    [
+        # Flower Field's three following layers, in proportion to the default of 20.
+        ("flower field", None, (20, 10, 87)),
+        ("flower field", 5, (5, 3, 22)),
+        ("flower field", 95, (95, 48, 157)),  # 413 is written as its low byte
+        ("fireworks", None, (70,)),
+        ("fireworks", 30, (30,)),
+    ],
+)
+def test_a_scene_speed_is_written_into_the_upload(scene: str, chosen: int | None, written: tuple[int, ...]) -> None:
+    _, upload = scene_upload(resolve_for(MODELS["H6020"]), scene, chosen)
+
+    assert upload is not None
+    before, after = scenes("h6020")[scene].param, upload.body
+    offsets = {"flower field": (151, 266, 378), "fireworks": (3,)}[scene]
+    assert tuple(after[offset] for offset in offsets) == written
+    assert len(after) == len(before)
