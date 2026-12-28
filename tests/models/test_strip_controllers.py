@@ -452,3 +452,9 @@ def test_h6127_shared_page_of_10_3_offers_the_wider_whites(protocol, low) -> Non
     model = resolve_for(MODELS["H6127"], protocol, firmware="1.01.20", hardware="1.00.01")
     assert model.commands.kelvin.low == low
     assert model.sections is None
+
+
+def test_h6127_without_protocol_id_reads_full_state_below_1_03_01() -> None:
+    model = resolve_for(MODELS["H6127"], None, firmware="1.01.20", hardware="1.00.01")
+    assert {Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE} <= {step.read for step in model.status.connect}
+    assert model.evidence(Capability.BRIGHTNESS) != ACK

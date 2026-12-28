@@ -102,12 +102,6 @@ H6127_REFERENCE_DIFFERENCES = (
     ),
     (H6127_FULL, ("query.brightness",), "extra", "master limited reads to power; a listed ID reads brightness"),
     (
-        ("fw1.01.16-hw1.00.03", "fw1.03.00-hw1.00.03"),
-        ("query.brightness",),
-        "refused",
-        "without a protocol ID the device page reads power alone, and the mode once power changes",
-    ),
-    (
         H6127_FULL,
         tuple(name for name in H6102_RGB_MUSIC if name != "rgb."),
         "extra",
