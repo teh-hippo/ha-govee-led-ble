@@ -29,6 +29,8 @@ Runtime support excludes these features for every model:
 - capturing or processing audio on the phone or host (the lamp's own music modes are in scope);
 - continuous host-driven BLE streaming for real-time audio or animation;
 - firmware or OTA updates;
+- creating, clearing or deleting DreamView groups, or changing their members, which needs Govee's cloud
+  (existing groups remain controllable);
 - animated scene previews; or
 - camera calibration that depends on Govee Wi-Fi or cloud services.
 

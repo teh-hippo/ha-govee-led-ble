@@ -37,13 +37,9 @@ Write down what the reference does before reading our declaration.  Cover these 
 Call an item matching only after comparing what is sent or decoded on both sides.
 Expand every branch of a support check: it can be true for a whole product type.
 The same version check can still select the wrong format.  Check each listed protocol ID.
-An existing test shows what we do, not that it is right.
 
 Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse.
-What we offer and the reference lacks is a defect: remove it.
-What the reference offers and we lack is a defect: implement it, unless it is a
-[repository non-goal](../../../CONTRIBUTING.md#repository-non-goals).
-An untraced route is unfinished: report the missing link; never mark it matching.
+Remove the first and implement the second, as [done](#when-a-model-is-done) requires.
 For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 Anything you did not reach leaves the model unfinished; name it.

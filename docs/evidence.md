@@ -74,6 +74,7 @@ For each operation, record the identity that selects it, what is sent, what is r
 Keep an explicit exclusion when a neighbouring model takes a different route.
 
 What we offer is not proof it is right; compare each selectable value, setting and reply.
+A menu that allows a value does not prove it can be sent: check the limits applied when sending.
 
 When the reference keeps one settings table for many models, compare that table with every model at once.
 A difference is a lead: the model may use another product type, or its page may replace that setting.
@@ -87,7 +88,8 @@ When a shared reader calls a version service, check which implementation handles
 predicate returns first.  A firmware threshold in a fallback does not govern a route that returns earlier.
 
 Vary protocol ID, firmware and hardware independently.  A writer and reader that share a mistake still agree
-with each other, so compare each with the reference.  A different name is not a missing operation: follow the value.
+with each other, so take expected test bytes from the reference, never from our output, and check byte order
+in the helper that writes each number.  A different name is not a missing operation: follow the value.
 Lamps can share a command but name its values differently: check each lamp's names, not only the packet layout.
 A capture from one lamp is a lead about that lamp, not proof of what the model should do.
 For editors, check each authoring mode separately, including the first value beyond its limits.
