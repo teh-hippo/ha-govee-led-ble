@@ -60,7 +60,6 @@ def _palette(
 
 PALETTE = PaletteSpec(
     families=(
-        _palette(10, "Dyeing", Effect.dyeing, substyles=(_UP, _DOWN, _CYCLE), speed_min=1),
         # Keep saved editor IDs separate from other bulb strings' overlapping wire codes.
         _palette(101, "Fade 1", Effect.fade, 1, grouped=True),
         _palette(102, "Fade 2", Effect.fade, 2),
@@ -139,6 +138,7 @@ PALETTE = PaletteSpec(
             enabled=True,
         ),
         _palette(51, "Flowing", Effect.flowing, substyles=(_DOWN, _UP, _CYCLE), switch="Colourful", enabled=True),
+        _palette(10, "Dyeing", Effect.dyeing, substyles=(_UP, _DOWN, _CYCLE), speed_min=1),
         _palette(53, "Mist", Effect.mist, bounds=(1, 8), switch="Colourful", background=True),
         _palette(
             54,
