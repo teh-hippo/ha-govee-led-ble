@@ -140,7 +140,7 @@ class Defaults:
             raise EffectError("scene content did not compile as a scene")
         if check is not None:
             check(intent)
-        if body == scene.param and (speed is None or (scene.speed_range is None and speed == scene.speed_default)):
+        if body == scene.param and speed in (None, scene.speed_default):
             await self.reset_scene(entry_id, scene_id, effect_id)
             return False
         record = {

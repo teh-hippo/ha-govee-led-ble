@@ -143,7 +143,7 @@ def scene_upload(
             param = family.from_catalogue(param)
         option: Any = None
         if scene.speed_range:
-            option = speed if family is not None and family.writes_default_speed else speed_option
+            option = speed
         if option is not None and scene.layer_speeds:
             option = (option, scene.speed_default, scene.layer_speeds)
         if scene.native_speeds and speed is not None:

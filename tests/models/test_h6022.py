@@ -76,12 +76,13 @@ def test_gradual_editor_starts_allocated_diy_destination(destination: int) -> No
     ("name", "code", "prefix"),
     [("sunrise", 8478, b"\x58\x5a"), ("halloween", 8514, b"\x58\x5a"), ("breathe", 8505, b"\x04")],
 )
-def test_native_scene_uses_selected_record(name: str, code: int, prefix: bytes) -> None:
+def test_native_scene_uses_selected_record_at_its_default_speed(name: str, code: int, prefix: bytes) -> None:
     assert MODEL.scenes is not None
     scene = MODEL.scenes.by_name[name]
     sent = frames(MODEL, Scene(name))
     ((_, envelope),) = uploads(sent)
-    body = prefix + scene.param[1:]
+    param = scene.param if scene.speed_default is None else set_speed(scene.param, scene.speed_default)
+    body = prefix + param[1:]
     assert envelope[2 : 2 + len(body)] == body
     start = (b"\x33\x05\x04" + code.to_bytes(2, "little")).ljust(19, b"\0")
     assert sent[-1] == start + bytes([xor_checksum(start)])

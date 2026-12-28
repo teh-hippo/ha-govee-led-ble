@@ -457,7 +457,7 @@ export class SceneBrowserWorkflow {
       content: undefined,
       catalogueContent: undefined,
       name: scene.display_name,
-      speedIndex: scene.speed && "option_count" in scene.speed ? scene.speed.default_index : null,
+      speedIndex: scene.speed?.default_index ?? null,
     });
     try {
       const detail = await request.api.sceneDetail(request.deviceId, scene.scene_id, scene.effect_id);
@@ -1046,7 +1046,7 @@ export class SceneBrowserWorkflow {
       content: selectedContent,
       hasDefault: false,
       name: item.name,
-      speedIndex: selectedContent.speed_index ?? (scene.speed && "minimum" in scene.speed ? null : scene.speed?.default_index ?? null),
+      speedIndex: selectedContent.speed_index ?? scene.speed?.default_index ?? null,
     });
   }
 

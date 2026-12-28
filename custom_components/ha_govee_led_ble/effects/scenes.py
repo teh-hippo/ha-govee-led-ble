@@ -36,7 +36,7 @@ def catalogue_content(
     model: Resolved, scene: Scene, body: bytes | None = None, speed: int | None = None
 ) -> dict[str, Any]:
     param = scene.param if body is None else body
-    speed_index = scene.speed_default if speed is None and scene.speed_range is None else speed
+    speed_index = scene.speed_default if speed is None else speed
     template = {"scene_id": scene.template[0], "effect_id": scene.template[1]} if scene.template is not None else None
     if template is None or not param or model.scenes is None or model.scenes.by_selector(scene):
         return {"kind": SCENE_BUILTIN_KIND, "template": template, "speed_index": speed_index}

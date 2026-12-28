@@ -58,7 +58,7 @@ def _upload(param: bytes) -> Upload:
     return Upload(0x58, b"\x5a" + param[1:])
 
 
-async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch) -> None:
+async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(hass, monkeypatch) -> None:
     # Sunset Glow's catalogue body: the first layer runs at 50, not the slider default of 70.
     body = base64.b64decode(
         "QQEBAWQAA68AA6EABxj7VgcAAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcP/38AGBkaYmNkZWZsbW50dXZ3EP+3ABscHR4f"
@@ -97,7 +97,7 @@ async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
     key = "sunset glow"
     monkeypatch.setattr("custom_components.ha_govee_led_ble.models.scenes.scenes", lambda _: {key: scene})
     content = catalogue_content(model, scene)
-    assert content == _saved(*ids)
+    assert content == {**_saved(*ids), "speed_index": 70}
     defaults = Defaults(hass)
     await defaults.load()
     for speed in (None, 40, 1, 100, 70):
@@ -106,12 +106,11 @@ async def test_native_scene_speed_is_an_optional_uniform_edit(hass, monkeypatch)
         [(_, envelope)] = uploads(sent)
         expected = bytearray(body)
         expected[0] = 0x5A
-        if speed is not None:
-            for offset in (173, 234, 307):
-                expected[offset] = speed
+        for offset in (173, 234, 307):
+            expected[offset] = 70 if speed is None else speed
         assert envelope[3 : 3 + len(body)] == expected
         assert sent[-1][:6] == bytes.fromhex("33 05 04 20 21 00")
-        assert await defaults.set_scene("lamp", model, *ids, edited, "now") == (speed is not None)
+        assert await defaults.set_scene("lamp", model, *ids, edited, "now") == (speed not in (None, 70))
         assert frames(model, defaults.saved_scene("lamp", key, scene) or Scene(key)) == sent
     for rejected in (0, 101, True, 40.5):
         with pytest.raises(EffectError, match="speed index"):

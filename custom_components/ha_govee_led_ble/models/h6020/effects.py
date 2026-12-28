@@ -64,7 +64,6 @@ _FAMILIES = {
         Transfer.BYTE_INDEX,
         NATIVE_BODY_SUBTYPE,
         set_speeds=_sprite_speed,
-        writes_default_speed=True,
         directions=_SPRITE_DIRECTIONS,
     ),
     770: NativeFamily(
@@ -72,7 +71,6 @@ _FAMILIES = {
         Transfer.WORD_INDEX,
         NATIVE_BODY_SUBTYPE,
         set_speeds=_painted_speeds,
-        writes_default_speed=True,
         rewrite_scene=_number_layers,
         before_write_interval=LARGE_PACKET_GAP,
     ),
