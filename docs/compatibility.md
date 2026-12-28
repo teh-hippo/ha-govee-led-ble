@@ -408,6 +408,8 @@ H6020 now reads its music sensitivity back from the lamp.
 H1AB2's **Sparkle** template now moves through seven colours.  **Colorful meteor shower** starts with the rainbow on its first three groups.
 H6046 and H6053 now read back a music colour shared by both bars.
 H607C and H6022 add buttons for guided breathing: **Start relaxing**, **balance**, **focus** and **quick breathing**, and **Stop breathing**.
+Their duration, maximum brightness and light off at the end can be chosen before starting.
+H70B1 built-in scenes are now uploaded as scenes rather than as drawings.  Fifteen painted H6020 scenes now number their layers in order.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
