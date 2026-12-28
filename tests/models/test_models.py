@@ -34,6 +34,7 @@ from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER
 from custom_components.ha_govee_led_ble.models.music import bind_music
+from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Design,
@@ -2296,7 +2297,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
         assert music_template(resolve_for(model, firmware=version), "spectrum")["sensitivity"] == maximum
 
 
-def test_h6076_separation_points_and_h6020_opaque_music_reply() -> None:
+def test_h6076_separation_points_and_h6020_music_reply() -> None:
     h6076 = resolve_for(registry.MODELS["H6076"], protocol="1/1", firmware="1.02.00", hardware="1.00.00")
     template = music_template(h6076, "separation")
     assert frames(h6076, compile_content(h6076, {**template, "parameters": {"point": 3, "gradient": False}}).intent)
@@ -2305,7 +2306,8 @@ def test_h6076_separation_points_and_h6020_opaque_music_reply() -> None:
     h6020 = resolve_for(registry.MODELS["H6020"], protocol="1/1")
     body = bytes([0xAA, 0x05, 0x13, 0x41, 99]) + bytes(14)
     reply = status.decode(h6020, body + bytes((xor_checksum(body),)))
-    assert reply == status.Reply(("colour_mode", 0), {"mode": ("music", 0x41)})
+    heard = InlineMusicObservation(99, None, complete=False, style=None)
+    assert reply == status.Reply(("colour_mode", 0), {"mode": ("music", 0x41)}, inline_music=heard)
 
 
 @pytest.mark.parametrize(

@@ -433,7 +433,7 @@ types:
       - id: unknown_tail
         size-eos: true
     instances:
-      sensitivity:
+      reported_sensitivity:
         value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
   status_reply:
     params:
