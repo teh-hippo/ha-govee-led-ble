@@ -515,10 +515,11 @@ def _settings(model: Resolved) -> list[str]:
         )
     ):
         errors.append("segment colour temperature must be confirmed by segment pages")
-    # What a lamp is put back to is what it reports: one that writes a value it never reads can never be put back.
+    # What a lamp is put back to is what it reports, so a value the pages never carry must be declared as such.
     if (
         supports_static_restore(model)
         and Capability.SEGMENT_BRIGHTNESS in model.capabilities
+        and model.evidence(Capability.SEGMENT_BRIGHTNESS) != ACK
         and model.status.queries.segments is COLOUR_SEGMENTS
     ):
         errors.append("segment brightness is written, but the segment pages this identity reads carry colour only")

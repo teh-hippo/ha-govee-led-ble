@@ -1304,6 +1304,13 @@ class Resolved:
             self.sections and self.sections.confirm
         ):
             return self.sections.confirm
+        if (
+            capability is Capability.SEGMENT_BRIGHTNESS
+            and self.sections
+            and self.sections.brightness
+            and self.sections.brightness.options.get("confirm") == Reports.ack
+        ):
+            return ACK
         if capability is Capability.MUSIC and self.music_spec and self.music_spec.confirm == Reports.ack:
             return ACK
         if capability is Capability.BRIGHTNESS and self.light.brightness and self.light.brightness.confirm:
