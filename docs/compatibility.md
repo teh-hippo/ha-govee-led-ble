@@ -74,8 +74,7 @@ Use a saved profile to recall specific settings.
 The [v7.41.0 device table](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/README.md#device-support)
 lists 29 models.  All are registered.
 
-H7025 reads its state in one combined request, as the app does, and controls one string of 15 bulbs.
-The app learns a second string only from its cloud, so a second string is not addressed.
+H7025 reads its state in one combined request, as the app does.  A new setting chooses one or two strings of 15 bulbs, and colour and section controls follow the count the lamp reports.
 All 114 scene ID pairs remain, including Rainbow (15683, 25512).  For duplicate labels, select Christmas-A/B,
 Halloween-A/B/C/D, Party-A/B or Meditation [Life]/[Emotion].
 Star Flash requires a saved secondary colour.  If an older document omitted it, recreate the effect and choose
@@ -155,7 +154,6 @@ music DreamView group: switch it, set each member's brightness and connection, o
 H1A42, H1A43, H1AB2, H61E5, H61F5, H6199, H705A, H705F, H70B1, H60A1, H70C2, H7020, H7025, H7029 and H7046 take power from the low bit of every `EE 30` report, whatever its subtype.
 H60A6 takes whole power and both part switches from every `EE 30` report, whatever its subtype.
 H6006, H600A, H600B, H601C, H6042, H6102, H6117, H6125, H6127, H612A, H6144, H6159, H6179, H617A, H617C, H617E, H617F, H618A and H619A ignore `EE 30` reports, as their app pages do.
-H7020, H7029, H705F and H70C2 can now set a white temperature on selected sections, as H7025 and H705A already do.
 H70C2 Paint now always starts as number 800, as the lamp's own sketch control does.  Remove any explicit slot from H70C2 Paint automations.
 H70C2 with firmware 1.00.10 or later can play its sound wave and clap games with the new `start_game` action, and start or stop a clap round with `start_game_round` and `stop_game_round`.
 H70B1 Studio now builds the curtain's own effects: Smudge, Spin, Undulate, Flow, Random, Stacking and Linearity, with their variants.
@@ -252,9 +250,10 @@ A report of 120 lights gives 30 sections and eight pages without adding a tenth 
 Below four reported lights, skip section pages and refuse section edits and static restoration.
 The seven-byte colour mask bounds the integration at 56 sections (224 lights), not a verified hardware limit.
 
-H7020 assumes one 15-bulb string until the light reports one or two strings.
+H7020 assumes one 15-bulb string until the light reports its count, then lays out 15 bulbs per string, up to 56 bulbs.
 
 H7029 protocol 1/1 retains all 80 scene ID pairs.  Bulb count offers the app's totals: 8, 16, 23 or 24.
+A light reporting any other total is laid out with that many bulbs, up to 56.
 A light still reporting its factory value of 1 is laid out as 8 bulbs until a total is chosen.  Spin presets use four layers
 and start through scene 510 rather than a DIY slot.
 H7029 no longer offers music.  The light has no music modes of its own; the reference uses the phone's microphone.
