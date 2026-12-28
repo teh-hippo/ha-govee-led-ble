@@ -4,7 +4,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
-from custom_components.ha_govee_led_ble.runtime.status import decode
+from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.frames import frame
 from tests.identified import resolve_for
 
@@ -28,5 +28,6 @@ def test_white_light_selects_without_uploading_the_parent_effect(protocol: str) 
 )
 def test_music_reports_a_colour_for_each_bar(reply: str, colour, complete: bool) -> None:
     model = resolve_for(MODELS["H6046"], protocol="1/1")
-    observed = decode(model, frame(0xAA, 5, 0x13, bytes.fromhex(reply))).inline_music
+    decoded = decode(model, frame(0xAA, 5, 0x13, bytes.fromhex(reply)))
+    assert isinstance(decoded, Reply) and (observed := decoded.inline_music)
     assert (observed.sensitivity, observed.colour, observed.complete) == (42, colour, complete)

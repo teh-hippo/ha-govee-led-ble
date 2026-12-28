@@ -74,7 +74,7 @@ def bar_colours(data: Any) -> MusicReading:
     """The reply names a colour for each bar, black for one without, so it names one only when they agree."""
     body = data.mode_body
     reading = described(body)
-    if not getattr(body, "has_fixed_colour", 0):
+    if reading.detail is None or not getattr(body, "has_fixed_colour", 0):
         return reading
     colours = {rgb(colour) for colour in body.bar_colours} - {(0, 0, 0)}
     if len(colours) != 1:

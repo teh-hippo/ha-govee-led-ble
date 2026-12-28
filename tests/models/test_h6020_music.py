@@ -135,5 +135,6 @@ def test_h6020_music_order(firmware: str, rhythm: str, last: list[str]) -> None:
 
 
 def test_music_reports_its_sensitivity() -> None:
-    observed = decode(_model(_LATER), frame(0xAA, 5, 0x13, 57, 42)).inline_music
+    decoded = decode(_model(_LATER), frame(0xAA, 5, 0x13, 57, 42))
+    assert isinstance(decoded, Reply) and (observed := decoded.inline_music)
     assert (observed.sensitivity, observed.colour) == (42, None)

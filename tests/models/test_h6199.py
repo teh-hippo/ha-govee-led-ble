@@ -75,7 +75,8 @@ def test_the_strip_direction_and_camera_position_are_read_back(protocol) -> None
         assert read in reads
         assert intents.frames(model, intents.Query(read)) == [frame(0xAA, register)]
         for value in (0, 1):
-            assert decode(model, frame(0xAA, register, value)).fields == {read.value: value}
+            reply = decode(model, frame(0xAA, register, value))
+            assert isinstance(reply, Reply) and reply.fields == {read.value: value}
 
 
 @pytest.mark.parametrize("protocol", [2, 3, 4])
