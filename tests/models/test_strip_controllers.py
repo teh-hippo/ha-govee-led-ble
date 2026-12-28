@@ -117,6 +117,21 @@ def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
     assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
 
 
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "dims"),
+    [
+        ("10/1", "1.03.00", False),
+        ("10/2", "1.03.00", False),
+        ("10/3", "1.03.00", True),
+        ("10/1", "1.03.01", True),
+        ("10/2", "1.03.01", True),
+    ],
+)
+def test_h6125_dims_sections_from_1_03_01_or_on_10_3(protocol, firmware, dims) -> None:
+    model = resolve_for(MODELS["H6125"], protocol=protocol, firmware=firmware, hardware="1.00.02")
+    assert (Capability.SEGMENT_BRIGHTNESS in model.capabilities) is dims
+
+
 @pytest.mark.parametrize("protocol", ["2/1", "2/2", "3/1"])
 @pytest.mark.parametrize("firmware", ["1.03.18", "1.06.00"])
 def test_h6117_older_hardware_dims_sections_it_cannot_read_back(protocol, firmware) -> None:

@@ -62,7 +62,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     standard = ten and segmented
     extended = fw.at_least("1.06.00") and hw.at_least("1.00.03")
     shared_reader = segmented or pair == "10/3"
-    levels = ten or ((protocol_1 or pair is None) and extended)
+    piece_page = standard or pair == "10/3"
+    levels = piece_page or ((protocol_1 or pair is None) and extended)
     # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
     heartbeat_only = segmented and unit.name_chosen
@@ -89,7 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if pair is None:
         yield spec.settings(via.gradual(recover=False) if segmented else via.gradual_14)
     else:
-        yield spec.settings(via.gradual if standard or pair == "10/3" else via.gradual_14)
+        yield spec.settings(via.gradual if piece_page else via.gradual_14)
 
     if ten or fw.at_least("1.04.00") or (segmented and pair == "1/2"):
         yield spec.scenes(
