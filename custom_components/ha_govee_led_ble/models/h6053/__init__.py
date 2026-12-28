@@ -54,6 +54,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         music(palette_modes=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
         protocol_1_1_selector if protocol_1_1 else via.paired_music,
         sensitivity=(0, 99),
+        keeps_colour=True,
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(
@@ -61,7 +62,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
     )
     if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
-        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
+        yield spec.design(
+            unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01)
+        )
 
     pages = (PolledRead(Read.SEGMENTS, Clock.SEGMENTS),) if split else ()
     yield spec.reports(

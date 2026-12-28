@@ -60,7 +60,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if levels:
         yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     if levels and unit.firmware.at_least("1.01.00"):
-        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
+        yield spec.design(
+            unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01)
+        )
 
     yield spec.reports(
         read.mode,

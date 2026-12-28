@@ -3,7 +3,7 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, frames
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, complete, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
@@ -39,3 +39,24 @@ def test_a_calm_rhythm_reply_is_kept_for_the_next_effect() -> None:
     assert isinstance(reply, Reply)
     assert reply.fields["music_calm"] is True
     assert reply.fields["music_colour_kept"] == (17, 34, 51)
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "head"),
+    [("H6046", "2/1", "33 05 13 05 63"), ("H6053", "1/1", "33 05 0c 00 63"), ("H6053", "2/1", "33 05 13 05 63")],
+)
+def test_the_bars_start_an_effect_in_the_colour_they_last_reported(sku: str, protocol: str, head: str) -> None:
+    model = resolve_for(MODELS[sku], protocol=protocol)
+    start = bytes.fromhex(head)
+
+    def next_start(*reported: int, **asked: bool) -> bytes:
+        reply = decode(model, frame(0xAA, *start[1:], *reported))
+        assert isinstance(reply, Reply)
+        intent = complete(MusicIntent("energetic", **asked), reply.fields.get, model=model)
+        return bytes(frames(model, intent)[-1][5:10])
+
+    assert next_start(1, 1, 2, 3, 1, 2, 3) == bytes((1, 0x11, 1, 2, 3))
+    assert next_start(1, 1, 2, 3, 4, 5, 6) == bytes((1, 0x11, 1, 2, 3))
+    assert next_start(1, 0, 0, 0, 4, 5, 6) == bytes((1, 0x11, 255, 0, 0))
+    assert next_start(1, 1, 2, 3, 1, 2, 3, auto_colour=True) == bytes(5)
+    assert next_start(0) == bytes(5)

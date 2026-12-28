@@ -366,6 +366,7 @@ class Music:
     confirm: Observation | None = None  # None: the mode reply
     keeps_sensitivity: bool = False
     keeps_choices: bool = False
+    keeps_colour: bool = False
     before_write_interval: float | None = None  # seconds before each write of a music request
 
 

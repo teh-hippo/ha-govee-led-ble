@@ -49,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(
         unit.menu.paint(lights, PAINT), via.upload_then_start("a3", fixed=800).with_before_write_interval(wait_on_1x)
     )
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01))
 
     yield PARTS
     yield PRESETS

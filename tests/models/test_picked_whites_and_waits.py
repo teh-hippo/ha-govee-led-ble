@@ -105,3 +105,18 @@ def test_scenes_sent_as_a_diy_effect_do_not_wait(sku: str, families: tuple[int, 
 def test_a_picked_white_takes_the_temperature_form_of_the_lamp(sku: str, sent: str) -> None:
     packet = frames(resolve_for(MODELS[sku]), Colour(SWATCH))[-1]
     assert packet.startswith(bytes.fromhex(sent))
+
+
+@pytest.mark.parametrize("sku", ["H6042", "H6046", "H6053", "H6072", "H6076", "H607C"])
+def test_floor_lamp_layered_uploads_wait_on_the_oldest_hardware(sku: str) -> None:
+    for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.12), ("2.02.00", 0.0)):
+        assert (before_write_interval(resolve_for(MODELS[sku], hardware=hardware), LAYERED) or 0.0) == wait
+
+
+@pytest.mark.parametrize(
+    ("protocol", "sent"),
+    [("1/1", "33050dffb9690bb8ffb969"), *((pair, "33051501ffffff0bb8ffb969ff1f") for pair in ("1/2", "1/3", "1/4"))],
+)
+def test_h60a6_sends_a_picked_white_as_that_white(protocol: str, sent: str) -> None:
+    packet = frames(resolve_for(MODELS["H60A6"], protocol=protocol), Colour(SWATCH))[-1]
+    assert packet.startswith(bytes.fromhex(sent))

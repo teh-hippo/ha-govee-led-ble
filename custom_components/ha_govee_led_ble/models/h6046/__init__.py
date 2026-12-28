@@ -40,9 +40,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC,
         via.paired_music,
         sensitivity=(0, 99),
+        keeps_colour=True,
     )
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.layers, via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01))
 
     yield spec.reports(
         read.switch_mask,

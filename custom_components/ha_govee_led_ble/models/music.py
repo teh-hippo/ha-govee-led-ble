@@ -207,6 +207,7 @@ class Music:
     sensitivity_max: int = 99
     keeps_sensitivity: bool = False  # the lamp never takes a new one, so starting an effect repeats what it reported
     keeps_choices: bool = False  # an effect starts with the style, and colour, the lamp last reported
+    keeps_colour: bool = False  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
 
     def __post_init__(self) -> None:
         count = len(self.modes)
@@ -242,7 +243,13 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
     if spec.start is None and any(mode.starts is None for mode in modes):
         raise ValueError("music needs a start command")
     limits = {} if spec.sensitivity is None else {"sensitivity_max": spec.sensitivity[1]}
-    return Music(modes, keeps_sensitivity=spec.keeps_sensitivity, keeps_choices=spec.keeps_choices, **limits)
+    return Music(
+        modes,
+        keeps_sensitivity=spec.keeps_sensitivity,
+        keeps_choices=spec.keeps_choices,
+        keeps_colour=spec.keeps_colour,
+        **limits,
+    )
 
 
 def check_music_palette(mode: MusicMode, palette: Sequence[object]) -> None:

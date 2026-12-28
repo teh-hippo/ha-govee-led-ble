@@ -5,9 +5,11 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import Rgb
-from .music import MusicCode
+from .music import RED, MusicCode
 from .static_colour import rgb
 from .status import ColourMode
+
+_BLACK: Rgb = (0, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -83,15 +85,23 @@ def every_colour_inline(data: Any) -> MusicReading:
 
 
 def bar_colours(data: Any) -> MusicReading:
-    """The reply names a colour for each bar, black for one without, so it names one only when they agree."""
+    """The reply names a colour for each bar, black for one without, so it names one only when they agree.
+
+    The next effect starts in the left bar's colour, or in automatic colour if that is what the lamp reports.
+    """
     body = data.mode_body
     reading = described(body)
-    if reading.detail is None or not getattr(body, "has_fixed_colour", 0):
+    fixed = getattr(body, "has_fixed_colour", None)
+    if reading.detail is None or fixed is None:
         return reading
-    colours = {rgb(colour) for colour in body.bar_colours} - {(0, 0, 0)}
+    if not fixed:
+        return replace(reading, fields={"music_colour_kept": None})
+    left = rgb(body.bar_colours[0])
+    reading = replace(reading, fields={"music_colour_kept": RED if left == _BLACK else left})
+    colours = {rgb(colour) for colour in body.bar_colours} - {_BLACK}
     if len(colours) != 1:
         return reading
-    return MusicReading(reading.mode, replace(reading.detail, colour=colours.pop(), complete=True))
+    return replace(reading, detail=replace(reading.detail, colour=colours.pop(), complete=True))
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:

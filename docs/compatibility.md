@@ -150,11 +150,13 @@ H6144 offers speed on 90 more scenes, which play at their default speed until yo
 Speed now changes brightness in the right part of 1 to 6 scenes, such as Downpour, Thrillers and Halloween, on H1771, H1A42, H1A43, H1AB2, H6042, H607C, H6097, H6117, H6125,
 H617A, H617F, H618A, H6199, H61E5, H61F5, H66A0, H7020, H7025, H7029, H705F, H70C2 and H8604.
 A picked colour that matches a white in the lamp's range is sent as that white, and may then show as a temperature, on H1771, H6042, H6046, H605C, H6072, H6076, H607C, H6097, H6099,
-H60A1, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604.
+H60A1, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604.
 Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
+Layered uploads on H6042, H6046, H6053, H6072, H6076 and H607C wait on 1.x and 2.01.
 H1771's two-section editor starts with both sections on, each breathing at 1700 K.
 H605C no longer offers camera position, which the app does not offer for it.
 H6199, H605C and H8604 music effects start with the style last used, and on H605C and H8604 the colour too.
+H6046 and H6053 start Vivid, Rhythm, Strike and Vibrate in the fixed colour the bars last reported, unless you choose a colour or automatic colour.
 H6042 has updated speeds for seven scenes: Cornfield, Ripple, Christmas, Halloween, Easter, Warm and Falling in Love.
 H6022 plays 29 scenes, such as Aurora and Milky Way, at their listed default speed until you choose another; their layers used to keep their own speeds.
 H607C and H6022 have a `start_breathing` action with optional colours for each step, including the second hold of `balance`.

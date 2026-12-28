@@ -316,11 +316,13 @@ def complete[I: Intent](
     if (
         isinstance(intent, MusicIntent)
         and intent.colour is None
+        and not intent.auto_colour
         and model is not None
         and model.music is not None
-        and model.music.keeps_sensitivity
+        and (model.music.keeps_sensitivity or model.music.keeps_colour)
         and any(mode.slug == intent.mode and "specified" in mode.colour_modes for mode in model.music.modes)
-        and isinstance(colour := reported("music_colour"), tuple)
+        and isinstance(colour := reported("music_colour_kept" if model.music.keeps_colour else "music_colour"), tuple)
+        and not isinstance(saved(intent), MusicIntent)
     ):
         intent = replace(intent, colour=colour)
     if isinstance(intent, MusicIntent) and model is not None and model.music is not None and model.music.keeps_choices:

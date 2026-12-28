@@ -6,12 +6,12 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, PartStatus, Read, ReadName
 from ..vocab import (
-    StaticColour,
     colour_from_mode_reply,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
-    send_whole,
     white_or_its_reported_rgb,
+    white_swatch_sent_as_kelvin,
+    white_swatch_sent_with_kelvin,
 )
 from .calibration import RING_CALIBRATION
 from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
@@ -34,13 +34,16 @@ connection = Connection(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     pair = unit.protocol
     levels = pair in ("1/2", "1/3", "1/4")
-    white = via.kelvin(2700, 6500) if pair != "1/2" else None
+    whites = via.kelvin(2700, 6500)
+    white = whites if pair != "1/2" else None
     part_rgb = via.fill_sections if levels else None
     part_white = white if levels else None
-    one_colour = StaticColour(
-        send_whole, colour_from_section_pages if levels else colour_from_mode_reply, white_or_its_reported_rgb
+    one_colour = white_swatch_sent_with_kelvin(
+        whites.kelvin, read=colour_from_mode_reply, agrees=white_or_its_reported_rgb
     )
-    sections = StaticColour(send_section_rgb_and_kelvin, colour_from_section_pages, white_or_its_reported_rgb)
+    sections = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, whites.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
     lights = 133
 
     yield spec.layout(lights=lights)
