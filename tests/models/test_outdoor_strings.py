@@ -188,7 +188,6 @@ async def test_mixed_length_strings_use_reported_bulbs_and_four_layer_spin(setup
     model = (await setup_entry("H7029")).runtime_data.resolved
     assert model.music is None and catalogue(model)["music"] is None
     assert model.segments == 23
-    assert decode(model, frame(0xAA, 0x0F, 25)) is None
     assert frames(model, SetRegister(Register.CONFIGURED_STRINGS, 16)) == [frame(0x33, 0x0F, 16)]
     with pytest.raises(ValueError, match="does not accept 12"):
         frames(model, SetRegister(Register.CONFIGURED_STRINGS, 12))
@@ -199,13 +198,13 @@ async def test_mixed_length_strings_use_reported_bulbs_and_four_layer_spin(setup
 
 
 @pytest.mark.parametrize("lamp", ["H7029"], indirect=True)
-async def test_bulb_count_select_offers_shipped_sets_and_lays_out_the_unset_default(hass, setup_entry, lamp) -> None:
-    lamp.configured_strings = 1
+async def test_bulb_count_select_offers_shipped_sets_and_lays_out_any_reported_count(hass, setup_entry, lamp) -> None:
+    lamp.configured_strings = 17
     entry = await setup_entry("H7029", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
     select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_bulb_count")
     assert select is not None and hass.states.get(select).state == "unknown"
     assert hass.states.get(select).attributes["options"] == ["8", "16", "23", "24"]
-    assert entry.runtime_data.resolved.segments == 8
+    assert entry.runtime_data.resolved.segments == 17
     lamp.segments *= 3
     mark = len(lamp.written)
     assert (await call(hass, select, "select_option", domain="select", option="24")).state == "24"
