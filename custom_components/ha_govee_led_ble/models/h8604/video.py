@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 _PART_SCREEN, _WHOLE_SCREEN = 8, 9
 _KEPT_SATURATION = "mode_saturation"  # an HDR box keeps saturation apart but expects the mode's byte back
 _BOX_COLOURS = range(1, 11)
-_FALLBACK_COLOUR = 9
+_STARTING_BOX_COLOUR = 9
 _LEVEL = 50
 _BOX_TAIL = 13  # zero bytes after the box light's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
@@ -121,7 +121,7 @@ BOX = VideoControl(
         VideoSwitch("box_enabled", "Box light"),
         _level("box_brightness", "Box brightness"),
         VideoSwitch("box_automatic", "Automatic", default=True),
-        VideoNumber("box_selection", "Selection", _FALLBACK_COLOUR, _BOX_COLOURS[0], _BOX_COLOURS[-1]),
+        VideoNumber("box_selection", "Selection", _STARTING_BOX_COLOUR, _BOX_COLOURS[0], _BOX_COLOURS[-1]),
     ),
     _box_light,
 )
@@ -194,7 +194,7 @@ def _hardware(_model: Resolved, reply: Any) -> Mapping[Any, object]:
         return {}
     box = reply.box_light
     automatic = box.manual == 0
-    colour = box.selection if automatic or box.selection in _BOX_COLOURS else _FALLBACK_COLOUR
+    colour = box.selection if automatic or box.selection in _BOX_COLOURS else _STARTING_BOX_COLOUR
     return {"hdmi_box_light": (box.enabled == 1, max(1, box.brightness), automatic, colour)}
 
 

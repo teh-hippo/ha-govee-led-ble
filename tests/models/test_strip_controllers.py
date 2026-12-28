@@ -247,7 +247,7 @@ def test_shared_page_strips_pace_scenes_and_palettes_as_their_siblings(
 )
 @pytest.mark.parametrize("hardware", ["1.00.03", "2.01.05", "3.00.01"])
 def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware: str) -> None:
-    follows_hardware = sku in {"H6117", "H6125", "H6127", "H6144", "H6199"} and hardware == "3.00.01"
+    follows_hardware = sku in {"H6117", "H6125", "H6127", "H6144"} and hardware == "3.00.01"
     wait = 0.0 if follows_hardware else 0.12
     palette = PaletteDiy(((1, 0),), 50, ((255, 0, 0),) * 4, combined=False, code=17)
     waits = set()

@@ -141,7 +141,15 @@ Other RGB colours remain unpaired.
 
 H600A, H600B and H601C now match H6006 and H6008.  Colour and white changes are confirmed by reading the light's mode.
 H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene and custom effect upload packet only on hardware 1.x and 2.01.
-H6053, H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 wait 120 ms before each A1 palette upload packet only on hardware 1.x and 2.01.
+H6053, H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.
+H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
+H6138, H6139, H613B, H613C, H613D and H613E send a picked colour that matches the white table with its temperature.
+H6179 names scene 8 **Twinkle** (was Blinking).
+H605C strip direction now uses the register the app's settings page uses, so the diagram you choose is the one shown there.
+H6097 and H6099 no longer offer a camera position setting, which the app does not offer for them.
+H66A0 section brightness now sets the whole side holding each chosen section, as H6099 does.
+H6199 blank screen uses a five-minute same-tone delay when the lamp's current delay is unknown.
+H6199 palette music effects run at the app's one speed.  Change a saved speed other than 50 before applying.
 
 H1771 retains the [owner-reported](https://github.com/teh-hippo/ha-govee-led-ble/issues/558) behaviour from `1f8be35b`.
 It keeps the numbered switch IDs and labels them Main and Back.  The reference header sends `33 36 00 <0|1>`
