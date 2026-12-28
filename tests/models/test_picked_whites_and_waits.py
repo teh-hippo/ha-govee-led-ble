@@ -68,15 +68,20 @@ def test_catalogue_scene_uploads_wait_on_the_oldest_hardware(sku: str, hardware:
     assert model.scenes.before_write_interval == wait
 
 
-@pytest.mark.parametrize(
-    ("sku", "painted"), [("H705A", True), ("H705F", True), ("H7020", False), ("H7029", False), ("H70C2", False)]
-)
+@pytest.mark.parametrize(("sku", "painted"), [("H705A", True), ("H705F", True), ("H70C2", False)])
 def test_layered_and_painted_uploads_wait_on_hardware_1(sku: str, painted: bool) -> None:
     for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.0)):
         model = resolve_for(MODELS[sku], hardware=hardware)
         assert before_write_interval(model, LAYERED) == wait
         if painted:
             assert before_write_interval(model, PAINT) == wait
+
+
+@pytest.mark.parametrize("sku", ["H7020", "H7029"])
+def test_only_template_layers_wait_on_hardware_1(sku: str) -> None:
+    model = resolve_for(MODELS[sku], hardware="1.00.01")
+    assert before_write_interval(model, LAYERED) == 0.0
+    assert before_write_interval(model, LayeredEffect((), 508, scene=True)) == 0.12
 
 
 @pytest.mark.parametrize("sku", ["H6076", "H607C"])

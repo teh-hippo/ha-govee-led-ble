@@ -39,7 +39,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.layers(LAYERS), via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x))
+    layers = via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
+    yield spec.design(unit.menu.layers(LAYERS), layers.with_authored_before_write_interval(0.0))
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
     yield spec.reports(read.mode, read.sections(3), on_connect)

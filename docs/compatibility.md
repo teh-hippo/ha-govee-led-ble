@@ -152,6 +152,7 @@ H617A, H617F, H618A, H6199, H61E5, H61F5, H66A0, H7020, H7025, H7029, H705F, H70
 A picked colour that matches a white in the lamp's range is sent as that white, and may then show as a temperature, on H1771, H6042, H6046, H605C, H6072, H6076, H607C, H6097, H6099,
 H60A1, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H705A, H705F, H70B1, H70C2 and H8604, and on H6102, H6117, H6125, H6127 and H6144 where they take section brightness.
 Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
+Layered effects built from scratch on H7020 and H7029 do not wait; their templates do on 1.x.
 Layered uploads on H6042, H6046, H6053, H6072, H6076 and H607C wait on 1.x and 2.01.
 H1771's two-section editor starts with both sections on, each breathing at 1700 K.
 H605C no longer offers camera position, which the app does not offer for it.
