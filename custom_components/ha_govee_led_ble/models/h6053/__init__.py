@@ -4,8 +4,9 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, Read
+from ..status import Clock, Connection, PolledRead, Read
 from ..vocab import send_section_rgb_and_kelvin, white_by_bar
+from .bar_power import BAR_POWER
 from .colour import BARS
 from .effects import PALETTE
 from .music import music, protocol_1_1_selector
@@ -42,6 +43,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield spec.sections(2, rgb=rgb, white=white, confirm=Read.COLOUR_MODE)
     yield spec.actions(via.swap_bars)
+    yield BAR_POWER
     if unit.firmware.at_least("1.01.00"):
         yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     else:
@@ -62,9 +64,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
         yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 
+    pages = (PolledRead(Read.SEGMENTS, Clock.SEGMENTS),) if split else ()
     yield spec.reports(
         read.switch_mask,
         read.mode,
+        read.polled(PolledRead(Read.BRIGHTNESS, Clock.STATE), PolledRead(Read.COLOUR_MODE, Clock.STATE), *pages),
     )
     if split:
         yield spec.reports(read.sections(4))

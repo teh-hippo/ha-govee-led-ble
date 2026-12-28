@@ -4,8 +4,9 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection
+from ..status import Clock, Connection, PolledRead, Read
 from ..vocab import send_section_rgb_and_kelvin, white_by_bar
+from .bar_power import BAR_POWER
 from .effects import PALETTE
 from .music import MUSIC
 
@@ -29,6 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sections(10, rgb=colour, brightness=via.set_section_levels, white=white.together(bars))
     yield spec.actions(via.swap_bars)
+    yield BAR_POWER
 
     yield spec.scenes(unit.menu.scenes, via.select_or_upload)
     yield spec.music(
@@ -39,7 +41,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.layers, via.upload_then_start_as_scene)
 
-    yield spec.reports(read.switch_mask, read.sections(4), read.mode)
+    yield spec.reports(
+        read.switch_mask,
+        read.sections(4),
+        read.mode,
+        read.polled(
+            PolledRead(Read.BRIGHTNESS, Clock.STATE),
+            PolledRead(Read.COLOUR_MODE, Clock.STATE),
+            PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
+        ),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

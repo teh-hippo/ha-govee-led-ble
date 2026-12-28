@@ -1504,3 +1504,16 @@ def test_only_a_usable_count_the_lamp_was_not_asked_for_is_accepted(count: int, 
         assert event is None
         return
     assert isinstance(event, Reply) and event.fields["physical_ic_count"] == count
+
+
+@pytest.mark.parametrize("sku", ["H6042", "H6046", "H6053"])
+def test_a_bar_power_reply_is_the_only_power_poll(sku: str) -> None:
+    model = resolve_for(MODELS[sku])
+    read, domain, on = ("bar_power", 0x36, (1, 0)) if sku == "H6042" else (Read.PARTS, 0x33, (0x01,))
+
+    assert Read.POWER not in {step.read for step in model.status.polled}
+    assert read in {step.read for step in model.status.polled}
+    for data, expected in ((on, True), ((0,), False)):
+        reply = decode(model, frame(0xAA, domain, *data))
+        assert isinstance(reply, Reply)
+        assert reply.fields["power"] is expected

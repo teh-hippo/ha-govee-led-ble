@@ -394,7 +394,6 @@ def test_h6046_held_poll_keeps_state_bars_and_segments_fresh(protocol: str) -> N
     model = resolve_for(registry.MODELS["H6046"], protocol=protocol)
     assert frames(model, Query(Read.COLOUR_MODE))[0] == frame(QUERY_PREFIX, 0x05, 1)
     assert {
-        PolledRead(Read.POWER, Clock.EVERY_POLL),
         PolledRead(Read.PARTS, Clock.EVERY_POLL),
         PolledRead(Read.BRIGHTNESS, Clock.STATE),
         PolledRead(Read.COLOUR_MODE, Clock.STATE),
@@ -409,7 +408,7 @@ def test_bar_part_flags_follow_the_reference(sku: str, firmware: str) -> None:
         packet = frame(QUERY_PREFIX, 0x33, wire_mask)
         reply = status.decode(model, packet)
         mask = wire_mask if wire_mask in (0x00, 0x01, 0x10, 0x11) else 0
-        fields = {("part", 0): bool(mask & 0x01), ("part", 4): bool(mask & 0x10)}
+        fields = {("part", 0): bool(mask & 0x01), ("part", 4): bool(mask & 0x10), "power": bool(mask)}
         assert reply == status.Reply(("parts", 0), fields)
         parsed = parse(schema_root(model.schema).Notify, packet, model.segments, model.status.segment_group_size)
         assert parsed.body.body.wire_mask == wire_mask

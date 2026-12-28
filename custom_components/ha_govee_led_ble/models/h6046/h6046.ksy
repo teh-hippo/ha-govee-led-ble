@@ -7,7 +7,6 @@ meta:
     - ../../protocol/blocks/standard_commands
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
-    - ../../protocol/blocks/lamp_reports
     - ../../protocol/blocks/selectors
     - ../../protocol/blocks/shared_values
     - ../../protocol/blocks/upload
@@ -912,16 +911,22 @@ types:
     seq:
       - id: report
         type: u1
-        enum: lamp_reports::report
+        enum: report_kind
         valid:
-          any-of:
-            - lamp_reports::report::brightness
+          any-of: [report_kind::brightness, report_kind::diagnostic]
       - id: body
         size-eos: true
         type:
           switch-on: report
           cases:
-            'lamp_reports::report::brightness': lamp_reports_brightness_reply
+            'report_kind::brightness': lamp_reports_brightness_reply
+            'report_kind::diagnostic': diagnostic
+  diagnostic:
+    seq:
+      - id: unknown_status
+        size: 10
+      - id: unknown_tail
+        size-eos: true
   lamp_reports_brightness_reply:
     seq:
       - id: value
@@ -956,6 +961,9 @@ types:
         value: template_status == 0
         if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
+  report_kind:
+    0x20: brightness
+    0x40: diagnostic
   command_op:
     0x01: power
     0x04: brightness
