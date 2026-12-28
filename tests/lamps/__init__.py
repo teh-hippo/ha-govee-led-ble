@@ -47,7 +47,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
     yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.sections(3))

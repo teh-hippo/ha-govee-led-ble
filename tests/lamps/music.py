@@ -1,5 +1,7 @@
 """Music effects for made-up strips."""
 
+from dataclasses import replace
+
 from custom_components.ha_govee_led_ble.models.vocab import (
     BLOOM,
     MUSIC_PALETTE,
@@ -27,9 +29,15 @@ ENERGETIC_WITH_PALETTE = MusicMode(
 )
 
 
+# Named like one of the made-up strip's scenes, so the effect list has to tell the two apart.
+_STANDARD = tuple(
+    replace(mode, label="Energetic") if mode.slug == "energetic" else mode for mode in STANDARD_MUSIC_MODES
+)
+
+
 def strip_music(lights: int) -> tuple[MusicMode, ...]:
     return (
-        *STANDARD_MUSIC_MODES,
+        *_STANDARD,
         separation(lights),
         hopping(lights),
         capped_piano_keys(lights),

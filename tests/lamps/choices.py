@@ -10,16 +10,43 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     PAINT_CYCLE,
     PAINT_GRADIENT,
     PAINT_TWINKLE,
+    PALETTE_BLINKING,
+    PALETTE_CHASE,
+    PALETTE_FADE,
+    PALETTE_FLOW,
+    PALETTE_JUMPING,
+    PALETTE_MARQUEE,
+    PALETTE_MUSIC,
+    PALETTE_STREAM,
     PaintSpec,
+    PaletteSpec,
     Slider,
 )
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
 from custom_components.ha_govee_led_ble.models.editing import Editor
+from custom_components.ha_govee_led_ble.models.music import MUSIC_PALETTE
 from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.product import Video as VideoSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests.identified import resolve_for
+
+PALETTE = PaletteSpec(
+    families=(
+        PALETTE_FADE,
+        PALETTE_JUMPING,
+        PALETTE_BLINKING,
+        PALETTE_MARQUEE,
+        PALETTE_MUSIC,
+        PALETTE_STREAM,
+        PALETTE_FLOW,
+        PALETTE_CHASE,
+    ),
+    basic_speed_min=1,
+    combined_speed_min=0,
+    combined_max=4,
+    default_colours=MUSIC_PALETTE,
+)
 
 
 def _shipped() -> Iterator[Resolved]:

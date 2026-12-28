@@ -55,7 +55,7 @@ def describe(
     yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
     yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned))
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene)
     yield spec.reports(read.mode, read.sections(4 if four else 3))

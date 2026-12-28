@@ -638,7 +638,10 @@ class Menus:
             raise ValueError("Paint requires a known light count")
         return Menu("paint", paint_count=count, choices=choices)
 
-    palettes = Menu("palettes")
+    @staticmethod
+    def palettes(choices: PaletteSpec, **options: object) -> Menu:
+        return Menu("palettes", choices=choices, options=Options(options))
+
     projection = Menu("projection")
     scenes: SceneMenu
     spatial = Menu("spatial")

@@ -18,7 +18,6 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     resolve_palette,
 )
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as STRIP_PALETTE
 from custom_components.ha_govee_led_ble.models.layered_presets import DEFAULT_BLANK_LAYER, refit_bloom
 from custom_components.ha_govee_led_ble.models.music import (
     MUSIC_PALETTE,
@@ -66,6 +65,7 @@ from tests import lamps
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
+from tests.lamps.choices import PALETTE as STRIP_PALETTE
 from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import twinkles
 from tests.lamps.music import strip_music
@@ -644,7 +644,7 @@ def test_palette_admission_rejects_invalid_raw_profiles(palette: PaletteSpec, me
 
 
 def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
-    single = Specification.design(Menus.palettes, Operations.counted_upload_then_start)
+    single = Specification.design(Menus.palettes(STRIP_PALETTE), Operations.counted_upload_then_start)
     model = replace(MODEL, declarations=(MODEL.light, single))
     assert model.effects[EffectKind.PALETTE].transfer is Transfer.COUNTED
     assert EffectKind.PALETTE_COMBINED not in model.effects
@@ -656,7 +656,9 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
     def describe(unit, spec, via, read):
         yield spec.light(power=via.power)
         yield spec.music(STANDARD_MUSIC_MODES, via.music)
-        yield spec.design(unit.menu.palettes(combined=unit.firmware.at_least("1.02.03")), via.upload_then_start)
+        yield spec.design(
+            unit.menu.palettes(STRIP_PALETTE, combined=unit.firmware.at_least("1.02.03")), via.upload_then_start
+        )
 
     model = replace(HRGBIC, describe=describe)
     assert {EffectKind.PALETTE_COMBINED in variant.effects for variant in model.variants} == {True, False}

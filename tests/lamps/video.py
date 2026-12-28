@@ -158,7 +158,7 @@ def describe(
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
-        unit.menu.palettes(combined=True, video_only=True),
+        unit.menu.palettes(choices.PALETTE, combined=True, video_only=True),
         via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
     )
     if expanded:
