@@ -59,7 +59,7 @@ enums:
   multi_sub:
     0x00: video
     0x04: scene
-    0x0b: early_static_colour  # early_commands bodies; the standard root leaves them raw
+    0x0b: static_0b  # early_commands bodies; the standard root leaves them raw
     0x0c: music_0c
     0x0d: whole_static
     0x0a: diy

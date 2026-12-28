@@ -34,7 +34,7 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=True)
 # Tags that only the shared reader reports.
 _SHARED_READER_MODES = frozenset(
     {
-        ColourMode.legacy_static,
+        ColourMode.static_02,
         ColourMode.single_music,
         ColourMode.whole_static,
         ColourMode.styled_music,

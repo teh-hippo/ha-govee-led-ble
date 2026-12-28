@@ -375,8 +375,8 @@ def _first(width: int, group: int) -> int:
 
 CAMERA_UNKNOWN = "unknown"
 _MODE_NAMES = {
-    "legacy_static": "static",
-    "early_static": "static",
+    "static_02": "static",
+    "static_0b": "static",
     "big_endian_static": "static",
     "whole_static": "static",
     "single_music": "music",

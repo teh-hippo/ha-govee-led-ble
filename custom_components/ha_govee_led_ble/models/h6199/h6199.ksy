@@ -136,7 +136,7 @@ types:
             - standard_commands::multi_sub::diy
             - standard_commands::multi_sub::music
             - standard_commands::multi_sub::static
-            - standard_commands::multi_sub::early_static_colour
+            - standard_commands::multi_sub::static_0b
             - standard_commands::multi_sub::music_0c
       - id: sub_body
         size: 16
@@ -148,7 +148,7 @@ types:
             'standard_commands::multi_sub::diy': diy_selector
             'standard_commands::multi_sub::music': music_selector
             'standard_commands::multi_sub::static': static_cmd
-            'standard_commands::multi_sub::early_static_colour': shown_rgb_and_kelvin
+            'standard_commands::multi_sub::static_0b': shown_rgb_and_kelvin
             'standard_commands::multi_sub::music_0c': protocol_1_1_music_selector
   video_command:
     doc: >
@@ -323,7 +323,7 @@ types:
           cases:
             'standard_status::colour_mode::video': video_reply
             'standard_status::colour_mode::static': static_reply
-            'standard_status::colour_mode::early_static': static_reply
+            'standard_status::colour_mode::static_0b': static_reply
             'standard_status::colour_mode::scene_groups': group_scene_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply

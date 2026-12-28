@@ -329,7 +329,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::video': video_reply
-            'standard_status::colour_mode::early_static': named_mode_reply
+            'standard_status::colour_mode::static_0b': named_mode_reply
             'standard_status::colour_mode::music_0c': music_reply
             'standard_status::colour_mode::whole_static': whole_static_reply
             'standard_status::colour_mode::static': static_reply

@@ -31,7 +31,7 @@ enums:
     0x04: brightness
     0x05: multi
   multi_sub:
-    0x0b: early_static_colour
+    0x0b: static_0b
     0x0c: music_0c
   music_mode:
     0x00: energetic

@@ -664,7 +664,7 @@ class Lamp:
             colour = (rgb.red, rgb.green, rgb.blue)
             self.kelvin = (self.speaks.model.commands.kelvin.kelvin_of(colour) or 0) if body.is_temperature else 0
             self.segments = [(level, colour) for level, _ in self.segments]
-        elif multi.sub == Cmd.MultiSub.early_static_colour:
+        elif multi.sub == Cmd.MultiSub.static_0b:
             self.mode, body = None, multi.sub_body
             self.kelvin = body.kelvin
             for n in range(len(self.segments)):
@@ -708,7 +708,7 @@ class Lamp:
                 return b"\x02" + direct + bytes([bool(self.kelvin)]) + companion
             return bytes([Cmd.MultiSub.whole_static]) + direct + self.kelvin.to_bytes(2) + companion
         if self.speaks.early:
-            return bytes([Cmd.MultiSub.early_static_colour]) + self.kelvin.to_bytes(2)
+            return bytes([Cmd.MultiSub.static_0b]) + self.kelvin.to_bytes(2)
         if self.bar_kelvin:
             return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + b"".join(k.to_bytes(2) for k in self.bar_kelvin)
         return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)

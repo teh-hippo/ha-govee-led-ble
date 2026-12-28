@@ -383,8 +383,8 @@ types:
         type:
           switch-on: mode
           cases:
-            'standard_status::colour_mode::legacy_static': standard_status::signed_kelvin_reply
-            'standard_status::colour_mode::early_static': standard_status::signed_kelvin_reply
+            'standard_status::colour_mode::static_02': standard_status::signed_kelvin_reply
+            'standard_status::colour_mode::static_0b': standard_status::signed_kelvin_reply
             'standard_status::colour_mode::whole_static': standard_status::signed_kelvin_reply
             'standard_status::colour_mode::static': standard_status::signed_kelvin_reply
             'standard_status::colour_mode::scene': scene_reply

@@ -12,7 +12,7 @@ def send_shown_rgb_and_kelvin(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: 
     root.body = command = child(wire.CommandWrite, root)
     command.opcode = shared.CommandOp.multi
     command.body = multi = child(wire.Multi, command)
-    multi.sub = shared.MultiSub.early_static_colour
+    multi.sub = shared.MultiSub.static_0b
     multi.sub_body = body = child(wire.ShownRgbAndKelvin, multi)
     body.rgb = rgb_node(body, shown_rgb(rgb_direct, kelvin, preview))
     body.kelvin, body.mask = kelvin, mask
