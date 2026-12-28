@@ -93,19 +93,19 @@ def test_ordered_normal_templates_upload_their_records_then_select_the_scene() -
     model = resolve_for(MODEL, firmware="1.04.00", hardware="1.00.02", protocol="1/1")
     assert [preset.preset_id for preset in model.layered_presets] == list(range(20, 33))
     assert [preset.name for preset in model.layered_presets] == [
-        "Brilliant 1",
-        "Brilliant 2",
+        "Brilliant1",
+        "Brilliant2",
         "Colorful starry sky",
-        "Colorful meteor 1",
-        "Colorful meteor 2",
-        "Colorful meteor shower 1",
-        "Colorful meteor shower 2",
+        "Colorful meteor1",
+        "Colorful meteor2",
+        "Colorful meteor shower1",
+        "Colorful meteor shower2",
         "Sparkle",
-        "Bloom 1",
-        "Bloom 2",
-        "Bloom 3",
-        "Stack 1",
-        "Stack 2",
+        "Bloom1",
+        "Bloom2",
+        "Bloom3",
+        "Stack1",
+        "Stack2",
     ]
     counts = (3, 3, 2, 1, 1, 3, 3, 2, 4, 4, 4, 2, 2)
     for preset, count in zip(model.layered_presets, counts, strict=True):
