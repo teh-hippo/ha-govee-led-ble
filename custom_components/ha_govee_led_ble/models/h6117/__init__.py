@@ -35,7 +35,8 @@ connection = Connection(section_pages_report_static_appearance_in_any_mode=False
 
 
 # Without a protocol ID the device page asks only for power, every two seconds, and for the mode once power changes.
-# It never reads brightness or the section pages, so their writes stand on their acknowledgement.
+# It never reads brightness or the section pages, and reads no mode after a scene or effect, so these writes stand on
+# their acknowledgement.
 _POWER_HEARTBEAT = (
     Reports.on_connect(ConnectRead(Read.POWER)),
     Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
@@ -65,6 +66,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 50
     brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
     heartbeat_only = shared_reader and unit.name_chosen
+    trusted = read.ack if heartbeat_only else None
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
@@ -85,6 +87,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             (
                 via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=False)
             ).with_before_write_interval(scene_wait),
+            confirm=trusted,
         )
     else:
         yield spec.scenes(
@@ -92,13 +95,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 *((0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22) if shared_reader else (0, 1, 4, 5, 7, 8, 9, 15))
             ),
             via.select_scene,
+            confirm=trusted,
         )
     # From hardware 1.00.02 the lamp's music and custom effects follow its protocol ID; without one only the device
     # page's palette list remains.
     if not shared_reader:
         yield from _own_editors(unit, spec, via, protocol_2_or_3=protocol_2_or_3)
     elif unit.name_chosen:
-        yield _palettes_without_protocol(unit, spec, via)
+        yield _palettes_without_protocol(unit, spec, via, read)
     else:
         yield from _editors(unit, spec, via, protocol_2_or_3=protocol_2_or_3, levels=levels, lights=lights)
     if heartbeat_only:
@@ -124,11 +128,13 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
     )
 
 
-def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations) -> Declaration:
+def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Declaration:
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     upload_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     return spec.design(
-        unit.menu.palettes(combined=True), via.counted_upload_then_start.with_before_write_interval(upload_wait)
+        unit.menu.palettes(combined=True),
+        via.counted_upload_then_start.with_before_write_interval(upload_wait),
+        confirm=read.ack,
     )
 
 

@@ -1519,6 +1519,7 @@ def test_missing_protocol_on_goods_types_17_to_19_reads_power_alone(sku: str, fi
     [
         ("H6102", "1.00.10", "1.00.01"),
         ("H6102", "1.06.00", "1.00.03"),
+        ("H6117", "1.06.00", "1.00.02"),
     ],
 )
 def test_missing_protocol_on_goods_types_17_to_19_trusts_effect_acknowledgements(
