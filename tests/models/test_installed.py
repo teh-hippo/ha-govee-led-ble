@@ -1,5 +1,7 @@
 """Installed geometry and changes during model-specific writes."""
 
+from typing import Any
+
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 
@@ -39,25 +41,26 @@ def test_h8604_offers_no_paint() -> None:
 @pytest.mark.parametrize(
     ("sku", "unit", "diy_code"),
     [
-        ("H6127", {"protocol": None, "firmware": "1.06.00", "hardware": "1.00.03"}, 800),
-        ("H1A42", {"protocol": "1/1"}, 24),
-        ("H1A43", {"protocol": "1/1"}, 24),
-        ("H1AB2", {"protocol": "1/1"}, 24),
+        ("H61F5", {"protocol": "2/2", "lights": 280}, 24),
+        ("H6127", {"protocol": None, "firmware": "1.06.00", "hardware": "1.00.03", "lights": 300}, 800),
+        ("H1A42", {"protocol": "1/1", "lights": 300}, 24),
+        ("H1A43", {"protocol": "1/1", "lights": 300}, 24),
+        ("H1AB2", {"protocol": "1/1", "lights": 300}, 24),
     ],
 )
 def test_paint_covers_every_reported_light_and_wraps_what_one_byte_cannot_hold(
-    sku: str, unit: dict[str, str | None], diy_code: int
+    sku: str, unit: dict[str, Any], diy_code: int
 ) -> None:
-    model = resolve_for(MODELS[sku], lights=300, **unit)
-    assert model.paint_count == 300 and model.paint is not None
+    model, lights = resolve_for(MODELS[sku], **unit), unit["lights"]
+    assert model.paint_count == lights and model.paint is not None
     red, blue = [255, 0, 0], [0, 0, 255]
     draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
-    intent = compile_content(model, {**draft, "segments": [blue] + [red] * 299}, diy_code=diy_code).intent
+    intent = compile_content(model, {**draft, "segments": [blue] + [red] * (lights - 1)}, diy_code=diy_code).intent
     ((_end, envelope),) = uploads(frames(model, intent))
     body = envelope[3:]
     assert body[6:12] == bytes((2, 1, 0, 0, 255, 0))
-    assert body[12:16] == bytes((299 & 0xFF, 255, 0, 0))
-    assert body[16:315] == bytes(index & 0xFF for index in range(1, 300))
+    assert body[12:16] == bytes(((lights - 1) & 0xFF, 255, 0, 0))
+    assert body[16 : 15 + lights] == bytes(index & 0xFF for index in range(1, lights))
 
 
 def test_h6127_sends_a_sketch_of_300_frames_as_the_app_numbers_them() -> None:
