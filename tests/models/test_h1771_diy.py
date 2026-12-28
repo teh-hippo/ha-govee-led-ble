@@ -44,7 +44,7 @@ def test_basic_derives_temperature_and_advanced_sections_stay_independent() -> N
         assert data[2:] == bytes.fromhex("58 " + body).ljust(len(data) - 2, b"\0")
     with pytest.raises(EffectError, match="section selection"):
         compile_content(MODEL, {**advanced, "basic": True})
-    with pytest.raises(EffectError, match="variation"):
+    with pytest.raises(EffectError, match="effect or style"):
         compile_content(MODEL, {**advanced, "first": basic["second"]})
     with pytest.raises(EffectError, match="DIY destination"):
         compile_content(MODEL, basic)

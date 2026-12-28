@@ -163,4 +163,4 @@ def _read_section(model: Resolved, layer: object, *, first: bool) -> Section | N
             flag,
             background=background,
         )
-    raise EffectError("unsupported effect or variation for this section")
+    raise EffectError("unsupported effect or style for this section")
