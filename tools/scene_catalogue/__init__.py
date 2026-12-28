@@ -243,17 +243,14 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                         entry["param"] = param
                     if codes := effect.get("diyEffectCode"):
                         entry["diy_effect_codes"] = [int(code) for code in codes]
-                    # Speed belongs to the scene and adjusts only its first effect.
-                    if index == 0 and (
-                        speed := _speed(
-                            effect,
-                            _speed_info(source, sku),
-                            scene_type,
-                            f"{name}-{effect_name}" if effect_name else name,
-                        )
+                    if speed := _speed(
+                        effect,
+                        _speed_info(source, sku),
+                        scene_type,
+                        f"{name}-{effect_name}" if effect_name else name,
                     ):
                         entry["speed"] = speed
-                    if index == 0 and (directions := _directions(effect, _speed_info(source, sku))):
+                    if directions := _directions(effect, _speed_info(source, sku)):
                         entry["directions"] = directions
                 effects.append(entry)
     normalise(sku, categories, effects)

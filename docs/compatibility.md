@@ -147,6 +147,8 @@ H6020 built-in drawn and painted scenes have a speed setting.
 H6020 Romantic, Soothing, Stacking and Smudge scenes have a direction setting.
 H6020 has a diagnostic sensor for its Bluetooth speaker name and the connected phone, and picks up sound and volume changes made on the lamp.
 H6144 offers speed on 90 more scenes, which play at their default speed until you choose another.
+Speed is now also offered on the second and later versions of a scene, such as Poppin-B, where the scene list has one: about 70 more each on H605C, H6097, H6099, H6117,
+H6125, H6127, H612A, H6144, H617C, H617E, H617F, H6199, H619A and H8604, and one to four on H6020, H6076, H617A, H618A and H7025.
 H6042 has updated speeds for seven scenes: Cornfield, Ripple, Christmas, Halloween, Easter, Warm and Falling in Love.
 H6022 plays 29 scenes, such as Aurora and Milky Way, at their listed default speed until you choose another; their layers used to keep their own speeds.
 H607C and H6022 have a `start_breathing` action with optional colours for each step, including the second hold of `balance`.

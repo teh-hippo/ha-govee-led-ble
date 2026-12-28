@@ -198,12 +198,12 @@ def test_the_last_override_naming_the_model_sets_its_speed() -> None:
     assert "speed" not in build_catalogue(raw, SKU)["effects"][0]
 
 
-def test_speed_adjusts_only_the_first_effect() -> None:
+def test_every_effect_keeps_its_own_speed() -> None:
     raw = _raw()
     scene = raw["data"]["categories"][0]["scenes"][0]
     scene["lightEffects"].append(_effect(12, speedInfo=scene["lightEffects"][0]["speedInfo"]))
     first, second = build_catalogue(raw, SKU)["effects"][:2]
-    assert "speed" in first and "speed" not in second
+    assert "speed" in first and "speed" in second
 
 
 def test_exact_sku_empty_body_override_is_a_direct_scene() -> None:
