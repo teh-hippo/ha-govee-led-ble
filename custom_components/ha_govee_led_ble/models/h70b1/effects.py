@@ -136,8 +136,8 @@ class _CurtainFamily(OwnPaletteFamily):
 
     def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
         chosen = next(entry for entry in self.style_fields if entry.style.code == style)
-        if extra := sorted(name for name in self.controls & content.keys() if name not in chosen.settings):
-            raise EffectError(f"this {self.label} style has no {', '.join(extra)}")
+        if unsupported := sorted(name for name in self.controls & content.keys() if name not in chosen.settings):
+            raise EffectError(f"this {self.label} style has no {', '.join(unsupported)}")
         if fixed := sorted(
             name for name in content.keys() & chosen.settings if len(palette) < chosen.settings[name].palette_min
         ):
