@@ -140,7 +140,10 @@ H601C pairs recognised RGB swatches with their white temperature from 2700 to 65
 Other RGB colours remain unpaired.
 
 H600A, H600B and H601C now match H6006 and H6008.  Colour and white changes are confirmed by reading the light's mode.
-H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene and custom effect upload packet only on hardware 1.x and 2.01.
+H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01, and never before palette packets.
+H6020 built-in drawn and painted scenes have a speed setting.
+H6020 has a diagnostic sensor for its Bluetooth speaker name and the connected phone, and picks up sound and volume changes made on the lamp.
+H607C and H6022 have a `start_breathing` action with optional colours for each step.
 H6053, H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.
 H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
 H6138, H6139, H613B, H613C, H613D and H613E send a picked colour that matches the white table with its temperature.
@@ -462,9 +465,8 @@ Bloom and Stack.  They start from the chosen DIY number.
 Automations and saved effects that name an old template must use the new name.
 
 H6199 offers layered effects on protocol 4/1, or from firmware 1.06.01 on hardware 1.x and 1.07.02 on other known
-hardware.  On hardware 1.x and 2.01.xx it waits 120 ms before each write of a scene or palette request.
+hardware.  On hardware 1.x and 2.01.xx it waits 120 ms before each write of a scene request.  Palette packets never wait except on protocol 1/1.
 On hardware 1.x it also waits 120 ms before each layered effect write.
-On protocol 1/1, palette upload packets wait 120 ms only on hardware 1.x and 2.01.xx.
 On protocol 3/1 below those firmware versions, H6199 no longer offers layered effects.
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs

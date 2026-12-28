@@ -95,10 +95,11 @@ async def test_custom_palette_uses_its_own_slot_and_returns_to_white(device, lam
 @pytest.mark.parametrize(
     ("hardware", "wait"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("2.02.00", 0.0), ("3.00.01", 0.0)]
 )
-def test_scene_and_palette_uploads_wait_only_on_hardware_the_app_paces(sku: str, hardware: str, wait: float) -> None:
+def test_scene_uploads_wait_by_hardware_and_palettes_never(sku: str, hardware: str, wait: float) -> None:
     model = resolve_for(registry.MODELS[sku], hardware=hardware)
     palette = PaletteDiy(((5, 0),), 50, ((17, 34, 51),), False, 23)
-    assert before_write_interval(model, Scene("forest")) == before_write_interval(model, palette) == wait
+    assert before_write_interval(model, Scene("forest")) == wait
+    assert not before_write_interval(model, palette)
 
 
 @pytest.mark.parametrize(("lamp", "after_reads"), [("H6006", []), ("H601C", [frame(0x33, 0x25, 1)])], indirect=["lamp"])

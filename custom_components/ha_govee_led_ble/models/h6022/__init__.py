@@ -38,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.drawing(editor=DRAWING),
         via.upload_then_start("a3", require=read.prefix_status),
     )
-    yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start.with_before_write_interval(wait))
+    yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start)
 
     yield PRESETS
     for action in BREATHING:

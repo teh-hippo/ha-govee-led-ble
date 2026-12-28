@@ -235,9 +235,9 @@ def test_scene_uploads_wait_only_on_hardware_the_app_paces(sku: str, hardware: s
     assert before_write_interval(model, Scene(next(iter(model.scenes.by_name)))) == wait
 
 
-@pytest.mark.parametrize(("hardware", "wait"), [("1.00.05", 0.12), ("2.01.05", 0.12), ("3.00.01", 0.0)])
-def test_palette_uploads_wait_only_on_hardware_the_app_paces(hardware: str, wait: float) -> None:
+@pytest.mark.parametrize("hardware", ["1.00.05", "2.01.05", "3.00.01"])
+def test_palette_uploads_never_wait(hardware: str) -> None:
     model = resolve_for(MODELS["H6022"], protocol="1/1", hardware=hardware)
     palette = PaletteDiy(((5, 0),), 50, ((255, 0, 0),), False, 1)
 
-    assert before_write_interval(model, palette) == wait
+    assert not before_write_interval(model, palette)

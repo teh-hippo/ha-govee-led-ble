@@ -124,13 +124,15 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
 @pytest.mark.parametrize(
     ("lamp", "pauses"),
     [
-        pytest.param(_h6199(2, b"1.07.02", b"1.00.05"), (0.12, 0.12), id="hardware-1x"),
-        pytest.param(_h6199(2, b"1.07.02", b"2.01.05"), (0.12, None), id="hardware-2.01"),
+        pytest.param(_h6199(2, b"1.07.02", b"1.00.05"), (None, 0.12), id="hardware-1x"),
+        pytest.param(_h6199(2, b"1.07.02", b"2.01.05"), (None, None), id="hardware-2.01"),
         pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), (None, None), id="hardware-3x"),
     ],
     indirect=["lamp"],
 )
-async def test_h6199_waits_before_every_palette_and_layer_write_on_paced_hardware(hass, lamp, monkeypatch, pauses):
+async def test_h6199_waits_before_layer_writes_on_hardware_1x_and_never_before_palettes(
+    hass, lamp, monkeypatch, pauses
+):
     lamp.white_balance_position = bytes([50])
     base = lamp.speaks.model.product
     device = Device(
