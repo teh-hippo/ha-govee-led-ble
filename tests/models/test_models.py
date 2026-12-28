@@ -414,6 +414,17 @@ def test_bar_part_flags_follow_the_reference(sku: str, firmware: str) -> None:
         assert parsed.body.body.wire_mask == wire_mask
 
 
+@pytest.mark.parametrize("sku", ["H6042", "H6046", "H6053"])
+def test_bar_palette_speeds_start_at_one(sku: str) -> None:
+    model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.08.00")
+    family = {"family": 0, "style": 0}
+    for selection in (family | {"kind": "palette"}, {"kind": "palette_combined", "effects": [family]}):
+        content = selection | {"palette": [[1, 2, 3]]}
+        with pytest.raises(EffectError, match="speed"):
+            compile_content(model, content | {"speed": 0}, diy_code=37)
+        compile_content(model, content | {"speed": 1}, diy_code=37)
+
+
 @pytest.mark.parametrize("sku", ["H6046", "H6053"])
 def test_bars_take_power_only_from_their_own_reply(sku: str) -> None:
     model = resolve_for(registry.MODELS[sku], protocol="1/1", firmware="1.00.12", hardware="1.00.00")
