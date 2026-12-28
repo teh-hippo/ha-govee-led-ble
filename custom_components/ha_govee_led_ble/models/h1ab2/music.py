@@ -12,6 +12,7 @@ from ..vocab import (
     replace,
     scaled_day_and_night,
     scaled_piano_keys,
+    sensitivity_alone,
     separation,
 )
 
@@ -68,13 +69,15 @@ _SHINY = MusicMode(
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_LIVE,
-        separation(lights),
-        hopping(lights),
-        replace(scaled_piano_keys(lights), code=MusicCode.piano_keys_alternate),
-        fountain(lights, fewest_pieces=0),
-        scaled_day_and_night(lights),
-        _BLOOM,
-        _SHINY,
+        *sensitivity_alone(
+            separation(lights),
+            hopping(lights),
+            replace(scaled_piano_keys(lights), code=MusicCode.piano_keys_alternate),
+            fountain(lights, fewest_pieces=0),
+            scaled_day_and_night(lights),
+            _BLOOM,
+            _SHINY,
+        ),
         *counted_palette(
             panel_effect("splash"),
             panel_effect("orbit"),

@@ -19,6 +19,7 @@ BLOOM = MusicMode(
     MusicCode.bloom,
     MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
     supports_calm=True,
+    sensitivity_alone=True,
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
     default_colour_mode=None,
@@ -28,6 +29,7 @@ SHINY = MusicMode(
     MusicCode.shiny,
     MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
     supports_calm=True,
+    sensitivity_alone=True,
     calm_settings={
         True: {"minimum_brightness": 20, "maximum_brightness": 70},
         False: {"minimum_brightness": 5, "maximum_brightness": 100},
