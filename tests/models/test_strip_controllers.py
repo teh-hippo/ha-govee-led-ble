@@ -261,7 +261,7 @@ def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware
     assert waits in ({0.12}, set())
 
 
-@pytest.mark.parametrize("protocol", ["1/1", "1/2"])
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", None])
 @pytest.mark.parametrize(
     ("firmware", "hardware", "wait"),
     [
@@ -269,7 +269,7 @@ def test_counted_upload_palettes_wait_as_the_device_page_does(sku: str, hardware
         ("1.03.00", "3.00.01", 0.3),
         ("1.03.01", "1.00.03", 0.12),
         ("1.03.01", "2.01.05", 0.12),
-        ("1.03.01", "3.00.01", 0.0),
+        ("1.03.01", "3.00.01", 0.12),
     ],
 )
 def test_h6102_counted_upload_palettes_wait_as_its_old_or_shared_page_does(
