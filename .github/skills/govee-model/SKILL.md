@@ -68,7 +68,7 @@ Compare reachable behaviour with the [model contracts](../../../docs/model-contr
 
 Fix a confirmed fault in the lamp's folder; a shared edit follows the
 [sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
-Respect [approval boundaries](../../../docs/models.md#approval-boundaries) and the [review standard](../../../docs/review.md).
+Respect [approval boundaries](../../../docs/models.md#approval-boundaries) and the [review guide](../../../docs/review.md).
 Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
 
 Describe the user impact and affected identities.  Distinguish confirmed defects from gaps in evidence.

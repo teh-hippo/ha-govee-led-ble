@@ -50,7 +50,7 @@ Changing one model must not change another, even where two are identical today.
 - **Prove shared behaviour for every lamp that uses it.**  There are no families: a look-alike can read one byte differently.
 
 When a lamp differs, change its folder.  Change shared code only when its own job is wrong or incomplete for the lamps
-using it, after a [gate review](review.md).
+using it, after [another agent reviews it](review.md).
 
 **Extension files.**  A special ability gets a file named after it, such as `video.py`.  It imports only `models`,
 `protocol` and its own files, never another model, Home Assistant or Bluetooth, and holds no state.
