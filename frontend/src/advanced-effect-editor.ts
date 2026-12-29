@@ -22,8 +22,6 @@ import {
   advancedBrightnessPatternItems,
   advancedLayerActions,
   advancedLayerItems,
-  AUTHORING_LAYER_LIMIT,
-  AUTHORING_PALETTE_LIMIT,
 } from "./advanced-effect-editor-model";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import type { AppliedAreaChange } from "./applied-area-control";
@@ -54,6 +52,7 @@ import type {
   BrightnessOrder,
   BrightnessPattern,
   EffectLayer,
+  LayerLimits,
   Movement,
   RGB,
 } from "./types";
@@ -93,6 +92,9 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   @property({ attribute: false })
   public defaultLayer?: EffectLayer;
 
+  @property({ attribute: false })
+  public limits?: LayerLimits;
+
   @state()
   private movementAnnouncement = "";
 
@@ -112,8 +114,8 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("content") || changed.has("disabled")) {
-      this.controller.sync(this.content, this.disabled);
+    if (changed.has("content") || changed.has("disabled") || changed.has("limits")) {
+      this.controller.sync(this.content, this.disabled, this.limits);
     }
   }
 
@@ -144,6 +146,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     const layerItems = advancedLayerItems(this.controller.layerLabels);
     const layerActions = advancedLayerActions(
       this.content.layers.length,
+      this.limits?.layers ?? 0,
       this.disabled,
     ).filter((action) => action.visible);
     return html`
@@ -160,7 +163,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           itemRole="tab"
           addLabel="Add layer"
           .addDisabled=${this.disabled}
-          .addHidden=${this.content.layers.length >= AUTHORING_LAYER_LIMIT}
+          .addHidden=${!this.controller.canAddLayer}
           .reorderDisabled=${this.disabled}
           .separateActions=${layerActions.length > 0}
           @item-selected=${(event: CustomEvent<{ index: number }>) =>
@@ -299,7 +302,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
         <govee-palette-editor
           .palette=${layer.palette}
           .minColours=${1}
-          .maxColours=${AUTHORING_PALETTE_LIMIT}
+          .maxColours=${this.controller.colourLimit}
           .disabled=${this.disabled}
           @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) =>
             this.applyContentChange(
@@ -369,7 +372,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
               itemRole="tab"
               addLabel="Add brightness pattern"
               .addDisabled=${this.disabled}
-              .addHidden=${layer.brightness_patterns.length >= 3}
+              .addHidden=${!this.controller.canAddBrightnessPattern}
               .reorderDisabled=${true}
               .separateActions=${layer.brightness_patterns.length > 1}
               @item-selected=${(event: CustomEvent<{ index: number }>) =>

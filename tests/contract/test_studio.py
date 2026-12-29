@@ -290,6 +290,7 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
         "painted",
         "palette",
         "layered",
+        "layer_limits",
         "music",
         "video",
     }
@@ -310,6 +311,12 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
         [0, 255, 255],
         [139, 0, 255],
     ]
+    assert device["catalogue"]["layer_limits"] == {
+        "layers": 5,
+        "colours": 6,
+        "brightness_patterns": 3,
+        "template_colours": 8,
+    }
     assert device["catalogue"]["layered"]["default_layer"] == {
         "area": {"start_tenths": 0, "width_tenths": 10},
         "selection": {"type": 0, "param_1": 0, "param_2": 1},

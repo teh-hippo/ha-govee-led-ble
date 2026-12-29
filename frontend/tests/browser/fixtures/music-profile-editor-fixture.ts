@@ -13,7 +13,7 @@ const catalogue: DeviceCatalogue = {
   custom_kinds: [],
   painted: null,
   palette: null,
-  layered: null,
+  layered: null, layer_limits: null,
   music: {
     modes: [
       { id: "separation", label: "Separation" },

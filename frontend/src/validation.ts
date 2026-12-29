@@ -77,6 +77,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     painted: catalogue.painted === null ? null : decodePaintedCatalogue(catalogue.painted, `${name}.painted`),
     palette: catalogue.palette === null ? null : decodePaletteCatalogue(catalogue.palette, `${name}.palette`),
     layered: catalogue.layered === null ? null : decodeLayeredCatalogue(catalogue.layered, `${name}.layered`),
+    layer_limits: catalogue.layer_limits === null ? null : decodeLayerLimits(catalogue.layer_limits, `${name}.layer_limits`),
     ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeTemplates(catalogue.accumulations, `${name}.accumulations`) }),
     ...(catalogue.fades === undefined ? {} : { fades: decodeFades(catalogue.fades, `${name}.fades`) }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
@@ -209,6 +210,16 @@ function decodePaletteCatalogue(value: unknown, name: string): NonNullable<Devic
     multi_max: number(palette.multi_max, `${name}.multi_max`),
     speed_min: number(palette.speed_min, `${name}.speed_min`),
     speed_max: number(palette.speed_max, `${name}.speed_max`),
+  };
+}
+
+function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCatalogue["layer_limits"]> {
+  const limits = record(value, name);
+  return {
+    layers: number(limits.layers, `${name}.layers`),
+    colours: number(limits.colours, `${name}.colours`),
+    brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
+    template_colours: limits.template_colours === null ? null : number(limits.template_colours, `${name}.template_colours`),
   };
 }
 

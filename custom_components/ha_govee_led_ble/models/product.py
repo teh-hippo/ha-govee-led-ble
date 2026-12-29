@@ -50,7 +50,7 @@ from .identity import (
     Rejected,
 )
 from .lamp_presets import DevicePresets
-from .layered_presets import LayeredLayerSpec, LayerTemplates
+from .layered_presets import LayeredLayerSpec, LayerLimits, LayerTemplates
 from .light_routes import bind_commands
 from .music import bind_music
 from .music_replies import ReadMusic
@@ -692,6 +692,7 @@ type Declaration = (
     | OwnProtocol
     | PartStatus
     | ColourPieces
+    | LayerLimits
 )
 
 
@@ -700,6 +701,7 @@ class Specification:
 
     design = Design
     device_presets = staticmethod(preset_list)
+    layer_limits = LayerLimits
     paged_presets = staticmethod(paged_presets)
     light = Controls
     music = Music
@@ -1095,6 +1097,10 @@ class Resolved:
     def colour_pieces(self) -> int:
         declared = self._one(ColourPieces)
         return 15 if declared is None else declared.count
+
+    @property
+    def layer_limits(self) -> LayerLimits | None:
+        return self._one(LayerLimits)
 
     @property
     def white_bars(self) -> tuple[tuple[int, ...], ...]:

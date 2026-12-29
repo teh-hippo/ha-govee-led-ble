@@ -37,6 +37,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(8)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     swatches = via.kelvin(2000, 9000).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin if levels else static_colour,

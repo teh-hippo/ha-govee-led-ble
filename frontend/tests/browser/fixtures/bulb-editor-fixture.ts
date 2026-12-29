@@ -17,7 +17,7 @@ const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> =
 });
 const catalogue: DeviceCatalogue = {
   grouped_positions: 10, bulb_colours: true,
-  custom_kinds: ["grouped", "palette", "static_rgb", ...location.search.includes("no-drawing") ? [] : ["drawing" as const]], painted: null, music: null, video: null, layered: null,
+  custom_kinds: ["grouped", "palette", "static_rgb", ...location.search.includes("no-drawing") ? [] : ["drawing" as const]], painted: null, music: null, video: null, layered: null, layer_limits: null,
   drawing: location.search.includes("no-drawing") ? undefined : bulb(drawing(0)),
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({

@@ -36,6 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     six_pieces = not protocol_1_1 or split
     yield spec.colour_pieces(6 if six_pieces else 1)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,

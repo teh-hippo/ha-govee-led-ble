@@ -89,6 +89,7 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED)
+        yield spec.layer_limits(layers=5, colours=6, template_colours=8, brightness_patterns=3)
         yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
         yield spec.music(selected, via.paired_music if sku == "HPAIR" else via.music, sensitivity=(0, 99))
         yield spec.reports(read.mode)

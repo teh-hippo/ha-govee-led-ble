@@ -419,7 +419,7 @@ for (const legacyCss of [false, true]) {
           defaults: { effect: "cycle", speed: 50, brightness: 100 },
           speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
         },
-        palette: null, layered: null, music: null, video: null,
+        palette: null, layered: null, layer_limits: null, music: null, video: null,
       };
       const saved = {
         id: "saved-paint", name: "Red edge", kind: "painted", version: 1,
@@ -610,7 +610,7 @@ test("off light shows dark Live card, allows Disable Live, and confirms Apply", 
           brightness_max: 100,
         },
         palette: null,
-        layered: null,
+        layered: null, layer_limits: null,
         music: null,
         video: null,
       },

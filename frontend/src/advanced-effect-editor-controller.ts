@@ -7,8 +7,7 @@ import {
   setAdvancedLayerLabel,
   installAdvancedLayerLabels,
 } from "./advanced-effect-model";
-import { AUTHORING_LAYER_LIMIT } from "./advanced-effect-editor-model";
-import type { AdvancedContent, BrightnessPattern, EffectLayer, RGB } from "./types";
+import type { AdvancedContent, BrightnessPattern, EffectLayer, LayerLimits, RGB } from "./types";
 import { clampInteger, clonePalette, relocatedIndex } from "./ui-utils";
 
 export type MovementKey = "selected_movement" | "overall_movement";
@@ -21,10 +20,12 @@ export class AdvancedEffectEditorController {
 
   private content?: AdvancedContent;
   private disabled = false;
+  private limits?: LayerLimits;
 
-  public sync(content: AdvancedContent | undefined, disabled: boolean): void {
+  public sync(content: AdvancedContent | undefined, disabled: boolean, limits: LayerLimits | undefined): void {
     this.content = content;
     this.disabled = disabled;
+    this.limits = limits;
     if (!content?.layers.length) {
       this.activateLayer(0);
       return;
@@ -45,6 +46,19 @@ export class AdvancedEffectEditorController {
 
   public isCurrentContent(content: AdvancedContent): boolean {
     return this.content === content;
+  }
+
+  public get canAddLayer(): boolean {
+    return !!this.content && !!this.limits && this.content.layers.length < this.limits.layers;
+  }
+
+  public get colourLimit(): number {
+    const own = this.limits?.colours ?? 0;
+    return this.content?.preset_id === undefined ? own : this.limits?.template_colours ?? own;
+  }
+
+  public get canAddBrightnessPattern(): boolean {
+    return !!this.limits && this.activeLayer.brightness_patterns.length < this.limits.brightness_patterns;
   }
 
   public updateLayer(update: Partial<EffectLayer>): AdvancedContent | undefined {
@@ -96,7 +110,7 @@ export class AdvancedEffectEditorController {
   }
 
   public addLayer(defaultLayer?: EffectLayer): AdvancedContent | undefined {
-    if (!this.content || this.disabled || this.content.layers.length >= AUTHORING_LAYER_LIMIT) {
+    if (!this.content || this.disabled || !this.canAddLayer) {
       return undefined;
     }
     const layer = blankLayer(defaultLayer);
@@ -110,7 +124,7 @@ export class AdvancedEffectEditorController {
   }
 
   public copyLayer(): AdvancedContent | undefined {
-    if (!this.canEditLayer() || this.content!.layers.length >= AUTHORING_LAYER_LIMIT) {
+    if (!this.canEditLayer() || !this.canAddLayer) {
       return undefined;
     }
     const layers = this.content!.layers.map(cloneLayer);
@@ -155,7 +169,7 @@ export class AdvancedEffectEditorController {
   }
 
   public addBrightnessPattern(): AdvancedContent | undefined {
-    if (!this.canEditLayer() || this.activeLayer.brightness_patterns.length >= 3) {
+    if (!this.canEditLayer() || !this.canAddBrightnessPattern) {
       return undefined;
     }
     const patterns = [...this.activeLayer.brightness_patterns.map((pattern) => ({ ...pattern })), blankBrightnessPattern()];

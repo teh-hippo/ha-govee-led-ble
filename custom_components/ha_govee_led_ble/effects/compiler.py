@@ -21,6 +21,7 @@ from ..models.vocab import (
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
+from ..protocol.writers.effect_bodies import Layer
 from ..runtime import intents
 from . import grouped, native, scenes
 from .content import (
@@ -32,6 +33,7 @@ from .content import (
     PALETTE_KIND,
     SCENE_BUILTIN_KIND,
     SCENE_GROUPS_KIND,
+    SCENE_LAYERED_KIND,
     STATIC_RGB_KIND,
     VIDEO_KIND,
 )
@@ -529,10 +531,10 @@ def _advanced(
     if not isinstance(layers, Sequence) or not layers:
         raise EffectError("advanced effects need layers")
     records = [scenes.layer_from_content(layer) for layer in layers]
-    template = preset is not None and (
-        "grouped" in content
-        or records == [scenes.layer_from_content(preset_layer_content(layer)) for layer in preset.layers]
-    )
+    source = [] if preset is None else [scenes.layer_from_content(preset_layer_content(it)) for it in preset.layers]
+    template = preset is not None and ("grouped" in content or records == source)
+    if not template:
+        _check_layers(model, records, source, template=preset is not None)
     if preset is not None and preset.refit is not None and model.lights:
         records = preset.refit(records, model.lights)
     if preset is None and route.authored_brightness_algorithm is not None:
@@ -544,6 +546,23 @@ def _advanced(
         preset.reply if preset and preset.reply else route.upload_reply,
         template=template,
     )
+
+
+def _check_layers(model: Resolved, layers: Sequence[Layer], source: Sequence[Layer], *, template: bool = False) -> None:
+    """Hold edited layers to the lamp's limits, or to what their template or scene already had if that is more."""
+    limits = model.layer_limits
+    if limits is None:
+        raise EffectError(f"{model.sku} has no layer limits")
+    most = max(limits.layers, len(source))
+    if len(layers) > most:
+        raise EffectError(f"layered effects have at most {most} layers")
+    colours = limits.template_colours if template and limits.template_colours else limits.colours
+    most = max(colours, *(len(layer.palette) for layer in source), 0)
+    if any(len(layer.palette) > most for layer in layers):
+        raise EffectError(f"each layer has at most {most} colours")
+    most = max(limits.brightness_patterns, *(len(layer.brightness) for layer in source), 0)
+    if any(len(layer.brightness) > most for layer in layers):
+        raise EffectError(f"each layer has at most {most} brightness patterns")
 
 
 def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> intents.Scene:
@@ -562,6 +581,13 @@ def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> in
         if editable
         else scenes.turned(model, found[1], content.get("direction"))
     )
+    if content["kind"] == SCENE_LAYERED_KIND:
+        original = scenes.catalogue_content(model, found[1]).get("layers", ())
+        _check_layers(
+            model,
+            [scenes.layer_from_content(layer) for layer in content["layers"]],
+            [scenes.layer_from_content(layer) for layer in original],
+        )
     return intents.Scene(found[0], speed, body)
 
 

@@ -1,5 +1,6 @@
 """Per-device Effect Studio facts derived from a resolved model."""
 
+from dataclasses import asdict
 from typing import Any
 
 from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
@@ -63,6 +64,7 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         "painted": _painted(model),
         "palette": _palette(model),
         "layered": _layered(model),
+        "layer_limits": None if model.layer_limits is None else asdict(model.layer_limits),
         **({"bulb_colours": True} if model.static_colour and model.static_colour.write_bulbs else {}),
         **authored,
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
