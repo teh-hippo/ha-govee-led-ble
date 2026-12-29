@@ -59,6 +59,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.colour_pieces(15)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,

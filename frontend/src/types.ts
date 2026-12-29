@@ -50,6 +50,7 @@ export interface DeviceCatalogue {
   painted: PaintedCatalogue | null;
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
+  layer_limits: LayerLimits | null;
   accumulations?: { id: string; label: string }[];
   fades?: FadeTemplate[];
   dual_sections?: DualSectionPreset[];
@@ -103,6 +104,13 @@ export interface PaletteCatalogue {
   multi_max: number;
   speed_min: number;
   speed_max: number;
+}
+
+export interface LayerLimits {
+  layers: number;
+  colours: number;
+  brightness_patterns: number;
+  template_colours: number | null;
 }
 
 export interface LayeredCatalogue {

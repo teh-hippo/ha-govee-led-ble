@@ -126,6 +126,7 @@ const CATALOGUE: ModelEffectCatalogue = {
     speed_max: 100,
   },
   layered: { default_layer: blankLayer(), templates: [] },
+  layer_limits: { layers: 5, colours: 6, brightness_patterns: 3, template_colours: 8 },
   music: null,
   video: null,
 };
@@ -193,6 +194,7 @@ export class GoveePaletteBrowserFixture extends LitElement {
           <h1>Advanced layer palette</h1>
           <govee-advanced-effect-editor
             .content=${this.advancedContent}
+            .limits=${CATALOGUE.layer_limits ?? undefined}
             @content-changed=${this.advancedContentChanged}
           ></govee-advanced-effect-editor>
         </section>

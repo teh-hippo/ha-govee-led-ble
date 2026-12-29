@@ -164,6 +164,7 @@ def describe(
         via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
     )
     if expanded:
+        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
         yield spec.design(unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
     yield spec.reports(read.mode, read.camera_status, read.sections(4, colour_only=protocol_1_1), read.video)
 

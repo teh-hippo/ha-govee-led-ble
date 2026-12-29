@@ -23,6 +23,7 @@ const testCatalogue = {
     palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
   },
   layered: { default_layer: blankLayer(), templates: [] },
+  layer_limits: { layers: 5, colours: 6, brightness_patterns: 3, template_colours: 8 },
   music: null,
   video: { modes: [{ id: "movie", label: "Movie" }], settings: [] },
 };
@@ -83,7 +84,7 @@ test("accumulation-only catalogue offers a new single-layer effect", async ({ pa
         custom_kinds: ["accumulation"],
         painted: null,
         palette: null,
-        layered: null,
+        layered: null, layer_limits: null,
         music: null,
         accumulations: [{ id: "template:native:0", label: "Accumulation" }],
       },
@@ -180,7 +181,7 @@ for (const preset of [0, 1]) {
       const device = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-PAINT");
       device.effect_categories = ["effects"];
       device.catalogue = {
-        ...device.catalogue, custom_kinds: ["accumulation"], painted: null, palette: null, layered: null, music: null, video: null,
+        ...device.catalogue, custom_kinds: ["accumulation"], painted: null, palette: null, layered: null, layer_limits: null, music: null, video: null,
         accumulations: [0, 1].map(index => ({ id: `template:native:${index}`, label: `Accumulation ${index + 1}` })),
       };
       device.effect_compatibilities[contracts.responses.library_item.id] = {
@@ -283,7 +284,7 @@ test("Studio opens each lamp's own kind of single-layer effect", async ({ page }
     const source = contracts.responses.devices[0];
     const mixed = {
       ...source, display_name: "Mixed lamp", effect_categories: ["effects"], catalogue: {
-        ...source.catalogue, painted: null, layered: null, video: null, custom_kinds: ["palette"],
+        ...source.catalogue, painted: null, layered: null, layer_limits: null, video: null, custom_kinds: ["palette"],
       },
     };
     const regular = {

@@ -93,7 +93,7 @@ test("layer and brightness pattern items use numeric labels and exact accessible
 });
 
 test("compact layer actions retain labels, tone, and authoring limits", () => {
-  expect(advancedLayerActions(1)).toEqual([
+  expect(advancedLayerActions(1, 5)).toEqual([
     {
       kind: "copy",
       label: "Copy current layer",
@@ -119,7 +119,7 @@ test("compact layer actions retain labels, tone, and authoring limits", () => {
       visible: false,
     },
   ]);
-  expect(advancedLayerActions(5).map(({ kind, disabled, visible }) => ({
+  expect(advancedLayerActions(5, 5).map(({ kind, disabled, visible }) => ({
     kind,
     disabled,
     visible,

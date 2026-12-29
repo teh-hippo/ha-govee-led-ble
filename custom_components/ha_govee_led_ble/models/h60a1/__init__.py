@@ -29,6 +29,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=14)
     yield spec.colour_pieces(14)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour)
     yield spec.sections(14, rgb=colour, brightness=via.set_section_levels)
     yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))

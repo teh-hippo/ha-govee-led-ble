@@ -8,6 +8,17 @@ from ..protocol.writers.effect_bodies import Layer, LayerSelection, QuantitySele
 from .editing import EffectError, integer, rgb
 from .music import Rgb
 
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LayerLimits:
+    """The most a layered effect made or edited in Studio may hold."""
+
+    layers: int
+    colours: int  # in each layer
+    brightness_patterns: int  # in each layer
+    template_colours: int | None = None  # in each layer of a template edited layer by layer
+
+
 type LayeredReply = Literal["status", "prefix_status"]
 
 _BLOOM_LAYERS = 4

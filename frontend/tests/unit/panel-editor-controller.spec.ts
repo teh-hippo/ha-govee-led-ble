@@ -316,7 +316,7 @@ test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft
   const lamp = device("fade", "TEST");
   const preset = { id: "template:test:fade", label: `${target} fade`, target, palette_min: 2 };
   lamp.catalogue = decodeModelEffectCatalogue({
-    ...testCatalogue(), painted: null, palette: null, layered: null, custom_kinds: [kind], fades: [preset],
+    ...testCatalogue(), painted: null, palette: null, layered: null, layer_limits: null, custom_kinds: [kind], fades: [preset],
   });
   const model = new PanelModel(() => undefined);
   model.devices = [lamp];
@@ -350,7 +350,7 @@ test("two-section templates keep independent palettes and save a disabled sectio
   const layer = { effect: 4, speed: 50, palette: [[255, 0, 0]], parameter: 0, flag: 0, kelvin: 0, background: null };
   const content = { kind: "dual_section", family: 957, basic: false, first: layer, second: null };
   target.catalogue = decodeModelEffectCatalogue({
-    ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null,
+    ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null, layer_limits: null,
     dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed_min: 1, kelvin: [1000, 10000], content }],
   });
   const model = new PanelModel(() => undefined);
@@ -410,7 +410,7 @@ test("spatial drafts apply without asking for a number", async () => {
     { ...base, motion: "gather", count: 1, rebound: true },
   ];
   target.catalogue = decodeModelEffectCatalogue({
-    ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null,
+    ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null, layer_limits: null,
     spatial, spatial_controls: Object.fromEntries(spatial.map(item => [item.motion,
       { speed_min: 0, palette_min: 1, advanced: false, options: {}, ranges: {}, labels: {} }])),
   });
@@ -445,7 +445,7 @@ test("a lamp without editors offers no single-layer effects", async () => {
   model.devices = [target];
   model.selectedDeviceId = target.config_entry_id;
   target.catalogue = decodeModelEffectCatalogue({
-    ...testCatalogue(), custom_kinds: [], painted: null, palette: null, layered: null, music: null,
+    ...testCatalogue(), custom_kinds: [], painted: null, palette: null, layered: null, layer_limits: null, music: null,
   });
   expect(model.customEffectCategoryAvailable("single-layer")).toBe(false);
   expect(buildCustomEffectEntries(model.customEffectListContext, "single-layer")).toEqual([]);

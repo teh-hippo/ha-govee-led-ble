@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import {
   AdvancedEffectEditorController,
 } from "../../src/advanced-effect-editor-controller";
-import { AUTHORING_LAYER_LIMIT } from "../../src/advanced-effect-editor-model";
 import {
   advancedLayerLabels,
   blankAdvancedContent,
@@ -12,23 +11,25 @@ import {
   installAdvancedLayerLabels,
 } from "../../src/advanced-effect-model";
 
+const LIMITS = { layers: 5, colours: 6, brightness_patterns: 3, template_colours: 8 };
+
 test("content synchronisation keeps layer and pattern selections in range", () => {
   const controller = new AdvancedEffectEditorController();
   const content = blankAdvancedContent();
   content.layers.push(blankLayer());
   content.layers[1].brightness_patterns.push(blankBrightnessPattern());
 
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
   expect(controller.selectLayer(1)).toBe(true);
   expect(controller.selectPattern(1)).toBe(true);
   expect(controller.activeLayerIndex).toBe(1);
   expect(controller.activePatternIndex).toBe(1);
 
-  controller.sync(blankAdvancedContent(), false);
+  controller.sync(blankAdvancedContent(), false, LIMITS);
   expect(controller.activeLayerIndex).toBe(0);
   expect(controller.activePatternIndex).toBe(0);
 
-  controller.sync({ kind: "layered", layers: [] }, false);
+  controller.sync({ kind: "layered", layers: [] }, false, LIMITS);
   expect(controller.activeLayerIndex).toBe(0);
   expect(controller.activePatternIndex).toBe(0);
 });
@@ -37,7 +38,7 @@ test("focused layer updates clone nested content without installing it", () => {
   const controller = new AdvancedEffectEditorController();
   const content = blankAdvancedContent();
   content.layers.push(blankLayer());
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
   controller.selectLayer(1);
 
   const selection = controller.updateNested("selection", {
@@ -91,7 +92,7 @@ test("visual edits preserve hidden and unsupported wire values", () => {
   content.layers[0].overall_movement.enter_exit = true;
   content.layers[0].overall_movement.unknown_middle = 4;
   content.layers[0].excess = "aabb";
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
 
   const updated = controller.updateLayer({ colour_speed: 3 })!;
 
@@ -110,7 +111,7 @@ test("visual edits preserve hidden and unsupported wire values", () => {
 
 test("adding and copying layers install content and move selection", () => {
   const controller = new AdvancedEffectEditorController();
-  controller.sync(blankAdvancedContent(), false);
+  controller.sync(blankAdvancedContent(), false, LIMITS);
 
   const added = controller.addLayer()!;
   expect(controller.isCurrentContent(added)).toBe(true);
@@ -132,7 +133,7 @@ test("new layers retain the selected native zone trailer without copying visible
   const content = blankAdvancedContent();
   content.layers[0].excess = "010101ff";
   content.layers.push({ ...blankLayer(), excess: "00020001ff", palette: [[1, 2, 3]] });
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
   controller.selectLayer(1);
 
   const added = controller.addLayer()!;
@@ -152,7 +153,7 @@ test("deleting and reordering layers retain the active logical layer", () => {
   content.layers[1].priority = 2;
   content.layers[2].priority = 3;
   installAdvancedLayerLabels(content, [3, 1, 2]);
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
   controller.selectLayer(1);
 
   const reordered = controller.reorderLayer(0, 2)!;
@@ -163,7 +164,7 @@ test("deleting and reordering layers retain the active logical layer", () => {
   expect(controller.activeLayerIndex).toBe(0);
   expect(controller.isCurrentContent(reordered)).toBe(false);
 
-  controller.sync(reordered, false);
+  controller.sync(reordered, false, LIMITS);
   const deleted = controller.deleteLayer()!;
   expect(deleted.layers.map((layer) => layer.priority)).toEqual([3, 1]);
   expect(advancedLayerLabels(deleted)).toEqual([2, 3]);
@@ -175,7 +176,7 @@ test("positional labels are materialised before the first reorder", () => {
   const controller = new AdvancedEffectEditorController();
   const content = blankAdvancedContent();
   content.layers.push(blankLayer());
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
 
   const reordered = controller.reorderLayer(1, 0)!;
 
@@ -187,17 +188,17 @@ test("renumbering and reuse preserve stable numeric identities", () => {
   const content = blankAdvancedContent();
   content.layers.push(blankLayer(), blankLayer());
   installAdvancedLayerLabels(content, [3, 1, 2]);
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
 
   const reordered = controller.reorderLayer(0, 2)!;
   expect(advancedLayerLabels(reordered)).toEqual([1, 2, 3]);
 
-  controller.sync(reordered, false);
+  controller.sync(reordered, false, LIMITS);
   controller.selectLayer(1);
   const deleted = controller.deleteLayer()!;
   expect(advancedLayerLabels(deleted)).toEqual([1, 3]);
 
-  controller.sync(deleted, false);
+  controller.sync(deleted, false, LIMITS);
   const added = controller.addLayer()!;
   expect(advancedLayerLabels(added)).toEqual([1, 3, 2]);
 
@@ -207,12 +208,12 @@ test("renumbering and reuse preserve stable numeric identities", () => {
 
 test("brightness pattern operations share selection state", () => {
   const controller = new AdvancedEffectEditorController();
-  controller.sync(blankAdvancedContent(), false);
+  controller.sync(blankAdvancedContent(), false, LIMITS);
 
   const added = controller.addBrightnessPattern()!;
   expect(added.layers[0].brightness_patterns).toHaveLength(2);
   expect(controller.activePatternIndex).toBe(1);
-  controller.sync(added, false);
+  controller.sync(added, false, LIMITS);
 
   expect(controller.visiblePatternIndex(1)).toBe(0);
 
@@ -224,14 +225,22 @@ test("brightness pattern operations share selection state", () => {
 test("authoring limits and disabled state reject mutations", () => {
   const controller = new AdvancedEffectEditorController();
   const content = blankAdvancedContent();
-  while (content.layers.length < AUTHORING_LAYER_LIMIT) {
+  while (content.layers.length < LIMITS.layers) {
     content.layers.push(blankLayer());
   }
-  controller.sync(content, false);
+  controller.sync(content, false, LIMITS);
   expect(controller.addLayer()).toBeUndefined();
   expect(controller.copyLayer()).toBeUndefined();
 
-  controller.sync(blankAdvancedContent(), true);
+  controller.sync(blankAdvancedContent(), false, { layers: 2, colours: 6, brightness_patterns: 1, template_colours: 8 });
+  expect(controller.addBrightnessPattern()).toBeUndefined();
+  expect(controller.addLayer()?.layers).toHaveLength(2);
+
+  expect(controller.colourLimit).toBe(6);
+  controller.sync({ ...blankAdvancedContent(), preset_id: 27 }, false, LIMITS);
+  expect(controller.colourLimit).toBe(8);
+
+  controller.sync(blankAdvancedContent(), true, LIMITS);
   expect(controller.updateLayer({ priority: 2 })).toBeUndefined();
   expect(controller.addBrightnessPattern()).toBeUndefined();
   expect(controller.deleteLayer()).toBeUndefined();

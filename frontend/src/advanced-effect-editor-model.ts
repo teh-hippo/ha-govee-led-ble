@@ -3,9 +3,6 @@ import type { AdvancedHelpKey } from "./advanced-help";
 import type { ReorderableStripItem } from "./reorderable-strip-model";
 import type { SelectionType } from "./types";
 
-export const AUTHORING_LAYER_LIMIT = 5;
-export const AUTHORING_PALETTE_LIMIT = 8;
-
 export const FILL_PATTERN_LABELS: Record<SelectionType, string> = {
   0: "Segment",
   1: "Continuous",
@@ -100,6 +97,7 @@ export function advancedBrightnessPatternItems(
 
 export function advancedLayerActions(
   layerCount: number,
+  layerLimit: number,
   disabled = false,
 ): AdvancedLayerAction[] {
   return [
@@ -108,7 +106,7 @@ export function advancedLayerActions(
       label: "Copy current layer",
       icon: "mdi:content-copy",
       danger: false,
-      disabled: disabled || layerCount >= AUTHORING_LAYER_LIMIT,
+      disabled: disabled || layerCount >= layerLimit,
       visible: true,
     },
     {
