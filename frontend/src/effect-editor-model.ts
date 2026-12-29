@@ -19,7 +19,6 @@ import type {
   LibraryItem,
   LibrarySnapshot,
   LibrarySummary,
-  ModelEffectCatalogue,
   MusicProfileContent,
   PaintedContent,
   PaletteCatalogue,
@@ -43,10 +42,6 @@ export type LibraryItemSyncResult =
 export type PaintedSegmentDraft = PaintedContent["segments"][number];
 export type StaticSegmentDraft = StaticRgbContent["segments"][number];
 
-export function reactiveParameterValueText(parameter: string, value: number): string | undefined {
-  return ["point", "key_count", "segment_count"].includes(parameter) ? String(value) : undefined;
-}
-
 export function effectOriginDescription(origin: LibraryItem["origin"] | undefined, sourceName?: string): string | undefined {
   const source = sourceName?.trim();
   if (!origin) return source ? `Catalogue: ${source}` : undefined;
@@ -56,14 +51,9 @@ export function effectOriginDescription(origin: LibraryItem["origin"] | undefine
   return source ?? origin.kind;
 }
 
-export function blankPainted(segmentCount = 0): PaintedContent {
-  return {
-    kind: "painted",
-    effect: "clockwise",
-    speed: 50,
-    brightness: 100,
-    segments: blankPaintedSegments(segmentCount),
-  };
+/** Held while nothing is selected; never shown, saved or applied. */
+export function blankPainted(): PaintedContent {
+  return { kind: "painted", effect: "", speed: 0, brightness: 0, segments: [] };
 }
 
 export function paintedBackgroundBrightness(content: PaintedContent, catalogue: DeviceCatalogue | undefined): number | undefined {
@@ -138,9 +128,9 @@ export function blankCustomEffect(
     const first = palette.sections.effects[0];
     const speed = first.rate_default;
     const effects = Array.from({ length: palette.multi_max }, () => ({
-      family: first.family, style: first.styles[0].style, speed, palette: defaultPalette(catalogue),
+      family: first.family, style: first.styles[0].style, speed, palette: defaultPalette(palette),
     }));
-    return { kind, effects, speed, palette: defaultPalette(catalogue) };
+    return { kind, effects, speed, palette: defaultPalette(palette) };
   }
   const selected = palette.effects.find(effect => effect.family === familyOrSegmentCount) ?? palette.effects[0];
   if (!selected) throw new Error("The device catalogue has no palette effects.");
@@ -152,7 +142,7 @@ export function blankCustomEffect(
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
   const speed = Math.max(minRate, Math.min(selected.rate_default, selected.rate_max));
   const bounds = paletteBounds(palette, [pair]);
-  const colours = fitPalette(selected.palette_default ?? defaultPalette(catalogue), bounds, palette.default_palette);
+  const colours = fitPalette(selected.palette_default ?? defaultPalette(palette), bounds, palette.default_palette);
   return kind === "palette_combined"
     ? { kind, effects: [pair], speed, palette: colours }
     : normalisePaletteContent(selected, { kind: "palette", ...pair, speed, palette: colours });
@@ -208,27 +198,9 @@ export function fitPalette(colours: RGB[], bounds: { min: number; max: number },
   return palette;
 }
 
-function defaultPalette(catalogue?: ModelEffectCatalogue): RGB[] {
-  if (catalogue?.palette) {
-    const palette = catalogue.palette;
-    const count = Math.max(palette.palette_min, Math.min(
-      palette.default_palette.length,
-      palette.palette_max,
-    ));
-    return Array.from({ length: count }, (_, index) =>
-      cloneRgb(palette.default_palette[index % palette.default_palette.length]));
-  }
-  const colours: RGB[] = [
-    [255, 0, 0],
-    [255, 127, 0],
-    [255, 255, 0],
-    [0, 255, 0],
-    [0, 0, 255],
-    [0, 255, 255],
-    [139, 0, 255],
-  ];
-  const count = colours.length;
-  return Array.from({ length: count }, (_, index) => cloneRgb(colours[index % colours.length]));
+function defaultPalette({ default_palette, palette_min, palette_max }: PaletteCatalogue): RGB[] {
+  const count = Math.max(palette_min, Math.min(default_palette.length, palette_max));
+  return Array.from({ length: count }, (_, index) => cloneRgb(default_palette[index % default_palette.length]));
 }
 
 export function uniquePaintedPalette(content: PaintedContent, maximum: number): RGB[] {

@@ -5,7 +5,7 @@ import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { serialiseEditable } from "../../src/effect-editor-model";
-import { blankAdvancedContent } from "../../src/advanced-effect-model";
+import { blankAdvancedContent } from "../advanced-content";
 import type { BuiltinSceneContent, HomeAssistant, LibraryItem } from "../../src/types";
 import { device, painted, videoProfile, installTestCatalogue, item, panelModal, panelControllerHarness } from "./panel-test-support";
 

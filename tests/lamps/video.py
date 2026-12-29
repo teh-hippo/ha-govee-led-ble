@@ -5,6 +5,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
+from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -182,7 +183,7 @@ def describe(
         ("movie", "game"),
         _CAMERA.contract,
         sound=expanded,
-        edges=via.edge_levels(preserve_pair=False, editor_start=50) if edges else None,
+        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
         blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if edges else None,
         border=False,
@@ -195,10 +196,8 @@ def describe(
         confirm=read.mode,
     )
     if expanded:
-        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-        yield spec.design(
-            unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402), confirm=read.mode
-        )
+        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(
         read.mode,
         read.camera_status,

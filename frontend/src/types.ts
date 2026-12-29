@@ -110,6 +110,8 @@ export interface LayerLimits {
   layers: number;
   colours: number;
   brightness_patterns: number;
+  /** The layer a new layer starts as. */
+  blank_layer: EffectLayer;
 }
 
 export interface LayeredCatalogue {
@@ -342,7 +344,7 @@ export interface MusicProfileContent {
   colour_target?: string | null;
 }
 export type MusicParameterSpec =
-  | { kind: "number"; default: number; min: number; max: number; options: [] }
+  | { kind: "number"; default: number; min: number; max: number; options: []; counted: boolean }
   | { kind: "switch"; default: boolean; min: 0; max: 0; options: [] }
   | { kind: "select"; default: string; min: 0; max: 0; options: string[]; option_labels?: string[] }
   | { kind: "colour"; default: RGB | null; allow_none?: boolean };

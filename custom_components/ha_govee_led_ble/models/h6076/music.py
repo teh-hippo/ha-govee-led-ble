@@ -100,7 +100,7 @@ def _separation(lights: int) -> MusicMode:
         FloorMusicCode.separation,
         MusicPreset(MUSIC_PALETTE, {"point": 2, **gradient(False)}),
         parameters={
-            "point": MusicParameterSpec("number", 2, 1, 3),
+            "point": MusicParameterSpec("number", 2, 1, 3, counted=True),
             "gradient": MusicParameterSpec("switch", False, writes=gradient),
         },
         palette_range=(2, MUSIC_PALETTE_MAX),

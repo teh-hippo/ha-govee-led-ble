@@ -12,6 +12,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .colour import BULB_COLOURS, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -49,7 +50,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(20)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -66,7 +67,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode

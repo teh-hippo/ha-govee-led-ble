@@ -98,7 +98,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -253,7 +253,7 @@ def _editors(
         layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=Reports.mode)
+        yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
 
 
 def identify(evidence: Advertised) -> Decision:

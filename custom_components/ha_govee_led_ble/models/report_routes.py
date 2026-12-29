@@ -19,6 +19,7 @@ from .status import (
     StandardStatus,
     connection_reads,
 )
+from .vocab import ACK, Capability, Register
 
 if TYPE_CHECKING:
     from .product import Observation, Resolved
@@ -41,7 +42,7 @@ def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> fro
     domains = set(parts.bulk)
     if combined_sections:
         domains.add(Read.SEGMENTS)
-        if any(setting.name == "gradual" for setting in model.setting_operations):
+        if model.setting(Register.GRADUAL):
             domains.add(Read.GRADUAL)
     return frozenset(domains)
 
@@ -64,16 +65,16 @@ def _schedule(
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     if (kept := reports.get("polled")) is not None:
         polled = cast(tuple[PolledRead, ...], kept.arguments)
-    brightness = model.light.brightness
+    confirmed = model.evidence(Capability.BRIGHTNESS)
     omitted: set[ReadName] = set()
     if reports.keys().isdisjoint({"mode", "static_mode", "scene"}):
         omitted.add(Read.COLOUR_MODE)
-    if brightness is None or brightness.confirm.name == "ack":
+    if confirmed in (None, ACK):
         omitted.add(Read.BRIGHTNESS)
     if omitted:
         reads = tuple(step for step in reads if step.read not in omitted)
         polled = tuple(step for step in polled if step.read not in omitted)
-    combined_mode = bool(bulk and brightness and brightness.confirm.name == "mode")
+    combined_mode = bool(bulk) and confirmed == Read.COLOUR_MODE
     if combined_mode:
         reads = (ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),)
         polled = tuple(step for step in polled if step.read in {Read.POWER, Read.COLOUR_MODE})

@@ -98,7 +98,7 @@ it("rejects mismatched default geometry and invalid drafts", () => {
   const catalogue = cells(content);
   expect(decodeDrawingCatalogue(catalogue)).toEqual(catalogue);
   expect(() => decodeDrawingCatalogue({ ...catalogue, content: drawing(21) })).toThrow();
-  expect(() => decodeDrawing({ ...content, brightness: 0 })).toThrow();
+  expect(() => decodeDrawing({ ...content, brightness: 101 })).toThrow();
   content.layers[0].pixels.fill(null);
   expect(() => decodeDrawing(content)).toThrow();
 });

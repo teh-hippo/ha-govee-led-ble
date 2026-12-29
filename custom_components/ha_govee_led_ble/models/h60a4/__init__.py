@@ -12,6 +12,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
+from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 
 protocols = ("1/1", "1/2")
@@ -40,14 +41,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=11)
     yield spec.colour_pieces(11)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power, brightness=via.percent(confirm=read.mode), rgb=colour, confirm_rgb=read.ack, confirm_white=None
     )
     yield spec.sections(
         11, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
     )
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
     )

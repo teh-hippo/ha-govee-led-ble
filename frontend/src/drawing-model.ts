@@ -47,7 +47,9 @@ export interface DrawingCatalogue {
   duration_max: number;
   durations: number[] | null;
   speed_min: number;
-  still: boolean;
+  /** The speed a still layer takes when it starts moving; null where there are no still layers. */
+  moving_speed: number | null;
+  brightness_min: number;
   layer_brightness: boolean;
   cells: number | null;
   rows: number[] | null;
@@ -251,7 +253,7 @@ function rgb(value: unknown) {
 
 const modes: readonly unknown[] = ["overlay", "animation", "mixed"];
 const roles: readonly unknown[] = ["overlay", "frame", "background", "foreground"];
-const actionMax = 11;
+const byteMax = 255;
 const durationMax = 0xffff * 10;
 
 /** Check the shape of a drawing.  What a particular light accepts is for the integration to decide. */
@@ -259,7 +261,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
   fields(value, ["kind", "mode", "background", "brightness", "layers"]);
   check(value.kind === "drawing" && modes.includes(value.mode));
   rgb(value.background);
-  integer(value.brightness, 1, 100);
+  integer(value.brightness, 0, 100);
   check(Array.isArray(value.layers) && value.layers.length > 0);
   let count: number | undefined;
   for (const layer of value.layers as unknown[]) {
@@ -268,7 +270,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
     if (Object.hasOwn(layer, "brightness")) integer(layer.brightness, 0, 100);
     check(roles.includes(layer.role) && typeof layer.target === "string");
     const written = Object.hasOwn(layer, "text");
-    integer(layer.action, 0, actionMax);
+    integer(layer.action, 0, byteMax);
     integer(layer.speed, 0, 100);
     integer(layer.duration, 10, durationMax);
     check(Number(layer.duration) % 10 === 0);
@@ -290,7 +292,8 @@ export function decodeDrawing(value: unknown): DrawingContent {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
+  fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "moving_speed",
+    "brightness_min", "layer_brightness", "cells", "rows",
     "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_min, 10, durationMax);
@@ -302,7 +305,9 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
       integer(duration, index ? Number(durations[index - 1]) + 1 : Number(value.duration_min), Number(value.duration_max)));
   }
   integer(value.speed_min, 0, 100);
-  check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean" && typeof value.pictures === "boolean");
+  if (value.moving_speed !== null) integer(value.moving_speed, 0, 100);
+  integer(value.brightness_min, 0, 100);
+  check(typeof value.layer_brightness === "boolean" && typeof value.pictures === "boolean");
   const size = Number(value.width) * Number(value.height);
   if (value.cells !== null) integer(value.cells, 1, size);
   if (value.rows !== null) {
@@ -324,7 +329,7 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   }
   for (const [target, choices] of [...Object.entries(value.actions), ["all", value.single_actions]] as [string, unknown][]) {
     check(Array.isArray(choices) && (target === "all" || Object.hasOwn(value.targets as object, target)));
-    for (const action of choices) integer(action, 0, actionMax);
+    for (const action of choices) integer(action, 0, byteMax);
   }
   check(typeof value.action_names === "object" && value.action_names !== null
     && Object.entries(value.action_names).every(([action, name]) => /^\d+$/.test(action) && typeof name === "string"));
@@ -339,7 +344,7 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
       check(Array.isArray(names) && names.length > 0 && names.every(name => typeof name === "string"));
     }
     check(Array.isArray(text.actions) && text.actions.includes(text.action));
-    for (const action of text.actions) integer(action, 0, actionMax);
+    for (const action of text.actions) integer(action, 0, byteMax);
     rgb(text.colour);
   }
   const content = decodeDrawing(value.content);

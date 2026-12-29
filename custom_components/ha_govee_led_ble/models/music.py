@@ -54,12 +54,13 @@ class MusicParameterSpec:
     allow_none: bool = False
     wire_values: tuple[int, ...] = ()
     writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None  # None: the preset setting of the same name
+    counted: bool | None = field(default=None, kw_only=True)  # a number: a count, not a percentage
 
     @classmethod
     def number(
-        cls, span: Span, writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None
+        cls, span: Span, writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None, *, counted: bool
     ) -> MusicParameterSpec:
-        return cls("number", span.start, span.low, span.high, writes=writes)
+        return cls("number", span.start, span.low, span.high, writes=writes, counted=counted)
 
     @classmethod
     def choice(cls, default: IntEnum, *options: IntEnum) -> MusicParameterSpec:
@@ -67,6 +68,8 @@ class MusicParameterSpec:
         return cls("select", default.name, options=tuple(item.name for item in choices), wire_values=choices)
 
     def __post_init__(self) -> None:
+        if (self.kind == "number") is (self.counted is None):
+            raise ValueError("a number parameter, and no other, states whether it is a count")
         if self.wire_values and (
             self.kind != "select"
             or len(self.wire_values) != len(self.options)

@@ -38,7 +38,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     bulbs = installation.lights
     yield spec.layout(lights=bulbs)
     yield spec.colour_pieces((bulbs.count or 0) if read.configured else 0)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.settings(installation)
 
     yield spec.light(
@@ -68,9 +68,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
-    yield spec.design(
-        unit.menu.layers(LAYERS, blank=BLANK_LAYER), layers.with_authored_before_write_interval(0.0), confirm=read.mode
-    )
+    yield spec.design(unit.menu.layers(LAYERS), layers.with_authored_before_write_interval(0.0), confirm=read.mode)
 
     yield spec.reports(
         read.mode, read.sections(3, colour_only=False, combined=False, colour=None), read.on_connect(*ON_CONNECT)

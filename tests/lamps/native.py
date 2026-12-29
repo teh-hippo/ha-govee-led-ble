@@ -77,7 +77,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part(
         "ring", 1, sections=tuple(range(1, 13)) if split else (), power=via.part_switch, rgb=part_rgb, white=part_white
     )
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
     yield spec.scenes(_SCENES, via.select_or_upload, confirm=read.mode)
     yield spec.design(unit.menu.native_diy(_NATIVE), via.upload_then_start("a3", fixed=254), confirm=read.mode)
     yield spec.design(unit.menu.native_paint, via.upload_then_start("a4", fixed=254), confirm=read.mode)
@@ -91,7 +91,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.layout(lights=133)
     yield spec.light(power=via.power, brightness=via.percent(confirm=read.ack), confirm_rgb=None, confirm_white=None)
     yield spec.sections(13, confirm=Read.SEGMENTS, confirm_brightness=None)
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
     yield spec.scenes(_SCENES, via.select_or_upload, confirm=read.mode)
     yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254), confirm=read.mode)
     yield _BULK

@@ -267,7 +267,7 @@ class DrawingEditor extends LitElement {
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}></govee-segmented-control>`;
   }
 
-  private slider(label: string, value: number, update: (value: number) => void, min = 1, max = 100, step = 1) {
+  private slider(label: string, value: number, update: (value: number) => void, min: number, max = 100, step = 1) {
     return html`<govee-slider-control .label=${label} .value=${value} .minimum=${min} .maximum=${max} .step=${step}
       .disabled=${this.disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: number; interaction: string }>) => {
@@ -333,7 +333,7 @@ class DrawingEditor extends LitElement {
         ${this.choices("Mode", mode, this.catalogue.modes,
           mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
-        ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }))}
+        ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }), this.catalogue.brightness_min)}
       </section>`;
   }
 
@@ -350,7 +350,7 @@ class DrawingEditor extends LitElement {
   }
 
   private motion(layer: DrawingLayer) {
-    return this.catalogue.still && !layer.speed ? "Still" : this.actionName(layer.action);
+    return this.catalogue.moving_speed !== null && !layer.speed ? "Still" : this.actionName(layer.action);
   }
 
   private actionName(action: number) {
@@ -397,7 +397,8 @@ class DrawingEditor extends LitElement {
 
   private detail() {
     const { target, role, priority, speed, action, brightness, text } = this.layer;
-    const still = this.catalogue.still && speed === 0;
+    const moving = this.catalogue.moving_speed;
+    const still = moving !== null && speed === 0;
     const shared = !Object.keys(this.catalogue.roles).length;
     const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
     const { mode, layers } = this.content;
@@ -417,9 +418,9 @@ class DrawingEditor extends LitElement {
       <label class="field"><span class="parameter-label">Effect</span>
         <select ?disabled=${this.disabled} @change=${(event: Event) => {
           const value = (event.target as HTMLSelectElement).value;
-          this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? 50 : speed });
+          this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? moving : speed });
         }}>
-          ${this.catalogue.still ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
+          ${moving !== null ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
           ${(text ? this.catalogue.text!.actions : actions(target, this.catalogue, mode === "overlay" && layers.length === 1))
             .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>

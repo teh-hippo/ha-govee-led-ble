@@ -5,6 +5,7 @@ from typing import Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
+from ..authoring import Slider
 from ..video import VideoContract, WhiteBalanceSteps
 from ..vocab import BlankScreenTimerChoices, VideoSettings, WhiteBalanceGains
 
@@ -40,15 +41,15 @@ def _compose(source: int, settings: VideoSettings, _carried: Mapping[str, object
     return serialize_frame(root)
 
 
-def video(*, brightness_start: int | None) -> VideoContract:
+def video(*, brightness: Slider | None) -> VideoContract:
     return VideoContract(
         observe=_observe,
         compose=_compose,
         unsaid=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
         levels=(1, 100),
         authoring=VideoSettings(whole_screen=True, saturation=50, sound_effects=False, softness=50, brightness=50),
-        brightness_start=brightness_start,
-        confirms=("brightness",) if brightness_start is not None else (),
+        brightness=brightness,
+        confirms=("brightness",) if brightness is not None else (),
     )
 
 

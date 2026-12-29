@@ -154,9 +154,9 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             keeps_choices=False,
             keeps_colour=False,
         )
-        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
         yield spec.design(
-            unit.menu.layers(twinkles, blank=BLANK_LAYER),
+            unit.menu.layers(twinkles),
             via.upload_then_start_as_scene(default=402),
             confirm=read.mode,
         )

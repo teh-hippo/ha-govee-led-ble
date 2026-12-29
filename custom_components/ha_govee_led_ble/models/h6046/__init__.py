@@ -30,7 +30,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     colour = colour_of(white.kelvin, bars.members)
 
     yield spec.colour_pieces(5)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -71,7 +71,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     yield spec.design(
-        unit.menu.layers(blank=BLANK_LAYER),
+        unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
     )

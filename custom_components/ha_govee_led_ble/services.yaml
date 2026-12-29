@@ -9,15 +9,15 @@ start_breathing:
   fields:
     programme:
       required: true
-      selector: {select: {options: [relaxing, balance, focus, quick]}}
+      selector: {select: {options: [relaxing, balance, focus, quick], custom_value: true}}
     inhale_color: {selector: {color_rgb:}}
     hold_color: {selector: {color_rgb:}}
     exhale_color: {selector: {color_rgb:}}
     second_hold_color: {selector: {color_rgb:}}
     duration:
-      selector: {number: {min: 1, max: 60, step: 1, unit_of_measurement: min}}
+      selector: {number: {min: 1, step: 1, mode: box, unit_of_measurement: min}}
     brightness:
-      selector: {number: {min: 20, max: 100, step: 1, unit_of_measurement: "%"}}
+      selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}
     light_off:
       selector: {boolean:}
 start_game:

@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(13)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -55,7 +55,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(
         13, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
     )
-    yield spec.settings(via.gradual(recover=True), via.power_return(readable=True))
+    yield spec.settings(via.gradual(recover=True), via.power_return("previous", "on", "off", readable=True))
 
     yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode)
     yield spec.music(
@@ -69,7 +69,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=read.mode,
     )
     yield spec.design(
-        unit.menu.layers(blank=BLANK_LAYER),
+        unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
     )

@@ -41,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(10)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -77,7 +77,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
     )
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
-    yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=read.mode)
+    yield spec.design(unit.menu.layers(templates), layers, confirm=read.mode)
 
     yield spec.reports(
         read.mode, read.sections(3, colour=read.sections_show_white_rgb, colour_only=False, combined=False)

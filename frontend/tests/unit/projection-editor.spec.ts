@@ -28,10 +28,10 @@ describe("projection documents", () => {
     { ...fade, speed: 0.5 },
     { ...fade, colours: [] },
     { ...fade, colours: [[0, 256, 0]] },
-    { ...advanced, stars: { ...stars, flicker_speed: 0 } },
+    { ...advanced, stars: { ...stars, flicker_speed: 101 } },
     { ...advanced, stars: { ...stars, movement: 1 } },
     { ...advanced, aurora: { ...aurora, fine: { ...coarse, pattern: 1 } } },
-    { ...advanced, aurora: { ...aurora, coarse: { ...coarse, brightness: 0 } } },
+    { ...advanced, aurora: { ...aurora, coarse: { ...coarse, brightness: 101 } } },
     { ...advanced, aurora: { ...aurora, coarse: { ...coarse, colours: [[1, 2]] } } },
     { ...advanced, aurora: { ...aurora, extra: false } },
   ])("rejects invalid document %#", value => {

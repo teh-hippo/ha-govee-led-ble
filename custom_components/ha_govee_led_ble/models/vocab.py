@@ -278,12 +278,6 @@ CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
             ("absent", "healthy", "incompatible", "unknown"),
         ),
         Control.LIGHT_COUNT: NumberSpec(Read.PHYSICAL_IC_COUNT, enabled_default=False),
-        Control.CONFIGURED_STRINGS: SelectSpec(
-            Register.CONFIGURED_STRINGS,
-            tuple((str(count), count) for count in range(1, 10)),
-            visible_default=True,
-            enabled_default=True,
-        ),
     }
 )
 

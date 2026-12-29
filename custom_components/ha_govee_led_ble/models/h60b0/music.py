@@ -108,7 +108,7 @@ _MODES = (
         ),
         parameters={
             "base_colour": MusicParameterSpec("colour", NO_COLOUR),
-            "relative_brightness": MusicParameterSpec("number", 25, minimum=0, maximum=50),
+            "relative_brightness": MusicParameterSpec("number", 25, minimum=0, maximum=50, counted=False),
         },
         colour_modes=(),
         default_colour_mode=None,

@@ -2219,8 +2219,8 @@ def _with_setting(setting: Operation) -> Resolved:
 
 
 def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:
-    standalone_0 = _with_setting(Operations.power_return(readable=True))
-    standalone_2 = _with_setting(Operations.power_return_state)
+    standalone_0 = _with_setting(Operations.power_return("previous", "on", "off", readable=True))
+    standalone_2 = _with_setting(Operations.power_return_state("previous", "on", "off"))
     assert frames(standalone_0, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410000000000000000000000000000000000eb"
     assert frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410200000000000000000000000000000000e9"
     assert status.reply_keys(standalone_2, frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))) == [

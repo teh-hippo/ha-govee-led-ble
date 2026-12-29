@@ -7,7 +7,7 @@ import "./checkbox-control";
 import "./info-control";
 import "./palette-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
-import { fitPalette, reactiveParameterValueText } from "./effect-editor-model";
+import { fitPalette } from "./effect-editor-model";
 import { recentColour } from "./recent-colours";
 import "./single-colour-field";
 import type { SliderControlChange } from "./slider-control";
@@ -108,7 +108,7 @@ export class GoveeMusicProfileEditor extends LitElement {
             sensitivity,
             sensitivityMinimum,
             sensitivityMaximum,
-            undefined,
+            false,
             (value) =>
               this.updateContent((content) => {
                 content.sensitivity = value;
@@ -253,7 +253,7 @@ export class GoveeMusicProfileEditor extends LitElement {
     value: number,
     min: number,
     max: number,
-    parameter: string | undefined,
+    counted: boolean,
     commit: (value: number) => void,
   ) {
     return html`
@@ -262,9 +262,7 @@ export class GoveeMusicProfileEditor extends LitElement {
         .value=${value}
         .minimum=${min}
         .maximum=${max}
-        .valueText=${parameter
-          ? reactiveParameterValueText(parameter, value)
-          : undefined}
+        .valueText=${counted ? String(value) : undefined}
         .disabled=${this.disabled}
         @value-changed=${(event: CustomEvent<SliderControlChange>) => {
           this.interaction = event.detail.interaction;
@@ -385,7 +383,7 @@ export class GoveeMusicProfileEditor extends LitElement {
       if (spec.kind === "number") {
         return this.renderRangeField(
           label, numberParameter(content.parameters, key, spec.default as number, spec.min, spec.max),
-          spec.min, spec.max, key, (value) => update(key, value),
+          spec.min, spec.max, spec.counted, (value) => update(key, value),
         );
       }
       if (spec.kind === "switch") {

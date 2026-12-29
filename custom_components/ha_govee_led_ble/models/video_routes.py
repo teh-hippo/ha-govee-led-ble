@@ -39,5 +39,5 @@ def bind_video(model: Resolved) -> Video | None:
         whole_brightness=spec.whole_brightness,
         controls=spec.controls,
         preserve_edge_pair=spec.edges.preserve_pair if spec.edges else False,
-        edge_editor_start=spec.edges.editor_start if spec.edges else None,
+        edge_editor=spec.edges.editor if spec.edges else None,
     )

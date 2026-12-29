@@ -1,0 +1,37 @@
+import type { AdvancedContent, BrightnessPattern, EffectLayer, LayerLimits, Movement } from "../src/types";
+
+export function blankBrightnessPattern(): BrightnessPattern {
+  return { scope_high: 255, scope_low: 0, order: 0, change_speed: 128, brightest_retention: 20, darkest_retention: 20 };
+}
+
+function blankMovement(): Movement {
+  return { enabled: false, enter_exit: false, direction: 0, distance: 1, speed: 128, unknown_high: 0, unknown_middle: 0 };
+}
+
+export function blankLayer(): EffectLayer {
+  return {
+    area: { start_tenths: 0, width_tenths: 10 },
+    selection: { type: 0, param_1: 0, param_2: 1 },
+    brightness_algorithm: 0,
+    brightness_gradient: false,
+    unknown_type_high: 0,
+    unknown_type_low: 0,
+    brightness_patterns: [blankBrightnessPattern()],
+    distribution: { method: 1, backwards: false, unknown_extensions: 0 },
+    colour_speed: 128,
+    colour_retention: 20,
+    palette: [[255, 0, 0], [0, 0, 255]],
+    selected_movement: blankMovement(),
+    overall_movement: blankMovement(),
+    priority: 0,
+    excess: "",
+  };
+}
+
+export function blankAdvancedContent(): AdvancedContent {
+  return { kind: "layered", layers: [blankLayer()] };
+}
+
+export function layerLimits(limits: Partial<LayerLimits> = {}): LayerLimits {
+  return { layers: 5, colours: 6, brightness_patterns: 3, blank_layer: blankLayer(), ...limits };
+}

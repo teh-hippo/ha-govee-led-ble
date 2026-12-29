@@ -269,7 +269,10 @@ GRADUAL_14_PARTS = replace(PARTS, describe=partial(describe, gradual_14=True))
 
 @pytest.mark.parametrize(
     "operation",
-    [Operations.power_return(readable=True), Operations.power_return_state],
+    [
+        Operations.power_return("previous", "on", "off", readable=True),
+        Operations.power_return_state("previous", "on", "off"),
+    ],
     ids=["selector-0", "selector-2"],
 )
 @LAMP

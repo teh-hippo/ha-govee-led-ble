@@ -10,6 +10,7 @@ import pytest
 from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
+from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h605c import connection
 from custom_components.ha_govee_led_ble.models.h605c.video import CaptureRegion, CaptureStyle, InlineVideoState, video
@@ -48,7 +49,7 @@ def _inline(unit, spec, via, read, *, three=True):
         ("movie", "game"),
         video(three_styles=three, zones=True),
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, editor_start=50),
+        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)),
         border=False,
     )
     yield spec.reports(read.mode, read.video)

@@ -45,7 +45,7 @@ def separation(lights: int, *, point: Span, gradient: bool, colours: tuple[int, 
         MusicPreset(MUSIC_PALETTE, {"point": point.start, **fade(gradient)}),
         palette_range=colours,
         parameters={
-            "point": MusicParameterSpec.number(point),
+            "point": MusicParameterSpec.number(point, counted=True),
             "gradient": MusicParameterSpec("switch", gradient, writes=fade),
         },
         colour_modes=(),
@@ -83,7 +83,7 @@ def hopping(lights: int, *, background: Rgb | None, brightness: Span, colours: t
         ),
         parameters={
             "background": MusicParameterSpec("colour", background, allow_none=True, writes=_hopping_background),
-            "relative_brightness": MusicParameterSpec.number(brightness, _hopping_brightness),
+            "relative_brightness": MusicParameterSpec.number(brightness, _hopping_brightness, counted=False),
         },
         palette_range=colours,
         colour_modes=(),
@@ -123,7 +123,7 @@ def piano_keys(lights: int, *, keys: Span, gradient: bool, speed: int, colours: 
         MusicPreset(MUSIC_PALETTE, {"gradient": int(gradient), "speed": speed, **count(keys.start)}),
         parameters={
             "gradient": MusicParameterSpec("switch", gradient),
-            "key_count": MusicParameterSpec.number(keys, count),
+            "key_count": MusicParameterSpec.number(keys, count, counted=True),
         },
         palette_range=colours,
         colour_modes=(),
@@ -181,14 +181,14 @@ def day_and_night(
     pieces: int, *, count: Span | None, speed: Span, gradient: bool, colours: tuple[int, int]
 ) -> MusicMode:
     """`count` limits a chosen number of pieces; without it the number stays as it starts."""
-    counted = {} if count is None else {"segment_count": MusicParameterSpec.number(count, _segment_count)}
+    counted = {} if count is None else {"segment_count": MusicParameterSpec.number(count, _segment_count, counted=True)}
     return MusicMode(
         "day_and_night",
         MusicCode.day_and_night,
         MusicPreset(MUSIC_PALETTE, {"piece_count": pieces, "speed": speed.start, "gradient": int(gradient)}),
         parameters={
             **counted,
-            "speed": MusicParameterSpec.number(speed),
+            "speed": MusicParameterSpec.number(speed, counted=False),
             "gradient": MusicParameterSpec("switch", gradient),
         },
         palette_range=colours,

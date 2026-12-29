@@ -8,6 +8,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
     RGB_WHITE,
+    Slider,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -40,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -56,7 +57,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual(recover=True), via.power_return_state)
+    yield spec.settings(
+        via.installation_diagram(1, 2, 3, 4), via.gradual(recover=True), via.power_return_state("previous", "on", "off")
+    )
 
     yield spec.scenes(
         unit.menu.scenes,
@@ -76,7 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ("movie",),
         video(hdr=hdr),
         sound=True,
-        edges=via.edge_levels(preserve_pair=True, editor_start=50),
+        edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)),
         blank_screen=BLANK_SCREEN,
         border=True,
         controls=controls(hdr=hdr),
@@ -87,7 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     yield spec.design(
-        unit.menu.layers(blank=BLANK_LAYER),
+        unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
         confirm=read.mode,
     )

@@ -399,7 +399,7 @@ export class PanelModel {
   }
 
   private get draftSizeMismatch(): boolean {
-    if (!this.selectedDevice) return false;
+    if (!this.selectedDevice || this.editorSource.kind === "none") return false;
     if (this.content.kind === "static_rgb") return this.content.segments.length !== this.selectedDevice.segment_count;
     return this.content.kind === "painted" && this.content.segments.length !== this.paintedSegmentCount;
   }

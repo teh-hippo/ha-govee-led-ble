@@ -1,6 +1,7 @@
 """Guided breathing programmes are uploaded whole, started, and left for the lamp to play."""
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
@@ -139,3 +140,29 @@ def test_the_two_holds_of_balance_take_their_own_colours() -> None:
 
     with pytest.raises(ValueError, match="no second hold"):
         frames(model, RunAction("start_relaxing_breathing", chosen))
+
+
+@pytest.mark.parametrize("lamp", [lamp_for("H607C"), lamp_for("H6022")], indirect=True, ids=["H607C", "H6022"])
+@pytest.mark.parametrize(
+    "asked",
+    [
+        {"programme": "drowsy"},
+        {"programme": "relaxing", "duration": 61},
+        {"programme": "relaxing", "brightness": 19},
+        {"programme": "relaxing", "brightness": 0},
+    ],
+)
+async def test_a_value_the_lamp_does_not_offer_sends_nothing(hass, setup_entry, lamp, asked) -> None:
+    await setup_entry(lamp.speaks.model.sku)
+    lamp.written.clear()
+
+    with pytest.raises(ServiceValidationError):
+        await call(hass, f"light.govee_{lamp.speaks.model.sku.lower()}", "start_breathing", domain=DOMAIN, **asked)
+
+    assert not lamp.written
+
+
+def test_the_lamps_own_bounds_decide_what_an_action_takes() -> None:
+    model = resolve_for(MODELS["H607C"])
+    with pytest.raises(ValueError, match="breathing_duration must be from 1 to 60"):
+        frames(model, RunAction("start_relaxing_breathing", {"breathing_duration": 61}))

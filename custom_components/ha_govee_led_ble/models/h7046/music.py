@@ -124,7 +124,7 @@ MUSIC = counted_palette(
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.forward, "groups": 2}),
         parameters={
             "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
-            "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3),
+            "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3, counted=True),
         },
         colour_modes=(),
         default_colour_mode=None,

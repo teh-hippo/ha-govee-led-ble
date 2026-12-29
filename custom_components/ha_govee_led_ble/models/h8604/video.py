@@ -152,7 +152,7 @@ _VIDEO = VideoContract(
     levels=(1, 100),
     authoring=VideoSettings(whole_screen=True, saturation=PERCENT_MAX, sound_effects=False, softness=50, brightness=50),
     confirms=("whole_screen", "softness", "sound_effects", "saturation"),
-    brightness_start=None,
+    brightness=None,
 )
 _HDR_VIDEO = replace(
     _VIDEO,

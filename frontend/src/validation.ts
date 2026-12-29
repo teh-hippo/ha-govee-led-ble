@@ -228,7 +228,12 @@ function decodePaletteCatalogue(value: unknown, name: string): NonNullable<Devic
 
 function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCatalogue["layer_limits"]> {
   const limits = record(value, name);
+  const blankLayer = decodeEffectLayer(limits.blank_layer, `${name}.blank_layer`);
+  if (!blankLayer.brightness_patterns.length) {
+    throw new Error(`Malformed Effect Studio server payload: ${name}.blank_layer needs a brightness pattern.`);
+  }
   return {
+    blank_layer: blankLayer,
     layers: number(limits.layers, `${name}.layers`),
     colours: number(limits.colours, `${name}.colours`),
     brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
@@ -360,8 +365,10 @@ function decodeMusicSettings(value: unknown, name: string): void {
       if (parameter.allow_none !== undefined) boolean(parameter.allow_none, `${name}.parameters.${key}.allow_none`);
       continue;
     }
-    if (kind === "number") number(parameter.default, `${name}.parameters.${key}.default`);
-    else if (kind === "switch") boolean(parameter.default, `${name}.parameters.${key}.default`);
+    if (kind === "number") {
+      number(parameter.default, `${name}.parameters.${key}.default`);
+      boolean(parameter.counted, `${name}.parameters.${key}.counted`);
+    } else if (kind === "switch") boolean(parameter.default, `${name}.parameters.${key}.default`);
     else string(parameter.default, `${name}.parameters.${key}.default`);
     number(parameter.min, `${name}.parameters.${key}.min`);
     number(parameter.max, `${name}.parameters.${key}.max`);

@@ -61,7 +61,7 @@ export function updateVideoSetting(
       content[field.key] = field.control.default;
     }
   }
-  if (!included && setting.id === "blank_screen") {
+  if (!included && setting.blank_screen_policy !== null) {
     delete content.blank_screen_detection;
     delete content.blank_screen_low_brightness_duration_seconds;
     delete content.blank_screen_same_tone_duration_seconds;
