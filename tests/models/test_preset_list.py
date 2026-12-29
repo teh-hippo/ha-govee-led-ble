@@ -94,6 +94,7 @@ def test_reorder_preserves_segment_tail_but_uses_only_scene_selector() -> None:
         (PresetEdit(), "Choose one"),
         (PresetEdit(remove=1, colour=RGB), "Choose one"),
         (PresetEdit(remove=0), "Unknown lamp preset position"),
+        (PresetEdit(remove=99), "Unknown lamp preset position"),
         (PresetEdit(order=(1, 2)), "every preset position"),
         (PresetEdit(scene="Missing scene"), "has no scene"),
         (PresetEdit(colour=6501), "White temperature"),

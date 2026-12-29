@@ -50,7 +50,7 @@ def _inline(unit, spec, via, read, *, three=True):
         video(three_styles=three, zones=True),
         sound=True,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)),
-        border=False,
+        border=None,
     )
     yield spec.reports(read.mode, read.video)
 

@@ -21,6 +21,7 @@ BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     low_brightness=(*range(10, 60), *range(60, 301, 60)),
     same_tone=tuple(range(120, 1801, 60)),
 )
+_LEVELS = (1, 100)  # saturation and softness
 _CONTRAST_POSITIONS = range(1, 5)
 _MODE_PADDING = 10  # zero bytes after the mode's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
@@ -35,7 +36,7 @@ class PictureStyle(IntEnum):
 
 def _observe(reply: Any) -> Mapping[str, object]:
     return {
-        **observe_picture(reply),
+        **observe_picture(reply, _LEVELS),
         "picture_style": PictureStyle(reply.picture_style),
         "capture_raw": int(reply.raw_picture_style),
     }
@@ -66,9 +67,9 @@ def compose(source: int, settings: PictureSettings) -> bytes:
 
 VIDEO = VideoContract(
     observe=_observe,
-    levels=(1, 100),
+    levels=_LEVELS,
     authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
-    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, (1, 100), compose, remembers=True),
+    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, False, _LEVELS, compose, remembers=True),
     captures=Captures(
         tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
     ),

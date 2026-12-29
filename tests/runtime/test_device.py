@@ -2207,6 +2207,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
             assert (current.segments, current.lights) == (14, count)
             assert current.music == Music(
                 strip_music(count),
+                sensitivity_min=0,
                 sensitivity_max=99,
                 keeps_sensitivity=False,
                 keeps_choices=False,

@@ -36,7 +36,7 @@ def _strict_bool(value: object) -> bool:
     return value
 
 
-_SEGMENTS = vol.All([_whole(1, 32)], vol.Length(min=1))
+_SEGMENTS = vol.All([_whole(1, None)], vol.Length(min=1))
 _RGB = vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple))
 
 _SERVICES: dict[str, dict[Any, Any]] = {

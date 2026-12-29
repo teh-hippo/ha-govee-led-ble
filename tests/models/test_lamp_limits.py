@@ -5,11 +5,31 @@ from types import SimpleNamespace
 
 import pytest
 
-from custom_components.ha_govee_led_ble.models.music import music_for_parts
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.breathing import Programme, ProgrammeCode, Session, inhale, upload
+from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.music import bind_music, music_for_parts
 from custom_components.ha_govee_led_ble.models.music_effects import fountain, separation
 from custom_components.ha_govee_led_ble.models.music_replies import BarColours
-from custom_components.ha_govee_led_ble.models.product import Operations
-from custom_components.ha_govee_led_ble.models.vocab import MusicCode, Span
+from custom_components.ha_govee_led_ble.models.product import Music, Operations, Video
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb
+from custom_components.ha_govee_led_ble.models.video import (
+    PictureVideo,
+    WhiteBalanceScale,
+    WhiteBalanceSteps,
+    capture_region_video,
+    observe_picture,
+)
+from custom_components.ha_govee_led_ble.models.vocab import (
+    MusicCode,
+    Span,
+    VideoSettings,
+    WhiteBalanceGains,
+)
+from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
+from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     Layer,
     LayerFit,
@@ -18,8 +38,20 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     SceneGeometry,
     layered_effect_body,
 )
+from custom_components.ha_govee_led_ble.protocol.writers.video_settings import (
+    white_balance_position,
+    whole_relative_brightness,
+)
+from custom_components.ha_govee_led_ble.runtime.intents import (
+    SegmentBrightness,
+    SegmentColour,
+    SegmentColourTemp,
+    frames,
+)
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
+from tests.lamps.video import BORDER_VIDEO
 
 PALETTE = ((1, 2, 3), (4, 5, 6))
 
@@ -105,3 +137,164 @@ def test_a_black_left_bar_keeps_the_colour_the_lamp_states() -> None:
     )
     reading = BarColours(black_left=(1, 2, 3))(SimpleNamespace(mode_body=body, mode=0))
     assert reading.fields["music_colour_kept"] == (1, 2, 3)
+
+
+def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states() -> None:
+    start = VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50)
+    video = capture_region_video(
+        levels=(5, 90), start=start, whole_screen=False, start_level=50, start_sound=True, remembers=False
+    )
+    assert isinstance(video.fresh, PictureVideo)
+    assert video.fresh.first(0).sound_effects
+    reply = SimpleNamespace(saturation=2, sound_effects=0, softness=50)
+    assert observe_picture(reply, (5, 90))["saturation"] == 5
+
+
+def test_white_balance_starts_where_the_lamp_states() -> None:
+    gains = (WhiteBalanceGains(1, 2), WhiteBalanceGains(3, 4), WhiteBalanceGains(5, 6))
+    assert WhiteBalanceSteps(gains, adjustable=True, start=3).control["default"] == 3
+    with pytest.raises(ValueError, match="off the scale"):
+        WhiteBalanceSteps(gains, adjustable=True, start=4)
+
+
+@pytest.mark.parametrize("start", [True, False])
+def test_video_switches_start_as_the_lamp_states(start: bool) -> None:
+    def describe(unit, spec, via, read):
+        for item in BORDER_VIDEO.describe(unit, spec, via, read):
+            if isinstance(item, Video) and item.blank_screen:
+                blank = replace(item.blank_screen, start=start)
+                yield replace(item, blank_screen=blank, border=via.black_border(start=start))
+            else:
+                yield item
+
+    model = resolve_for(replace(BORDER_VIDEO, describe=describe), protocol="2/1", wifi_firmware="1.00.11")
+    settings = catalogue(model)["video"]["settings"]
+    switches = [item for item in settings if item["id"] in {"blank_screen", "black_border"}]
+    assert [item["fields"][0]["control"]["default"] for item in switches] == [start, start]
+
+
+def test_a_music_palette_is_held_only_to_what_one_byte_counts() -> None:
+    mode = separation(30, point=Span(1, 5, 3), gradient=False, palette=PALETTE, colours=(1, 255))
+    assert mode.palette_range == (1, 255)
+    with pytest.raises(ValueError, match="palette range"):
+        replace(mode, palette_range=(1, 256))
+
+
+def test_music_takes_the_least_sensitivity_the_lamp_states() -> None:
+    def describe(unit, spec, via, read):
+        for item in HRGBIC.describe(unit, spec, via, read):
+            yield replace(item, sensitivity=(5, 90)) if isinstance(item, Music) else item
+
+    model = resolve_for(replace(HRGBIC, describe=describe))
+    assert model.music is not None
+    content = {"kind": "music", "mode": model.music.modes[0].slug}
+    assert catalogue(model)["music"]["sensitivity_min"] == 5
+    assert compile_content(model, {**content, "sensitivity": 5})
+    with pytest.raises(EffectError):
+        compile_content(model, {**content, "sensitivity": 4})
+    with pytest.raises(ValueError, match="outside model limits"):
+        model.music.effective_sensitivity(4)
+
+
+_VARIANTS = [(sku, variant) for sku, product in MODELS.items() for variant in product.variants]
+_PAIRED = {"H6046", "H6053"}  # their music selector shares its sub-command with the styled one
+_SENSITIVITY_SUBS = {0x01, 0x03, 0x0C, 0x0E, 0x0F, 0x11}
+_BREATHING = Programme(ProgrammeCode.relaxing, (inhale(4, (1, 2, 3), pause_ms=0),))
+
+
+def _refused(model, sent: list[bytes], position: int, index: int, value: int) -> None:
+    """The lamp takes the frames as built, and not with one byte changed."""
+    guard(model.schema, sent, model.transfers)
+    frame = bytearray(sent[position])
+    frame[index] = value
+    frame[-1] = xor_checksum(frame[:-1])
+    with pytest.raises(RefusedFrameError):
+        guard(model.schema, [*sent[:position], bytes(frame), *sent[position + 1 :]], model.transfers)
+
+
+def test_each_lamp_refuses_a_music_sensitivity_past_its_own_limit() -> None:
+    seen = set()
+    for sku, model in _VARIANTS:
+        spec = model.music_spec
+        if spec is None or spec.keeps_sensitivity:  # a repeated reading carries no limit
+            continue
+        music = bind_music(model, lights=model.lights or 20)
+        for mode in music.modes if music else ():
+            settings = mode.preset.settings if mode.preset else {}
+            if mode.starts:
+                frame = mode.starts(mode.code, 50, settings)
+            else:
+                assert spec.start
+                frame = spec.start(mode.code, 50)
+            if frame[2] in _SENSITIVITY_SUBS or (sku in _PAIRED and frame[2] == 0x13):
+                _refused(model, [frame], 0, 4, 100)
+                seen.add(frame[2])
+    assert seen == _SENSITIVITY_SUBS | {0x13}
+
+
+def test_each_lamp_refuses_video_levels_past_its_own_limits() -> None:
+    seen = set()
+    for _sku, model in _VARIANTS:
+        video = model.video
+        if video is None:
+            continue
+        fresh = video.fresh
+        if isinstance(fresh, PictureVideo) and type(fresh.start) is bool:
+            frame = fresh.compose(0, fresh.first(0))
+            for index in (5, 8):  # saturation, softness
+                _refused(model, [frame], 0, index, 0)
+                _refused(model, [frame], 0, index, 101)
+            seen.add("picture")
+        if video.whole_brightness is not None:
+            for value in (0, 101):
+                _refused(model, [whole_relative_brightness(50)], 0, 4, value)
+            seen.add("whole brightness")
+        if isinstance(video.white_balance, WhiteBalanceScale):
+            for value in (0, 101):
+                _refused(model, [white_balance_position(50)], 0, 4, value)
+            seen.add("white balance")
+    assert seen == {"picture", "whole brightness", "white balance"}
+
+
+def test_each_lamp_refuses_a_section_mask_past_its_own_sections() -> None:
+    seen = set()
+    for sku, model in _VARIANTS:
+        if model.static_colour and model.static_colour.write is send_section_rgb:
+            _refused(model, [send_section_rgb((1, 2, 3), 0, (1, 2, 3), 1)], 0, 7, 0x80)
+            seen.add(sku)
+    assert seen
+
+
+def test_each_lamp_refuses_a_breathing_brightness_past_its_own_limits() -> None:
+    seen = set()
+    for sku, model in _VARIANTS:
+        if model.action("start_relaxing_breathing") is None:
+            continue
+        sent = [*upload(_BREATHING, Session(1, 50, True)).frames, standard_commands.breathing(start=True)]
+        brightness = 7  # after the frame head, the upload head and the programme's length
+        for value in (19, 101):
+            _refused(model, sent, 0, brightness, value)
+        seen.add(sku)
+    assert seen
+
+
+@pytest.mark.parametrize(
+    "intent",
+    [
+        lambda past: SegmentColour((((past,), (1, 2, 3)),)),
+        lambda past: SegmentBrightness((past,), 50),
+        lambda past: SegmentColourTemp((past,), 4000),
+    ],
+    ids=["colour", "brightness", "temperature"],
+)
+def test_each_lamp_refuses_a_section_it_does_not_have(intent) -> None:
+    for _sku, model in _VARIANTS:
+        past = max(model.segments, 0) + 1
+        with pytest.raises(ValueError, match=r"out of range|does not support|with this identity"):
+            frames(model, intent(past))
+
+
+def test_every_lamp_accepts_every_plain_and_palette_scene_of_its_catalogue() -> None:
+    for sku, model in _VARIANTS:
+        if (scenes := model.scenes) and scenes.uploads and scenes.operations is None:
+            assert all(scenes.accepts(scene) for scene in scenes.by_name.values()), sku

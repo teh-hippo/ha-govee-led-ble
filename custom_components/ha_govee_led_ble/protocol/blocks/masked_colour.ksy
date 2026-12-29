@@ -23,6 +23,5 @@ types:
         type: u2
         valid:
           min: 1
-          max: 0x7fff
       - id: unknown_tail
         size: 11

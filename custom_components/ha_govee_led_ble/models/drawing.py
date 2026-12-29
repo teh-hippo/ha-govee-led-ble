@@ -98,6 +98,7 @@ class Drawing:
     duration: Slider  # in milliseconds
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
     speed: int
+    start_action: int = field(kw_only=True)  # what a new layer does
     slowest: int  # the least speed the editor offers
     modes: tuple[str, ...]
     colour: Rgb  # of the first painted cell, over the background
@@ -119,6 +120,8 @@ class Drawing:
     def __post_init__(self) -> None:
         offered = {action for actions in self.actions.values() for action in actions}
         offered.update(self.text.actions if self.text else ())
+        if self.start_action not in self.actions["all"]:
+            raise ValueError("a new drawing layer starts with an action it is not offered")
         if unnamed := offered - self.action_names.keys():
             raise ValueError(f"drawing actions {sorted(unnamed)} have no name")
 
@@ -131,7 +134,7 @@ class Drawing:
         layer = {
             "role": "overlay",
             "target": "all",
-            "action": min(self.actions["all"]),
+            "action": self.start_action,
             "speed": self.speed,
             "duration": self.duration.start,
             "priority": 1,

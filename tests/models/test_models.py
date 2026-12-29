@@ -163,8 +163,8 @@ def _needs_reading(model: Resolved, register: Register) -> bool:
     ("kind", "version", "operation", "default"),
     [
         (SceneType.PLAIN, 1, 0, True),
-        (SceneType.PLAIN, 2, 0, False),
-        (SceneType.PALETTE, 1, 1, False),
+        (SceneType.PLAIN, 2, 0, True),
+        (SceneType.PALETTE, 1, 1, True),
         (SceneType.LAYERED, 0, 2, True),
         (SceneType.LAYERED, 1, 3, False),
         (SceneType.LAYERED, 7, 3, False),

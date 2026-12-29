@@ -82,18 +82,14 @@ export class GoveeMusicProfileEditor extends LitElement {
   }
 
   protected override render() {
-    if (!this.content) {
+    const music = this.catalogue?.music;
+    if (!this.content || !music) {
       return nothing;
     }
-    const retainedSettings = this.retainedEdit ? this.catalogue?.music?.settings[this.retainedEdit.mode] : undefined;
+    const retainedSettings = this.retainedEdit ? music.settings[this.retainedEdit.mode] : undefined;
 
-    const sensitivityMinimum = this.catalogue?.music?.sensitivity_min ?? 0;
-    const sensitivityMaximum = this.catalogue?.music?.sensitivity_max ?? 100;
-    const sensitivity = clampInteger(
-      this.content.sensitivity,
-      sensitivityMinimum,
-      sensitivityMaximum,
-    );
+    const { sensitivity_min: sensitivityMinimum, sensitivity_max: sensitivityMaximum } = music;
+    const sensitivity = clampInteger(this.content.sensitivity, sensitivityMinimum, sensitivityMaximum);
     const alwaysFixed = this.settings?.colour_fixed === true;
     const colourMode = this.content.colour === null && !alwaysFixed ? "automatic" : "fixed";
     const fixedColour = this.content.colour ?? this.lastFixedColour ?? this.settings?.colour_default ?? recentColour(0);

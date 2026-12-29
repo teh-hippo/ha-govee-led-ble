@@ -3,9 +3,9 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any, ClassVar, cast
 
-from ..protocol.converters import PERCENT_MAX
 from ..protocol.writers import standard_commands, video_settings
 from .authoring import Slider
 from .status import Read, ReadName
@@ -185,6 +185,11 @@ class WhiteBalanceSteps(WhiteBalance):
     evidence: ClassVar[Evidence] = ACK
     gains: tuple[WhiteBalanceGains, ...]
     adjustable: bool
+    start: int = field(kw_only=True)  # the position Studio starts from
+
+    def __post_init__(self) -> None:
+        if self.start not in self.positions:
+            raise ValueError("the starting white balance is off the scale")
 
     @property
     def positions(self) -> range:
@@ -192,7 +197,7 @@ class WhiteBalanceSteps(WhiteBalance):
 
     @property
     def control(self) -> dict[str, Any]:
-        return {"default": (len(self.gains) + 1) // 2, "endpoints": ["Cool", "Warm"]}
+        return {"default": self.start, "endpoints": ["Cool", "Warm"]}
 
     def encode(self, position: int) -> bytes:
         return video_settings.white_balance(*self.gains[position - 1])
@@ -240,14 +245,22 @@ class BlankScreenControl:
     delay: VideoNumber | None = None  # one delay in place of a detection and its timers
     encode: Callable[[bool, BlankScreenPolicy], bytes] = field(kw_only=True)
     evidence: Evidence = field(kw_only=True)
+    start: bool = field(kw_only=True)  # whether Studio starts with it on
 
 
-def timed_blank_screen(low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices) -> BlankScreenControl:
+@dataclass(frozen=True)
+class BlackBorderControl:
+    start: bool = field(kw_only=True)  # whether Studio starts with it on
+
+
+def timed_blank_screen(
+    low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices, *, start: bool
+) -> BlankScreenControl:
     """A blank screen is one tone by default, after a delay for each detection."""
     policy = BlankScreenPolicy(int(video_settings.Video.BlankScreenDetection.same_tone), low_brightness, same_tone)
     if policy.detection not in {detection.code for detection in timers.detections}:
         raise ValueError("the default blank-screen detection is not offered")
-    return BlankScreenControl(policy, timers, encode=_timed_blank_screen, evidence=ACK)
+    return BlankScreenControl(policy, timers, encode=_timed_blank_screen, evidence=ACK, start=start)
 
 
 @dataclass(frozen=True)
@@ -258,6 +271,7 @@ class Video:
     contract: VideoContract
     white_balance: WhiteBalance | None = None
     blank_screen: BlankScreenControl | None = None
+    black_border: BlackBorderControl | None = field(kw_only=True)
     sound_effects: bool = field(kw_only=True)
     registers: frozenset[VideoSetting] = frozenset()
     whole_brightness: Slider | None = None  # the whole-strip level kept in a register
@@ -290,6 +304,7 @@ class PictureVideo(FreshVideo):
     reported: str  # the reply field that shows it
     start: object
     start_level: int  # saturation and softness before the lamp has shown its own
+    start_sound: bool  # sound effects, likewise
     levels: tuple[int, int]
     writer: Callable[[int, PictureSettings], bytes]
     remembers: bool  # returning to video resumes the settings the lamp last showed
@@ -309,7 +324,7 @@ class PictureVideo(FreshVideo):
         return self._usable(*(fields.get(key) for key in (self.reported, "saturation", "sound_effects", "softness")))
 
     def first(self, source: int) -> PictureSettings:
-        return PictureSettings(self.start, self.start_level, False, self.start_level)
+        return PictureSettings(self.start, self.start_level, self.start_sound, self.start_level)
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> PictureSettings | None:
         if draft:
@@ -350,18 +365,19 @@ class PictureVideo(FreshVideo):
         }
 
 
-def observe_picture(reply: Any) -> dict[str, object]:
-    """The settings every picture reply shares."""
+def observe_picture(reply: Any, levels: tuple[int, int]) -> dict[str, object]:
+    """The settings every picture reply shares, its saturation held within the lamp's levels."""
+    low, high = levels
     return {
-        "saturation": min(PERCENT_MAX, max(1, int(reply.saturation))),
+        "saturation": min(high, max(low, int(reply.saturation))),
         "sound_effects": reply.sound_effects == 1,
         "softness": int(reply.softness),
     }
 
 
-def _observe_region(reply: Any) -> Mapping[str, object]:
+def _observe_region(levels: tuple[int, int], reply: Any) -> Mapping[str, object]:
     return {
-        **observe_picture(reply),
+        **observe_picture(reply, levels),
         "capture_raw": int(reply.capture_region),
         "whole_screen": bool(reply.whole_screen),
     }
@@ -378,13 +394,21 @@ def _region(source: int, settings: PictureSettings) -> bytes:
 
 
 def capture_region_video(
-    *, levels: tuple[int, int], start: VideoSettings, whole_screen: bool, start_level: int, remembers: bool
+    *,
+    levels: tuple[int, int],
+    start: VideoSettings,
+    whole_screen: bool,
+    start_level: int,
+    start_sound: bool,
+    remembers: bool,
 ) -> VideoContract:
     """Movie or Game, with a separate full or part capture region."""
     return VideoContract(
-        observe=_observe_region,
+        observe=partial(_observe_region, levels),
         levels=levels,
         authoring=start,
-        fresh=PictureVideo("whole_screen", "whole_screen", whole_screen, start_level, levels, _region, remembers),
+        fresh=PictureVideo(
+            "whole_screen", "whole_screen", whole_screen, start_level, start_sound, levels, _region, remembers
+        ),
         brightness=None,
     )

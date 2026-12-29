@@ -3,7 +3,7 @@
 from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
-from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..vocab import MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
 _WIRE = schema_root("h6022")
 
@@ -30,7 +30,7 @@ def _mode(
         colour_modes=(),
         default_colour_mode=None,
         parameters=parameters,
-        palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
+        palette_range=(minimum_colours, 8),
         supports_calm=False,
         label=label,
         default_calm=False,

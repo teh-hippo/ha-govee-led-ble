@@ -34,6 +34,7 @@ def bind_video(model: Resolved) -> Video | None:
         contract=spec.contract,
         white_balance=spec.white_balance,
         blank_screen=spec.blank_screen,
+        black_border=spec.border,
         sound_effects=spec.sound,
         registers=frozenset(registers),
         whole_brightness=spec.whole_brightness,
