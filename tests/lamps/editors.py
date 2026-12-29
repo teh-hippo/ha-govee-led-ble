@@ -122,7 +122,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     yield spec.music(
         strip_music,
         via.music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,
@@ -148,7 +148,7 @@ def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.music(
         _COMPACT_MUSIC,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,
@@ -167,7 +167,7 @@ def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.music(
         _COUNTED_MUSIC,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,
@@ -188,7 +188,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.music(
         _music_by_speed,
         via.music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,

@@ -4,6 +4,7 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
+from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.music_replies import style_by_flag
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.static_colour import (
@@ -44,7 +45,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
     yield spec.music(
         _PAIR_MUSIC.programmes,
         _PAIR_MUSIC.start,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.ack if music_only else None,
         keeps_sensitivity=False,
         keeps_choices=False,

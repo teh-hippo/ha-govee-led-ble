@@ -3,7 +3,7 @@ set_logo:
   fields:
     color: {selector: {color_rgb:}}
     brightness:
-      selector: {number: {min: 1, max: 100, step: 1, unit_of_measurement: "%"}}
+      selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}
 start_breathing:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:
@@ -69,6 +69,7 @@ set_segment_color:
       selector:
         select:
           multiple: true
+          custom_value: true
           options: &segment_options
             ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
              "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
@@ -78,12 +79,12 @@ set_segment_color:
 set_segment_color_temp:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:
-    segments: {required: true, selector: {select: {multiple: true, options: *segment_options}}}
-    color_temp_kelvin: {required: true, selector: {number: {min: 1000, max: 10000, step: 1, unit_of_measurement: K, mode: box}}}
+    segments: {required: true, selector: {select: {multiple: true, custom_value: true, options: *segment_options}}}
+    color_temp_kelvin: {required: true, selector: {number: {step: 1, unit_of_measurement: K, mode: box}}}
 set_segment_brightness:
   target: {entity: {integration: ha_govee_led_ble}}
   fields:
-    segments: {required: true, selector: {select: {multiple: true, options: *segment_options}}}
+    segments: {required: true, selector: {select: {multiple: true, custom_value: true, options: *segment_options}}}
     brightness: {default: 100, selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}}
 set_dreamview_switch:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}

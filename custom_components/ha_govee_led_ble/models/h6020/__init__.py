@@ -9,6 +9,7 @@ from ..status import Connection, Pacing
 from ..vocab import (
     INDIVIDUAL_SWITCHES,
     RGB_WHITE,
+    Span,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -86,7 +87,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait), confirm=read.mode)
     yield spec.music(
         MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,

@@ -18,6 +18,7 @@ from ..product import ColourRead, Declaration, Observation, Operations, Reports,
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
     RGB_WHITE,
+    Span,
     StaticColour,
     calm_by_default,
     colour_from_section_pages,
@@ -201,7 +202,7 @@ def _editors(
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if standard else via.masked_music if masked else via.music_0c,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and masked and fw.at_least("1.07.00") else 0.0,
         confirm=confirm,
         keeps_sensitivity=False,

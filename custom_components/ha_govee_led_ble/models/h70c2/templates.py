@@ -255,7 +255,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         _counted(still, 1),
     )
     colours = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
-    turns = Choice("Direction", (_CLOCKWISE, _ANTICLOCKWISE))
+    turns = Choice("Direction", (_CLOCKWISE, _ANTICLOCKWISE), start=_CLOCKWISE)
     meteor_speed = Level("Speed", 200, 255, start=253)
     return tuple(
         LayeredPreset(identifier, name, "effects", TemplateEditor(layers, edit, settings))
@@ -301,7 +301,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 (
                     Colours("Bloom colours", 2, 8, start=MUSIC_PALETTE),
                     Colours("Moving colours", 2, 8, start=MUSIC_PALETTE),
-                    Choice("Direction", (_TWO_WAY, _CLOCKWISE, _ANTICLOCKWISE)),
+                    Choice("Direction", (_TWO_WAY, _CLOCKWISE, _ANTICLOCKWISE), start=_TWO_WAY),
                 ),
             ),
             (

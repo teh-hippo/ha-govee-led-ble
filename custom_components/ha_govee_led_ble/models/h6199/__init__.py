@@ -7,7 +7,9 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
+    SAME_TONE_DETECTION,
     Slider,
+    Span,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
@@ -100,7 +102,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC,
         reversed_rhythm_style_selector if protocol_1_1 else via.music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         keeps_choices=not protocol_1_1,
         confirm=read.mode,
         keeps_sensitivity=False,
@@ -179,7 +181,9 @@ def _describe_video(
         edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)) if edges else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
-        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS, start=False) if edges else None,
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, start=False)
+        if edges
+        else None,
         border=None,
     )
 

@@ -40,11 +40,17 @@ class TextRules:
     characters: str
     hint: str  # what those characters are, in words
     max_length: int
-    sizes: tuple[str, ...]  # the first of each is where a new layer starts
+    sizes: tuple[str, ...]
+    size: str  # where a new text layer starts
     positions: tuple[str, ...]
+    position: str
     actions: tuple[int, ...]  # in menu order
     action: int
     colour: Rgb
+
+    def __post_init__(self) -> None:
+        if self.size not in self.sizes or self.position not in self.positions:
+            raise ValueError("new drawing text starts at a size or position that is not offered")
 
     def studio(self) -> dict[str, Any]:
         return {
@@ -52,7 +58,9 @@ class TextRules:
             "hint": self.hint,
             "max_length": self.max_length,
             "sizes": list(self.sizes),
+            "size": self.size,
             "positions": list(self.positions),
+            "position": self.position,
             "actions": list(self.actions),
             "action": self.action,
             "colour": list(self.colour),
@@ -101,6 +109,7 @@ class Drawing:
     start_action: int = field(kw_only=True)  # what a new layer does
     slowest: int  # the least speed the editor offers
     modes: tuple[str, ...]
+    start_mode: str = field(kw_only=True)  # what a new drawing is
     colour: Rgb  # of the first painted cell, over the background
     background: Rgb
     brightness: Slider
@@ -124,6 +133,8 @@ class Drawing:
             raise ValueError("a new drawing layer starts with an action it is not offered")
         if unnamed := offered - self.action_names.keys():
             raise ValueError(f"drawing actions {sorted(unnamed)} have no name")
+        if self.start_mode not in self.modes:
+            raise ValueError(f"a new drawing starts in mode {self.start_mode!r}, which is not offered")
 
     @property
     def editor(self) -> Editor:
@@ -132,7 +143,7 @@ class Drawing:
     def studio(self) -> dict[str, Any]:
         canvas = self.canvas
         layer = {
-            "role": "overlay",
+            "role": self._roles(self.start_mode)[0],
             "target": "all",
             "action": self.start_action,
             "speed": self.speed,
@@ -165,7 +176,7 @@ class Drawing:
                 "pictures": self.pictures,
                 "content": {
                     "kind": "drawing",
-                    "mode": "overlay",
+                    "mode": self.start_mode,
                     "background": list(self.background),
                     "brightness": self.brightness.start,
                     "layers": [layer],
@@ -173,13 +184,16 @@ class Drawing:
             }
         }
 
+    def _roles(self, mode: str) -> tuple[str, ...]:
+        """The layer roles the mode takes."""
+        return {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
+
     def _layer(self, value: object, mode: str) -> Layer:
         written = self.text is not None and isinstance(value, Mapping) and "text" in value
         keys = ("role", "target", "action", "speed", "duration", "priority", "pixels", *(("text",) if written else ()))
         raw = _fields(value, *keys, *(("brightness",) if self.layer_brightness is not None else ()))
         role, target = raw["role"], raw["target"]
-        roles = {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
-        if role not in roles:
+        if role not in self._roles(mode):
             raise EffectError("invalid drawing layer role")
         if not isinstance(target, str) or target not in self.actions:
             raise EffectError("invalid drawing target")

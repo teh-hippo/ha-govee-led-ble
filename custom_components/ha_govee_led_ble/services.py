@@ -43,7 +43,7 @@ _SERVICES: dict[str, dict[Any, Any]] = {
     "swap_light_bars": {},
     "set_logo": {
         vol.Inclusive("color", "custom"): vol.All(vol.ExactSequence((_whole(0, 255),) * 3), vol.Coerce(tuple)),
-        vol.Inclusive("brightness", "custom"): _whole(1, PERCENT_MAX),
+        vol.Inclusive("brightness", "custom"): _whole(0, PERCENT_MAX),
     },
     "start_game": {
         vol.Required("game"): cv.string,

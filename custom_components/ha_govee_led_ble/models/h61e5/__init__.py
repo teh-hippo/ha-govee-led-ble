@@ -6,6 +6,7 @@ from ...models.status import Read
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
+from ..vocab import Span
 from .blank_layer import BLANK_LAYER
 from .colour import NO_DIRECT_COLOUR, colour_of
 from .music import music
@@ -57,7 +58,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         music,
         via.music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,

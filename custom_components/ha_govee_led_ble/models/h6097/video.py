@@ -11,7 +11,7 @@ VIDEO = capture_region_video(
     start_sound=False,
     remembers=True,
 )
-WHITE_BALANCE = WhiteBalanceScale(scale=range(1, 101), adjustable=True)
+WHITE_BALANCE = WhiteBalanceScale(scale=range(1, 101), adjustable=True, start=None)
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(5, 60), *range(60, 301, 60)),

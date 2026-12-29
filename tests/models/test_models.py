@@ -33,7 +33,7 @@ from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as S
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
-from custom_components.ha_govee_led_ble.models.music import bind_music
+from custom_components.ha_govee_led_ble.models.music import Span, bind_music
 from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -141,7 +141,7 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
             Specification.music(
                 music,
                 Operations.music,
-                sensitivity=(0, 99),
+                sensitivity=Span(0, 99, 99),
                 confirm=Reports.mode,
                 keeps_sensitivity=False,
                 keeps_choices=False,
@@ -2308,7 +2308,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
         yield spec.music(
             strip_music,
             via.music,
-            sensitivity=(0, 80 if unit.firmware.at_least("2.00.00") else 99),
+            sensitivity=Span(0, 80, 80) if unit.firmware.at_least("2.00.00") else Span(0, 99, 99),
             confirm=read.mode,
             keeps_sensitivity=False,
             keeps_choices=False,

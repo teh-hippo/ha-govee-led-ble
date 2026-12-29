@@ -116,7 +116,7 @@ def _music_product(
         yield spec.music(
             selected,
             via.paired_music if sku == "HPAIR" else via.music,
-            sensitivity=(0, 99),
+            sensitivity=Span(0, 99, 99),
             confirm=read.mode,
             keeps_sensitivity=False,
             keeps_choices=False,
@@ -771,7 +771,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
         yield spec.music(
             STANDARD_MUSIC_MODES,
             via.music,
-            sensitivity=(0, 99),
+            sensitivity=Span(0, 99, 99),
             confirm=read.mode,
             keeps_sensitivity=False,
             keeps_choices=False,
@@ -1417,6 +1417,7 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
         strip_music(13),
         sensitivity_min=0,
         sensitivity_max=99,
+        sensitivity_start=99,
         keeps_sensitivity=False,
         keeps_choices=False,
         keeps_colour=False,

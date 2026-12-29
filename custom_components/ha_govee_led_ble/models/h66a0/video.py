@@ -71,7 +71,11 @@ VIDEO = VideoContract(
     authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
     fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, False, _LEVELS, compose, remembers=True),
     captures=Captures(
-        tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
+        tuple((style.name.lower(), style) for style in PictureStyle),
+        "Picture style",
+        "Picture style",
+        partial=True,
+        start="solid",
     ),
     brightness=None,
 )

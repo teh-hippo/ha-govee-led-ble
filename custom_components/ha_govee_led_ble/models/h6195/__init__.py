@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
     RGB_WHITE,
+    Span,
     signed,
     style_and_sensitivity,
     style_by_code,
@@ -76,7 +77,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         (*DYNAMIC_AND_SOFT, BLOOM, SHINY) if palettes else DYNAMIC_AND_SOFT,
         via.music if protocol_2_1 else via.styled_music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if palettes and not protocol_2_1 else 0.0,
         keeps_sensitivity=False,

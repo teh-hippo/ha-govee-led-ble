@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import Scene as Catalog
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
+from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Sections, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -148,7 +149,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         yield spec.music(
             strip_music,
             via.music,
-            sensitivity=(0, 99),
+            sensitivity=Span(0, 99, 99),
             confirm=read.mode,
             keeps_sensitivity=False,
             keeps_choices=False,
@@ -2209,6 +2210,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
                 strip_music(count),
                 sensitivity_min=0,
                 sensitivity_max=99,
+                sensitivity_start=99,
                 keeps_sensitivity=False,
                 keeps_choices=False,
                 keeps_colour=False,

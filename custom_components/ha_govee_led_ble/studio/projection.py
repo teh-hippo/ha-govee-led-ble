@@ -226,6 +226,7 @@ def _music(model: Resolved) -> dict[str, Any] | None:
         if model.music.keeps_sensitivity
         else model.music.sensitivity_min,
         "sensitivity_max": model.music.sensitivity_max,
+        "sensitivity_start": model.music.sensitivity_start,
     }
 
 
@@ -351,7 +352,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         if captures := video.contract.captures:
             label, field_label, partial = captures.title, captures.label, captures.partial
             choices = tuple((name, name.title()) for name, _value in captures.choices)
-            key, default = "capture_mode", choices[0][0]
+            key, default = "capture_mode", captures.start
         else:
             field_label = "Capture area"
             key, default, partial = "full_screen", bool(defaults.whole_screen), video.fresh is not None

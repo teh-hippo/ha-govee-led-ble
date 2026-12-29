@@ -23,7 +23,9 @@ export interface TextRules {
   hint: string;
   max_length: number;
   sizes: string[];
+  size: string;
   positions: string[];
+  position: string;
   actions: number[];
   action: number;
   colour: RGB;
@@ -175,7 +177,7 @@ export function editable(target: Target, index: number, grid: Grid) {
 export function textLayer(from: DrawingLayer, rules: TextRules): DrawingLayer {
   return {
     ...from, priority: 1, pixels: [], action: rules.actions.includes(from.action) ? from.action : rules.action,
-    text: { value: "", colour: [...rules.colour], size: rules.sizes[0], position: rules.positions[0] },
+    text: { value: "", colour: [...rules.colour], size: rules.size, position: rules.position },
   };
 }
 
@@ -338,11 +340,11 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
   if (value.text !== null) {
     const text = value.text;
-    fields(text, ["characters", "hint", "max_length", "sizes", "positions", "actions", "action", "colour"]);
+    fields(text, ["characters", "hint", "max_length", "sizes", "size", "positions", "position", "actions", "action", "colour"]);
     check(typeof text.characters === "string" && typeof text.hint === "string");
     integer(text.max_length, 1, 255);
-    for (const names of [text.sizes, text.positions]) {
-      check(Array.isArray(names) && names.length > 0 && names.every(name => typeof name === "string"));
+    for (const [names, start] of [[text.sizes, text.size], [text.positions, text.position]]) {
+      check(Array.isArray(names) && names.every(name => typeof name === "string") && names.includes(start as string));
     }
     check(Array.isArray(text.actions) && text.actions.includes(text.action));
     for (const action of text.actions) integer(action, 0, byteMax);

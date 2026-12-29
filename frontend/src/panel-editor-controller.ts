@@ -494,7 +494,7 @@ export class PanelEditorController {
     return {
       kind: "music",
       mode,
-      sensitivity: catalogue.music.sensitivity_max,
+      sensitivity: catalogue.music.sensitivity_start,
       colour: settings.colour_default ?? null,
       calm: settings.style ? settings.calm_default : null,
       parameters: Object.fromEntries(Object.entries(settings.parameters).map(([key, spec]) => [key, spec.default])),

@@ -8,6 +8,7 @@ from ..status import Connection, Pacing, Read
 from ..vocab import (
     INDIVIDUAL_SWITCHES,
     RGB_WHITE,
+    Span,
     colour_from_section_pages,
     every_colour_inline,
     send_section_rgb_and_kelvin,
@@ -66,7 +67,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
     )
     yield spec.music(
-        MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+        MUSIC,
+        sensitivity=Span(0, 99, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(

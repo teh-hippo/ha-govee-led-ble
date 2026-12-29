@@ -7,6 +7,7 @@ from ..product import Declaration, Menu, Operations, Reports, Specification, Uni
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
+    Span,
     colour_from_mode_reply,
     send_whole_preview_in_direct,
     white_or_its_reported_rgb,
@@ -52,7 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(unit.menu.scenes, SCENES, confirm=read.mode)
     yield spec.music(
         EXTENDED_MUSIC if unit.firmware.at_least("1.00.23") else MUSIC,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,

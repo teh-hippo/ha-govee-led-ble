@@ -112,6 +112,9 @@
     "recovery_not_ready": {
       "message": "The previous static layout cannot be restored safely. Set a complete static colour and brightness before selecting an effect."
     },
+    "refused_value": {
+      "message": "This device cannot use that value: {reason}."
+    },
     "invalid_control_request": {
       "message": "The requested control settings are invalid or unsupported."
     },

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
-from ..vocab import colour_from_mode_reply, white_or_its_reported_rgb, white_swatch_sent_with_kelvin
+from ..vocab import Span, colour_from_mode_reply, white_or_its_reported_rgb, white_swatch_sent_with_kelvin
 from .breathing import BREATHING
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -42,7 +42,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait), confirm=read.mode)
     yield spec.music(
-        MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+        MUSIC,
+        sensitivity=Span(0, 99, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),

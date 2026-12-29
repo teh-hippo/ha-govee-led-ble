@@ -189,6 +189,7 @@ function installFutureCatalogue(
 ): void {
   const catalogue = structuredClone(testCatalogue());
   catalogue.music!.sensitivity_max = musicSensitivityMaximum;
+  catalogue.music!.sensitivity_start = musicSensitivityMaximum;
   model.devices = model.devices.length ? model.devices : [device("entry-a", _model)];
   for (const selected of model.devices) selected.catalogue = catalogue;
   model.selectedDeviceId = model.devices[0].config_entry_id;

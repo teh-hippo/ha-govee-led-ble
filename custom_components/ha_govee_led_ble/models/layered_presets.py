@@ -1,7 +1,7 @@
 """Family-specific layered effect presets."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from ..protocol.writers.effect_bodies import LayerSelection
@@ -132,14 +132,15 @@ class Interval:
 
 @dataclass(frozen=True, slots=True)
 class Choice:
-    """Named choices a template's editor offers, starting at the first."""
+    """Named choices a template's editor offers."""
 
     label: str
     options: tuple[str, ...]
+    start: str = field(kw_only=True)
 
-    @property
-    def start(self) -> str:
-        return self.options[0]
+    def __post_init__(self) -> None:
+        if self.start not in self.options:
+            raise ValueError(f"{self.label} starts on {self.start!r}, which is not offered")
 
     def studio(self) -> dict[str, Any]:
         return {"type": "choice", "label": self.label, "options": list(self.options)}
