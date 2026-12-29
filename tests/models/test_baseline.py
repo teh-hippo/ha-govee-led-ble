@@ -693,7 +693,7 @@ def _mismatches(model: Resolved, sku: str, label: str) -> dict[str, str]:
                 raise
             found[name] = f"compiled settings differ: {exc}"
             continue
-        if record["outcome"] == "refused":
+        if record["outcome"] == "refused" and VIDEO_TEMPLATES not in name:
             found[name] = "sent; master refused it"
             continue
         expected = [] if "settings" in record else record.get("wire", record["frames"])
@@ -805,40 +805,18 @@ def _video_template(model: Resolved, name: str, record: dict[str, Any]) -> list[
     if model.video and model.video.inline_zones:
         _check_inline_template(model, profile, record["settings"])
         return []
-    if record["outcome"] == "refused":
-        return [frame.hex() for frame in _frames(model, profile)]
     assert isinstance(profile, VideoIntent) and model.video is not None
+    assert not profile.settings, "an untouched template leaves every separate setting as the lamp has it"
+    if record["outcome"] == "refused":
+        return []
     payload = record["settings"]
-    given = {type(setting): setting for setting in profile.settings}
-    if model.video.controls:
-        assert set(given) == {EdgeBrightness, BlankScreen}
-        assert payload["color_calibration"] == [50, 50, 50]
-        assert payload["hdmi_input"] == 1
-        assert payload["video_sensitivity"] == 50
-    elif "white_balance_position" in payload:
-        assert WhiteBalance not in given  # untouched gain-table templates do not write white-balance gains
-        assert model.video.white_balance is not None
-        gains = bytes(payload["white_balance_wire"])
-        assert model.video.white_balance.encode(payload["white_balance_position"])[5:7] == gains
-    else:
-        assert isinstance(model.video.white_balance, WhiteBalanceScale), "template has no scalar white balance"
-        assert set(given) == {WhiteBalance, EdgeBrightness, BlankScreen}, "scalar template setting set differs"
-        assert given.get(WhiteBalance) == WhiteBalance(*payload["white_balance_wire"]), (
-            "scalar white-balance setting differs"
-        )
-    assert EdgeBrightness in given and BlankScreen in given, (
-        "template preserves observed settings instead of replacing them"
-    )
-    edges, blank = given[EdgeBrightness], given[BlankScreen]
-    assert isinstance(edges, EdgeBrightness) and isinstance(blank, BlankScreen)
-    assert (profile.mode, blank.enabled) == (payload["mode"], payload["blank_screen"])
+    assert profile.mode == payload["mode"]
     assert (profile.whole_screen, profile.saturation, profile.sound_effects, profile.softness) == (
         payload["full_screen"],
         payload["saturation"],
         payload["sound_effects"],
         payload["sound_effects_softness"],
     )
-    assert edges.levels == tuple(payload["relative_brightness"])
     return []
 
 

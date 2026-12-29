@@ -4,6 +4,9 @@ from dataclasses import replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.defaults import Defaults
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
@@ -107,5 +110,40 @@ async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> N
         lamp.edges = lamp.edges[:-2] + bytes([42, 17])
         assert await device.submit(EdgeBrightness(levels))
         assert [f for f in lamp.written if f[1] == 0xAE] == [query, frame(0x33, 0xAE, 1, count, *levels, 42, 17), query]
+    finally:
+        await device.link.release()
+
+
+@pytest.mark.parametrize(
+    "lamp", [lamp_for(sku) for sku in ("H6097", "H6099", "H6199", "H8604", "H66A0")], indirect=True
+)
+async def test_an_edge_left_alone_keeps_the_lamps_own_level(hass, lamp, monkeypatch) -> None:
+    model = lamp.speaks.model
+    connection = replace(model.product.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0))
+    device = heard(Device(hass, ADDRESS, replace(model.product, connection=connection)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    movie = video_template(model, "movie")
+    untouched = compile_content(model, movie).intent
+    assert isinstance(untouched, VideoIntent) and not untouched.settings
+    assert compile_content(model, {**movie, "relative_brightness": {}}).intent == untouched
+    content = {**movie, "relative_brightness": {"top": 55}}
+    assert Defaults(hass).check_template(model, "template:video:movie", content)
+    lamp.edges = bytes([1, 4, 90, 80, 0xFF, 60, 5, 6])
+    try:
+        await device.refresh()
+        assert await device.submit(compile_content(model, content).intent)
+        assert lamp.edges[2:6] == bytes([90, 55, 0xFF, 60])
+        reported = device.state.reported("relative_brightness")
+        assert isinstance(reported, tuple) and bytes(level & 0xFF for level in reported) == lamp.edges[2:6]
+
+        apply = lamp.apply_command
+
+        def ignore_edges(command, data):
+            if data[1] != 0xAE:
+                apply(command, data)
+
+        monkeypatch.setattr(lamp, "apply_command", ignore_edges)
+        assert not await device.submit(EdgeBrightness((None, 20, None, None)))
+        assert not device.state.field("relative_brightness").confirmed
     finally:
         await device.link.release()

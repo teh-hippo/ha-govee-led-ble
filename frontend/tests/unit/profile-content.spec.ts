@@ -30,7 +30,7 @@ test("music target survives decoding and cloning and rejects non-string targets"
   expect(() => decodeEffectContent({...raw, colour_target: ["left", "right"]})).toThrow();
 });
 
-test("video descriptors toggle custom scalar fields and all declared zones", () => {
+test("video descriptors toggle custom scalar fields without inventing zone levels", () => {
   const custom: VideoSettingDescriptor = {
     id: "custom",
     label: "Contrast",
@@ -57,7 +57,7 @@ test("video descriptors toggle custom scalar fields and all declared zones", () 
   updateVideoSetting(content, custom, true);
   expect(content.contrast).toBe(25);
   updateVideoSetting(content, zones, true);
-  expect(content.relative_brightness).toEqual({ left: 70, top: 70, right: 70 });
+  expect(content.relative_brightness).toEqual({});
 });
 
 test("partial video settings do not invent sibling values", () => {
@@ -72,7 +72,7 @@ test("partial video settings do not invent sibling values", () => {
   };
   const content: VideoProfileContent = { kind: "video", mode: "movie", sound_effects: null, sound_effects_softness: null };
   const zones: VideoSettingDescriptor = {
-    id: "relative_brightness", label: "Relative brightness", kind: "zones", partial: true,
+    id: "relative_brightness", label: "Relative brightness", kind: "zones",
     key: "relative_brightness", zones: ["left", "top", "right", "bottom"], min: 1, max: 100, default: 100,
   };
   const catalogue = {

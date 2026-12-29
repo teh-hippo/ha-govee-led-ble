@@ -441,5 +441,4 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         "min": 1,
         "max": PERCENT_MAX,
         "default": video.edge_editor_start,
-        **({"partial": True} if video.inline_zones else {}),
     }

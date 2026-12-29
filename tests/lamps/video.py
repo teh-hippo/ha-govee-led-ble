@@ -182,7 +182,7 @@ def describe(
         ("movie", "game"),
         _CAMERA.contract,
         sound=expanded,
-        edges=via.edge_levels(preserve_pair=False, start=100, editor_start=100) if edges else None,
+        edges=via.edge_levels(preserve_pair=False, editor_start=50) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
         blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if edges else None,
         border=False,

@@ -92,7 +92,7 @@ if (query.has("three-edges")) {
   editor.settings = [{ ...relativeBrightness, zones: ["left", "top", "right"] } as VideoSettingDescriptor];
   editor.content = { ...base, saturation: null, relative_brightness: { left: 10, top: 20, right: 30 } };
 }
-if (query.has("inline")) {
-  editor.settings = [{ ...relativeBrightness, partial: true } as VideoSettingDescriptor];
+if (query.has("unset-edges")) {
+  editor.settings = [relativeBrightness as VideoSettingDescriptor];
   editor.content = { ...base, saturation: null, relative_brightness: null };
 }

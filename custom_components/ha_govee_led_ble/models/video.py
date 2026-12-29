@@ -262,7 +262,6 @@ class Video:
     controls: tuple[VideoControl, ...] = ()
     preserve_edge_pair: bool = field(kw_only=True)
     edge_editor_start: int | None = None
-    edge_start: int | None = None  # where every edge starts; None: the lamp's own level
 
     @property
     def fresh(self) -> FreshVideo | None:

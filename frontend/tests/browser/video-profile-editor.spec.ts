@@ -128,7 +128,7 @@ test("sound softness uses declared limits alongside screen-edge brightness", asy
   await expect(page.getByLabel("Uniform brightness", {exact: true})).toHaveValue("47");
 });
 
-test("custom scalar settings and partial edge zones are descriptor-driven", async ({ page }) => {
+test("custom scalar settings and edge zones are descriptor-driven", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/video-profile-editor.html?custom");
   await expect(page.getByLabel("Contrast", { exact: true })).toHaveValue("12");
   await page.getByLabel("Colour shift", { exact: true }).selectOption("auto");
@@ -146,8 +146,8 @@ test("custom scalar settings and partial edge zones are descriptor-driven", asyn
   await expect(page.locator(".screen-edge-bottom")).toHaveCount(0);
 });
 
-test("inline brightness edits leave unedited zones unset", async ({ page }) => {
-  await page.goto("/tests/browser/fixtures/video-profile-editor.html?inline");
+test("brightness edits leave unedited zones unset", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/video-profile-editor.html?unset-edges");
   await page.getByLabel("Include relative brightness", { exact: true }).check();
   await page.getByLabel("Top", { exact: true }).fill("55");
   expect(await page.locator("govee-video-profile-editor").evaluate(editor =>

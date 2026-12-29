@@ -77,6 +77,7 @@ test("paired palette controls start with independent colours and accept a fixed-
   const paired = blankCustomEffect("palette_combined", catalogue);
   if (paired.kind !== "palette_combined") throw new Error("missing paired mode");
   expect(paired.effects).toHaveLength(2);
+  expect([paired.speed, ...paired.effects.map(effect => effect.speed)]).toEqual(Array(3).fill(palette.effects[0].rate_default));
   paired.effects[0].palette![0][0] = 17;
   expect(paired.effects[1].palette![0][0]).not.toBe(17);
   const single = blankCustomEffect("palette", catalogue, 113);
@@ -569,6 +570,30 @@ test("actual paint and single controller paths use target defaults on open, rese
   controller.selectSingleEffect("paint");
   expect(model.content).toMatchObject({ kind: "painted", brightness: 60, speed: 30, segments: Array(23).fill(null) });
   expect(model.previewCapability).toBeUndefined();
+});
+
+test("a newly picked effect starts at its own speed until the speed is changed", () => {
+  const model = new PanelModel(() => undefined);
+  model.isAdmin = true;
+  model.liveApplyEnabled = false;
+  const target = device("strip", "TEST");
+  model.devices = [target];
+  model.selectedDeviceId = target.config_entry_id;
+  installFutureCatalogue(model, target.model, 100);
+  const base = { ...model.modelCatalogue!.palette!.effects[0], rate_min: 1, rate_max: 100 };
+  model.modelCatalogue!.palette!.effects = [
+    { ...base, id: "fade", family: 0, rate_default: 50 },
+    { ...base, id: "crossing", family: 1, rate_default: 100 },
+  ];
+  const controller = editor(model);
+  controller.newEffect("palette");
+  controller.selectSingleEffect("crossing");
+  expect(model.content).toMatchObject({ family: 1, speed: 100 });
+  controller.selectSingleEffect("fade");
+  expect(model.content).toMatchObject({ family: 0, speed: 50 });
+  model.patch({ content: { ...model.content, speed: 30 } as EffectContent });
+  controller.selectSingleEffect("crossing");
+  expect(model.content).toMatchObject({ family: 1, speed: 30 });
 });
 
 test("lazy presets are offered from the selected device catalogue", () => {

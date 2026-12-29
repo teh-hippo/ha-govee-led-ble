@@ -66,17 +66,6 @@ FAILURES: tuple[Failure, ...] = (
     *(
         (
             "H605C",
-            f"pact1.1-fw1.00.12-wifi-fw1.00.{wifi}-",
-            f"{prefix}effect.video.template:video:movie",
-            "extra",
-            "Movie preserves the observed settings; master required a blank-screen reset before Wi-Fi 1.00.08.",
-        )
-        for wifi in ("03", "04", "07")
-        for prefix in ("", "geometry.ic29.", "geometry.ic30.", "geometry.ic60.")
-    ),
-    *(
-        (
-            "H605C",
             "pact",
             f"={prefix}segment.brightness.first.{level}",
             "differs",

@@ -1,6 +1,6 @@
 """Device requests and their parameters."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from typing import Any
 
@@ -153,23 +153,31 @@ class WhiteBalance:
 
 @dataclass(frozen=True)
 class EdgeBrightness:
-    levels: tuple[int, ...]  # in the model's edge order
+    levels: tuple[int | None, ...]  # in the model's edge order; None: the lamp's own level
 
-    def frames(self, m: Resolved, retained: bytes | None = None, count: int | None = None) -> list[bytes]:
-        """A shared register is valid to plan, but cannot be encoded until its pair is read."""
+    def over(self, reported: Sequence[int]) -> tuple[int, ...]:
+        """Every edge's level, given what the lamp just reported."""
+        return tuple(own if level is None else level for level, own in zip(self.levels, reported, strict=True))
+
+    def frames(
+        self, m: Resolved, reported: Sequence[int] = (), retained: bytes | None = None, count: int | None = None
+    ) -> list[bytes]:
+        """A shared register is valid to plan, but cannot be encoded until its edges are read."""
         _require(m, VideoSetting.RELATIVE_BRIGHTNESS)
         assert m.video is not None
         if m.video.inline_zones:
             raise ValueError("inline video brightness requires a fresh mode reply")
         if len(self.levels) != len(VIDEO_ZONES):
             raise ValueError(f"relative brightness needs a level for each of {', '.join(VIDEO_ZONES)}")
-        if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in self.levels):
+        asked = [level for level in self.levels if level is not None]
+        if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in asked):
             raise ValueError("relative brightness needs one percentage per edge")
         if m.edge_evidence == Read.RELATIVE_BRIGHTNESS and retained is None:
             return []
-        if retained and count == len(self.levels) + len(retained):
-            return guard(m.schema, [video_settings.relative_brightness((*self.levels, *retained))], m.transfers)
-        return guard(m.schema, [video_settings.relative_brightness(self.levels, retained or b"")], m.transfers)
+        levels = [level & 0xFF for level in self.over(reported or asked)]  # some lamps report signed levels
+        if retained and count == len(levels) + len(retained):
+            return guard(m.schema, [video_settings.relative_brightness((*levels, *retained))], m.transfers)
+        return guard(m.schema, [video_settings.relative_brightness(levels, retained or b"")], m.transfers)
 
 
 @dataclass(frozen=True)

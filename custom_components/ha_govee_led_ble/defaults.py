@@ -82,7 +82,7 @@ class Defaults:
             else intents.steps(model, compiled.intent)
         )
         for step in steps:
-            intents.frames(model, step)
+            intents.frames(model, step, defer_edges=True)
         return canonical_hash(content) != canonical_hash(catalogue)
 
     async def set_template(

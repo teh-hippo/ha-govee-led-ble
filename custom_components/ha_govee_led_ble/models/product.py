@@ -142,7 +142,6 @@ class Levels:
 @dataclass(frozen=True, slots=True)
 class EdgeLevels:
     preserve_pair: bool
-    start: int | None  # what every edge is sent when nothing is chosen; None: the lamp's own level
     editor_start: int  # what Studio starts each edge at
 
 
