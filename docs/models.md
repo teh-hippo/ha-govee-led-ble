@@ -52,7 +52,7 @@ Copying a similar lamp's folder is a fine start, but not evidence: check each me
 A change anywhere else is a **shared change**.  The [layer guide](architecture.md#2-layers) says where it belongs, and the
 [sharing rules](architecture.md#what-is-common-and-what-belongs-to-a-model) say what it may hold.
 No SKU appears in `protocol/`, `runtime/`, `effects/`, `studio/`, the Home Assistant layer or the panel.
-Run every test after a shared change.  Keep the change, its callers and its tests in one commit.
+Keep the change, its callers and its tests in one commit.
 
 ### Scene catalogues
 
@@ -124,7 +124,7 @@ A name says what happens on the wire or to state, so the lamp's folder reads wit
 | `retained_palette` | `section_pages_report_static_appearance_in_any_mode` |
 | `rgbic_layers_with_variants` | A menu in the lamp's folder, named for its entries |
 
-New and renamed shared names pass a [gate review](review.md).
+Another agent [reviews](review.md) new and renamed shared names.
 
 ## Named fields, not byte strings
 

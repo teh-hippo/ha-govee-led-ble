@@ -44,11 +44,18 @@ After confirming a fault, check every identity and model that makes the same cho
 - Follow the [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
 - Studio never knows which model it is showing.  It acts only on the capabilities the integration sends it.
 - Models never talk to Home Assistant.
-- Follow the [naming rules](docs/models.md#names) and the [review standard](docs/review.md).
-- Before calling any change finished, do the [self-review](docs/review.md#self-review) and report its result.
+- Follow the [naming rules](docs/models.md#names).
+- Before calling any change finished, [review it yourself](docs/review.md) and report the result.
 
 Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
+
+## Testing
+
+While working, run only the tests for the area you are changing, even in shared code.
+Once the work is ready, run all of `make check` before calling it finished.
+If that leads to an edit, use spot tests until it is fixed, then run it all once more.
+Report anything that failed or was skipped.
 
 ## Public communication
 

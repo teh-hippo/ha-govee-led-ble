@@ -46,8 +46,7 @@ Prefer LSP for symbols and `rg` for text.
 Use `make protocol` after schema changes and `make frontend` for packaged Studio assets.
 
 Use exploratory checks when they resolve uncertainty.  Add regression tests once the design settles.
-While working, resume a failed `make check` at the failed [stage](Makefile).
-After the last edit, run all of `make check` again before calling the work finished.  Report anything that failed or was skipped.  Hardware trials require [approval](AGENTS.md#devices).
+`make check` runs every check.  Hardware trials require [approval](AGENTS.md#devices).
 
 ## Code standards
 
@@ -76,7 +75,7 @@ When agents share a checkout, one coordinates testing.
 Scale review to the risk of the change.  Trace affected callers and fix the cause.
 Review related changes together and revisit conclusions only when their assumptions change.
 
-Follow the [review standard](docs/review.md).
+Follow the [review guide](docs/review.md).
 Group models that follow the same path; check selection and exceptions separately.
 For new models, check the [implementation scope](docs/models.md#approval-boundaries).
 
