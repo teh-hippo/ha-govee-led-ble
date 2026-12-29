@@ -558,7 +558,6 @@ H612A reads every section after calibration without changing the logical segment
 When H612A reports lights but no sections on its outputs, it reads one section.  With no light count it reads ten.
 On strips cut to one light, Piano Keys offers one key and starts at none.
 H6102 offers the **Current limit** switch from firmware 1.01.20 on hardware 1.00.02 or later.
-When H612A reports its first output count one byte late, it is read from the next byte.
 
 ### Not carried over automatically
 
