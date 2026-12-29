@@ -39,7 +39,8 @@ Expand every branch of a support check: it can be true for a whole product type.
 The same version check can still select the wrong format.  Check each listed protocol ID.
 
 Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse.
-Remove the first and implement the second, as [done](#when-a-model-is-done) requires.
+Keep the first only where the [agent rules](../../../AGENTS.md#models-and-shared-code) allow more choices, and remove the rest.
+Implement the second, as [done](#when-a-model-is-done) requires.
 For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 Anything you did not reach leaves the model unfinished; name it.
@@ -50,7 +51,7 @@ Read-only work returns proposed corrections, not edits.
 A model is done only when all of these hold for every listed protocol ID, firmware range and hardware range:
 
 1. Every reachable route is traced on both sides and matches.
-2. We offer nothing the reference lacks.
+2. Anything we offer beyond the reference meets the [agent rules](../../../AGENTS.md#models-and-shared-code) for more choices.
 3. Every feature the reference offers is implemented, except [repository non-goals](../../../CONTRIBUTING.md#repository-non-goals).
 4. Its folder explains the lamp, follows the [naming rules](../../../docs/models.md#names) and owns its choices.
 

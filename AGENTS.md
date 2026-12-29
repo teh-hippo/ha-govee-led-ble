@@ -17,9 +17,17 @@ After confirming a fault, check every identity and model that makes the same cho
 
 - Every reachable route matches the reference and is traced on both sides.
   An untraced route is unfinished: report the missing link; never mark it matching.
-- Anything offered that the reference lacks is a defect.
-- Any feature the reference offers and we lack is a defect: implement it, unless it is a
+- Match everything the reference offers.  Anything we lack is a defect: implement it, unless it is a
   [repository non-goal](CONTRIBUTING.md#repository-non-goals).
+- The reference decides which messages an identity takes.  An identity is the model, protocol ID, firmware and
+  hardware together.
+- We may offer more choices than the reference's screens do, but only by changing values inside a message that the
+  reference sends to that identity:
+  - the meaning of each value we change is known;
+  - each value stays within what the reference sends or allows for that identity in that message, and the lamp's
+    folder states that limit;
+  - the reference does not deliberately withhold that feature from that identity.
+- Anything else we offer beyond the reference is a defect.
 - A model is done only when [every check in govee-model](.github/skills/govee-model/SKILL.md#when-a-model-is-done) holds.
   Passing tests, hardware tests, "matches except untraced" and "missing but recorded" are not done.
 - A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
