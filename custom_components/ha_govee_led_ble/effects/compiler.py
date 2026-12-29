@@ -220,7 +220,7 @@ def _paint(content: Mapping[str, Any], model: Resolved, code: int) -> intents.Pa
         and (len(groups) > _PAINT_COUNT_MAX or any(len(indices) > _PAINT_COUNT_MAX for indices in groups.values()))
     ):
         raise EffectError("Paint supports at most 255 colours and 255 positions per colour")
-    background = rgb(content.get("background", [0, 0, 0]), "painted background")
+    background = rgb(content.get("background"), "painted background")
     return intents.PaintDiy(
         names[str(content["effect"])],
         speed,

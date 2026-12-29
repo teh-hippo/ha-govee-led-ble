@@ -40,14 +40,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.gradual(recover=True))
 
-    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait), confirm=read.mode)
+    yield spec.scenes(
+        unit.menu.scenes,
+        SCENES.with_before_write_interval(wait),
+        confirm=read.mode,
+        speed_names=(),
+    )
     yield spec.music(
         MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),

@@ -2,8 +2,6 @@ import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import {
-  isKnownBrightnessOrder,
-  KNOWN_BRIGHTNESS_ORDERS,
   layerBrightnessType,
   withLayerBrightnessType,
   priorityOptions,
@@ -48,7 +46,6 @@ import type { SwitchControlChange } from "./switch-control";
 import "./switch-control";
 import type {
   AdvancedContent,
-  BrightnessOrder,
   BrightnessPattern,
   EffectLayer,
   LayerLimits,
@@ -59,20 +56,6 @@ import type {
   TemplateSettingValue,
 } from "./types";
 
-
-const BRIGHTNESS_LABELS: Record<BrightnessOrder, string> = {
-  0: "Brightest to Darkest",
-  1: "Brightest, Darkest, Brightest",
-  2: "Darkest to Brightest",
-  3: "Darkest, Brightest, Darkest",
-};
-
-const MOVEMENT_LABELS: Record<number, string> = {
-  0: "Forward",
-  1: "Backward",
-  2: "Forward and Back",
-  3: "Back and Forward",
-};
 
 export class GoveeAdvancedEffectEditor extends LitElement {
   @property({ attribute: false })
@@ -354,7 +337,8 @@ export class GoveeAdvancedEffectEditor extends LitElement {
       layer.brightness_patterns.length,
     );
     const pattern = layer.brightness_patterns[activeIndex];
-    const knownOrder = isKnownBrightnessOrder(pattern.order);
+    const orders = this.limits?.brightness_orders ?? [];
+    const knownOrder = Object.hasOwn(orders, pattern.order);
     const brightnessType = layerBrightnessType(layer);
     return html`
       <section class="card">
@@ -434,13 +418,13 @@ export class GoveeAdvancedEffectEditor extends LitElement {
                         Choose an order
                       </option>`
                     : nothing}
-                  ${KNOWN_BRIGHTNESS_ORDERS.map(
-                    (order) =>
+                  ${orders.map(
+                    (name, order) =>
                       html`<option
                         value=${order}
                         .selected=${pattern.order === order}
                       >
-                        ${BRIGHTNESS_LABELS[order]}
+                        ${name}
                       </option>`,
                   )}
                 </select>
@@ -513,8 +497,9 @@ export class GoveeAdvancedEffectEditor extends LitElement {
       key === "selected_movement"
         ? "inAreaMovement"
         : "wholeLayerMovement";
+    const directions = this.limits?.movement_directions ?? [];
     const knownDirection = Object.hasOwn(
-      MOVEMENT_LABELS,
+      directions,
       movement.direction,
     );
     return html`
@@ -569,7 +554,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
                       this.updateMovement(
                         key,
                         { direction },
-                        `${label} direction ${MOVEMENT_LABELS[direction]}.`,
+                        `${label} direction ${directions[direction]}.`,
                       );
                     }}
                   >
@@ -578,7 +563,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
                       : html`<option value="" disabled .selected=${true}>
                           Choose a direction
                         </option>`}
-                    ${Object.entries(MOVEMENT_LABELS).map(
+                    ${Object.entries(directions).map(
                       ([value, direction]) =>
                         html`<option
                           value=${value}

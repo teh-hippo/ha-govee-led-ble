@@ -29,7 +29,9 @@ _ROLLING = MusicParameterSpec.choice(
     _WIRE.Direction.spread, _WIRE.Direction.left, _WIRE.Direction.right, _WIRE.Direction.spread
 )
 
-_SEPARATION = MusicParameterSpec.choice(_WIRE.Direction.spread)
+_SEPARATION = MusicParameterSpec.choice(
+    _WIRE.Direction.spread, _WIRE.Direction.left, _WIRE.Direction.right, _WIRE.Direction.spread, _WIRE.Direction.inward
+)
 
 
 _PIANO_KEYS = 5
@@ -61,7 +63,9 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                     lights_per_group=5,
                 ),
                 parameters={
-                    "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
+                    "direction": MusicParameterSpec.choice(
+                        _WIRE.FlowDirection.forward, _WIRE.FlowDirection.forward, _WIRE.FlowDirection.reverse
+                    ),
                     "groups": MusicParameterSpec("number", 2, 1, 3, counted=True),
                 },
             ),

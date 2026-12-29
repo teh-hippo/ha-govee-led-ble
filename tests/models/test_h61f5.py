@@ -36,7 +36,14 @@ def _reporting(reply: str):
 
 
 def _painted(lights: int) -> dict[str, object]:
-    return {"kind": PAINTED_KIND, "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [None] * lights}
+    return {
+        "kind": PAINTED_KIND,
+        "background": [0, 0, 0],
+        "effect": "clockwise",
+        "speed": 50,
+        "brightness": 80,
+        "segments": [None] * lights,
+    }
 
 
 @pytest.mark.parametrize(

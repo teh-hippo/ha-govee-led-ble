@@ -73,14 +73,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
-    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode)
+    yield spec.scenes(
+        unit.menu.scenes,
+        SCENES.with_before_write_interval(wait_on_1x_or_2_01),
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+    )
     yield spec.music(
         MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="stippling",
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     if unit.protocol == "1/3":

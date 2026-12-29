@@ -53,7 +53,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(20)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -73,15 +85,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
     yield spec.scenes(
-        unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+        unit.menu.scenes,
+        via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01),
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
     )
     yield spec.music(
         MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="cover",
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=False), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode

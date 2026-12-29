@@ -163,6 +163,7 @@ def fountain(
     palette: tuple[Rgb, ...],
     directions: tuple[str, ...],
     direction: str,
+    direction_labels: Mapping[str, str],
     fewest_pieces: int,
     colours: tuple[int, int],
 ) -> MusicMode:
@@ -171,7 +172,11 @@ def fountain(
         "fountain",
         MusicCode.fountain,
         MusicPreset(palette, {**flow(direction), "speed": 85 if lights >= LONG_STRIP_LIGHTS else 80}),
-        parameters={"direction": MusicParameterSpec("select", direction, options=directions, writes=flow)},
+        parameters={
+            "direction": MusicParameterSpec(
+                "select", direction, options=directions, writes=flow, labels=direction_labels
+            )
+        },
         palette_range=colours,
         colour_modes=(),
         default_colour_mode=None,

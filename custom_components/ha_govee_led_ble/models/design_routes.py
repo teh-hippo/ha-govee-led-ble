@@ -23,6 +23,7 @@ class Editors:
     palette: PaletteSpec | None = None
     layered_presets: tuple[LayeredPreset, ...] = ()
     native_presets: tuple[NativePreset, ...] = ()
+    native_starts: tuple[NativePreset, ...] = ()
     native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
     default_effect_families: frozenset[str] | None = None
 
@@ -51,8 +52,9 @@ def bind_designs(model: Resolved) -> Editors:
             (_layers(model, design.editor) for design in model.designs if EffectKind.LAYERED in design.kinds), ()
         ),
         native_presets=tuple(preset for effects in native for preset in effects.presets),
+        native_starts=tuple(
+            preset for effects in native for preset in effects.presets if preset.preset_id == effects.start
+        ),
         native_families={code: family for effects in native for code, family in effects.families.items()},
-        default_effect_families=frozenset({"video"})
-        if any(isinstance(menu, PaletteMenu) and menu.for_video for menu in menus)
-        else None,
+        default_effect_families=next((menu.listed_families for menu in menus if isinstance(menu, PaletteMenu)), None),
     )

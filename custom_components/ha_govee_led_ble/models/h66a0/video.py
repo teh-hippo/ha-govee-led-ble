@@ -65,18 +65,20 @@ def compose(source: int, settings: PictureSettings) -> bytes:
     return serialize_frame(root)
 
 
+_STYLES = Captures(
+    tuple((style.name.lower(), style) for style in PictureStyle),
+    "Picture style",
+    "Picture style",
+    partial=True,
+    start="vivid",
+)
 VIDEO = VideoContract(
     observe=_observe,
     levels=_LEVELS,
     authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
-    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, False, _LEVELS, compose, remembers=True),
-    captures=Captures(
-        tuple((style.name.lower(), style) for style in PictureStyle),
-        "Picture style",
-        "Picture style",
-        partial=True,
-        start="solid",
-    ),
+    fresh=PictureVideo("capture", "picture_style", _STYLES.start_value, 50, False, _LEVELS, compose, remembers=True),
+    captures=_STYLES,
+    area_labels=None,
     brightness=None,
 )
 

@@ -28,7 +28,7 @@ seq:
         'command_op::gradual': flag_cmd
         'command_op::gradual_14': flag_cmd
         'command_op::current_limit': flag_cmd
-        'command_op::configured_strings': configured_strings_cmd(24)
+        'command_op::configured_strings': configured_strings_cmd
   - id: checksum
     type: u1
 enums:
@@ -75,15 +75,9 @@ enums:
     0x05: gradient
 types:
   configured_strings_cmd:
-    params:
-      - id: maximum
-        type: u1
     seq:
       - id: count
         type: u1
-        valid:
-          min: 1
-          max: maximum
       - id: padding
         contents: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   power_cmd:

@@ -1119,7 +1119,7 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
             'standard_status::colour_mode::music_indicator': mode_indicator
-            'standard_status::colour_mode::music': standard_status::styled_music_reply(false)
+            'standard_status::colour_mode::music': standard_status::styled_music_reply(false, 99)
   inline_zone_video_reply:
     doc: >
       Video mode with a submode and four zone levels. An edit repeats the submode and zones it does not change as the lamp

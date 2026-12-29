@@ -8,7 +8,7 @@ from itertools import product
 from types import MappingProxyType
 from typing import Any, Literal, Self
 
-from ..protocol.converters import KELVIN_TABLE, BrightnessRegister, KelvinRange, brightness_percent
+from ..protocol.converters import BrightnessRegister, KelvinRange, brightness_percent
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
@@ -181,7 +181,7 @@ class Menu:
 class PaletteMenu(Menu):
     name: str = "palettes"
     combined: bool  # one design can hold several effects
-    for_video: bool  # the effect list starts with video only
+    listed_families: frozenset[str] | None  # the effect families listed until the user picks; None: all of them
 
 
 @dataclass(frozen=True, slots=True)
@@ -380,8 +380,9 @@ class Music:
     programmes: tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
     start: Callable[..., bytes] | None = None  # None: every effect brings its own
     sensitivity: Span = field(kw_only=True)  # an effect starts here when no level is asked for
+    start_mode: str = field(kw_only=True)  # the effect Studio starts a new design with
     confirm: Observation = field(kw_only=True)
-    keeps_sensitivity: bool = field(kw_only=True)
+    kept_sensitivity: int | None = field(kw_only=True)
     keeps_choices: bool = field(kw_only=True)
     keeps_colour: bool = field(kw_only=True)
     before_write_interval: float | None = None  # seconds before each write of a music request
@@ -716,16 +717,16 @@ class Menus:
 
     @staticmethod
     def palettes(choices: PaletteSpec, *, combined: bool) -> Menu:
-        return PaletteMenu(choices=choices, combined=combined, for_video=False)
+        return PaletteMenu(choices=choices, combined=combined, listed_families=None)
 
     projection = Menu("projection")
     scenes: SceneMenu
     spatial = Menu("spatial")
 
     @staticmethod
-    def video_palettes(choices: PaletteSpec, *, combined: bool) -> Menu:
-        """Palettes on a lamp whose effect list starts with video only."""
-        return PaletteMenu(choices=choices, combined=combined, for_video=True)
+    def narrowed_palettes(choices: PaletteSpec, *, combined: bool, listed_families: frozenset[str]) -> Menu:
+        """Palettes on a lamp whose effect list starts with only some families."""
+        return PaletteMenu(choices=choices, combined=combined, listed_families=listed_families)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1069,6 +1070,10 @@ class Resolved:
         return self.editors.native_presets
 
     @property
+    def native_starts(self) -> tuple[NativePreset, ...]:
+        return self.editors.native_starts
+
+    @property
     def native_families(self) -> Mapping[int, NativeFamily]:
         return self.editors.native_families
 
@@ -1181,10 +1186,10 @@ class Resolved:
         return self.static_colour.white_bars if self.static_colour else ()
 
     @cached_property
-    def kelvin(self) -> KelvinRange:
+    def kelvin(self) -> KelvinRange | None:
         sections = self.sections
         white = self.light.white or (sections.white if sections else None)
-        return white.kelvin if white else KELVIN_TABLE
+        return white.kelvin if white else None
 
     @property
     def parts(self) -> tuple[Part, ...]:

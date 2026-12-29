@@ -33,5 +33,10 @@ export function blankAdvancedContent(): AdvancedContent {
 }
 
 export function layerLimits(limits: Partial<LayerLimits> = {}): LayerLimits {
-  return { layers: 5, colours: 6, brightness_patterns: 3, blank_layer: blankLayer(), ...limits };
+  return {
+    layers: 5, colours: 6, brightness_patterns: 3, blank_layer: blankLayer(),
+    brightness_orders: ["Brightest to Darkest", "Brightest, Darkest, Brightest", "Darkest to Brightest", "Darkest, Brightest, Darkest"],
+    movement_directions: ["Forward", "Backward", "Forward and Back", "Back and Forward"],
+    ...limits,
+  };
 }

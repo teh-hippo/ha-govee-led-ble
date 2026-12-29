@@ -203,7 +203,7 @@ class StandardStatus:
     bulk_partial: bool  # a well-framed combined reply answers the read even when records are absent
     reports_light_count: bool
     reads_unasked: bool
-    reported_kelvin: KelvinRange
+    reported_whites: KelvinRange | None  # None: it has no white control
     unused_modes: frozenset[int]  # tags the lamp's schema describes that this controller does not use
     section_colour: SectionColour | None  # None: the section pages are always right
     sections_shown: SectionsShown | None  # None: each section shows the colour it last reported
@@ -223,3 +223,9 @@ class StandardStatus:
         if self.segment_group_size is None:
             raise ValueError("the lamp has no segment pages")
         return self.segment_group_size
+
+    @property
+    def reported_kelvin(self) -> KelvinRange:
+        if self.reported_whites is None:
+            raise ValueError("the lamp has no white control")
+        return self.reported_whites

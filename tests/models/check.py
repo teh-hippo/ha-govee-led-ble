@@ -20,7 +20,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import Lights, Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import WhiteBars, flagged, signed
+from custom_components.ha_govee_led_ble.models.static_colour import Flagged, WhiteBars, signed
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     IDENTITY_READS,
@@ -237,6 +237,7 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
         if capacity is not None:
             authored["painted"] = {
                 "kind": PAINTED_KIND,
+                "background": list(model.paint.background),
                 "effect": model.paint.default_style,
                 "speed": model.paint.speed.start,
                 "brightness": model.paint.brightness.start,
@@ -390,10 +391,10 @@ def _whole_colour_settings(model: Resolved) -> list[str]:
     ):
         errors.append("colour from the mode reply needs a one-segment lamp that reads its mode")
     colour = model.static_colour
-    if colour is not None and colour.read in (signed, flagged):
+    if colour is not None and (colour.read is signed or isinstance(colour.read, Flagged)):
         if colours != {1} or Read.COLOUR_MODE not in model.reads or model.status.bulk:
             errors.append("identity-selected colour layout needs standalone whole-light colour replies")
-        if colour.read is flagged and not _flagged_whites_read_back(model):
+        if isinstance(colour.read, Flagged) and not _flagged_whites_read_back(model):
             errors.append("flagged colour replies must read back the whites the lamp offers")
     return errors
 
@@ -523,12 +524,12 @@ def _settings(model: Resolved) -> list[str]:
 
     cmd = model.commands
     try:
-        on_table = cmd.kelvin.low < cmd.kelvin.high and all(
-            cmd.kelvin(k)[0] == k for k in (cmd.kelvin.low, cmd.kelvin.high)
+        on_table = cmd.whites is not None and (
+            cmd.whites.low < cmd.whites.high and all(cmd.whites(k)[0] == k for k in (cmd.whites.low, cmd.whites.high))
         )
     except KeyError:
         on_table = False
-    if not on_table:
+    if cmd.whites is not None and not on_table:
         errors.append("Kelvin range must lie on the companion table")
     if _SEGMENT_CAPABILITIES & model.capabilities and model.segments < 1:
         errors.append("segment capabilities need segments")

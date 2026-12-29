@@ -62,7 +62,8 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     else:
         assert m.music is not None
         options: dict[str, Any] = {"mask": target_mask} if target_mask is not None else {}
-        level = intent.retained if m.music.keeps_sensitivity else value
+        kept = m.music.kept_sensitivity
+        level = value if kept is None else kept if intent.retained is None else intent.retained
         if intent.calm is None and intent.kept_calm is not None:
             calm = intent.kept_calm
         if intent.kept_colour is not None:

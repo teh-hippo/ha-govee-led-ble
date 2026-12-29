@@ -16,7 +16,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
 )
 from custom_components.ha_govee_led_ble.models.status import ColourMode
 from custom_components.ha_govee_led_ble.models.vocab import Read
-from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, KelvinRange
 from custom_components.ha_govee_led_ble.protocol.transport import (
     COMMAND_PREFIX,
     COUNTED_UPLOAD_COMMAND,
@@ -139,9 +139,9 @@ def test_standalone_whole_static_mode_decodes_rgb_and_kelvin(payload: bytes, exp
     ("layout", "payload", "number", "colour"),
     [
         (colour_from_mode_reply, "11223301ffeede00", None, None),
-        (flagged, "11223302ffeede00", None, (17, 34, 51)),
-        (flagged, "11223301ffeede00", None, 5500),
-        (flagged, "ffffff0100000000", None, None),
+        (flagged(KelvinRange(2000, 9000, palette_aliases=True)), "11223302ffeede00", None, (17, 34, 51)),
+        (flagged(KelvinRange(2000, 9000, palette_aliases=True)), "11223301ffeede00", None, 5500),
+        (flagged(KelvinRange(2000, 9000, palette_aliases=True)), "ffffff0100000000", None, None),
         (signed, "1122330000ffeede", 0, (17, 34, 51)),
         (signed, "11223301ffffeede", 511, 511),
         (signed, "112233fff0ffeede", -16, (255, 238, 222)),
@@ -160,7 +160,9 @@ def test_whole_colour_reply_layout_is_independent_of_tag(
 
 
 def test_kelvin_marked_companion_alias_decodes_as_kelvin(monkeypatch) -> None:
-    bulb = resolve_for(replace(HPAGES, describe=partial(_bulb, layout=flagged)))
+    bulb = resolve_for(
+        replace(HPAGES, describe=partial(_bulb, layout=flagged(KelvinRange(2000, 9000, palette_aliases=True))))
+    )
     mode = SimpleNamespace(
         mode=ColourMode.whole_static,
         mode_body=SimpleNamespace(

@@ -40,17 +40,62 @@ PAINT = PaintSpec(
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_BLINKING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_FADE.offer(
+            "whole",
+            "sections",
+            "cycle",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="whole",
+        ),
+        PALETTE_JUMPING.offer(
+            "whole",
+            "cycle",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="whole",
+        ),
+        PALETTE_BLINKING.offer(
+            "whole",
+            "cycle",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="whole",
+        ),
+        PALETTE_MARQUEE.offer(
+            "all",
+            "gathered",
+            "dispersive",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="all",
+        ),
+        PALETTE_STREAM.offer(
+            "clockwise",
+            "counter_clockwise",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="clockwise",
+        ),
+        PALETTE_FLOW.offer(
+            "clockwise",
+            "counter_clockwise",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="clockwise",
+        ),
     ),
     basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=0,
 )
 
 _FAMILIES = {
@@ -62,4 +107,4 @@ _PRESETS = (
     NativePreset(1, "Stacking2", 948, AccumulationBody(50, 1, True, MUSIC_PALETTE)),
 )
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS)
+NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=0)

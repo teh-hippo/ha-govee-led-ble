@@ -39,7 +39,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     six_pieces = not protocol_1_1 or split
     yield spec.colour_pieces(6 if six_pieces else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
@@ -70,11 +82,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield PartStatus(individual=False, remembers_appearance=False, lowest_section_level=0)
     if unit.firmware.at_least("1.01.00"):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+            unit.menu.scenes,
+            via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01),
+            confirm=read.mode,
+            speed_names=(("Slow", "Medium", "Fast"),),
         )
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene, confirm=read.mode
+            unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(("Slow", "Medium", "Fast"),),
         )
     yield spec.music(
         music(palette_modes=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
@@ -82,8 +100,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         keeps_colour=True,
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
+        start_mode="energetic",
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(

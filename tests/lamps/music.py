@@ -144,6 +144,7 @@ def strip_music(lights: int) -> tuple[MusicMode, ...]:
             palette=MUSIC_PALETTE,
             directions=FOUNTAIN_DIRECTIONS,
             colours=(1, 8),
+            direction_labels={"two_way": "Two-way"},
         ),
         _day_and_night(lights),
         BLOOM,

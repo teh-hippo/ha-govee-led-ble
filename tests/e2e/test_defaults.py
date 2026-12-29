@@ -30,6 +30,7 @@ SAVED_SENSITIVITY = 40
 UPDATED_AT = "2026-12-01T00:00:00+00:00"
 PAINT = {
     "kind": PAINTED_KIND,
+    "background": [0, 0, 0],
     "effect": "clockwise",
     "speed": 50,
     "brightness": 80,

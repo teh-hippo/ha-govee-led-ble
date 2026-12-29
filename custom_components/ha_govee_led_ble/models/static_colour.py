@@ -4,11 +4,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..protocol.converters import KELVIN_TABLE, KelvinRange, Rgb
+from ..protocol.converters import KelvinRange, Rgb
 from ..protocol.writers import masked_colour, standard_commands, whole_colour, whole_colour_temperature_flag
 from .status import ColourMode
-
-_FLAGGED_WHITES = replace(KELVIN_TABLE, palette_aliases=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -23,7 +21,7 @@ class Reading:
 
 type Write = Callable[[Rgb, int, Rgb, int], bytes]
 type Read = Callable[[Any], Reading]
-type Agrees = Callable[[object, object, KelvinRange], bool]
+type Agrees = Callable[[object, object, KelvinRange | None], bool]
 
 
 # Reading
@@ -55,7 +53,7 @@ def colour_from_section_pages_not_mode_0b(data: Any) -> Reading:
 
 def colour_from_mode_reply(data: Any) -> Reading:
     """The lamp has one colour, and the mode reply carries it."""
-    return _whole(data, getattr(data.mode_body, "colour_layout", data.mode_body))
+    return _whole(data, getattr(data.mode_body, "colour_layout", data.mode_body), None)
 
 
 def colour_from_mode_reply_not_mode_0b(data: Any) -> Reading:
@@ -65,12 +63,21 @@ def colour_from_mode_reply_not_mode_0b(data: Any) -> Reading:
 
 def signed(data: Any) -> Reading:
     """A negative temperature selects the companion colour."""
-    return _selected(data, "signed_kelvin")
+    return _selected(data, "signed_kelvin", None)
 
 
-def flagged(data: Any) -> Reading:
-    """A flag, not a number, says that the companion colour stands for a temperature."""
-    return _selected(data, "flagged")
+@dataclass(frozen=True, slots=True)
+class Flagged:
+    """A flag, not a number, says that the companion colour stands for one of `whites`."""
+
+    whites: KelvinRange
+
+    def __call__(self, data: Any) -> Reading:
+        return _selected(data, "flagged", self.whites)
+
+
+def flagged(whites: KelvinRange) -> Read:
+    return Flagged(whites)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,9 +90,8 @@ class FlaggedOrLowest:
         if data.mode != ColourMode.whole_static:
             return colour_from_mode_reply(data)
         body = data.mode_body.flagged
-        whites = replace(self.whites, palette_aliases=True)
-        companion = whites.kelvin_of(rgb(body.companion))
-        colour = (whites.low if companion is None else companion) if body.is_kelvin else rgb(body.rgb)
+        companion = self.whites.kelvin_of(rgb(body.companion))
+        colour = (self.whites.low if companion is None else companion) if body.is_kelvin else rgb(body.rgb)
         return Reading(None, {("colour", 1): colour}, shown_only=getattr(data, "colour_only", False))
 
 
@@ -93,26 +99,28 @@ def flagged_or_lowest(whites: KelvinRange) -> Read:
     return FlaggedOrLowest(whites)
 
 
-def _selected(data: Any, layout: str) -> Reading:
+def _selected(data: Any, layout: str, flagged_whites: KelvinRange | None) -> Reading:
     if data.mode != ColourMode.whole_static:
         return colour_from_mode_reply(data)
-    return replace(_whole(data, getattr(data.mode_body, layout)), shown_only=getattr(data, "colour_only", False))
+    return replace(
+        _whole(data, getattr(data.mode_body, layout), flagged_whites), shown_only=getattr(data, "colour_only", False)
+    )
 
 
-def _whole(data: Any, body: Any) -> Reading:
+def _whole(data: Any, body: Any, flagged_whites: KelvinRange | None) -> Reading:
     kelvin = _kelvin(body)
-    colour = _whole_colour(body, kelvin or 0)
+    colour = _whole_colour(body, kelvin or 0, flagged_whites)
     supplied = colour is not None or data.mode == ColourMode.big_endian_static
     return Reading(kelvin, {("colour", 1): colour} if supplied else {})
 
 
-def _whole_colour(body: Any, kelvin: int) -> object:
+def _whole_colour(body: Any, kelvin: int, flagged_whites: KelvinRange | None) -> object:
     if kelvin > 0:
         return kelvin
     if kelvin < 0 and hasattr(body, "companion"):
         return rgb(body.companion)
-    if getattr(body, "is_kelvin", 0):
-        return _FLAGGED_WHITES.kelvin_of(rgb(body.companion))
+    if flagged_whites and body.is_kelvin:
+        return flagged_whites.kelvin_of(rgb(body.companion))
     return rgb(body.rgb) if hasattr(body, "rgb") else None
 
 
@@ -135,13 +143,13 @@ class WhiteBars:
 # Agreeing
 
 
-def exactly(requested: object, observed: object, _table: KelvinRange) -> bool:
+def exactly(requested: object, observed: object, _table: KelvinRange | None) -> bool:
     return requested == observed
 
 
-def white_or_its_reported_rgb(requested: object, observed: object, table: KelvinRange) -> bool:
+def white_or_its_reported_rgb(requested: object, observed: object, table: KelvinRange | None) -> bool:
     """A lamp may report a white as the colour that stands for it."""
-    if isinstance(requested, int) and isinstance(observed, tuple):
+    if table and isinstance(requested, int) and isinstance(observed, tuple):
         if table.palette_aliases:
             return table.kelvin_of(observed) == requested
         return table.reported_rgb(requested) == observed

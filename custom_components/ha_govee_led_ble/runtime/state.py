@@ -72,8 +72,8 @@ class DeviceState:
         return self._model().segments
 
     @property
-    def kelvin(self) -> KelvinRange:
-        return self._model().status.reported_kelvin
+    def kelvin(self) -> KelvinRange | None:
+        return self._model().status.reported_whites
 
     def field(self, key: FieldKey) -> Field:
         return self.fields.setdefault(key, Field())
@@ -132,7 +132,9 @@ class DeviceState:
             if item.stale or not item.confirmed or item.requested is not None:
                 continue
             value = tuple(stored) if isinstance(stored, list) else stored
-            if not isinstance(value, tuple) and (type(value) is not int or self.kelvin.reported_rgb(value) is None):
+            if not isinstance(value, tuple) and (
+                type(value) is not int or not self.kelvin or self.kelvin.reported_rgb(value) is None
+            ):
                 continue
             if self.matches(key, value, item.observed):
                 item.requested = self._baseline[key] = value
@@ -535,7 +537,7 @@ class DeviceState:
             gradient = self._baseline.get(("gradient", n))
             if isinstance(gradient, tuple) and gradient[0] == appearance.get(("colour", n)):
                 appearance["gradient", n] = gradient
-        if self.kelvin.palette_aliases:
+        if self.kelvin and self.kelvin.palette_aliases:
             for n in range(1, self.segments + 1):
                 key = ("colour", n)
                 item = self.field(key)

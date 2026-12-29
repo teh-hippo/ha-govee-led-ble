@@ -281,8 +281,8 @@ types:
           cases:
             'standard_status::colour_mode::whole_static': ambiguous_reply
             'standard_status::colour_mode::static': ambiguous_reply
-            'standard_status::colour_mode::music_0c': standard_status::bar_music_reply(true)
-            'standard_status::colour_mode::music': standard_status::bar_music_reply(false)
+            'standard_status::colour_mode::music_0c': standard_status::bar_music_reply(true, 99)
+            'standard_status::colour_mode::music': standard_status::bar_music_reply(false, 99)
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
   report:

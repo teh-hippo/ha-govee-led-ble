@@ -89,12 +89,12 @@ export function blankCustomEffect(
     return blankDrawing(catalogue.drawing);
   }
   if (kind === "spatial") {
-    const preset = catalogue.spatial?.[0];
+    const preset = catalogue.spatial?.find(candidate => candidate.motion === catalogue.spatial_start);
     if (!preset) throw new Error("Choose a spatial motion.");
     return structuredClone(preset);
   }
   if (kind === "dual_section") {
-    const preset = catalogue.dual_sections?.[0];
+    const preset = catalogue.dual_sections?.find(candidate => candidate.id === catalogue.dual_section_start);
     if (!preset) throw new Error("Choose a two-section template.");
     return structuredClone(preset.content);
   }
@@ -117,7 +117,7 @@ export function blankCustomEffect(
     return { kind, layers: [cloneLayer(catalogue.layered.default_layer)] };
   }
   if (kind === "grouped") {
-    const first = catalogue.palette?.effects.find(effect => effect.grouped !== false);
+    const first = catalogue.palette?.effects.find(effect => effect.family === catalogue.palette!.start_effect && effect.grouped !== false);
     const child = first ? blankCustomEffect("palette", catalogue, first.family) : blankCustomEffect("drawing", catalogue);
     if (child.kind !== "palette" && child.kind !== "drawing") throw new Error("Expected a bulb design.");
     return { kind, groups: [{ bulbs: [], child }] };
@@ -125,18 +125,18 @@ export function blankCustomEffect(
   const palette = catalogue.palette;
   if (!palette) throw new Error("The device catalogue has no palette effect capability.");
   if (kind === "palette_combined" && palette.sections?.effects.length) {
-    const first = palette.sections.effects[0];
+    const sections = palette.sections;
+    const first = sections.effects.find(effect => effect.family === sections.start_effect)!;
     const speed = first.rate_default;
     const effects = Array.from({ length: palette.multi_max }, () => ({
-      family: first.family, style: first.styles[0].style, speed, palette: defaultPalette(palette),
+      family: first.family, style: first.start_style, speed, palette: defaultPalette(palette),
     }));
     return { kind, effects, speed, palette: defaultPalette(palette) };
   }
-  const selected = palette.effects.find(effect => effect.family === familyOrSegmentCount) ?? palette.effects[0];
+  const selected = palette.effects.find(effect => effect.family === familyOrSegmentCount)
+    ?? palette.effects.find(effect => effect.family === palette.start_effect);
   if (!selected) throw new Error("The device catalogue has no palette effects.");
-  const chosenStyle = style === undefined
-    ? selected.styles[0]
-    : selected.styles.find(candidate => candidate.style === style);
+  const chosenStyle = selected.styles.find(candidate => candidate.style === (style ?? selected.start_style));
   if (!chosenStyle) throw new Error("The device catalogue has no matching style.");
   const pair = { family: selected.family, style: chosenStyle.style };
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
@@ -175,7 +175,7 @@ export function normalisePaletteContent(family: DiyEffectFamily | undefined, con
   const bounds = secondaryBounds(family, content);
   if (!bounds) delete next.secondary;
   else {
-    const defaults = bounds[1] === 1 ? [family.secondary_default!] : content.palette;
+    const defaults = family.secondary_default === "palette" ? content.palette : [family.secondary_default!];
     next.secondary = fitPalette(content.secondary ?? defaults, { min: bounds[0], max: bounds[1] }, defaults);
   }
   return next as unknown as PaletteContent;

@@ -13,11 +13,14 @@ _UP = _WIRE.VerticalDirection.up
 
 _LEFT = _WIRE.HorizontalDirection.left
 
-_STYLE = {"style": MusicParameterSpec.choice(_SOFT)}
+_STYLE = {"style": MusicParameterSpec.choice(_SOFT, _WIRE.Style.dynamic, _WIRE.Style.soft)}
 
 _GRADIENT = {"gradient": MusicParameterSpec("switch", True)}
 
-_VERTICAL_GRADIENT = {**_GRADIENT, "direction": MusicParameterSpec.choice(_UP)}
+_VERTICAL_GRADIENT = {
+    **_GRADIENT,
+    "direction": MusicParameterSpec.choice(_UP, _WIRE.VerticalDirection.up, _WIRE.VerticalDirection.down),
+}
 
 
 def _mode(
@@ -55,7 +58,11 @@ MUSIC = counted_palette(
     _mode(
         "meteor",
         music_labels.METEOR_SHOWER,
-        {"direction": MusicParameterSpec.choice(_LEFT)},
+        {
+            "direction": MusicParameterSpec.choice(
+                _LEFT, _WIRE.HorizontalDirection.left, _WIRE.HorizontalDirection.right
+            )
+        },
         direction=_LEFT,
     ),
     upload=music_body,

@@ -70,9 +70,13 @@ test("scene compositions are authored, saved and reopened in group order", async
 test("paired palette controls start with independent colours and accept a fixed-speed secondary palette", () => {
   const source = testCatalogue();
   const palette = source.palette!;
-  palette.sections = { names: ["First", "Second"], effects: [palette.effects[0]] };
+  palette.sections = { names: ["First", "Second"], effects: [palette.effects[0]], start_effect: 1 };
   palette.multi_max = 2;
-  palette.effects = [{ ...palette.effects[0], family: 113, secondary: [2, 8], rate_min: 50, rate_max: 50 }];
+  palette.effects = [{
+    ...palette.effects[0], family: 113, secondary: [2, 8], secondary_default: "palette", secondary_label: "Secondary colours",
+    rate_min: 50, rate_max: 50,
+  }];
+  palette.start_effect = 113;
   const catalogue = decodeModelEffectCatalogue(source);
   const paired = blankCustomEffect("palette_combined", catalogue);
   if (paired.kind !== "palette_combined") throw new Error("missing paired mode");
@@ -107,7 +111,10 @@ test.each([14, 17])("family %i fits a second colour only for style 1", family =>
 test("Star Flash starts with an independent blue secondary colour", () => {
   const source = testCatalogue();
   const palette = source.palette!;
-  palette.effects = [{ ...palette.effects[0], family: 16, secondary: [1, 1], secondary_default: [0, 0, 255] }];
+  palette.effects = [{
+    ...palette.effects[0], family: 16, secondary: [1, 1], secondary_default: [0, 0, 255], secondary_label: "Background",
+  }];
+  palette.start_effect = 16;
   const catalogue = decodeModelEffectCatalogue(source);
   const draft = blankCustomEffect("palette", catalogue, 16);
   expect(draft).toMatchObject({ secondary: [[0, 0, 255]] });
@@ -117,7 +124,7 @@ test("conditional settings and secondary colours follow the style and the settin
   const source = testCatalogue();
   const palette = source.palette!;
   palette.effects = [{
-    ...palette.effects[0], family: 30, secondary: [1, 8], secondary_label: "Group 2 colors", secondary_styles: [1],
+    ...palette.effects[0], family: 30, secondary: [1, 8], secondary_default: "palette", secondary_label: "Group 2 colors", secondary_styles: [1],
     secondary_when: { setting: "grouping", value: 2 },
     settings: [
       { name: "grouping", label: "Group Effect", min: 1, max: 2, default: 1, styles: [1] },
@@ -287,9 +294,10 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
   catalogue.layered = null;
   catalogue.custom_kinds = ["accumulation"];
   catalogue.accumulations = [
-    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [1, 2] },
-    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [1, 2] },
+    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [1, 2], content: { family: 948, return_flag: false } },
+    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [1, 2], content: { family: 948, return_flag: true } },
   ];
+  catalogue.accumulation_start = "template:native:0";
   const decoded = decodeModelEffectCatalogue(catalogue);
   expect(buildCustomEffectEntries({ catalogue: decoded, libraryItems: [] }, "single-layer").map(item => item.key))
     .toEqual(["template:native:0", "template:native:1"]);
@@ -318,7 +326,7 @@ test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft
   const lamp = device("fade", "TEST");
   const preset = { id: "template:test:fade", label: `${target} fade`, target, palette: [2, 8], speed: [1, 100], flow_rate: [0, 100] };
   lamp.catalogue = decodeModelEffectCatalogue({
-    ...testCatalogue(), painted: null, palette: null, layered: null, layer_limits: null, custom_kinds: [kind], fades: [preset],
+    ...testCatalogue(), painted: null, palette: null, layered: null, layer_limits: null, custom_kinds: [kind], fades: [preset], fade_start: preset.id,
   });
   const model = new PanelModel(() => undefined);
   model.devices = [lamp];
@@ -354,6 +362,7 @@ test("two-section templates keep independent palettes and save a disabled sectio
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null, layer_limits: null,
     dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content }],
+    dual_section_start: "template:test:0:1",
   });
   const model = new PanelModel(() => undefined);
   model.devices = [target];
@@ -375,7 +384,7 @@ test("matrix drafts separate advanced controls and reopen without losing false o
   const basic = { speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} };
   const advanced = { ...basic, speed: [1, 100], advanced: true, options: { count: [1, 2, 3] } };
   const source = { ...testCatalogue(), custom_kinds: ["spatial"], spatial: [breathe, ball],
-    spatial_controls: { breathe: basic, bouncing_ball: advanced } };
+    spatial_controls: { breathe: basic, bouncing_ball: advanced }, spatial_start: "breathe" };
   const catalogue = decodeModelEffectCatalogue(source);
   const context = { catalogue, libraryItems: [] };
   expect(buildCustomEffectEntries(context, "single-layer").map(entry => entry.label)).toEqual(["Breathe"]);
@@ -413,7 +422,7 @@ test("spatial drafts apply without asking for a number", async () => {
   ];
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null, layer_limits: null,
-    spatial, spatial_controls: Object.fromEntries(spatial.map(item => [item.motion,
+    spatial_start: "fade", spatial, spatial_controls: Object.fromEntries(spatial.map(item => [item.motion,
       { speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} }])),
   });
   expect(target.catalogue.spatial).toEqual(spatial);
@@ -780,6 +789,7 @@ test.each([false, true])("actual music controller uses Bloom style %s through op
   installTestCatalogue(model);
   const catalogue = model.modelCatalogue!;
   catalogue.music!.modes.unshift({id: "bloom", label: "Bloom"});
+  catalogue.music!.start_mode = "bloom";
   catalogue.music!.settings.bloom = {
     available: true, style, calm_default: true, colour: true, evidence: "synthetic", palette_size: 7, parameters: {},
   };
@@ -1002,4 +1012,28 @@ test("nothing selected never counts as a draft of the wrong size", () => {
   model.devices = [selected];
   model.selectedDeviceId = selected.config_entry_id;
   expect(model.compatibilityNotice).toBeUndefined();
+});
+
+test("a catalogue that leaves out a lamp's starting value or menu is refused", () => {
+  for (const [part, key] of [
+    ["music", "start_mode"], ["palette", "start_effect"], ["layer_limits", "brightness_orders"], ["layer_limits", "movement_directions"],
+  ] as const) {
+    const source = testCatalogue();
+    delete (source[part] as unknown as Record<string, unknown>)[key];
+    expect(() => decodeModelEffectCatalogue(source), key).toThrow(key);
+  }
+  const source = testCatalogue();
+  delete (source.palette!.effects[0] as { start_style?: number }).start_style;
+  expect(() => decodeModelEffectCatalogue(source)).toThrow("start_style");
+});
+
+test("new designs start on the lamp's effect, style and dual section rather than the first listed", () => {
+  const catalogue = testCatalogue();
+  const first = catalogue.palette!.effects[0];
+  catalogue.palette!.effects = [first, {
+    ...first, id: "second", family: 9, start_style: 4,
+    styles: [{ id: "a", label: "A", style: 3 }, { id: "b", label: "B", style: 4 }],
+  }];
+  catalogue.palette!.start_effect = 9;
+  expect(blankCustomEffect("palette", catalogue)).toMatchObject({ family: 9, style: 4 });
 });

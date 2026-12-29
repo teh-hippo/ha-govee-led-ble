@@ -8,6 +8,7 @@ VIDEO = capture_region_video(
     start=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
     whole_screen=False,
     start_level=50,
+    area_labels=("Full screen", "Part screen"),
     start_sound=False,
     remembers=True,
 )

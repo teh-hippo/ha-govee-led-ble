@@ -120,3 +120,8 @@ class NativeEffects:
 
     families: Mapping[int, NativeFamily]
     presets: tuple[NativePreset, ...] = ()
+    start: int | None = field(kw_only=True)  # the preset Studio starts a new design from, where it lists them
+
+    def __post_init__(self) -> None:
+        if self.start is not None and self.start not in {preset.preset_id for preset in self.presets}:
+            raise ValueError("the starting preset is not offered")

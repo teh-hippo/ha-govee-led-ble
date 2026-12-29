@@ -508,6 +508,7 @@ Paint sends direction codes rather than the catalogue IDs 57–62 used by `maste
 Paint lists its styles in each lamp's own order: Clockwise, Counterclockwise, Cycle, Gradient, Twinkle, Breathe.
 Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
 H1AB2 Paint starts on a white background, as the lamp's own Paint page does.
+Saved Paint designs without a background colour no longer apply; open them, choose the background colour, and save.
 H66A0 Paint speed runs from 1 to 100.  Saved H66A0 Paint designs with speed 0 no longer apply; set speed 1 or higher.
 H60A6 Paint offers a background brightness from 1 to 100.  Saved H60A6 Paint designs without it no longer apply; open them, set the background brightness, and save.
 The black background and physical light addressing are unchanged.

@@ -249,6 +249,18 @@ async def test_restore_from_a_stored_row(hass, setup_entry, lamp) -> None:
     assert (state.attributes["color_mode"], state.attributes["color_temp_kelvin"]) == (ColorMode.COLOR_TEMP, 2700)
 
 
+@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
+async def test_a_stored_white_is_ignored_without_white_control(hass, setup_entry, lamp) -> None:
+    sku = lamp.speaks.model.sku
+    entity = f"light.govee_{sku.lower()}"
+    attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off"}
+    mock_restore_cache_with_extra_data(hass, [(State(entity, STATE_ON, attributes), {})])
+
+    await setup_entry(sku)
+
+    assert hass.states.get(entity) is not None
+
+
 async def test_entity_id_change_happens_in_place(hass, setup_entry, lamp) -> None:
     await setup_entry(MODEL.sku)
     await call(hass, ENTITY, rgb_color=(0, 0, 255))

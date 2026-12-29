@@ -44,7 +44,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(8)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     swatches = via.kelvin(
         2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False
@@ -79,15 +91,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
         ).with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
     )
     yield spec.music(
         music_with_uploaded_palettes if palette_music else MUSIC,
         via.rhythm_flag,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(

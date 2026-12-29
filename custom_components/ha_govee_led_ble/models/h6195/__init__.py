@@ -64,12 +64,25 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if pair == "1/2" or fw.at_least("1.03.00"):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(scene_wait), confirm=read.mode
+            unit.menu.scenes,
+            via.select_or_upload_palette.with_before_write_interval(scene_wait),
+            confirm=read.mode,
+            speed_names=(),
         )
     elif protocol_2_1:
-        yield spec.scenes(unit.menu.scenes, via.select_any_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes,
+            via.select_any_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     else:
-        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     if protocol_2_1:
         reply = style_by_code if palettes else style_by_flag
     else:
@@ -80,9 +93,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if palettes and not protocol_2_1 else 0.0,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="dynamic",
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)
 

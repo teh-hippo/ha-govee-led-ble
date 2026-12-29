@@ -44,7 +44,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.scenes(
-        unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(wait), confirm=read.mode
+        unit.menu.scenes,
+        via.select_or_upload_palette.with_before_write_interval(wait),
+        confirm=read.mode,
+        speed_names=(),
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode

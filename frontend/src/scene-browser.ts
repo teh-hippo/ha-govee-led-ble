@@ -566,7 +566,7 @@ export class GoveeSceneBrowser extends LitElement {
                 <govee-segmented-control
                   .label=${"Speed"}
                   .value=${speedIndex}
-                  .options=${sceneSpeedOptions(speed.option_count, speed.default_index)}
+                  .options=${sceneSpeedOptions(speed.option_labels, speed.default_index)}
                   .disabled=${!this.canControl || this.viewState.saving}
                   @value-changed=${(event: CustomEvent<SegmentedControlChange<number>>) => {
                     this.workflow.setSpeedIndex(event.detail.value);

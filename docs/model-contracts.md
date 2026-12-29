@@ -46,7 +46,7 @@ How to represent behaviour already [proven from the reference](evidence.md).  Th
   A connection status byte does not prove which member it is, or that it is there.
 - **Parts:** only for physically separate lights the reference switches one by one.  Each `Part` key is a translation key.
   - A combined writer uses `Part.enable` as a bit.  Each write reads all flags first, refuses unknown ones and confirms every flag.
-  - `INDIVIDUAL_SWITCHES` uses `Part.enable` as a head number.  Its acknowledgement confirms only that request.
+  - `individual_switches` uses `Part.enable` as a head number.  Its acknowledgement confirms only that request.
 - A command that swaps bars is sent once and always followed by a refresh.
 
 An unanswered write here is never replayed, because a late acknowledgement does not say which request it answers.
@@ -128,5 +128,5 @@ Declare communication for each operation, not one mode for the lamp.  Sending, r
   must play.
 - `counted_palette(...)` wraps effects whose start command holds only a code and a sensitivity, so they declare no colour mode
   or calm style.  Each setting names a preset field and starts from the same value.
-- Use `MusicParameterSpec.choice` with the schema's enum for choices, with an explicit subset or order when the menu differs.
+- Use `MusicParameterSpec.choice` with the schema's enum for choices, listing every option the lamp offers in its order.
 - Changing only the sensitivity sends just the selector.

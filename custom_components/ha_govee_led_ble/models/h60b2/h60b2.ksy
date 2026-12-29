@@ -317,8 +317,8 @@ types:
           cases:
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
-            'read_mode::rhythm_flag_music': standard_status::floor_music_reply
-            'read_mode::music': standard_status::floor_music_reply
+            'read_mode::rhythm_flag_music': standard_status::floor_music_reply(99)
+            'read_mode::music': standard_status::floor_music_reply(99)
             'read_mode::big_endian_static': static_mode
             'read_mode::static': static_mode
             'read_mode::music_indicator': external_music

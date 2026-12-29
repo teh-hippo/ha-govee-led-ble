@@ -55,7 +55,13 @@ def test_paint_covers_every_reported_light_and_wraps_what_one_byte_cannot_hold(
     model, lights = resolve_for(MODELS[sku], **unit), unit["lights"]
     assert model.paint_count == lights and model.paint is not None
     red, blue = [255, 0, 0], [0, 0, 255]
-    draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
+    draft = {
+        "kind": "painted",
+        "background": [0, 0, 0],
+        "speed": 50,
+        "brightness": 100,
+        "effect": model.paint.styles[0].key,
+    }
     intent = compile_content(model, {**draft, "segments": [blue] + [red] * (lights - 1)}, diy_code=diy_code).intent
     ((_end, envelope),) = uploads(frames(model, intent))
     body = envelope[3:]
@@ -67,7 +73,13 @@ def test_paint_covers_every_reported_light_and_wraps_what_one_byte_cannot_hold(
 def test_h6127_sends_a_sketch_of_300_frames_as_the_app_numbers_them() -> None:
     model = resolve_for(MODELS["H6127"], protocol=None, firmware="1.06.00", hardware="1.00.03", lights=5080)
     assert model.paint is not None
-    draft = {"kind": "painted", "speed": 50, "brightness": 100, "effect": model.paint.styles[0].key}
+    draft = {
+        "kind": "painted",
+        "background": [0, 0, 0],
+        "speed": 50,
+        "brightness": 100,
+        "effect": model.paint.styles[0].key,
+    }
     intent = compile_content(model, {**draft, "segments": [[255, 0, 0]] * 5080}, diy_code=800).intent
     written = frames(model, intent)
     assert [frame[1] for frame in written[:300]] == [index & 0xFF for index in range(299)] + [0xFF]

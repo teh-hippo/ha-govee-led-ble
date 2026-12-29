@@ -66,7 +66,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.colour_pieces(15)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
@@ -92,12 +104,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             unit.menu.scenes,
             via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_before_each_write),
             confirm=read.mode,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         )
     else:
         yield spec.scenes(
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
             via.select_scene.with_before_write_interval(wait_before_each_write),
             confirm=read.mode,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         )
     yield spec.music(
         PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC,
@@ -105,15 +119,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         keeps_choices=not protocol_1_1,
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield from _describe_video(unit, spec, via, read, protocol_1_1, uploads_scenes_and_plays_video_sound)
     unread = (fw.value or 0) <= 0 or (hw.value or 0) <= 0  # as in the reference, a version not above 0 is unknown
     one_brightness = unread or (fw.at_least("1.09.00") and hw.at_least("3.02.01"))
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
-        unit.menu.video_palettes(PALETTE, combined=True),
+        unit.menu.narrowed_palettes(PALETTE, combined=True, listed_families=frozenset({"video"})),
         via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
         if protocol_1_1
         else via.upload_then_start(slots=DIY_SLOTS),

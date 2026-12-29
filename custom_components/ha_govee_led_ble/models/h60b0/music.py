@@ -14,7 +14,7 @@ _PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
 _CALM = MusicPreset(MUSIC_PALETTE, {"style": _WIRE.MusicStyle.soft})
 
-_STYLE = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.soft)}
+_STYLE = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.soft, _WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.soft)}
 
 _MODES = (
     MusicMode(

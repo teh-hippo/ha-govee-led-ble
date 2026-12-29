@@ -118,7 +118,7 @@ class SetSceneGroupLayout:
 @dataclass(frozen=True)
 class MusicIntent:
     mode: str
-    retained: int = field(default=0, kw_only=True)
+    retained: int | None = field(default=None, kw_only=True)  # the sensitivity the lamp reported
     sensitivity: int | None = None  # None: the model's default
     calm: bool | None = None
     colour: Rgb | None = None

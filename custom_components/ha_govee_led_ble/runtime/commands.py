@@ -521,7 +521,7 @@ class Commands:
                 model = self.identity.current
                 choice = self.identity.choice_generation
                 expected, frames = edit.prepare(
-                    presets, records, model.commands.kelvin, model.segments, partial(intents.preset_scene, model)
+                    presets, records, model.commands.whites, model.segments, partial(intents.preset_scene, model)
                 )
                 if frames:
                     with self._exchange.choosing(choice):

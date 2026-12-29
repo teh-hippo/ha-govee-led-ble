@@ -141,7 +141,8 @@ export class PanelEditorController {
     const kind = newEffectKindForCategory(this.model.customEffectListContext, category);
     if (kind) this.newEffect(kind);
     else if (category === "music") {
-      const mode = this.model.modelCatalogue?.music?.modes[0];
+      const music = this.model.modelCatalogue?.music;
+      const mode = music?.modes.find(candidate => candidate.id === music.start_mode);
       if (mode) this.openMusicTemplate(mode.id, mode.label, true);
     }
   }
@@ -221,7 +222,7 @@ export class PanelEditorController {
         segments: Array.from({ length: this.model.selectedDevice!.segment_count }, (): RGB => [0, 0, 0]),
         rgb_scale: 100,
       } :
-        kind === "music" ? this.musicTemplateContent(catalogue?.music?.modes[0]?.id ?? "") :
+        kind === "music" ? this.musicTemplateContent(catalogue?.music?.start_mode ?? "") :
         kind === "video" || kind === "scene_layered" ? undefined :
         catalogue ? blankCustomEffect(kind as CustomEffectContent["kind"], catalogue,
           kind === "painted" ? this.model.paintedSegmentCount : undefined) : undefined
@@ -355,7 +356,7 @@ export class PanelEditorController {
       const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
       for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
       const speed = next.speed === previous?.rate_default ? family.rate_default : next.speed;
-      const pair = { family: family.family, style: family.styles[0].style };
+      const pair = { family: family.family, style: family.start_style };
       const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent(normalisePaletteContent(family, {
         ...current,

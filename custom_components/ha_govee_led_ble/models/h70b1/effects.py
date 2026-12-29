@@ -93,11 +93,11 @@ class _CurtainFamily(OwnPaletteFamily):
     body_type: Any
     style_type: Callable[[int], Any]
     style_fields: tuple[_StyleFields, ...] = ()
-    secondary_label: str | None = None
     secondary_when: tuple[str, int] | None = None  # the setting and value that show the secondary colours
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "substyles", tuple(entry.style for entry in self.style_fields))
+        super().__post_init__()
 
     @property
     def controls(self) -> frozenset[str]:  # type: ignore[override]
@@ -113,8 +113,6 @@ class _CurtainFamily(OwnPaletteFamily):
         }
         if secondary := [entry.style.code for entry in self.style_fields if entry.secondary]:
             studio["secondary_styles"] = secondary
-            if self.secondary_label:
-                studio["secondary_label"] = self.secondary_label
             if self.secondary_when:
                 studio["secondary_when"] = _condition(self.secondary_when)
         return studio if settings else {}
@@ -129,7 +127,9 @@ class _CurtainFamily(OwnPaletteFamily):
                 raise EffectError(f"this {self.label} style has no secondary colours")
             return ()
         low, high = self.secondary_bounds
-        colours = content.get("secondary", [self.secondary_default] if self.secondary_default else [])
+        colours = content.get(
+            "secondary", [self.secondary_default] if isinstance(self.secondary_default, tuple) else []
+        )
         if not isinstance(colours, list) or not low <= len(colours) <= high:
             raise EffectError(f"{chosen.style.label} requires {low} to {high} secondary colours")
         return tuple(rgb(colour, "secondary") for colour in colours)
@@ -262,6 +262,7 @@ _SMUDGE = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.SmudgeStyle.graffiti),
 )
 
 
@@ -350,6 +351,7 @@ _UNDULATE = _CurtainFamily(
     body_type=_WIRE.Undulate,
     style_type=_WIRE.UndulateStyle,
     secondary_bounds=(1, 8),
+    secondary_default="palette",
     secondary_label="Group 2 colors",
     secondary_when=("grouping", _INDIVIDUAL),
     style_fields=(
@@ -380,6 +382,7 @@ _UNDULATE = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.UndulateStyle.rhythm),
 )
 
 _SPIN = _CurtainFamily(
@@ -410,6 +413,7 @@ _SPIN = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.SpinStyle.lollipop),
 )
 
 _D = _WIRE.EffectDirection
@@ -547,6 +551,7 @@ _FLOW = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.FlowStyle.flexing),
 )
 
 
@@ -659,6 +664,7 @@ _RANDOM = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.RandomStyle.bouncing_ball),
 )
 
 
@@ -710,6 +716,7 @@ _STACKING = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.StackingStyle.layer),
 )
 
 _TRACING = tuple(_D(code) for code in range(int(_D.snake_from_bottom_left), int(_D.spread_clockwise) + 1))
@@ -775,6 +782,7 @@ _LINEARITY = _CurtainFamily(
         ),
     ),
     palette_max=8,
+    start_style=int(_WIRE.LinearityStyle.pixel),
 )
 
 PALETTE = PaletteSpec(
@@ -784,4 +792,5 @@ PALETTE = PaletteSpec(
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=1,
 )

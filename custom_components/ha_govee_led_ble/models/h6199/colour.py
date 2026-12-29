@@ -35,8 +35,8 @@ def _frame(shown: Rgb, kelvin: int, mask: int) -> bytes:
     return serialize_frame(root)
 
 
-def colour_or_its_reported_white(requested: object, observed: object, table: KelvinRange) -> bool:
+def colour_or_its_reported_white(requested: object, observed: object, table: KelvinRange | None) -> bool:
     """A picked colour outside the white table was sent with the lowest temperature, which the lamp may report."""
-    if isinstance(requested, tuple) and observed == table.low:
+    if table and isinstance(requested, tuple) and observed == table.low:
         return True
     return white_or_its_reported_rgb(requested, observed, table)

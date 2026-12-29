@@ -84,7 +84,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
     yield spec.scenes(
-        unit.menu.scenes, via.select_or_upload.with_before_write_interval(plain_scene_wait), confirm=read.mode
+        unit.menu.scenes,
+        via.select_or_upload.with_before_write_interval(plain_scene_wait),
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"),),
     )
     yield spec.design(unit.menu.native_diy(NATIVE), via.upload_then_start("a3", fixed=254), confirm=read.mode)
     yield spec.design(

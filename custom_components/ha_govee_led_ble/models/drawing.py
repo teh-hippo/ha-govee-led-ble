@@ -120,6 +120,7 @@ class Drawing:
     moving_speed: int | None = field(kw_only=True)
     layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
+    mixed_roles: tuple[str, ...] = ()  # the roles of a mixed drawing
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
     subtype: int = field(kw_only=True)
@@ -133,6 +134,8 @@ class Drawing:
             raise ValueError("a new drawing layer starts with an action it is not offered")
         if unnamed := offered - self.action_names.keys():
             raise ValueError(f"drawing actions {sorted(unnamed)} have no name")
+        if ("mixed" in self.modes) != bool(self.mixed_roles):
+            raise ValueError("a lamp with a mixed drawing, and no other, states its roles")
         if self.start_mode not in self.modes:
             raise ValueError(f"a new drawing starts in mode {self.start_mode!r}, which is not offered")
 
@@ -167,6 +170,7 @@ class Drawing:
                 "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
                 "roles": dict(self.mixed),
+                "mixed_roles": list(self.mixed_roles),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
                 "action_names": {str(action): name for action, name in self.action_names.items()},
                 "targets": {target: list(covers) for target, covers in self.targets.items()},
@@ -186,7 +190,7 @@ class Drawing:
 
     def _roles(self, mode: str) -> tuple[str, ...]:
         """The layer roles the mode takes."""
-        return {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, tuple(self.mixed) or ("overlay", "frame"))
+        return {"overlay": ("overlay",), "animation": ("frame",)}.get(mode, self.mixed_roles)
 
     def _layer(self, value: object, mode: str) -> Layer:
         written = self.text is not None and isinstance(value, Mapping) and "text" in value
@@ -217,7 +221,7 @@ class Drawing:
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
             () if written else _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
-            integer(raw, "brightness", 0, 100) if self.layer_brightness is not None else 100,
+            integer(raw, "brightness", 0, 100) if self.layer_brightness is not None else None,
             text,
         )
 

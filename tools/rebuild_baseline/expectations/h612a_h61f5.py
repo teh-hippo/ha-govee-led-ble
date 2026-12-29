@@ -47,6 +47,23 @@ FAILURES: tuple[Failure, ...] = (
     *(
         (
             "H6199",
+            f"={label}",
+            "=effect.video.template:video:movie",
+            "extra",
+            "Master started on the full screen; the reference starts on part of it.",
+        )
+        for label in (
+            "pact2-frk-fw1.10.4",
+            "pact2.1-fw1.10.02-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+            "pact2.1-fw1.10.04-hw3.02.01-wifi-fw1.00.30-hw1.03.00",
+            "pact2.1-fw1.10.04-hw3.02.10-wifi-fw1.00.33-hw1.03.00",
+            "pact3.1-fw1.10.04-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+            "pact4.1-fw1.10.04-hw3.02.01-wifi-fw1.00.33-hw1.03.00",
+        )
+    ),
+    *(
+        (
+            "H6199",
             f"pact{protocol}",
             f"=music.{mode}",
             "differs",

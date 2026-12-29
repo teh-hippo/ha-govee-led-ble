@@ -21,7 +21,7 @@ from ..vocab import (
 _WIRE = schema_root("h7046")
 _PRIMARY = (RED, GREEN, BLUE)
 
-_VERTICAL = MusicParameterSpec.choice(_WIRE.Direction.down)
+_VERTICAL = MusicParameterSpec.choice(_WIRE.Direction.down, _WIRE.Direction.up, _WIRE.Direction.down)
 
 
 def _vertical(slug: str, label: str) -> MusicMode:
@@ -123,7 +123,9 @@ MUSIC = counted_palette(
         _WIRE.ModeCode.flow,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.forward, "groups": 2}),
         parameters={
-            "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
+            "direction": MusicParameterSpec.choice(
+                _WIRE.FlowDirection.forward, _WIRE.FlowDirection.forward, _WIRE.FlowDirection.reverse
+            ),
             "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3, counted=True),
         },
         colour_modes=(),
@@ -139,7 +141,15 @@ MUSIC = counted_palette(
         _WIRE.ModeCode.separation,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.SeparationDirection.spread}),
         palette_range=(2, 8),
-        parameters={"direction": MusicParameterSpec.choice(_WIRE.SeparationDirection.spread)},
+        parameters={
+            "direction": MusicParameterSpec.choice(
+                _WIRE.SeparationDirection.spread,
+                _WIRE.SeparationDirection.left,
+                _WIRE.SeparationDirection.right,
+                _WIRE.SeparationDirection.spread,
+                _WIRE.SeparationDirection.inward,
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,

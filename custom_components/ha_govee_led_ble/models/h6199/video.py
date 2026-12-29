@@ -51,9 +51,9 @@ def video(*, brightness: Slider | None) -> VideoContract:
     return VideoContract(
         observe=_observe,
         compose=_compose,
-        unsaid=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
         levels=(1, 100),
-        authoring=VideoSettings(whole_screen=True, saturation=50, sound_effects=False, softness=50, brightness=50),
+        authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+        area_labels=("Full screen", "Part screen"),
         brightness=brightness,
         confirms=("brightness",) if brightness is not None else (),
     )

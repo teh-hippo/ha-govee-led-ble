@@ -135,9 +135,6 @@ class KelvinRange:
         return kelvin if kelvin is not None and self.low <= kelvin <= self.high else None
 
 
-KELVIN_TABLE = KelvinRange(min(_KELVIN_RGB), max(_KELVIN_RGB), palette_aliases=False)  # every temperature with a colour
-
-
 def segment_mask_lsb(segments: Iterable[int], count: int) -> int:
     """One-based logical segments to a least-significant-bit-first mask."""
     mask = 0

@@ -85,7 +85,12 @@ from tests.runtime.products import paced, pair
 
 def _strip(unit, spec, via, read):
     yield from HRGBIC.describe(unit, spec, via, read)
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload, confirm=read.mode)
+    yield spec.scenes(
+        unit.menu.scenes,
+        via.select_or_upload,
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+    )
 
 
 MODEL = replace(HRGBIC, describe=_strip)
@@ -151,11 +156,24 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             via.music,
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
-            keeps_sensitivity=False,
+            kept_sensitivity=None,
             keeps_choices=False,
             keeps_colour=False,
+            start_mode="energetic",
         )
-        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+        yield spec.layer_limits(
+            layers=5,
+            colours=6,
+            brightness_patterns=3,
+            blank=BLANK_LAYER,
+            brightness_orders=(
+                "Brightest to Darkest",
+                "Brightest, Darkest, Brightest",
+                "Darkest to Brightest",
+                "Darkest, Brightest, Darkest",
+            ),
+            movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        )
         yield spec.design(
             unit.menu.layers(twinkles),
             via.upload_then_start_as_scene(default=402),
@@ -2211,9 +2229,10 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
                 sensitivity_min=0,
                 sensitivity_max=99,
                 sensitivity_start=99,
-                keeps_sensitivity=False,
+                kept_sensitivity=None,
                 keeps_choices=False,
                 keeps_colour=False,
+                start_mode="energetic",
             )
             assert current.layered_presets[0].layers[1].selection == QuantitySelection(count // 5, continuous=True)
 

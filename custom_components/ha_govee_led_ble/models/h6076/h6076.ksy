@@ -962,8 +962,8 @@ types:
             'standard_status::colour_mode::big_endian_static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::rhythm_flag_music': standard_status::floor_music_reply
-            'standard_status::colour_mode::music': standard_status::floor_music_reply
+            'standard_status::colour_mode::rhythm_flag_music': standard_status::floor_music_reply(99)
+            'standard_status::colour_mode::music': standard_status::floor_music_reply(99)
             'standard_status::colour_mode::music_indicator': external_music
   external_music:
     seq:
@@ -1195,8 +1195,8 @@ types:
           cases:
             'bulk_status::mode::scene': scene_reply
             'bulk_status::mode::diy': diy_reply
-            'bulk_status::mode::rhythm_flag_music': standard_status::floor_music_reply
-            'bulk_status::mode::music': standard_status::floor_music_reply
+            'bulk_status::mode::rhythm_flag_music': standard_status::floor_music_reply(99)
+            'bulk_status::mode::music': standard_status::floor_music_reply(99)
             'bulk_status::mode::music_indicator': mode_indicator
             'bulk_status::mode::big_endian_static': bulk_status_static_reply
             'bulk_status::mode::static': mode_indicator

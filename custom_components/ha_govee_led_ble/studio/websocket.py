@@ -293,6 +293,7 @@ def _scene_catalogue(axis: Scenes) -> dict[str, Any]:
                 if scene.speed_range is not None
                 else {
                     "option_count": scene.speed_options,
+                    "option_labels": axis.speed_labels(scene.speed_options),
                     "default_index": scene.speed_default,
                 },
             }

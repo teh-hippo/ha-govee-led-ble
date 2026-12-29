@@ -19,6 +19,7 @@ from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledR
 from ..vocab import (
     MUSIC_PALETTE,
     RGB_WHITE,
+    KelvinRange,
     PaletteSpec,
     Span,
     StaticColour,
@@ -49,6 +50,7 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
     basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
+    start_effect=0,
 )
 
 # What its short list calls the scenes that the catalogue names with a variant letter.
@@ -56,6 +58,8 @@ _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22,
 
 protocols = ("1/1", "1/2", "10/1", "10/2")
 name_chosen = True
+_FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)  # what a flagged companion can stand for
+
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
@@ -131,6 +135,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             unit.menu.scenes,
             via.layered_scenes(any_scene_format=extended or unfiltered).with_before_write_interval(scene_wait),
             confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"),),
         )
     else:
         yield spec.scenes(
@@ -146,6 +151,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ),
             via.select_scene,
             confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"),),
         )
     yield spec.reports(read.music(music_reply))
     if own_editors:
@@ -181,7 +187,7 @@ def _colour(white: White, *, levels: bool, segmented: bool) -> StaticColour:
         )
     if segmented:
         return StaticColour(send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
-    return StaticColour(send_whole_temperature_flag, flagged, white_or_its_reported_rgb)
+    return StaticColour(send_whole_temperature_flag, flagged(_FLAGGED_WHITES), white_or_its_reported_rgb)
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: Observation) -> Iterator[Declaration]:
@@ -190,10 +196,11 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
         PLAIN_MUSIC,
         retained_selector,
         sensitivity=Span(0, 99, 99),
-        keeps_sensitivity=True,
+        kept_sensitivity=0,
         confirm=confirm,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     palettes = (
         unit.menu.palettes(PALETTE, combined=True)
@@ -238,9 +245,10 @@ def _editors(
         sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
         confirm=Reports.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
@@ -264,7 +272,19 @@ def _editors(
 
 
 def _layer_rules(spec: Specification) -> Iterator[Declaration]:
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
 
 

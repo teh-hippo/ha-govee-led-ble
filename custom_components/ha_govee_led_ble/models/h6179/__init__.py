@@ -62,21 +62,35 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait), confirm=read.mode
+            unit.menu.scenes,
+            via.select_or_upload.with_before_write_interval(scene_wait),
+            confirm=read.mode,
+            speed_names=(),
         )
     elif type_ten:
-        yield spec.scenes(unit.menu.scenes, via.select_any_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes,
+            via.select_any_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     else:
-        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     palettes = type_ten and _picker_palettes(unit)
     yield spec.music(
         (*DYNAMIC_AND_SOFT, BLOOM, SHINY) if palettes else DYNAMIC_AND_SOFT,
         via.music if type_ten else via.styled_music,
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if type_ten and not palettes else read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="dynamic",
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)
 

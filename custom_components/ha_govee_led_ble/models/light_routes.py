@@ -3,7 +3,6 @@
 from typing import TYPE_CHECKING
 
 from ..protocol.converters import (
-    RGB_WHITE,
     brightness_percent,
 )
 from ..protocol.writers import (
@@ -34,10 +33,10 @@ def bind_commands(model: Resolved) -> StandardCommands:
     bars = sections.white.groups if sections and sections.white else None
     groups = sections.brightness.groups if sections and sections.brightness else ()
     return StandardCommands(
-        kelvin=model.kelvin,
+        whites=model.kelvin,
         brightness=register.to_wire if register else brightness_percent,
         writers=writers,
-        kelvin_direct_rgb=white.direct_rgb if white else RGB_WHITE,
+        direct_rgb=white.direct_rgb if white else None,
         brightness_groups=groups,
         kelvin_groups=tuple(bars.members.values()) if bars else (),
     )

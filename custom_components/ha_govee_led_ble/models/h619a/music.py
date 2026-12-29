@@ -70,6 +70,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 direction="two_way",
                 palette=MUSIC_PALETTE,
                 directions=FOUNTAIN_DIRECTIONS,
+                direction_labels={"two_way": "Two-way"},
                 colours=(1, 8),
             ),
             day_and_night(

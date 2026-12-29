@@ -31,11 +31,13 @@ class _HeadFamily(OwnPaletteFamily):
 
 
 def _family(name: str, palette_min: int = 2, *, moving: bool = False) -> _HeadFamily:
+    substyles = _MOVING if moving else _STILL
     return _HeadFamily(
         int(_WIRE.PaletteEffect[name]),
         name,
         name.title(),
-        _MOVING if moving else _STILL,
+        substyles,
+        start_style=substyles[0].code,
         supports_multi=False,
         palette_min=palette_min,
         speed_min=1,
@@ -63,4 +65,5 @@ PALETTE = PaletteSpec(
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=0,
 )

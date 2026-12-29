@@ -47,9 +47,10 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         _PAIR_MUSIC.start,
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if music_only else None,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     if music_only:
         yield spec.light(confirm_rgb=None, confirm_white=None)

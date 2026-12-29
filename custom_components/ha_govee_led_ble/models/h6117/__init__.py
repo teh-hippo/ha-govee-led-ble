@@ -19,6 +19,7 @@ from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledR
 from ..vocab import (
     RED,
     RGB_WHITE,
+    KelvinRange,
     Span,
     StaticColour,
     calm_by_default,
@@ -44,6 +45,8 @@ _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"))
 
 protocols = ("1/1", "1/2", "2/1", "2/2", "3/1")
 name_chosen = True
+_FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)  # what a flagged companion can stand for
+
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.12), bulk_partial=False
@@ -79,7 +82,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         colour = StaticColour(send_section_rgb, reads, white_or_its_reported_rgb)
     else:
         colour = white_swatch_sent_as_kelvin(
-            send_whole_temperature_flag, white.kelvin, read=flagged, agrees=white_or_its_reported_rgb
+            send_whole_temperature_flag, white.kelvin, read=flagged(_FLAGGED_WHITES), agrees=white_or_its_reported_rgb
         )
     lights = 50
     heartbeat_only = shared_reader and unit.name_chosen
@@ -89,7 +92,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
@@ -116,10 +131,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         upload = (
             via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=fw.below("1.04.00"))
         )
-        yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait), confirm=trusted)
+        yield spec.scenes(
+            unit.menu.scenes,
+            upload.with_before_write_interval(scene_wait),
+            confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        )
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=_SHORT_LIST_NAMES), via.select_scene, confirm=trusted
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=_SHORT_LIST_NAMES),
+            via.select_scene,
+            confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         )
     # From hardware 1.00.02 the lamp's music and custom effects follow its protocol ID; without one only the device
     # page's palette list remains.
@@ -148,9 +171,10 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
         via.plain_music(automatic=RED),
         sensitivity=Span(0, 99, 99),
         confirm=Reports.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.02.03"))
     yield spec.design(
@@ -193,9 +217,10 @@ def _editors(
         sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and not protocol_2_or_3 else 0.0,
         confirm=Reports.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),

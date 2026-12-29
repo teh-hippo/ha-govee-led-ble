@@ -1,5 +1,7 @@
 """Native effects, painting and Graffiti on the ceiling light."""
 
+from typing import cast
+
 from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.writers.drawing import Layer
 from ...protocol.writers.effect_bodies import Subtype
@@ -193,7 +195,7 @@ _FAMILIES = {
     ),
 }
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS)
+NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=None)
 
 _ACTIONS = {style.code: style.label for style in PAINT.styles}
 _RINGS = (1, 12, 24, 36, 48, 12)  # centre outwards, one ring to a row
@@ -209,7 +211,9 @@ def _groups(canvas: Canvas, layer: Layer) -> tuple[bodies.PaintGroup, ...]:
 
 def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
     painted = tuple(
-        bodies.PaintLayer(_groups(canvas, layer), layer.action, layer.speed, layer.brightness, priority, layer.duration)
+        bodies.PaintLayer(
+            _groups(canvas, layer), layer.action, layer.speed, cast(int, layer.brightness), priority, layer.duration
+        )
         for priority, layer in enumerate(layers, 1)
     )
     return bodies.PaintBody(painted, background, brightness, int(mode)).encode()

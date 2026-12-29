@@ -192,4 +192,8 @@ def encode(content: Mapping[str, Any]) -> bytes:
     return _body(name, speed, tuple(rgb(value, "palette") for value in palette), **params)
 
 
-MOTION = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode, subtype=Subtype.native_layers)
+MOTION = Editor(
+    lambda: {"spatial": defaults(), "spatial_controls": controls(), "spatial_start": "breathe"},
+    encode,
+    subtype=Subtype.native_layers,
+)

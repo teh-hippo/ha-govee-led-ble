@@ -43,7 +43,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield projector.APPEARANCE if live else projector.APPEARANCE_SPLIT
     if not live:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
-    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(scene_wait), confirm=read.mode)
+    yield spec.scenes(
+        unit.menu.scenes,
+        SCENES.with_before_write_interval(scene_wait),
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"),),
+    )
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),

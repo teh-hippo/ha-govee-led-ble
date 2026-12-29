@@ -315,7 +315,7 @@ types:
           standard_status::colour_mode::scene: scene_reply
           standard_status::colour_mode::diy: diy_reply
           standard_status::colour_mode::music_indicator: mode_indicator
-          standard_status::colour_mode::music: standard_status::styled_music_reply(true)
+          standard_status::colour_mode::music: standard_status::styled_music_reply(true, 99)
           standard_status::colour_mode::video: video_state
   video_state:
     seq:

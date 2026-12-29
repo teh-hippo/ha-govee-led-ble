@@ -20,6 +20,7 @@ from ..vocab import (
     RGB_WHITE,
     Span,
     flagged_or_lowest,
+    replace,
     send_whole_temperature_flag,
     signed,
     single_music,
@@ -78,7 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else white_swatch_sent_as_kelvin(
             send_whole_temperature_flag,
             white.kelvin,
-            read=flagged_or_lowest(white.kelvin),
+            read=flagged_or_lowest(replace(white.kelvin, palette_aliases=True)),
             agrees=white_or_its_reported_rgb,
         ),
         white=white,
@@ -87,13 +88,26 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     scene_wait = 0.12 if unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if unit.hardware_1x:
-        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     elif type_two and fw.at_least("1.03.00"):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait), confirm=read.mode
+            unit.menu.scenes,
+            via.select_or_upload.with_before_write_interval(scene_wait),
+            confirm=read.mode,
+            speed_names=(),
         )
     else:
-        yield spec.scenes(unit.menu.scenes, via.select_any_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes,
+            via.select_any_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     if type_two and _picker_palettes(unit):
         music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
     elif type_two:
@@ -105,9 +119,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start,
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="dynamic",
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)
 
