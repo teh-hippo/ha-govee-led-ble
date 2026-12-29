@@ -15,10 +15,8 @@ How to represent behaviour already [proven from the reference](evidence.md).  Th
   unless `bulk_partial=True`, which leaves missing fields unchanged.
   Where one request gives identity and state together, use `bulk_connect` and `identity_reads = connect_reads(versions=())`.
   Where one value is spread over several records, `OwnProtocol.gathered` puts it together.
-- **Polling:** `read.polled` states what a held connection asks for again, where it differs from the integration's
-  [schedule](architecture.md#6-polling-and-other-decisions).
-- **After power changes outside:** `read.after_power_change` or `Connection.power_refresh` names the reads.  Without either,
-  everything is read again.
+- **Polling:** `read.polled` states what a held connection asks for again, and when.
+- **After power changes outside:** the lamp names what to read again.
 - **Confirmation:** each lamp states it for every control.  Prefer a read the lamp answers.  Use `ACK` for write-only values,
   values the reference never reads, or where a read costs too much.
 - **Section colour temperature** is confirmed by section pages, or by a mode reply that carries each section's colour and Kelvin.
@@ -65,7 +63,7 @@ Declare communication for each operation, not one mode for the lamp.  Sending, r
 - **Schema:** `write` holds the commands and `Read` queries the model may send.  Each mode it reports has its own reply type.
   `notify` documents reports the lamp sends unasked.  Keep unknown bytes opaque (`unknown_*`), without invented checks.
   Never edit `protocol/generated/`.
-- **Writers and queries:** pick them in `commands.writers` and `status.queries`.  Leaving one out sends the shared layout.
+- **Writers and queries:** the lamp names each one it uses.
   A rule changes one writer or query, not a bundle.  A writer does not establish the matching [reply](evidence.md#writes-and-replies).
 - **Steady colour:** `StaticColour.write` builds the command, `read` turns a reply into a `Reading` and `agrees` decides
   whether a reported colour satisfies the request.  Give the reply an `ambiguous_reply` when two identities lay out the same
@@ -89,7 +87,7 @@ Declare communication for each operation, not one mode for the lamp.  Sending, r
   `combined_names` names the parts each one plays on.
   An `OwnPaletteFamily` checks its settings, builds its body and tells Studio its controls, including which styles or
   settings show each one.  Studio drops hidden settings from the saved content.
-- **Upload replies:** where the status is not in the usual place, the route states it with `upload_reply`.
+- **Upload replies:** each route states where the status is with `upload_reply`.
 - **Presets:** identify the editor's choices separately from the codes that start playback.  Do not infer a reply layout from
   an upload number, or a scene code from a preset ID.
 

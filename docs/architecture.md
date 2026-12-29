@@ -36,8 +36,9 @@ Changing one model must not change another, even where two are identical today.
 The [agent rules](../AGENTS.md#models-and-shared-code) say what models own and what a shared verb may do.  In practice:
 
 - **Branching on a kind, family or option name is still asking** which lamp it is.
-- **State everything.**  Shared declarations have no default for a choice.  Leaving something out means the lamp does not
-  offer it, or sends the shared wire layout.  `test_declarations.py` lists the few exceptions.
+- **State everything.**  A lamp names every command, message layout, query and wait it uses, even the usual ones.
+  Shared code has no default to fall back on: leaving something out means the lamp does not offer it, and anything it
+  needs but does not name is refused.
 - **A unit is not a choice.**  Shared code may know that a percentage runs from 0 to 100 or that a byte ends at 255.
   A narrower limit, a starting value or a menu belongs to the lamp.
 - **Repeat choices, not machinery.**  Two lamps may hold identical menus and limits.  Bluetooth, retries, confirmation
@@ -292,8 +293,8 @@ model.  A lamp's scenes come from its own `scenes.json`.  A new editor or contro
 ## 6. Polling and other decisions
 
 - **Release** is the default.  It connects every 30 s, reads identity, state and settings, then frees the connection.
-- **Hold** keeps the connection open.  By default it reads power every 2 s, brightness and mode every 15 s, and section
-  pages every 60 s.  The power read keeps the link active.  The extra reads let Home Assistant follow a wired remote.
+- **Hold** keeps the connection open.  The lamp states how often to read each value, today power every 2 s,
+  brightness and mode every 15 s, and section pages every 60 s.  The power read keeps the link active.  The extra reads let Home Assistant follow a wired remote.
 - State reads yield to queued requests between exchanges; identity reads never do.  A write in progress is not interrupted.
 - **Availability:** setup needs a successful check.  Afterwards a check that cannot reach the lamp is skipped and the
   entities keep their last state.  A lamp Home Assistant can see stays available, because Home Assistant sends no commands
