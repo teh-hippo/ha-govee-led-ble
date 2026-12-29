@@ -7,7 +7,6 @@ from typing import Any
 from ..protocol.converters import Rgb
 from ..protocol.transport import BODY_SIZE
 from ..protocol.writers.drawing import DrawingMode, Layer, Text
-from ..protocol.writers.effect_bodies import Subtype
 from .authoring import Slider
 from .editing import Editor, EffectError, integer, rgb
 
@@ -105,14 +104,14 @@ class Drawing:
     durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
     action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
-    still: bool = False  # a layer at speed zero holds still
+    still: bool = field(kw_only=True)  # a layer at speed zero holds still
     layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
     single_actions: frozenset[int] = frozenset()  # actions only one overlay may use
-    subtype: int = Subtype.native_layers
+    subtype: int = field(kw_only=True)
     text: TextRules | None = None
-    pictures: bool = False  # a still picture can fill a painted layer
+    pictures: bool = field(kw_only=True)  # a still picture can fill a painted layer
 
     @property
     def editor(self) -> Editor:

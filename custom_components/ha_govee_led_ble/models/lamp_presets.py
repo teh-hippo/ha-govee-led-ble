@@ -37,7 +37,7 @@ class DevicePresets:
     add: Callable[[tuple[LampPreset, ...], PresetValue], tuple[tuple[LampPreset, ...], list[bytes]]]
     reorder: Callable[[tuple[LampPreset, ...], tuple[LampPreset, ...]], list[bytes]]  # current, then wanted
     delete: Callable[[tuple[LampPreset, ...], int], list[bytes]]
-    combined: bool = False  # answered in the frames that otherwise carry combined status
+    combined: bool  # answered in the frames that otherwise carry combined status
 
 
 @dataclass(frozen=True, slots=True)

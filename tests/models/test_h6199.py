@@ -299,7 +299,7 @@ def test_palette_music_is_sent_at_one_speed() -> None:
 
 
 def test_protocol_1_1_accepts_the_temperature_it_was_sent_beside_a_picked_colour() -> None:
-    whites = KelvinRange(2000, 9000)
+    whites = KelvinRange(2000, 9000, palette_aliases=False)
     assert colour_or_its_reported_white((255, 0, 0), 2000, whites)
     assert not colour_or_its_reported_white((255, 0, 0), 9000, whites)
     assert not colour_or_its_reported_white(4000, 2000, whites)

@@ -1,7 +1,7 @@
 """Shared vocabulary for model files. Data shapes only; a typo fails at import."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import KW_ONLY, dataclass, replace
+from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Literal, NamedTuple, Protocol
@@ -11,11 +11,9 @@ from ..protocol.converters import (
     RGB_WHITE,
     BarMask,
     KelvinRange,
-    brightness_percent,
 )
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
-    parts,
     standard_commands,
 )
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
@@ -200,7 +198,7 @@ type ControlName = str  # an entity's translation key and unique-ID suffix
 @dataclass(frozen=True)
 class SwitchSpec:
     register: RegisterName
-    visible_default: bool = True
+    visible_default: bool = field(kw_only=True)
     reported_in: ReadName | None = None  # None: the reply of the same name
     registered_as: str | None = None  # the entity's lasting ID, where it is not the control's name
 
@@ -214,8 +212,8 @@ class SelectSpec:
     register: RegisterName
     options: tuple[tuple[str, int], ...]
     _: KW_ONLY
-    visible_default: bool = True
-    enabled_default: bool = True
+    visible_default: bool
+    enabled_default: bool
     reported_in: ReadName | None = None  # None: the reply of the same name
 
     @property
@@ -236,7 +234,7 @@ class SensorSpec:
 class NumberSpec:
     read: ReadName
     _: KW_ONLY
-    enabled_default: bool = False
+    enabled_default: bool
     register: RegisterName | None = None
     bounds: tuple[int, int] | None = None
 
@@ -259,6 +257,7 @@ INSTALLATION_DIAGRAMS = SelectSpec(
     Register.STRIP_DIRECTION,
     (("diagram_1", 3), ("diagram_2", 4), ("diagram_3", 2), ("diagram_4", 5)),
     enabled_default=False,
+    visible_default=True,
 )
 
 CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
@@ -267,13 +266,12 @@ CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
             Register.POWER_ON_BEHAVIOUR,
             (("previous", 0), ("on", 1), ("off", _POWER_ON_OFF)),
             visible_default=False,
+            enabled_default=True,
         ),
-        Control.GRADUAL: SwitchSpec(Register.GRADUAL),
-        Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT),
+        Control.GRADUAL: SwitchSpec(Register.GRADUAL, visible_default=True),
+        Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT, visible_default=True),
         Control.CAMERA_POSITION: SelectSpec(
-            Register.CAMERA_POSITION,
-            (("top", 0), ("bottom", 1)),
-            enabled_default=False,
+            Register.CAMERA_POSITION, (("top", 0), ("bottom", 1)), enabled_default=False, visible_default=True
         ),
         Control.CAMERA_STATUS: SensorSpec(
             Read.CAMERA_STATUS,
@@ -281,7 +279,10 @@ CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
         ),
         Control.LIGHT_COUNT: NumberSpec(Read.PHYSICAL_IC_COUNT, enabled_default=False),
         Control.CONFIGURED_STRINGS: SelectSpec(
-            Register.CONFIGURED_STRINGS, tuple((str(count), count) for count in range(1, 10))
+            Register.CONFIGURED_STRINGS,
+            tuple((str(count), count) for count in range(1, 10)),
+            visible_default=True,
+            enabled_default=True,
         ),
     }
 )
@@ -308,32 +309,15 @@ ACK: Literal["ack"] = "ack"
 # What confirms a capability: an acknowledged write (write-only capabilities), or a fresh reply to a read.
 type Evidence = Literal["ack"] | ReadName
 
-# How a standard lamp confirms each capability; a model names only where it differs.
-STANDARD_CONFIRM: Mapping[Capability, Evidence] = MappingProxyType(
-    {
-        Capability.POWER: Read.POWER,
-        Capability.BRIGHTNESS: Read.BRIGHTNESS,
-        # Whole-strip colour trusts the ACK: page reads cost a second per change; the poll re-reads them.
-        Capability.RGB: ACK,
-        Capability.COLOUR_TEMP: ACK,
-        Capability.SEGMENT_RGB: Read.SEGMENTS,
-        Capability.SEGMENT_BRIGHTNESS: Read.SEGMENTS,
-        Capability.SEGMENT_COLOUR_TEMP: Read.SEGMENTS,
-        Capability.SCENE: Read.COLOUR_MODE,
-        Capability.MUSIC: Read.COLOUR_MODE,
-        Capability.VIDEO: Read.COLOUR_MODE,
-    }
-)
-
 
 @dataclass(frozen=True)
 class Writers:
     """Writers selected by the resolved product."""
 
-    power: Callable[[bool], bytes] = standard_commands.power
-    brightness: Callable[[int], bytes] = standard_commands.brightness
-    music_selector: Callable[..., bytes] = standard_commands.music_selector
-    part_enable: Callable[[int, bool], bytes] = parts.enable
+    power: Callable[[bool], bytes]
+    brightness: Callable[[int], bytes]
+    music_selector: Callable[..., bytes]
+    part_enable: Callable[[int, bool], bytes]
     part_mask: Callable[[int], bytes] | None = None
 
 
@@ -342,9 +326,9 @@ class StandardCommands:
     """Command axis: the standard "33" frame and its selectors."""
 
     kelvin: KelvinRange
-    brightness: Callable[[int], int] = brightness_percent  # a percentage to what the frame carries
-    writers: Writers = Writers()
-    kelvin_direct_rgb: Rgb = RGB_WHITE
+    brightness: Callable[[int], int]  # a percentage to what the frame carries
+    writers: Writers
+    kelvin_direct_rgb: Rgb
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
     kelvin_groups: tuple[tuple[int, ...], ...] = ()
 
@@ -443,7 +427,7 @@ __all__ = [
     "PALETTE_MARQUEE",
     "PALETTE_STREAM",
     "RED",
-    "STANDARD_CONFIRM",
+    "RGB_WHITE",
     "STRING_COUNTS",
     "VIOLET",
     "YELLOW",

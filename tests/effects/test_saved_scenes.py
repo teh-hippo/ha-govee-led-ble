@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content,
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneOperation, SceneType
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.product import Operations, Resolved, Specification
+from custom_components.ha_govee_led_ble.models.product import Operations, Reports, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
 from custom_components.ha_govee_led_ble.protocol.transport import Upload, uploads
@@ -83,14 +83,19 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
         LISTED_CEILING_MODEL,
         product=replace(CEILING_MODEL, sku="HMATRIXSCENE"),
         declarations=(
-            Specification.light(power=Operations.power),
+            Specification.light(power=Operations.power, confirm_rgb=Reports.ack, confirm_white=Reports.ack),
             Specification.scenes(
                 SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue),
                 SceneRoute(
+                    scene_formats=frozenset(),
+                    uploads=True,
+                    selects_every_scene=False,
+                    confirm_start=False,
                     operations=frozenset({SceneOperation.NATIVE}),
                     native_upload=_upload,
                     native_speeds=choices.scene_speeds(),
                 ),
+                confirm=Reports.mode,
             ),
         ),
     )

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..music import music_for_parts
 from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
@@ -34,6 +35,8 @@ _PALETTE_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Touching",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -44,6 +47,8 @@ _PALETTE_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "hopping",
@@ -69,6 +74,8 @@ _PALETTE_MODES = (
         supports_calm=False,
         label=music_labels.HOPPING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "fusion",
@@ -79,6 +86,8 @@ _PALETTE_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.FUSION,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "luminous",
@@ -89,6 +98,8 @@ _PALETTE_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "fantasy",
@@ -99,6 +110,8 @@ _PALETTE_MODES = (
         supports_calm=False,
         label="Fantasy",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -112,6 +125,8 @@ _SOFT_AND_SPRING_MODES = (
         supports_calm=False,
         label=music_labels.STIPPLING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "splash",
@@ -122,6 +137,8 @@ _SOFT_AND_SPRING_MODES = (
         supports_calm=False,
         label=music_labels.SPLASH,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spring",
@@ -132,6 +149,8 @@ _SOFT_AND_SPRING_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SPRING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -153,6 +172,8 @@ _PART_SOFT_AND_SPRING_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.STRIKE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -165,6 +186,8 @@ _NONE = MusicMode(
     supports_calm=False,
     label=music_labels.NONE,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 _POLE = (
@@ -178,6 +201,8 @@ _POLE = (
         supports_calm=False,
         label=music_labels.TORCH,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     *_PART_SOFT_AND_SPRING_MODES,
     _NONE,
@@ -194,6 +219,8 @@ _BASE = (
         supports_calm=False,
         label=music_labels.WHIRLWIND,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     *(
         replace(mode, preset=_PALETTE, colour_modes=(), default_colour_mode=None) if mode.slug == "splash" else mode
@@ -214,4 +241,6 @@ MUSIC = counted_palette(
     ),
     *_PALETTE_MODES,
     *_SOFT_AND_SPRING_MODES,
+    upload=music_body,
+    starts=selector,
 )

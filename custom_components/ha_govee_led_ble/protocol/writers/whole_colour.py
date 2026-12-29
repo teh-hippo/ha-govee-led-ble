@@ -1,7 +1,7 @@
 """Whole-device colour, through the standard writer's arguments."""
 
 from .. import load_generated_class
-from ..converters import WHITE_SWATCHES, KelvinRange, Rgb, shown_rgb
+from ..converters import KelvinRange, Rgb, shown_rgb
 from ..frame import child, rgb_node, serialize_frame
 
 Whole = load_generated_class("whole_colour", "WholeColour")
@@ -29,8 +29,8 @@ def picker_static_colour(
     preview: Rgb,
     mask: int,
     *,
-    swatches: KelvinRange = WHITE_SWATCHES,
-    white_rgb_in_both_fields: bool = False,
+    swatches: KelvinRange,
+    white_rgb_in_both_fields: bool,
 ) -> bytes:
     """Keep the picked RGB; an exact white-palette match also carries its temperature and canonical colour."""
     if kelvin and white_rgb_in_both_fields:

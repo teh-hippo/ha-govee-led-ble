@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from ...protocol.transport import Upload
 from ...protocol.writers.effect_bodies import Subtype
-from ..separate_presets import separate_presets
+from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, no_sound, separate_presets
 
 _STORED_LAYERS = 5
 
@@ -16,4 +16,11 @@ def _stored(upload: Upload) -> Upload:
     return replace(upload, subtype=_STORED_LAYERS, body=upload.body[1:])
 
 
-PRESETS = separate_presets(colours=6, scenes=8, stored=_stored)
+PRESETS = separate_presets(
+    colours=6,
+    scenes=8,
+    operations=SHARED_OPERATIONS,
+    music_code_bytes=SCENE_CODE_BYTES,
+    stored=_stored,
+    scene_sound=no_sound,
+)

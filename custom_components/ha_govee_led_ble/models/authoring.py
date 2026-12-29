@@ -3,9 +3,8 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
-from ..protocol.writers import effect_bodies
 from .music import Rgb
 
 _FAMILY_CODE_MAX = 0xFF
@@ -52,7 +51,7 @@ class PaintSpec:
     # The lamp's own upload: effect, speed, brightness, background and its level, then each colour with its positions.
     body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None
     # True when the editor offers every light and sends a count or position past 255 as its remainder after 256.
-    counts_wrap: bool = False
+    counts_wrap: bool
 
     def __post_init__(self) -> None:
         if self.default_style not in {style.key for style in self.styles}:
@@ -80,7 +79,8 @@ class PaletteFamily:
     fixed_speed: int | None = None
     secondary_default: Rgb | None = None
     speed_min: int | None = None
-    speed_default: int | None = None
+    speed_default: int = field(kw_only=True)
+    rate: Literal["speed", "sensitivity"] = field(kw_only=True)  # what the speed setting means to the user
     colours_default: tuple[Rgb, ...] = ()
 
 
@@ -108,6 +108,7 @@ class PaletteEffect:
     key: str
     label: str
     styles: tuple[PaletteSubstyle, ...]
+    rate: Literal["speed", "sensitivity"]
 
     def offer(
         self,
@@ -116,7 +117,7 @@ class PaletteEffect:
         combines: bool,
         label: str | None = None,
         fixed_speed: int | None = None,
-        speed_default: int | None = None,
+        speed_default: int,
         colours_default: tuple[Rgb, ...] = (),
     ) -> PaletteFamily:
         named = {style.key: style for style in self.styles}
@@ -130,6 +131,7 @@ class PaletteEffect:
             supports_multi=combines,
             fixed_speed=fixed_speed,
             speed_default=speed_default,
+            rate=self.rate,
             colours_default=colours_default,
         )
 
@@ -143,9 +145,9 @@ _DIRECTION_STYLES = (
     PaletteSubstyle(9, "clockwise", "Clockwise"),
     PaletteSubstyle(10, "counter_clockwise", "Counterclockwise"),
 )
-PALETTE_FADE = PaletteEffect(0, "fade", "Fade", _SECTION_STYLES)
-PALETTE_JUMPING = PaletteEffect(1, "jumping", "Jumping", _SECTION_STYLES)
-PALETTE_BLINKING = PaletteEffect(2, "blinking", "Twinkle", _SECTION_STYLES)
+PALETTE_FADE = PaletteEffect(0, "fade", "Fade", _SECTION_STYLES, "speed")
+PALETTE_JUMPING = PaletteEffect(1, "jumping", "Jumping", _SECTION_STYLES, "speed")
+PALETTE_BLINKING = PaletteEffect(2, "blinking", "Twinkle", _SECTION_STYLES, "speed")
 PALETTE_MARQUEE = PaletteEffect(
     3,
     "marquee",
@@ -155,6 +157,7 @@ PALETTE_MARQUEE = PaletteEffect(
         PaletteSubstyle(4, "gathered", "Gather"),
         PaletteSubstyle(5, "dispersive", "Disperse"),
     ),
+    "speed",
 )
 PALETTE_MUSIC = PaletteEffect(
     4,
@@ -165,10 +168,11 @@ PALETTE_MUSIC = PaletteEffect(
         PaletteSubstyle(6, "spectrum", "Spectrum"),
         PaletteSubstyle(7, "rolling", "Rolling"),
     ),
+    "sensitivity",
 )
-PALETTE_STREAM = PaletteEffect(8, "stream", "Chasing", _DIRECTION_STYLES)
-PALETTE_FLOW = PaletteEffect(9, "flow", "Rainbow", _DIRECTION_STYLES)
-PALETTE_CHASE = PaletteEffect(10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),))
+PALETTE_STREAM = PaletteEffect(8, "stream", "Chasing", _DIRECTION_STYLES, "speed")
+PALETTE_FLOW = PaletteEffect(9, "flow", "Rainbow", _DIRECTION_STYLES, "speed")
+PALETTE_CHASE = PaletteEffect(10, "chase", "Crossing", (PaletteSubstyle(0, "default", "Default"),), "speed")
 
 
 @dataclass(frozen=True)
@@ -191,7 +195,7 @@ class PaletteSpec:
     combined_max: int = field(kw_only=True)  # how many effects one design can combine
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
     templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID
-    own_subtype: int = effect_bodies.Subtype.native_layers
+    own_subtype: int | None = None  # what a body the lamp builds itself travels as
 
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:

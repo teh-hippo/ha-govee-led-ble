@@ -92,7 +92,7 @@ def _edit_sparkle(
     layers: tuple[LayeredLayerSpec, ...], colours: tuple[Rgb, ...], background: tuple[Rgb, ...], speed: int
 ) -> tuple[LayeredLayerSpec, ...]:
     """The page offers no brightness: sparkles always run from dark to full."""
-    return edit_sparkle(layers, colours, background, speed, (0, 255))
+    return edit_sparkle(layers, colours, background, speed, (0, 255), dimmest_background=20)
 
 
 def _edit_shower(

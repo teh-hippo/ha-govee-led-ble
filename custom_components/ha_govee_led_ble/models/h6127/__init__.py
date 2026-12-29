@@ -14,9 +14,10 @@ from ..identity import (
     name_form,
     unnamed,
 )
-from ..product import Declaration, Lights, Observation, Operations, Reports, Specification, Unit, White
+from ..product import ColourRead, Declaration, Lights, Observation, Operations, Reports, Specification, Unit, White
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
+    RGB_WHITE,
     StaticColour,
     calm_by_default,
     colour_from_mode_reply_not_mode_0b,
@@ -40,15 +41,17 @@ _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22,
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
-identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
+identity_reads = connect_reads(versions=("firmware", "hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
 
 
 # Without a protocol ID, from 1.03.01, the device page asks only for power, every two seconds, and for the mode once
 # power changes.  It never reads brightness or the section pages, and reads no mode after a scene or effect, so these
 # writes stand on their acknowledgement.  It sizes the sketch tab to the light count the lamp reports unasked.
 _POWER_HEARTBEAT = (
-    Reports.on_connect(ConnectRead(Read.POWER)),
+    Reports.on_connect(ConnectRead(Read.POWER, optional=False, unless_known=False)),
     Reports.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)),
     Reports.after_power_change(Read.COLOUR_MODE),
 )
@@ -70,10 +73,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     # From 1.03.01 music and custom effects follow the protocol ID; without one only the device page's palettes remain.
     own_editors = not segmented
     heartbeat_only = unit.name_chosen and segmented
-    trusted = read.ack if heartbeat_only else None
-    white = via.kelvin(2000, 9000) if shared_reader else via.kelvin(2700, 6500)
+    trusted, trusted_level = (read.ack, read.ack) if heartbeat_only else (read.mode, read.brightness)
+    trusted_section: ColourRead | Observation = read.ack if heartbeat_only else Read.SEGMENTS
+    white = (
+        via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
+        if shared_reader
+        else via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
+    )
     colour = _colour(white, levels=levels, segmented=segmented, shared_reader=shared_reader)
-    brightness = via.scaled(6, 254) if unit.hardware_1x else via.percent
+    brightness = via.scaled(6, 254, confirm=trusted_level) if unit.hardware_1x else via.percent(confirm=trusted_level)
     lights = 50
     # The reported count is a signed 16-bit value the sketch tab takes as it is.  Below 1.03.01 the device page never
     # reads it.
@@ -85,16 +93,24 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(
         power=via.power,
-        brightness=brightness(confirm=read.ack) if heartbeat_only else brightness,
+        brightness=brightness,
         rgb=colour,
         white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     if segmented:
-        yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
+        yield spec.sections(
+            15,
+            rgb=colour,
+            brightness=via.set_section_levels if levels else None,
+            confirm=trusted_section,
+            confirm_brightness=trusted_section if levels else None,
+        )
     if pair is None and segmented:
         yield spec.settings(via.gradual_14(recover=False))
     elif pair == "10/3" or segmented:
-        yield spec.settings(via.gradual_14 if one else via.gradual)
+        yield spec.settings(via.gradual_14(recover=True) if one else via.gradual(recover=True))
     if fw.at_least("1.04.00") or (segmented and pair != "1/1"):
         # Below 1.04.00 only protocols 1/2 and 10/2 leave scenes out by their format.
         unfiltered = fw.below("1.04.00") and pair not in ("1/2", "10/2")
@@ -127,9 +143,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
     if segmented and not unit.name_chosen:
         yield spec.reports(
-            read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels)
+            read.sections(
+                3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels, combined=False
+            )
         )
-    yield spec.reports(read.mode if shared_reader else read.mode(unused=_SECTION_CONTROLLER_MODES))
+    yield spec.reports(read.mode if shared_reader else read.mode_without(_SECTION_CONTROLLER_MODES))
 
 
 def _colour(white: White, *, levels: bool, segmented: bool, shared_reader: bool) -> StaticColour:
@@ -152,12 +170,22 @@ def _colour(white: White, *, levels: bool, segmented: bool, shared_reader: bool)
 
 
 def _own_editors(
-    unit: Unit, spec: Specification, via: Operations, *, full: bool, ten: bool, confirm: Observation | None
+    unit: Unit, spec: Specification, via: Operations, *, full: bool, ten: bool, confirm: Observation
 ) -> Iterator[Declaration]:
     """The lamp's own music, with its own palettes, which combine from 1.01.20, or protocol 10/3's full editors."""
-    yield spec.music(PLAIN_MUSIC, via.plain_music, sensitivity=(0, 99), confirm=confirm)
+    yield spec.music(
+        PLAIN_MUSIC,
+        via.plain_music,
+        sensitivity=(0, 99),
+        confirm=confirm,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     if full:
-        yield spec.design(unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True), via.upload_then_start)
+        yield spec.design(
+            unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True), via.upload_then_start, confirm=Reports.mode
+        )
         yield _layers(unit, spec, via, levels=False)
         return
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.01.20"))
@@ -198,10 +226,15 @@ def _editors(
         via.music if ten else via.masked_music,
         sensitivity=(0, 99),
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
+        confirm=Reports.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
         via.upload_then_start if ten else via.counted_upload_then_start.with_before_write_interval(0.12),
+        confirm=Reports.mode,
     )
     if fw.at_least("1.04.00") or ten or pair == "1/2":
         yield _layers(unit, spec, via, levels=levels)
@@ -211,11 +244,11 @@ def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
     if levels:
         layers = layers.with_authored_brightness_algorithm(1)
-    return spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
+    return spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=Reports.mode)
 
 
 def _paint(
-    unit: Unit, spec: Specification, via: Operations, *, any_slot: bool, lights: Lights, confirm: Observation | None
+    unit: Unit, spec: Specification, via: Operations, *, any_slot: bool, lights: Lights, confirm: Observation
 ) -> Declaration:
     """The sketch tab always starts Paint as number 800; with section brightness the DIY page offers any slot."""
     upload = via.upload_then_start if any_slot else via.upload_then_start(fixed=800)

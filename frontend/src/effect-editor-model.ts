@@ -149,7 +149,7 @@ export function blankCustomEffect(
   if (!chosenStyle) throw new Error("The device catalogue has no matching style.");
   const pair = { family: selected.family, style: chosenStyle.style };
   const minRate = kind === "palette_combined" ? selected.multi_rate_min : selected.rate_min;
-  const speed = Math.max(minRate, Math.min(selected.rate_default ?? 50, selected.rate_max));
+  const speed = Math.max(minRate, Math.min(selected.rate_default, selected.rate_max));
   const bounds = paletteBounds(palette, [pair]);
   const colours = fitPalette(selected.palette_default ?? defaultPalette(catalogue), bounds, palette.default_palette);
   return kind === "palette_combined"
@@ -230,11 +230,11 @@ function defaultPalette(catalogue?: ModelEffectCatalogue): RGB[] {
   return Array.from({ length: count }, (_, index) => cloneRgb(colours[index % colours.length]));
 }
 
-export function uniquePaintedPalette(content: PaintedContent): RGB[] {
+export function uniquePaintedPalette(content: PaintedContent, maximum: number): RGB[] {
   const palette: RGB[] = [];
   for (const colour of content.segments) {
     if (colour && !palette.some(existing => sameRgb(existing, colour))) palette.push(cloneRgb(colour));
-    if (palette.length === 8) break;
+    if (palette.length === maximum) break;
   }
   return palette;
 }

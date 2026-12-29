@@ -13,11 +13,12 @@ from .sounds import SOUNDS
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
-identity_reads = connect_reads()
+identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     part_poll=Clock.EVERY_POLL,
     pacing=Pacing(identity_interval=0.0),
+    bulk_partial=False,
 )
 
 
@@ -26,7 +27,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
 
     yield spec.colour_pieces(1)
-    yield spec.light(power=via.power, brightness=via.percent)
+    yield spec.light(
+        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+    )
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(
         projector.SWITCHES["projector_pairing"],
@@ -38,11 +41,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield projector.APPEARANCE if live else projector.APPEARANCE_SPLIT
     if not live:
         yield spec.actions(projector.DISCONNECT_SPEAKER)
-    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(scene_wait))
+    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(scene_wait), confirm=read.mode)
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),
         via.upload_then_start("a3", require=read.prefix_status, confirm_start=True),
+        confirm=read.mode,
     )
 
     yield PRESETS

@@ -19,6 +19,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Read,
     VideoSetting,
 )
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import CompiledSubmission
@@ -36,12 +37,19 @@ from tests.studio_client import SESSION, live, ws
 
 
 def _inline(unit, spec, via, read, *, three=True):
-    yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
+    yield spec.light(
+        power=via.power,
+        rgb=SECTIONED,
+        white=via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False),
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
     yield spec.video(
         ("movie", "game"),
         video(three_styles=three, zones=True),
         sound=True,
-        edges=via.edge_levels,
+        edges=via.edge_levels(preserve_pair=False, start=None, editor_start=100),
+        border=False,
     )
     yield spec.reports(read.mode, read.video)
 

@@ -29,9 +29,9 @@ def _finish() -> list[bytes]:
 
 
 RING_CALIBRATION = (
-    Action("begin_ring_calibration", partial(_step, "enter")),
-    Action("turn_ring_left", partial(_step, "turn", "left")),
-    Action("turn_ring_right", partial(_step, "turn", "right")),
-    Action("finish_ring_calibration", _finish),
-    Action("cancel_ring_calibration", partial(_step, "leave")),
+    Action("begin_ring_calibration", partial(_step, "enter"), rearranges=False, button=True),
+    Action("turn_ring_left", partial(_step, "turn", "left"), rearranges=False, button=True),
+    Action("turn_ring_right", partial(_step, "turn", "right"), rearranges=False, button=True),
+    Action("finish_ring_calibration", _finish, rearranges=False, button=True),
+    Action("cancel_ring_calibration", partial(_step, "leave"), rearranges=False, button=True),
 )

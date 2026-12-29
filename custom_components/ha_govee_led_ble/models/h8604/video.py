@@ -118,16 +118,17 @@ BOX = VideoControl(
     "hdmi_box_light",
     "Box light",
     (
-        VideoSwitch("box_enabled", "Box light"),
+        VideoSwitch("box_enabled", "Box light", default=False),
         _level("box_brightness", "Box brightness"),
         VideoSwitch("box_automatic", "Automatic", default=True),
         VideoNumber("box_selection", "Selection", _STARTING_BOX_COLOUR, _BOX_COLOURS[0], _BOX_COLOURS[-1]),
     ),
     _box_light,
+    partial=False,
 )
-_INPUT = VideoControl("hdmi_input", "HDMI input", (VideoNumber("hdmi_input", "Input", 1, 1, 4),), _input)
+_INPUT = VideoControl("hdmi_input", "HDMI input", (VideoNumber("hdmi_input", "Input", 1, 1, 4),), _input, partial=False)
 _SENSITIVITY = VideoControl(
-    "video_sensitivity", "Sensitivity", (_level("video_sensitivity", "Sensitivity"),), _sensitivity
+    "video_sensitivity", "Sensitivity", (_level("video_sensitivity", "Sensitivity"),), _sensitivity, partial=False
 )
 _STANDARD_COLOURS = ("yellow", "blue", "purple")
 
@@ -136,7 +137,12 @@ def controls(*, hdr: bool) -> tuple[VideoControl, ...]:
     """HDR adds a red calibration."""
     colours = (*_STANDARD_COLOURS, "red") if hdr else _STANDARD_COLOURS
     levels = tuple(_level(f"calibration_{colour}", colour.title()) for colour in colours)
-    return BOX, _INPUT, _SENSITIVITY, VideoControl("colour_calibration", "Colour calibration", levels, _calibration)
+    return (
+        BOX,
+        _INPUT,
+        _SENSITIVITY,
+        VideoControl("colour_calibration", "Colour calibration", levels, _calibration, partial=False),
+    )
 
 
 _VIDEO = VideoContract(
@@ -146,12 +152,17 @@ _VIDEO = VideoContract(
     levels=(1, 100),
     authoring=VideoSettings(whole_screen=True, saturation=PERCENT_MAX, sound_effects=False, softness=50, brightness=50),
     confirms=("whole_screen", "softness", "sound_effects", "saturation"),
+    brightness_start=None,
 )
 _HDR_VIDEO = replace(
     _VIDEO,
     observe=_observe_hdr,
     carried=(_KEPT_SATURATION,),
-    apart=(VideoControl("video_saturation", "Saturation", (_level("saturation", "Saturation"),), _saturation),),
+    apart=(
+        VideoControl(
+            "video_saturation", "Saturation", (_level("saturation", "Saturation"),), _saturation, partial=False
+        ),
+    ),
 )
 
 
@@ -228,4 +239,10 @@ OWN = OwnProtocol(
     replies={Read.HARDWARE.value: _hardware, "display_setting": _display_setting, "detail": _detail},
 )
 
-CALIBRATE_HDR = Action("calibrate_hdr", partial(video_settings.calibrate, "hdr_calibration"), then=("hdr_calibration",))
+CALIBRATE_HDR = Action(
+    "calibrate_hdr",
+    partial(video_settings.calibrate, "hdr_calibration"),
+    then=("hdr_calibration",),
+    rearranges=False,
+    button=True,
+)

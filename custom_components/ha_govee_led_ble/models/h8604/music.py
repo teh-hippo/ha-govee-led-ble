@@ -16,6 +16,8 @@ MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -24,6 +26,8 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -32,6 +36,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -40,6 +46,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 

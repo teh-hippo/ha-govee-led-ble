@@ -13,7 +13,7 @@ import yaml  # type: ignore[import-untyped]
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Part, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import ACK, KelvinRange, ProtocolId, Read, StandardCommands
+from custom_components.ha_govee_led_ble.models.vocab import ACK, KelvinRange, ProtocolId, Read
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -1084,8 +1084,8 @@ def test_music_reply_replaces_previous_settings(listening_device, advertised: bo
 def test_reads_and_colour_confirmation_ignore_command_settings(sku: str) -> None:
     key = ("colour", 1)
     for model in MODELS[sku].variants:
-        commands = StandardCommands(
-            kelvin=KelvinRange(3000, 5000, palette_aliases=not model.commands.kelvin.palette_aliases)
+        commands = replace(
+            model.commands, kelvin=KelvinRange(3000, 5000, palette_aliases=not model.commands.kelvin.palette_aliases)
         )
         alternate = replace(model)
         with patch("custom_components.ha_govee_led_ble.models.product.bind_commands", return_value=commands):

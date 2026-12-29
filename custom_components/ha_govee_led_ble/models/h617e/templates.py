@@ -1,5 +1,7 @@
 """The strip's layer templates and what their editors change."""
 
+from functools import partial
+
 from ..layer_patterns import (
     bloom_layers,
     brilliant_layers,
@@ -18,6 +20,10 @@ from ..layer_patterns import (
 )
 from ..layered_presets import Colours, Interval, LayeredPreset, Level, TemplateEditor
 from ..music import BLUE, GREEN, MUSIC_PALETTE, RED
+
+_DIMMEST_BACKGROUND = 20
+_EDIT_BRILLIANT = partial(edit_brilliant, dimmest_background=_DIMMEST_BACKGROUND)
+_EDIT_SPARKLE = partial(edit_sparkle, dimmest_background=_DIMMEST_BACKGROUND)
 
 STARTED_WHILE_EDITING = 2002
 
@@ -73,14 +79,14 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
             reply="prefix_status",
         )
         for identifier, scene, name, editor in (
-            (20, 501, "Brilliant1", TemplateEditor(brilliant, edit_brilliant, brilliant_settings)),
-            (21, 501, "Brilliant2", TemplateEditor(brilliant_sharp, edit_brilliant, brilliant_settings)),
+            (20, 501, "Brilliant1", TemplateEditor(brilliant, _EDIT_BRILLIANT, brilliant_settings)),
+            (21, 501, "Brilliant2", TemplateEditor(brilliant_sharp, _EDIT_BRILLIANT, brilliant_settings)),
             (22, 502, "Colorful starry sky", TemplateEditor(starry_sky_layers(), edit_starry_sky, sky_settings)),
             (23, 503, "Colorful meteor1", TemplateEditor(meteor, edit_meteor, meteor_settings)),
             (24, 503, "Colorful meteor2", TemplateEditor(meteor_reverse, edit_meteor, meteor_settings)),
             (25, 504, "Colorful meteor shower1", TemplateEditor(shower, edit_shower, shower_settings)),
             (26, 504, "Colorful meteor shower2", TemplateEditor(shower_reverse, edit_shower, shower_settings)),
-            (27, 505, "Sparkle", TemplateEditor(sparkle_layers(), edit_sparkle, sparkle_settings)),
+            (27, 505, "Sparkle", TemplateEditor(sparkle_layers(), _EDIT_SPARKLE, sparkle_settings)),
             (28, 506, "Bloom1", TemplateEditor(bloom, edit_bloom, bloom_settings)),
             (29, 506, "Bloom2", TemplateEditor(bloom_reverse, edit_bloom, bloom_settings)),
             (30, 506, "Bloom3", TemplateEditor(bloom_out, edit_bloom, bloom_settings)),

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { fadeCompanion, fadeCompanionOptions, fadeDirectionOptions } from "../../src/fade-editor";
 import type { FadePart, FadeTemplate } from "../../src/types";
 
-const item = (target: string, extra: Partial<FadeTemplate> = {}): FadeTemplate => ({ id: `template:${target}`, label: target, target, palette_min: 2, ...extra });
+const item = (target: string, extra: Partial<FadeTemplate> = {}): FadeTemplate => ({ id: `template:${target}`, label: target, target, palette: [2, 8], speed: [1, 100], flow_rate: [0, 100], ...extra });
 
 test("the direction select marks the stored direction rather than the first option", () => {
   const part: FadePart = { target: "top_fade", speed: 50, palette: [[1, 2, 3]], direction: "turn_back" };

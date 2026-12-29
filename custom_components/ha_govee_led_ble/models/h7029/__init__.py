@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
+    RGB_WHITE,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -16,14 +17,16 @@ from .effects import LAYERS, PALETTE
 
 protocols = ("1/1",)
 name_chosen = False
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
-identity_reads = connect_reads(query="configured_strings")
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
+identity_reads = connect_reads(query="configured_strings", versions=("firmware", "hardware"))
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
@@ -35,16 +38,33 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.settings(installation)
 
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(bulbs, rgb=colour, brightness=via.set_section_levels)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
+    yield spec.sections(
+        bulbs, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+    )
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.scenes(
+        unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+    )
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
-    yield spec.design(unit.menu.layers(LAYERS, blank=BLANK_LAYER), layers.with_authored_before_write_interval(0.0))
+    yield spec.design(
+        unit.menu.layers(LAYERS, blank=BLANK_LAYER), layers.with_authored_before_write_interval(0.0), confirm=read.mode
+    )
 
-    on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
-    yield spec.reports(read.mode, read.sections(3), on_connect)
+    on_connect = read.on_connect(
+        ConnectRead(Read.BRIGHTNESS, optional=False, unless_known=False),
+        ConnectRead(Read.POWER, optional=False, unless_known=False),
+        ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None), on_connect)
 
 
 def identify(evidence: Advertised) -> Decision:

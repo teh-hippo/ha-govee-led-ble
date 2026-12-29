@@ -6,6 +6,7 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
+from ...protocol.writers.effect_bodies import Subtype
 from ..editing import Editor, EffectError, integer, rgb
 
 _WIRE = schema_root("h6020")
@@ -125,8 +126,8 @@ def controls() -> dict[str, dict[str, Any]]:
     """Choice controls supplement the RGB and boolean fields present in each default."""
     return {
         name: {
-            "speed_min": spec.speed_min,
-            "palette_min": spec.palette_min,
+            "speed": [spec.speed_min, _MAX_SPEED],
+            "palette": [spec.palette_min, _MAX_COLOURS],
             "options": spec.options(),
             "ranges": {},
             "labels": _LABELS.get(name, {}),
@@ -191,4 +192,4 @@ def encode(content: Mapping[str, Any]) -> bytes:
     return _body(name, speed, tuple(rgb(value, "palette") for value in palette), **params)
 
 
-MOTION = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode)
+MOTION = Editor(lambda: {"spatial": defaults(), "spatial_controls": controls()}, encode, subtype=Subtype.native_layers)

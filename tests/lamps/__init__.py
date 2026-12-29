@@ -12,7 +12,8 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
-from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.bulk import BULK
@@ -42,26 +43,55 @@ _load_schemas()
 
 
 def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
-    yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
+    yield spec.sections(
+        15,
+        rgb=SECTIONED,
+        white=white,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+    )
+    yield spec.music(
+        strip_music,
+        via.music,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start, confirm=read.mode)
+    yield spec.colour_pieces(15)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
-    yield spec.reports(read.mode, read.sections(3))
+    yield spec.design(
+        unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402), confirm=read.mode
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
 
 
 def _receiver(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power)
+    yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
 
 
 HRGBIC = synthetic(
     "HRGBIC",
     _strip,
-    Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0)),
+    Connection(
+        section_pages_report_static_appearance_in_any_mode=True,
+        pacing=Pacing(identity_interval=0.0),
+        bulk_partial=False,
+    ),
     protocols=("10/1",),
 )
 HTRANSFER = synthetic("HTRANSFER", _receiver, reads=())

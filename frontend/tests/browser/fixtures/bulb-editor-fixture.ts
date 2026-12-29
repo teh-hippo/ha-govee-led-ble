@@ -23,7 +23,7 @@ const catalogue: DeviceCatalogue = {
     effects: ["Flow", "Chase"].map((label, i) => ({
       id: label.toLowerCase(), label, family: i + 1, styles: i ? [{ id: "cycle", label: "Cycle", style: 0 }]
         : [{ id: "down", label: "Down", style: 0 }, { id: "up", label: "Up", style: 3 }],
-      supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_max: 100, category: "single_layer",
+      supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_default: 50, rate_max: 100, category: "single_layer",
     })),
     default_palette: [[38, 215, 197], [51, 103, 238]], palette_min: 1, palette_max: 8, multi_max: 5, speed_min: 0, speed_max: 100,
   },

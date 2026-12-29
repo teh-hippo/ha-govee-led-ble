@@ -40,12 +40,12 @@ export function renderDualSections(content: DualSectionContent, presets: DualSec
         </select>
       </label>
       ${layer ? html`
-        ${slider("speed", "Speed", selected?.speed_min ?? 1, 100)}
+        ${slider("speed", "Speed", ...(selected ?? presets[0]).speed)}
         ${layer.kelvin ? html`
-          ${slider("kelvin", "Colour temperature (K)", ...(selected?.kelvin ?? presets[0].kelvin))}
-          ${slider("parameter", "Brightness", 1, 100)}
+          ${slider("kelvin", "Colour temperature (K)", ...(selected ?? presets[0]).kelvin)}
+          ${slider("parameter", "Brightness", ...(selected ?? presets[0]).brightness)}
         ` : html`
-          <govee-palette-editor .palette=${layer.palette} .minColours=${1} .maxColours=${8} .disabled=${disabled}
+          <govee-palette-editor .palette=${layer.palette} .minColours=${(selected ?? presets[0]).palette[0]} .maxColours=${(selected ?? presets[0]).palette[1]} .disabled=${disabled}
             @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
               update({ palette: detail.palette }, detail.interaction)}
           ></govee-palette-editor>

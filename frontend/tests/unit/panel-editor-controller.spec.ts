@@ -24,7 +24,7 @@ test("scene compositions are authored, saved and reopened in group order", async
     scene_groups: {
       groups: [{ lights: 8, reversed: false }, { lights: 5, reversed: true }],
       scenes: [{ ...first, name: "Sunrise" }, { ...second, name: "Sunset" }],
-      layout: { max_groups: 5, min_group_lights: 5 },
+      layout: { max_groups: 5, min_group_lights: 5, min_lights_to_split: 10 },
     },
   };
   selected.catalogue = decodeModelEffectCatalogue(catalogue);
@@ -285,8 +285,8 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
   catalogue.layered = null;
   catalogue.custom_kinds = ["accumulation"];
   catalogue.accumulations = [
-    { id: "template:native:0", label: "Accumulation 1" },
-    { id: "template:native:1", label: "Accumulation 2" },
+    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [1, 2] },
+    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [1, 2] },
   ];
   const decoded = decodeModelEffectCatalogue(catalogue);
   expect(buildCustomEffectEntries({ catalogue: decoded, libraryItems: [] }, "single-layer").map(item => item.key))
@@ -314,7 +314,7 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
 
 test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target", async (kind, target) => {
   const lamp = device("fade", "TEST");
-  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette_min: 2 };
+  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette: [2, 8], speed: [1, 100], flow_rate: [0, 100] };
   lamp.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), painted: null, palette: null, layered: null, layer_limits: null, custom_kinds: [kind], fades: [preset],
   });
@@ -351,7 +351,7 @@ test("two-section templates keep independent palettes and save a disabled sectio
   const content = { kind: "dual_section", family: 957, basic: false, first: layer, second: null };
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null, layer_limits: null,
-    dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed_min: 1, kelvin: [1000, 10000], content }],
+    dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content }],
   });
   const model = new PanelModel(() => undefined);
   model.devices = [target];
@@ -370,8 +370,8 @@ test("two-section templates keep independent palettes and save a disabled sectio
 test("matrix drafts separate advanced controls and reopen without losing false or numeric values", () => {
   const breathe = { kind: "spatial", motion: "breathe", speed: 0, palette: [[1, 2, 3]] };
   const ball = { ...breathe, motion: "bouncing_ball", speed: 1, background: [0, 0, 0], count: 3, trail: true };
-  const basic = { speed_min: 0, palette_min: 1, advanced: false, options: {}, ranges: {}, labels: {} };
-  const advanced = { ...basic, speed_min: 1, advanced: true, options: { count: [1, 2, 3] } };
+  const basic = { speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} };
+  const advanced = { ...basic, speed: [1, 100], advanced: true, options: { count: [1, 2, 3] } };
   const source = { ...testCatalogue(), custom_kinds: ["spatial"], spatial: [breathe, ball],
     spatial_controls: { breathe: basic, bouncing_ball: advanced } };
   const catalogue = decodeModelEffectCatalogue(source);
@@ -412,7 +412,7 @@ test("spatial drafts apply without asking for a number", async () => {
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null, layer_limits: null,
     spatial, spatial_controls: Object.fromEntries(spatial.map(item => [item.motion,
-      { speed_min: 0, palette_min: 1, advanced: false, options: {}, ranges: {}, labels: {} }])),
+      { speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} }])),
   });
   expect(target.catalogue.spatial).toEqual(spatial);
   const model = new PanelModel(() => undefined);

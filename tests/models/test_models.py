@@ -47,6 +47,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     Video,
 )
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute, SceneRoutes, bind_scenes
 from custom_components.ha_govee_led_ble.models.static_colour import (
     FlaggedOrLowest,
     colour_from_mode_reply_not_mode_0b,
@@ -137,7 +138,15 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
         declarations=(
             *tuple(d for d in model.declarations if d not in (model.music_spec, model.layout)),
             Specification.layout(lights=lights),
-            Specification.music(music, Operations.music, sensitivity=(0, 99)),
+            Specification.music(
+                music,
+                Operations.music,
+                sensitivity=(0, 99),
+                confirm=Reports.mode,
+                keeps_sensitivity=False,
+                keeps_choices=False,
+                keeps_colour=False,
+            ),
         ),
     )
 
@@ -165,8 +174,9 @@ def _needs_reading(model: Resolved, register: Register) -> bool:
 )
 def test_scene_operation_admission(kind: SceneType, version: int, operation: int, default: bool) -> None:
     scene = CatalogueScene("Test", 23, kind, b"", scene_format=version)
-    assert Scenes("test").accepts(scene) is default
-    axis = Scenes("test", operations=frozenset({operation}))
+    plain = replace(SceneRoutes.select_or_upload, scene_formats=frozenset({0}))
+    assert bind_scenes(SceneMenu("test"), plain, confirm=Reports.mode).accepts(scene) is default
+    axis = bind_scenes(SceneMenu("test"), SceneRoute.of(frozenset({operation})), confirm=Reports.mode)
     assert axis.accepts(scene)
     assert not replace(axis, operations=frozenset()).accepts(scene)
     assert replace(axis, uploads=False).accepts(scene) is (kind is SceneType.PLAIN)
@@ -2193,6 +2203,8 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         supports_calm=False,
         label="Piano Keys",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     )
     model = _music_model((custom,), 30)
 
@@ -2207,7 +2219,7 @@ def _with_setting(setting: Operation) -> Resolved:
 
 
 def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:
-    standalone_0 = _with_setting(Operations.power_return)
+    standalone_0 = _with_setting(Operations.power_return(readable=True))
     standalone_2 = _with_setting(Operations.power_return_state)
     assert frames(standalone_0, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410000000000000000000000000000000000eb"
     assert frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410200000000000000000000000000000000e9"
@@ -2277,8 +2289,8 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
         installation = via.strings((1, 2), bulbs=15, nominal=30, reported=range(1, 3))
         yield spec.layout(lights=installation.lights)
-        yield spec.light(power=via.power)
-        yield spec.sections(installation.lights if variable else 14)
+        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+        yield spec.sections(installation.lights if variable else 14, confirm=Read.SEGMENTS, confirm_brightness=None)
         yield spec.settings(installation)
 
     model = replace(PARTS, describe=describe)
@@ -2292,8 +2304,16 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
 def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
         yield spec.layout(lights=15)
-        yield spec.light(power=via.power)
-        yield spec.music(strip_music, via.music, sensitivity=(0, 80 if unit.firmware.at_least("2.00.00") else 99))
+        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+        yield spec.music(
+            strip_music,
+            via.music,
+            sensitivity=(0, 80 if unit.firmware.at_least("2.00.00") else 99),
+            confirm=read.mode,
+            keeps_sensitivity=False,
+            keeps_choices=False,
+            keeps_colour=False,
+        )
 
     model = replace(HRGBIC, describe=describe)
     for version, maximum in (("1.99.99", 99), ("2.00.00", 80)):

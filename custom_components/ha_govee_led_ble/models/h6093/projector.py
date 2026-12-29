@@ -52,21 +52,27 @@ def _number(name: str, low: int) -> NumberSpec:
 
 
 CONTROLS = {
-    "flicker": _control(SwitchSpec("flicker"), stars=True),
+    "flicker": _control(SwitchSpec("flicker", visible_default=True), stars=True),
     "flicker_speed": _control(_number("flicker_speed", 1), stars=True, flicker=True),
-    "movement": _control(SwitchSpec("movement"), stars=True),
+    "movement": _control(SwitchSpec("movement", visible_default=True), stars=True),
     "movement_speed": _control(_number("movement_speed", 1), stars=True, movement=True),
     "aurora_flow_speed": _control(_number("aurora_flow_speed", 0), aurora=True),
     "aurora_change_type": _control(
         SelectSpec(
             "aurora_change_type",
             tuple((name, Wire.LightPattern[name].value) for name in ("gradient", "breathe", "rainbow", "twinkle")),
+            visible_default=True,
+            enabled_default=True,
         ),
         aurora=True,
     ),
     "aurora_effect_speed": _control(_number("aurora_effect_speed", 0), aurora=True),
 }
-CHANNEL_CONTROL = {_SPLIT: _control(SelectSpec(_SPLIT, (("unified", 0), ("split", 1))), aurora=True)}
+CHANNEL_CONTROL = {
+    _SPLIT: _control(
+        SelectSpec(_SPLIT, (("unified", 0), ("split", 1)), visible_default=True, enabled_default=True), aurora=True
+    )
+}
 
 
 def _colour(palette: Any) -> tuple[int, int, int] | None:
@@ -240,12 +246,18 @@ def scene(param: bytes) -> Upload:
     return Upload(Wire.UploadKind.scene, param[1:])
 
 
-DISCONNECT_SPEAKER = Action("disconnect_speaker", disconnect_speaker, while_reported="bluetooth_speaker")
+DISCONNECT_SPEAKER = Action(
+    "disconnect_speaker", disconnect_speaker, while_reported="bluetooth_speaker", rearranges=False, button=True
+)
 SWITCHES = {
     name: Setting(
         name,
         writer=partial(setting, selector),
         spec=SwitchSpec(name, visible_default=visible, reported_in=Read.PARTS),
+        recover=True,
+        readable=True,
+        trusts_ack=False,
+        ack_each=False,
     )
     for name, selector, visible in (
         ("projector_pairing", 2, False),

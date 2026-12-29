@@ -26,4 +26,10 @@ def _indexed_query() -> bytes:
     return standard_queries.query("indexed_parts")
 
 
-INDIVIDUAL_SWITCHES = PartStatus(query=_indexed_query, replies={"indexed_parts": listed_switches}, individual=True)
+INDIVIDUAL_SWITCHES = PartStatus(
+    query=_indexed_query,
+    replies={"indexed_parts": listed_switches},
+    individual=True,
+    remembers_appearance=False,
+    lowest_section_level=0,
+)

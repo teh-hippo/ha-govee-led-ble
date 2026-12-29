@@ -6,6 +6,7 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
+from ...protocol.writers.effect_bodies import Subtype
 from ..editing import EffectError, integer, rgb
 from ..music import BLUE, GREEN, MUSIC_PALETTE, RED, VIOLET, YELLOW
 from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
@@ -100,6 +101,7 @@ def _family(
         supports_multi=False,
         speed_min=0,
         speed_default=speed,
+        rate="speed",
         palette_min=1,
         palette_max=most_colours,
         colours_default=colours,
@@ -117,6 +119,7 @@ _DIRECTION = _Choice(
 _LIGHT_STREAM = _Choice("Light stream", 2, {1: "1", 2: "2", 3: "3"})
 
 PALETTE = PaletteSpec(
+    own_subtype=Subtype.native_layers,
     families=(
         _family(_Effect.fade, "Fade", 1, 3),
         _family(_Effect.jumping, "Jumping", 1, 3),

@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 _WIRE = schema_root("h1ab2")
 _PERCENT = 100
 _PALETTE_MAX = 8
+_DIRECTIONS = (1, 2)
 _RGB_SIZE = 3
 _HEAD_SIZE = 5  # effect, speed, direction, return and colour count
 
@@ -43,7 +44,7 @@ class AccumulationBody(OwnBody):
         }
 
     def studio(self) -> dict[str, Any]:
-        return {}
+        return {"palette": [1, _PALETTE_MAX], "speed": [1, _PERCENT], "directions": list(_DIRECTIONS)}
 
 
 def read(_model: Resolved, content: Mapping[str, Any]) -> AccumulationBody:
@@ -56,7 +57,7 @@ def read(_model: Resolved, content: Mapping[str, Any]) -> AccumulationBody:
         raise EffectError(f"palette needs 1 to {_PALETTE_MAX} entries")
     return AccumulationBody(
         integer(content, "speed", 1, _PERCENT),
-        integer(content, "direction", 1, 2),
+        integer(content, "direction", _DIRECTIONS[0], _DIRECTIONS[-1]),
         returning,
         tuple(rgb(colour, "palette") for colour in colours),
     )

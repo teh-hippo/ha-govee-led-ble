@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlankScreen, EdgeBrightness, VideoIntent, check_video
@@ -33,13 +34,20 @@ _FORGETFUL = replace(CAPTURE_REGION_VIDEO, fresh=replace(CAPTURE_REGION_VIDEO.fr
 
 
 def _picture(unit, spec, via, read, *, settings=False):
-    yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
+    yield spec.light(
+        power=via.power,
+        rgb=SECTIONED,
+        white=via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False),
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
     yield spec.video(
         ("movie", "game"),
         _FORGETFUL,
         sound=True,
-        edges=via.edge_levels if settings else None,
+        edges=via.edge_levels(preserve_pair=False, start=None, editor_start=100) if settings else None,
         blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
+        border=False,
     )
     yield spec.reports(read.mode, read.video)
 

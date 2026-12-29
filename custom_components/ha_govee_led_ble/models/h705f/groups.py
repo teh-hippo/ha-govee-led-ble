@@ -80,5 +80,5 @@ def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
     return {"scene_groups": tuple(zip(data.lengths, data.reversed[: data.num_groups], strict=True))}
 
 
-GROUPS = SceneGrouping(_MOST, _assign, _start, _arrange)
+GROUPS = SceneGrouping(_MOST, 1, 10, _assign, _start, _arrange)
 OWN = OwnProtocol(replies={"scene_groups": _reported})

@@ -1,6 +1,7 @@
 """Product discovery must find conditional features without offering them prematurely."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
@@ -11,7 +12,8 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import Scenes
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoutes, bind_scenes
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from tests.identified import resolve_for, synthetic
@@ -25,18 +27,20 @@ def test_binding_video_does_not_prevent_resolving_another_controller() -> None:
 
 
 def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent)
+    yield spec.light(
+        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+    )
     if (
         unit.firmware.at_least("1.02.00")
         and unit.hardware.in_half_open_range("2.00.00", "3.00.00")
         and unit.wifi_firmware.at_least("1.01.00")
         and unit.protocol == "2/1"
     ):
-        yield spec.sections(4, rgb=SECTIONED)
+        yield spec.sections(4, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
 
 
 def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
-    reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"))
+    reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"), versions=("firmware", "hardware"))
     product = synthetic("H0000", _conditional, protocols=("1/1", "2/1"), reads=reads)
     assert {variant.segments for variant in product.variants} == {1, 4}
     identity = Identity(product)
@@ -55,12 +59,18 @@ def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
 def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     installation = via.light_count(1, 20, nominal=20)
     yield spec.layout(lights=installation.lights)
-    yield spec.light(power=via.power, brightness=via.percent)
-    yield spec.sections(installation.lights, rgb=SECTIONED)
+    yield spec.light(
+        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+    )
+    yield spec.sections(installation.lights, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
 
 
 def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unused_id() -> None:
-    identity = Identity(synthetic("H0000", _installed, reads=connect_reads(query="physical_ic_count")))
+    identity = Identity(
+        synthetic(
+            "H0000", _installed, reads=connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
+        )
+    )
     identity.observe(ProtocolId(1, 1), "Govee_H0000_ABCD")
     identity.update({"firmware": "1.06.10", "hardware": "1.00.05"})
     assert identity.missing == ["installed light count"]
@@ -73,7 +83,10 @@ def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unuse
 
 
 def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
-    assert hash(Scenes("H6102", confirm=Reports.ack)) == hash(Scenes("H6102", confirm=Reports.ack))
-    flagged = Reports.mode(flagged=False)
-    assert hash(Scenes("H6127", confirm=flagged)) == hash(Scenes("H6127", confirm=Reports.mode(flagged=False)))
-    assert flagged.options == {"flagged": False}
+    def listed(sku, confirm):
+        return bind_scenes(SceneMenu(sku), SceneRoutes.select_scene, confirm=confirm)
+
+    assert hash(listed("H6102", Reports.ack)) == hash(listed("H6102", Reports.ack))
+    flagged = replace(Reports.mode, flagged=False)
+    assert hash(listed("H6127", flagged)) == hash(listed("H6127", replace(Reports.mode, flagged=False)))
+    assert not flagged.flagged

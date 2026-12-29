@@ -14,7 +14,7 @@ def test_masked_rgb_places_mask_directly_after_colour() -> None:
 
 
 def test_masked_temperature_uses_companion_without_numeric_kelvin() -> None:
-    kelvin, preview = KelvinRange(2000, 9000)(2700)
+    kelvin, preview = KelvinRange(2000, 9000, palette_aliases=False)(2700)
     packet = masked_colour.static_colour(RGB_WHITE, kelvin, preview, 1)
     assert packet[:8] == bytes.fromhex("33050bffae540100")
 

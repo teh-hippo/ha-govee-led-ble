@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from ..protocol.frame import WRITE_ERRORS
-from ..protocol.writers.effect_bodies import Subtype
 
 _CHANNELS = 3
 _CHANNEL_MAX = 0xFF
@@ -51,7 +50,7 @@ class NativeDesign:
 class Editor:
     studio: Callable[[], dict[str, Any]]  # what Studio offers before anything is edited
     encode: Callable[[Mapping[str, Any]], bytes | NativeDesign]
-    subtype: int = Subtype.native_layers
+    subtype: int
     templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID
 
 

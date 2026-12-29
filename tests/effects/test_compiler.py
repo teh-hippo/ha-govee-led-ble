@@ -24,7 +24,15 @@ from custom_components.ha_govee_led_ble.models.music import (
     MusicPreset,
 )
 from custom_components.ha_govee_led_ble.models.music_effects import fountain
-from custom_components.ha_govee_led_ble.models.product import Menus, Operations, Product, Resolved, Specification
+from custom_components.ha_govee_led_ble.models.product import (
+    Menus,
+    Operations,
+    Product,
+    Reports,
+    Resolved,
+    Specification,
+)
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.video import (
     VideoControl,
     VideoNumber,
@@ -44,6 +52,8 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     day_and_night,
     piano_keys,
 )
+from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import music_body
+from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import selector as start_command
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     BlankScreen,
@@ -81,13 +91,31 @@ def _music_product(
 ) -> Product:
     def describe(unit, spec, via, read):
         selected = from_threshold if from_threshold is not None and unit.firmware.at_least(threshold) else music
-        yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
+        yield spec.light(
+            power=via.power,
+            brightness=via.percent(confirm=read.brightness),
+            rgb=SECTIONED,
+            confirm_rgb=read.ack,
+            confirm_white=None,
+        )
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
-        yield spec.sections(sections, rgb=SECTIONED)
+        yield spec.sections(sections, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
         yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-        yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
-        yield spec.music(selected, via.paired_music if sku == "HPAIR" else via.music, sensitivity=(0, 99))
+        yield spec.design(
+            unit.menu.layers(twinkles, blank=BLANK_LAYER),
+            via.upload_then_start_as_scene(default=402),
+            confirm=read.mode,
+        )
+        yield spec.music(
+            selected,
+            via.paired_music if sku == "HPAIR" else via.music,
+            sensitivity=(0, 99),
+            confirm=read.mode,
+            keeps_sensitivity=False,
+            keeps_choices=False,
+            keeps_colour=False,
+        )
         yield spec.reports(read.mode)
 
     return replace(HRGBIC, sku=sku, describe=describe)
@@ -103,6 +131,8 @@ CHOICE = MusicMode(
     supports_calm=False,
     label="Aimed",
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 
@@ -145,6 +175,8 @@ PAIRED_MUSIC = _music_model(
             default_colour_mode="auto",
             supports_calm=False,
             label="Rhythm",
+            default_calm=False,
+            sensitivity_alone=False,
         ),
     ),
     sku="HPAIR",
@@ -207,11 +239,9 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
         compile_content(BORDER_VIDEO, {"kind": "video", "mode": "movie", "black_border": 1})
 
     def describe(unit, spec, via, read):
-        yield spec.light(power=via.power)
+        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
         yield spec.video(
-            ("movie", "game"),
-            CAPTURE_REGION_VIDEO,
-            border=unit.wifi_firmware.at_least("1.00.11"),
+            ("movie", "game"), CAPTURE_REGION_VIDEO, border=unit.wifi_firmware.at_least("1.00.11"), sound=False
         )
         yield spec.reports(read.mode, read.video)
 
@@ -271,8 +301,10 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int) -> None:
         supports_calm=False,
         label="Styled",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     )
-    model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
+    model = _music_model(counted_palette(mode, upload=music_body, starts=start_command), sku="MUSICCOUNTED")
     content = music_template(model, mode.slug)
     content["parameters"]["direction"] = "counterclockwise"
     intent = compile_content(model, content).intent
@@ -284,8 +316,17 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int) -> None:
 
 
 def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> None:
-    mode = MusicMode("plain", 5, colour_modes=(), default_colour_mode=None, supports_calm=False, label="Plain")
-    model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
+    mode = MusicMode(
+        "plain",
+        5,
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label="Plain",
+        default_calm=False,
+        sensitivity_alone=False,
+    )
+    model = _music_model(counted_palette(mode, upload=music_body, starts=start_command), sku="MUSICCOUNTED")
     [selector] = frames(model, MusicIntent("plain", 40))[1:]
     assert selector[:5] == bytes.fromhex("3305130528")
     with pytest.raises(ValueError, match="has no fixed colour"):
@@ -302,10 +343,39 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             default_colour_mode="auto",
             supports_calm=False,
             label="Plain",
+            default_calm=False,
+            sensitivity_alone=False,
         ),
-        MusicMode("plain", 5, colour_modes=("auto",), default_colour_mode=None, supports_calm=False, label="Plain"),
-        MusicMode("plain", 5, colour_modes=(), default_colour_mode="auto", supports_calm=False, label="Plain"),
-        MusicMode("plain", 5, colour_modes=(), default_colour_mode=None, supports_calm=True, label="Plain"),
+        MusicMode(
+            "plain",
+            5,
+            colour_modes=("auto",),
+            default_colour_mode=None,
+            supports_calm=False,
+            label="Plain",
+            default_calm=False,
+            sensitivity_alone=False,
+        ),
+        MusicMode(
+            "plain",
+            5,
+            colour_modes=(),
+            default_colour_mode="auto",
+            supports_calm=False,
+            label="Plain",
+            default_calm=False,
+            sensitivity_alone=False,
+        ),
+        MusicMode(
+            "plain",
+            5,
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=True,
+            label="Plain",
+            default_calm=False,
+            sensitivity_alone=False,
+        ),
         MusicMode(
             "plain",
             5,
@@ -314,6 +384,8 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             parameters={"style": MusicParameterSpec("switch", False)},
             supports_calm=False,
             label="Plain",
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "styled",
@@ -325,6 +397,8 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             supports_calm=False,
             label="Styled",
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "styled",
@@ -336,12 +410,14 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             supports_calm=False,
             label="Styled",
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
     ],
 )
 def test_counted_palette_selector_rejects_unwritable_settings(mode: MusicMode) -> None:
     with pytest.raises(ValueError, match="counted-palette music"):
-        counted_palette(mode)
+        counted_palette(mode, upload=music_body, starts=start_command)
 
 
 def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> None:
@@ -358,8 +434,10 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
         supports_calm=False,
         label="Background",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     )
-    model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
+    model = _music_model(counted_palette(mode, upload=music_body, starts=start_command), sku="MUSICCOUNTED")
     content = music_template(model, mode.slug)
     content.update(parameters={"relative_brightness": 30, "background": [4, 5, 6]}, palette=[[7, 8, 9]])
     intent = compile_content(model, content).intent
@@ -380,8 +458,10 @@ def test_counted_palette_music_uses_mode_specific_palette_limits() -> None:
         default_colour_mode=None,
         supports_calm=False,
         label="Hopping",
+        default_calm=False,
+        sensitivity_alone=False,
     )
-    model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
+    model = _music_model(counted_palette(mode, upload=music_body, starts=start_command), sku="MUSICCOUNTED")
     limits = projection.catalogue(model)["music"]["settings"]["hopping"]["palette"]
     assert (limits["min"], limits["max"]) == (2, 3)
     content = {"kind": "music", "mode": "hopping", "sensitivity": 50, "palette": [[1, 2, 3]], "parameters": {}}
@@ -409,8 +489,10 @@ def test_music_select_parameter_uses_its_declared_wire_value() -> None:
         supports_calm=False,
         label="Directional",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     )
-    model = _music_model(counted_palette(mode), sku="MUSICCOUNTED")
+    model = _music_model(counted_palette(mode, upload=music_body, starts=start_command), sku="MUSICCOUNTED")
     sent = frames(model, MusicIntent("directional", parameters=(("direction", "down"),)))[1:]
     assert sent[0][4:11] == bytes.fromhex("414a0101020301")
     with pytest.raises(ValueError, match="wire values"):
@@ -428,7 +510,11 @@ def test_music_body_format_follows_resolved_identity() -> None:
             supports_calm=False,
             label="Hopping",
             palette_range=(1, 8),
-        )
+            default_calm=False,
+            sensitivity_alone=False,
+        ),
+        upload=music_body,
+        starts=start_command,
     )
     model = _music_product(strip_music, from_threshold=compact)
     standard = resolve_for(model, firmware="1.00.00")
@@ -639,7 +725,9 @@ def test_palette_admission_rejects_invalid_raw_profiles(palette: PaletteSpec, me
 
 
 def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
-    single = Specification.design(Menus.palettes(STRIP_PALETTE), Operations.counted_upload_then_start)
+    single = Specification.design(
+        Menus.palettes(STRIP_PALETTE, combined=False), Operations.counted_upload_then_start, confirm=Reports.mode
+    )
     model = replace(MODEL, declarations=(MODEL.light, single))
     assert model.effects[EffectKind.PALETTE].transfer is Transfer.COUNTED
     assert EffectKind.PALETTE_COMBINED not in model.effects
@@ -649,10 +737,20 @@ def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
 @pytest.mark.parametrize("firmware", ["1.02.02", "1.02.03"])
 def test_firmware_decides_combined_palettes_without_changing_music(firmware: str) -> None:
     def describe(unit, spec, via, read):
-        yield spec.light(power=via.power)
-        yield spec.music(STANDARD_MUSIC_MODES, via.music, sensitivity=(0, 99))
+        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+        yield spec.music(
+            STANDARD_MUSIC_MODES,
+            via.music,
+            sensitivity=(0, 99),
+            confirm=read.mode,
+            keeps_sensitivity=False,
+            keeps_choices=False,
+            keeps_colour=False,
+        )
         yield spec.design(
-            unit.menu.palettes(STRIP_PALETTE, combined=unit.firmware.at_least("1.02.03")), via.upload_then_start
+            unit.menu.palettes(STRIP_PALETTE, combined=unit.firmware.at_least("1.02.03")),
+            via.upload_then_start,
+            confirm=read.mode,
         )
 
     model = replace(HRGBIC, describe=describe)
@@ -718,7 +816,14 @@ def test_static_rgb_groups_scaled_segments_from_one() -> None:
 )
 def test_music_rejects_incompatible_saved_controls(changes, reason) -> None:
     mode = MusicMode(
-        "rhythm", 3, colour_modes=("auto",), default_colour_mode="auto", supports_calm=False, label="Rhythm"
+        "rhythm",
+        3,
+        colour_modes=("auto",),
+        default_colour_mode="auto",
+        supports_calm=False,
+        label="Rhythm",
+        default_calm=False,
+        sensitivity_alone=False,
     )
     model = _music_model((mode,))
     with pytest.raises(EffectError, match=reason):
@@ -800,6 +905,8 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
                 default_colour_mode="auto",
                 supports_calm=False,
                 label="Rhythm",
+                default_calm=False,
+                sensitivity_alone=False,
             ),
             MusicMode(
                 "other",
@@ -808,6 +915,8 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
                 default_colour_mode="auto",
                 supports_calm=False,
                 label="Other",
+                default_calm=False,
+                sensitivity_alone=False,
             ),
         ),
         sku="HPAIR",
@@ -830,6 +939,8 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
                 default_colour_mode="auto",
                 supports_calm=False,
                 label="Rhythm",
+                default_calm=False,
+                sensitivity_alone=False,
             ),
         ),
         sku="HPAIR",
@@ -858,6 +969,8 @@ def test_music_target_projection_only_lists_declared_modes() -> None:
                 default_colour_mode="auto",
                 supports_calm=False,
                 label="Rhythm",
+                default_calm=False,
+                sensitivity_alone=False,
             ),
         ),
         sku="HPAIR",
@@ -874,9 +987,18 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
         default_colour_mode="auto",
         supports_calm=False,
         label="Rhythm",
+        default_calm=False,
+        sensitivity_alone=False,
     )
     styled = MusicMode(
-        "rhythm", 3, supports_calm=True, colour_modes=("auto", "specified"), default_colour_mode="auto", label="Rhythm"
+        "rhythm",
+        3,
+        supports_calm=True,
+        colour_modes=("auto", "specified"),
+        default_colour_mode="auto",
+        label="Rhythm",
+        default_calm=False,
+        sensitivity_alone=False,
     )
     product = _music_product((styled,), from_threshold=(targeted,), sku="HPAIR")
     model = resolve_for(product)
@@ -954,6 +1076,8 @@ def test_mode_palette_bounds_are_shared_by_studio_compiler_and_runtime(code: int
         default_colour_mode=None,
         supports_calm=False,
         label="Choice",
+        default_calm=False,
+        sensitivity_alone=False,
     )
     model = _music_model((mode,))
     template = music_template(model, slug)
@@ -978,6 +1102,8 @@ def test_music_compilation_accepts_palette_for_any_identity_but_runtime_checks_t
         default_colour_mode=None,
         supports_calm=False,
         label="Palette",
+        default_calm=False,
+        sensitivity_alone=False,
     )
     narrow = replace(wide, palette_range=(4, 8))
     model = _music_product((narrow,), from_threshold=(wide,))
@@ -1010,7 +1136,7 @@ def _piano_keys(lights: int) -> MusicMode:
 def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
     strip = _music_product(
         lambda lights: (replace(_piano_keys(lights), code=0x07), _day_and_night(lights)),
-        sections=SectionLayout(2, 100),
+        sections=SectionLayout(2, 100, round_up=True),
         lights=20,
     )
     for count, keys, speed, off_min, off_max, segments, day_speed in (
@@ -1046,7 +1172,9 @@ def _strip_piano_keys(lights: int) -> MusicMode:
 
 
 def test_a_one_light_strip_starts_its_piano_at_no_keys_but_only_offers_one() -> None:
-    strip = _music_product(lambda lights: (_strip_piano_keys(lights),), sections=SectionLayout(2, 100), lights=1)
+    strip = _music_product(
+        lambda lights: (_strip_piano_keys(lights),), sections=SectionLayout(2, 100, round_up=True), lights=1
+    )
     model = resolve_for(strip, lights=1)
     assert model.music is not None
     piano = next(mode for mode in model.music.modes if mode.slug == "piano_keys")
@@ -1068,7 +1196,7 @@ def _strip_day_and_night(lights: int) -> MusicMode:
 def test_day_and_night_speed_can_follow_the_piece_count(lights, pieces, speed) -> None:
     strip = _music_product(
         lambda count: (_strip_day_and_night(count),),
-        sections=SectionLayout(2, 150),
+        sections=SectionLayout(2, 150, round_up=True),
         lights=lights,
     )
     model = resolve_for(strip, lights=lights)
@@ -1090,6 +1218,8 @@ def test_a_lamp_can_give_a_standard_effect_a_fixed_colour() -> None:
                 default_colour_mode="auto",
                 supports_calm=False,
                 label="Energetic",
+                default_calm=False,
+                sensitivity_alone=False,
             ),
         )
     )
@@ -1113,6 +1243,8 @@ def test_a_lamp_can_renumber_effects_by_identity_across_rebuilds() -> None:
                 default_colour_mode="auto",
                 supports_calm=False,
                 label="Energetic",
+                default_calm=False,
+                sensitivity_alone=False,
             ),
             replace(standard_rhythm, code=rhythm),
             *others,
@@ -1120,7 +1252,10 @@ def test_a_lamp_can_renumber_effects_by_identity_across_rebuilds() -> None:
         )
 
     strip = _music_product(
-        partial(menu, 0x05, 0x03), from_threshold=partial(menu, 0x03, 0x05), sections=SectionLayout(2, 25), lights=20
+        partial(menu, 0x05, 0x03),
+        from_threshold=partial(menu, 0x03, 0x05),
+        sections=SectionLayout(2, 25, round_up=True),
+        lights=20,
     )
     model = resolve_for(strip, firmware="2.00.00", lights=30)
     assert model.music is not None
@@ -1169,7 +1304,7 @@ def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
 
 
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
-    strip = _music_product(strip_music, sections=SectionLayout(2, 15), lights=20)
+    strip = _music_product(strip_music, sections=SectionLayout(2, 15, round_up=True), lights=20)
     at_15 = resolve_for(strip, lights=15)
     at_30 = resolve_for(strip, lights=30)
     at_45 = resolve_for(strip, lights=45)
@@ -1226,14 +1361,16 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
     assert b"\x06\x14\x00" in authored_30
 
 
-@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=15), 14])
+@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=15, round_up=True), 14])
 def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
     if isinstance(sections, SectionLayout):
         sections = replace(sections, max_lights=20)
     strip = _music_product(strip_music, sections=sections, lights=20)
     reported = resolve_for(strip, lights=13)
 
-    assert reported.music == Music(strip_music(13), sensitivity_max=99)
+    assert reported.music == Music(
+        strip_music(13), sensitivity_max=99, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+    )
     assert reported.segments == (7 if isinstance(sections, SectionLayout) else sections)
     # At 13 lights day_and_night allows at most 6 segments, not 10.
     content = music_template(reported, "day_and_night")
@@ -1242,7 +1379,7 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
         compile_content(reported, {**content, "parameters": {**content["parameters"], "segment_count": 7}})
 
 
-@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=25), 14])
+@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=25, round_up=True), 14])
 def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> None:
     strip = _music_product(
         strip_music,
@@ -1282,7 +1419,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
 def test_music_resolution_is_idempotent() -> None:
     strip = _music_product(
         _music_with_sprawl,
-        sections=SectionLayout(2, 15),
+        sections=SectionLayout(2, 15, round_up=True),
         lights=20,
     )
     resolved = resolve_for(strip, lights=13)
@@ -1313,4 +1450,6 @@ def test_music_effects_reject_impossible_colour_choices(changes, message) -> Non
             1,
             **{"colour_modes": (), "default_colour_mode": None, "supports_calm": False, **changes},
             label="Made Up",
+            default_calm=False,
+            sensitivity_alone=False,
         )

@@ -2,10 +2,12 @@
 
 from collections.abc import Iterator
 
+from ...models.status import Read
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
+    RGB_WHITE,
     StaticColour,
     calm_by_default,
     colour_from_section_pages_not_mode_0b,
@@ -26,8 +28,10 @@ _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22,
 
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
-identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
+identity_reads = connect_reads(versions=("firmware", "hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -37,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = (
         fw.at_least("0.00.01") and ((hw.at_least("0.00.01") and hw.below("1.00.00")) or hw.at_least("2.00.00"))
     ) or (fw.at_least("1.06.00") and hw.at_least("1.00.01") and hw.below("2.00.00"))
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     colour = (
         white_swatch_sent_as_kelvin(
             send_section_rgb_and_kelvin,
@@ -54,17 +58,32 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.colour_pieces(15)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(
-        power=via.power, brightness=via.scaled(20, 254) if unit.hardware_1x else via.percent, rgb=colour, white=white
+        power=via.power,
+        brightness=via.scaled(20, 254, confirm=read.brightness)
+        if unit.hardware_1x
+        else via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
-    yield spec.sections(15, rgb=colour, brightness=via.set_section_levels if levels else None)
-    yield spec.settings(via.gradual)
+    yield spec.sections(
+        15,
+        rgb=colour,
+        brightness=via.set_section_levels if levels else None,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS if levels else None,
+    )
+    yield spec.settings(via.gradual(recover=True))
     if fw.at_least("1.04.00") or pair != "1/1":
         unfiltered = fw.below("1.04.00") and pair == "2/1"
         upload = via.select_or_upload if levels else via.layered_scenes(any_scene_format=unfiltered)
-        yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait))
+        yield spec.scenes(unit.menu.scenes, upload.with_before_write_interval(scene_wait), confirm=read.mode)
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=_SHORT_LIST_NAMES), via.select_scene
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=_SHORT_LIST_NAMES),
+            via.select_scene,
+            confirm=read.mode,
         )
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
         pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")
@@ -76,23 +95,28 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         short_energetic_selector if protocol_1 else via.music,
         sensitivity=(0, 99),
         before_write_interval=0.3 if unit.hardware_1x and protocol_1 and fw.at_least("1.07.00") else 0.0,
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
         via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1 else via.upload_then_start,
+        confirm=read.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     # The sketch tab starts Paint as number 800 on every firmware; with section brightness the DIY page offers any slot.
     paint = via.upload_then_start if levels else via.upload_then_start(fixed=800)
-    yield spec.design(unit.menu.paint(lights, PAINT), paint.with_before_write_interval(wait_on_1x))
+    yield spec.design(unit.menu.paint(lights, PAINT), paint.with_before_write_interval(wait_on_1x), confirm=read.mode)
     if levels or fw.at_least("1.04.00") or pair == "1/2":
         layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
+        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=read.mode)
     yield spec.reports(
         read.mode,
-        read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels),
+        read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels, combined=False),
     )
 
 

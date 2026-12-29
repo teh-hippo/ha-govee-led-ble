@@ -269,7 +269,7 @@ GRADUAL_14_PARTS = replace(PARTS, describe=partial(describe, gradual_14=True))
 
 @pytest.mark.parametrize(
     "operation",
-    [Operations.power_return, Operations.power_return_state],
+    [Operations.power_return(readable=True), Operations.power_return_state],
     ids=["selector-0", "selector-2"],
 )
 @LAMP
@@ -318,7 +318,7 @@ async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_ent
 @pytest.mark.parametrize("enabled", [False, True], ids=["not-declared", "declared"])
 @LAMP
 async def test_current_limit_is_an_opt_in_read_back_switch(hass, setup_entry, lamp, enabled) -> None:
-    model = _with_operation(PARTS, Operations.current_limit) if enabled else PARTS
+    model = _with_operation(PARTS, Operations.current_limit(recover=True)) if enabled else PARTS
     lamp.current_limit = 2  # only a reply byte of 1 enables the limit
     with patch.dict(MODELS, {PARTS.sku: model}):
         await setup_loaded(setup_entry, model)

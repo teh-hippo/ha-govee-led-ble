@@ -4,11 +4,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..protocol.converters import KelvinRange, Rgb
+from ..protocol.converters import KELVIN_TABLE, KelvinRange, Rgb
 from ..protocol.writers import masked_colour, standard_commands, whole_colour, whole_colour_temperature_flag
 from .status import ColourMode
 
-_FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
+_FLAGGED_WHITES = replace(KELVIN_TABLE, palette_aliases=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,9 +204,7 @@ def white_swatch_sent_as_kelvin(write: Write, white: KelvinRange, **parts: Any) 
     return StaticColour(_WhiteSwatchSentAsKelvin(write, swatches), swatches=swatches, **parts)
 
 
-def white_swatch_sent_with_kelvin(
-    white: KelvinRange, *, white_rgb_in_both_fields: bool = False, **parts: Any
-) -> StaticColour:
+def white_swatch_sent_with_kelvin(white: KelvinRange, *, white_rgb_in_both_fields: bool, **parts: Any) -> StaticColour:
     """A picked colour from the white palette is sent unchanged, with its temperature alongside."""
     swatches = replace(white, palette_aliases=True)
     return StaticColour(_WhiteSwatchSentWithKelvin(swatches, white_rgb_in_both_fields), swatches=swatches, **parts)

@@ -10,7 +10,8 @@ from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours
 from .preset_list import COLOUR, COLOUR_BYTES, SCENE, colour_preset, describe, scene_preset, store
 
 _WIRE = schema_root("lamp_presets")
-_CODE_BYTES = 2
+SCENE_CODE_BYTES = 2
+SHARED_OPERATIONS = _WIRE.SeparateOperation
 
 
 def _frame(prefix: int, opcode: int, body: bytes) -> bytes:
@@ -25,14 +26,22 @@ def _colour_list(colours: tuple[LampPreset, ...]) -> list[bytes]:
     return Upload(Subtype.lamp_presets, serialize(edit, 2 + COLOUR_BYTES * len(colours))).frames
 
 
+def as_uploaded(upload: Upload) -> Upload:
+    return upload
+
+
+def no_sound(_code: int) -> int:
+    return 0
+
+
 def separate_presets(
     *,
-    colours: int = 0,
-    scenes: int = 0,
-    operations: Any = _WIRE.SeparateOperation,
-    music_code_bytes: int = _CODE_BYTES,
-    stored: Callable[[Upload], Upload] = lambda upload: upload,
-    scene_sound: Callable[[int], int] = lambda _code: 0,
+    colours: int,
+    scenes: int,
+    operations: Any,
+    music_code_bytes: int,
+    stored: Callable[[Upload], Upload],
+    scene_sound: Callable[[int], int],
 ) -> DevicePresets:
     """`stored` gives the form a preset keeps a scene in, where that differs from playing it,
     and `scene_sound` the sound it keeps with a scene's code.
@@ -77,7 +86,7 @@ def separate_presets(
             edit = _WIRE.SeparateScene(music_code_bytes)
             edit.scene_code, edit.music_code = value.code, scene_sound(value.code).to_bytes(music_code_bytes)
             size = store(edit, StoredScene(value.code, value.upload and stored(value.upload)))
-            size += 1 + _CODE_BYTES + music_code_bytes
+            size += 1 + SCENE_CODE_BYTES + music_code_bytes
             return (*current, record), Upload(Subtype.lamp_presets, serialize(edit, size)).frames
         if len(kept_colours) >= colours:
             raise ValueError("Lamp preset inventory is full")
@@ -91,14 +100,14 @@ def separate_presets(
         old_colours, old_scenes = split(current)
         frames = _colour_list(new_colours) if new_colours != old_colours else []
         if new_scenes != old_scenes:
-            codes = b"".join(record.payload[:_CODE_BYTES] for record in new_scenes)
+            codes = b"".join(record.payload[:SCENE_CODE_BYTES] for record in new_scenes)
             frames.append(_frame(COMMAND_PREFIX, operations.reorder, bytes([len(new_scenes)]) + codes))
         return frames
 
     def delete(current: tuple[LampPreset, ...], index: int) -> list[bytes]:
         record = current[index]
         if record.kind == SCENE:
-            return [_frame(COMMAND_PREFIX, operations.delete, record.payload[:_CODE_BYTES])]
+            return [_frame(COMMAND_PREFIX, operations.delete, record.payload[:SCENE_CODE_BYTES])]
         return _colour_list(split(current[:index] + current[index + 1 :])[0])
 
-    return DevicePresets(colours + scenes, request, decode, add, reorder, delete)
+    return DevicePresets(colours + scenes, request, decode, add, reorder, delete, combined=False)

@@ -32,9 +32,19 @@ def _phone_command(name: str) -> bytes:
 
 
 DISCONNECT_SPEAKER = Action(
-    "disconnect_speaker", partial(_phone_command, "disconnect_speaker"), while_reported="phone_connected"
+    "disconnect_speaker",
+    partial(_phone_command, "disconnect_speaker"),
+    while_reported="phone_connected",
+    rearranges=False,
+    button=True,
 )
-FORGET_PHONE = Action("forget_phone", partial(_phone_command, "forget_phone"), while_reported="phone_connected")
+FORGET_PHONE = Action(
+    "forget_phone",
+    partial(_phone_command, "forget_phone"),
+    while_reported="phone_connected",
+    rearranges=False,
+    button=True,
+)
 
 
 def _switch(numbers: tuple[int, ...], value: int) -> list[bytes]:
@@ -65,6 +75,10 @@ SWITCHES = {
         name,
         writer=partial(_switch, numbers),
         spec=SwitchSpec(name, visible_default=name not in _HIDDEN, reported_in="device_settings"),
+        recover=True,
+        readable=True,
+        trusts_ack=False,
+        ack_each=False,
     )
     for name, numbers in {
         "bluetooth_speaker": (6, 2),
@@ -176,7 +190,7 @@ def _keep_palette(white: WhiteReport) -> Mapping[Any, object]:
     return dict.fromkeys(white.keys, white.kelvin)
 
 
-KEPT_PALETTE = SectionColour(_keep_palette)
+KEPT_PALETTE = SectionColour(_keep_palette, only_steady=False)
 
 
 OWN_PROTOCOL = OwnProtocol(

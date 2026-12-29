@@ -1,6 +1,7 @@
 """The lamp heads' music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
@@ -22,6 +23,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.STIPPLING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -33,6 +36,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "hopping",
@@ -47,6 +52,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.HOPPING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "colourful",
@@ -57,6 +64,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label="Colorful",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "luminous",
@@ -67,6 +76,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -77,6 +88,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.ROLLING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "bloom",
@@ -88,5 +101,9 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.BLOOM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
+    upload=music_body,
+    starts=selector,
 )

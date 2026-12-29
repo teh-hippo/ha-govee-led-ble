@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from ...protocol.converters import Rgb
 from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
 from ...protocol.transport import fragment_byte_indexed
+from ...protocol.writers.counted_palette_music import selector
 from ...protocol.writers.effect_bodies import Subtype
 from .. import music_labels
 from ..vocab import (
@@ -75,6 +76,8 @@ def _mode(
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -154,6 +157,7 @@ MUSIC_BELOW_1_00_25 = counted_palette(
         colourful_effect=1,
     ),
     upload=_write_body,
+    starts=selector,
 )
 MUSIC = counted_palette(
     *_FIRST_TAB_BEFORE_RHYTHM,
@@ -172,4 +176,5 @@ MUSIC = counted_palette(
     ),
     _mode("beat_b", "Beat B", style=1),
     upload=_write_body,
+    starts=selector,
 )

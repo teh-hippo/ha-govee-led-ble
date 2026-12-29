@@ -22,6 +22,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -30,6 +32,8 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "bounce",
@@ -38,6 +42,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.BOUNCE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "hopping",
@@ -46,6 +52,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.HOPPING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "beat",
@@ -54,6 +62,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.STRIKE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spray",
@@ -62,6 +72,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIBRATE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -76,6 +88,8 @@ def _uploaded(slug: str, label: str, *, fewest_colours: int = 1) -> MusicMode:
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -94,6 +108,8 @@ def _separation(lights: int) -> MusicMode:
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SEPARATION,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 

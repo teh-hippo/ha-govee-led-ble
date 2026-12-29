@@ -121,7 +121,7 @@ Declare extra [identity reads](model-contracts.md#status-and-confirmation) in `i
 `spec` for what the product offers, `via` for how to perform it and `read` for observations.
 See [H6008](../custom_components/ha_govee_led_ble/models/h6008/__init__.py) for a complete example.
 Give shared builders this lamp's limits and starting values, such as `hopping(lights, brightness=Span(0, 50, 25), ...)`.
-If a value is missing the type checker refuses it.  Never answer that with a shared default.
+If a value is missing the type checker refuses it.  State it in the lamp; never add a shared default or an entry in `test_declarations.py` to make it pass.
 State `spec.layer_limits(...)` when Studio can edit the lamp's layered effects or scenes.  Built-in ones over the limits still play.
 State every setting a layer template offers in the lamp's `TemplateEditor`; `models/layer_patterns.py` holds only ways to build and edit layers.
 Pair each editor with its apply operation.  Declaration order is not command order.

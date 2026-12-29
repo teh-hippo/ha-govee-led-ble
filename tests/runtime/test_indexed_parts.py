@@ -8,7 +8,7 @@ from bleak.exc import BleakError
 
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import Observations
-from custom_components.ha_govee_led_ble.models.status import ConnectRead, Pacing, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, ConnectRead, Pacing, PartStatus, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
@@ -61,9 +61,8 @@ def test_indexed_short_and_bad_checksum_frames_leave_no_state(prefix) -> None:
 
 
 def test_indexed_status_needs_explicit_dialect() -> None:
-    model = replace(
-        RESOLVED, declarations=tuple(d for d in RESOLVED.declarations if not isinstance(d, Observations | PartStatus))
-    )
+    kept = tuple(d for d in RESOLVED.declarations if not isinstance(d, Observations | PartStatus))
+    model = replace(RESOLVED, declarations=(*kept, NO_PART_STATUS))
     event = decode(model, frame(0xAA, Domain.indexed_parts, 1, 0, 1))
     assert isinstance(event, Reply) and not event.fields
     ack = decode(RESOLVED, frame(0x33, Domain.indexed_parts, 0, 2, 255))
@@ -73,7 +72,7 @@ def test_indexed_status_needs_explicit_dialect() -> None:
 
 @INDEXED_LAMP
 async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty(hass, lamp) -> None:
-    step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
+    step = ConnectRead(Read.HARDWARE, reply_interval=0.001, optional=False, unless_known=False)
     model = replace(MODEL, identity_reads=(step,))
     device = heard(Device(hass, ADDRESS, model))
     lamp.drop[Domain.hardware] = MAX_CONSECUTIVE_MISSES + 1
@@ -99,7 +98,7 @@ async def test_hardware_opcode_waits_through_silence_and_keeps_identity_on_empty
 
 @INDEXED_LAMP
 async def test_hardware_send_failure_propagates(hass, lamp, monkeypatch) -> None:
-    step = ConnectRead(Read.HARDWARE, reply_interval=0.001)
+    step = ConnectRead(Read.HARDWARE, reply_interval=0.001, optional=False, unless_known=False)
     device = heard(
         Device(
             hass,
@@ -373,7 +372,7 @@ async def test_interrupted_head_attempt_stays_requested_until_fresh_observation(
 @INDEXED_LAMP
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_interrupted_identity_read_withdraws_unsent_head_request(hass, lamp, monkeypatch, cancelled) -> None:
-    model = replace(MODEL, identity_reads=connect_reads())
+    model = replace(MODEL, identity_reads=connect_reads(versions=("firmware", "hardware")))
     device = heard(Device(hass, ADDRESS, model))
     device.state.observe({("part", 0): False})
     started = asyncio.Event()

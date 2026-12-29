@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from random import Random
 from typing import Any
 
+from ...protocol.writers.effect_bodies import Subtype
 from ..editing import Editor, EffectError, NativeDesign, integer, rgb
 from ..vocab import MUSIC_PALETTE
 from . import bodies as native
@@ -106,7 +107,14 @@ def controls() -> dict[str, dict[str, Any]]:
             "labels": {"count": "Lights", "trail": "Trail length", "interval": "Duration (s)"},
         },
     }
-    base = {"speed_min": 0, "palette_min": 1, "advanced": False, "options": {}, "ranges": {}, "labels": {}}
+    base = {
+        "speed": [0, 100],
+        "palette": [1, _MAX_COLOURS],
+        "advanced": False,
+        "options": {},
+        "ranges": {},
+        "labels": {},
+    }
     return {name: base | own for name, own in motions.items()}
 
 
@@ -240,4 +248,4 @@ def studio() -> dict[str, Any]:
     return {"spatial": defaults(), "spatial_controls": controls()}
 
 
-SPATIAL = Editor(studio, encode)
+SPATIAL = Editor(studio, encode, subtype=Subtype.native_layers)

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from ...protocol.converters import KELVIN_STEP, KelvinRange, Rgb
+from ...protocol.converters import KELVIN_STEP, RGB_WHITE, KelvinRange, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ..product import White
 
@@ -46,4 +46,4 @@ class _StretchedWhites(KelvinRange):
         return _scale(kelvin, self.display_bounds, (self.low, self.high))
 
 
-WHITE = White(_StretchedWhites(2000, 9000))
+WHITE = White(_StretchedWhites(2000, 9000, palette_aliases=False), RGB_WHITE)

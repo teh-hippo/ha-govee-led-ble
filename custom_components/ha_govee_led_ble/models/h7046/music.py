@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
-from ...protocol.writers.counted_palette_music import music_body
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import (
     BLUE,
@@ -35,6 +35,8 @@ def _vertical(slug: str, label: str) -> MusicMode:
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -49,6 +51,8 @@ def _switched(slug: str, label: str, setting: str) -> MusicMode:
         supports_calm=False,
         label=label,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -69,6 +73,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label="Cover",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     _vertical("flowing_light", music_labels.FLOWING_LIGHT),
     _switched("color_painting", music_labels.COLOR_PAINTING, "scatter"),
@@ -81,6 +87,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.FIRE,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     _switched("light_waves", music_labels.LIGHT_WAVES, "sync"),
     _vertical("smudge", "Smudge"),
@@ -94,6 +102,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.SWAY,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "hopping",
@@ -105,6 +115,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "flow",
@@ -119,6 +131,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.FLOW,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "separation",
@@ -130,6 +144,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SEPARATION,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "luminous",
@@ -140,6 +156,9 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     upload=_write_body,
+    starts=selector,
 )

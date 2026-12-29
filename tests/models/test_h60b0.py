@@ -133,7 +133,7 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         if revision == 3
         else {"graffiti", "gleam", "side_graffiti", "side_gleam", "top_breathe", "top_twinkle", "top_jump"}
     )
-    assert all(item["palette_min"] == (1 if item["target"] in single else 2) for item in studio["fades"])
+    assert all(item["palette"][0] == (1 if item["target"] in single else 2) for item in studio["fades"])
     if revision == 3:
         templates = {fade["target"]: fade for fade in reversed(fades)}
         assert templates["meteor"]["speed"] == 25

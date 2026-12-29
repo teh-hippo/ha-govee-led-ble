@@ -269,7 +269,7 @@ def test_scene_group_layout_plan_keeps_every_light_in_a_nonempty_group() -> None
     assert frames(resolved, SetSceneGroupLayout(current, ((14, False), (4, False))))[1] == frame(
         0x33, 0x48, bytes.fromhex("0102ff0e00040000")
     )
-    with pytest.raises(ValueError, match="at least one light"):
+    with pytest.raises(ValueError, match="at least 1 light"):
         frames(resolved, SetSceneGroupLayout(current, ((18, False), (0, False))))
     with pytest.raises(ValueError, match="between 1 and 5"):
         frames(resolved, SetSceneGroupLayout(current, ((5, False),) * 6))
@@ -290,7 +290,7 @@ async def test_studio_applies_saved_scene_groups_then_edits_the_layout_separatel
     device = (await ws(client, "device", config_entry_id=entry.entry_id))["result"]["device"]
     spec = device["catalogue"]["scene_groups"]
     assert spec["groups"] == [{"lights": 54, "reversed": False}, {"lights": 54, "reversed": True}]
-    assert spec["layout"] == {"max_groups": 5, "min_group_lights": 1}
+    assert spec["layout"] == {"max_groups": 5, "min_group_lights": 1, "min_lights_to_split": 10}
     assignments = [{"scene_id": 10737, "effect_id": 17942}, {"scene_id": 10738, "effect_id": 17943}]
     item = await saved(client, "Eaves", {"kind": "scene_groups", "assignments": assignments})
     codes = bytes.fromhex("d32bf22b000000000000")  # Sunrise and Sunset

@@ -2,6 +2,7 @@
 
 from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.writers.drawing import Layer
+from ...protocol.writers.effect_bodies import Subtype
 from ..drawing import Canvas, Drawing
 from ..vocab import (
     MUSIC_PALETTE,
@@ -163,6 +164,7 @@ PAINT = PaintSpec(
         *range(5, -1, -1),
         *range(11, 5, -1),
     ),
+    counts_wrap=False,
 )
 
 LARGE_PACKET_GAP = 0.015  # seconds before each write of a large-packet upload
@@ -227,4 +229,7 @@ DRAWING = Drawing(
     colour=RED,
     background=RGB_WHITE,
     brightness=100,
+    still=False,
+    subtype=Subtype.native_layers,
+    pictures=False,
 ).editor

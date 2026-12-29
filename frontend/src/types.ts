@@ -51,7 +51,7 @@ export interface DeviceCatalogue {
   palette: PaletteCatalogue | null;
   layered: LayeredCatalogue | null;
   layer_limits: LayerLimits | null;
-  accumulations?: { id: string; label: string }[];
+  accumulations?: AccumulationTemplate[];
   fades?: FadeTemplate[];
   dual_sections?: DualSectionPreset[];
   spatial?: SpatialContent[];
@@ -79,7 +79,7 @@ export interface SceneGroup {
 export interface SceneGroupsCatalogue {
   groups: SceneGroup[];
   scenes: (SceneRef & { name: string })[];
-  layout: { max_groups: number; min_group_lights: number };
+  layout: { max_groups: number; min_group_lights: number; min_lights_to_split: number };
 }
 
 export interface PaintedCatalogue {
@@ -162,6 +162,9 @@ export interface PaletteCombinedContent {
   speed: number;
   palette: RGB[];
 }
+/** The lowest and highest value a lamp takes. */
+export type Limits = [number, number];
+export interface AccumulationTemplate { id: string; label: string; palette: Limits; speed: Limits; directions: number[] }
 export interface AccumulationContent {
   kind: "accumulation";
   family: number;
@@ -181,8 +184,8 @@ export interface ColourSection {
   background: RGB | null;
 }
 export interface SpatialControls {
-  speed_min: number;
-  palette_min: number;
+  speed: Limits;
+  palette: Limits;
   advanced: boolean;
   options: Record<string, (string | number)[]>;
   /** A limit naming another field keeps `gap` away from it. */
@@ -205,9 +208,9 @@ export interface DualSectionContent {
   first: ColourSection | null;
   second: ColourSection | null;
 }
-export interface DualSectionPreset { id: string; label: string; speed_min: number; kelvin: [number, number]; content: DualSectionContent }
+export interface DualSectionPreset { id: string; label: string; speed: Limits; kelvin: Limits; palette: Limits; brightness: Limits; content: DualSectionContent }
 export type FadeTemplate = {
-  id: string; label: string; target: string; palette_min: number;
+  id: string; label: string; target: string; palette: Limits; speed: Limits; flow_rate: Limits;
   directions?: FadeDirection[]; background?: RGB; colourful?: boolean; companions?: string[];
 };
 export const fadeDirections = ["clockwise", "anticlockwise", "turn_back"] as const;
@@ -576,7 +579,7 @@ export interface DiyEffectSetting {
 }
 export interface DiyEffectFamily {
   settings?: DiyEffectSetting[];
-  rate_default?: number;
+  rate_default: number;
   palette_default?: RGB[];
   grouped?: boolean;
   switch_label?: string;

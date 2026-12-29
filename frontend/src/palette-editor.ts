@@ -23,10 +23,10 @@ export class GoveePaletteEditor extends LitElement {
   public palette: RGB[] = [];
 
   @property({ type: Number })
-  public minColours = 1;
+  public minColours!: number;
 
   @property({ type: Number })
-  public maxColours = 8;
+  public maxColours!: number;
 
   @property({ type: Boolean })
   public disabled = false;

@@ -57,6 +57,8 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             if m.palette is None or m.palette.own_body(pairs) is not (intent.own_body is not None):
                 raise ValueError("palette settings do not match this controller")
             if intent.own_body is not None:
+                if m.palette.own_subtype is None:
+                    raise ValueError("this lamp does not say what its own palette body travels as")
                 return [*fragment_byte_indexed(m.palette.own_subtype, intent.own_body), _start(route, intent)]
             minimum, maximum = m.palette.colour_bounds(pairs)
             if not minimum <= len(palette) <= maximum:

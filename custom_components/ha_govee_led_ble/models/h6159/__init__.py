@@ -18,6 +18,7 @@ from ..identity import (
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
+    RGB_WHITE,
     send_whole_temperature_flag,
     signed,
     single_music,
@@ -35,12 +36,23 @@ protocols = ("2/1",)
 name_chosen = True
 # The name-chosen controller may miss the first firmware request but answer once the hardware read has completed.
 name_chosen_reads = (
-    ConnectRead(Read.FIRMWARE, optional=True),
-    ConnectRead(Read.HARDWARE),
+    ConnectRead(Read.FIRMWARE, optional=True, unless_known=False),
+    ConnectRead(Read.HARDWARE, optional=False, unless_known=False),
     ConnectRead(Read.FIRMWARE, optional=True, unless_known=True),
 )
-identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
+identity_reads = connect_reads(versions=("firmware", "hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
+
+
+def _picker_palettes(unit: Unit) -> bool:
+    hw = unit.hardware
+    return unit.firmware.at_least("2.04.00") and (
+        hw.in_half_open_range("2.01.00", "2.02.00")
+        or hw.in_half_open_range("3.00.00", "3.04.00")
+        or hw.in_half_open_range("3.05.00", "4.00.00")
+    )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -50,12 +62,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if unit.hardware_1x and not listed
         else via.strip_palette_upload
     )
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
     yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
-        brightness=via.percent if listed else via.scaled(6, 254),
+        brightness=via.percent(confirm=read.brightness) if listed else via.scaled(6, 254, confirm=read.brightness),
         rgb=white_swatch_sent_with_kelvin(
             white.kelvin, white_rgb_in_both_fields=True, read=signed, agrees=white_or_its_reported_rgb
         )
@@ -64,15 +76,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             send_whole_temperature_flag, white.kelvin, read=signed, agrees=white_or_its_reported_rgb
         ),
         white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if listed or fw.at_least("1.03.00"):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait), local=(0, 1, 4, 5, 7, 8, 9)
+            unit.menu.scenes,
+            via.select_or_upload.with_before_write_interval(scene_wait),
+            local=(0, 1, 4, 5, 7, 8, 9),
+            confirm=read.mode,
         )
     else:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene)
-    uploaded_music = unit.picker_palettes if listed else fw.at_least("1.07.00")
+        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene, confirm=read.mode)
+    uploaded_music = _picker_palettes(unit) if listed else fw.at_least("1.07.00")
     if listed and uploaded_music:
         music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
     elif listed:
@@ -87,10 +104,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         music,
         start,
         sensitivity=(0, 99),
-        confirm=read.ack if reply is style_by_flag else None,
+        confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=listed or fw.at_least("1.02.03")), upload)
+    yield spec.design(
+        unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=listed or fw.at_least("1.02.03")), upload, confirm=read.mode
+    )
 
     yield spec.reports(
         read.mode,

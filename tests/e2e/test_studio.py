@@ -109,7 +109,9 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield from PRESET.describe(unit, spec, via, read)
-    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start("a4", fixed=254))
+    yield spec.design(
+        unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start("a4", fixed=254), confirm=read.mode
+    )
 
 
 @pytest.mark.parametrize("lamp", [editor_lamp(replace(MODEL, describe=_mixed_editors))], indirect=True)

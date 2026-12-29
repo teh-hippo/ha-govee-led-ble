@@ -12,6 +12,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             1,
@@ -21,6 +23,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             5,
@@ -30,6 +34,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             2,
@@ -39,6 +45,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             13,
@@ -48,6 +56,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             11,
@@ -57,6 +67,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             8,
@@ -66,6 +78,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             10,
@@ -75,6 +89,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
         PaletteFamily(
             9,
@@ -84,6 +100,8 @@ PALETTE = PaletteSpec(
             palette_max=8,
             supports_multi=True,
             palette_min=1,
+            speed_default=50,
+            rate="speed",
         ),
     ),
     combined_speed_min=1,

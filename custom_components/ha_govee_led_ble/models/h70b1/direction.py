@@ -21,5 +21,9 @@ def _curtain_direction(value: int) -> bytes:
 CURTAIN_DIRECTION = Setting(
     "curtain_direction",
     writer=_curtain_direction,
-    spec=SelectSpec("curtain_direction", (("right", 0), ("left", 1)), enabled_default=False),
+    spec=SelectSpec("curtain_direction", (("right", 0), ("left", 1)), enabled_default=False, visible_default=True),
+    recover=True,
+    readable=True,
+    trusts_ack=False,
+    ack_each=False,
 )

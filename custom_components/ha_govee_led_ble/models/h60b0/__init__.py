@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Pacing, Read
 from ..vocab import (
+    RGB_WHITE,
     colour_from_section_pages,
     send_whole,
     white_or_its_reported_rgb,
@@ -24,14 +25,15 @@ connection = Connection(
     bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, "source_parts", "source_mode"),
     part_poll=Clock.STATE,
     pacing=Pacing(identity_interval=0.0),
+    bulk_partial=False,
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    yield spec.reports(read.mode(flagged=False))
+    yield spec.reports(read.mode_by_plain_query)
     yield OWN_PROTOCOL
-    white = via.kelvin(2700, 6500)
+    white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     colour = white_swatch_sent_as_kelvin(
         send_whole, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
@@ -40,7 +42,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
-        brightness=via.percent,
+        brightness=via.percent(confirm=read.brightness),
         rgb=colour,
         white=white,
         confirm_rgb=Read.SEGMENTS,
@@ -63,19 +65,23 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         white=white,
         brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.settings(via.power_return)
+    yield spec.settings(via.power_return(readable=True))
 
-    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait_on_1x_or_2_01))
-    yield spec.music(MUSIC, sensitivity=(0, 99))
+    yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode)
+    yield spec.music(
+        MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+    )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     if unit.protocol == "1/3":
-        yield spec.design(Menu("section_fade", editor=SECTION_FADES), via.upload_then_start)
+        yield spec.design(Menu("section_fade", editor=SECTION_FADES), via.upload_then_start, confirm=read.mode)
     else:
-        yield spec.design(Menu("source_fade", editor=SOURCE_FADES), via.upload_then_start)
+        yield spec.design(Menu("source_fade", editor=SOURCE_FADES), via.upload_then_start, confirm=read.mode)
     yield PARTS_WITH_EXCHANGE if unit.protocol == "1/1" else PARTS
     yield PRESETS
-    yield spec.reports(read.sections(4, shown=shown_sections))
+    yield spec.reports(read.sections(4, shown=shown_sections, colour_only=False, combined=False, colour=None))
 
 
 def identify(evidence: Advertised) -> Decision:

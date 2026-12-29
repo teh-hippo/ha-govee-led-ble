@@ -18,16 +18,18 @@ from ..vocab import (
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
-        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
-        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
-        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
         PALETTE_CHASE.offer(
             "default", colours=(1, 3), combines=False, speed_default=100, colours_default=(RED, GREEN, BLUE)
         ),
-        PALETTE_MUSIC.offer("rhythm", "spectrum", "rolling", colours=(1, 8), combines=False, fixed_speed=50),
+        PALETTE_MUSIC.offer(
+            "rhythm", "spectrum", "rolling", colours=(1, 8), combines=False, fixed_speed=50, speed_default=50
+        ),
     ),
     basic_speed_min=1,
     combined_speed_min=0,

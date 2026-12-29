@@ -6,6 +6,7 @@ from typing import Any, ClassVar
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
+from ...protocol.writers.effect_bodies import Subtype
 from ..editing import EffectError, integer, rgb
 from ..vocab import (
     BLUE,
@@ -105,6 +106,8 @@ def _family(
         speed_min=0,
         settings=settings or {},
         substyle_setting=substyle_setting,
+        speed_default=50,
+        rate="speed",
         palette_min=1,
         palette_max=8,
     )
@@ -114,13 +117,14 @@ _DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Anticlo
 _SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Setting("Spot interval", 3, 2, 5)}
 
 PALETTE = PaletteSpec(
+    own_subtype=Subtype.native_layers,
     families=(
-        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
-        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
-        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
-        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
         _family(
             12,
             "retrace",

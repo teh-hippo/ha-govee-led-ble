@@ -25,6 +25,8 @@ STANDARD_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -33,6 +35,8 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -41,6 +45,8 @@ STANDARD_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -49,6 +55,8 @@ STANDARD_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 MASKED_MUSIC = (
@@ -59,6 +67,8 @@ MASKED_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -67,6 +77,8 @@ MASKED_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -75,6 +87,8 @@ MASKED_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -83,6 +97,8 @@ MASKED_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -94,6 +110,8 @@ RHYTHM_WITHOUT_STYLE_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -102,6 +120,8 @@ RHYTHM_WITHOUT_STYLE_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -110,6 +130,8 @@ RHYTHM_WITHOUT_STYLE_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -118,6 +140,8 @@ RHYTHM_WITHOUT_STYLE_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -149,6 +173,8 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode=None,
             label=music_labels.BLOOM,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "shiny",
@@ -163,5 +189,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode=None,
             label=music_labels.SHINY,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
     )

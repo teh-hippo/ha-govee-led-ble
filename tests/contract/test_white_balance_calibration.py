@@ -20,7 +20,9 @@ from tests.lamps import HRGBIC
 
 
 async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(hass) -> None:
-    action_spec = Specification.actions(Action("calibrate_white_balance", bytes, finished=bool))
+    action_spec = Specification.actions(
+        Action("calibrate_white_balance", bytes, finished=bool, rearranges=False, button=True)
+    )
     diagnostic_spec = OwnProtocol(
         sensors={
             "white_balance_calibrated": SensorSpec(
@@ -31,7 +33,10 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
         }
     )
     product = replace(
-        HRGBIC, describe=lambda unit, spec, via, read: iter((spec.light(power=via.power), action_spec, diagnostic_spec))
+        HRGBIC,
+        describe=lambda unit, spec, via, read: iter(
+            (spec.light(power=via.power, confirm_rgb=None, confirm_white=None), action_spec, diagnostic_spec)
+        ),
     )
     model = resolve_for(product)
     coordinator = Mock(

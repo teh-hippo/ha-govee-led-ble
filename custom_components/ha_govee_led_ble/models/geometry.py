@@ -12,7 +12,7 @@ class SectionLayout:
 
     per_section: int
     max_sections: int
-    round_up: bool = True
+    round_up: bool
     max_lights: int | None = None
 
     def count(self, lights: int) -> int:

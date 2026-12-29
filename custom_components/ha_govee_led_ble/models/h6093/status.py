@@ -52,5 +52,12 @@ def _audio(_m: Resolved, data: Any) -> Mapping[Any, object]:
     }
 
 
-PARTS = PartStatus(query=_query, replies={Read.PARTS.value: _packed}, connect=(ConnectRead(Read.PARTS),))
+PARTS = PartStatus(
+    query=_query,
+    replies={Read.PARTS.value: _packed},
+    connect=(ConnectRead(Read.PARTS, optional=False, unless_known=False),),
+    individual=False,
+    remembers_appearance=False,
+    lowest_section_level=0,
+)
 REPORTS = OwnProtocol(replies={"projection_switches": _switches, "projector_audio": _audio})

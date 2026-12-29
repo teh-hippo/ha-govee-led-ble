@@ -1,6 +1,7 @@
 """The strip's music effects, for its light count."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import (
     LONG_STRIP_LIGHTS,
@@ -26,6 +27,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -34,6 +37,8 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -42,6 +47,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -50,6 +57,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -63,6 +72,8 @@ _BLOOM = MusicMode(
     default_colour_mode=None,
     label=music_labels.BLOOM,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 _SHINY = MusicMode(
     "shiny",
@@ -77,6 +88,8 @@ _SHINY = MusicMode(
     default_colour_mode=None,
     label=music_labels.SHINY,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 _CODE = schema_root("h61f5").StripMode
@@ -92,6 +105,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.SPLASH,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "orbit",
@@ -102,6 +117,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.ORBIT,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "ripple",
@@ -112,6 +129,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.UFO,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spring",
@@ -122,6 +141,8 @@ _OWN = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SPRING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "meteor",
@@ -132,7 +153,11 @@ _OWN = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
+    upload=music_body,
+    starts=selector,
 )
 
 

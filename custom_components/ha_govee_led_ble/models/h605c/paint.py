@@ -20,4 +20,5 @@ PAINT = PaintSpec(
     background_brightness=None,
     wire_indices=(),
     body=None,
+    counts_wrap=False,
 )

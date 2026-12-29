@@ -5,6 +5,7 @@ from typing import Any
 from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
+from ...protocol.writers.effect_bodies import Subtype
 from ..authoring import Slider
 from ..drawing import Canvas, Drawing
 from ..vocab import RED
@@ -70,4 +71,7 @@ DRAWING = Drawing(
     colour=RED,
     background=RGB_WHITE,
     brightness=100,
+    still=False,
+    subtype=Subtype.native_layers,
+    pictures=False,
 ).editor

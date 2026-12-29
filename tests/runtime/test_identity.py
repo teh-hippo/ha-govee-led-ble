@@ -29,7 +29,9 @@ def _advertising(*ids: ProtocolId) -> dict[int, bytes]:
 
 
 def _describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent)
+    yield spec.light(
+        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+    )
     yield spec.layout(lights=12 if unit.protocol == "10/1" else 4)
 
 

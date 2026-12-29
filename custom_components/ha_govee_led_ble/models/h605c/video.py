@@ -26,8 +26,11 @@ THREE_STYLES = Captures(
     (("smooth", CaptureStyle.SMOOTH), ("vivid", CaptureStyle.VIVID), ("solid", CaptureStyle.SOLID)),
     "Capture region",
     "Capture mode",
+    partial=False,
 )
-TWO_REGIONS = Captures((("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)), "Capture region", "Capture mode")
+TWO_REGIONS = Captures(
+    (("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)), "Capture region", "Capture mode", partial=False
+)
 _FIELD = "inline"
 _START_LEVEL = 50  # saturation and softness before the lamp has shown its own
 
@@ -141,6 +144,7 @@ def video(*, three_styles: bool, zones: bool) -> VideoContract:
         authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
         fresh=InlineVideo(captures, zones),
         captures=captures,
+        brightness_start=None,
     )
 
 

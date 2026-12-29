@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.writers.counted_palette_music import music_body
 from .. import music_labels
 from ..vocab import (
     BLUE,
@@ -49,6 +50,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.VIVID,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -60,6 +63,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "jumping_ball",
@@ -71,6 +76,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label="Bouncing Ball",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "luminous",
@@ -82,6 +89,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.LUMINOUS,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "beat",
@@ -93,6 +102,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.BEAT,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "torch",
@@ -104,6 +115,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.TORCH,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rainbow_ring",
@@ -115,6 +128,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.RAINBOW_CIRCLE,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "glitter",
@@ -126,6 +141,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.SHINY,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     starts=selector,
+    upload=music_body,
 )

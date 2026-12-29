@@ -70,6 +70,7 @@ VIDEO = VideoContract(
     captures=Captures(
         tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
     ),
+    brightness_start=None,
 )
 
 
@@ -142,4 +143,6 @@ CALIBRATE_WHITE_BALANCE = Action(
     "calibrate_white_balance",
     partial(video_settings.calibrate, "calibrate_white_balance"),
     finished=_calibration_finished,
+    rearranges=False,
+    button=True,
 )

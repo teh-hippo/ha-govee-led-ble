@@ -25,10 +25,10 @@ if TYPE_CHECKING:
 
 
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
-    from .product import Setting  # noqa: PLC0415 - product imports the report binder.
+    from .product import ModeReport, Setting  # noqa: PLC0415 - product imports the report binder.
 
     own = {route.name: route.query for route in model.setting_operations if isinstance(route, Setting) and route.query}
-    flagged = all(report.options.get("flagged", True) for report in model.reports if report.name == "mode")
+    flagged = all(report.flagged for report in model.reports if isinstance(report, ModeReport))
     return Queries(
         colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
@@ -53,14 +53,14 @@ def _schedule(
     order = reports.get("on_connect")
     reads = cast(tuple[ConnectRead, ...], order.arguments) if order else connection_reads
     if parts.individual or "switch_mask" in reports:
-        reads = (*reads, ConnectRead(Read.PARTS))
+        reads = (*reads, ConnectRead(Read.PARTS, optional=False, unless_known=False))
     if standalone:
         reads = (*reads, *SEGMENT_READS)
     if model.product.connection.bulk_connect:
         reads = ()
     reads = (*reads, *parts.connect)
     if model.appearance and not model.appearance.remembered:
-        reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True))
+        reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True, unless_known=False))
     polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
     if (kept := reports.get("polled")) is not None:
         polled = cast(tuple[PolledRead, ...], kept.arguments)
@@ -68,14 +68,14 @@ def _schedule(
     omitted: set[ReadName] = set()
     if reports.keys().isdisjoint({"mode", "static_mode", "scene"}):
         omitted.add(Read.COLOUR_MODE)
-    if brightness is None or (brightness.confirm and brightness.confirm.name == "ack"):
+    if brightness is None or brightness.confirm.name == "ack":
         omitted.add(Read.BRIGHTNESS)
     if omitted:
         reads = tuple(step for step in reads if step.read not in omitted)
         polled = tuple(step for step in polled if step.read not in omitted)
-    combined_mode = bool(bulk and brightness and brightness.confirm and brightness.confirm.name == "mode")
+    combined_mode = bool(bulk and brightness and brightness.confirm.name == "mode")
     if combined_mode:
-        reads = (ConnectRead(Read.COLOUR_MODE),)
+        reads = (ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),)
         polled = tuple(step for step in polled if step.read in {Read.POWER, Read.COLOUR_MODE})
     if optional := model.product.connection.optional_reads:
         reads = tuple(replace(step, optional=True) if step.read in optional else step for step in reads)
@@ -92,7 +92,7 @@ def _either_way(reads: tuple[ReadName, ...]) -> Callable[[bool], tuple[ReadName,
 
 
 def bind_reports(model: Resolved) -> StandardStatus:
-    from .product import MusicReport, SectionReport  # noqa: PLC0415 - product imports the report binder.
+    from .product import ModeReport, MusicReport, SectionReport  # noqa: PLC0415 - product imports the report binder.
 
     reports = {source.name: source for source in model.reports}
     if len(reports) != len(model.reports):
@@ -108,7 +108,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
     bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
     reads, polled, combined_mode = _schedule(model, reports, parts, bulk)
     light = model.light
-    mode = reports["mode"].options if "mode" in reports else {}
+    mode = reports.get("mode")
     power_refresh = connection.power_refresh
     if (after := reports.get("after_power_change")) is not None:
         power_refresh = _either_way(cast(tuple[ReadName, ...], after.arguments))
@@ -127,7 +127,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         reports_light_count="light_count" in reports,
         reads_unasked="nothing_unasked" not in reports,
         reported_kelvin=model.kelvin,
-        unused_modes=cast(frozenset[int], mode.get("unused", frozenset())),
+        unused_modes=mode.unused if isinstance(mode, ModeReport) else frozenset(),
         section_colour=pages.colour if pages else None,
         sections_shown=pages.shown if pages else None,
         part_status=parts,
