@@ -13,7 +13,7 @@ from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import PictureVideo
-from custom_components.ha_govee_led_ble.models.vocab import Pacing
+from custom_components.ha_govee_led_ble.models.vocab import SAME_TONE_DETECTION, Pacing
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -47,7 +47,9 @@ def _picture(unit, spec, via, read, *, settings=False):
         _FORGETFUL,
         sound=True,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if settings else None,
-        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS, start=False) if settings else None,
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
+        if settings
+        else None,
         border=None,
     )
     yield spec.reports(read.mode, read.video)

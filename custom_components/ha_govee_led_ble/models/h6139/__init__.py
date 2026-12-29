@@ -20,6 +20,7 @@ from ..status import Connection, Pacing
 from ..vocab import (
     RGB_WHITE,
     ProtocolId,
+    Span,
     flagged_or_lowest,
     send_whole_temperature_flag,
     signed,
@@ -101,7 +102,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         music,
         start,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
         keeps_sensitivity=False,

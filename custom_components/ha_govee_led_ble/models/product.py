@@ -54,7 +54,7 @@ from .identity import (
 from .lamp_presets import DevicePresets
 from .layered_presets import LayerLimits
 from .light_routes import bind_commands
-from .music import bind_music
+from .music import Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .preset_list import paged_presets, preset_list
@@ -379,7 +379,7 @@ class Design:
 class Music:
     programmes: tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
     start: Callable[..., bytes] | None = None  # None: every effect brings its own
-    sensitivity: tuple[int, int] = field(kw_only=True)
+    sensitivity: Span = field(kw_only=True)  # an effect starts here when no level is asked for
     confirm: Observation = field(kw_only=True)
     keeps_sensitivity: bool = field(kw_only=True)
     keeps_choices: bool = field(kw_only=True)

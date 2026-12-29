@@ -282,7 +282,6 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
     for name, data in (
         ("set_logo", {"brightness": 42}),
         ("set_logo", {"color": [1, 2, 3]}),
-        ("set_logo", {"color": [1, 2, 3], "brightness": 0}),
         ("set_logo", {"color": [True, 2, 3], "brightness": 100}),
         ("set_segment_color", {"segments": [1.5], "color": [0, 0, 0]}),
         ("set_segment_color", {"segments": ["first"], "color": [0, 0, 0]}),

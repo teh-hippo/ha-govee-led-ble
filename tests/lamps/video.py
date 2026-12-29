@@ -7,6 +7,7 @@ from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
+from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
@@ -19,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
+    SAME_TONE_DETECTION,
     Mode0cMusicCode,
     MusicMode,
     Register,
@@ -165,7 +167,7 @@ def describe(
     yield spec.music(
         _PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES,
         via.music_0c if protocol_1_1 else via.music,
-        sensitivity=(0, 99 if protocol_1_1 else 100),
+        sensitivity=Span(0, 99, 99) if protocol_1_1 else Span(0, 100, 100),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,
@@ -187,7 +189,9 @@ def describe(
         sound=expanded,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
-        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS, start=False) if edges else None,
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
+        if edges
+        else None,
         border=None,
     )
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
@@ -227,8 +231,10 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         ("movie", "game"),
         _CAMERA.contract,
         border=via.black_border(start=False) if border else None,
-        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS, start=False) if border else None,
-        white_balance=None if border else WhiteBalanceScale(scale=range(1, 101), adjustable=True),
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
+        if border
+        else None,
+        white_balance=None if border else WhiteBalanceScale(scale=range(1, 101), adjustable=True, start=None),
         sound=False,
     )
     yield spec.reports(read.mode, read.sections(4, colour_only=False, combined=False, colour=None), read.video)

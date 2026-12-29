@@ -15,6 +15,10 @@ class EffectError(ValueError):
     """Effect data is malformed or cannot run on the target."""
 
 
+class RefusedValueError(ValueError):
+    """A value outside what the lamp takes; the message is shown to the user."""
+
+
 class OwnBody(ABC):
     """A body whose format belongs to one lamp."""
 

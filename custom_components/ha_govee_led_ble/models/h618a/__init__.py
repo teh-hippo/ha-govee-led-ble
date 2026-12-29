@@ -8,6 +8,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
     RGB_WHITE,
+    Span,
     colour_from_section_pages_not_mode_0b,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -64,7 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         music,
         via.music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x else 0.0,
         confirm=read.mode,
         keeps_sensitivity=False,

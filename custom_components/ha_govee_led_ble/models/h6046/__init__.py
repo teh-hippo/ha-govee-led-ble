@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Pacing, PartStatus, PolledRead, Read
-from ..vocab import RED, RGB_WHITE, BarColours
+from ..vocab import RED, RGB_WHITE, BarColours, Span
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER
 from .colour import colour_of
@@ -66,7 +66,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         MUSIC,
         via.paired_music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         keeps_colour=True,
         confirm=read.mode,
         keeps_sensitivity=False,

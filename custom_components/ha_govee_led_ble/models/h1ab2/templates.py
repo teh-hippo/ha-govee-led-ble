@@ -122,7 +122,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         (
             Colours("Colours", 5, 8, start=MUSIC_PALETTE),
             Level("Speed", 200, 255, start=252),
-            Choice("Direction", (_CLOCKWISE, _ANTICLOCKWISE)),
+            Choice("Direction", (_CLOCKWISE, _ANTICLOCKWISE), start=_CLOCKWISE),
         ),
     )
     spin = TemplateEditor(

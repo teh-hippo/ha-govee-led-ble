@@ -6,8 +6,9 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.templates import music_template
 from custom_components.ha_govee_led_ble.models.breathing import Programme, ProgrammeCode, Session, inhale, upload
-from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.editing import EffectError, RefusedValueError
 from custom_components.ha_govee_led_ble.models.music import bind_music, music_for_parts
 from custom_components.ha_govee_led_ble.models.music_effects import fountain, separation
 from custom_components.ha_govee_led_ble.models.music_replies import BarColours
@@ -15,13 +16,18 @@ from custom_components.ha_govee_led_ble.models.product import Music, Operations,
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb
 from custom_components.ha_govee_led_ble.models.video import (
+    Captures,
     PictureVideo,
     WhiteBalanceScale,
     WhiteBalanceSteps,
     capture_region_video,
     observe_picture,
+    timed_blank_screen,
 )
 from custom_components.ha_govee_led_ble.models.vocab import (
+    LOW_BRIGHTNESS_DETECTION,
+    SAME_TONE_DETECTION,
+    BlankScreenTimerChoices,
     MusicCode,
     Span,
     VideoSettings,
@@ -46,6 +52,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
+    SetOwn,
     frames,
 )
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
@@ -157,6 +164,52 @@ def test_white_balance_starts_where_the_lamp_states() -> None:
         WhiteBalanceSteps(gains, adjustable=True, start=4)
 
 
+def test_a_self_reported_white_balance_starts_where_the_lamp_states() -> None:
+    assert WhiteBalanceScale(range(1, 4), adjustable=True, start=2).control["default"] == 2
+    assert WhiteBalanceScale(range(1, 4), adjustable=True, start=None).control["default"] is None
+    with pytest.raises(ValueError, match="off the scale"):
+        WhiteBalanceScale(range(1, 4), adjustable=True, start=4)
+
+
+def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
+    choices = (("one", 1), ("two", 2))
+    with pytest.raises(ValueError, match="not offered"):
+        Captures(choices, "Capture", "Capture", partial=False, start="three")
+    contract = capture_region_video(
+        levels=(1, 100),
+        start=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+        whole_screen=False,
+        start_level=50,
+        start_sound=False,
+        remembers=False,
+    )
+    captures = Captures(choices, "Capture", "Capture", partial=False, start="two")
+
+    def describe(unit, spec, via, read):
+        for item in BORDER_VIDEO.describe(unit, spec, via, read):
+            yield replace(item, contract=replace(contract, captures=captures)) if isinstance(item, Video) else item
+
+    model = resolve_for(replace(BORDER_VIDEO, describe=describe), protocol="2/1", wifi_firmware="1.00.11")
+    region = next(item for item in catalogue(model)["video"]["settings"] if item["id"] == "capture_region")
+    assert region["fields"][0]["control"]["default"] == "two"
+
+
+@pytest.mark.parametrize("detection", [LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION])
+def test_blank_screen_starts_on_the_detection_the_lamp_states(detection) -> None:
+    timers = BlankScreenTimerChoices((LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION), (10,), (20,))
+    control = timed_blank_screen(detection, 10, 20, timers, start=True)
+    assert control.policy.detection == detection.code
+    with pytest.raises(ValueError, match="detection is not offered"):
+        timed_blank_screen(detection, 10, 20, timers._replace(detections=()), start=True)
+
+
+def test_the_logo_takes_the_least_brightness_its_lamp_states() -> None:
+    model = next(variant for variant in MODELS["H6042"].variants if "logo" in variant.own.settings)
+    assert frames(model, SetOwn("logo", {"colour": (1, 2, 3), "brightness": 1}))
+    with pytest.raises(RefusedValueError, match="between 1 and 100"):
+        frames(model, SetOwn("logo", {"colour": (1, 2, 3), "brightness": 0}))
+
+
 @pytest.mark.parametrize("start", [True, False])
 def test_video_switches_start_as_the_lamp_states(start: bool) -> None:
     def describe(unit, spec, via, read):
@@ -183,7 +236,7 @@ def test_a_music_palette_is_held_only_to_what_one_byte_counts() -> None:
 def test_music_takes_the_least_sensitivity_the_lamp_states() -> None:
     def describe(unit, spec, via, read):
         for item in HRGBIC.describe(unit, spec, via, read):
-            yield replace(item, sensitivity=(5, 90)) if isinstance(item, Music) else item
+            yield replace(item, sensitivity=Span(5, 90, 70)) if isinstance(item, Music) else item
 
     model = resolve_for(replace(HRGBIC, describe=describe))
     assert model.music is not None
@@ -194,6 +247,9 @@ def test_music_takes_the_least_sensitivity_the_lamp_states() -> None:
         compile_content(model, {**content, "sensitivity": 4})
     with pytest.raises(ValueError, match="outside model limits"):
         model.music.effective_sensitivity(4)
+    assert model.music.effective_sensitivity(None) == 70
+    assert catalogue(model)["music"]["sensitivity_start"] == 70
+    assert music_template(model, content["mode"])["sensitivity"] == 70
 
 
 _VARIANTS = [(sku, variant) for sku, product in MODELS.items() for variant in product.variants]

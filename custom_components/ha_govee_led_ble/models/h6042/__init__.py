@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, ConnectRead, Pacing, PolledRead, Read, ReadName
 from ..vocab import (
     RGB_WHITE,
+    Span,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -70,7 +71,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
     )
     yield spec.music(
-        MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+        MUSIC,
+        sensitivity=Span(0, 99, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode

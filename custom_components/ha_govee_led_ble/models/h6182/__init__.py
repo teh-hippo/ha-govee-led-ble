@@ -18,6 +18,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
+    Span,
     flagged_or_lowest,
     send_whole_temperature_flag,
     signed,
@@ -102,7 +103,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         music,
         start,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,

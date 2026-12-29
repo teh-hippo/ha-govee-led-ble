@@ -13,6 +13,7 @@ from .vocab import (
     ACK,
     GAME,
     MOVIE,
+    BlankDetection,
     BlankScreenPolicy,
     BlankScreenTimerChoices,
     Evidence,
@@ -81,6 +82,11 @@ class Captures:
     title: str
     label: str
     partial: bool
+    start: str = field(kw_only=True)  # the choice Studio starts from
+
+    def __post_init__(self) -> None:
+        if self.start not in {name for name, _value in self.choices}:
+            raise ValueError(f"the starting capture choice {self.start!r} is not offered")
 
 
 @dataclass(frozen=True)
@@ -216,6 +222,11 @@ class WhiteBalanceScale(WhiteBalance):
     evidence: ClassVar[Evidence] = Read.WHITE_BALANCE
     scale: range
     adjustable: bool
+    start: int | None = field(kw_only=True)  # the position Studio starts from; None: it starts with none chosen
+
+    def __post_init__(self) -> None:
+        if self.start is not None and self.start not in self.positions:
+            raise ValueError("the starting white balance is off the scale")
 
     @property
     def positions(self) -> range:
@@ -223,7 +234,7 @@ class WhiteBalanceScale(WhiteBalance):
 
     @property
     def control(self) -> dict[str, Any]:
-        return {"default": None}
+        return {"default": self.start}
 
     def encode(self, position: int) -> bytes:
         return video_settings.white_balance_position(position)
@@ -254,10 +265,10 @@ class BlackBorderControl:
 
 
 def timed_blank_screen(
-    low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices, *, start: bool
+    detection: BlankDetection, low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices, *, start: bool
 ) -> BlankScreenControl:
-    """A blank screen is one tone by default, after a delay for each detection."""
-    policy = BlankScreenPolicy(int(video_settings.Video.BlankScreenDetection.same_tone), low_brightness, same_tone)
+    """The blank-screen policy the lamp starts with, and the delay for each detection."""
+    policy = BlankScreenPolicy(detection.code, low_brightness, same_tone)
     if policy.detection not in {detection.code for detection in timers.detections}:
         raise ValueError("the default blank-screen detection is not offered")
     return BlankScreenControl(policy, timers, encode=_timed_blank_screen, evidence=ACK, start=start)

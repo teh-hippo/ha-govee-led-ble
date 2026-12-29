@@ -13,6 +13,7 @@ from .const import DOMAIN, address_id
 from .coordinator import GoveeCoordinator
 from .models.actions import Option
 from .models.appearance import Appearance, AppearanceControl, SettingEdit
+from .models.editing import RefusedValueError
 from .models.status import Read
 from .models.vocab import ControlSpec
 from .runtime.commands import CompiledSubmission, DeviceCommandError
@@ -89,6 +90,12 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
                     self.coordinator.device.check(intent)
             for intent in sent:
                 await self.coordinator.submit(intent, submission=submission, more=more or intent is not sent[-1])
+        except RefusedValueError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="refused_value",
+                translation_placeholders={"reason": str(err)},
+            ) from err
         except ValueError as err:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err
         except DeviceCommandError as err:

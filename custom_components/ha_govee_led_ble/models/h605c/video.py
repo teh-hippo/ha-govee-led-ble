@@ -34,9 +34,14 @@ THREE_STYLES = Captures(
     "Capture region",
     "Capture mode",
     partial=False,
+    start="smooth",
 )
 TWO_REGIONS = Captures(
-    (("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)), "Capture region", "Capture mode", partial=False
+    (("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)),
+    "Capture region",
+    "Capture mode",
+    partial=False,
+    start="part",
 )
 _FIELD = "inline"
 EDGE_LEVELS = Slider(1, 100, 50)

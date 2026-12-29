@@ -334,6 +334,7 @@ function decodeMusicCatalogue(value: unknown, name: string): NonNullable<DeviceC
     settings: settings as NonNullable<DeviceCatalogue["music"]>["settings"],
     sensitivity_min: number(music.sensitivity_min, `${name}.sensitivity_min`),
     sensitivity_max: number(music.sensitivity_max, `${name}.sensitivity_max`),
+    sensitivity_start: number(music.sensitivity_start, `${name}.sensitivity_start`),
   };
 }
 

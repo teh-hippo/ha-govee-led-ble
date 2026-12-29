@@ -55,6 +55,7 @@ DRAWING = Drawing(
     action_names=_ACTION_NAMES,
     slowest=0,
     modes=("overlay", "animation"),
+    start_mode="overlay",
     ordered=(("animation", "frame"),),
     speed=50,
     colour=RED,

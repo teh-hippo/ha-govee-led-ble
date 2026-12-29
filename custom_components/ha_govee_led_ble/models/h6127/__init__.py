@@ -19,6 +19,7 @@ from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledR
 from ..vocab import (
     RED,
     RGB_WHITE,
+    Span,
     StaticColour,
     calm_by_default,
     colour_from_mode_reply_not_mode_0b,
@@ -179,7 +180,7 @@ def _own_editors(
     yield spec.music(
         PLAIN_MUSIC,
         via.plain_music(automatic=RED),
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=confirm,
         keeps_sensitivity=False,
         keeps_choices=False,
@@ -231,7 +232,7 @@ def _editors(
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if ten else via.masked_music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
         confirm=Reports.mode,
         keeps_sensitivity=False,

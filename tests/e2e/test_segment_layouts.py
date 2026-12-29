@@ -28,7 +28,7 @@ def _three_per_page(product: Product) -> Speaks:
 
 # Manufacturer data keyed as HA keys it: company 0x88vv (broadcast version vv), then magic, type u2be, code.
 THREE_PER_PAGE = _three_per_page(HPAGES)
-# As an owner's lamp reported itself (architecture §3.1, the labelled deviation).
+# The same product reading four sections per page.
 FOUR_PER_PAGE = Speaks(
     resolve_for(HPAGES, protocol="3/1", firmware="1.00.11", hardware="3.08.01"),
     NAME,

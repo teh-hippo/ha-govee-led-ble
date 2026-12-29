@@ -186,6 +186,7 @@ class Music:
     modes: tuple[MusicMode, ...]
     sensitivity_min: int
     sensitivity_max: int
+    sensitivity_start: int
     keeps_sensitivity: bool  # the lamp never takes a new one, so starting an effect repeats what it reported
     keeps_choices: bool  # an effect starts with the style, and colour, the lamp last reported
     keeps_colour: bool  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
@@ -194,6 +195,8 @@ class Music:
         count = len(self.modes)
         if len({mode.slug for mode in self.modes}) != count or len({mode.code for mode in self.modes}) != count:
             raise ValueError("music slugs and codes must be unique")
+        if not self.sensitivity_min <= self.sensitivity_start <= self.sensitivity_max:
+            raise ValueError("the starting music sensitivity is outside the lamp's limits")
 
     def mode(self, slug: str) -> MusicMode | None:
         return next((mode for mode in self.modes if mode.slug == slug), None)
@@ -206,7 +209,7 @@ class Music:
 
     def effective_sensitivity(self, requested: int | None) -> int:
         if requested is None:
-            return self.sensitivity_max
+            return self.sensitivity_start
         if requested < self.sensitivity_min:
             raise ValueError("music sensitivity is outside model limits")
         return min(requested, self.sensitivity_max)
@@ -228,8 +231,9 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
         keeps_sensitivity=spec.keeps_sensitivity,
         keeps_choices=spec.keeps_choices,
         keeps_colour=spec.keeps_colour,
-        sensitivity_min=spec.sensitivity[0],
-        sensitivity_max=spec.sensitivity[1],
+        sensitivity_min=spec.sensitivity.low,
+        sensitivity_max=spec.sensitivity.high,
+        sensitivity_start=spec.sensitivity.start,
     )
 
 

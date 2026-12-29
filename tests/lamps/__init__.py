@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
+from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
@@ -66,7 +67,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     yield spec.music(
         strip_music,
         via.music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         keeps_sensitivity=False,
         keeps_choices=False,

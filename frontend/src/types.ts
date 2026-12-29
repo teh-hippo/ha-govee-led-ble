@@ -127,6 +127,7 @@ export interface MusicCatalogue {
   settings: Record<string, MusicSettings>;
   sensitivity_min: number;
   sensitivity_max: number;
+  sensitivity_start: number;
 }
 
 export interface VideoCatalogue {

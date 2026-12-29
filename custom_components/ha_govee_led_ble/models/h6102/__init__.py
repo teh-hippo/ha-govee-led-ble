@@ -20,6 +20,7 @@ from ..vocab import (
     MUSIC_PALETTE,
     RGB_WHITE,
     PaletteSpec,
+    Span,
     StaticColour,
     calm_by_default,
     colour_from_section_pages_not_mode_0b,
@@ -188,7 +189,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
     yield spec.music(
         PLAIN_MUSIC,
         retained_selector,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         keeps_sensitivity=True,
         confirm=confirm,
         keeps_choices=False,
@@ -234,7 +235,7 @@ def _editors(
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         via.music if ten else via.masked_music,
-        sensitivity=(0, 99),
+        sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
         confirm=Reports.mode,
         keeps_sensitivity=False,

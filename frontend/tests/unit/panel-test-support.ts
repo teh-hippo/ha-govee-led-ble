@@ -50,6 +50,7 @@ export function testCatalogue(): ModelEffectCatalogue {
       },
       sensitivity_min: 0,
       sensitivity_max: 100,
+      sensitivity_start: 100,
     },
     video: {
       modes: [{ id: "movie", label: "Movie" }, { id: "game", label: "Game" }],

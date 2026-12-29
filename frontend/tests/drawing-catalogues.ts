@@ -25,5 +25,5 @@ export const bulb = (content: DrawingContent): DrawingCatalogue => ({
 });
 export const words = {
   characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ !", hint: "English letters and spaces", max_length: 50,
-  sizes: ["small", "large"], positions: ["top", "middle", "bottom"], actions: [3, 4], action: 3, colour: [255, 0, 0],
+  sizes: ["small", "large"], size: "small", positions: ["top", "middle", "bottom"], position: "top", actions: [3, 4], action: 3, colour: [255, 0, 0],
 } satisfies DrawingCatalogue["text"];

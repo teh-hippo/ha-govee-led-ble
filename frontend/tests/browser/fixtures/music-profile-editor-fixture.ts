@@ -49,6 +49,7 @@ const catalogue: DeviceCatalogue = {
     },
     sensitivity_min: 0,
     sensitivity_max: 99,
+    sensitivity_start: 99,
   },
   video: null,
 };

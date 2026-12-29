@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
+from ..editing import RefusedValueError
 from ..own_protocol import OwnProtocol, OwnSetting
 from ..vocab import SensorSpec
 
@@ -14,6 +15,7 @@ if TYPE_CHECKING:
     from ..product import Resolved
 
 _BODY_SIZE = 17
+_MIN_BRIGHTNESS = 1  # a chosen logo colour is lit
 _CUSTOM_SIZE = 5  # the custom flag, brightness and colour
 
 
@@ -25,8 +27,8 @@ def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
     colour, brightness = values["colour"], values["brightness"]
     if (colour is None) != (brightness is None):
         raise ValueError("custom logo requires both colour and brightness")
-    if brightness is not None and (type(brightness) is not int or not 1 <= brightness <= PERCENT_MAX):
-        raise ValueError("logo brightness must be between 1 and 100")
+    if brightness is not None and (type(brightness) is not int or not _MIN_BRIGHTNESS <= brightness <= PERCENT_MAX):
+        raise RefusedValueError(f"logo brightness must be between {_MIN_BRIGHTNESS} and {PERCENT_MAX}")
     wire = schema_root("h6042")
     root = wire.Write()
     root.header = schema_root("framing").Prefix.command

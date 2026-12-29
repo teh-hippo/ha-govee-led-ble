@@ -226,6 +226,7 @@ DRAWING = Drawing(
     slowest=0,
     layer_brightness=100,
     modes=("overlay", "animation"),
+    start_mode="overlay",
     speed=50,
     colour=RED,
     background=RGB_WHITE,

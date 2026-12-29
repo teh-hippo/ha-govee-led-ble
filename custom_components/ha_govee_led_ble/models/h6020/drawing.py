@@ -89,6 +89,7 @@ DRAWING = Drawing(
     action_names=_ACTION_NAMES,
     speed=50,
     modes=("overlay", "animation", "mixed"),
+    start_mode="overlay",
     colour=RED,
     background=RGB_WHITE,
     brightness=Slider(1, 100, 100),
