@@ -69,6 +69,7 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             1,
@@ -81,6 +82,7 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             2,
@@ -93,6 +95,7 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
     ),
     basic_speed_min=0,

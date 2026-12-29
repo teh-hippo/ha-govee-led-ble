@@ -44,6 +44,7 @@ def _family(name: str, palette_min: int = 2, *, moving: bool = False) -> _HeadFa
         speed_default=50,
         rate="speed",
         palette_max=8,
+        style_label="Style",
     )
 
 

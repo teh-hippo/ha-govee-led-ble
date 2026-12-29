@@ -2,19 +2,19 @@
 
 from .. import music_labels
 from ..vocab import (
-    LONG_STRIP_LIGHTS,
     MUSIC_PALETTE,
     RED,
     MusicCode,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    PianoKeyCount,
+    SeparationGradient,
     Span,
     day_and_night,
     fountain,
     hopping,
     piano_keys,
-    sensitivity_alone,
     separation,
 )
 
@@ -32,41 +32,115 @@ _ENERGETIC_COLOUR = {
 }
 
 
+_LONG_STRIP = 30  # lights
+
+
+def _separation(lights: int) -> MusicMode:
+    speeds = SeparationGradient(99, 98) if lights >= _LONG_STRIP else SeparationGradient(97, 94)
+    return separation(
+        code=MusicCode.separation,
+        label=music_labels.SEPARATION,
+        point=Span(1, 5, 3),
+        gradient=False,
+        speeds=speeds,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _hopping(lights: int) -> MusicMode:
+    return hopping(
+        code=MusicCode.hopping,
+        label=music_labels.HOPPING,
+        background=None,
+        brightness=Span(0, 50, 25),
+        speed=98,
+        piece_length=(1, 3),
+        piece_count=(max(1, (lights * 6 + 49) // 50), max(1, (lights * 2 + 4) // 5)),
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _off_maximum(minimum: int, keys: int) -> int:
+    return max(minimum, keys // 2)
+
+
+def _fountain(lights: int) -> MusicMode:
+    if lights >= _LONG_STRIP:
+        straight, two_way, speed = (3, (lights * 8 + 49) // 50), (2, (lights + 9) // 10), 85
+    else:
+        straight, two_way, speed = (1, lights // 3), (1, lights // 4), 80
+    return fountain(
+        code=MusicCode.fountain,
+        label=music_labels.FOUNTAIN,
+        pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
+        directions=FOUNTAIN_DIRECTIONS,
+        direction="two_way",
+        direction_labels={"two_way": "Two-way"},
+        speed=speed,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
 def _piano_keys(lights: int) -> MusicMode:
     """Long strips start with more keys the longer they are."""
-    if lights >= LONG_STRIP_LIGHTS:
+    if lights >= _LONG_STRIP:
         keys = Span(low=9, high=(lights * 3 + 4) // 5, start=(lights * 3 + 9) // 10)
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=(lights * 3 + 3) // 4)
-    speed = 35 if lights >= LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
+    speed = 35 if lights >= _LONG_STRIP else 10
+    fewest_off = 1 if lights >= _LONG_STRIP else max(1, (lights + 3) // 4)
+    return piano_keys(
+        code=MusicCode.piano_keys,
+        label=music_labels.PIANO_KEYS,
+        keys=keys,
+        gradient=False,
+        speed=speed,
+        count=PianoKeyCount(fewest_off, _off_maximum),
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
 
 
 def _day_and_night(lights: int) -> MusicMode:
     """The piece count is fixed by the strip and sets the starting speed, which alone can be changed."""
-    pieces = max(1, (lights * 7 + 49) // 50 if lights >= LONG_STRIP_LIGHTS else lights // 2)
-    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    pieces = max(1, (lights * 7 + 49) // 50 if lights >= _LONG_STRIP else lights // 2)
+    most = (lights + 4) // 5 if lights >= _LONG_STRIP else lights // 2
     fastest = min(max(1, most), 50)
     speed = Span(1, fastest, min(pieces, fastest))
-    return day_and_night(pieces, count=None, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
+    return day_and_night(
+        pieces,
+        code=MusicCode.day_and_night,
+        label=music_labels.DAY_AND_NIGHT,
+        count=None,
+        speed=speed,
+        gradient=False,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
-        *sensitivity_alone(
-            MusicMode(
-                "energetic",
-                MusicCode.energetic,
-                MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
-                parameters=_ENERGETIC_COLOUR,
-                colour_modes=(),
-                default_colour_mode=None,
-                supports_calm=False,
-                label=music_labels.ENERGIC,
-                palette_range=(1, 8),
-                default_calm=False,
-                sensitivity_alone=False,
-            )
+        MusicMode(
+            "energetic",
+            MusicCode.energetic,
+            MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
+            parameters=_ENERGETIC_COLOUR,
+            colour_modes=(),
+            default_colour_mode=None,
+            supports_calm=False,
+            label=music_labels.ENERGIC,
+            palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=True,
         ),
         MusicMode(
             "rhythm",
@@ -98,48 +172,38 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             default_calm=False,
             sensitivity_alone=False,
         ),
-        *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
-            _piano_keys(lights),
-            fountain(
-                lights,
-                fewest_pieces=0,
-                direction="two_way",
-                palette=MUSIC_PALETTE,
-                directions=FOUNTAIN_DIRECTIONS,
-                direction_labels={"two_way": "Two-way"},
-                colours=(1, 8),
-            ),
-            _day_and_night(lights),
-            MusicMode(
-                "bloom",
-                MusicCode.bloom,
-                MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
-                supports_calm=True,
-                calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
-                colour_modes=(),
-                default_colour_mode=None,
-                label=music_labels.BLOOM,
-                palette_range=(1, 8),
-                default_calm=False,
-                sensitivity_alone=False,
-            ),
-            MusicMode(
-                "shiny",
-                MusicCode.shiny,
-                MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
-                supports_calm=True,
-                calm_settings={
-                    True: {"minimum_brightness": 20, "maximum_brightness": 70},
-                    False: {"minimum_brightness": 5, "maximum_brightness": 100},
-                },
-                colour_modes=(),
-                default_colour_mode=None,
-                label=music_labels.SHINY,
-                palette_range=(1, 8),
-                default_calm=False,
-                sensitivity_alone=False,
-            ),
+        _separation(lights),
+        _hopping(lights),
+        _piano_keys(lights),
+        _fountain(lights),
+        _day_and_night(lights),
+        MusicMode(
+            "bloom",
+            MusicCode.bloom,
+            MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
+            supports_calm=True,
+            calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
+            colour_modes=(),
+            default_colour_mode=None,
+            label=music_labels.BLOOM,
+            palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=True,
+        ),
+        MusicMode(
+            "shiny",
+            MusicCode.shiny,
+            MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
+            supports_calm=True,
+            calm_settings={
+                True: {"minimum_brightness": 20, "maximum_brightness": 70},
+                False: {"minimum_brightness": 5, "maximum_brightness": 100},
+            },
+            colour_modes=(),
+            default_colour_mode=None,
+            label=music_labels.SHINY,
+            palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=True,
         ),
     )

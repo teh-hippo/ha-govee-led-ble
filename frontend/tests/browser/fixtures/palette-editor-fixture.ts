@@ -56,7 +56,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       rate_min: 0,
       multi_rate_min: 0, rate_default: 50,
       rate_max: 100,
-      start_style: 0, category: "single_layer",
+      start_style: 0, style_label: "Style", category: "single_layer",
     },
     {
       id: "chase",
@@ -74,7 +74,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       rate_min: 0,
       multi_rate_min: 0, rate_default: 50,
       rate_max: 100,
-      start_style: 0, category: "single_layer",
+      start_style: 0, style_label: "Style", category: "single_layer",
     },
     {
       id: "twinkle",
@@ -92,7 +92,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       rate_min: 0,
       multi_rate_min: 0, rate_default: 50,
       rate_max: 100,
-      start_style: 0, category: "single_layer",
+      start_style: 0, style_label: "Style", category: "single_layer",
     },
     {
       id: "breathe",
@@ -110,7 +110,7 @@ const CATALOGUE: ModelEffectCatalogue = {
       rate_min: 0,
       multi_rate_min: 0, rate_default: 50,
       rate_max: 100,
-      start_style: 0, category: "single_layer",
+      start_style: 0, style_label: "Style", category: "single_layer",
     },
     ],
     default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],

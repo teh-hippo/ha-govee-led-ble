@@ -83,6 +83,7 @@ DRAWING = Drawing(
     duration=Slider(100, 25000, 3000),
     slowest=0,
     start_action=0,
+    retarget_actions={"all": _STILL, "lamp": _STILL, "base": _STILL},
     actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
     targets={"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)},
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},

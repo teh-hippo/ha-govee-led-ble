@@ -107,6 +107,7 @@ class Drawing:
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
     speed: int
     start_action: int = field(kw_only=True)  # what a new layer does
+    retarget_actions: Mapping[str, int] = field(kw_only=True)  # by target, for a moved layer that cannot keep its own
     slowest: int  # the least speed the editor offers
     modes: tuple[str, ...]
     start_mode: str = field(kw_only=True)  # what a new drawing is
@@ -132,6 +133,11 @@ class Drawing:
         offered.update(self.text.actions if self.text else ())
         if self.start_action not in self.actions["all"]:
             raise ValueError("a new drawing layer starts with an action it is not offered")
+        if self.retarget_actions.keys() != self.actions.keys() or any(
+            action not in self.actions[target] or action in self.single_actions
+            for target, action in self.retarget_actions.items()
+        ):
+            raise ValueError("each drawing target states an action a layer moved to it can take")
         if unnamed := offered - self.action_names.keys():
             raise ValueError(f"drawing actions {sorted(unnamed)} have no name")
         if ("mixed" in self.modes) != bool(self.mixed_roles):
@@ -172,6 +178,7 @@ class Drawing:
                 "roles": dict(self.mixed),
                 "mixed_roles": list(self.mixed_roles),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
+                "retarget_actions": dict(self.retarget_actions),
                 "action_names": {str(action): name for action, name in self.action_names.items()},
                 "targets": {target: list(covers) for target, covers in self.targets.items()},
                 "single_actions": sorted(self.single_actions),

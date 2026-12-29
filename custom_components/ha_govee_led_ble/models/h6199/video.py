@@ -87,7 +87,7 @@ _GAINS = tuple(
 
 
 def white_balance(*, adjustable: bool) -> WhiteBalanceSteps:
-    return WhiteBalanceSteps(_GAINS, adjustable, start=10)
+    return WhiteBalanceSteps(_GAINS, adjustable, start=10, end_labels=("Cool", "Warm"))
 
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(

@@ -1074,6 +1074,10 @@ class Resolved:
         return self.editors.native_starts
 
     @property
+    def section_sources(self) -> Mapping[str, NativePreset]:
+        return self.editors.section_sources
+
+    @property
     def native_families(self) -> Mapping[int, NativeFamily]:
         return self.editors.native_families
 

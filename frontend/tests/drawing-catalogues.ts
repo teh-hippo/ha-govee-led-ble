@@ -4,7 +4,7 @@ const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const names = Object.fromEntries(["Flash", "Up", "Down", "Left", "Right", "Upper left", "Upper right", "Lower left", "Lower right",
   "Clockwise", "Anticlockwise", "None"].map((name, action) => [action, name]));
 const plain = {
-  speed_min: 1, moving_speed: null, brightness_min: 1, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, mixed_roles: ["overlay", "frame"], actions: { all: directions }, action_names: names,
+  speed_min: 1, moving_speed: null, brightness_min: 1, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, mixed_roles: ["overlay", "frame"], actions: { all: directions }, retarget_actions: { all: 0 }, action_names: names,
   layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, durations: null, text: null, pictures: false,
 } satisfies Partial<DrawingCatalogue>;
 
@@ -17,7 +17,7 @@ export const cells = (content: DrawingContent): DrawingCatalogue => ({
 export const targeted = (content: DrawingContent): DrawingCatalogue => ({
   ...plain, width: 21, height: 11, max_layers: 10, duration_min: 100, duration_max: 25000, speed_min: 0,
   roles: { background: 5, frame: 10, foreground: 5 }, mixed_roles: ["background", "frame", "foreground"],
-  actions: { all: [11, ...directions], lamp: [11, ...directions], base: [11, 0, 3, 4] }, targets: { lamp: [0, 210], base: [210, 231] }, content,
+  actions: { all: [11, ...directions], lamp: [11, ...directions], base: [11, 0, 3, 4] }, retarget_actions: { all: 11, lamp: 11, base: 11 }, targets: { lamp: [0, 210], base: [210, 231] }, content,
 });
 export const bulb = (content: DrawingContent): DrawingCatalogue => ({
   ...plain, width: 10, height: 6, max_layers: 3, cells: 55, modes: ["overlay", "animation"], mixed_roles: [],

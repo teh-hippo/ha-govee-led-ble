@@ -35,6 +35,8 @@ _SPARKLE = (
         brightness_gradient=True,
         selected_movement=replace(_STILL, speed=200),
         overall_movement=LayeredMovementSpec(0, 0, False, False, 239),
+        priority=0,
+        area=(0, 0),
     ),
     preset_layer(
         palette=(BLUE,),
@@ -44,6 +46,10 @@ _SPARKLE = (
         colour_retention=20,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        priority=0,
+        distribution=(False, 0),
+        area=(0, 0),
+        brightness_gradient=False,
     ),
 )
 
@@ -57,6 +63,8 @@ _METEOR = preset_layer(
     colour_retention=100,
     selected_movement=_STILL,
     overall_movement=LayeredMovementSpec(0, 0, True, False, 252),
+    priority=0,
+    distribution=(False, 0),
 )
 _DEALT = 3  # the first meteors take the chosen colours
 _SHOWER = (
@@ -77,6 +85,8 @@ _FORWARD = preset_layer(
     colour_retention=20,
     selected_movement=LayeredMovementSpec(3, 0, True, True, 252),
     overall_movement=_STILL,
+    priority=0,
+    distribution=(False, 0),
 )
 _BACKWARD = replace(_FORWARD.selected_movement, direction=1)
 _SPIN = (
@@ -102,7 +112,7 @@ def _edit_shower(
     palettes = tuple(colours[index::_DEALT] for index in range(_DEALT))
     meteors = tuple(overall_speed(layer, speed) for layer in coloured(layers[:_DEALT], palettes))
     if direction == _ANTICLOCKWISE:
-        meteors = reverse_meteors(meteors, (9, 5, 2))
+        meteors = reverse_meteors(meteors, (9, 5, 2), order=0, direction=2)
     return *meteors, *layers[_DEALT:]
 
 

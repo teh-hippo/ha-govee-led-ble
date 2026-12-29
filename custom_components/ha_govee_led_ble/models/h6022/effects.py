@@ -19,6 +19,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             0,
@@ -31,6 +32,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             15,
@@ -43,6 +45,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             9,
@@ -56,6 +59,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             14,
@@ -69,6 +73,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=13,
+            style_label="Style",
         ),
         PaletteFamily(
             82,
@@ -82,6 +87,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=13,
+            style_label="Style",
         ),
         PaletteFamily(
             83,
@@ -94,6 +100,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
     ),
     basic_speed_min=1,

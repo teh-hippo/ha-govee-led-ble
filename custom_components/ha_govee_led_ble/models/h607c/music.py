@@ -239,6 +239,7 @@ MUSIC = counted_palette(
         label=music_labels.CUSTOM,
         palette=MUSIC_PALETTE,
         colours=(1, 8),
+        sensitivity_alone=False,
     ),
     *_PALETTE_MODES,
     *_SOFT_AND_SPRING_MODES,

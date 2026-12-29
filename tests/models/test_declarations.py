@@ -39,12 +39,6 @@ SHARED_FACTS: dict[tuple[str, str, str], str] = {
     ("layered_presets", "LayeredLayerSpec", "brightness_algorithm"): "0",
     ("layered_presets", "LayeredLayerSpec", "unknown_type_high"): "0",
     ("layered_presets", "LayeredLayerSpec", "unknown_type_low"): "0",
-    ("layered_presets", "preset_layer", "priority"): "0",
-    ("layered_presets", "preset_layer", "distribution"): "(False, 0)",
-    ("layered_presets", "preset_layer", "area"): "(0, 0)",
-    ("layered_presets", "preset_layer", "brightness_gradient"): "False",
-    ("layered_presets", "preset_layer", "selected_movement"): "_NO_MOVEMENT",
-    ("layered_presets", "preset_layer", "overall_movement"): "_NO_MOVEMENT",
     # The name every reply of that kind goes by.
     ("product", "PaletteMenu", "name"): "'palettes'",
     ("product", "SectionReport", "name"): "'sections'",

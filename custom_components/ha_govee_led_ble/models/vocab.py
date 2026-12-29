@@ -58,7 +58,6 @@ from .effects import (
     Start,
 )
 from .geometry import Geometry, SectionLayout
-from .layer_patterns import BULB_RIBBON, bulb_spin_layers
 from .layered_presets import (
     LayeredAreaSpec,
     LayeredMovementSpec,
@@ -89,7 +88,7 @@ from .music import (
     calm_by_default,
 )
 from .music_effects import (
-    LONG_STRIP_LIGHTS,
+    PianoKeyCount,
     SeparationGradient,
     counted_palette,
     day_and_night,
@@ -97,7 +96,6 @@ from .music_effects import (
     hopping,
     panel_effect,
     piano_keys,
-    sensitivity_alone,
     separation,
 )
 from .music_replies import (
@@ -413,7 +411,6 @@ class WhiteBalanceGains(NamedTuple):
 __all__ = [
     "ACK",
     "BLUE",
-    "BULB_RIBBON",
     "CONTROL_SPECS",
     "COUNT_READS",
     "CYAN",
@@ -422,7 +419,6 @@ __all__ = [
     "GREEN",
     "IDENTITY_READS",
     "INSTALLATION_DIAGRAMS",
-    "LONG_STRIP_LIGHTS",
     "LOW_BRIGHTNESS_DETECTION",
     "MOVIE",
     "MUSIC_PALETTE",
@@ -489,6 +485,7 @@ __all__ = [
     "PaletteFamily",
     "PaletteSpec",
     "PaletteSubstyle",
+    "PianoKeyCount",
     "PolledRead",
     "ProtocolId",
     "QuantitySelection",
@@ -515,7 +512,6 @@ __all__ = [
     "WhiteBalanceGains",
     "Writers",
     "brightness_block",
-    "bulb_spin_layers",
     "calm_by_default",
     "colour_from_mode_reply",
     "colour_from_mode_reply_not_mode_0b",
@@ -540,7 +536,6 @@ __all__ = [
     "send_whole",
     "send_whole_preview_in_direct",
     "send_whole_temperature_flag",
-    "sensitivity_alone",
     "separation",
     "signed",
     "single_music",

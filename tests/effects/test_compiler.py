@@ -23,7 +23,6 @@ from custom_components.ha_govee_led_ble.models.music import (
     MusicParameterSpec,
     MusicPreset,
 )
-from custom_components.ha_govee_led_ble.models.music_effects import fountain
 from custom_components.ha_govee_led_ble.models.product import (
     Menus,
     Operations,
@@ -39,7 +38,6 @@ from custom_components.ha_govee_led_ble.models.video import (
     WhiteBalanceScale,
 )
 from custom_components.ha_govee_led_ble.models.vocab import (
-    LONG_STRIP_LIGHTS,
     SAME_TONE_DETECTION,
     BlankScreenPolicy,
     CountedPaletteMusic,
@@ -50,8 +48,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     Transfer,
     VideoSetting,
     counted_palette,
-    day_and_night,
-    piano_keys,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import music_body
 from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import selector as start_command
@@ -77,8 +73,7 @@ from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import STANDARD_MUSIC_MODES, strip_music
 from tests.lamps.picture import CAPTURE_REGION_VIDEO
-
-FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+from tests.lamps.recipes import LONG_STRIP, day_and_night_mode, fountain_mode, piano_mode
 
 DIY_SLOTS = (1, 240)
 
@@ -109,6 +104,7 @@ def _music_product(
         yield spec.layer_limits(
             layers=5,
             colours=6,
+            fewest_colours=1,
             brightness_patterns=3,
             blank=BLANK_LAYER,
             brightness_orders=(
@@ -1167,21 +1163,21 @@ def test_music_compilation_accepts_palette_for_any_identity_but_runtime_checks_t
 
 def _day_and_night(lights: int) -> MusicMode:
     """Long strips start with more pieces the longer they are."""
-    pieces = (lights * 7 + 49) // 50 if lights >= LONG_STRIP_LIGHTS else lights // 2
-    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    pieces = (lights * 7 + 49) // 50 if lights >= LONG_STRIP else lights // 2
+    most = (lights + 4) // 5 if lights >= LONG_STRIP else lights // 2
     count = Span(low=min(pieces, 1), high=most, start=min(pieces, most))
-    speed = Span(1, 50, 20 if lights >= LONG_STRIP_LIGHTS else 10)
-    return day_and_night(pieces, count=count, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
+    speed = Span(1, 50, 20 if lights >= LONG_STRIP else 10)
+    return day_and_night_mode(pieces, count=count, speed=speed)
 
 
 def _piano_keys(lights: int) -> MusicMode:
     """Long strips start with more keys the longer they are."""
-    if lights >= LONG_STRIP_LIGHTS:
+    if lights >= LONG_STRIP:
         keys = Span(low=9, high=(lights * 3 + 4) // 5, start=(lights * 3 + 9) // 10)
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=(lights * 3 + 3) // 4)
-    speed = 35 if lights >= LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
+    speed = 35 if lights >= LONG_STRIP else 10
+    return piano_mode(lights, keys=keys, speed=speed)
 
 
 def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
@@ -1214,12 +1210,12 @@ def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
 
 def _strip_piano_keys(lights: int) -> MusicMode:
     """Long strips all start with the same number of keys."""
-    if lights >= LONG_STRIP_LIGHTS:
+    if lights >= LONG_STRIP:
         keys = Span(low=9, high=(lights * 3 + 4) // 5, start=15)
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
-    speed = 35 if lights > LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
+    speed = 35 if lights > LONG_STRIP else 10
+    return piano_mode(lights, keys=keys, speed=speed)
 
 
 def test_a_one_light_strip_starts_its_piano_at_no_keys_but_only_offers_one() -> None:
@@ -1236,11 +1232,11 @@ def test_a_one_light_strip_starts_its_piano_at_no_keys_but_only_offers_one() -> 
 
 def _strip_day_and_night(lights: int) -> MusicMode:
     """The piece count is fixed by the strip and sets the starting speed, which alone can be changed."""
-    pieces = max(1, (lights * 7 + 49) // 50 if lights >= LONG_STRIP_LIGHTS else lights // 2)
-    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    pieces = max(1, (lights * 7 + 49) // 50 if lights >= LONG_STRIP else lights // 2)
+    most = (lights + 4) // 5 if lights >= LONG_STRIP else lights // 2
     fastest = min(max(1, most), 50)
     speed = Span(1, fastest, min(pieces, fastest))
-    return day_and_night(pieces, count=None, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
+    return day_and_night_mode(pieces, count=None, speed=speed)
 
 
 @pytest.mark.parametrize(("lights", "pieces", "speed"), [(29, 14, 14), (30, 5, 5), (60, 9, 9), (300, 42, 42)])
@@ -1348,17 +1344,7 @@ def test_piano_key_edit_keeps_the_speed_for_the_light_count(lights: int, speed: 
 
 def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
     model = _music_model(
-        (
-            fountain(
-                30,
-                fewest_pieces=1,
-                direction="two_way",
-                palette=MUSIC_PALETTE,
-                directions=FOUNTAIN_DIRECTIONS,
-                colours=(1, 8),
-                direction_labels={"two_way": "Two-way"},
-            ),
-        ),
+        (fountain_mode(30),),
         lights=30,
     )
     recoloured = MusicIntent("fountain", palette=((1, 2, 3), (4, 5, 6)))

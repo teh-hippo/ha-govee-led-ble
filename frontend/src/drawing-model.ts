@@ -61,6 +61,7 @@ export interface DrawingCatalogue {
   mixed_roles: Role[];
   actions: Record<Target, number[]>;
   action_names: Record<string, string>;
+  retarget_actions: Record<Target, number>;
   targets: Record<Target, [first: number, end: number]>;
   single_actions: number[];
   ordered: [Mode, Role][];
@@ -188,7 +189,7 @@ export function allowedText(value: string, { characters, max_length }: TextRules
 export function retarget(layer: DrawingLayer, target: Target, catalogue: DrawingCatalogue) {
   if (layer.pixels.some((pixel, i) => pixel !== null && !editable(target, i, catalogue))) return undefined;
   const choices = actions(target, catalogue);
-  return { ...layer, target, action: choices.includes(layer.action) ? layer.action : choices[0] };
+  return { ...layer, target, action: choices.includes(layer.action) ? layer.action : catalogue.retarget_actions[target] };
 }
 
 export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: number, colour: RGB | null, stop?: RGB) {
@@ -297,7 +298,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "moving_speed",
     "brightness_min", "layer_brightness", "cells", "rows",
-    "modes", "roles", "mixed_roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
+    "modes", "roles", "mixed_roles", "actions", "retarget_actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_min, 10, durationMax);
   integer(value.duration_max, Number(value.duration_min), durationMax);
@@ -336,6 +337,9 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(Array.isArray(choices) && (target === "all" || Object.hasOwn(value.targets as object, target)));
     for (const action of choices) integer(action, 0, byteMax);
   }
+  const retargets = value.retarget_actions as Record<string, unknown> | null;
+  check(typeof retargets === "object" && retargets !== null);
+  for (const target of Object.keys(value.actions)) integer(retargets[target], 0, byteMax);
   check(typeof value.action_names === "object" && value.action_names !== null
     && Object.entries(value.action_names).every(([action, name]) => /^\d+$/.test(action) && typeof name === "string"));
   check(Array.isArray(value.ordered) && value.ordered.every(pair =>

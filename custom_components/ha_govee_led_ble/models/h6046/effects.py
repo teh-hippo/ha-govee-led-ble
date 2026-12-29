@@ -15,6 +15,7 @@ _FADE = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 _JUMPING = PaletteFamily(
@@ -28,6 +29,7 @@ _JUMPING = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 _BREATHE = PaletteFamily(
@@ -41,6 +43,7 @@ _BREATHE = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 _REST = (
@@ -55,6 +58,7 @@ _REST = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     PaletteFamily(
         13,
@@ -67,6 +71,7 @@ _REST = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     PaletteFamily(
         11,
@@ -79,6 +84,7 @@ _REST = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     PaletteFamily(
         8,
@@ -91,6 +97,7 @@ _REST = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     PaletteFamily(
         10,
@@ -103,6 +110,7 @@ _REST = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     PaletteFamily(
         9,
@@ -115,6 +123,7 @@ _REST = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
 )
 

@@ -15,24 +15,15 @@ from custom_components.ha_govee_led_ble.models.product import (
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
 from custom_components.ha_govee_led_ble.models.vocab import (
-    LONG_STRIP_LIGHTS,
-    MUSIC_PALETTE,
     MusicMode,
     Span,
-    day_and_night,
-    fountain,
-    hopping,
-    piano_keys,
-    sensitivity_alone,
-    separation,
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import BLOOM, ENERGETIC_WITH_PALETTE, SHINY, STANDARD_MUSIC_MODES, strip_music
-
-FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+from tests.lamps.recipes import LONG_STRIP, day_and_night_mode, fountain_mode, hopping_mode, piano_mode, separation_mode
 
 DIY_SLOTS = (1, 240)
 
@@ -54,41 +45,37 @@ _ACCUMULATION = choices.editor("accumulation")
 
 def _piano_keys(lights: int) -> MusicMode:
     """Long strips all start with the same number of keys."""
-    if lights >= LONG_STRIP_LIGHTS:
+    if lights >= LONG_STRIP:
         keys = Span(low=9, high=(lights * 3 + 4) // 5, start=15)
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
-    speed = 35 if lights > LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
+    speed = 35 if lights > LONG_STRIP else 10
+    return piano_mode(lights, keys=keys, speed=speed)
 
 
 def _day_and_night(lights: int) -> MusicMode:
     """The piece count is fixed by the strip and sets the starting speed, which alone can be changed."""
-    pieces = max(1, (lights * 7 + 49) // 50 if lights >= LONG_STRIP_LIGHTS else lights // 2)
-    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    pieces = max(1, (lights * 7 + 49) // 50 if lights >= LONG_STRIP else lights // 2)
+    most = (lights + 4) // 5 if lights >= LONG_STRIP else lights // 2
     fastest = min(max(1, most), 50)
     speed = Span(1, fastest, min(pieces, fastest))
-    return day_and_night(pieces, count=None, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
+    return day_and_night_mode(pieces, count=None, speed=speed)
+
+
+def _alone(*modes: MusicMode) -> tuple[MusicMode, ...]:
+    return tuple(replace(mode, sensitivity_alone=True) for mode in modes)
 
 
 def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
     _energetic, *inline = STANDARD_MUSIC_MODES
     return (
-        *sensitivity_alone(ENERGETIC_WITH_PALETTE),
+        *_alone(ENERGETIC_WITH_PALETTE),
         *inline,
-        *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
+        *_alone(
+            separation_mode(lights),
+            hopping_mode(lights),
             _piano_keys(lights),
-            fountain(
-                lights,
-                fewest_pieces=1,
-                direction="two_way",
-                palette=MUSIC_PALETTE,
-                directions=FOUNTAIN_DIRECTIONS,
-                colours=(1, 8),
-                direction_labels={"two_way": "Two-way"},
-            ),
+            fountain_mode(lights),
             _day_and_night(lights),
             BLOOM,
             SHINY,
@@ -138,6 +125,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     yield spec.layer_limits(
         layers=5,
         colours=6,
+        fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
         brightness_orders=(

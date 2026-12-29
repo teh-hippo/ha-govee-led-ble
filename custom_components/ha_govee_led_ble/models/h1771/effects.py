@@ -54,4 +54,4 @@ _PRESETS = (
     NativePreset(200, "Both sections", 957, DualBody(_FIRST[0][1], _SECOND[0][1]), template="both"),
 )
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=0)
+NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=0, first_section=200, second_section=100)

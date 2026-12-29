@@ -10,7 +10,6 @@ from ..vocab import (
     MusicPreset,
     SeparationGradient,
     replace,
-    sensitivity_alone,
 )
 
 MUSIC = (
@@ -88,12 +87,15 @@ def _uploaded(slug: str, label: str, *, fewest_colours: int = 1) -> MusicMode:
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
     )
 
 
+_LONG_STRIP = 30  # lights
+
+
 def _separation(lights: int) -> MusicMode:
-    gradient = SeparationGradient(lights)
+    gradient = SeparationGradient(99, 98) if lights >= _LONG_STRIP else SeparationGradient(97, 94)
     return MusicMode(
         "separation",
         FloorMusicCode.separation,
@@ -108,7 +110,7 @@ def _separation(lights: int) -> MusicMode:
         supports_calm=False,
         label=music_labels.SEPARATION,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
     )
 
 
@@ -117,12 +119,10 @@ def music_with_uploaded_palettes(lights: int) -> tuple[MusicMode, ...]:
     return (
         replace(energetic, default_colour=RED),
         *inline,
-        *sensitivity_alone(
-            _uploaded("skittles", music_labels.SKITTLES, fewest_colours=2),
-            _uploaded("torch", music_labels.TORCH),
-            _uploaded("candy_crush", music_labels.CANDY_CRUSH, fewest_colours=3),
-            _uploaded("fusion", music_labels.FUSION, fewest_colours=2),
-            _uploaded("shiny", music_labels.LUMINOUS, fewest_colours=4),
-            _separation(lights),
-        ),
+        _uploaded("skittles", music_labels.SKITTLES, fewest_colours=2),
+        _uploaded("torch", music_labels.TORCH),
+        _uploaded("candy_crush", music_labels.CANDY_CRUSH, fewest_colours=3),
+        _uploaded("fusion", music_labels.FUSION, fewest_colours=2),
+        _uploaded("shiny", music_labels.LUMINOUS, fewest_colours=4),
+        _separation(lights),
     )

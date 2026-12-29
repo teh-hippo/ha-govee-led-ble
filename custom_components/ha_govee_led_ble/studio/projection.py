@@ -43,6 +43,9 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         if (offered := preset.body.studio()) is not None and preset.body.kind in model.effects:
             if preset in model.native_starts:
                 authored[f"{preset.body.kind}_start"] = native_template_id(model, preset)
+            for end, source in model.section_sources.items():
+                if preset == source:
+                    authored[f"{preset.body.kind}_{end}"] = native_template_id(model, preset)
             authored.setdefault(f"{preset.body.kind}s", []).append(
                 {
                     "id": native_template_id(model, preset),
@@ -185,6 +188,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "palette_max": family.palette_max,
             "palette_min": family.palette_min,
             "start_style": family.start_style,
+            "style_label": family.style_label,
             "styles": [
                 {
                     "id": style.key,
@@ -206,6 +210,7 @@ def _layer_limits(limits: LayerLimits | None) -> dict[str, Any] | None:
     return {
         "layers": limits.layers,
         "colours": limits.colours,
+        "fewest_colours": limits.fewest_colours,
         "brightness_patterns": limits.brightness_patterns,
         "brightness_orders": list(limits.brightness_orders),
         "movement_directions": list(limits.movement_directions),

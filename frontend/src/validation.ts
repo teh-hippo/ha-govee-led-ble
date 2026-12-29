@@ -104,6 +104,8 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     ...decodeSpatialCatalogue(catalogue),
     ...(catalogue.dual_sections === undefined ? {} : {
       dual_section_start: string(catalogue.dual_section_start, `${name}.dual_section_start`),
+      dual_section_first: string(catalogue.dual_section_first, `${name}.dual_section_first`),
+      dual_section_second: string(catalogue.dual_section_second, `${name}.dual_section_second`),
       dual_sections: array(catalogue.dual_sections, "dual sections").map(value => {
         const item = record(value, "section preset");
         return { id: string(item.id, "template ID"), label: string(item.label, "template label"),
@@ -260,6 +262,7 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
     blank_layer: blankLayer,
     layers: number(limits.layers, `${name}.layers`),
     colours: number(limits.colours, `${name}.colours`),
+    fewest_colours: number(limits.fewest_colours, `${name}.fewest_colours`),
     brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
     brightness_orders: strings(limits.brightness_orders, `${name}.brightness_orders`),
     movement_directions: strings(limits.movement_directions, `${name}.movement_directions`),
@@ -438,7 +441,8 @@ function decodeValueLabels(value: unknown, name: string): { value: number; label
 
 function decodeLineWidth(value: unknown, name: string): NonNullable<import("./types").DiyEffectFamily["line_width"]> {
   const width = record(value, name);
-  return { options: decodeValueLabels(width.options, `${name}.options`), default: number(width.default, `${name}.default`) };
+  return { label: string(width.label, `${name}.label`), options: decodeValueLabels(width.options, `${name}.options`),
+    default: number(width.default, `${name}.default`) };
 }
 
 function decodeDiyEffectSetting(value: unknown, name: string): import("./types").DiyEffectSetting {
@@ -481,7 +485,7 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     }),
     ...(effect.secondary_when === undefined ? {} : { secondary_when: decodeDiyEffectCondition(effect.secondary_when, `${name}.secondary_when`) }),
     ...(effect.line_width === undefined ? {} : { line_width: decodeLineWidth(effect.line_width, `${name}.line_width`) }),
-    ...(effect.style_label === undefined ? {} : { style_label: string(effect.style_label, `${name}.style_label`) }),
+    style_label: string(effect.style_label, `${name}.style_label`),
     ...(effect.settings === undefined ? {} : {
       settings: array(effect.settings, `${name}.settings`).map((item, index) => decodeDiyEffectSetting(item, `${name}.settings[${index}]`)),
     }),

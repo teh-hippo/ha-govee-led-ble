@@ -159,7 +159,7 @@ export function visibleSettings(family: DiyEffectFamily | undefined, content: Pa
   if (!family) return [];
   return (family.settings ?? []).filter(setting =>
     (setting.styles?.includes(content.style) ?? true) && settingHolds(family, content, setting.when)
-    && content.palette.length >= (setting.palette_min ?? 1));
+    && (setting.palette_min === undefined || content.palette.length >= setting.palette_min));
 }
 
 export function secondaryBounds(family: DiyEffectFamily | undefined, content: PaletteContent): [number, number] | undefined {

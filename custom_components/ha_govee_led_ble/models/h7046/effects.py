@@ -61,6 +61,7 @@ def _palette(
         secondary_default=BLUE if background else None,
         secondary_label="Background" if background else None,
         supports_multi=False,
+        style_label="Direction" if effect == Effect.dyeing and width is None else "Style",
     )
 
 

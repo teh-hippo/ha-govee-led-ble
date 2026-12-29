@@ -1,9 +1,19 @@
 """H705A menus: music, palettes and layered presets."""
 
 from ...protocol.writers.counted_palette_music import music_body, selector
+from ...protocol.writers.effect_bodies import QuantitySelection
 from .. import music_labels
 from ..layer_patterns import edit_spin
-from ..layered_presets import Colours, Level, TemplateEditor
+from ..layered_presets import (
+    Colours,
+    LayeredAreaSpec,
+    LayeredBrightnessBlock,
+    LayeredDistributionSpec,
+    LayeredLayerSpec,
+    LayeredMovementSpec,
+    Level,
+    TemplateEditor,
+)
 from ..music import MusicCode
 from ..vocab import (
     MUSIC_PALETTE,
@@ -19,7 +29,6 @@ from ..vocab import (
     MusicParameterSpec,
     MusicPreset,
     PaletteSpec,
-    bulb_spin_layers,
     counted_palette,
 )
 
@@ -40,6 +49,7 @@ PALETTE = PaletteSpec(
             label="Gradient",
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -48,6 +58,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -57,6 +68,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -66,6 +78,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="all",
+            style_label="Style",
         ),
         PALETTE_STREAM.offer(
             "clockwise",
@@ -74,6 +87,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="clockwise",
+            style_label="Style",
         ),
         PALETTE_FLOW.offer(
             "clockwise",
@@ -82,6 +96,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="clockwise",
+            style_label="Style",
         ),
     ),
     basic_speed_min=0,
@@ -92,19 +107,44 @@ PALETTE = PaletteSpec(
 )
 _COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
 _SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))
+_STILL = LayeredMovementSpec(0, 0, False, False, 128)
+
+
+def _spin_layers(directions: tuple[int, ...], *, brightness_order: int) -> tuple[LayeredLayerSpec, ...]:
+    """One layer for each pair of tenths, each turning its own way."""
+    return tuple(
+        LayeredLayerSpec(
+            area=LayeredAreaSpec(index * 2, 2),
+            brightness_gradient=True,
+            brightness_blocks=(LayeredBrightnessBlock(10, 128, 10, brightness_order, 255, scope),),
+            colour_retention=20,
+            colour_speed=speed,
+            distribution=LayeredDistributionSpec(False, 0),
+            overall_movement=_STILL,
+            palette=MUSIC_PALETTE,
+            priority=0,
+            selected_movement=LayeredMovementSpec(direction, 0, True, True, 248),
+            selection=QuantitySelection(1),
+        )
+        for index, (scope, speed, direction) in enumerate(
+            zip((126, 24, 25, 25, 25), (243, 243, 242, 243, 243), directions, strict=True)
+        )
+    )
+
+
 LAYERED_PRESETS = (
     LayeredPreset(
         17,
         "Spin 1",
         "advanced",
-        TemplateEditor(bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
+        TemplateEditor(_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
         scene_code=508,
     ),
     LayeredPreset(
         18,
         "Spin 2",
         "advanced",
-        TemplateEditor(bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
+        TemplateEditor(_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
         scene_code=508,
     ),
 )

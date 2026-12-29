@@ -59,6 +59,8 @@ export interface DeviceCatalogue {
   accumulation_start?: string;
   fade_start?: string;
   dual_section_start?: string;
+  dual_section_first?: string;
+  dual_section_second?: string;
   spatial_start?: string;
   spatial_controls?: Record<string, SpatialControls>;
   projection?: ProjectionContent[];
@@ -118,6 +120,7 @@ export interface PaletteCatalogue {
 export interface LayerLimits {
   layers: number;
   colours: number;
+  fewest_colours: number;
   brightness_patterns: number;
   brightness_orders: string[];
   movement_directions: string[];
@@ -603,8 +606,8 @@ export interface DiyEffectFamily {
   switch_label?: string;
   switch_default?: boolean;
   secondary?: [number, number];
-  line_width?: { options: { value: number; label: string }[]; default: number };
-  style_label?: string;
+  line_width?: { label: string; options: { value: number; label: string }[]; default: number };
+  style_label: string;
   secondary_default?: RGB | "palette";
   secondary_label?: string;
   secondary_styles?: number[];
