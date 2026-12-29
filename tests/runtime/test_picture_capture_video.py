@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.video import PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -26,12 +27,16 @@ from tests.lamps.picture import BLANK_SCREEN_TIMERS, CAPTURE_REGION_VIDEO
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
+# Entering video starts from first-use values, not from the picture shown last.
+assert isinstance(CAPTURE_REGION_VIDEO.fresh, PictureVideo)
+_FORGETFUL = replace(CAPTURE_REGION_VIDEO, fresh=replace(CAPTURE_REGION_VIDEO.fresh, remembers=False))
+
 
 def _picture(unit, spec, via, read, *, settings=False):
     yield spec.light(power=via.power, rgb=SECTIONED, white=via.kelvin(2000, 9000))
     yield spec.video(
         ("movie", "game"),
-        CAPTURE_REGION_VIDEO,
+        _FORGETFUL,
         sound=True,
         edges=via.edge_levels if settings else None,
         blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
@@ -346,7 +351,7 @@ async def test_named_video_enters_from_known_non_video_but_refuses_unusable_vide
     select = {"entity_id": f"light.govee_{model.sku.lower()}", "effect": named.display_label}
     if fresh is None:
         await hass.services.async_call("light", "turn_on", select, blocking=True)
-        assert lamp.mode == bytes([0, 0, 8, 35, 1, 2, 25])  # the settings the lamp last showed
+        assert lamp.mode == bytes([0, 0, 8, 50, 0, 2, 50])
     else:
         with pytest.raises(ServiceValidationError):
             await hass.services.async_call("light", "turn_on", select, blocking=True)

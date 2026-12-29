@@ -286,6 +286,7 @@ class PictureVideo(FreshVideo):
     start_level: int  # saturation and softness before the lamp has shown its own
     levels: tuple[int, int]
     writer: Callable[[int, PictureSettings], bytes]
+    remembers: bool  # returning to video resumes the settings the lamp last showed
 
     def _usable(self, *values: object) -> PictureSettings | None:
         capture, saturation, sound_effects, softness = values
@@ -307,7 +308,7 @@ class PictureVideo(FreshVideo):
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> PictureSettings | None:
         if draft:
             return None
-        return last if last is not None and same_lamp else self.first(source)
+        return last if self.remembers and last is not None and same_lamp else self.first(source)
 
     def check(self, asked: VideoRequest) -> None:
         other = {"whole_screen", "capture"} - {self.capture}
@@ -371,12 +372,12 @@ def _region(source: int, settings: PictureSettings) -> bytes:
 
 
 def capture_region_video(
-    *, levels: tuple[int, int], start: VideoSettings, whole_screen: bool, start_level: int
+    *, levels: tuple[int, int], start: VideoSettings, whole_screen: bool, start_level: int, remembers: bool
 ) -> VideoContract:
     """Movie or Game, with a separate full or part capture region."""
     return VideoContract(
         observe=_observe_region,
         levels=levels,
         authoring=start,
-        fresh=PictureVideo("whole_screen", "whole_screen", whole_screen, start_level, levels, _region),
+        fresh=PictureVideo("whole_screen", "whole_screen", whole_screen, start_level, levels, _region, remembers),
     )
