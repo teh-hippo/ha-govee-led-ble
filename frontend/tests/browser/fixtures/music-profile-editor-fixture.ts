@@ -20,6 +20,7 @@ const catalogue: DeviceCatalogue = {
       { id: "fountain", label: "Fountain" },
       { id: "piano_keys", label: "Piano Keys" },
     ],
+    start_mode: "separation",
     settings: {
     separation: {
       available: true, style: false, calm_default: false, colour: false,

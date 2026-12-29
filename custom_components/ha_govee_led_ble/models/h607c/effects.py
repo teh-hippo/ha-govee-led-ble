@@ -34,7 +34,16 @@ _NUMBERED_STYLES = (PaletteSubstyle(89, "first", "1"), PaletteSubstyle(88, "seco
 _STREAM = (PaletteSubstyle(13, "first", "1"), PaletteSubstyle(14, "second", "2"))
 
 _LAVA = PaletteFamily(
-    114, "lava", "Lava", _DEFAULT, palette_min=3, palette_max=8, supports_multi=True, speed_default=50, rate="speed"
+    114,
+    "lava",
+    "Lava",
+    _DEFAULT,
+    palette_min=3,
+    palette_max=8,
+    supports_multi=True,
+    speed_default=50,
+    rate="speed",
+    start_style=0,
 )
 
 _WALL = PaletteFamily(
@@ -47,6 +56,7 @@ _WALL = PaletteFamily(
     supports_multi=True,
     speed_default=50,
     rate="speed",
+    start_style=0,
 )
 
 _GLOW = PaletteFamily(
@@ -56,11 +66,13 @@ _GLOW = PaletteFamily(
     _DEFAULT,
     secondary_bounds=(1, 1),
     secondary_default=NO_COLOUR,
+    secondary_label="Background",
     palette_max=8,
     supports_multi=True,
     palette_min=1,
     speed_default=50,
     rate="speed",
+    start_style=0,
 )
 
 _CHASE = PaletteFamily(
@@ -73,6 +85,7 @@ _CHASE = PaletteFamily(
     supports_multi=True,
     speed_default=50,
     rate="speed",
+    start_style=0,
 )
 
 
@@ -122,6 +135,7 @@ _WHOLE = (
         supports_multi=True,
         speed_default=50,
         rate="speed",
+        start_style=89,
     ),
     PaletteFamily(
         107,
@@ -133,6 +147,7 @@ _WHOLE = (
         supports_multi=True,
         speed_default=50,
         rate="speed",
+        start_style=89,
     ),
     PaletteFamily(
         108,
@@ -144,6 +159,7 @@ _WHOLE = (
         supports_multi=True,
         speed_default=50,
         rate="speed",
+        start_style=13,
     ),
     _LAVA,
     _WALL,
@@ -157,6 +173,7 @@ _WHOLE = (
         palette_min=1,
         speed_default=50,
         rate="speed",
+        start_style=89,
     ),
     _GLOW,
     PaletteFamily(
@@ -167,10 +184,13 @@ _WHOLE = (
         supports_multi=False,
         palette_min=2,
         secondary_bounds=(2, 8),
+        secondary_default="palette",
+        secondary_label="Secondary colours",
         fixed_speed=50,
         palette_max=8,
         speed_default=50,
         rate="speed",
+        start_style=0,
     ),
     _CHASE,
 )
@@ -185,6 +205,7 @@ _COMBINED = (
         supports_multi=True,
         speed_default=50,
         rate="speed",
+        start_style=89,
     ),
     PaletteFamily(
         107,
@@ -196,6 +217,7 @@ _COMBINED = (
         supports_multi=True,
         speed_default=50,
         rate="speed",
+        start_style=0,
     ),
     PaletteFamily(
         108,
@@ -207,6 +229,7 @@ _COMBINED = (
         supports_multi=True,
         speed_default=50,
         rate="speed",
+        start_style=13,
     ),
     _LAVA,
     _WALL,
@@ -222,6 +245,7 @@ _COMBINED = (
         palette_min=1,
         speed_default=50,
         rate="speed",
+        start_style=0,
     ),
 )
 
@@ -303,4 +327,6 @@ PALETTE = PaletteSpec(
     templates=_templates(),
     basic_speed_min=1,
     default_colours=MUSIC_PALETTE,
+    start_effect=106,
+    combined_start=106,
 )

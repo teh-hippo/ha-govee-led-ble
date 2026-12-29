@@ -96,6 +96,7 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
                     native_speeds=choices.scene_speeds(),
                 ),
                 confirm=Reports.mode,
+                speed_names=(),
             ),
         ),
     )

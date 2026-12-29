@@ -1000,7 +1000,8 @@ export class GoveeLedEffectStudio extends LitElement {
     if (this.content.kind === "dual_section") {
       return html`${this.renderEditorHeading()}<section class="card">
         ${renderDualSections(this.content, this.model.modelCatalogue?.dual_sections ?? [], this.editorDisabled,
-          (content, interaction) => this.editor.customContentChanged(content, interaction))}
+          (content, interaction) => this.editor.customContentChanged(content, interaction),
+          this.model.modelCatalogue?.dual_section_start)}
       </section>`;
     }
     const editor = customEffectEditorForKind(this.content.kind);
@@ -1022,8 +1023,10 @@ export class GoveeLedEffectStudio extends LitElement {
   private renderNativePaletteEditor() {
     const content = this.content;
     if (content.kind === "source_fade" || content.kind === "section_fade") return this.renderFadeEditor(content);
-    const limits = this.model.modelCatalogue?.accumulations?.[0];
-    if (content.kind !== "accumulation" || !limits) return nothing;
+    if (content.kind !== "accumulation") return nothing;
+    const limits = this.model.modelCatalogue?.accumulations?.find(item =>
+      item.content.family === content.family && item.content.return_flag === content.return_flag);
+    if (!limits) return nothing;
     return html`
         ${this.renderEditorHeading()}
         <section class="card">
@@ -1699,7 +1702,7 @@ export class GoveeLedEffectStudio extends LitElement {
 
       <govee-painted-segment-editor
         .segments=${this.content.segments}
-        .background=${isPaintedEffectContent(content) ? content.background ?? [0, 0, 0] : [0, 0, 0]}
+        .background=${isPaintedEffectContent(content) ? content.background ?? this.model.editorCatalogue?.painted?.background : [0, 0, 0]}
         .physical=${physical}
         .bulbs=${this.model.bulbColoursAvailable}
         .disabled=${this.editorDisabled}
@@ -1755,7 +1758,7 @@ export class GoveeLedEffectStudio extends LitElement {
             ${physical ? html`
               <govee-single-colour-field
                 label="Background colour"
-                .colour=${content.background ?? [0, 0, 0]}
+                .colour=${content.background ?? this.model.editorCatalogue?.painted?.background}
                 .disabled=${this.editorDisabled}
                 @colour-changing=${(event: CustomEvent<{ colour: RGB }>) =>
                   this.editor.updatePaintedContent({ background: event.detail.colour }, "changing")}
@@ -2187,12 +2190,14 @@ export class GoveeLedEffectStudio extends LitElement {
     key: "speed" | "brightness" | "background_brightness",
     value: number,
   ) {
+    const painted = this.model.editorCatalogue?.painted;
+    if (!painted) return nothing;
     return html`
       <govee-slider-control
         .label=${label}
         .value=${value}
-        .minimum=${this.model.editorCatalogue?.painted?.[`${key}_min`] ?? 0}
-        .maximum=${this.model.editorCatalogue?.painted?.[`${key}_max`] ?? 100}
+        .minimum=${painted[`${key}_min`]!}
+        .maximum=${painted[`${key}_max`]!}
         .disabled=${this.editorDisabled}
         @value-changed=${(event: CustomEvent<SliderControlChange>) =>
           this.editor.updatePaintedContent(

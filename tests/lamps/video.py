@@ -161,17 +161,28 @@ def describe(
         via.installation_diagram(1, 2, 3, 4) if diagrams else _STRIP_DIRECTION,
     )
     if expanded:
-        yield spec.scenes(_SCENES, via.select_or_upload, confirm=read.mode)
+        yield spec.scenes(
+            _SCENES,
+            via.select_or_upload,
+            confirm=read.mode,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        )
     else:
-        yield spec.scenes(_SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22), via.select_scene, confirm=read.mode)
+        yield spec.scenes(
+            _SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        )
     yield spec.music(
         _PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES,
         via.music_0c if protocol_1_1 else via.music,
         sensitivity=Span(0, 99, 99) if protocol_1_1 else Span(0, 100, 100),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode=(_PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES)[0].slug,
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
     edges = (
@@ -197,14 +208,26 @@ def describe(
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
-        unit.menu.video_palettes(choices.PALETTE, combined=True),
+        unit.menu.narrowed_palettes(choices.PALETTE, combined=True, listed_families=frozenset({"video"})),
         via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
         if protocol_1_1
         else via.upload_then_start(slots=DIY_SLOTS),
         confirm=read.mode,
     )
     if expanded:
-        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+        yield spec.layer_limits(
+            layers=5,
+            colours=6,
+            brightness_patterns=3,
+            blank=BLANK_LAYER,
+            brightness_orders=(
+                "Brightest to Darkest",
+                "Brightest, Darkest, Brightest",
+                "Darkest to Brightest",
+                "Darkest, Brightest, Darkest",
+            ),
+            movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        )
         yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
         yield spec.design(unit.menu.layers, via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(

@@ -146,7 +146,7 @@ def reserved_template_names(model: Resolved) -> frozenset[str]:
     labels = {"Paint"} if model.paint is not None else set()
     if model.palette is not None and {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED} & model.effects.keys():
         labels.update(
-            family.label if style == family.substyles[0] else f"{family.label} / {style.label}"
+            family.label if style.code == family.start_style else f"{family.label} / {style.label}"
             for family in model.palette.families
             for style in family.substyles
         )

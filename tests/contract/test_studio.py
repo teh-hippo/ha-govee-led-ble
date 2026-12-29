@@ -47,6 +47,7 @@ STORES = json.loads((FIXTURES / "studio_stores.json").read_text(encoding="utf-8"
 assert MODEL.scenes is not None
 PAINT = {
     "kind": PAINTED_KIND,
+    "background": [0, 0, 0],
     "effect": "clockwise",
     "speed": 50,
     "brightness": 80,
@@ -316,6 +317,13 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
         "colours": 6,
         "brightness_patterns": 3,
         "blank_layer": device["catalogue"]["layered"]["default_layer"],
+        "brightness_orders": [
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ],
+        "movement_directions": ["Forward", "Backward", "Forward and Back", "Back and Forward"],
     }
     assert device["catalogue"]["layered"]["default_layer"] == {
         "area": {"start_tenths": 0, "width_tenths": 10},
@@ -428,6 +436,7 @@ async def test_library_round_trip_and_permissions(hass, setup_entry, hass_ws_cli
     client = await hass_ws_client(hass)
     paint = {
         "kind": PAINTED_KIND,
+        "background": [0, 0, 0],
         "effect": "clockwise",
         "speed": 50,
         "brightness": 80,
@@ -607,6 +616,7 @@ async def test_apply_custom_effect_requires_primary_light_control(
         "Mine",
         {
             "kind": PAINTED_KIND,
+            "background": [0, 0, 0],
             "effect": "clockwise",
             "speed": 50,
             "brightness": 80,

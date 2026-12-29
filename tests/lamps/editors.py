@@ -87,6 +87,7 @@ def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
                 palette=MUSIC_PALETTE,
                 directions=FOUNTAIN_DIRECTIONS,
                 colours=(1, 8),
+                direction_labels={"two_way": "Two-way"},
             ),
             _day_and_night(lights),
             BLOOM,
@@ -118,21 +119,35 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         _FOREST,
         via.select_or_upload if unit.firmware.at_least("1.06.00") else via.layered_scenes(any_scene_format=False),
         confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
     )
     yield spec.music(
         strip_music,
         via.music,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.design(
         unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
     )
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(fixed=800), confirm=read.mode)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
@@ -150,9 +165,10 @@ def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         _COMPACT_MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.reports(read.mode)
 
@@ -169,9 +185,10 @@ def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         _COUNTED_MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="stippling",
     )
     yield spec.reports(read.mode)
 
@@ -190,9 +207,10 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         via.music,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.reports(read.mode)
 

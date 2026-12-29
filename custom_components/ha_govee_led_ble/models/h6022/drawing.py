@@ -68,6 +68,7 @@ DRAWING = Drawing(
     speed=50,
     slowest=1,
     modes=("overlay", "animation", "mixed"),
+    mixed_roles=("overlay", "frame"),
     start_mode="overlay",
     colour=RED,
     background=RGB_WHITE,

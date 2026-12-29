@@ -262,7 +262,7 @@ export class GoveeCustomEffectEditor extends LitElement {
     const bounds = secondaryBounds(family, content);
     if (!bounds || !content.secondary) return nothing;
     return html`
-      <span class="parameter-label">${family?.secondary_label ?? (bounds[1] === 1 ? "Background" : "Secondary colours")}</span>
+      <span class="parameter-label">${family!.secondary_label}</span>
       <govee-palette-editor .palette=${content.secondary} .minColours=${bounds[0]} .maxColours=${bounds[1]}
         .disabled=${this.disabled}
         @palette-changed=${(event: CustomEvent<{palette: RGB[]; interaction: LivePreviewInteraction}>) =>
@@ -553,13 +553,12 @@ export class GoveeCustomEffectEditor extends LitElement {
 
   private effectFamilyChanged(index: number, familyId: string): void {
     const family = this.multiFamilies.find((effect) => effect.id === familyId);
-    const firstStyle = family?.styles[0];
-    if (!family || !firstStyle) {
+    if (!family) {
       return;
     }
     this.replaceEffect(index, {
       family: family.family,
-      style: firstStyle.style,
+      style: family.start_style,
     });
   }
 
@@ -594,13 +593,12 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     const compatible = this.compatibleFamilies();
     const next = compatible[mixedPairs(this.content).length] ?? compatible[0];
-    const firstStyle = next?.styles[0];
-    if (!next || !firstStyle) {
+    if (!next) {
       return;
     }
     const effects = [
       ...mixedPairs(this.content),
-      { family: next.family, style: firstStyle.style },
+      { family: next.family, style: next.start_style },
     ];
     this.emitContent(withMixedPairs(this.content, effects));
   }

@@ -51,6 +51,12 @@ class Scenes(SceneRoute):
     selector_codes: frozenset[int] = frozenset()
     confirm: Observation = field(kw_only=True)
     names: tuple[tuple[int, str], ...] = ()  # what a short list calls the scenes it lists
+    speed_names: tuple[tuple[str, ...], ...] = field(kw_only=True)  # what a scene's speeds are called, per count
+
+    def speed_labels(self, count: int) -> list[str]:
+        """The lamp's names for that many speeds; speeds it does not name are numbered."""
+        named = next((names for names in self.speed_names if len(names) == count), None)
+        return list(named) if named else [f"Speed {index}" for index in range(1, count + 1)]
 
     @property
     def by_name(self) -> Mapping[str, Scene]:
@@ -114,12 +120,20 @@ class SceneRoutes:
         return SceneRoute.of(ALL_LAYERED_OPERATIONS if any_scene_format else FORMAT_ZERO_LAYERED_OPERATIONS)
 
 
-def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = (), confirm: Observation) -> Scenes:
+def bind_scenes(
+    menu: SceneMenu,
+    route: SceneRoute,
+    *,
+    local: tuple[int, ...] = (),
+    speed_names: tuple[tuple[str, ...], ...],
+    confirm: Observation,
+) -> Scenes:
     return Scenes(
         menu.catalogue,
         menu.codes or frozenset(local),
         menu.names,
         confirm=confirm,
+        speed_names=speed_names,
         scene_formats=route.scene_formats,
         uploads=route.uploads,
         selects_every_scene=route.selects_every_scene,

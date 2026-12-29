@@ -397,7 +397,12 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     model = replace(
         NATIVE,
         declarations=tuple(
-            bind_scenes(SceneMenu(NATIVE.product.folder), SceneRoutes.select_or_upload, confirm=Reports.mode)
+            bind_scenes(
+                SceneMenu(NATIVE.product.folder),
+                SceneRoutes.select_or_upload,
+                confirm=Reports.mode,
+                speed_names=(),
+            )
             if isinstance(item, Scenes)
             else item
             for item in NATIVE.declarations

@@ -20,6 +20,7 @@ from ..vocab import (
     RGB_WHITE,
     Span,
     flagged_or_lowest,
+    replace,
     send_whole_temperature_flag,
     signed,
     style_by_code,
@@ -65,7 +66,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else white_swatch_sent_as_kelvin(
             send_whole_temperature_flag,
             white.kelvin,
-            read=flagged_or_lowest(white.kelvin),
+            read=flagged_or_lowest(replace(white.kelvin, palette_aliases=True)),
             agrees=white_or_its_reported_rgb,
         ),
         white=white,
@@ -74,13 +75,26 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     scene_wait = 0.12 if unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if unit.hardware_1x:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     elif pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
         yield spec.scenes(
-            unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait), confirm=read.mode
+            unit.menu.scenes,
+            via.select_or_upload.with_before_write_interval(scene_wait),
+            confirm=read.mode,
+            speed_names=(),
         )
     else:
-        yield spec.scenes(unit.menu.scenes, via.select_any_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes,
+            via.select_any_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     if type_ten:
         palettes = _picker_palettes(unit)
         yield spec.music(
@@ -88,9 +102,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.music,
             sensitivity=Span(0, 99, 99),
             confirm=read.mode if palettes else read.ack,
-            keeps_sensitivity=False,
+            kept_sensitivity=None,
             keeps_choices=False,
             keeps_colour=False,
+            start_mode="dynamic",
         )
         yield spec.reports(read.music(style_by_code if palettes else style_by_flag))
     upload = (

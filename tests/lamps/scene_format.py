@@ -61,21 +61,39 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
     )
     yield spec.settings(via.gradual(recover=True))
-    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned), confirm=read.mode)
+    yield spec.scenes(
+        _SCENES,
+        via.layered_scenes(any_scene_format=versioned),
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+    )
     yield spec.music(
         strip_music,
         via.music,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.design(
         unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
     )
     yield spec.design(unit.menu.paint(30, choices.paint()), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from custom_components.ha_govee_led_ble.models.part_status import INDIVIDUAL_SWITCHES
+from custom_components.ha_govee_led_ble.models.part_status import individual_switches
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
@@ -82,7 +82,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sections(3, confirm=Read.SEGMENTS, confirm_brightness=None)
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, sections=(index + 1,), power=via.indexed_switch)
-    yield INDIVIDUAL_SWITCHES
+    yield individual_switches(remembers_appearance=False, lowest_section_level=0)
 
 
 PARTS = synthetic("HPART", describe)

@@ -19,6 +19,7 @@ from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledR
 from ..vocab import (
     RED,
     RGB_WHITE,
+    KelvinRange,
     Span,
     StaticColour,
     calm_by_default,
@@ -45,6 +46,8 @@ _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22,
 
 protocols = ("1/1", "1/2", "10/1", "10/2", "10/3")
 name_chosen = True
+_FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)  # what a flagged companion can stand for
+
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
@@ -122,16 +125,21 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             unit.menu.scenes,
             via.layered_scenes(any_scene_format=extended or unfiltered).with_before_write_interval(scene_wait),
             confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         )
     elif segmented:
         yield spec.scenes(
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=_SHORT_LIST_NAMES),
             via.select_scene,
             confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         )
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=_SHORT_LIST_NAMES), via.select_scene, confirm=trusted
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 15, names=_SHORT_LIST_NAMES),
+            via.select_scene,
+            confirm=trusted,
+            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         )
     if own_editors:
         yield from _own_editors(unit, spec, via, full=pair == "10/3", ten=ten, confirm=trusted)
@@ -168,7 +176,7 @@ def _colour(white: White, *, levels: bool, segmented: bool, shared_reader: bool)
     return white_swatch_sent_as_kelvin(
         send_whole_temperature_flag,
         white.kelvin,
-        read=colour_from_mode_reply_not_mode_0b if shared_reader else flagged,
+        read=colour_from_mode_reply_not_mode_0b if shared_reader else flagged(_FLAGGED_WHITES),
         agrees=white_or_its_reported_rgb,
     )
 
@@ -182,9 +190,10 @@ def _own_editors(
         via.plain_music(automatic=RED),
         sensitivity=Span(0, 99, 99),
         confirm=confirm,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     if full:
         yield spec.design(
@@ -235,9 +244,10 @@ def _editors(
         sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
         confirm=Reports.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
@@ -270,7 +280,19 @@ def _paint(
 
 
 def _layer_rules(spec: Specification) -> Iterator[Declaration]:
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
 
 

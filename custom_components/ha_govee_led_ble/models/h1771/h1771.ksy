@@ -328,7 +328,7 @@ types:
             'read_mode::diy': diy_reply
             'read_mode::observed_static': static_mode(false)
             'read_mode::static': static_mode(not combined)
-            'read_mode::music': standard_status::short_music_reply
+            'read_mode::music': standard_status::short_music_reply(99)
     instances:
       mode:
         value: 'selector == read_mode::observed_static ? read_mode::static : selector'

@@ -1132,7 +1132,7 @@ types:
         type:
           switch-on: selector
           cases:
-            'read_mode::music': standard_status::short_music_reply
+            'read_mode::music': standard_status::short_music_reply(99)
             'read_mode::scene': scene_reply
             'read_mode::diy': diy_reply
             'read_mode::whole': named_mode_reply

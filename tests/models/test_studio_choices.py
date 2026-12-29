@@ -1,11 +1,19 @@
 """What a lamp states for Studio is what Studio offers and the compiler takes."""
 
+from dataclasses import replace
+
 import pytest
 
-from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily
+from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily, resolve_palette
 from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, Slider, TextRules
 from custom_components.ha_govee_led_ble.models.layered_presets import Choice
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.video import capture_region_video
+from custom_components.ha_govee_led_ble.models.vocab import VideoSettings
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
+from tests.identified import resolve_for
+from tests.lamps import HRGBIC
+from tests.lamps.choices import PALETTE
 
 
 def _drawing(*, action_names: dict[int, str], start_action: int, start_mode: str = "overlay") -> Drawing:
@@ -52,7 +60,7 @@ def test_a_new_drawing_starts_in_the_mode_the_lamp_states() -> None:
 
 
 def test_a_single_secondary_colour_states_where_it_starts() -> None:
-    with pytest.raises(ValueError, match="where that starts"):
+    with pytest.raises(ValueError, match="secondary colours start"):
         PaletteFamily(
             1,
             "one",
@@ -62,6 +70,7 @@ def test_a_single_secondary_colour_states_where_it_starts() -> None:
             supports_multi=False,
             secondary_bounds=(1, 1),
             speed_default=50,
+            start_style=0,
             rate="speed",
         )
 
@@ -79,3 +88,47 @@ def test_new_drawing_text_starts_where_the_lamp_states(field: str) -> None:
     TextRules(**rules, **stated, actions=(0,), action=0, colour=(0, 0, 0))
     with pytest.raises(ValueError, match="not offered"):
         TextRules(**rules, **{**stated, field: "other"}, actions=(0,), action=0, colour=(0, 0, 0))
+
+
+def test_a_drawing_with_a_mixed_mode_states_its_roles() -> None:
+    with pytest.raises(ValueError, match="states its roles"):
+        replace(_drawing(action_names={0: "one", 1: "two"}, start_action=0), modes=("overlay", "mixed"))
+
+
+def test_a_video_contract_names_its_capture_areas() -> None:
+    contract = capture_region_video(
+        levels=(1, 100),
+        start=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
+        whole_screen=False,
+        start_level=50,
+        start_sound=False,
+        area_labels=("All", "Some"),
+        remembers=False,
+    )
+    with pytest.raises(ValueError, match="names its capture areas"):
+        replace(contract, area_labels=None)
+
+
+def test_scene_speeds_take_the_names_the_lamp_states_for_that_count() -> None:
+    scenes = resolve_for(MODELS["H6199"]).scenes
+    assert scenes is not None
+    named = replace(scenes, speed_names=(("Low", "High"),))
+    assert named.speed_labels(2) == ["Low", "High"]
+    assert named.speed_labels(3) == ["Speed 1", "Speed 2", "Speed 3"]
+
+
+def test_the_palette_starts_are_ones_the_lamp_offers() -> None:
+    palette = resolve_palette(PALETTE)
+    with pytest.raises(ValueError, match="starting palette effect"):
+        resolve_palette(replace(palette, start_effect=255))
+    with pytest.raises(ValueError, match="starting effect"):
+        resolve_palette(replace(palette, combined_start=palette.start_effect))
+    with pytest.raises(ValueError, match="style"):
+        replace(palette.families[0], start_style=255)
+
+
+def test_the_music_start_is_a_mode_the_lamp_offers() -> None:
+    music = resolve_for(HRGBIC).music
+    assert music is not None
+    with pytest.raises(ValueError, match="starting music mode"):
+        replace(music, start_mode="unlisted")

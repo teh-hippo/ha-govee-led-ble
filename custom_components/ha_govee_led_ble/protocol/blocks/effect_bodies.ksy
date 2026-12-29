@@ -323,17 +323,9 @@ types:
         repeat: expr
         repeat-expr: num_segment_indices
   counted_upload_palette:
-    params:
-      - id: allowed
-        type: u1
-        enum: destination_policy
     seq:
       - id: destination
         type: u1
-        valid:
-          expr: >-
-            _ == diy_destination::fixed.to_i or allowed == destination_policy::unrestricted or
-            (allowed == destination_policy::numbered and _ >= 1 and _ <= 240)
       - id: body
         type: palette_diy
   palette_diy:

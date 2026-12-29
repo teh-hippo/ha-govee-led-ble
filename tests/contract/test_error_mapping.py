@@ -192,6 +192,7 @@ async def test_studio_apply_does_not_expose_backend_errors(hass, setup_entry, la
         "User effect",
         {
             "kind": PAINTED_KIND,
+            "background": [0, 0, 0],
             "effect": "clockwise",
             "speed": 50,
             "brightness": 80,

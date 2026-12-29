@@ -1,20 +1,25 @@
 """A lamp that states a different limit, starting value or menu gets it."""
 
 from dataclasses import replace
+from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from kaitaistruct import KaitaiStream
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import music_template
 from custom_components.ha_govee_led_ble.models.breathing import Programme, ProgrammeCode, Session, inhale, upload
 from custom_components.ha_govee_led_ble.models.editing import EffectError, RefusedValueError
-from custom_components.ha_govee_led_ble.models.music import bind_music, music_for_parts
+from custom_components.ha_govee_led_ble.models.effects import NativeEffects
+from custom_components.ha_govee_led_ble.models.lamp_presets import DevicePresets, PresetEdit, StoredScene
+from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec, bind_music, music_for_parts
 from custom_components.ha_govee_led_ble.models.music_effects import fountain, separation
 from custom_components.ha_govee_led_ble.models.music_replies import BarColours
+from custom_components.ha_govee_led_ble.models.part_status import individual_switches
 from custom_components.ha_govee_led_ble.models.product import Music, Operations, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb
+from custom_components.ha_govee_led_ble.models.static_colour import flagged, send_section_rgb
 from custom_components.ha_govee_led_ble.models.video import (
     Captures,
     PictureVideo,
@@ -28,20 +33,24 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     LOW_BRIGHTNESS_DETECTION,
     SAME_TONE_DETECTION,
     BlankScreenTimerChoices,
+    KelvinRange,
     MusicCode,
     Span,
     VideoSettings,
     WhiteBalanceGains,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
-from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
+from custom_components.ha_govee_led_ble.protocol.generated.standard_status import StandardStatus
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, xor_checksum
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
+    FIXED_DIY_DESTINATION,
     Layer,
     LayerFit,
     Movement,
     QuantitySelection,
     SceneGeometry,
+    counted_upload_palette_diy,
     layered_effect_body,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.video_settings import (
@@ -49,6 +58,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.video_settings import (
     whole_relative_brightness,
 )
 from custom_components.ha_govee_led_ble.runtime.intents import (
+    MusicIntent,
     SegmentBrightness,
     SegmentColour,
     SegmentColourTemp,
@@ -100,7 +110,13 @@ def test_music_takes_the_palette_and_directions_the_lamp_states() -> None:
     mode = separation(30, point=Span(1, 5, 3), gradient=False, palette=PALETTE, colours=(1, 8))
     assert mode.preset is not None and mode.preset.palette == PALETTE
     flow = fountain(
-        30, fewest_pieces=1, direction="clockwise", palette=PALETTE, directions=("clockwise",), colours=(1, 8)
+        30,
+        fewest_pieces=1,
+        direction="clockwise",
+        palette=PALETTE,
+        directions=("clockwise",),
+        colours=(1, 8),
+        direction_labels={"two_way": "Two-way"},
     )
     assert flow.code == MusicCode.fountain
     assert flow.preset is not None and flow.preset.palette == PALETTE
@@ -149,7 +165,13 @@ def test_a_black_left_bar_keeps_the_colour_the_lamp_states() -> None:
 def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states() -> None:
     start = VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50)
     video = capture_region_video(
-        levels=(5, 90), start=start, whole_screen=False, start_level=50, start_sound=True, remembers=False
+        levels=(5, 90),
+        start=start,
+        whole_screen=False,
+        start_level=50,
+        start_sound=True,
+        remembers=False,
+        area_labels=("Full screen", "Part screen"),
     )
     assert isinstance(video.fresh, PictureVideo)
     assert video.fresh.first(0).sound_effects
@@ -181,13 +203,20 @@ def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
         whole_screen=False,
         start_level=50,
         start_sound=False,
+        area_labels=("Full screen", "Part screen"),
         remembers=False,
     )
     captures = Captures(choices, "Capture", "Capture", partial=False, start="two")
+    with pytest.raises(ValueError, match="start on different captures"):
+        replace(contract, captures=captures, area_labels=None)  # its command starts on a part screen
 
     def describe(unit, spec, via, read):
         for item in BORDER_VIDEO.describe(unit, spec, via, read):
-            yield replace(item, contract=replace(contract, captures=captures)) if isinstance(item, Video) else item
+            yield (
+                replace(item, contract=replace(contract, captures=captures, fresh=None, area_labels=None))
+                if isinstance(item, Video)
+                else item
+            )
 
     model = resolve_for(replace(BORDER_VIDEO, describe=describe), protocol="2/1", wifi_firmware="1.00.11")
     region = next(item for item in catalogue(model)["video"]["settings"] if item["id"] == "capture_region")
@@ -272,7 +301,7 @@ def test_each_lamp_refuses_a_music_sensitivity_past_its_own_limit() -> None:
     seen = set()
     for sku, model in _VARIANTS:
         spec = model.music_spec
-        if spec is None or spec.keeps_sensitivity:  # a repeated reading carries no limit
+        if spec is None or spec.kept_sensitivity is not None:  # a repeated reading carries no limit
             continue
         music = bind_music(model, lights=model.lights or 20)
         for mode in music.modes if music else ():
@@ -354,3 +383,94 @@ def test_every_lamp_accepts_every_plain_and_palette_scene_of_its_catalogue() -> 
     for sku, model in _VARIANTS:
         if (scenes := model.scenes) and scenes.uploads and scenes.operations is None:
             assert all(scenes.accepts(scene) for scene in scenes.by_name.values()), sku
+
+
+def test_a_choice_starts_on_an_option_the_lamp_lists() -> None:
+    with pytest.raises(ValueError, match="not offered"):
+        MusicParameterSpec.choice(MusicCode.sprawl)
+
+
+def test_a_flagged_reply_reads_the_whites_the_lamp_states() -> None:
+    narrow = KelvinRange(2000, 9000, palette_aliases=True)
+    assert flagged(narrow) == flagged(narrow) != flagged(KelvinRange(1000, 10000, palette_aliases=True))
+
+
+def test_a_lamp_without_a_white_control_has_no_whites() -> None:
+    commands = replace(resolve_for(HRGBIC).commands, whites=None, direct_rgb=None)
+    for name in ("kelvin", "kelvin_direct_rgb"):
+        with pytest.raises(ValueError, match="no white control"):
+            getattr(commands, name)
+
+
+def test_individual_switches_carry_what_the_lamp_states() -> None:
+    status = individual_switches(remembers_appearance=True, lowest_section_level=3)
+    assert (status.remembers_appearance, status.lowest_section_level) == (True, 3)
+
+
+def _stored(name: str) -> StoredScene:
+    return StoredScene(0, None)
+
+
+def test_a_white_preset_outside_the_lamps_range_is_refused() -> None:
+    presets = DevicePresets(
+        limit=4,
+        request=lambda _: None,
+        decode=lambda *_: (),
+        add=lambda current, _: (current, []),
+        reorder=lambda *_: [],
+        delete=lambda *_: [],
+        combined=False,
+    )
+    white = KelvinRange(2700, 6500, palette_aliases=False)
+    with pytest.raises(RefusedValueError, match="2700 to 6500 K"):
+        PresetEdit(colour=2000).prepare(presets, (), white, 1, _stored)
+    with pytest.raises(RefusedValueError, match="no white control"):
+        PresetEdit(colour=3000).prepare(presets, (), None, 1, _stored)
+
+
+def test_reported_sensitivity_stops_where_the_lamp_states() -> None:
+    for most in (99, 200):
+        reply = StandardStatus.ShortMusicReply(most, KaitaiStream(BytesIO(bytes((1, 150)))))
+        reply._read()
+        assert reply.reported_sensitivity == min(150, most)
+
+
+@pytest.mark.parametrize(
+    ("sku", "offered", "refused"),
+    [("H7020", 2, 3), ("H7025", 2, 3), ("H705A", 9, 10), ("H705F", 9, 10), ("H7029", 24, 17)],
+)
+def test_each_lamp_refuses_more_strings_than_it_states(sku: str, offered: int, refused: int) -> None:
+    schema = resolve_for(MODELS[sku]).schema
+    assert guard(schema, [standard_commands.configured_strings(offered)])
+    with pytest.raises(RefusedFrameError):
+        guard(schema, [standard_commands.configured_strings(refused)])
+
+
+@pytest.mark.parametrize(("sku", "offered", "refused"), [("H6102", 240, 241), ("H6199", FIXED_DIY_DESTINATION, 1)])
+def test_each_lamp_refuses_a_destination_past_its_limit(sku: str, offered: int, refused: int) -> None:
+    schema = resolve_for(MODELS[sku]).schema
+
+    def upload(slot: int) -> list[bytes]:
+        return counted_upload_palette_diy([(0, 0)], 50, [(1, 2, 3)], combined=False, slot=slot)
+
+    assert guard(schema, upload(offered), frozenset({Transfer.COUNTED}))
+    with pytest.raises(RefusedFrameError):
+        guard(schema, upload(refused), frozenset({Transfer.COUNTED}))
+
+
+def test_a_lamp_that_keeps_its_sensitivity_is_sent_the_value_it_states(monkeypatch) -> None:
+    model = resolve_for(HRGBIC)
+    music = model.music
+    assert music is not None
+    intent = MusicIntent(music.start_mode, 50)
+    for kept in (7, 9):
+        monkeypatch.setitem(vars(model), "music", replace(music, kept_sensitivity=kept))
+        sent = frames(model, intent)
+        assert sent == frames(model, replace(intent, sensitivity=60))
+        assert sent == frames(model, replace(intent, retained=kept))
+        assert sent != frames(model, replace(intent, retained=kept + 1))
+
+
+def test_a_new_native_design_starts_on_a_preset_the_lamp_offers() -> None:
+    with pytest.raises(ValueError, match="starting preset is not offered"):
+        NativeEffects({}, start=1)

@@ -46,7 +46,6 @@ class _CeilingFamily(OwnPaletteFamily):
     def studio(self) -> dict[str, Any]:
         return {
             **({"settings": [choice.studio(name) for name, choice in self.settings.items()]} if self.settings else {}),
-            **({"secondary_label": "Background color"} if self.secondary_default else {}),
         }
 
     def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
@@ -93,11 +92,13 @@ def _family(
 ) -> _CeilingFamily:
     """`styles` are sent in menu order: the first is the effect's 1, the next its 2."""
     numbered = tuple(PaletteSubstyle(style, str(number), str(number)) for number, style in enumerate(styles, 1))
+    substyles = numbered or (PaletteSubstyle(0, "default", "Default"),)
     return _CeilingFamily(
         int(effect),
         effect.name,
         label,
-        numbered or (PaletteSubstyle(0, "default", "Default"),),
+        substyles,
+        start_style=substyles[0].code,
         supports_multi=False,
         speed_min=0,
         speed_default=speed,
@@ -107,6 +108,7 @@ def _family(
         colours_default=colours,
         secondary_bounds=(1, 1) if background else None,
         secondary_default=background,
+        secondary_label="Background color" if background else None,
         settings=settings or {},
     )
 
@@ -142,4 +144,5 @@ PALETTE = PaletteSpec(
     combined_speed_min=0,
     combined_max=1,
     default_colours=MUSIC_PALETTE,
+    start_effect=1,
 )

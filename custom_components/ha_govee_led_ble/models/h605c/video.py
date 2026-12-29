@@ -34,7 +34,7 @@ THREE_STYLES = Captures(
     "Capture region",
     "Capture mode",
     partial=False,
-    start="smooth",
+    start="vivid",
 )
 TWO_REGIONS = Captures(
     (("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)),
@@ -78,8 +78,11 @@ class InlineVideo(FreshVideo):
     def read(self, source: int, fields: Mapping[str, object]) -> InlineVideoState | None:
         return cast(InlineVideoState | None, fields.get(_FIELD))
 
+    def first_capture(self) -> object:
+        return self.captures.start_value
+
     def first(self, source: int) -> InlineVideoState:
-        start = CaptureStyle.VIVID if self.captures is THREE_STYLES else CaptureRegion.PART
+        start = cast(int, self.first_capture())
         return InlineVideoState(start, source, _START_LEVEL, False, _START_LEVEL, (0, 0, 0, 0))
 
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> InlineVideoState | None:
@@ -157,6 +160,7 @@ def video(*, three_styles: bool, zones: bool) -> VideoContract:
         authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
         fresh=InlineVideo(captures, zones),
         captures=captures,
+        area_labels=None,
         brightness=None,
     )
 

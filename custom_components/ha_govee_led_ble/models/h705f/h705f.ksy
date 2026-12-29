@@ -1055,7 +1055,7 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(true)
+            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(true, 99)
   static_reply:
     seq:
       - id: sub

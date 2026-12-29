@@ -21,7 +21,6 @@ from ..models.vocab import (
 )
 from ..protocol.converters import PERCENT_MAX
 
-_OPTION_WORDS = {"two_way": "Two-way"}  # option names that are not just their words
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
     VideoSetting.SOUND_EFFECTS,
@@ -42,6 +41,8 @@ def catalogue(model: Resolved) -> dict[str, Any]:
             authored.update(route.editor.studio())
     for preset in model.native_presets:
         if (offered := preset.body.studio()) is not None and preset.body.kind in model.effects:
+            if preset in model.native_starts:
+                authored[f"{preset.body.kind}_start"] = native_template_id(model, preset)
             authored.setdefault(f"{preset.body.kind}s", []).append(
                 {
                     "id": native_template_id(model, preset),
@@ -143,11 +144,13 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
                 "sections": {
                     "names": list(model.palette.combined_names),
                     "effects": _effects(model.palette, model.palette.combined_families),
+                    "start_effect": model.palette.combined_start,
                 }
             }
             if model.palette.combined_names
             else {}
         ),
+        "start_effect": model.palette.start_effect,
         "speed_min": 0,
         "speed_max": PERCENT_MAX,
     }
@@ -167,11 +170,21 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or PERCENT_MAX,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
-            **({"secondary_default": list(family.secondary_default)} if family.secondary_default else {}),
+            **(
+                {
+                    "secondary_default": family.secondary_default
+                    if family.secondary_default == "palette"
+                    else list(family.secondary_default),
+                    "secondary_label": family.secondary_label,
+                }
+                if family.secondary_default
+                else {}
+            ),
             "multi_rate_min": palette.combined_speed_min,
             "supports_multi": family.supports_multi,
             "palette_max": family.palette_max,
             "palette_min": family.palette_min,
+            "start_style": family.start_style,
             "styles": [
                 {
                     "id": style.key,
@@ -194,6 +207,8 @@ def _layer_limits(limits: LayerLimits | None) -> dict[str, Any] | None:
         "layers": limits.layers,
         "colours": limits.colours,
         "brightness_patterns": limits.brightness_patterns,
+        "brightness_orders": list(limits.brightness_orders),
+        "movement_directions": list(limits.movement_directions),
         "blank_layer": preset_layer_content(limits.blank),
     }
 
@@ -221,9 +236,10 @@ def _music(model: Resolved) -> dict[str, Any] | None:
         return None
     return {
         "modes": [{"id": mode.slug, "label": mode.label} for mode in model.music.modes],
+        "start_mode": model.music.start_mode,
         "settings": {mode.slug: _music_settings(mode) for mode in model.music.modes},
         "sensitivity_min": model.music.sensitivity_max
-        if model.music.keeps_sensitivity
+        if model.music.kept_sensitivity is not None
         else model.music.sensitivity_min,
         "sensitivity_max": model.music.sensitivity_max,
         "sensitivity_start": model.music.sensitivity_start,
@@ -267,8 +283,6 @@ def _music_palette(mode: MusicMode) -> dict[str, Any]:
 
 
 def _words(name: str) -> str:
-    if name in _OPTION_WORDS:
-        return _OPTION_WORDS[name]
     text = name.replace("_", " ")
     return text[:1].upper() + text[1:]
 
@@ -288,7 +302,9 @@ def _music_parameter(mode: MusicMode, name: str, spec: MusicParameterSpec) -> di
         "min": spec.minimum,
         "max": spec.maximum,
         "options": list(spec.options),
-        "option_labels": [choice.label for choice in parts] if parts else [_words(option) for option in spec.options],
+        "option_labels": [choice.label for choice in parts]
+        if parts
+        else [spec.labels.get(option, _words(option)) for option in spec.options],
         **({"counted": spec.counted} if spec.kind == "number" else {}),
     }
 
@@ -356,7 +372,8 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         else:
             field_label = "Capture area"
             key, default, partial = "full_screen", bool(defaults.whole_screen), video.fresh is not None
-            choices = ((True, "Full screen"), (False, "Part screen"))
+            assert video.contract.area_labels
+            choices = tuple(zip((True, False), video.contract.area_labels, strict=True))
         return scalar(
             label,
             {

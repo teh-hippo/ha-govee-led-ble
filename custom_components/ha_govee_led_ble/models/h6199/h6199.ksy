@@ -1056,7 +1056,7 @@ types:
         type: protocol_1_1_music_reply
       styled_music:
         pos: 0
-        type: standard_status::styled_music_reply(false)
+        type: standard_status::styled_music_reply(false, 99)
   protocol_1_1_music_reply:
     seq:
       - id: mode_id

@@ -31,6 +31,7 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=0,
         ),
         PaletteFamily(
             1,
@@ -42,6 +43,7 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=0,
         ),
         PaletteFamily(
             2,
@@ -53,6 +55,7 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=0,
         ),
         PaletteFamily(
             3,
@@ -64,6 +67,7 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=3,
         ),
         PaletteFamily(
             8,
@@ -75,6 +79,7 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=9,
         ),
         PaletteFamily(
             9,
@@ -86,6 +91,7 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=9,
         ),
         PaletteFamily(
             10,
@@ -97,10 +103,12 @@ PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=0,
         ),
     ),
     basic_speed_min=0,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=0,
 )

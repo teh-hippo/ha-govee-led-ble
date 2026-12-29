@@ -124,7 +124,14 @@ _OWN = counted_palette(
         "beat",
         _WIRE.CameraMode.beat,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.BeatDirection.clockwise}),
-        parameters={"direction": MusicParameterSpec.choice(_WIRE.BeatDirection.clockwise)},
+        parameters={
+            "direction": MusicParameterSpec.choice(
+                _WIRE.BeatDirection.clockwise,
+                _WIRE.BeatDirection.clockwise,
+                _WIRE.BeatDirection.counterclockwise,
+                _WIRE.BeatDirection.centre,
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -149,7 +156,11 @@ _OWN = counted_palette(
         "flowing_light",
         _WIRE.CameraMode.flowing_light,
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.right}),
-        parameters={"direction": MusicParameterSpec.choice(_WIRE.FlowDirection.right)},
+        parameters={
+            "direction": MusicParameterSpec.choice(
+                _WIRE.FlowDirection.right, _WIRE.FlowDirection.left, _WIRE.FlowDirection.right
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -195,6 +206,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 direction="two_way",
                 palette=MUSIC_PALETTE,
                 directions=FOUNTAIN_DIRECTIONS,
+                direction_labels={"two_way": "Two-way"},
                 colours=(1, 8),
             ),
             _day_and_night(lights),

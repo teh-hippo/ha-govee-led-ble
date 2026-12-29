@@ -29,7 +29,7 @@ const scene: SceneSummary = {
   selector_only: false,
   directions: [],
   parameter_kind: "layers",
-  speed: { option_count: 3, default_index: 2 },
+  speed: { option_count: 3, option_labels: ["Slow", "Medium", "Fast"], default_index: 2 },
 };
 
 test("scene identity is stable", () => {
@@ -52,7 +52,7 @@ test("a saved builtin previews its own unchanged speed, not the lamp default", (
 });
 
 test("speed glyphs retain clear accessible labels", () => {
-  expect(sceneSpeedOptions(3, 2)).toEqual([
+  expect(sceneSpeedOptions(["Slow", "Medium", "Fast"], 2)).toEqual([
     { value: 0, label: "▸", ariaLabel: "Slow" },
     { value: 1, label: "▸▸", ariaLabel: "Medium" },
     {
@@ -61,7 +61,7 @@ test("speed glyphs retain clear accessible labels", () => {
       ariaLabel: "Fast, catalogue default",
     },
   ]);
-  expect(sceneSpeedOptions(4, 0)[0].ariaLabel).toBe(
+  expect(sceneSpeedOptions(["Slowest", "Slow", "Fast", "Fastest"], 0)[0].ariaLabel).toBe(
     "Slowest, catalogue default",
   );
 });

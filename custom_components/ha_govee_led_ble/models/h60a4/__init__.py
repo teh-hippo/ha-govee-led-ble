@@ -43,7 +43,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=11)
     yield spec.colour_pieces(11)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_limits(
+        layers=5,
+        colours=6,
+        brightness_patterns=3,
+        blank=BLANK_LAYER,
+        brightness_orders=(
+            "Brightest to Darkest",
+            "Brightest, Darkest, Brightest",
+            "Darkest to Brightest",
+            "Darkest, Brightest, Darkest",
+        ),
+        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+    )
     yield spec.light(
         power=via.power, brightness=via.percent(confirm=read.mode), rgb=colour, confirm_rgb=read.ack, confirm_white=None
     )
@@ -52,7 +64,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(via.power_return("previous", "on", "off", readable=True))
     yield spec.scenes(
-        unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+        unit.menu.scenes,
+        via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01),
+        confirm=read.mode,
+        speed_names=(("Slow", "Medium", "Fast"),),
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=False), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode

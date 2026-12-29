@@ -49,9 +49,9 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute, SceneRoutes, bind_scenes
 from custom_components.ha_govee_led_ble.models.static_colour import (
+    Flagged,
     FlaggedOrLowest,
     colour_from_mode_reply_not_mode_0b,
-    flagged,
 )
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -143,9 +143,10 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
                 Operations.music,
                 sensitivity=Span(0, 99, 99),
                 confirm=Reports.mode,
-                keeps_sensitivity=False,
+                kept_sensitivity=None,
                 keeps_choices=False,
                 keeps_colour=False,
+                start_mode=music[0].slug,
             ),
         ),
     )
@@ -175,8 +176,21 @@ def _needs_reading(model: Resolved, register: Register) -> bool:
 def test_scene_operation_admission(kind: SceneType, version: int, operation: int, default: bool) -> None:
     scene = CatalogueScene("Test", 23, kind, b"", scene_format=version)
     plain = replace(SceneRoutes.select_or_upload, scene_formats=frozenset({0}))
-    assert bind_scenes(SceneMenu("test"), plain, confirm=Reports.mode).accepts(scene) is default
-    axis = bind_scenes(SceneMenu("test"), SceneRoute.of(frozenset({operation})), confirm=Reports.mode)
+    assert (
+        bind_scenes(
+            SceneMenu("test"),
+            plain,
+            confirm=Reports.mode,
+            speed_names=(),
+        ).accepts(scene)
+        is default
+    )
+    axis = bind_scenes(
+        SceneMenu("test"),
+        SceneRoute.of(frozenset({operation})),
+        confirm=Reports.mode,
+        speed_names=(),
+    )
     assert axis.accepts(scene)
     assert not replace(axis, operations=frozenset()).accepts(scene)
     assert replace(axis, uploads=False).accepts(scene) is (kind is SceneType.PLAIN)
@@ -659,6 +673,7 @@ def test_physical_paint_requires_a_destination(sku, protocol, count) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware="1.06.00", hardware="1.00.03")
     content = {
         "kind": "painted",
+        "background": [0, 0, 0],
         "effect": "clockwise",
         "speed": 50,
         "brightness": 80,
@@ -691,6 +706,7 @@ def test_physical_paint_upload_uses_direction_not_catalogue_id(
     model = resolve_for(registry.MODELS[sku], protocol=str(protocol))
     content = {
         "kind": "painted",
+        "background": [0, 0, 0],
         "effect": style,
         "speed": 50,
         "brightness": 80,
@@ -704,14 +720,25 @@ def test_physical_paint_upload_uses_direction_not_catalogue_id(
 
 def test_paint_follows_each_lamps_sliders() -> None:
     model = resolve_for(registry.MODELS["H1A42"], protocol="1/2")
-    content = {"kind": "painted", "effect": "clockwise", "speed": 0, "segments": [None] * 11 + [[255, 0, 0]]}
+    content = {
+        "kind": "painted",
+        "background": [0, 0, 0],
+        "effect": "clockwise",
+        "speed": 0,
+        "segments": [None] * 11 + [[255, 0, 0]],
+    }
     with pytest.raises(EffectError, match="brightness"):
         compile_content(model, {**content, "brightness": 0}, diy_code=24)
     assert frames(model, compile_content(model, {**content, "brightness": 1}, diy_code=24).intent)[0][7] == 1
 
     h66a0 = resolve_for(registry.MODELS["H66A0"], protocol="1/1")
     paint = projection.catalogue(h66a0)["painted"]
-    painted = {"kind": "painted", **paint["defaults"], "segments": [[1, 2, 3]] + [None] * (paint["count"] - 1)}
+    painted = {
+        "kind": "painted",
+        **paint["defaults"],
+        "background": paint["background"],
+        "segments": [[1, 2, 3]] + [None] * (paint["count"] - 1),
+    }
     with pytest.raises(EffectError, match="speed"):
         compile_content(h66a0, {**painted, "speed": 0}, diy_code=24)
     compile_content(h66a0, {**painted, "speed": 1}, diy_code=24)
@@ -719,7 +746,24 @@ def test_paint_follows_each_lamps_sliders() -> None:
     h60a6 = resolve_for(registry.MODELS["H60A6"], protocol="1/1")
     paint = projection.catalogue(h60a6)["painted"]
     segments = [[1, 2, 3]] + [None] * (paint["count"] - 1)
-    compile_content(h60a6, {"kind": "painted", **paint["defaults"], "brightness": 0, "segments": segments})
+    compile_content(
+        h60a6,
+        {
+            "kind": "painted",
+            **paint["defaults"],
+            "background": paint["background"],
+            "brightness": 0,
+            "segments": segments,
+        },
+    )
+
+
+def test_paint_is_refused_without_a_background() -> None:
+    model = resolve_for(registry.MODELS["H1A42"], protocol="1/2")
+    content = {"kind": "painted", "effect": "clockwise", "speed": 50, "brightness": 50, "segments": [None] * 12}
+    with pytest.raises(EffectError, match="painted background"):
+        compile_content(model, content, diy_code=24)
+    compile_content(model, {**content, "background": [0, 0, 0]}, diy_code=24)
 
 
 def test_h60a6_native_paint_uses_its_own_family() -> None:
@@ -1063,6 +1107,7 @@ def test_strip_editor_requires_a_confirmed_slot(sku: str) -> None:
         assert model.lights
         paint = {
             "kind": "painted",
+            "background": [0, 0, 0],
             "effect": "clockwise",
             "speed": 50,
             "brightness": 80,
@@ -1118,7 +1163,14 @@ def test_name_chosen_controller_keeps_the_device_page_palettes(sku: str, firmwar
 
 def test_h607c_sketch_is_not_a_saved_palette() -> None:
     model = resolve_for(registry.MODELS["H607C"], protocol="1/1")
-    content = {"kind": "painted", "effect": "clockwise", "speed": 50, "brightness": 80, "segments": [[255, 0, 0]] * 144}
+    content = {
+        "kind": "painted",
+        "background": [0, 0, 0],
+        "effect": "clockwise",
+        "speed": 50,
+        "brightness": 80,
+        "segments": [[255, 0, 0]] * 144,
+    }
     assert frames(model, compile_content(model, content).intent)[-1][:5] == bytes.fromhex("33050a2003")
     with pytest.raises(EffectError, match="only from code 800"):
         compile_content(model, content, diy_code=37)
@@ -1568,7 +1620,12 @@ def test_authored_layers_keep_their_brightness_algorithm_and_wait_as_templates_d
 def test_paint_and_layers_wait_before_each_packet_on_hardware_1x(sku: str, hardware: str, wait: float) -> None:
     model = resolve_for(registry.MODELS[sku], hardware=hardware, lights=36)
     paint = projection.catalogue(model)["painted"]
-    painted = {"kind": "painted", **paint["defaults"], "segments": [[1, 2, 3]] + [None] * (paint["count"] - 1)}
+    painted = {
+        "kind": "painted",
+        **paint["defaults"],
+        "background": paint["background"],
+        "segments": [[1, 2, 3]] + [None] * (paint["count"] - 1),
+    }
     layered = layered_template(model, model.layered_presets[0].preset_id)
     for content in (painted, layered):
         assert before_write_interval(model, compile_content(model, content, diy_code=24).intent) == wait
@@ -1931,7 +1988,7 @@ def test_whole_colour_mode_replies_are_readable(model: Product) -> None:
             continue
         kelvin_body = (
             "ffffff01ffd5a1000000000000000000"
-            if resolved.static_colour.read is flagged or isinstance(resolved.static_colour.read, FlaggedOrLowest)
+            if isinstance(resolved.static_colour.read, Flagged | FlaggedOrLowest)
             else "ffffff0fa0ffd5a10000000000000000"
         )
         cases = [("11223300000000000000000000000000", (17, 34, 51)), (kelvin_body, 4000)]
@@ -2310,9 +2367,10 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
             via.music,
             sensitivity=Span(0, 80, 80) if unit.firmware.at_least("2.00.00") else Span(0, 99, 99),
             confirm=read.mode,
-            keeps_sensitivity=False,
+            kept_sensitivity=None,
             keeps_choices=False,
             keeps_colour=False,
+            start_mode="energetic",
         )
 
     model = replace(HRGBIC, describe=describe)

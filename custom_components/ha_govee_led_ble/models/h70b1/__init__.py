@@ -50,14 +50,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(CURTAIN_DIRECTION)
 
-    yield spec.scenes(unit.menu.scenes, SCENES, confirm=read.mode)
+    yield spec.scenes(
+        unit.menu.scenes,
+        SCENES,
+        confirm=read.mode,
+        speed_names=(),
+    )
     yield spec.music(
         EXTENDED_MUSIC if unit.firmware.at_least("1.00.23") else MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="meteor_shower",
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode

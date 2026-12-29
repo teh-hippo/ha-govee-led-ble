@@ -30,11 +30,11 @@ from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
 from .entity import GoveeAppearanceEntity, GoveeEntity, command_error
 from .models.appearance import Appearance, LightSource, SourceEdit
-from .models.editing import EffectError
+from .models.editing import EffectError, RefusedValueError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
 from .models.vocab import Capability, EffectKind, Read, Start
-from .protocol.converters import PERCENT_MAX, Rgb
+from .protocol.converters import PERCENT_MAX, KelvinRange, Rgb
 from .runtime import intents
 from .runtime.commands import APPEARANCE_EDITS, CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent
@@ -94,6 +94,20 @@ class _KeptAppearance(ExtraStoredData):
 
     def as_dict(self) -> dict[str, Any]:
         return {"appearance": self.body.hex(), APPEARANCE_EDITS: self.edits}
+
+
+class _Whites:
+    """The white ranges of a light that has white control."""
+
+    coordinator: GoveeCoordinator
+
+    @property
+    def _kelvin(self) -> KelvinRange:
+        return self.coordinator.resolved.status.reported_kelvin
+
+    @property
+    def _write_kelvin(self) -> KelvinRange:
+        return self.coordinator.resolved.commands.kelvin
 
 
 class GoveeSourceLight(GoveeAppearanceEntity, RestoreEntity, LightEntity):
@@ -192,7 +206,7 @@ class _Restored(ExtraStoredData):
         return colour | ({_VIDEO: self.video} if self.video else {})
 
 
-class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
+class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
     _attr_name = None
     _attr_color_mode: ColorMode | None = None
 
@@ -200,9 +214,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         super().__init__(coordinator)
         self._attr_unique_id = self.addr
         model = coordinator.resolved  # entities are created once setup has the identity values it needs
-        self._kelvin = model.status.reported_kelvin
-        self._write_kelvin = model.commands.kelvin
-        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self._write_kelvin.display_bounds
+        if (whites := model.commands.whites) is not None:
+            self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = whites.display_bounds
         self._dims = Capability.BRIGHTNESS in model.capabilities
         self._attr_supported_color_modes = _colour_modes(model.capabilities, _MAIN_DIMMING)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
@@ -393,7 +406,8 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
         if attrs.get(ATTR_COLOR_MODE) is None:
             attrs |= saved
         kelvin = attrs.get(ATTR_COLOR_TEMP_KELVIN)
-        if attrs.get(ATTR_COLOR_MODE) == ColorMode.COLOR_TEMP and type(kelvin) is int:
+        restores_white = ColorMode.COLOR_TEMP in (self._attr_supported_color_modes or set())
+        if restores_white and attrs.get(ATTR_COLOR_MODE) == ColorMode.COLOR_TEMP and type(kelvin) is int:
             # Several command values can round to the same displayed temperature.
             command = saved.get(_COMMAND_KELVIN)
             if type(command) is not int or self._kelvin.to_display(command) != kelvin:
@@ -551,6 +565,12 @@ class GoveeLight(GoveeEntity, RestoreEntity, LightEntity):
     async def _lamp_presets(self, edit: PresetEdit | None) -> dict[str, Any]:
         try:
             return {"presets": await self.coordinator.lamp_presets(edit)}
+        except RefusedValueError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="refused_value",
+                translation_placeholders={"reason": str(err)},
+            ) from err
         except ValueError as err:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_control_request") from err
         except DeviceCommandError as err:
@@ -643,7 +663,7 @@ def _scaled(rgb: Rgb, percent: int) -> Rgb:
     return red, green, blue
 
 
-class GoveePartLight(GoveeEntity, LightEntity):
+class GoveePartLight(_Whites, GoveeEntity, LightEntity):
     """One part of the lamp: on while the lamp and the part are both on; its colour and brightness are its segments'
     (or, where the part says so, the lamp's brightness)."""
 
@@ -653,9 +673,8 @@ class GoveePartLight(GoveeEntity, LightEntity):
         self.device_light = main  # light services act on the whole device, through the main light
         self._attr_translation_key = part.key
         self._attr_unique_id = f"{self.addr}_{part.key}"
-        self._kelvin = coordinator.resolved.status.reported_kelvin
-        self._write_kelvin = coordinator.resolved.commands.kelvin
-        self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = self._write_kelvin.display_bounds
+        if (whites := coordinator.resolved.commands.whites) is not None:
+            self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = whites.display_bounds
         self._attr_supported_color_modes = _colour_modes(part.capabilities, _PART_DIMMING)
 
     @property

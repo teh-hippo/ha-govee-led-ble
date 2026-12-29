@@ -284,6 +284,9 @@ def _combined(kind: _Kind, target: str) -> dict[str, Any]:
     return {**_template(kind, target), "side": side}
 
 
+_DIRECTION_LABELS = {"clockwise": "Clockwise", "anticlockwise": "Anticlockwise", "turn_back": "Turn back"}
+
+
 def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]:
     item: dict[str, Any] = {
         "id": template,
@@ -295,6 +298,8 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
     }
     if _directions(target):
         item["directions"] = list(_directions(target))
+        item["direction_labels"] = {name: _DIRECTION_LABELS[name] for name in _directions(target)}
+        item["direction_start"] = _directions(target)[0]
     if _base(target) == "gleam":
         item["background"] = list(kind.gleam_background)
     if kind is _SECTION and target == "meteor":
@@ -304,15 +309,16 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
     return item
 
 
-def _fades(kind: _Kind, encode: Callable[[Mapping[str, Any]], bytes]) -> Editor:
+def _fades(kind: _Kind, encode: Callable[[Mapping[str, Any]], bytes], *, start: str) -> Editor:
     ids = {target: f"template:h60b0:{kind.name}:{target}" for target in kind.targets}
     pairs = {target: f"template:h60b0:{kind.name}:{target}_with_side" for target in kind.combined}
     return Editor(
         lambda: {
+            "fade_start": ids[start],
             "fades": [
                 *(_item(kind, ids[target], label, target) for target, label in kind.targets.items()),
                 *(_item(kind, pairs[target], label, target) for target, label in kind.combined.items()),
-            ]
+            ],
         },
         encode,
         templates={
@@ -360,5 +366,5 @@ _SECTION = _Kind(
     gleam_background=(0, 0, 0),
     speeds={"meteor": 25},
 )
-SOURCE_FADES = _fades(_SOURCE, _encode_fade)
-SECTION_FADES = _fades(_SECTION, _encode_section)
+SOURCE_FADES = _fades(_SOURCE, _encode_fade, start="fade")
+SECTION_FADES = _fades(_SECTION, _encode_section, start="fade")

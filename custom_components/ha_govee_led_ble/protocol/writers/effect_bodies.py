@@ -286,9 +286,9 @@ def counted_upload_palette_diy(
     palette: Sequence[Rgb],
     *,
     combined: bool,
-    slot: int = FIXED_DIY_DESTINATION,
+    slot: int,
 ) -> list[bytes]:
-    root = EffectBodies.CountedUploadPalette(EffectBodies.DestinationPolicy.unrestricted)
+    root = EffectBodies.CountedUploadPalette()
     root.destination = slot
     root.body = child(EffectBodies.PaletteDiy, root)
     length = _fill_palette(root.body, pairs, speed, palette, combined)

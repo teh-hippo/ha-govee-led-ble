@@ -80,8 +80,13 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     palette: catalogue.palette === null ? null : decodePaletteCatalogue(catalogue.palette, `${name}.palette`),
     layered: catalogue.layered === null ? null : decodeLayeredCatalogue(catalogue.layered, `${name}.layered`),
     layer_limits: catalogue.layer_limits === null ? null : decodeLayerLimits(catalogue.layer_limits, `${name}.layer_limits`),
-    ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeAccumulations(catalogue.accumulations) }),
-    ...(catalogue.fades === undefined ? {} : { fades: decodeFades(catalogue.fades, `${name}.fades`) }),
+    ...(catalogue.accumulations === undefined ? {} : {
+      accumulations: decodeAccumulations(catalogue.accumulations),
+      accumulation_start: string(catalogue.accumulation_start, `${name}.accumulation_start`),
+    }),
+    ...(catalogue.fades === undefined ? {} : {
+      fades: decodeFades(catalogue.fades, `${name}.fades`), fade_start: string(catalogue.fade_start, `${name}.fade_start`),
+    }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
     ...(catalogue.gif === undefined ? {} : { gif: decodeGifCatalogue(catalogue.gif) }),
     ...(catalogue.bulb_colours === true ? { bulb_colours: true } : {}),
@@ -98,6 +103,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     }),
     ...decodeSpatialCatalogue(catalogue),
     ...(catalogue.dual_sections === undefined ? {} : {
+      dual_section_start: string(catalogue.dual_section_start, `${name}.dual_section_start`),
       dual_sections: array(catalogue.dual_sections, "dual sections").map(value => {
         const item = record(value, "section preset");
         return { id: string(item.id, "template ID"), label: string(item.label, "template label"),
@@ -124,6 +130,10 @@ function decodeAccumulations(value: unknown): AccumulationTemplate[] {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
       palette: limits(item.palette, "colours"), speed: limits(item.speed, "speed"),
       directions: array(item.directions, "directions").map(direction => number(direction, "direction")),
+      content: {
+        family: number(record(item.content, "template content").family, "template family"),
+        return_flag: boolean(record(item.content, "template content").return_flag, "template return flag"),
+      },
     };
   });
 }
@@ -166,9 +176,7 @@ function decodeFades(value: unknown, name: string) {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
       target: string(item.target, "fade target"), palette: limits(item.palette, "fade colours"),
       speed: limits(item.speed, "fade speed"), flow_rate: limits(item.flow_rate, "fade flow rate"),
-      ...(item.directions === undefined ? {} : {
-        directions: array(item.directions, "fade directions").map(direction => choice(direction, fadeDirections, "fade direction")),
-      }),
+      ...(item.directions === undefined ? {} : decodeFadeDirections(item)),
       ...(item.background === undefined ? {} : { background: rgb(item.background, "fade background") }),
       ...(item.colourful === undefined ? {} : { colourful: boolean(item.colourful, "fade colourful") }),
       ...(item.companions === undefined ? {} : {
@@ -207,10 +215,21 @@ function decodePaintedCatalogue(value: unknown, name: string): NonNullable<Devic
   };
 }
 
+function decodeFadeDirections(item: JsonRecord) {
+  const directions = array(item.directions, "fade directions").map(direction => choice(direction, fadeDirections, "fade direction"));
+  const labels = record(item.direction_labels, "fade direction labels");
+  return {
+    directions,
+    direction_start: choice(item.direction_start, fadeDirections, "starting fade direction"),
+    direction_labels: Object.fromEntries(directions.map(direction => [direction, string(labels[direction], "fade direction label")])),
+  };
+}
+
 function decodePaletteSections(value: unknown, name: string): NonNullable<NonNullable<DeviceCatalogue["palette"]>["sections"]> {
   const sections = record(value, name);
   return {
     names: array(sections.names, `${name}.names`).map((item, index) => string(item, `${name}.names[${index}]`)),
+    start_effect: number(sections.start_effect, `${name}.start_effect`),
     effects: array(sections.effects, `${name}.effects`).map((item, index) => decodeDiyEffectFamily(item, `${name}.effects[${index}]`)),
   };
 }
@@ -222,6 +241,7 @@ function decodePaletteCatalogue(value: unknown, name: string): NonNullable<Devic
     ...(palette.sections === undefined ? {} : { sections: decodePaletteSections(palette.sections, `${name}.sections`) }),
     default_palette: array(palette.default_palette, `${name}.default_palette`).map((colour, index) =>
       rgb(colour, `${name}.default_palette[${index}]`)),
+    start_effect: number(palette.start_effect, `${name}.start_effect`),
     palette_min: number(palette.palette_min, `${name}.palette_min`),
     palette_max: number(palette.palette_max, `${name}.palette_max`),
     multi_max: number(palette.multi_max, `${name}.multi_max`),
@@ -241,6 +261,8 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
     layers: number(limits.layers, `${name}.layers`),
     colours: number(limits.colours, `${name}.colours`),
     brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
+    brightness_orders: strings(limits.brightness_orders, `${name}.brightness_orders`),
+    movement_directions: strings(limits.movement_directions, `${name}.movement_directions`),
   };
 }
 
@@ -331,6 +353,7 @@ function decodeMusicCatalogue(value: unknown, name: string): NonNullable<DeviceC
   for (const [mode, value] of Object.entries(settings)) decodeMusicSettings(value, `${name}.settings.${mode}`);
   return {
     modes: decodeModeOptions(music.modes, `${name}.modes`),
+    start_mode: string(music.start_mode, `${name}.start_mode`),
     settings: settings as NonNullable<DeviceCatalogue["music"]>["settings"],
     sensitivity_min: number(music.sensitivity_min, `${name}.sensitivity_min`),
     sensitivity_max: number(music.sensitivity_max, `${name}.sensitivity_max`),
@@ -446,9 +469,12 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
   const effect = record(value, name);
   const secondary = effect.secondary === undefined ? undefined : array(effect.secondary, `${name}.secondary`);
   return {
-    ...(secondary ? { secondary: [number(secondary[0], `${name}.secondary[0]`), number(secondary[1], `${name}.secondary[1]`)] as [number, number] } : {}),
-    ...(effect.secondary_default === undefined ? {} : { secondary_default: rgb(effect.secondary_default, `${name}.secondary_default`) }),
-    ...(effect.secondary_label === undefined ? {} : { secondary_label: string(effect.secondary_label, `${name}.secondary_label`) }),
+    ...(secondary ? {
+      secondary: [number(secondary[0], `${name}.secondary[0]`), number(secondary[1], `${name}.secondary[1]`)] as [number, number],
+      secondary_default: effect.secondary_default === "palette"
+        ? "palette" as const : rgb(effect.secondary_default, `${name}.secondary_default`),
+      secondary_label: string(effect.secondary_label, `${name}.secondary_label`),
+    } : {}),
     ...(effect.secondary_styles === undefined ? {} : {
       secondary_styles: array(effect.secondary_styles, `${name}.secondary_styles`).map((style, index) =>
         number(style, `${name}.secondary_styles[${index}]`)),
@@ -472,6 +498,7 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
     id: string(effect.id, `${name}.id`),
     label: string(effect.label, `${name}.label`),
     family: number(effect.family, `${name}.family`),
+    start_style: number(effect.start_style, `${name}.start_style`),
     category: choice(effect.category, ["single_layer", "native"], `${name}.category`),
     rate: choice(effect.rate, ["speed", "sensitivity", "none"], `${name}.rate`),
     rate_min: number(effect.rate_min, `${name}.rate_min`),
@@ -750,12 +777,17 @@ function decodeSceneSummary(value: unknown): SceneSummary {
     display_name: string(scene.display_name, "scene display name"),
     selector_only: boolean(scene.selector_only, "scene selector-only"),
     parameter_kind: choice(scene.parameter_kind, ["none", "palette", "layers", "opaque"], "scene parameter kind"),
-    speed: scene.speed === null ? null : record(scene.speed, "scene speed") as unknown as SceneSummary["speed"],
+    speed: scene.speed === null ? null : decodeSceneSpeed(record(scene.speed, "scene speed")),
     directions: array(scene.directions, "scene directions").map(item => {
       const direction = record(item, "scene direction");
       return { value: number(direction.value, "scene direction code"), label: string(direction.label, "scene direction label") };
     }),
   };
+}
+
+function decodeSceneSpeed(speed: JsonRecord): SceneSummary["speed"] {
+  if (speed.option_count !== undefined) strings(speed.option_labels, "scene speed labels");
+  return speed as unknown as SceneSummary["speed"];
 }
 
 export function decodeSceneDetail(value: unknown): SceneDetail {
@@ -792,7 +824,7 @@ function decodeSpatialCatalogue(catalogue: JsonRecord) {
       ranges: decodeSpatialRanges(spec.ranges), labels: decodeLabels(spec.labels),
     }];
   }));
-  return { spatial, spatial_controls };
+  return { spatial, spatial_controls, spatial_start: string(catalogue.spatial_start, "spatial start") };
 }
 
 function decodeSpatialOptions(value: unknown): SpatialControls["options"] {
@@ -809,8 +841,8 @@ function decodeSpatialRanges(value: unknown): SpatialControls["ranges"] {
   const bound = (item: unknown) => typeof item === "string" ? item : number(item, "range");
   return Object.fromEntries(Object.entries(record(value, "ranges")).map(([field, item]) => {
     const range = record(item, field);
-    return [field, { min: bound(range.min), max: bound(range.max), step: range.step === undefined ? 1 : number(range.step, "step"),
-      gap: range.gap === undefined ? 0 : number(range.gap, "gap") }];
+    return [field, { min: bound(range.min), max: bound(range.max), step: number(range.step, "step"),
+      gap: number(range.gap, "gap") }];
   }));
 }
 

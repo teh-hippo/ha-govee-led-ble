@@ -193,6 +193,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
             if capacity:
                 authored["template:paint"] = {
                     "kind": PAINTED_KIND,
+                    "background": [0, 0, 0],
                     "effect": resolved.paint.default_style,
                     "speed": resolved.paint.speed.start,
                     "brightness": resolved.paint.brightness.start,

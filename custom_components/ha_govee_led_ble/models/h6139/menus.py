@@ -59,7 +59,16 @@ _WHOLE = (PaletteSubstyle(0, "whole", "Whole"),)
 WHOLE_BASIC_PALETTE = PaletteSpec(
     families=(
         PaletteFamily(
-            0, "fade", "Fade", _WHOLE, palette_max=8, supports_multi=True, palette_min=1, speed_default=50, rate="speed"
+            0,
+            "fade",
+            "Fade",
+            _WHOLE,
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
+            speed_default=50,
+            rate="speed",
+            start_style=0,
         ),
         PaletteFamily(
             1,
@@ -71,6 +80,7 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=0,
         ),
         PaletteFamily(
             2,
@@ -82,10 +92,12 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             palette_min=1,
             speed_default=50,
             rate="speed",
+            start_style=0,
         ),
     ),
     basic_speed_min=0,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=0,
 )

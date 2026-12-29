@@ -89,7 +89,7 @@ def _background(slug: str, label: str, minimum_colours: int = 1, base: Rgb = BLU
 
 
 _DANDELION = {
-    "direction": MusicParameterSpec.choice(_RISING),
+    "direction": MusicParameterSpec.choice(_RISING, _Wire.MusicVertical.up, _Wire.MusicVertical.down),
     "colourful_effect": MusicParameterSpec("switch", True),
 }
 
@@ -99,7 +99,12 @@ _FIRST_TAB_BEFORE_RHYTHM = (
         "separation",
         music_labels.SEPARATION,
         2,
-        parameters={"gradient": MusicParameterSpec("switch", False), "direction": MusicParameterSpec.choice(_UPWARD)},
+        parameters={
+            "gradient": MusicParameterSpec("switch", False),
+            "direction": MusicParameterSpec.choice(
+                _UPWARD, _Wire.MusicSpread.up, _Wire.MusicSpread.spread, _Wire.MusicSpread.down
+            ),
+        },
         gradient=0,
         direction=_UPWARD,
         reserved=0,
@@ -115,7 +120,11 @@ _FIRST_TAB_AFTER_RHYTHM = (
         "windmill",
         music_labels.WINDMILL,
         3,
-        parameters={"direction": MusicParameterSpec.choice(_CLOCKWISE)},
+        parameters={
+            "direction": MusicParameterSpec.choice(
+                _CLOCKWISE, _Wire.MusicRotation.clockwise, _Wire.MusicRotation.counterclockwise
+            )
+        },
         direction=_CLOCKWISE,
     ),
 )

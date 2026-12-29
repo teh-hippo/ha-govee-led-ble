@@ -1,6 +1,5 @@
 import type {
   AdvancedContent,
-  BrightnessOrder,
   EffectLayer,
   LayeredSceneContent,
   SelectionType,
@@ -8,7 +7,6 @@ import type {
 import { clampInteger, clonePalette } from "./ui-utils";
 
 export const KNOWN_SELECTION_TYPES: readonly SelectionType[] = [1, 2, 0, 3];
-export const KNOWN_BRIGHTNESS_ORDERS: readonly BrightnessOrder[] = [0, 1, 2, 3];
 const APPLIED_AREA_SEGMENTS = Symbol("applied-area-segments");
 const LAYER_LABEL = Symbol("layer-label");
 
@@ -156,12 +154,6 @@ export function layerBrightnessType(layer: EffectLayer): number {
 
 export function withLayerBrightnessType(type: number): Partial<EffectLayer> {
   return { brightness_gradient: type >= 2, unknown_type_low: type % 2 };
-}
-
-export function isKnownBrightnessOrder(
-  value: number,
-): value is BrightnessOrder {
-  return KNOWN_BRIGHTNESS_ORDERS.includes(value as BrightnessOrder);
 }
 
 interface AppliedAreaBounds {

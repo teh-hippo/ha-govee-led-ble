@@ -178,6 +178,9 @@ types:
       num_edges:
         value: 'reported_count == 6 ? 6 : 4'
   short_music_reply:
+    params:
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -187,9 +190,12 @@ types:
         size-eos: true
     instances:
       reported_sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
   panel_music_reply:
     doc: Reply style belongs to selector 4, not the selector used for styled writes.
+    params:
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -209,7 +215,7 @@ types:
         size-eos: true
     instances:
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
       has_colour_flag:
         value: >-
           mode_id != selectors::music_mode::separation and mode_id != selectors::music_mode::skittles and
@@ -220,6 +226,8 @@ types:
     params:
       - id: permanent
         type: bool
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -239,7 +247,7 @@ types:
         size-eos: true
     instances:
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
         if: _io.size >= 2
       uploaded:
         value: permanent and (mode_id == 49 or mode_id == 71 or mode_id == 72 or mode_id == 81 or mode_id == 113)
@@ -247,6 +255,8 @@ types:
     params:
       - id: short_uploads
         type: bool
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -265,11 +275,14 @@ types:
         size-eos: true
     instances:
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
       uploaded:
         value: short_uploads and mode_id >= 48 and mode_id <= 55
   plain_music_reply:
     doc: Codes 1 and 2 carry a colour.  Nothing reports whether the others use one.
+    params:
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -282,12 +295,15 @@ types:
         size-eos: true
     instances:
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
       has_rgb:
         value: mode_id == 1 or mode_id == 2
   strip_music_reply:
     doc: >
       Mode codes 16, 18 and 19 carry no style. Uploaded modes start at 48 and report only the mode and sensitivity.
+    params:
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -306,7 +322,7 @@ types:
         size-eos: true
     instances:
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
       uploaded:
         value: mode_id >= 48
   bar_music_reply:
@@ -314,6 +330,8 @@ types:
     params:
       - id: is_mode_0c
         type: bool
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -334,11 +352,14 @@ types:
         size-eos: true
     instances:
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
       uploaded:
         value: mode_id == 73 or (mode_id >= 80 and mode_id <= 82)
   floor_music_reply:
     doc: The rhythm-flag music tag carries a colour flag even on codes the music tag treats as uploaded.
+    params:
+      - id: max_sensitivity
+        type: u1
     seq:
       - id: mode_id
         type: u1
@@ -364,7 +385,7 @@ types:
         type: floor_music_colour
         if: uploaded and _io.size >= 6
       sensitivity:
-        value: 'raw_sensitivity > 99 ? 99 : raw_sensitivity'
+        value: 'raw_sensitivity > max_sensitivity ? max_sensitivity : raw_sensitivity'
         if: _io.size >= 2
       uploaded:
         value: >-

@@ -445,7 +445,9 @@ export class PanelController {
   ): Promise<void> {
     const catalogue = this.model.modelCatalogue;
     if (category === "single-layer" && !catalogue?.painted?.effects.length && !catalogue?.palette?.effects.length) {
-      const preset = catalogue?.accumulations?.[0] ?? catalogue?.dual_sections?.[0] ?? catalogue?.fades?.[0];
+      const preset = catalogue?.accumulations?.find(item => item.id === catalogue.accumulation_start)
+        ?? catalogue?.dual_sections?.find(item => item.id === catalogue.dual_section_start)
+        ?? catalogue?.fades?.find(item => item.id === catalogue.fade_start);
       if (preset) {
         await this.requestTransition(async () => {
           await this.openCatalogueTemplate(
@@ -456,7 +458,8 @@ export class PanelController {
       }
     }
     if (category === "music") {
-      const mode = this.model.modelCatalogue?.music?.modes[0];
+      const music = this.model.modelCatalogue?.music;
+      const mode = music?.modes.find(candidate => candidate.id === music.start_mode);
       if (mode) {
         await this.requestTransition(async () => {
           await this.openCatalogueTemplate(

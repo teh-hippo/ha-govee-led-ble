@@ -72,6 +72,8 @@ class LayerLimits:
     colours: int  # in each layer
     brightness_patterns: int  # in each layer
     blank: LayeredLayerSpec  # what a new layer starts as
+    brightness_orders: tuple[str, ...]  # their names, by code
+    movement_directions: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)

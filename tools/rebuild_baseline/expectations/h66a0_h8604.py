@@ -27,6 +27,16 @@ FAILURES: tuple[Failure, ...] = (
         (
             "H8604",
             "pact",
+            f"{prefix}effect.video.template:video:movie",
+            "extra",
+            "Master started on the full screen at saturation 100; the reference starts on part of it at saturation 50.",
+        )
+        for prefix in ("", "geometry.ic1.", "geometry.ic30.", "geometry.ic60.")
+    ),
+    *(
+        (
+            "H8604",
+            "pact",
             f"={prefix}segment.brightness.first.{level}",
             "differs",
             "Master addressed section 1 alone (mask 01); the reference sets the first brightness side "

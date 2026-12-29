@@ -323,7 +323,7 @@ def complete[I: Intent](
         and not intent.auto_colour
         and model is not None
         and model.music is not None
-        and (model.music.keeps_sensitivity or model.music.keeps_colour)
+        and (model.music.kept_sensitivity is not None or model.music.keeps_colour)
         and any(mode.slug == intent.mode and "specified" in mode.colour_modes for mode in model.music.modes)
         and isinstance(colour := reported("music_colour_kept" if model.music.keeps_colour else "music_colour"), tuple)
         and not isinstance(saved(intent), MusicIntent)

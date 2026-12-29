@@ -5,7 +5,7 @@ import json
 import logging
 from dataclasses import replace
 from functools import partial
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNE
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video import Captures
+from custom_components.ha_govee_led_ble.models.video import Captures, PictureVideo
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
@@ -98,7 +98,7 @@ MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01
 PART, MOVIE_CONTENT = 1, 1  # dreamview.ksy sample
-MOVIE_FRAME = "3305000100320032"
+MOVIE_FRAME = "3305000000320032"
 EDGES = {"left": 100, "top": 55, "right": 100, "bottom": 100}
 FILM = {**MOVIE, "relative_brightness": EDGES, "blank_screen": False}
 FILM_FRAMES = (MOVIE_FRAME, "33ae010464376464", "33a90a0600020a007800")
@@ -122,7 +122,9 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
 
     def selectable(unit, spec, via, read):
         yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
-        yield spec.video(("movie",), replace(CAPTURE_REGION_VIDEO, captures=captures), border=None, sound=False)
+        fresh = replace(cast(PictureVideo, CAPTURE_REGION_VIDEO.fresh), start=captures.start_value)
+        contract = replace(CAPTURE_REGION_VIDEO, captures=captures, fresh=fresh, area_labels=None)
+        yield spec.video(("movie",), contract, border=None, sound=False)
         yield spec.reports(read.mode, read.video)
 
     model = resolve_for(replace(MODEL, describe=selectable))
@@ -459,7 +461,7 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
                     "section": "general",
                     "control": {
                         "kind": "select",
-                        "default": True,
+                        "default": False,
                         "options": [
                             {"value": True, "label": "Full screen"},
                             {"value": False, "label": "Part screen"},

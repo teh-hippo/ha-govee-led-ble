@@ -5,10 +5,13 @@ import type { ColourSection, DualSectionContent, DualSectionPreset, RGB } from "
 
 type Change = (value: DualSectionContent, interaction?: LivePreviewInteraction) => void;
 
-export function renderDualSections(content: DualSectionContent, presets: DualSectionPreset[], disabled: boolean, change: Change) {
+export function renderDualSections(
+  content: DualSectionContent, presets: DualSectionPreset[], disabled: boolean, change: Change, startId: string | undefined,
+) {
   const second = presets.find(preset => preset.content.second)?.content.second;
   if (!second) return nothing;
   const both = presets.find(preset => preset.content.first && preset.content.second);
+  const start = presets.find(preset => preset.id === startId)!;
 
   function editor(key: "first" | "second", label: string) {
     const layer = content[key];
@@ -40,12 +43,12 @@ export function renderDualSections(content: DualSectionContent, presets: DualSec
         </select>
       </label>
       ${layer ? html`
-        ${slider("speed", "Speed", ...(selected ?? presets[0]).speed)}
+        ${slider("speed", "Speed", ...(selected ?? start).speed)}
         ${layer.kelvin ? html`
-          ${slider("kelvin", "Colour temperature (K)", ...(selected ?? presets[0]).kelvin)}
-          ${slider("parameter", "Brightness", ...(selected ?? presets[0]).brightness)}
+          ${slider("kelvin", "Colour temperature (K)", ...(selected ?? start).kelvin)}
+          ${slider("parameter", "Brightness", ...(selected ?? start).brightness)}
         ` : html`
-          <govee-palette-editor .palette=${layer.palette} .minColours=${(selected ?? presets[0]).palette[0]} .maxColours=${(selected ?? presets[0]).palette[1]} .disabled=${disabled}
+          <govee-palette-editor .palette=${layer.palette} .minColours=${(selected ?? start).palette[0]} .maxColours=${(selected ?? start).palette[1]} .disabled=${disabled}
             @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
               update({ palette: detail.palette }, detail.interaction)}
           ></govee-palette-editor>

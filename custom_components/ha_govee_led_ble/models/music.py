@@ -55,6 +55,7 @@ class MusicParameterSpec:
     wire_values: tuple[int, ...] = ()
     writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None  # None: the preset setting of the same name
     counted: bool | None = field(default=None, kw_only=True)  # a number: a count, not a percentage
+    labels: Mapping[str, str] = field(default_factory=dict)  # options whose names are not just their words
 
     @classmethod
     def number(
@@ -64,8 +65,9 @@ class MusicParameterSpec:
 
     @classmethod
     def choice(cls, default: IntEnum, *options: IntEnum) -> MusicParameterSpec:
-        choices = options or tuple(type(default))
-        return cls("select", default.name, options=tuple(item.name for item in choices), wire_values=choices)
+        if default not in options:
+            raise ValueError(f"the choice starts on {default.name}, which is not offered")
+        return cls("select", default.name, options=tuple(item.name for item in options), wire_values=options)
 
     def __post_init__(self) -> None:
         if (self.kind == "number") is (self.counted is None):
@@ -187,16 +189,21 @@ class Music:
     sensitivity_min: int
     sensitivity_max: int
     sensitivity_start: int
-    keeps_sensitivity: bool  # the lamp never takes a new one, so starting an effect repeats what it reported
+    kept_sensitivity: int | None  # the lamp never takes a new one: repeat what it reported, or send this
     keeps_choices: bool  # an effect starts with the style, and colour, the lamp last reported
     keeps_colour: bool  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
+    start_mode: str
 
     def __post_init__(self) -> None:
         count = len(self.modes)
         if len({mode.slug for mode in self.modes}) != count or len({mode.code for mode in self.modes}) != count:
             raise ValueError("music slugs and codes must be unique")
+        if self.modes and self.mode(self.start_mode) is None:
+            raise ValueError("the starting music mode is not offered")
         if not self.sensitivity_min <= self.sensitivity_start <= self.sensitivity_max:
             raise ValueError("the starting music sensitivity is outside the lamp's limits")
+        if self.kept_sensitivity is not None and not 0 <= self.kept_sensitivity <= _CHANNEL_MAX:
+            raise ValueError("the sensitivity sent for an unreported one must fit in a byte")
 
     def mode(self, slug: str) -> MusicMode | None:
         return next((mode for mode in self.modes if mode.slug == slug), None)
@@ -228,12 +235,13 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
         raise ValueError("music needs a start command")
     return Music(
         modes,
-        keeps_sensitivity=spec.keeps_sensitivity,
+        kept_sensitivity=spec.kept_sensitivity,
         keeps_choices=spec.keeps_choices,
         keeps_colour=spec.keeps_colour,
         sensitivity_min=spec.sensitivity.low,
         sensitivity_max=spec.sensitivity.high,
         sensitivity_start=spec.sensitivity.start,
+        start_mode=spec.start_mode,
     )
 
 

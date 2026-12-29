@@ -106,7 +106,19 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
-        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+        yield spec.layer_limits(
+            layers=5,
+            colours=6,
+            brightness_patterns=3,
+            blank=BLANK_LAYER,
+            brightness_orders=(
+                "Brightest to Darkest",
+                "Brightest, Darkest, Brightest",
+                "Darkest to Brightest",
+                "Darkest, Brightest, Darkest",
+            ),
+            movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        )
         yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
         yield spec.design(
             unit.menu.layers(twinkles),
@@ -118,9 +130,10 @@ def _music_product(
             via.paired_music if sku == "HPAIR" else via.music,
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
-            keeps_sensitivity=False,
+            kept_sensitivity=None,
             keeps_choices=False,
             keeps_colour=False,
+            start_mode=(selected(15) if callable(selected) else selected)[0].slug,
         )
         yield spec.reports(read.mode)
 
@@ -304,7 +317,11 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int) -> None:
         "styled",
         CountedPaletteMusic.OutdoorMode(code),
         MusicPreset(((1, 2, 3),), {"direction": CountedPaletteMusic.Rotation.clockwise}),
-        parameters={"direction": MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)},
+        parameters={
+            "direction": MusicParameterSpec.choice(
+                CountedPaletteMusic.Rotation.clockwise, *CountedPaletteMusic.Rotation
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -773,9 +790,10 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
             via.music,
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
-            keeps_sensitivity=False,
+            kept_sensitivity=None,
             keeps_choices=False,
             keeps_colour=False,
+            start_mode=STANDARD_MUSIC_MODES[0].slug,
         )
         yield spec.design(
             unit.menu.palettes(STRIP_PALETTE, combined=unit.firmware.at_least("1.02.03")),
@@ -1338,6 +1356,7 @@ def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
                 palette=MUSIC_PALETTE,
                 directions=FOUNTAIN_DIRECTIONS,
                 colours=(1, 8),
+                direction_labels={"two_way": "Two-way"},
             ),
         ),
         lights=30,
@@ -1418,9 +1437,10 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
         sensitivity_min=0,
         sensitivity_max=99,
         sensitivity_start=99,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="energetic",
     )
     assert reported.segments == (7 if isinstance(sections, SectionLayout) else sections)
     # At 13 lights day_and_night allows at most 6 segments, not 10.

@@ -25,7 +25,7 @@ const firstScene: SceneSummary = {
   selector_only: false,
   directions: [],
   parameter_kind: "none",
-  speed: { option_count: 3, default_index: 1 },
+  speed: { option_count: 3, option_labels: ["Slow", "Medium", "Fast"], default_index: 1 },
 };
 const secondScene: SceneSummary = {
   ...firstScene,

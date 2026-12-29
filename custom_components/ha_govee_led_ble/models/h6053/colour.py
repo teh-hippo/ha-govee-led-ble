@@ -38,7 +38,7 @@ def read(data: Any) -> Reading:
     return Reading(fields=colours)
 
 
-def agrees(requested: object, observed: object, table: KelvinRange) -> bool:
+def agrees(requested: object, observed: object, table: KelvinRange | None) -> bool:
     if isinstance(requested, tuple) and isinstance(observed, int):
         return written_kelvin(requested) == observed
     return white_or_its_reported_rgb(requested, observed, table)

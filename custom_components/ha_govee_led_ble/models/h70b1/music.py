@@ -25,7 +25,7 @@ _MODES = (
         "meteor_shower",
         _MODE.meteor_shower,
         MusicPreset(MUSIC_PALETTE, {"direction": _LEFT}),
-        parameters={"direction": MusicParameterSpec.choice(_LEFT)},
+        parameters={"direction": MusicParameterSpec.choice(_LEFT, _WIRE.FlowDirection.left, _WIRE.FlowDirection.right)},
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -50,7 +50,11 @@ _MODES = (
         "dream_colour",
         _MODE.dream_colour,
         MusicPreset(MUSIC_PALETTE, {"shape": _MIXED}),
-        parameters={"shape": MusicParameterSpec.choice(_MIXED)},
+        parameters={
+            "shape": MusicParameterSpec.choice(
+                _MIXED, _WIRE.Outline.circle, _WIRE.Outline.rectangle, _WIRE.Outline.diamond, _WIRE.Outline.mixed
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -63,7 +67,21 @@ _MODES = (
         "floating_mist",
         _MODE.floating_mist,
         MusicPreset(MUSIC_PALETTE, {"position": _RANDOM}),
-        parameters={"position": MusicParameterSpec.choice(_RANDOM)},
+        parameters={
+            "position": MusicParameterSpec.choice(
+                _RANDOM,
+                _WIRE.MistPosition.top_left,
+                _WIRE.MistPosition.middle_left,
+                _WIRE.MistPosition.bottom_left,
+                _WIRE.MistPosition.top_centre,
+                _WIRE.MistPosition.centre,
+                _WIRE.MistPosition.bottom_centre,
+                _WIRE.MistPosition.top_right,
+                _WIRE.MistPosition.middle_right,
+                _WIRE.MistPosition.bottom_right,
+                _WIRE.MistPosition.random,
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -77,7 +95,7 @@ _MODES = (
         _MODE.spectrum,
         MusicPreset(MUSIC_PALETTE, {"ball_colour": (255, 255, 255), "direction": _UP, "colourful_effect": 1}),
         parameters={
-            "direction": MusicParameterSpec.choice(_UP),
+            "direction": MusicParameterSpec.choice(_UP, _WIRE.VerticalDirection.up, _WIRE.VerticalDirection.down),
             "colourful_effect": MusicParameterSpec("switch", True),
             "ball_colour": MusicParameterSpec("colour", (255, 255, 255)),
         },

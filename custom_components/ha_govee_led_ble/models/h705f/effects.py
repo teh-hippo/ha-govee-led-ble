@@ -23,23 +23,72 @@ from ..vocab import (
     counted_palette,
 )
 
-_DIRECTION = MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)
+_DIRECTION = MusicParameterSpec.choice(
+    CountedPaletteMusic.Rotation.clockwise,
+    CountedPaletteMusic.Rotation.clockwise,
+    CountedPaletteMusic.Rotation.counterclockwise,
+)
 
 PALETTE = PaletteSpec(
     families=(
         PALETTE_FADE.offer(
-            "whole", "sections", "cycle", colours=(1, 8), combines=True, label="Gradient", speed_default=50
+            "whole",
+            "sections",
+            "cycle",
+            colours=(1, 8),
+            combines=True,
+            label="Gradient",
+            speed_default=50,
+            start="whole",
         ),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
-        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_JUMPING.offer(
+            "whole",
+            "cycle",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="whole",
+        ),
+        PALETTE_BLINKING.offer(
+            "whole",
+            "sections",
+            "cycle",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="whole",
+        ),
+        PALETTE_MARQUEE.offer(
+            "all",
+            "gathered",
+            "dispersive",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="all",
+        ),
+        PALETTE_STREAM.offer(
+            "clockwise",
+            "counter_clockwise",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="clockwise",
+        ),
+        PALETTE_FLOW.offer(
+            "clockwise",
+            "counter_clockwise",
+            colours=(1, 8),
+            combines=True,
+            speed_default=50,
+            start="clockwise",
+        ),
     ),
     basic_speed_min=0,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=0,
 )
 _COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
 _SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))

@@ -89,9 +89,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.select_or_upload.with_before_write_interval(scene_wait),
             local=(0, 1, 4, 5, 7, 8, 9),
             confirm=read.mode,
+            speed_names=(),
         )
     else:
-        yield spec.scenes(unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9), via.select_scene, confirm=read.mode)
+        yield spec.scenes(
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9),
+            via.select_scene,
+            confirm=read.mode,
+            speed_names=(),
+        )
     uploaded_music = _picker_palettes(unit) if listed else fw.at_least("1.07.00")
     if listed and uploaded_music:
         music, start, reply = (*DYNAMIC_AND_SOFT, BLOOM, SHINY), via.music, style_by_code
@@ -109,9 +115,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="dynamic",
     )
     yield spec.design(
         unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=listed or fw.at_least("1.02.03")), upload, confirm=read.mode

@@ -58,6 +58,7 @@ export interface DrawingCatalogue {
   rows: number[] | null;
   modes: Mode[];
   roles: Partial<Record<Role, number>>;
+  mixed_roles: Role[];
   actions: Record<Target, number[]>;
   action_names: Record<string, string>;
   targets: Record<Target, [first: number, end: number]>;
@@ -122,11 +123,10 @@ export function durationScale({ duration_min: minimum, duration_max: maximum, du
   };
 }
 
-export function banks(mode: Mode, catalogue: Pick<DrawingCatalogue, "roles">): Role[] {
+export function banks(mode: Mode, catalogue: Pick<DrawingCatalogue, "mixed_roles">): Role[] {
   if (mode === "overlay") return ["overlay"];
   if (mode === "animation") return ["frame"];
-  const roles = Object.keys(catalogue.roles) as Role[];
-  return roles.length ? roles : ["overlay", "frame"];
+  return catalogue.mixed_roles;
 }
 
 export function capacity(role: Role, layers: DrawingLayer[], catalogue: Pick<DrawingCatalogue, "roles" | "max_layers">) {
@@ -138,7 +138,7 @@ export function capacity(role: Role, layers: DrawingLayer[], catalogue: Pick<Dra
 
 export function composition(content: DrawingContent, mode: DrawingContent["mode"], catalogue: DrawingCatalogue): DrawingContent {
   if (mode === content.mode || (mode !== "mixed" && content.layers.length > catalogue.max_layers)) return content;
-  const role = mode === "overlay" || (mode === "mixed" && !Object.keys(catalogue.roles).length && content.mode === "overlay")
+  const role = mode === "overlay" || (mode === "mixed" && content.mode === "overlay" && catalogue.mixed_roles.includes("overlay"))
     ? "overlay" : "frame";
   const keepOrder = content.mode === "overlay" && mode === "animation" && ordered(catalogue, mode, role);
   return { ...content, mode, layers: content.layers.map((layer, index) => ({ ...layer, role, priority: keepOrder ? index + 1 : 1 })) };
@@ -297,7 +297,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "moving_speed",
     "brightness_min", "layer_brightness", "cells", "rows",
-    "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
+    "modes", "roles", "mixed_roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_min, 10, durationMax);
   integer(value.duration_max, Number(value.duration_min), durationMax);
@@ -324,6 +324,8 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(roles.includes(role));
     integer(limit, 1, 255);
   }
+  check(Array.isArray(value.mixed_roles) && value.mixed_roles.every(role => roles.includes(role))
+    && value.modes.includes("mixed") === value.mixed_roles.length > 0);
   check(Object.hasOwn(value.actions, "all") && typeof value.targets === "object" && value.targets !== null);
   for (const covers of Object.values(value.targets) as unknown[]) {
     check(Array.isArray(covers) && covers.length === 2);

@@ -53,6 +53,10 @@ class FreshVideo(ABC):
     def first(self, source: int) -> Any:
         """What the mode starts with when the lamp has not shown its settings."""
 
+    @abstractmethod
+    def first_capture(self) -> object:
+        """The capture choice that `first` sends."""
+
     def enter(self, source: int, last: Any | None, *, same_lamp: bool, draft: bool) -> Any | None:
         """What a request starts from while another mode runs; it fills the settings the request leaves out.
         None for a draft, which must bring every setting."""
@@ -87,6 +91,10 @@ class Captures:
     def __post_init__(self) -> None:
         if self.start not in {name for name, _value in self.choices}:
             raise ValueError(f"the starting capture choice {self.start!r} is not offered")
+
+    @property
+    def start_value(self) -> object:
+        return dict(self.choices)[self.start]
 
 
 @dataclass(frozen=True)
@@ -146,15 +154,21 @@ class VideoContract:
 
     observe: Callable[[Any], Mapping[str, object]]  # its schema's video reply to fields
     levels: tuple[int, int]  # the saturation, softness and brightness a user may ask for
-    authoring: VideoSettings  # what Studio starts from
+    authoring: VideoSettings  # what Studio starts from, and what `compose` is given where a request is silent
     compose: Callable[[int, VideoSettings, Mapping[str, object]], bytes] | None = None
-    unsaid: VideoSettings | None = None  # what `compose` is given for the settings a request leaves out
     fresh: FreshVideo | None = None
     captures: Captures | None = None
+    area_labels: tuple[str, str] | None = field(kw_only=True)  # the full and part screen, where there are no captures
     brightness: Slider | None = field(kw_only=True)  # the whole-strip level in the mode command, where it has one
     confirms: tuple[str, ...] = ()  # settings the mode reply must match
     carried: tuple[str, ...] = ()  # further reported fields the command repeats
     apart: tuple[VideoControl, ...] = ()  # settings kept in a register of their own, named by its field
+
+    def __post_init__(self) -> None:
+        if (self.captures is None) != (self.area_labels is not None):
+            raise ValueError("a video contract names its capture areas, or the captures it offers in their place")
+        if self.captures and self.fresh and self.fresh.first_capture() != self.captures.start_value:
+            raise ValueError("Studio and the mode command start on different captures")
 
     @property
     def moved(self) -> dict[str, ReadName]:
@@ -334,6 +348,9 @@ class PictureVideo(FreshVideo):
             return None
         return self._usable(*(fields.get(key) for key in (self.reported, "saturation", "sound_effects", "softness")))
 
+    def first_capture(self) -> object:
+        return self.start
+
     def first(self, source: int) -> PictureSettings:
         return PictureSettings(self.start, self.start_level, self.start_sound, self.start_level)
 
@@ -412,6 +429,7 @@ def capture_region_video(
     start_level: int,
     start_sound: bool,
     remembers: bool,
+    area_labels: tuple[str, str],
 ) -> VideoContract:
     """Movie or Game, with a separate full or part capture region."""
     return VideoContract(
@@ -421,5 +439,6 @@ def capture_region_video(
         fresh=PictureVideo(
             "whole_screen", "whole_screen", whole_screen, start_level, start_sound, levels, _region, remembers
         ),
+        area_labels=area_labels,
         brightness=None,
     )

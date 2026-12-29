@@ -172,11 +172,11 @@ function isSceneKind(kind: string): boolean {
     kind === "native_diy" || kind === "native_paint";
 }
 
-export function sceneSpeedOptions(optionCount: number, defaultIndex: number): SegmentedControlOption<number>[] {
-  return Array.from({ length: optionCount }, (_unused, index) => ({
+export function sceneSpeedOptions(optionLabels: string[], defaultIndex: number): SegmentedControlOption<number>[] {
+  return optionLabels.map((name, index) => ({
     value: index,
     label: "▸".repeat(index + 1),
-    ariaLabel: sceneSpeedAriaLabel(index, defaultIndex, optionCount),
+    ariaLabel: index === defaultIndex ? `${name}, catalogue default` : name,
   }));
 }
 
@@ -215,17 +215,6 @@ export function nativeSceneActions(
 
 export function sceneHasParameterSurface(scene: SceneSummary): boolean {
   return scene.speed !== null || scene.directions.length > 0;
-}
-
-function sceneSpeedAriaLabel(index: number, defaultIndex: number, optionCount: number): string {
-  const names =
-    optionCount === 3
-      ? ["Slow", "Medium", "Fast"]
-      : optionCount === 4
-        ? ["Slowest", "Slow", "Fast", "Fastest"]
-        : [];
-  const label = names[index] ?? `Speed ${index + 1}`;
-  return index === defaultIndex ? `${label}, catalogue default` : label;
 }
 
 export function clonePaletteSceneContent(content: PaletteSceneContent): PaletteSceneContent {

@@ -68,11 +68,14 @@ def defaults() -> list[dict[str, Any]]:
 
 def controls() -> dict[str, dict[str, Any]]:
     """What Studio may change on each motion; a range may end at another field."""
-    laps = {"ranges": {"count": {"min": 1, "max": 5}}, "labels": {"count": "Laps", "rebound": "Reverse"}}
+    laps = {
+        "ranges": {"count": {"min": 1, "max": 5, "step": 1, "gap": 0}},
+        "labels": {"count": "Laps", "rebound": "Reverse"},
+    }
     motions: dict[str, dict[str, Any]] = {
         "flow": {
             "options": {"direction": ("right", "up", "down", "left", "line_2", "line_3", "line_4")},
-            "ranges": {"count": {"min": 1, "max": 5}},
+            "ranges": {"count": {"min": 1, "max": 5, "step": 1, "gap": 0}},
             "labels": {
                 "count": "Points",
                 "rebound": "Reverse",
@@ -85,14 +88,14 @@ def controls() -> dict[str, dict[str, Any]]:
         "gather": laps,
         "scanning": {
             "options": {"direction": _SCAN},
-            "ranges": {"angle": {"min": 30, "max": 360, "step": 30}},
+            "ranges": {"angle": {"min": 30, "max": 360, "step": 30, "gap": 0}},
             "labels": {"angle": "Angle (°)"},
         },
-        "breathe": {"ranges": {"count": {"min": 1, "max": 30}}, "labels": {"count": "Lights"}},
+        "breathe": {"ranges": {"count": {"min": 1, "max": 30, "step": 1, "gap": 0}}, "labels": {"count": "Lights"}},
         "gradient_block": {
             "ranges": {
-                "block_min": {"min": 1, "max": "count", "gap": 1},
-                "count": {"min": "block_min", "max": 12, "gap": 1},
+                "block_min": {"min": 1, "max": "count", "gap": 1, "step": 1},
+                "count": {"min": "block_min", "max": 12, "gap": 1, "step": 1},
             },
             "labels": {"block_min": "Minimum blocks", "count": "Maximum blocks"},
         },
@@ -100,9 +103,9 @@ def controls() -> dict[str, dict[str, Any]]:
         "spin": {
             "options": {"style": ("spin_1", "spin_2"), "direction": _SCAN},
             "ranges": {
-                "count": {"min": 1, "max": 30},
-                "trail": {"min": 2, "max": 6},
-                "interval": {"min": 1, "max": 30},
+                "count": {"min": 1, "max": 30, "step": 1, "gap": 0},
+                "trail": {"min": 2, "max": 6, "step": 1, "gap": 0},
+                "interval": {"min": 1, "max": 30, "step": 1, "gap": 0},
             },
             "labels": {"count": "Lights", "trail": "Trail length", "interval": "Duration (s)"},
         },
@@ -245,7 +248,7 @@ def body(content: Mapping[str, Any]) -> native.DiyBody:
 
 def studio() -> dict[str, Any]:
     """Offer the motions and what Studio may change on each."""
-    return {"spatial": defaults(), "spatial_controls": controls()}
+    return {"spatial": defaults(), "spatial_controls": controls(), "spatial_start": "flow"}
 
 
 SPATIAL = Editor(studio, encode, subtype=Subtype.native_layers)

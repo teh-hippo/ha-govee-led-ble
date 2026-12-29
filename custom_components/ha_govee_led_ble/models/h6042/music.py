@@ -57,7 +57,10 @@ MUSIC = counted_palette(
         "rhythm",
         _MODES.rhythm,
         MusicPreset(MUSIC_PALETTE, {"style": _DYNAMIC, "heavy_bass": 0}),
-        parameters={"style": MusicParameterSpec.choice(_DYNAMIC), **_BASS},
+        parameters={
+            "style": MusicParameterSpec.choice(_DYNAMIC, _WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.soft),
+            **_BASS,
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,

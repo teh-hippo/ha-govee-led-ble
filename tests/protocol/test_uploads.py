@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     xor_checksum,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
+    FIXED_DIY_DESTINATION,
     counted_upload_palette_diy,
     graffiti_scene,
     music_body,
@@ -125,7 +126,16 @@ def test_a_broken_upload_is_refused(frames: list[bytes], reason: str) -> None:
 @pytest.mark.parametrize(
     ("model", "upload"),
     [
-        (HVIDEO, counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)),
+        (
+            HVIDEO,
+            counted_upload_palette_diy(
+                [(1, 0)],
+                50,
+                [(255, 0, 0)],
+                combined=False,
+                slot=FIXED_DIY_DESTINATION,
+            ),
+        ),
         (HRGBIC, UPLOAD),
         (resolve_for(HTRANSFER), fragment_word_indexed(0x58, bytes(45))),
     ],
@@ -157,7 +167,13 @@ def test_music_settings_must_be_the_modes_own(settings: dict[str, int]) -> None:
     ],
 )
 def test_an_upload_travels_only_in_a_transfer_a_route_declares(transfers, taken: bool) -> None:
-    upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
+    upload = counted_upload_palette_diy(
+        [(1, 0)],
+        50,
+        [(255, 0, 0)],
+        combined=False,
+        slot=FIXED_DIY_DESTINATION,
+    )
     if taken:
         assert guard(HVIDEO.schema, upload, transfers) == upload
     else:
@@ -227,12 +243,24 @@ def test_word_indexed_upload_requires_a_header_and_full_continuations() -> None:
 
 
 def test_a_combined_palette_diy_travels_in_counted_upload_frames() -> None:
-    upload = counted_upload_palette_diy([(1, 0), (2, 1)], 50, [(255, 0, 0)], combined=True)
+    upload = counted_upload_palette_diy(
+        [(1, 0), (2, 1)],
+        50,
+        [(255, 0, 0)],
+        combined=True,
+        slot=FIXED_DIY_DESTINATION,
+    )
     assert guard(HVIDEO.schema, upload, frozenset({Transfer.COUNTED})) == upload
 
 
 def test_counted_upload_requires_the_matching_full_ack_after_the_trailer() -> None:
-    upload = counted_upload_palette_diy([(1, 0)], 50, [(255, 0, 0)], combined=False)
+    upload = counted_upload_palette_diy(
+        [(1, 0)],
+        50,
+        [(255, 0, 0)],
+        combined=False,
+        slot=FIXED_DIY_DESTINATION,
+    )
     key = ("ack", 0xA1, 0x02)
     accepted = frame(0xA1, 0x02, 0, 0xFE)
     assert reply_keys(HVIDEO, upload) == [None] * (len(upload) - 1) + [key]

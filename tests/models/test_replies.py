@@ -1084,9 +1084,8 @@ def test_music_reply_replaces_previous_settings(listening_device, advertised: bo
 def test_reads_and_colour_confirmation_ignore_command_settings(sku: str) -> None:
     key = ("colour", 1)
     for model in MODELS[sku].variants:
-        commands = replace(
-            model.commands, kelvin=KelvinRange(3000, 5000, palette_aliases=not model.commands.kelvin.palette_aliases)
-        )
+        aliases = not (model.commands.whites and model.commands.whites.palette_aliases)
+        commands = replace(model.commands, whites=KelvinRange(3000, 5000, palette_aliases=aliases))
         alternate = replace(model)
         with patch("custom_components.ha_govee_led_ble.models.product.bind_commands", return_value=commands):
             assert alternate.commands is commands

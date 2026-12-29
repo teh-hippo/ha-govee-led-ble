@@ -134,6 +134,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 direction="two_way",
                 palette=MUSIC_PALETTE,
                 directions=FOUNTAIN_DIRECTIONS,
+                direction_labels={"two_way": "Two-way"},
                 colours=(1, 8),
             ),
             # The piece count is fixed by the strip; only the speed can be changed.

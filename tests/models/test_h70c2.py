@@ -225,7 +225,14 @@ def test_paint_refuses_another_slot() -> None:
 
 def _paint() -> dict[str, object]:
     segments = [[255, 0, 0]] + [None] * 199
-    return {"kind": PAINTED_KIND, "effect": "clockwise", "speed": 50, "brightness": 100, "segments": segments}
+    return {
+        "kind": PAINTED_KIND,
+        "background": [0, 0, 0],
+        "effect": "clockwise",
+        "speed": 50,
+        "brightness": 100,
+        "segments": segments,
+    }
 
 
 _ACTION = (("sensitivity", 50), ("display", "action"))

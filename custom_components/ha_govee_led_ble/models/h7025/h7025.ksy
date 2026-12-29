@@ -262,7 +262,7 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': standard_status::short_music_reply
+            'standard_status::colour_mode::music': standard_status::short_music_reply(99)
   music_selector:
     seq:
       - id: mode_id

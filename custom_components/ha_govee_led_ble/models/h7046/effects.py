@@ -44,6 +44,7 @@ def _palette(
         key,
         label,
         substyles,
+        start_style=substyles[0].code,
         effect=effect,
         style=style,
         speed_min=speed_min,
@@ -58,6 +59,7 @@ def _palette(
         palette_max=bounds[1],
         secondary_bounds=(1, 1) if background else None,
         secondary_default=BLUE if background else None,
+        secondary_label="Background" if background else None,
         supports_multi=False,
     )
 
@@ -190,4 +192,5 @@ PALETTE = PaletteSpec(
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
+    start_effect=101,
 )

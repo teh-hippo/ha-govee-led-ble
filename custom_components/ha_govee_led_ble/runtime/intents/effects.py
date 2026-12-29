@@ -1,6 +1,5 @@
 """Build effect uploads and playback commands."""
 
-from functools import partial
 from typing import Any
 
 from ...models.catalogue import Scene, SceneType
@@ -63,21 +62,17 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             minimum, maximum = m.palette.colour_bounds(pairs)
             if not minimum <= len(palette) <= maximum:
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
-            upload = _PALETTE_UPLOADS[route.transfer]
-            if route.upload_destination:
-                upload = partial(effect_bodies.counted_upload_palette_diy, slot=_start_code(route, intent))
-            return [*upload(pairs, speed, palette, combined=combined), _start(route, intent)]
+            if route.upload_destination or route.transfer is Transfer.COUNTED:
+                slot = _start_code(route, intent) if route.upload_destination else effect_bodies.FIXED_DIY_DESTINATION
+                body = effect_bodies.counted_upload_palette_diy(pairs, speed, palette, combined=combined, slot=slot)
+            else:
+                body = effect_bodies.palette_diy(pairs, speed, palette, combined=combined)
+            return [*body, _start(route, intent)]
     route = _transferred(m, EffectKind.LAYERED, Transfer.BYTE_INDEX)
     geometry = None
     if not intent.template and (fit := m.geometry.layer_fit) and m.lights is not None:
         geometry = effect_bodies.SceneGeometry(m.lights, fit)
     return [*effect_bodies.layered_effect(intent.layers, geometry), _start(route, intent)]
-
-
-_PALETTE_UPLOADS = {
-    Transfer.BYTE_INDEX: effect_bodies.palette_diy,
-    Transfer.COUNTED: effect_bodies.counted_upload_palette_diy,
-}
 
 
 def _transferred(m: Resolved, kind: EffectName, transfer: Transfer) -> EffectRoute:

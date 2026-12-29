@@ -33,15 +33,17 @@ export function testCatalogue(): ModelEffectCatalogue {
         rate_min: 0,
         rate_max: 100,
         multi_rate_min: 0, rate_default: 50,
-        category: "single_layer",
+        start_style: 0, category: "single_layer",
       }],
       default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],
+      start_effect: 1,
       palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
     },
     layered: { default_layer: blankLayer(), templates: [] },
   layer_limits: layerLimits(),
     music: {
       modes: [{ id: "energetic", label: "Energetic" }, { id: "rhythm", label: "Rhythm" }],
+      start_mode: "energetic",
       settings: {
         energetic: { available: true, style: false, calm_default: false, colour: true,
           evidence: "fixture", palette_size: 0, parameters: {} },

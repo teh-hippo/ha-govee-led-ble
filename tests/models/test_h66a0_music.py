@@ -38,7 +38,9 @@ def test_three_light_fountain_edit_to_two_way_emits_zero_pieces(monkeypatch) -> 
     fountain = next(mode for mode in model.music.modes if mode.slug == "fountain")
     assert fountain.preset is not None
     clockwise = replace(fountain.preset, settings={**fountain.preset.settings, "start_point": 0, "piece_num": 1})
-    monkeypatch.setitem(vars(model), "music", replace(model.music, modes=(replace(fountain, preset=clockwise),)))
+    monkeypatch.setitem(
+        vars(model), "music", replace(model.music, modes=(replace(fountain, preset=clockwise),), start_mode="fountain")
+    )
     intent = MusicIntent("fountain", parameters=(("direction", "two_way"),))
     assert frames(model, intent)[1:-1] == fragment_byte_indexed(0x41, b"\x35" + _DEFAULT + bytes((1, 1, 0, 80)))
 

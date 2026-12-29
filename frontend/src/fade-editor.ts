@@ -2,11 +2,8 @@ import type { FadeDirection, FadePart, FadeTemplate, RGB } from "./types";
 
 export type FadeOption<T extends string> = { value: T; label: string; selected: boolean };
 
-const directionLabels: Record<FadeDirection, string> = { clockwise: "Clockwise", anticlockwise: "Anticlockwise", turn_back: "Turn back" };
-
 export function fadeDirectionOptions(part: FadePart, item: FadeTemplate | undefined): FadeOption<FadeDirection>[] {
-  const directions = item?.directions ?? (part.direction === undefined ? [] : [part.direction]);
-  return directions.map(value => ({ value, label: directionLabels[value], selected: value === part.direction }));
+  return (item?.directions ?? []).map(value => ({ value, label: item!.direction_labels![value]!, selected: value === part.direction }));
 }
 
 export function fadeCompanionOptions(side: FadePart, main: FadeTemplate | undefined, find: (target: string) => FadeTemplate | undefined): FadeOption<string>[] {
@@ -18,7 +15,7 @@ export function fadeCompanion(side: FadePart, target: string, item: FadeTemplate
   while (item && palette.length < item.palette[0]) palette.push([...palette[palette.length - 1]] as RGB);
   return {
     target, speed: side.speed, palette,
-    ...(item?.directions ? { direction: item.directions[0] } : {}),
+    ...(item?.directions ? { direction: item.direction_start } : {}),
     ...(item?.background ? { background: item.background } : {}),
     ...(item?.colourful === undefined ? {} : { colourful: item.colourful }),
   };

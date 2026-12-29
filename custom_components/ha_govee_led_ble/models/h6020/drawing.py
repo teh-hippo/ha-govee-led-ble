@@ -89,6 +89,7 @@ DRAWING = Drawing(
     action_names=_ACTION_NAMES,
     speed=50,
     modes=("overlay", "animation", "mixed"),
+    mixed_roles=("background", "frame", "foreground"),
     start_mode="overlay",
     colour=RED,
     background=RGB_WHITE,

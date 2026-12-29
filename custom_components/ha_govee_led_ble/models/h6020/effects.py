@@ -78,4 +78,4 @@ _FAMILIES = {
     ),
 }
 
-NATIVE = NativeEffects(_FAMILIES)
+NATIVE = NativeEffects(_FAMILIES, start=None)

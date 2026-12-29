@@ -11,7 +11,9 @@ _PALETTE = MusicPreset(MUSIC_PALETTE, {})
 
 _STYLE = MusicPreset(MUSIC_PALETTE, {"style": _WIRE.MusicStyle.dynamic})
 
-_STYLE_PARAMETERS = {"style": MusicParameterSpec.choice(_WIRE.MusicStyle.dynamic)}
+_STYLE_PARAMETERS = {
+    "style": MusicParameterSpec.choice(_WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.soft)
+}
 
 MUSIC = counted_palette(
     MusicMode(

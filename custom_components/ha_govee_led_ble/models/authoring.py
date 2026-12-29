@@ -78,15 +78,20 @@ class PaletteFamily:
     palette_min: int = field(kw_only=True)
     secondary_bounds: tuple[int, int] | None = None
     fixed_speed: int | None = None  # Studio offers only this; a saved speed is still sent as it is
-    secondary_default: Rgb | None = None
+    secondary_default: Rgb | Literal["palette"] | None = None  # "palette": they start as the main palette
+    secondary_label: str | None = None
     speed_min: int | None = None
     speed_default: int = field(kw_only=True)
+    start_style: int = field(kw_only=True)  # the style a new effect takes
     rate: Literal["speed", "sensitivity"] = field(kw_only=True)  # what the speed setting means to the user
     colours_default: tuple[Rgb, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.secondary_bounds and self.secondary_bounds[1] == 1 and self.secondary_default is None:
-            raise ValueError(f"{self.label} takes one secondary colour, so it states where that starts")
+        if self.substyles and self.start_style not in {style.code for style in self.substyles}:
+            raise ValueError(f"{self.label} starts on a style it does not offer")
+        stated = (self.secondary_default is not None, self.secondary_label is not None)
+        if stated != (self.secondary_bounds is not None,) * 2:
+            raise ValueError(f"{self.label} states how its secondary colours start and are labelled, when it has them")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -123,6 +128,7 @@ class PaletteEffect:
         label: str | None = None,
         fixed_speed: int | None = None,
         speed_default: int,
+        start: str,
         colours_default: tuple[Rgb, ...] = (),
     ) -> PaletteFamily:
         named = {style.key: style for style in self.styles}
@@ -136,6 +142,7 @@ class PaletteEffect:
             supports_multi=combines,
             fixed_speed=fixed_speed,
             speed_default=speed_default,
+            start_style=named[start].code,
             rate=self.rate,
             colours_default=colours_default,
         )
@@ -201,6 +208,8 @@ class PaletteSpec:
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
     templates: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # Studio's starting points, by template ID
     own_subtype: int | None = None  # what a body the lamp builds itself travels as
+    start_effect: int = field(kw_only=True)  # the effect a new design takes
+    combined_start: int | None = None  # the effect each named part takes, where parts are named
 
     def minimum_speed(self, family: PaletteFamily) -> int:
         if family.speed_min is not None:
@@ -255,4 +264,9 @@ def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
         raise ValueError("palette families need valid records and byte codes")
     if len({family.code for family in families}) != len(families):
         raise ValueError("palette family codes must be unique")
+    if palette.start_effect not in {family.code for family in families}:
+        raise ValueError("the starting palette effect is not offered")
+    parts = {family.code for family in palette.combined_families or families} if palette.combined_names else {None}
+    if palette.combined_start not in parts:
+        raise ValueError("named parts, and no others, state an offered starting effect")
     return palette

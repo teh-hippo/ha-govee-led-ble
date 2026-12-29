@@ -91,12 +91,12 @@ def _check_requested(intent: VideoIntent, video: Video) -> None:
 
 def _video(m: Resolved, intent: VideoIntent) -> bytes:
     assert m.video is not None
-    if m.video.contract.compose is None or m.video.contract.unsaid is None:
+    if m.video.contract.compose is None:
         raise ValueError("this video layout requires a fresh mode reply")
     if intent.capture is not None or intent.zones is not None:
         raise ValueError("this video layout does not support inline settings")
     _check_requested(intent, m.video)
-    defaults = m.video.contract.unsaid
+    defaults = m.video.contract.authoring
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
     )

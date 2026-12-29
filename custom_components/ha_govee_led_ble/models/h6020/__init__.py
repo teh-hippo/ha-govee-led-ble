@@ -7,10 +7,10 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
-    INDIVIDUAL_SWITCHES,
     RGB_WHITE,
     Span,
     colour_from_section_pages,
+    individual_switches,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
@@ -55,7 +55,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.part("top", 0, power=via.part_switch)
     yield spec.part("base", 1, power=via.part_switch)
-    yield INDIVIDUAL_SWITCHES
+    yield individual_switches(remembers_appearance=False, lowest_section_level=0)
     yield spec.settings(
         SWITCHES["bluetooth_speaker"],
         SWITCHES["speaker_pairing"],
@@ -84,14 +84,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(via.gradual(recover=True))
     if unit.protocol == "1/3":
         yield spec.settings(SWITCHES["touch_key"])
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait), confirm=read.mode)
+    yield spec.scenes(
+        unit.menu.scenes,
+        via.select_or_upload.with_before_write_interval(wait),
+        confirm=read.mode,
+        speed_names=(),
+    )
     yield spec.music(
         MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        keeps_sensitivity=False,
+        kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
+        start_mode="ripple",
     )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(

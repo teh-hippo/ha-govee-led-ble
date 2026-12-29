@@ -6,6 +6,7 @@ from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
 from ..protocol.transport import Upload
+from .editing import RefusedValueError
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,7 +52,7 @@ class PresetEdit:
         self,
         presets: DevicePresets,
         current: tuple[LampPreset, ...],
-        white: KelvinRange,
+        white: KelvinRange | None,  # None: the lamp has no white control
         segments: int,
         scene: Callable[[str], StoredScene],
     ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
@@ -60,13 +61,19 @@ class PresetEdit:
         value: PresetValue | None = self.colour
         if self.scene is not None:
             value = scene(self.scene.casefold())
-        if isinstance(self.colour, tuple) and (swatch := replace(white, palette_aliases=True).kelvin_of(self.colour)):
+        if (
+            white
+            and isinstance(self.colour, tuple)
+            and (swatch := replace(white, palette_aliases=True).kelvin_of(self.colour))
+        ):
             value = swatch
         if value is not None:
             if len(current) >= presets.limit:
                 raise ValueError("Lamp preset inventory is full")
-            if isinstance(self.colour, int) and not white.low <= self.colour <= white.high:
-                raise ValueError("White temperature outside the lamp range")
+            if isinstance(self.colour, int) and white is None:
+                raise RefusedValueError("The lamp has no white control")
+            if isinstance(self.colour, int) and white and not white.low <= self.colour <= white.high:
+                raise RefusedValueError(f"White temperature must be {white.low} to {white.high} K")
             if isinstance(self.colour, SegmentColours) and len(self.colour.colours) != segments:
                 raise ValueError("Supply one colour per installed segment")
             updated, frames = presets.add(current, value)

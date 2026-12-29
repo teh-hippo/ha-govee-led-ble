@@ -45,6 +45,7 @@ BRIGHTNESS_REPORT = 0x20
 
 PAINT = {
     "kind": PAINTED_KIND,
+    "background": [0, 0, 0],
     "effect": "clockwise",
     "speed": 50,
     "brightness": 80,

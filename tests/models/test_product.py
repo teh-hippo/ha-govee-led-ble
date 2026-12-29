@@ -84,7 +84,12 @@ def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unuse
 
 def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
     def listed(sku, confirm):
-        return bind_scenes(SceneMenu(sku), SceneRoutes.select_scene, confirm=confirm)
+        return bind_scenes(
+            SceneMenu(sku),
+            SceneRoutes.select_scene,
+            confirm=confirm,
+            speed_names=(),
+        )
 
     assert hash(listed("H6102", Reports.ack)) == hash(listed("H6102", Reports.ack))
     flagged = replace(Reports.mode, flagged=False)

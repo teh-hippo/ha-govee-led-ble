@@ -1062,7 +1062,7 @@ types:
             'colour_mode::diy': diy_reply
             'colour_mode::music_indicator': mode_indicator
             'colour_mode::video': mode_indicator
-            'colour_mode::music': standard_status::styled_music_reply(true)
+            'colour_mode::music': standard_status::styled_music_reply(true, 99)
             'colour_mode::game': game_reply
   mode_indicator:
     seq:

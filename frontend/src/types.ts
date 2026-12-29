@@ -55,6 +55,11 @@ export interface DeviceCatalogue {
   fades?: FadeTemplate[];
   dual_sections?: DualSectionPreset[];
   spatial?: SpatialContent[];
+  /** Where a new design of each kind starts: a template ID, or the motion for `spatial`. */
+  accumulation_start?: string;
+  fade_start?: string;
+  dual_section_start?: string;
+  spatial_start?: string;
   spatial_controls?: Record<string, SpatialControls>;
   projection?: ProjectionContent[];
   projection_controls?: ProjectionControls;
@@ -100,8 +105,9 @@ export interface PaintedCatalogue {
 
 export interface PaletteCatalogue {
   effects: DiyEffectFamily[];
-  sections?: { names: string[]; effects: DiyEffectFamily[] };
+  sections?: { names: string[]; effects: DiyEffectFamily[]; start_effect: number };
   default_palette: RGB[];
+  start_effect: number;
   palette_min: number;
   palette_max: number;
   multi_max: number;
@@ -113,6 +119,8 @@ export interface LayerLimits {
   layers: number;
   colours: number;
   brightness_patterns: number;
+  brightness_orders: string[];
+  movement_directions: string[];
   /** The layer a new layer starts as. */
   blank_layer: EffectLayer;
 }
@@ -124,6 +132,7 @@ export interface LayeredCatalogue {
 
 export interface MusicCatalogue {
   modes: EffectStudioModeOption[];
+  start_mode: string;
   settings: Record<string, MusicSettings>;
   sensitivity_min: number;
   sensitivity_max: number;
@@ -170,7 +179,10 @@ export interface PaletteCombinedContent {
 }
 /** The lowest and highest value a lamp takes. */
 export type Limits = [number, number];
-export interface AccumulationTemplate { id: string; label: string; palette: Limits; speed: Limits; directions: number[] }
+export interface AccumulationTemplate {
+  id: string; label: string; palette: Limits; speed: Limits; directions: number[];
+  content: Pick<AccumulationContent, "family" | "return_flag">;
+}
 export interface AccumulationContent {
   kind: "accumulation";
   family: number;
@@ -217,7 +229,7 @@ export interface DualSectionContent {
 export interface DualSectionPreset { id: string; label: string; speed: Limits; kelvin: Limits; palette: Limits; brightness: Limits; content: DualSectionContent }
 export type FadeTemplate = {
   id: string; label: string; target: string; palette: Limits; speed: Limits; flow_rate: Limits;
-  directions?: FadeDirection[]; background?: RGB; colourful?: boolean; companions?: string[];
+  directions?: FadeDirection[]; direction_start?: FadeDirection; direction_labels?: Partial<Record<FadeDirection, string>>; background?: RGB; colourful?: boolean; companions?: string[];
 };
 export const fadeDirections = ["clockwise", "anticlockwise", "turn_back"] as const;
 export type FadeDirection = typeof fadeDirections[number];
@@ -554,7 +566,7 @@ export interface SceneSummary {
   display_name: string;
   selector_only: boolean;
   parameter_kind: SceneParameterKind;
-  speed: ({ option_count: number } | { minimum: number; maximum: number }) & { default_index: number } | null;
+  speed: ({ option_count: number; option_labels: string[] } | { minimum: number; maximum: number }) & { default_index: number } | null;
   directions: { value: number; label: string }[];
 }
 export interface SceneCatalogue {
@@ -593,13 +605,14 @@ export interface DiyEffectFamily {
   secondary?: [number, number];
   line_width?: { options: { value: number; label: string }[]; default: number };
   style_label?: string;
-  secondary_default?: RGB;
+  secondary_default?: RGB | "palette";
   secondary_label?: string;
   secondary_styles?: number[];
   secondary_when?: DiyEffectCondition;
   id: string;
   label: string;
   family: number;
+  start_style: number;
   category: "single_layer" | "native";
   rate: "speed" | "sensitivity" | "none";
   rate_min: number;
@@ -623,7 +636,6 @@ export interface CatalogueTemplateDefaultDetail {
   catalogue_content: EffectContent;
   has_default: boolean;
 }
-export type BrightnessOrder = 0 | 1 | 2 | 3;
 export type SelectionType = 0 | 1 | 2 | 3;
 
 export interface HomeAssistantEntityState { state: string; attributes?: Record<string, unknown> }

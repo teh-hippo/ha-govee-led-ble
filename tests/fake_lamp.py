@@ -21,7 +21,7 @@ from pytest_homeassistant.components.bluetooth import MockBleakClient
 from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.static_colour import FlaggedOrLowest, flagged
+from custom_components.ha_govee_led_ble.models.static_colour import Flagged, FlaggedOrLowest
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Control, OwnPaletteFamily, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
@@ -182,7 +182,7 @@ class Speaks:
     @property
     def flagged_colour(self) -> bool:
         read = self.model.static_colour.read if self.model.static_colour is not None else None
-        return read is flagged or isinstance(read, FlaggedOrLowest)
+        return isinstance(read, Flagged | FlaggedOrLowest)
 
 
 def advertisement(protocol: str | None) -> dict[int, bytes]:

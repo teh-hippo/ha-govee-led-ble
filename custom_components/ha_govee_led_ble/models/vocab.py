@@ -110,7 +110,7 @@ from .music_replies import (
     style_by_flag,
     styled_music,
 )
-from .part_status import INDIVIDUAL_SWITCHES
+from .part_status import individual_switches
 from .scenes import Scenes
 from .static_colour import (
     StaticColour,
@@ -318,12 +318,24 @@ class Writers:
 class StandardCommands:
     """Command axis: the standard "33" frame and its selectors."""
 
-    kelvin: KelvinRange
+    whites: KelvinRange | None  # None: it has no white control
     brightness: Callable[[int], int]  # a percentage to what the frame carries
     writers: Writers
-    kelvin_direct_rgb: Rgb
+    direct_rgb: Rgb | None
     brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
     kelvin_groups: tuple[tuple[int, ...], ...] = ()
+
+    @property
+    def kelvin(self) -> KelvinRange:
+        if self.whites is None:
+            raise ValueError("the lamp has no white control")
+        return self.whites
+
+    @property
+    def kelvin_direct_rgb(self) -> Rgb:
+        if self.direct_rgb is None:
+            raise ValueError("the lamp has no white control")
+        return self.direct_rgb
 
 
 _PART_MASK_WIDTH = 8
@@ -409,7 +421,6 @@ __all__ = [
     "GAME",
     "GREEN",
     "IDENTITY_READS",
-    "INDIVIDUAL_SWITCHES",
     "INSTALLATION_DIAGRAMS",
     "LONG_STRIP_LIGHTS",
     "LOW_BRIGHTNESS_DETECTION",
@@ -519,6 +530,7 @@ __all__ = [
     "flagged_or_lowest",
     "fountain",
     "hopping",
+    "individual_switches",
     "panel_effect",
     "piano_keys",
     "preset_layer",
