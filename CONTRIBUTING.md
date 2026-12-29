@@ -13,9 +13,8 @@ Link the earlier threads and update feedback links.
 ## Adding a model
 
 Every listed model has the same standing; there is no support tier or promotion step.
-Listing does not prove every feature or firmware was tested on hardware.  Document [known limits](docs/known-problems.md).
-New models ship through operator-published master candidates.
-Include the [baseline evidence](docs/compatibility.md#the-byte-baseline) in the adding PR.
+Document [known limits](docs/known-problems.md).
+[Models](docs/models.md) explains how to write one.  New models ship through operator-published master candidates.
 With [approval for the named request](.github/skills/govee-resolve/SKILL.md), close it on merge.  Later faults are bugs.
 An unlisted protocol ID on a listed model is a separate support request.
 
@@ -45,21 +44,18 @@ For missing WebKit libraries, run `npm --prefix frontend exec -- playwright inst
 Prefer LSP for symbols and `rg` for text.
 Use `make protocol` after schema changes and `make frontend` for packaged Studio assets.
 
-Use exploratory checks when they resolve uncertainty.  Add regression tests once the design settles.
-`make check` runs every check.  Hardware trials require [approval](AGENTS.md#devices).
+The [testing rules](AGENTS.md#testing) say what to run and when.  Hardware trials require [approval](AGENTS.md#devices).
 
 ## Code standards
 
-Follow the [architecture](docs/architecture.md#1-principles).  Kaitai owns wire layouts, models own device behaviour
-and the integration runs those declarations.  Treat commands and replies separately.
-
+Follow the [architecture](docs/architecture.md) and the [naming rules](docs/models.md#names).
 Prefer Home Assistant APIs and keep blocking work off the event loop.
 Translate errors at the Home Assistant boundary and keep private data out of logs.
 Keep Studio compatible with Safari 15.6.
 
 ## Tests
 
-Cover changed behaviour and relevant failure modes at the boundary users or callers see.
+Cover changed behaviour and relevant failure modes at the boundary users or callers see, once the design settles.
 Prefer extending existing coverage over repeating cases for each device or issue.
 Test a shared verb once, independent of models.  Remove model tests that only restate a declaration.
 Synchronise on events or a virtual clock rather than sleeps.
@@ -67,25 +63,15 @@ Synchronise on events or a virtual clock rather than sleeps.
 Keep shipped SKUs in `tests/models/`.  For shared behaviour, select fixtures by capability.
 Use `tests/lamps/` for synthetic devices and `frontend/tests/` for behaviour the client owns.
 
-Prefer Home Assistant fixtures.  Run one pytest invocation at a time per checkout, using workers for parallelism.
-When agents share a checkout, one coordinates testing.
-
-## Review and change design
-
-Scale review to the risk of the change.  Trace affected callers and fix the cause.
-Review related changes together and revisit conclusions only when their assumptions change.
-
-Follow the [review guide](docs/review.md).
-Group models that follow the same path; check selection and exceptions separately.
-For new models, check the [implementation scope](docs/models.md#approval-boundaries).
+Prefer Home Assistant fixtures.  Use pytest workers for parallelism.
 
 ## From a local change to a release candidate
 
 Keep changes local unless the operator requests another stage.
-Follow the [approval rules](AGENTS.md#continue-through-the-approved-scope).
+Follow the [approval rules](AGENTS.md#public-communication).
 A request to merge includes **Validated master**, not publication.
 
-1. **Local review.** [Review](#review-and-change-design) the change and run the [applicable checks](#development).
+1. **Local review.** [Review](docs/review.md) and [test](AGENTS.md#testing) the change.
    Commit completed code changes locally.  Summarise user impact and remaining risks.
    Distinguish software evidence from hardware results.
 2. **Pull request.** Name affected models and link bugs with `Refs #N` so they stay open until release.
@@ -93,7 +79,6 @@ A request to merge includes **Validated master**, not publication.
 3. **Validated master.** Verify that `Validate` passed for the exact `master` SHA after merging.
 4. **Master RC.** Follow [govee-rc](.github/skills/govee-rc/SKILL.md) for dispatch approval.
    Finish by verifying the published package.  [Qualify the published tag](docs/release-candidates.md) separately on authorised devices.
-   A local hardware run does not establish which package was installed.
 
 ## Releases
 

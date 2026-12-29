@@ -56,6 +56,7 @@ While working, run only the tests for the area you are changing, even in shared 
 Once the work is ready, run all of `make check` before calling it finished.
 If that leads to an edit, use spot tests until it is fixed, then run it all once more.
 Report anything that failed or was skipped.
+Run one pytest invocation at a time per checkout.  When agents share a checkout, one coordinates testing.
 
 ## Public communication
 

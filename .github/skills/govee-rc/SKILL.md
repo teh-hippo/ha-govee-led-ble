@@ -10,8 +10,8 @@ Only on explicit invocation or publication request, never inferred from merge or
 
 1. With an existing tag, verify only.  Otherwise check exact current master passed Validate.
    Continue the RC series by default.  Show the SHA, last stable, current RC, calculated tag, user-facing
-   breaks, [upgrade warning](../../../docs/release-publication.md) and the release summary, about five plain
-   sentences, before dispatch approval.
+   breaks, and the upgrade warning and summary that [release publication](../../../docs/release-publication.md)
+   describes, before dispatch approval.
    For a major override explain why continuing is unsuitable and the stable-release consequences.
    Breaking markers alone never justify it.  Recheck master before dispatching `Release` with `release_type=rc`
    and the approved `summary`.

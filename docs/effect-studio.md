@@ -17,7 +17,8 @@ Turning Live off stops previewing and leaves both the light and draft as they ar
 If Live fails, Studio tells you when nothing was sent or the light may have changed.  In the latter case, check the light before retrying.
 Leaving the editor does not restore the light.
 If something else changes the light's colour or effect, the next Live edit stops Live and Studio says why.
-A successful Apply or newer light command takes precedence.
+A successful Apply or newer light command takes over from Live.
+Undo edits the draft, Save stores it and Apply changes the light.
 On H70C2, changing only sensitivity in a confirmed Live preview keeps the uploaded music settings on the lamp,
 except for Energic, Rhythm, Spectrum and Rolling.  After reconnecting, Studio sends the full settings again.
 **Effect off** restores a known static appearance only when the light accepts a static colour command.
@@ -38,7 +39,7 @@ H70C2 offers one template from each family.
 A template opens on the settings its own light offers: colours, and where it has them background, speed, brightness, star
 size or direction.  Its layers are not edited one by one.  A saved template reopens on the same settings and follows the
 light's current length.
-Colorful meteor 2 and Colorful meteor shower 2 start near the far end of the strip.  Bloom 2 and Stack 2 move the other way.
+Colorful meteor2 and Colorful meteor shower2 start near the far end of the strip.  Bloom2 and Stack2 move the other way.
 Variants share a playback number, so the strip cannot report which variant is playing.
 
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
@@ -54,8 +55,8 @@ On H607C, changing the pole or base in paired music keeps the separate palettes 
 
 H607C paired palettes start with both pole and base.  Choose **Remove base** for a pole-only effect or **Add base** to restore the default base without changing the pole.
 
-H1AB2 has the same fourteen choices in Basic and Mixed.  Replace Music, Crossing or Twinkle with Subsection in older drafts before applying.
-For Twinkle, choose Whole or Cycle.
+H1AB2 has the same fourteen choices in Basic and Mixed.  In older drafts, choose something else for Music, Crossing or Twinkle's Subsection style before applying.
+Twinkle offers Whole and Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
 
@@ -109,8 +110,8 @@ Use the light's effect list for scenes and onboard music available on your contr
 
 H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
 It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
-Section brightness and Paint require non-zero firmware and hardware versions.
-On 1.x hardware they also require hardware 1.00.01 or later and firmware 1.06.00 or later.
+Section brightness requires non-zero firmware and hardware versions.
+On 1.x hardware it also requires hardware 1.00.01 or later and firmware 1.06.00 or later.
 
 ### TV backlights: H605C, H6097 and H6099
 
@@ -122,7 +123,8 @@ If Home Assistant has not read video settings since it started, the first select
 If the reported firmware or hardware changes, Home Assistant needs a new video reading before it can resume the old mode.
 To apply specific settings regardless of the last reading, apply a complete saved video profile instead.
 
-On H6097, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.  Colour and colour temperature remain individually selectable.
+On H605C, H6097, H6099, H66A0 and H8604, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.
+Colour remains individually selectable, and so does colour temperature where the light offers it.
 
 ### Lamps and ceiling lights: H6020, H6022, H60A6, H60B0 and H60B2
 
@@ -136,8 +138,9 @@ Choose **Paint** instead to colour individual positions.
 Choose **Canvas layers and frames** for Graffiti: up to five painted layers, shown together or in turn, each with its own motion, speed and brightness.
 Each canvas row is one ring, from the centre outwards.
 Frames last 0.1 to 0.9 seconds in tenths, or 1 to 30 whole seconds.
-On H60A6, the ring supports colour and colour temperature on its segments on supported firmware, hardware and Bluetooth protocol combinations; brightness applies to the whole lamp.
-Home Assistant still shows a brightness slider on colour-only part lights because every colour mode includes one; an unsupported part-brightness request raises an explicit error instead of pretending to dim that part.
+On H60A6 protocols 1/2, 1/3 and 1/4, the ring's sections take colour, and on 1/3 and 1/4 colour temperature.
+The panel's brightness slider adjusts the whole lamp.  Home Assistant also shows one for the ring, but using it gives an error.
+To dim sections, use the [`set_segment_brightness` action](../README.md#automation-actions).
 
 H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
 On protocol 1/1 and 1/2, choose Gradient, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colorful for the whole light, or **Side gradient**.

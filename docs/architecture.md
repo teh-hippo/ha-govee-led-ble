@@ -4,7 +4,8 @@
 
 This project is a bridge between Govee lights and Home Assistant.  The reference decides how a lamp behaves.
 Home Assistant decides how a light is found, represented and controlled.
-Match the reference's protocol and behaviour, not its interface.  Behaviour that differs from the reference is a defect.
+Match the reference's protocol and behaviour, not its interface.
+The [agent rules](../AGENTS.md#models-and-shared-code) say when we may offer more than it does.
 
 | Owner | Decides | Does not decide |
 |---|---|---|
@@ -13,17 +14,13 @@ Match the reference's protocol and behaviour, not its interface.  Behaviour that
 | [Integration](../custom_components/ha_govee_led_ble/runtime/) | Collects observations, runs what the lamp declared, matches requests to replies | Anything particular to a lamp |
 | Studio | Editing, using the capabilities the integration sends it | What a lamp can do |
 
-An ordinary model needs its `.ksy`, a typed Python declaration, its scene catalogue and tests for what it does not share.
-Bluetooth, Home Assistant entities and Studio need no change.
+An ordinary model is [its own files](models.md#a-models-files).  Bluetooth, Home Assistant entities and Studio need no change.
 
 - Use Home Assistant for Bluetooth discovery and proxies, entities, state restore, setup retries, polling,
   colour-temperature bounds and versioned storage.
 - Every outgoing frame is checked against the lamp's own schema before it is sent.
-- Show a requested value as unconfirmed until the lamp gives the evidence its folder asks for.  A timer never confirms a write.
-- A valid frame does not prove the lamp accepts it in this mode, or that an upload started playing.
-- Tests preserve expectations established elsewhere.  They do not establish device behaviour.
-- [Compatibility](compatibility.md) describes the effect of an upgrade.  It never justifies wrong behaviour.
-  Only the `migration/` setup bridge may convert old saved data.
+- Neither a valid frame nor a completed write proves that the lamp applied it, or that an upload started playing.
+- Only the `migration/` setup bridge may convert old saved data.  [Compatibility](compatibility.md) describes what an upgrade changes.
 
 ### What is common and what belongs to a model
 
@@ -36,18 +33,18 @@ Changing one model must not change another, even where two are identical today.
 | Units, such as RGB or a percentage, and plain arithmetic | Limits, starting values, presets, menus, labels and version rules |
 | Home Assistant entities and Studio | Code for an ability no other lamp has |
 
-**Models own their behaviour.  Shared code is a set of verbs that a model picks and gives every particular.**
+The [agent rules](../AGENTS.md#models-and-shared-code) say what models own and what a shared verb may do.  In practice:
 
-- **A verb never supplies, guesses or falls back to a particular,** and never asks which lamp it is working for.
-  Branching on a kind, family or option name is still asking.
+- **Branching on a kind, family or option name is still asking** which lamp it is.
 - **State everything.**  Shared declarations have no default for a choice.  Leaving something out means the lamp does not
   offer it, or sends the shared wire layout.  `test_declarations.py` lists the few exceptions.
 - **A unit is not a choice.**  Shared code may know that a percentage runs from 0 to 100 or that a byte ends at 255.
-  A narrower limit, a starting value or a menu belongs to the lamp, even where every lamp has the same one.
+  A narrower limit, a starting value or a menu belongs to the lamp.
 - **Repeat choices, not machinery.**  Two lamps may hold identical menus and limits.  Bluetooth, retries, confirmation
   and arithmetic stay in one place.
 - **Shared tools are optional.**  A lamp picks one or supplies its own, and shared code cannot tell which.
-- **Prove shared behaviour for every lamp that uses it.**  There are no families: a look-alike can read one byte differently.
+- **Check [in the reference](evidence.md#scope-a-comparison) that each lamp takes the shared behaviour.**  There are no families:
+  a look-alike can read one byte differently.
 
 When a lamp differs, change its folder.  Change shared code only when its own job is wrong or incomplete for the lamps
 using it, after [another agent reviews it](review.md).
@@ -83,7 +80,7 @@ never saved as a static colour.  [`runtime/unexpected.py`](../custom_components/
 | A damaged frame | Yes | No |
 
 Each light has one notice, which goes once those messages can be read.  Record the kind of message, never its bytes.
-Declare reply types independently of sent modes.  The shared list of mode numbers only names them.
+The shared list of mode numbers only names them.
 
 ## 2. Layers
 
@@ -92,7 +89,7 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
 | Home Assistant | integration root and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket and panel | Bytes, SKUs |
-| Effects | `effects/` | Effects, templates and scene content compiled to runtime intents | Home Assistant, connection |
+| Effects | `effects/` | Effects, templates and scene content compiled to runtime intents | Home Assistant, connection, SKUs |
 | Runtime | `runtime/` | Connection, identity, state, commands, decoding | Entity classes, SKUs |
 | Models | `models/<sku>/` and the `models/` vocabulary | Each lamp's schema, rules, declarations and catalogues | Runtime state |
 | Protocol | `protocol/` | Bytes on the wire | Everything above |
@@ -102,7 +99,7 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point
 - **Layouts, writers and scales:** `protocol/blocks/`, `protocol/writers/`, `protocol/converters.py`.  One frame's header,
   checksum and schema check are in `protocol/frame.py`; uploads of several frames are in `protocol/transport.py`.
 - **Declarations:** `models/product.py` defines the vocabulary.  `Product.resolve` runs a model's `describe` for one `Unit`
-  and returns a `Resolved` product.
+  and returns a `Resolved` product, whose `capabilities` follow from the operations selected.
 - **Connection, identity and state:** `runtime/link.py`, `identity.py`, `state.py`, `device.py`.
 - **Commands:** `runtime/intents/` builds frames, `operations.py` defines expected results, `commands.py` coordinates,
   `policy.py` decides, `exchange.py` matches writes to replies and `status.py` decodes replies.
@@ -114,7 +111,6 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point
 
 [Models](models.md) lists the files, how to declare them and how to name things.
 
-- A model selects operations.  It has no parent model whose behaviour it must inherit.
 - **An entity exists if any identity of the model can use it,** and is unavailable on the others, so entities do not come
   and go while the identity is read.  Rules only decide what a lamp may do now.
 - **Geometry comes from the lamp's replies or the user's setting, never an advertisement.**  Its sources are the installed
@@ -196,16 +192,17 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 | `Commands` | Turning a request into checked frames, waiting for evidence, and who last asked for a change |
 | `Status` | Decoding replies with the layout the lamp chose |
 
-- A completed write does not prove the lamp applied it.
 - A subscribe or write that takes more than 10 s fails and ends the link.
 - A write Bluetooth refuses while the link stays up is sent again up to three times, 0.1 s apart.  One that timed out or
   lost the link may have arrived, so it is never repeated.
-- One request runs at a time, waiting up to 6 s for a write's answer or 3 s for a read's.  Answers carry no transaction ID
-  but arrive in order.  A late answer is dropped, and the next request of that kind waits for it first.
+- One request runs at a time, waiting up to 6 s for a write's answer or 3 s for a read's.  An upload's answer may take 3 s
+  for every four packets, counted from the first.  Answers carry no transaction ID but arrive in order.  A late answer is
+  dropped, and the next request of that kind waits for it first.
 - More than ten unanswered reads in a row end the link.
 - When requests queue for the same control, only the latest is sent.  Cancelling withdraws only an unsent request.
 
 **Confirmation.**  The lamp's folder names what confirms each capability: an acknowledgement, a field reply or section pages.
+A timer never confirms a write.
 
 - A mismatch is never accepted; the evidence is read again at once.
 - A report from before the final write cannot confirm it.  For an upload, the final write is the start command.
@@ -249,9 +246,8 @@ A missing or malformed reply is not evidence of a state.  Connection and refresh
 
 **Saved effects and Live.**  The device cache records the last thing applied, not proof that it is still playing.  A mode
 reply confirms the number, not the design behind it.  A new request, conflicting report, reconnect or restart breaks the
-link to the saved design, and unidentified playback shows External Edit.
-Live needs power on.  Turning it off stops previews without changing the draft or the lamp.  Undo edits the draft, Save
-stores it and Apply changes the lamp.  A newer Apply or light command takes over from Live.
+link to the saved design, and unidentified playback shows [External Edit](effect-studio.md#external-edit).
+[Live preview and Apply](effect-studio.md#live-preview-and-apply) says what users can rely on.
 
 ## 5. Effect Studio
 
@@ -266,10 +262,8 @@ Studio knows features, never models.  The SKU reaches the panel only as a label.
 no table, file, editor or test names a model.  The integration describes each light from its resolved product, so a feature
 an identity lacks is never offered.
 
-**One owner for each fact.**  The lamp's folder states every style, limit, starting value and label, even where other lamps
-match.  Shared code draws and checks what the lamp declares.  The panel uses the ranges it is sent to set up its controls,
-and the integration validates every draft with the same compile that runs on Apply.
-Studio offers what the reference offers that lamp, and more only where the [agent rules](../AGENTS.md#models-and-shared-code) allow it.
+**One owner for each fact.**  The panel sets up its controls from the ranges it is sent, and the integration validates every
+draft with the same compile that runs on Apply.
 
 **What can be edited in a scene.**  The scene says what there is to edit, and the lamp says how far.
 
@@ -293,9 +287,7 @@ Add another framing with the first model that needs it.
 **Content kinds are named for their shape,** such as `painted`, `layered` or `scene_palette`, and no stored content names a
 model.  A lamp's scenes come from its own `scenes.json`.  A new editor or control is added with the first model that needs it.
 
-**Permissions.**  `read` on the primary light lets a user view Studio and `control` lets them operate that light.  Only
-administrators change the shared library, defaults and configuration.
-The panel path `ha-govee-led-ble/editor/<entry_id>` stays stable.
+**[Permissions](effect-studio.md#permissions)** are those of the primary light.
 
 ## 6. Polling and other decisions
 

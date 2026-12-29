@@ -38,12 +38,10 @@ Call an item matching only after comparing what is sent or decoded on both sides
 Expand every branch of a support check: it can be true for a whole product type.
 The same version check can still select the wrong format.  Check each listed protocol ID.
 
-Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse.
-Keep the first only where the [agent rules](../../../AGENTS.md#models-and-shared-code) allow more choices, and remove the rest.
-Implement the second, as [done](#when-a-model-is-done) requires.
+Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse,
+and settle each as [done](#when-a-model-is-done) requires.
 For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
 Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
-Anything you did not reach leaves the model unfinished; name it.
 Read-only work returns proposed corrections, not edits.
 
 ## When a model is done
@@ -51,24 +49,23 @@ Read-only work returns proposed corrections, not edits.
 A model is done only when all of these hold for every listed protocol ID, firmware range and hardware range:
 
 1. Every reachable route is traced on both sides and matches.
-2. Anything we offer beyond the reference meets the [agent rules](../../../AGENTS.md#models-and-shared-code) for more choices.
+2. Anything we offer beyond the reference meets the [agent rules](../../../AGENTS.md#models-and-shared-code) for more choices,
+   and anything else is removed.
 3. Every feature the reference offers is implemented, except [repository non-goals](../../../CONTRIBUTING.md#repository-non-goals).
 4. Its folder explains the lamp, follows the [naming rules](../../../docs/models.md#names) and owns its choices.
 
-Never report a model done while any item is untraced, not compared or not implemented.
+Name every item that does not hold.  A recorded gap is still a gap.
 When a link is hard to find, keep tracing or prove the route unreachable in the reference.
-Prove each item against the reference alone.  Hardware tests and captures are not part of done and never outrank the reference.
-Passing tests show what we do, not that it matches.  A recorded gap is still a gap.
+Only [reference code](../../../docs/evidence.md#reference-code-that-counts) proves an item, not tests, captures or hardware.
 
 ## Compare and act
 
-Use [model evidence](../../../docs/evidence.md) to check the claim.
-A missing or unlisted ID is refused; trace only the name-chosen route where the reference has one.
+For a lamp without a listed ID, trace only the [name-chosen](../../../docs/architecture.md#31-identity-and-rules) route,
+where the reference has one.
 Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
 
-Fix a confirmed fault in the lamp's folder; a shared edit follows the
-[sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
-Respect [approval boundaries](../../../docs/models.md#approval-boundaries) and the [review guide](../../../docs/review.md).
-Update user guidance when controls change and follow the [review guidance](../../../CONTRIBUTING.md#review-and-change-design).
+Fix a confirmed fault where the [sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model) place it,
+within the [approval boundaries](../../../docs/models.md#approval-boundaries).
+Update user guidance when controls change, then [review](../../../docs/review.md) the work.
 
 Describe the user impact and affected identities.  Distinguish confirmed defects from gaps in evidence.

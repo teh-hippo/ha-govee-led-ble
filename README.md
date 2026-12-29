@@ -40,7 +40,7 @@ Read the [Effect Studio guide](docs/effect-studio.md) for permissions, preview b
 ## Device support
 
 This list describes the code in this checkout.  For an installed version, check the README at its [release tag][release-url].
-The 10.0 rebuild brought existing models into support without requiring new hardware confirmations.  Not every revision has been tested.
+Not every model or firmware has been tested on hardware.  See the [known problems](docs/known-problems.md).
 [Report a bug](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=bug-report.yml) for any listed model or shared problem.
 [Request a model](https://github.com/teh-hippo/ha-govee-led-ble/issues/new?template=model-support.yml) if yours is missing, or see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -77,8 +77,7 @@ Download `ha_govee_led_ble.zip` from the [latest GitHub release][release-url], e
 Confirm the discovered model or enter the light's Bluetooth address and exact model from the device label.
 Only models in [Device support](#device-support) are supported.
 Automatic discovery ignores unrecognised or incomplete Bluetooth names.
-If a supported light is not discovered, you can still enter its address and model manually.
-The H6008 must be in Bluetooth range and advertising a supported protocol ID, even when entered manually.
+If a supported light is not discovered, you can still enter its address and model manually while it is in Bluetooth range.
 Where offered, **Register Effect Studio panel** adds one shared sidebar panel while any enabled light requests it.
 Hide it just for yourself in your Home Assistant profile.
 
@@ -136,6 +135,7 @@ Available controls depend on the model and firmware.
 
 ## Troubleshooting a failed command
 
+Check the [known problems](docs/known-problems.md) first.
 Download the integration diagnostics before reloading the entry.  `coordinator.runtime_trace` keeps recent events in memory, not across reloads.
 Record the action, integration version, time and what the lamp actually did.  For scenes, distinguish a built-in scene from an uploaded scene if known.
 
@@ -149,12 +149,11 @@ Do not repeat an uncertain write just to capture a log.
 
 If Home Assistant reports an unsupported Bluetooth protocol ID, adding the light by address will not bypass the check.
 If it says the ID has not been received, move an adapter or proxy closer and check that it is not set to passive scanning.
-H6181 and H6182 accept a name that chooses the controller, or a `GBK_` name with a [listed protocol ID](docs/compatibility.md#breaking-changes).
+Some models are recognised by their Bluetooth name instead; see [which lights need an ID](docs/compatibility.md#breaking-changes).
 
 If setup is retrying, download the integration diagnostics before reloading or removing the entry.  They include the recent connection trace and the setup failure reason.
-For a manual add that did not create an entry, enable integration debug logging before trying again, then save the Home Assistant log.
-Include the Home Assistant and integration versions and the approximate time of the attempt.  Disable debug logging after the capture.
-Review diagnostics and logs for private details before sharing them.
+For a manual add that did not create an entry, capture a log of another attempt as [above](#troubleshooting-a-failed-command).
+Include the Home Assistant and integration versions and the approximate time of the attempt.
 
 ## Development
 
