@@ -4,7 +4,6 @@ import { property, state } from "lit/decorators.js";
 import type { EffectStudioApi } from "./api";
 import { effectOriginDescription } from "./effect-editor-model";
 import type { SegmentedControlChange } from "./segmented-control";
-import "./palette-editor";
 import "./segmented-control";
 import "./slider-control";
 import {
@@ -36,7 +35,6 @@ import type {
   DeviceCapabilities,
   LibraryItem,
   LibrarySnapshot,
-  RGB,
   SceneSummary,
 } from "./types";
 import { scrollSelectedIntoView } from "./ui-utils";
@@ -396,11 +394,6 @@ export class GoveeSceneBrowser extends LitElement {
       state.content?.kind === "native_diy" || state.content?.kind === "native_paint";
     const interactiveEditor =
       state.content?.kind === "scene_layered";
-    const palette = state.content?.kind === "scene_palette" &&
-      state.content.layout === 0 &&
-      state.content.palette.length > 0
-      ? state.content.palette
-      : undefined;
     const nativeSelection = state.selectedItem === undefined && !state.editingCopy;
     const savingCopy = state.selectedItem === undefined && state.editingCopy;
     const saveDisabled = !state.name.trim() || (state.selectedItem !== undefined && !this.workflow.sceneDirty);
@@ -513,8 +506,8 @@ export class GoveeSceneBrowser extends LitElement {
         </div>
       </header>
 
-      ${sceneHasParameterSurface(scene) || palette
-        ? this.renderParameters(speed, speedIndex, palette, scene.directions)
+      ${sceneHasParameterSurface(scene)
+        ? this.renderParameters(speed, speedIndex, scene.directions)
         : nothing}
     `;
   }
@@ -546,28 +539,11 @@ export class GoveeSceneBrowser extends LitElement {
   private renderParameters(
     speed: SceneSummary["speed"],
     speedIndex: number | undefined,
-    palette: RGB[] | undefined,
     directions: SceneSummary["directions"],
   ) {
     const content = this.viewState.content;
     return html`
       <div class="card scene-parameters">
-        ${palette
-          ? html`
-              <govee-palette-editor
-                .palette=${palette}
-                .minColours=${1}
-                .maxColours=${8}
-                .disabled=${!this.canControl || this.viewState.saving}
-                @palette-changed=${(
-                  event: CustomEvent<{ palette: RGB[] }>,
-                ) => {
-                  this.workflow.setPalette(event.detail.palette);
-                  this.sceneParameterChanged();
-                }}
-              ></govee-palette-editor>
-            `
-          : nothing}
         ${speed && "option_count" in speed && speedIndex === undefined
           ? html`<p>Layer speeds are customised.</p>`
           : nothing}

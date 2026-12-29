@@ -4,7 +4,6 @@ import { AsyncRequestController, type AsyncRequestToken } from "./async-request-
 import { libraryItemSyncResult } from "./effect-editor-model";
 import {
   buildScenePreviewRequest,
-  clonePaletteSceneContent,
   cloneSceneContent,
   compatibleCustomScenes,
   findCatalogueScene,
@@ -28,7 +27,6 @@ import type {
   LibraryItem,
   LibrarySnapshot,
   LibrarySummary,
-  RGB,
   SceneDetail,
   SceneSummary,
 } from "./types";
@@ -386,23 +384,6 @@ export class SceneBrowserWorkflow {
     }
     this.contentRevision += 1;
     this.patch({ content: { ...content, direction } });
-  }
-
-  public setPalette(palette: RGB[]): void {
-    if (
-      this.stateValue.saving ||
-      !this.stateUpdatesAvailable ||
-      this.stateValue.content?.kind !== "scene_palette"
-    ) {
-      return;
-    }
-    this.contentRevision += 1;
-    this.patch({
-      content: {
-        ...clonePaletteSceneContent(this.stateValue.content),
-        palette: palette.map(colour => [...colour]),
-      },
-    });
   }
 
   public async loadCatalogue(): Promise<void> {

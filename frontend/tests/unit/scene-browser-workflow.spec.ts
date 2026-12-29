@@ -294,7 +294,7 @@ describe("SceneBrowserWorkflow", () => {
     expect(layered.layers[0].excess).toBe("00020001ff");
   });
 
-  test("palette scene edits preserve authored colours in copies and previews", async () => {
+  test("palette scene copies and previews keep the catalogue colours", async () => {
     const scene = { ...firstScene, parameter_kind: "palette" as const, speed: null };
     const paletteScene: PaletteSceneContent = {
       kind: "scene_palette",
@@ -317,21 +317,18 @@ describe("SceneBrowserWorkflow", () => {
     const { workflow } = harness(api);
     await workflow.loadCatalogue();
     await workflow.selectBuiltin(scene);
-    const palette: PaletteSceneContent["palette"] = [[9, 8, 7]];
 
     expect(workflow.startCopy(false)).toBe(false);
     expect(workflow.startCopy(true)).toBe(true);
-    workflow.setPalette(palette);
-    palette[0][0] = 0;
 
     expect(workflow.state.name).toBe("Glacier copy");
     expect(workflow.state.content).toMatchObject({
       kind: "scene_palette",
-      palette: [[9, 8, 7]],
+      palette: [[1, 2, 3]],
     });
     expect(workflow.previewRequest(true)).toMatchObject({
       kind: "snapshot",
-      content: { kind: "scene_palette", palette: [[9, 8, 7]] },
+      content: { kind: "scene_palette", palette: [[1, 2, 3]] },
     });
   });
 
