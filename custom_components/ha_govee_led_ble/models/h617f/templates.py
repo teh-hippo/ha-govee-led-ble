@@ -23,7 +23,13 @@ from ..layered_presets import (
     brightness_block,
     preset_layer,
 )
-from ..music import BLUE, GREEN, MUSIC_PALETTE, RED, Rgb
+from ..music import (
+    BLUE,
+    GREEN,
+    RED,
+    Rgb,
+)
+from .music import MUSIC_PALETTE
 
 _DIMMEST_BACKGROUND = 20
 _EDIT_BRILLIANT = partial(edit_brilliant, dimmest_background=_DIMMEST_BACKGROUND)
@@ -40,7 +46,10 @@ def _brilliant(*, gradual: bool) -> tuple[LayeredLayerSpec, ...]:
     kept_background, kept_twinkles = (50, 50) if gradual else (0, 10)
     background = preset_layer(
         palette=(BLUE,),
-        selection=QuantitySelection(1),
+        selection=QuantitySelection(
+            1,
+            continuous=False,
+        ),
         brightness_blocks=brightness_block(0, 0, 0, 1, 25, 25),
         colour_speed=250,
         colour_retention=kept_background,
@@ -50,6 +59,7 @@ def _brilliant(*, gradual: bool) -> tuple[LayeredLayerSpec, ...]:
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     )
     twinkles = (
         preset_layer(
@@ -64,6 +74,7 @@ def _brilliant(*, gradual: bool) -> tuple[LayeredLayerSpec, ...]:
             brightness_gradient=False,
             selected_movement=_STILL,
             overall_movement=_STILL,
+            brightness_algorithm=0,
         )
         for palette, selection, method, priority in (
             (MUSIC_PALETTE[::2], RandomSelection(10, 5), 2, 1),
@@ -88,6 +99,7 @@ def _starry_sky() -> tuple[LayeredLayerSpec, ...]:
             brightness_gradient=False,
             selected_movement=_STILL,
             overall_movement=_STILL,
+            brightness_algorithm=0,
         )
         for palette, retention, low, priority in ((MUSIC_PALETTE[::2], 50, 0, 1), (MUSIC_PALETTE[1::2], 20, 50, 0))
     )
@@ -106,6 +118,7 @@ def _meteor(*, start: int, order: int, direction: int) -> LayeredLayerSpec:
         brightness_gradient=True,
         selected_movement=LayeredMovementSpec(0, 0, False, False, 250),
         overall_movement=LayeredMovementSpec(direction, 1, True, False, 253),
+        brightness_algorithm=0,
     )
 
 
@@ -129,6 +142,7 @@ def _shower(lights: int, *, starts: tuple[int, int, int], order: int, direction:
             brightness_gradient=True,
             selected_movement=LayeredMovementSpec(0, 0, False, False, 250),
             overall_movement=LayeredMovementSpec(direction, 1, True, False, 253),
+            brightness_algorithm=0,
         )
         for index, start in enumerate(starts)
     )
@@ -155,6 +169,7 @@ def _sparkle() -> tuple[LayeredLayerSpec, ...]:
         brightness_gradient=True,
         selected_movement=LayeredMovementSpec(0, 0, False, False, 240),
         overall_movement=LayeredMovementSpec(0, 1, True, False, 240),
+        brightness_algorithm=0,
     )
     background = preset_layer(
         palette=(BLUE,),
@@ -168,6 +183,7 @@ def _sparkle() -> tuple[LayeredLayerSpec, ...]:
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     )
     return sparkles, background
 
@@ -185,6 +201,7 @@ def _twinkle(palette: tuple[Rgb, ...]) -> LayeredLayerSpec:
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=LayeredMovementSpec(2, 1, True, False, 250),
+        brightness_algorithm=0,
     )
 
 
@@ -203,6 +220,7 @@ def _sweep(
         brightness_gradient=False,
         selected_movement=LayeredMovementSpec(direction, 0, True, True, 255),
         overall_movement=_STILL,
+        brightness_algorithm=0,
     )
 
 
@@ -237,6 +255,7 @@ def _stack(sweep: tuple[Rgb, ...], *, directions: tuple[int, int]) -> tuple[Laye
             brightness_gradient=False,
             selected_movement=LayeredMovementSpec(direction, 0, True, True, speed),
             overall_movement=_STILL,
+            brightness_algorithm=0,
         )
         for (palette, continuous, speed, priority), direction in zip(
             ((MUSIC_PALETTE, False, 206, 1), (sweep, True, 255, 0)), directions, strict=True

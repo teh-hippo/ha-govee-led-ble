@@ -1,6 +1,12 @@
 """Palette effects for the bar."""
 
-from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
 
@@ -16,6 +22,7 @@ _FADE = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 _JUMPING = PaletteFamily(
@@ -30,6 +37,7 @@ _JUMPING = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 _BREATHE = PaletteFamily(
@@ -44,6 +52,7 @@ _BREATHE = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 _REST = (
@@ -59,6 +68,7 @@ _REST = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         13,
@@ -72,6 +82,7 @@ _REST = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         11,
@@ -85,6 +96,7 @@ _REST = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         8,
@@ -98,6 +110,7 @@ _REST = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         10,
@@ -111,6 +124,7 @@ _REST = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         9,
@@ -124,14 +138,15 @@ _REST = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
 )
 
 PALETTE = PaletteSpec(
     families=(_FADE, _JUMPING, _BREATHE, *_REST),
     combined_speed_min=1,
-    basic_speed_min=1,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

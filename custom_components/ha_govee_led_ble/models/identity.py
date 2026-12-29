@@ -144,6 +144,11 @@ def connect_reads(
     return (*reads, ConnectRead(Read(query), optional=False, unless_known=False)) if query else reads
 
 
+def as_reported(_firmware: str | None, hardware: str | None) -> str | None:
+    """The hardware version as the lamp reports it."""
+    return hardware
+
+
 class IdentityValue(StrEnum):
     """What the lamp is: its reported versions, protocol ID and installed light count."""
 

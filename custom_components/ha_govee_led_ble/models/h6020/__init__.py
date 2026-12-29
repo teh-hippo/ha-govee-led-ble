@@ -2,13 +2,19 @@
 
 from collections.abc import Iterator
 
-from ...models.status import Read
-from ..identity import Advertised, Decision, connect_reads, listed_rules
-from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
+from ...protocol.writers.effect_bodies import composed_scene
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..music_replies import described_music
+from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..scenes import EVERY_SCENE_OPERATION, SceneColours
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
 from ..vocab import (
+    ACK,
+    RED,
     RGB_WHITE,
+    Register,
     Span,
+    SwitchSpec,
     colour_from_section_pages,
     individual_switches,
     send_section_rgb_and_kelvin,
@@ -24,18 +30,40 @@ from .status import DISCONNECT_SPEAKER, FORGET_PHONE, KEPT_PALETTE, OWN_PROTOCOL
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     bulk_connect=("device_settings", "battery", "temperature", "section_chunk"),
-    pacing=Pacing(identity_interval=0.0),
-    bulk_partial=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
+)
+
+
+GRADUAL_CONTROL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in=Register.GRADUAL)
+
+
+SCENE_COLOURS = SceneColours(
+    offsets=range(0, 331, 30),
+    start=0,
+    by_type={},
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
@@ -52,10 +80,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     yield spec.part("top", 0, power=via.part_switch)
     yield spec.part("base", 1, power=via.part_switch)
-    yield individual_switches(remembers_appearance=False, lowest_section_level=0)
+    yield individual_switches(
+        remembers_appearance=False,
+        lowest_section_level=0,
+        confirm=ACK,
+        restore_order="as listed",
+    )
     yield spec.settings(
         SWITCHES["bluetooth_speaker"],
         SWITCHES["speaker_pairing"],
@@ -79,17 +113,43 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.actions(FORGET_PHONE)
     yield spec.sections(
-        6, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+        6,
+        rgb=colour,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(via.gradual(recover=True))
+    yield spec.settings(
+        via.gradual(
+            GRADUAL_CONTROL,
+            recover=True,
+            required=True,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
     if unit.protocol == "1/3":
         yield spec.settings(SWITCHES["touch_key"])
     yield spec.scenes(
         unit.menu.scenes,
-        via.select_or_upload.with_before_write_interval(wait),
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        )
+        .with_recolouring(SCENE_COLOURS)
+        .with_before_write_interval(wait),
         confirm=read.mode,
         speed_names=(),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25,
         sensitivity=Span(0, 99, 99),
@@ -98,20 +158,53 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="ripple",
+        start=None,
+        upload_reply="status",
     )
-    yield spec.sync(via.music_group, max_members=10, same_brightness=True)
+    yield spec.sync(
+        via.music_group,
+        max_members=10,
+        same_brightness=True,
+        confirm=ACK,
+    )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
-        via.upload_then_start("a4", slots=DIY_SLOTS).with_before_write_interval(LARGE_PACKET_GAP),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        )
+        .sent_as("a4")
+        .with_before_write_interval(LARGE_PACKET_GAP, authored=LARGE_PACKET_GAP),
         confirm=read.mode,
     )
     yield spec.design(
-        unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.spatial(NATIVE, editor=MOTION),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).sent_as("a3"),
+        confirm=read.mode,
     )
 
     yield spec.paged_presets(limit=9)
     yield spec.reports(
-        read.mode, read.sections(3, colour=KEPT_PALETTE, colour_only=False, combined=False), read.external_music
+        read.mode,
+        read.sections(
+            3,
+            colour=KEPT_PALETTE,
+            colour_only=False,
+        ),
+        read.external_music,
+    )
+    yield spec.reports(
+        read.on_connect(),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
     )
 
 

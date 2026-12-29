@@ -16,8 +16,8 @@ _BLACK: Rgb = (0, 0, 0)
 class InlineMusicObservation:
     sensitivity: int
     colour: Rgb | None
-    complete: bool = True
-    style: int | None = 0
+    complete: bool = field(kw_only=True)
+    style: int | None = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,18 +112,36 @@ class BarColours:
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:
-    return InlineMusicObservation(body.sensitivity, rgb(fixed.rgb) if fixed.enabled else None, style=style)
+    return InlineMusicObservation(
+        body.sensitivity,
+        rgb(fixed.rgb) if fixed.enabled else None,
+        style=style,
+        complete=True,
+    )
 
 
 def _sensitivity_only(body: Any) -> InlineMusicObservation:
-    return InlineMusicObservation(body.sensitivity, None, complete=False)
+    return InlineMusicObservation(
+        body.sensitivity,
+        None,
+        complete=False,
+        style=0,
+    )
 
 
 def single_music(data: Any) -> MusicReading:
     """The lamp has one effect, so the first byte is its colour flag."""
     body = data.mode_body
     colour = rgb(body.single_rgb) if body.code_or_flag else None
-    return MusicReading(MusicCode.dynamic.value, InlineMusicObservation(body.sensitivity, colour))
+    return MusicReading(
+        MusicCode.dynamic.value,
+        InlineMusicObservation(
+            body.sensitivity,
+            colour,
+            complete=True,
+            style=0,
+        ),
+    )
 
 
 def styled_music(data: Any) -> MusicReading:

@@ -193,3 +193,16 @@ test("a light without picture import does not offer it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Paint", exact: true })).toBeVisible();
   await expect(page.getByLabel("Picture file")).toHaveCount(0);
 });
+
+test("the effect is copied to every layer only where the light offers it", async ({ page }) => {
+  const copy = page.getByRole("checkbox", { name: "Apply speed, effect and duration changes to all layers" });
+  await page.goto("/tests/browser/fixtures/drawing-editor.html");
+  await expect(page.getByRole("button", { name: "Add layer" })).toBeVisible();
+  await expect(copy).toHaveCount(0);
+  await page.goto("/tests/browser/fixtures/drawing-editor.html?apply-all");
+  await page.getByRole("button", { name: "Add layer" }).tap();
+  await copy.check();
+  await page.getByRole("combobox", { name: "Effect" }).selectOption("1");
+  expect(await page.locator("govee-drawing-editor").evaluate((element: HTMLElement & { content: DrawingContent }) =>
+    element.content.layers.map(layer => layer.action))).toEqual([1, 1]);
+});

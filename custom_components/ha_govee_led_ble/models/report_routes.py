@@ -4,88 +4,55 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
 
-from ..protocol.converters import brightness_percent
 from ..protocol.writers import standard_queries
-from .music_replies import described_music
 from .status import (
-    SEGMENT_READS,
-    STANDARD_POLLED,
     ConnectRead,
     PartStatus,
     PolledRead,
     Queries,
-    Read,
     ReadName,
     StandardStatus,
-    connection_reads,
 )
-from .vocab import ACK, Capability, Register
+from .vocab import Register
 
 if TYPE_CHECKING:
-    from .product import Observation, Resolved
+    from .product import Observation, Resolved, SectionReport
 
 
-def _queries(model: Resolved, *, colour_only: bool) -> Queries:
+def _queries(model: Resolved, pages: SectionReport | None) -> Queries:
     from .product import ModeReport  # noqa: PLC0415 - product imports the report binder.
 
-    def query(register: Register, shared: Callable[[], bytes]) -> Callable[[], bytes]:
+    def query(register: Register) -> Callable[[], bytes] | None:
         setting = model.setting(register)
-        return setting.query if setting and setting.query else shared
+        return setting.query if setting else None
 
-    flagged = all(report.flagged for report in model.reports if isinstance(report, ModeReport))
+    mode = next((report for report in model.reports if isinstance(report, ModeReport)), None)
     return Queries(
-        colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
-        segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
-        gradual=query(Register.GRADUAL, standard_queries.gradual),
-        power_on_behaviour=query(Register.POWER_ON_BEHAVIOUR, standard_queries.power_on_behaviour),
+        colour_mode=None
+        if mode is None
+        else standard_queries.flagged_colour_mode
+        if mode.flagged
+        else standard_queries.colour_mode,
+        segments=None
+        if pages is None
+        else standard_queries.colour_segments
+        if pages.colour_only
+        else standard_queries.segments,
+        gradual=query(Register.GRADUAL),
+        power_on_behaviour=query(Register.POWER_ON_BEHAVIOUR),
     )
 
 
-def _bulk(model: Resolved, parts: PartStatus, *, combined_sections: bool) -> frozenset[ReadName]:
-    domains = set(parts.bulk)
-    if combined_sections:
-        domains.add(Read.SEGMENTS)
-        if model.setting(Register.GRADUAL):
-            domains.add(Read.GRADUAL)
-    return frozenset(domains)
-
-
 def _schedule(
-    model: Resolved, reports: Mapping[str, Observation], parts: PartStatus, bulk: frozenset[ReadName]
-) -> tuple[tuple[ConnectRead, ...], tuple[PolledRead, ...], bool]:
-    standalone = "sections" in reports and Read.SEGMENTS not in bulk
-    order = reports.get("on_connect")
-    reads = cast(tuple[ConnectRead, ...], order.arguments) if order else connection_reads
-    if parts.individual or "switch_mask" in reports:
-        reads = (*reads, ConnectRead(Read.PARTS, optional=False, unless_known=False))
-    if standalone:
-        reads = (*reads, *SEGMENT_READS)
-    if model.product.connection.bulk_connect:
-        reads = ()
-    reads = (*reads, *parts.connect)
-    if model.appearance and not model.appearance.remembered:
-        reads = (*reads, ConnectRead(Read.APPEARANCE, optional=True, unless_known=False))
-    polled: tuple[PolledRead, ...] = STANDARD_POLLED if standalone else STANDARD_POLLED[:-1]
-    if (kept := reports.get("polled")) is not None:
-        polled = cast(tuple[PolledRead, ...], kept.arguments)
-    confirmed = model.evidence(Capability.BRIGHTNESS)
-    omitted: set[ReadName] = set()
-    if reports.keys().isdisjoint({"mode", "static_mode", "scene"}):
-        omitted.add(Read.COLOUR_MODE)
-    if confirmed in (None, ACK):
-        omitted.add(Read.BRIGHTNESS)
-    if omitted:
-        reads = tuple(step for step in reads if step.read not in omitted)
-        polled = tuple(step for step in polled if step.read not in omitted)
-    combined_mode = bool(bulk) and confirmed == Read.COLOUR_MODE
-    if combined_mode:
-        reads = (ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),)
-        polled = tuple(step for step in polled if step.read in {Read.POWER, Read.COLOUR_MODE})
+    model: Resolved, reports: Mapping[str, Observation], parts: PartStatus
+) -> tuple[tuple[ConnectRead, ...], tuple[PolledRead, ...]]:
+    if (order := reports.get("on_connect")) is None or (kept := reports.get("polled")) is None:
+        raise ValueError(f"{model.sku} does not state what it reads on connection and polls")
+    reads = (*cast(tuple[ConnectRead, ...], order.arguments), *parts.connect)
+    polled = cast(tuple[PolledRead, ...], kept.arguments)
     if optional := model.product.connection.optional_reads:
         reads = tuple(replace(step, optional=True) if step.read in optional else step for step in reads)
-    if model.parts and (clock := model.product.connection.part_poll):
-        polled = (*polled, PolledRead(Read.PARTS, clock))
-    return reads, polled, combined_mode
+    return reads, polled
 
 
 def _either_way(reads: tuple[ReadName, ...]) -> Callable[[bool], tuple[ReadName, ...]]:
@@ -96,7 +63,7 @@ def _either_way(reads: tuple[ReadName, ...]) -> Callable[[bool], tuple[ReadName,
 
 
 def bind_reports(model: Resolved) -> StandardStatus:
-    from .product import ModeReport, MusicReport, SectionReport  # noqa: PLC0415 - product imports the report binder.
+    from .product import BulkReport, ModeReport, MusicReport, SectionReport  # noqa: PLC0415 - product imports the report binder.
 
     reports = {source.name: source for source in model.reports}
     if len(reports) != len(model.reports):
@@ -109,24 +76,25 @@ def bind_reports(model: Resolved) -> StandardStatus:
     if music is not None and not isinstance(music, MusicReport):
         raise TypeError("Expected a music report")
     parts = model.declared_part_status
-    bulk = _bulk(model, parts, combined_sections=bool(pages and pages.combined))
-    reads, polled, combined_mode = _schedule(model, reports, parts, bulk)
+    bulk = reports.get("bulk")
+    if bulk is not None and not isinstance(bulk, BulkReport):
+        raise TypeError("Expected a combined read report")
+    reads, polled = _schedule(model, reports, parts)
     light = model.light
     mode = reports.get("mode")
     power_refresh = connection.power_refresh
     if (after := reports.get("after_power_change")) is not None:
         power_refresh = _either_way(cast(tuple[ReadName, ...], after.arguments))
     return StandardStatus(
-        read_music=music.read if music else described_music,
-        brightness_reply=light.brightness.decode if light.brightness else brightness_percent,
+        read_music=music.read if music else None,
+        brightness_reply=light.brightness.scale.from_wire,
         segment_group_size=pages.size if pages else None,
         minimum_page_lights=pages.minimum_lights if pages else None,
         connect=reads,
-        requires_blending=Read.GRADUAL not in connection.optional_reads,
         polled=polled,
         power_refresh=power_refresh,
-        bulk=bulk,
-        bulk_partial=combined_mode or connection.bulk_partial,
+        bulk=bulk.reads if bulk else (),
+        bulk_partial=bulk is not None and bulk.partial,
         bulk_connect=connection.bulk_connect,
         reports_light_count="light_count" in reports,
         reads_unasked="nothing_unasked" not in reports,
@@ -136,5 +104,5 @@ def bind_reports(model: Resolved) -> StandardStatus:
         sections_shown=pages.shown if pages else None,
         part_status=parts,
         part_mask_reply="switch_mask" in reports,
-        queries=_queries(model, colour_only=bool(pages and pages.colour_only)),
+        queries=_queries(model, pages),
     )

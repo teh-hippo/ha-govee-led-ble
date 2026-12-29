@@ -7,10 +7,10 @@ from typing import Any, ClassVar
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
+from ..authoring import SAME_FAMILIES
 from ..editing import EffectError, integer, rgb
 from ..vocab import (
     BLUE,
-    MUSIC_PALETTE,
     PALETTE_BLINKING,
     PALETTE_FADE,
     PALETTE_FLOW,
@@ -22,6 +22,7 @@ from ..vocab import (
     PaletteSubstyle,
     replace,
 )
+from .music import MUSIC_PALETTE
 
 _WIRE = schema_root("h7025")
 _RGB_SIZE = 3
@@ -130,6 +131,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -139,6 +141,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -149,6 +152,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -159,6 +163,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="all",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_FLOW.offer(
             "clockwise",
@@ -168,6 +173,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="clockwise",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_STREAM.offer(
             "clockwise",
@@ -177,6 +183,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="clockwise",
             style_label="Style",
+            speed_min=1,
         ),
         _family(
             12,
@@ -204,9 +211,9 @@ PALETTE = PaletteSpec(
         ),
         _family(17, "pile_up", "Stacking", 0, 1, second_min=2, settings=_DIRECTION),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

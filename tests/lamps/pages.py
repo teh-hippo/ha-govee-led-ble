@@ -2,23 +2,33 @@
 
 import json
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from custom_components.ha_govee_led_ble.models.scenes import (
+    ALL_LAYERED_OPERATIONS,
+    ANY_FORMAT,
+    FORMAT_ZERO_LAYERED_OPERATIONS,
+    SceneMenu,
+)
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import BLANK_LAYER, twinkles
+from tests.lamps.connection import PLAIN
+from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import strip_music
 
 DIY_SLOTS = (1, 240)
@@ -50,6 +60,7 @@ def describe(
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.scaled(6, 254, confirm=read.brightness) if scaled else via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -57,6 +68,7 @@ def describe(
         confirm_white=Read.SEGMENTS if confirm_white else None,
         confirm_rgb=read.ack,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         15,
         rgb=SECTIONED,
@@ -64,13 +76,24 @@ def describe(
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
     yield spec.scenes(
         _SCENES,
-        via.layered_scenes(any_scene_format=versioned),
+        via.scenes_by_upload(
+            operations=ALL_LAYERED_OPERATIONS if versioned else FORMAT_ZERO_LAYERED_OPERATIONS,
+            scene_formats=ANY_FORMAT,
+            compose=None,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         strip_music,
         via.music,
@@ -80,17 +103,31 @@ def describe(
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.design(
-        unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(choices.PALETTE, combined=True),
+        via.upload_then_start(
+            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ),
+        confirm=read.mode,
     )
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
+    yield spec.design(
+        unit.menu.paint(15, choices.paint()),
+        via.upload_then_start(
+            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ),
+        confirm=read.mode,
+    )
     yield spec.layer_limits(
         layers=5,
         colours=6,
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=15,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -98,19 +135,30 @@ def describe(
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
-    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
-    yield spec.reports(read.mode, read.sections(4 if four else 3, colour_only=False, combined=False, colour=None))
+    yield spec.design(
+        unit.menu.layers(twinkles),
+        via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="prefix_status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
+    )
+    yield spec.reports(read.mode, read.sections(4 if four else 3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
 HPAGES = synthetic(
     "HPAGES",
     describe,
-    Connection(
-        section_pages_report_static_appearance_in_any_mode=True,
-        pacing=Pacing(identity_interval=0.0),
-        bulk_partial=False,
-    ),
+    replace(PLAIN, section_pages_report_static_appearance_in_any_mode=True),
     protocols=("2/1", "3/1"),
 )

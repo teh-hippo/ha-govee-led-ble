@@ -79,6 +79,7 @@ SWITCHES = {
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     )
     for name, numbers in {
         "bluetooth_speaker": (6, 2),

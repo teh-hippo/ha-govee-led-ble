@@ -2,6 +2,7 @@
 
 from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
 from .. import music_labels
+from ..authoring import SAME_FAMILIES
 from ..layer_patterns import edit_ribbon, edit_spin
 from ..layered_presets import (
     Colours,
@@ -13,18 +14,24 @@ from ..layered_presets import (
     Level,
     TemplateEditor,
 )
-from ..music import MusicCode
+from ..music import BY_LAMP, MusicCode
 from ..vocab import (
     BLUE,
+    CYAN,
     GREEN,
-    MUSIC_PALETTE,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     LayeredPreset,
     MusicMode,
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
+    Rgb,
 )
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole")
 _CYCLE = PaletteSubstyle(2, "cycle", "Cycle")
@@ -53,6 +60,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             1,
@@ -66,6 +74,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             2,
@@ -79,6 +88,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             3,
@@ -92,6 +102,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=3,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             8,
@@ -105,6 +116,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             9,
@@ -118,6 +130,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             10,
@@ -132,13 +145,14 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
     ),
     combined_speed_min=1,
-    basic_speed_min=1,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )
 _COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
 _SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))
@@ -157,6 +171,7 @@ _RIBBON_LAYERS = (
         priority=4,
         selected_movement=_STILL,
         selection=RandomSelection(10, 5),
+        brightness_algorithm=0,
     ),
     LayeredLayerSpec(
         area=LayeredAreaSpec(0, 0),
@@ -169,7 +184,11 @@ _RIBBON_LAYERS = (
         palette=MUSIC_PALETTE,
         priority=1,
         selected_movement=_STILL,
-        selection=QuantitySelection(1),
+        selection=QuantitySelection(
+            1,
+            continuous=False,
+        ),
+        brightness_algorithm=0,
     ),
 )
 
@@ -188,7 +207,11 @@ def _spin_layers(directions: tuple[int, ...], *, brightness_order: int) -> tuple
             palette=MUSIC_PALETTE,
             priority=0,
             selected_movement=LayeredMovementSpec(direction, 0, True, True, 248),
-            selection=QuantitySelection(1),
+            selection=QuantitySelection(
+                1,
+                continuous=False,
+            ),
+            brightness_algorithm=0,
         )
         for index, (scope, speed, direction) in enumerate(
             zip((126, 24, 25, 25, 25), (243, 243, 242, 243, 243), directions, strict=True)
@@ -223,6 +246,7 @@ MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -233,6 +257,8 @@ MUSIC = (
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -243,6 +269,8 @@ MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -253,5 +281,7 @@ MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )

@@ -2,14 +2,27 @@
 
 from collections.abc import Iterator
 
-from ...models.status import Read
-from ..identity import Advertised, Decision, connect_reads, listed_rules
-from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
+from ...protocol.writers.effect_bodies import composed_scene
+from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
+from ..catalogue import SceneOperation, SceneType
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..music_replies import described_music
+from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..scenes import (
+    ALL_LAYERED_OPERATIONS,
+    ANY_FORMAT,
+    EVERY_SCENE_OPERATION,
+    FORMAT_ZERO_LAYERED_OPERATIONS,
+    SceneColours,
+)
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
 from ..vocab import (
+    RED,
     RGB_WHITE,
+    Register,
     Span,
     StaticColour,
+    SwitchSpec,
     calm_by_default,
     colour_from_section_pages_not_mode_0b,
     send_section_rgb,
@@ -17,7 +30,7 @@ from ..vocab import (
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
-from .blank_layer import BLANK_LAYER
+from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .boards import bk_01
 from .music import MASKED_MUSIC, STANDARD_MUSIC, short_energetic_selector, uploaded_effects
 from .paint import PAINT
@@ -29,15 +42,37 @@ DIY_SLOTS = (1, 240)
 # What its short list calls the scenes that the catalogue names with a variant letter.
 _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
+hardware = as_reported
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
+)
+
+
+GRADUAL_CONTROL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in=Register.GRADUAL)
+
+
+SCENE_COLOURS = SceneColours(
+    offsets=range(0, 331, 30), start=0, by_type={SceneType.PALETTE: PALETTE_SCENE, SceneType.LAYERED: LAYERED_SCENE}
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
     protocol_1 = pair in ("1/1", "1/2")
@@ -65,6 +100,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=lights,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -72,8 +110,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
-    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
@@ -83,6 +122,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     yield spec.sections(
         15,
@@ -90,29 +130,67 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.set_section_levels if levels else None,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS if levels else None,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(via.gradual(recover=True))
+    yield spec.settings(
+        via.gradual(
+            GRADUAL_CONTROL,
+            recover=True,
+            required=True,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
+    # Only a lamp that edits layers starts an edited scene.
+    edited_start = via.scene_selector if levels or fw.at_least("1.04.00") or pair == "1/2" else None
     if fw.at_least("1.04.00") or pair != "1/1":
         unfiltered = fw.below("1.04.00") and pair == "2/1"
-        upload = via.select_or_upload if levels else via.layered_scenes(any_scene_format=unfiltered)
+        upload = (
+            via.scenes_by_upload(
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=frozenset({0, 1}),
+                compose=composed_scene,
+                confirm_start=False,
+                upload_reply="status",
+            ).with_recolouring(SCENE_COLOURS)
+            if levels
+            else via.scenes_by_upload(
+                operations=ALL_LAYERED_OPERATIONS if unfiltered else FORMAT_ZERO_LAYERED_OPERATIONS,
+                scene_formats=ANY_FORMAT if unfiltered else frozenset({0}),
+                compose=None,
+                confirm_start=False,
+                upload_reply="status",
+            ).with_recolouring(SCENE_COLOURS)
+        )
         yield spec.scenes(
             unit.menu.scenes,
             upload.with_before_write_interval(scene_wait),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            start=via.scene_selector,
+            edited_start=edited_start,
         )
     else:
         yield spec.scenes(
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22, names=_SHORT_LIST_NAMES),
-            via.select_scene,
+            via.scenes_by_code(
+                operations=frozenset({SceneOperation.PLAIN}),
+                scene_formats=frozenset(),
+                selects_every_scene=False,
+            ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            start=via.scene_selector,
+            edited_start=edited_start,
         )
     uploaded_music = (protocol_1 and unit.hardware_1x and fw.at_least("1.07.00")) or (
         pair == "2/1" and bk_01(hw) and fw.at_least("2.04.00")
     )
     editor = MASKED_MUSIC if protocol_1 else STANDARD_MUSIC
     inline = editor if uploaded_music else calm_by_default(editor)
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
         short_energetic_selector if protocol_1 else via.music,
@@ -123,26 +201,73 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        via.counted_upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(0.12, authored=0.12)
         if protocol_1
-        else via.upload_then_start(slots=DIY_SLOTS),
+        else via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
         confirm=read.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     # The sketch tab starts Paint as number 800 on every firmware; with section brightness the DIY page offers any slot.
-    paint = via.upload_then_start(slots=DIY_SLOTS) if levels else via.upload_then_start(fixed=800)
-    yield spec.design(unit.menu.paint(lights, PAINT), paint.with_before_write_interval(wait_on_1x), confirm=read.mode)
+    paint = (
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        )
+        if levels
+        else via.upload_then_start(
+            fixed=800,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        )
+    )
+    yield spec.design(
+        unit.menu.paint(lights, PAINT),
+        paint.with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+        confirm=read.mode,
+    )
     if levels or fw.at_least("1.04.00") or pair == "1/2":
-        layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
+        layers = via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="prefix_status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=read.mode)
     yield spec.reports(
         read.mode,
-        read.sections(3 if levels else 4, colour=read.sections_show_white_rgb, colour_only=not levels, combined=False),
+        read.sections(
+            3 if levels else 4,
+            colour=read.sections_show_white_rgb,
+            colour_only=not levels,
+        ),
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
     )
 
 

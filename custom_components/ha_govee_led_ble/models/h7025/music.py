@@ -1,10 +1,28 @@
 """The bulb string's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
-from ..music import MusicCode
-from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette, replace
+from ..music import BY_LAMP, MusicCode
+from ..vocab import (
+    BLUE,
+    CYAN,
+    GREEN,
+    NO_COLOUR,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
+    Rgb,
+    counted_palette,
+    replace,
+)
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WIRE = schema_root("h7025")
 
@@ -20,16 +38,27 @@ def _mode(slug: str, label: str, limits: tuple[int, int] = (1, 8), **settings: i
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
 _ROLLING = MusicParameterSpec.choice(
-    _WIRE.Direction.spread, _WIRE.Direction.left, _WIRE.Direction.right, _WIRE.Direction.spread
+    _WIRE.Direction.spread,
+    _WIRE.Direction.left,
+    _WIRE.Direction.right,
+    _WIRE.Direction.spread,
+    labels={"left": "Left", "right": "Right", "spread": "Spread"},
 )
 
 _SEPARATION = MusicParameterSpec.choice(
-    _WIRE.Direction.spread, _WIRE.Direction.left, _WIRE.Direction.right, _WIRE.Direction.spread, _WIRE.Direction.inward
+    _WIRE.Direction.spread,
+    _WIRE.Direction.left,
+    _WIRE.Direction.right,
+    _WIRE.Direction.spread,
+    _WIRE.Direction.inward,
+    labels={"left": "Left", "right": "Right", "spread": "Spread", "inward": "Inward"},
 )
 
 
@@ -51,6 +80,8 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
             label=music_labels.RHYTHM,
             default_calm=False,
             sensitivity_alone=False,
+            default_colour=RED,
+            starts=BY_LAMP,
         ),
         *counted_palette(
             _mode("sway", music_labels.SWAY),
@@ -64,19 +95,41 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                 ),
                 parameters={
                     "direction": MusicParameterSpec.choice(
-                        _WIRE.FlowDirection.forward, _WIRE.FlowDirection.forward, _WIRE.FlowDirection.reverse
+                        _WIRE.FlowDirection.forward,
+                        _WIRE.FlowDirection.forward,
+                        _WIRE.FlowDirection.reverse,
+                        labels={"forward": "Forward", "reverse": "Reverse"},
                     ),
-                    "groups": MusicParameterSpec("number", 2, 1, 3, counted=True),
+                    "groups": MusicParameterSpec(
+                        "number",
+                        2,
+                        1,
+                        3,
+                        counted=True,
+                        allow_none=False,
+                    ),
                 },
             ),
             replace(
                 _mode("star", "Star", base_colour=(0, 0, 255), distance=3),
-                parameters={"base_colour": MusicParameterSpec("colour", (0, 0, 255))},
+                parameters={
+                    "base_colour": MusicParameterSpec(
+                        "colour",
+                        (0, 0, 255),
+                        allow_none=False,
+                    )
+                },
             ),
             _mode("twinkle", "Twinkle"),
             replace(
                 _mode("hopping", music_labels.HOPPING, background=NO_COLOUR, brightness=3),
-                parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
+                parameters={
+                    "background": MusicParameterSpec(
+                        "colour",
+                        NO_COLOUR,
+                        allow_none=False,
+                    )
+                },
             ),
             replace(
                 _mode("rolling", music_labels.ROLLING, direction=_WIRE.Direction.spread),
@@ -89,7 +142,16 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                     pieces=3,
                     speed=20 if long else 10,
                 ),
-                parameters={"pieces": MusicParameterSpec("number", 3, 1, 3, counted=True)},
+                parameters={
+                    "pieces": MusicParameterSpec(
+                        "number",
+                        3,
+                        1,
+                        3,
+                        counted=True,
+                        allow_none=False,
+                    )
+                },
             ),
             _mode(
                 "piano_keys",

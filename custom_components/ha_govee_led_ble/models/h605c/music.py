@@ -5,6 +5,7 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from .. import music_labels
+from ..music import BY_LAMP
 from ..music_replies import MusicReading, described_music, keeping_choices
 from ..vocab import RED, MusicCode, MusicMode
 
@@ -18,6 +19,7 @@ MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -28,6 +30,8 @@ MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -38,6 +42,8 @@ MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -48,13 +54,13 @@ MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 
 
-def selector(
-    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, kept_colour: Rgb = RED
-) -> bytes:
+def selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None, kept_colour: Rgb = RED) -> bytes:
     """Automatic colour still carries the colour last chosen."""
     wire, commands = schema_root("h605c"), schema_root("standard_commands")
     root = wire.Write()

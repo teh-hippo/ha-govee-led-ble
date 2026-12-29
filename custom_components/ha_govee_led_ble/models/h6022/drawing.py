@@ -8,8 +8,18 @@ from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_gro
 from ...protocol.writers.effect_bodies import Subtype
 from .. import action_labels
 from ..authoring import Slider
-from ..drawing import Canvas, Drawing
-from ..vocab import RED
+from ..drawing import (
+    Area,
+    Canvas,
+    Direction,
+    Drawing,
+    Gradient,
+)
+from ..vocab import (
+    BLUE,
+    GREEN,
+    RED,
+)
 
 _WIRE = schema_root("h6022")
 _WORD = 2
@@ -56,12 +66,39 @@ def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: 
     return bytes((_WIRE.MatrixMarker.upload,)) + serialize(root, size)
 
 
+_GRADIENT = Gradient(
+    colours=(RED, GREEN, BLUE),
+    fewest=2,
+    most=3,
+    areas=(
+        Area(
+            0,
+            0,
+            12,
+            11,
+            smallest=(2, 2),
+            directions=(
+                Direction("Up", "up"),
+                Direction("Down", "down"),
+                Direction("Left", "left"),
+                Direction("Right", "right"),
+                Direction("Up and left", "up_left"),
+                Direction("Up and right", "up_right"),
+                Direction("Down and left", "down_left"),
+                Direction("Down and right", "down_right"),
+                Direction("Outward", "outward"),
+                Direction("Inward", "inward"),
+                Direction("Along the drag", "along_line"),
+            ),
+        ),
+    ),
+)
+
 DRAWING = Drawing(
     Canvas(12, 11, 3, speed_min=1, max_upload_frames=24),
     _body,
     duration=Slider(100, 30000, 10000),
     start_action=0,
-    retarget_actions={"all": 0},
     actions={"all": (*range(9), *_ROTATION)},
     single_actions=frozenset(_ROTATION),
     action_names=_ACTION_NAMES,
@@ -77,4 +114,6 @@ DRAWING = Drawing(
     moving_speed=None,
     subtype=Subtype.native_layers,
     pictures=False,
+    apply_to_all=False,
+    gradient=_GRADIENT,
 ).editor

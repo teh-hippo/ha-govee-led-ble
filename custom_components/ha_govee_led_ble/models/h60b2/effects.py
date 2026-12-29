@@ -7,7 +7,13 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
-from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    OwnPaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _WIRE = schema_root("h60b2")
 _STILL = (PaletteSubstyle(0, "default", "Default"),)
@@ -62,9 +68,9 @@ PALETTE = PaletteSpec(
         _family("graffiti"),
         _family("dripping", 1),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

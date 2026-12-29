@@ -55,8 +55,7 @@ class Identity:
 
     @property
     def hardware(self) -> str | None:
-        read = self.model.hardware
-        return read(self.firmware, self._hardware) if read else self._hardware
+        return self.model.hardware(self.firmware, self._hardware)
 
     @hardware.setter
     def hardware(self, value: str | None) -> None:

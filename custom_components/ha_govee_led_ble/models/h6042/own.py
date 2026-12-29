@@ -9,7 +9,7 @@ from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..editing import RefusedValueError
 from ..own_protocol import OwnProtocol, OwnSetting
-from ..vocab import SensorSpec
+from ..vocab import ACK, SensorSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -67,7 +67,10 @@ def _attributes(value: object) -> Mapping[str, object] | None:
 OWN = OwnProtocol(
     settings={
         "logo": OwnSetting(
-            _set, _shows, spec=SensorSpec("logo", (_AUTO, _CUSTOM), state=_state, attributes=_attributes)
+            _set,
+            _shows,
+            spec=SensorSpec("logo", (_AUTO, _CUSTOM), state=_state, attributes=_attributes),
+            confirm=ACK,
         )
     },
     queries={BAR_POWER: partial(standard_queries.query, "indexed_parts")},

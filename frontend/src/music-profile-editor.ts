@@ -8,7 +8,6 @@ import "./info-control";
 import "./palette-editor";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import { fitPalette } from "./effect-editor-model";
-import { recentColour } from "./recent-colours";
 import "./single-colour-field";
 import type { SliderControlChange } from "./slider-control";
 import "./slider-control";
@@ -92,7 +91,7 @@ export class GoveeMusicProfileEditor extends LitElement {
     const sensitivity = clampInteger(this.content.sensitivity, sensitivityMinimum, sensitivityMaximum);
     const alwaysFixed = this.settings?.colour_fixed === true;
     const colourMode = this.content.colour === null && !alwaysFixed ? "automatic" : "fixed";
-    const fixedColour = this.content.colour ?? this.lastFixedColour ?? this.settings?.colour_default ?? recentColour(0);
+    const fixedColour = this.content.colour ?? this.lastFixedColour ?? this.settings?.colour_default;
     const wholeColour = this.settings?.colour;
 
     return html`
@@ -143,7 +142,7 @@ export class GoveeMusicProfileEditor extends LitElement {
                       .value=${this.content.colour_target ?? ""}
                       @change=${(event: Event) => this.updateContent(content => {
                         content.colour_target = (event.target as HTMLSelectElement).value || null;
-                        if (content.colour_target !== null && content.colour === null) content.colour = cloneRgb(fixedColour);
+                        if (content.colour_target !== null && content.colour === null) content.colour = cloneRgb(fixedColour!);
                         return content;
                       })}>
                       <option value="">Whole light</option>
@@ -156,7 +155,7 @@ export class GoveeMusicProfileEditor extends LitElement {
                 <govee-single-colour-field
                   label="Fixed colour"
                   .visibleLabel=${false}
-                  .colour=${fixedColour}
+                  .colour=${fixedColour!}
                   .disabled=${this.disabled}
                   .selectionActive=${true}
                   .rememberOnCommit=${true}
@@ -364,13 +363,15 @@ export class GoveeMusicProfileEditor extends LitElement {
           <div class="field">
             <govee-single-colour-field
               label=${label}
-              .colour=${colour ?? [0, 0, 0]}
+              .colour=${colour ?? [255, 255, 255]}
+              .selectionActive=${colour !== null}
               .disabled=${this.disabled}
               @colour-changing=${(event: CustomEvent<{ colour: RGB }>) => change(event, "changing")}
               @colour-changed=${(event: CustomEvent<{ colour: RGB }>) => change(event, "committed")}
             ></govee-single-colour-field>
             ${spec.allow_none ? html`
-              <button type="button" ?disabled=${this.disabled} @click=${() => update(key, null)}>
+              <button type="button" ?disabled=${this.disabled} aria-pressed=${colour === null}
+                @click=${() => update(key, null)}>
                 No colour
               </button>` : nothing}
           </div>
@@ -437,7 +438,7 @@ export class GoveeMusicProfileEditor extends LitElement {
         return content;
       }
 
-      const colour = content.colour ?? this.lastFixedColour ?? this.settings?.colour_default ?? recentColour(0);
+      const colour = content.colour ?? this.lastFixedColour ?? this.settings!.colour_default!;
       this.lastFixedColour = cloneRgb(colour);
       content.colour = cloneRgb(colour);
       return content;

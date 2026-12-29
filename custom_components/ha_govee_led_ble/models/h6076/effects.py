@@ -1,6 +1,12 @@
 """Palette effects for the floor lamp."""
 
-from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 PALETTE = PaletteSpec(
     families=(
@@ -16,6 +22,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=1,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             5,
@@ -33,6 +40,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=1,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             1,
@@ -46,6 +54,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=2,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             24,
@@ -59,6 +68,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             10,
@@ -72,6 +82,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             9,
@@ -85,6 +96,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=13,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             25,
@@ -98,6 +110,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             4,
@@ -117,11 +130,12 @@ PALETTE = PaletteSpec(
             rate="sensitivity",
             start_style=8,
             style_label="Style",
+            speed_min=0,
         ),
     ),
-    basic_speed_min=0,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

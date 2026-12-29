@@ -9,18 +9,16 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Pacing
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.exchange import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import SetOwn
 from tests.conftest import setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, heard, lamp_for
+from tests.lamps.connection import PACING
 
 _ADDR = ADDRESS.replace(":", "").lower()
 _LAMP = MODELS["H6072"]
-LOW_BLUE = replace(
-    _LAMP, connection=replace(_LAMP.connection, pacing=Pacing(reply=0.05, read=0.05, identity_interval=0.0))
-)
+LOW_BLUE = replace(_LAMP, connection=replace(_LAMP.connection, pacing=replace(PACING, reply=0.05, read=0.05)))
 LOW_BLUE_LAMP = pytest.mark.parametrize("lamp", [replace(lamp_for("H6072"), firmware=b"2.04.07")], indirect=True)
 
 

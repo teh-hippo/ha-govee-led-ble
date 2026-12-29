@@ -7,9 +7,20 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
+from ..authoring import SAME_FAMILIES
 from ..editing import EffectError, integer, rgb
-from ..music import BLUE, GREEN, MUSIC_PALETTE, RED, VIOLET, YELLOW
+from ..music import (
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+)
 from ..vocab import OwnPaletteFamily, PaletteSpec, PaletteSubstyle
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WIRE = schema_root("h60a4")
 _Effect = _WIRE.PaletteEffect
@@ -141,9 +152,9 @@ PALETTE = PaletteSpec(
         _family(_Effect.starry_sky, "Starry Sky", background=BLUE),
         _family(_Effect.stacking, "Stacking", 0, 1, settings={"direction": _DIRECTION}),
     ),
-    basic_speed_min=0,
     combined_speed_min=0,
     combined_max=1,
     default_colours=MUSIC_PALETTE,
     start_effect=1,
+    combined_families=SAME_FAMILIES,
 )

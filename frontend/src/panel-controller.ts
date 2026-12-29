@@ -4,7 +4,7 @@ import { cloneBuiltInDefaultBaselines } from "./built-in-default-state";
 import { sceneGroupsCatalogue } from "./scene-groups-editor";
 import { SINGLE_TEMPLATE_PREFIX, singleTemplateId, type CustomEffectListEntry } from "./custom-effect-list";
 import {
-  blankCustomEffect, cloneEditableEffect, customEffectCategoryForItem, isEditableEffectContent,
+  blankCustomEffect, captureChoices, carryChoices, cloneEditableEffect, customEffectCategoryForItem, isEditableEffectContent,
   libraryItemSyncResult, sameLibraryItemVersion, serialiseEditable, upsertSummary, type CustomEffectCategory,
 } from "./effect-editor-model";
 import type { EditorOwner } from "./editor-state";
@@ -29,6 +29,7 @@ import type {
   LibraryItem,
   LibrarySummary,
   LibrarySnapshot,
+  PaletteContent,
 } from "./types";
 import type { SceneEditSelection } from "./scene-browser-workflow";
 import type { ScenePreviewRequest } from "./scene-browser";
@@ -662,13 +663,16 @@ export class PanelController {
         templateId.startsWith(SINGLE_TEMPLATE_PREFIX)
       ) {
         let direct: import("./types").EffectContent | undefined;
+        const current = this.model.editorSource.kind === "none" ? undefined : this.model.content;
         if (templateId === "template:paint" && catalogue) {
+          captureChoices(this.editor.carried, catalogue, current);
           direct = blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount);
         } else if (catalogue) {
           for (const effect of catalogue.palette?.effects ?? []) {
             const match = effect.styles.find(option => singleTemplateId(effect.family, option.style) === templateId);
             if (!match) continue;
-            direct = blankCustomEffect("palette", catalogue, effect.family, match.style);
+            direct = carryChoices(this.editor.carried, catalogue, current,
+              blankCustomEffect("palette", catalogue, effect.family, match.style) as PaletteContent);
             break;
           }
         }

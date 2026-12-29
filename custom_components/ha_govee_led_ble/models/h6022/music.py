@@ -1,9 +1,26 @@
 """The matrix's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
-from ..vocab import MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..music import BY_LAMP
+from ..vocab import (
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
+    Rgb,
+    counted_palette,
+)
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WIRE = schema_root("h6022")
 
@@ -13,13 +30,31 @@ _UP = _WIRE.VerticalDirection.up
 
 _LEFT = _WIRE.HorizontalDirection.left
 
-_STYLE = {"style": MusicParameterSpec.choice(_SOFT, _WIRE.Style.dynamic, _WIRE.Style.soft)}
+_STYLE = {
+    "style": MusicParameterSpec.choice(
+        _SOFT,
+        _WIRE.Style.dynamic,
+        _WIRE.Style.soft,
+        labels={"dynamic": "Dynamic", "soft": "Soft"},
+    )
+}
 
-_GRADIENT = {"gradient": MusicParameterSpec("switch", True)}
+_GRADIENT = {
+    "gradient": MusicParameterSpec(
+        "switch",
+        True,
+        allow_none=False,
+    )
+}
 
 _VERTICAL_GRADIENT = {
     **_GRADIENT,
-    "direction": MusicParameterSpec.choice(_UP, _WIRE.VerticalDirection.up, _WIRE.VerticalDirection.down),
+    "direction": MusicParameterSpec.choice(
+        _UP,
+        _WIRE.VerticalDirection.up,
+        _WIRE.VerticalDirection.down,
+        labels={"up": "Up", "down": "Down"},
+    ),
 }
 
 
@@ -37,7 +72,9 @@ def _mode(
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -50,7 +87,13 @@ MUSIC = counted_palette(
     _mode(
         "hopping",
         music_labels.HOPPING,
-        {"gradient": MusicParameterSpec("switch", False)},
+        {
+            "gradient": MusicParameterSpec(
+                "switch",
+                False,
+                allow_none=False,
+            )
+        },
         gradient=0,
         companion=25,
     ),
@@ -60,7 +103,10 @@ MUSIC = counted_palette(
         music_labels.METEOR_SHOWER,
         {
             "direction": MusicParameterSpec.choice(
-                _LEFT, _WIRE.HorizontalDirection.left, _WIRE.HorizontalDirection.right
+                _LEFT,
+                _WIRE.HorizontalDirection.left,
+                _WIRE.HorizontalDirection.right,
+                labels={"left": "Left", "right": "Right"},
             )
         },
         direction=_LEFT,

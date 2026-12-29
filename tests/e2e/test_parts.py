@@ -15,12 +15,14 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.product import Operations, Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
 from tests.identified import resolve_for
 from tests.lamps import INDEXED_PARTS, PARTS
 from tests.lamps.parts import describe
+from tests.lamps.settings import CURRENT_LIMIT, POWER_ON
 
 
 def _with_operation(product: Product, operation, *, action: bool = False) -> Product:
@@ -183,7 +185,7 @@ async def test_a_device_service_on_several_of_its_lights_runs_once(hass, setup_e
 
 @LAMP
 async def test_relative_swap_service_is_one_shot_and_reports_an_uncertain_result(hass, setup_entry, lamp) -> None:
-    model = _with_operation(PARTS, Operations.swap_bars, action=True)
+    model = _with_operation(PARTS, Operations.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)), action=True)
     with patch.dict(MODELS, {PARTS.sku: model}):
         lamp.power = True
         await setup_loaded(setup_entry, model)
@@ -270,8 +272,12 @@ GRADUAL_14_PARTS = replace(PARTS, describe=partial(describe, gradual_14=True))
 @pytest.mark.parametrize(
     "operation",
     [
-        Operations.power_return("previous", "on", "off", readable=True),
-        Operations.power_return_state("previous", "on", "off"),
+        Operations.power_return(
+            POWER_ON, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+        ),
+        Operations.power_return_state(
+            POWER_ON, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+        ),
     ],
     ids=["selector-0", "selector-2"],
 )
@@ -321,7 +327,16 @@ async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_ent
 @pytest.mark.parametrize("enabled", [False, True], ids=["not-declared", "declared"])
 @LAMP
 async def test_current_limit_is_an_opt_in_read_back_switch(hass, setup_entry, lamp, enabled) -> None:
-    model = _with_operation(PARTS, Operations.current_limit(recover=True)) if enabled else PARTS
+    model = (
+        _with_operation(
+            PARTS,
+            Operations.current_limit(
+                CURRENT_LIMIT, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+            ),
+        )
+        if enabled
+        else PARTS
+    )
     lamp.current_limit = 2  # only a reply byte of 1 enables the limit
     with patch.dict(MODELS, {PARTS.sku: model}):
         await setup_loaded(setup_entry, model)

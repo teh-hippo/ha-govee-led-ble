@@ -120,7 +120,7 @@ def test_styled_observation_is_independent_of_playback_catalogue(protocol, firmw
     model = _lamp(firmware, "2.01.00", protocol)
     selector = 0x13 if protocol else 0x0E
     prefix = bytes((0xAA, 5, selector, 1, 255)) + (b"\x02" if protocol else b"") + bytes.fromhex("03 11 22 33")
-    expected = status.InlineMusicObservation(255, (17, 34, 51), style=style)
+    expected = status.InlineMusicObservation(255, (17, 34, 51), style=style, complete=True)
     assert _reply(model, prefix).inline_music == expected
     music = model.music_spec
     assert music is not None
@@ -191,9 +191,9 @@ def test_expanded_music_boundaries(
     assert ("bloom" in {mode.slug for mode in model.music.modes}) is expanded
     for code in (48, 49):
         prefix = bytes((0xAA, 5, 0x13 if protocol else 0x0E, code, 120, 1, 1, 17, 34, 51))
-        expected = status.InlineMusicObservation(120, None, complete=False) if expanded else None
+        expected = status.InlineMusicObservation(120, None, complete=False, style=0) if expanded else None
         if protocol and not expanded:
-            expected = status.InlineMusicObservation(120, (17, 34, 51), style=1)
+            expected = status.InlineMusicObservation(120, (17, 34, 51), style=1, complete=True)
         assert _reply(model, prefix).inline_music == expected
     if not expanded:
         with pytest.raises(ValueError, match="music mode bloom"):

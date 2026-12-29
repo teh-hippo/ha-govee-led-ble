@@ -6,8 +6,18 @@ from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_gro
 from ...protocol.writers.effect_bodies import Subtype
 from .. import action_labels
 from ..authoring import Slider
-from ..drawing import Canvas, Drawing
-from ..vocab import RED
+from ..drawing import (
+    Area,
+    Canvas,
+    Direction,
+    Drawing,
+    Gradient,
+)
+from ..vocab import (
+    BLUE,
+    GREEN,
+    RED,
+)
 
 _WIRE = schema_root("h7046")
 _WORD = 2
@@ -46,12 +56,49 @@ def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: 
     return serialize(root, _HEADER + sum(_WORD + record.length for record in root.layers))
 
 
+_GRADIENT = Gradient(
+    colours=(RED, GREEN, BLUE),
+    fewest=2,
+    most=3,
+    areas=(
+        Area(
+            0,
+            0,
+            10,
+            5,
+            smallest=(1, 1),
+            directions=(
+                Direction("Up", "up"),
+                Direction("Down", "down"),
+                Direction("Left", "left"),
+                Direction("Right", "right"),
+                Direction("Up and left", "up_left"),
+                Direction("Up and right", "up_right"),
+                Direction("Down and left", "down_left"),
+                Direction("Down and right", "down_right"),
+                Direction("Along the drag", "along_line"),
+            ),
+        ),
+        Area(
+            0,
+            5,
+            5,
+            1,
+            smallest=(1, 1),
+            directions=(
+                Direction("Left", "left"),
+                Direction("Right", "right"),
+                Direction("Along the drag", "along_line"),
+            ),
+        ),
+    ),
+)
+
 DRAWING = Drawing(
     Canvas(10, 6, 3, cells=55, speed_min=0),
     _body,
     duration=Slider(100, 30000, 2000),
     start_action=0,
-    retarget_actions={"all": 0},
     actions={"all": tuple(range(9))},
     action_names=_ACTION_NAMES,
     slowest=0,
@@ -65,4 +112,6 @@ DRAWING = Drawing(
     moving_speed=None,
     subtype=Subtype.native_layers,
     pictures=False,
+    apply_to_all=False,
+    gradient=_GRADIENT,
 ).editor

@@ -1,10 +1,11 @@
 """Catalogue scenes on this lamp."""
 
 from ...protocol.frame import parse, schema_root, serialize
-from ...protocol.transport import Upload
+from ...protocol.transport import Transfer, Upload
 from ...protocol.writers.effect_bodies import Subtype
 from ..catalogue import SceneOperation
-from ..scenes import ALL_LAYERED_OPERATIONS, SceneRoute
+from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours, SceneRoute
+from .recolour import FLAT_PALETTE, POINT_LAYERS
 
 _WIRE = schema_root("h6022")
 MatrixMarker = _WIRE.MatrixMarker
@@ -27,16 +28,37 @@ def upload(param: bytes) -> Upload:
     if not param:
         raise ValueError("matrix scene has no catalogue prefix")
     if param[0] in (MatrixMarker.catalogue_motion, MatrixMarker.catalogue_layers):
-        return Upload(Subtype.native_layers, bytes((MatrixMarker.upload,)) + param[1:])
-    return Upload(Subtype.palette_diy, param[1:])
+        return Upload(
+            Subtype.native_layers,
+            bytes((MatrixMarker.upload,)) + param[1:],
+            Transfer.BYTE_INDEX,
+        )
+    return Upload(
+        Subtype.palette_diy,
+        param[1:],
+        Transfer.BYTE_INDEX,
+    )
 
 
 SCENES = SceneRoute(
-    scene_formats=frozenset(),
+    scene_formats=ANY_FORMAT,
     uploads=True,
     selects_every_scene=False,
     confirm_start=False,
+    upload_reply="status",
     operations=ALL_LAYERED_OPERATIONS | {SceneOperation.NATIVE},
     native_upload=upload,
     native_speeds=set_speed,
+    native_recolour={
+        18: FLAT_PALETTE,
+        33: FLAT_PALETTE,
+        389: FLAT_PALETTE,
+        464: FLAT_PALETTE,
+        693: POINT_LAYERS,
+    },
+    recolouring=SceneColours(
+        offsets=range(0, 331, 30),
+        start=0,
+        by_type={},
+    ),
 )

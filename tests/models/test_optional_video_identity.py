@@ -9,21 +9,32 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.h66a0.video import CALIBRATE_WHITE_BALANCE, OWN_WITH_CALIBRATION
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Pacing
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, RunAction, VideoIntent
 from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
 from tests.lamps import HVIDEO
+from tests.lamps.connection import PACING
 
-PACING = Pacing(reply=0.05, read=0.05, identity_interval=0.0)
+PACING = replace(PACING, reply=0.05, read=0.05)
 PICTURE = MODELS["H6099"]
 
 
 def _calibration(unit, spec, via, read):
-    yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+    yield spec.light(
+        power=via.power,
+        confirm_rgb=None,
+        confirm_white=None,
+        brightness=via.percent(confirm=read.ack),
+        confirm_power=read.power,
+    )
     if unit.wifi_hardware.one_of("6.01.00") and unit.wifi_firmware.below("1.00.22"):
         yield spec.actions(CALIBRATE_WHITE_BALANCE)
         yield OWN_WITH_CALIBRATION
+    yield spec.reports(
+        read.on_connect(Read.POWER),
+        read.polled(every_poll=(Read.POWER,), state=(), segments=()),
+    )
 
 
 CALIBRATION = replace(HVIDEO, describe=_calibration, connection=replace(HVIDEO.connection, pacing=PACING))

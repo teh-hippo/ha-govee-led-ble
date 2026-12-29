@@ -1,7 +1,8 @@
 """Accumulation, paint and palette effects."""
 
+from ..authoring import SAME_FAMILIES
+from ..effects import WAIT_AS_SCENES
 from ..vocab import (
-    MUSIC_PALETTE,
     NATIVE_BODY_SUBTYPE,
     PAINT_BREATHE,
     PAINT_CLOCKWISE,
@@ -25,6 +26,7 @@ from ..vocab import (
     Transfer,
 )
 from .accumulation import AccumulationBody, read
+from .music import MUSIC_PALETTE
 
 PAINT = PaintSpec(
     background=(255, 255, 255),
@@ -49,6 +51,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -58,6 +61,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -67,6 +71,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -77,6 +82,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="all",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_STREAM.offer(
             "clockwise",
@@ -86,6 +92,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="clockwise",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_FLOW.offer(
             "clockwise",
@@ -95,17 +102,25 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="clockwise",
             style_label="Style",
+            speed_min=1,
         ),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )
 
 _FAMILIES = {
-    948: NativeFamily(EffectKind.ACCUMULATION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, read=read, marked=False)
+    948: NativeFamily(
+        EffectKind.ACCUMULATION,
+        Transfer.BYTE_INDEX,
+        NATIVE_BODY_SUBTYPE,
+        read=read,
+        marked=False,
+        before_write_interval=WAIT_AS_SCENES,
+    )
 }
 
 _PRESETS = (

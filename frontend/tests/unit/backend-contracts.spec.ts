@@ -142,7 +142,7 @@ print(json.dumps({
 `], {
     cwd: repositoryRoot,
     encoding: "utf8",
-    maxBuffer: 32 * 1024 * 1024,
+    maxBuffer: 64 * 1024 * 1024,
   }));
 }, BUILD_ALL_LAMPS_MS);
 

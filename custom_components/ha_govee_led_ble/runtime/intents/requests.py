@@ -100,11 +100,14 @@ class Scene:
     key: str  # catalogue selector name
     speed: int | None = None  # a speed option the scene offers; None: its default
     body: bytes | None = None  # the user's own version of the scene; None: the catalogue's
+    colour: int | None = None  # a hue turn the lamp offers; None: where the lamp starts
 
 
 @dataclass(frozen=True)
 class SceneGroups:
     keys: tuple[str, ...]
+    # The lamp's saved version of each, in the same order; None: the catalogue's.
+    saved: tuple[Scene | None, ...] = field(default=(), compare=False)
 
 
 @dataclass(frozen=True)
@@ -178,7 +181,7 @@ class EdgeBrightness:
             return []
         levels = [level & 0xFF for level in self.over(reported or asked)]  # some lamps report signed levels
         if retained and count == len(levels) + len(retained):
-            return guard(m.schema, [video_settings.relative_brightness((*levels, *retained))], m.transfers)
+            return guard(m.schema, [video_settings.relative_brightness((*levels, *retained), b"")], m.transfers)
         return guard(m.schema, [video_settings.relative_brightness(levels, retained or b"")], m.transfers)
 
 
@@ -326,8 +329,7 @@ class LayeredEffect:
     layers: tuple[effect_bodies.Layer, ...]
     code: int
     scene: bool = False
-    reply: LayeredReply = "status"
-    template: bool = False  # a built-in template, sent at its own size
+    reply: LayeredReply = field(kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -345,6 +347,7 @@ class NativeEffect:
     scene: bool = False  # the lamp's own scene, started as a scene; else authored content, started as its route says
     speeds: tuple[int, ...] = ()
     spatial: bool = False
+    colour: int | None = None  # a hue turn, for the lamp's own scene
 
 
 Uploaded = PaintDiy | PaletteDiy | LayeredEffect | NativeEffect | AuthoredUpload

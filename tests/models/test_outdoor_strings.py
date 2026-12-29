@@ -326,7 +326,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
 
 def test_h7046_canvas_takes_one_or_three_colours_for_each_bulb() -> None:
     model = lamp_for("H7046").model
-    assert catalogue(model)["bulb_colours"] is True
+    assert "bulbs" in catalogue(model)
     red, green, blue = [255, 0, 0], [0, 255, 0], [0, 0, 255]
     segments = [[red, green, blue], red, [red, red, red], *[None] * 16, [red, green, blue]]
     content = {"kind": "static_rgb", "segments": segments, "rgb_scale": 100}
@@ -339,7 +339,7 @@ def test_h7046_canvas_takes_one_or_three_colours_for_each_bulb() -> None:
     with pytest.raises(EffectError, match="one colour or 3"):
         compile_content(model, {**content, "segments": [[red, green], *[None] * 19]})
     plain = lamp_for("H617A").model
-    assert "bulb_colours" not in catalogue(plain)
+    assert "bulbs" not in catalogue(plain)
     with pytest.raises(EffectError, match="takes one colour"):
         compile_content(plain, {**content, "segments": [[red, green, blue], *[None] * (plain.segments - 1)]})
 

@@ -119,11 +119,11 @@ export class PanelModel {
     content: EffectContent;
     result: import("./types").EffectCompatibility;
   };
-  public paintColour: RGB = [255, 69, 58];
+  public paintColour?: RGB;  // the user's own brush; unset, the lamp's
   public paintBrushOff = false;
   public paintBlend = false;
   public paintZone = 0;
-  public paintBlendColours: BulbColours = [[255, 69, 58], [255, 159, 10], [255, 214, 10]];
+  public paintBlendColours?: BulbColours;
   public saving = false;
   public applying = false;
   public modalState?: PanelModalState;
@@ -575,15 +575,23 @@ export class PanelModel {
   }
 
   public get bulbColoursAvailable(): boolean {
-    return this.content.kind === "static_rgb" && this.modelCatalogue?.bulb_colours === true;
+    return this.content.kind === "static_rgb" && this.modelCatalogue?.bulbs !== undefined;
   }
 
   public get paintBlendActive(): boolean {
     return this.paintBlend && this.bulbColoursAvailable;
   }
 
+  public get brushColour(): RGB {
+    return this.paintColour ?? this.modelCatalogue!.brush_colour!;
+  }
+
+  public get brushBlend(): BulbColours {
+    return this.paintBlendColours ?? this.modelCatalogue!.bulbs!.brush;
+  }
+
   public get activePaintBrush(): StaticSegmentDraft {
-    if (!this.paintBrushOff) return structuredClone(this.paintBlendActive ? this.paintBlendColours : this.paintColour);
+    if (!this.paintBrushOff) return structuredClone(this.paintBlendActive ? this.brushBlend : this.brushColour);
     return this.content.kind === "static_rgb" ? [0, 0, 0] : null;
   }
 

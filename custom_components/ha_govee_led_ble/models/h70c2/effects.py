@@ -7,7 +7,14 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
-from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    OwnPaletteFamily,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _WIRE = schema_root("h70c2")
 _RGB_SIZE = 3
@@ -63,6 +70,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             1,
@@ -76,6 +84,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             2,
@@ -89,6 +98,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             3,
@@ -102,6 +112,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=3,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             8,
@@ -115,6 +126,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             9,
@@ -128,6 +140,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             10,
@@ -141,6 +154,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             4,
@@ -154,13 +168,14 @@ PALETTE = PaletteSpec(
             rate="sensitivity",
             start_style=8,
             style_label="Style",
+            speed_min=0,
         ),
     ),
-    basic_speed_min=0,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )
 
 PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE = replace(

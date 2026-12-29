@@ -1,8 +1,15 @@
 """The music effects the invented lamps make, each with all of its own numbers."""
 
 from custom_components.ha_govee_led_ble.models import music_labels
+from custom_components.ha_govee_led_ble.models.music import BY_LAMP
 from custom_components.ha_govee_led_ble.models.vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
     MusicCode,
     MusicMode,
     PianoKeyCount,
@@ -14,7 +21,9 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     piano_keys,
     separation,
 )
+from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 
+MUSIC_PALETTE = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 LONG_STRIP = 30  # lights
 FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
 
@@ -29,6 +38,8 @@ def separation_mode(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -44,6 +55,8 @@ def hopping_mode(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -63,6 +76,8 @@ def piano_mode(lights: int, *, keys: Span, speed: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -77,11 +92,13 @@ def fountain_mode(lights: int) -> MusicMode:
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
         directions=FOUNTAIN_DIRECTIONS,
         direction="two_way",
-        direction_labels={"two_way": "Two-way"},
+        direction_labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "two_way": "Two-way"},
         speed=speed,
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -96,4 +113,6 @@ def day_and_night_mode(pieces: int, *, count: Span | None, speed: Span) -> Music
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )

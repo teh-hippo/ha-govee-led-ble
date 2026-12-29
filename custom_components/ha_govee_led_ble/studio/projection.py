@@ -1,14 +1,17 @@
 """Per-device Effect Studio facts derived from a resolved model."""
 
+from dataclasses import asdict
 from typing import Any
 
 from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
 from ..effects.templates import native_template_id
+from ..models.authoring import SAME_FAMILIES
 from ..models.layered_presets import LayerLimits
 from ..models.music import NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
+from ..models.static_colour import BulbChoices
 from ..models.video import VIDEO_ZONES, Video, VideoControl
 from ..models.vocab import (
     Capability,
@@ -54,6 +57,10 @@ def catalogue(model: Resolved) -> dict[str, Any]:
                     "content": native_content(preset.body, preset.family),
                 }
             )
+    if "drawing" in authored:
+        if model.brush is None:
+            raise ValueError(f"{model.sku} offers drawing without a brush colour")
+        authored["drawing"] = {**authored["drawing"], "ink": list(model.brush)}
     custom_kinds = [
         str(kind)
         for kind in dict.fromkeys((*EffectKind, *model.effects))
@@ -69,12 +76,25 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         "palette": _palette(model),
         "layered": _layered(model),
         "layer_limits": _layer_limits(model.layer_limits),
-        **({"bulb_colours": True} if model.static_colour and model.static_colour.write_bulbs else {}),
+        **({"bulbs": _bulbs(colour.bulbs)} if (colour := model.static_colour) and colour.bulbs else {}),
+        **_brush(model, STATIC_RGB_KIND in custom_kinds),
         **authored,
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
         "music": _music(model),
         "video": _video(model),
     }
+
+
+def _bulbs(bulbs: BulbChoices) -> dict[str, Any]:
+    return {"brush": [list(c) for c in bulbs.brush], "zones": list(bulbs.zones), "looks": dict(bulbs.looks)}
+
+
+def _brush(model: Resolved, segments: bool) -> dict[str, Any]:
+    if not segments and _painted(model) is None:
+        return {}
+    if model.brush is None:
+        raise ValueError(f"{model.sku} offers painting without a brush colour")
+    return {"brush_colour": list(model.brush)}
 
 
 def _editable(model: Resolved, kind: EffectName, authored: dict[str, Any]) -> bool:
@@ -146,7 +166,12 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
             {
                 "sections": {
                     "names": list(model.palette.combined_names),
-                    "effects": _effects(model.palette, model.palette.combined_families),
+                    "effects": _effects(
+                        model.palette,
+                        model.palette.families
+                        if model.palette.combined_families == SAME_FAMILIES
+                        else model.palette.combined_families,
+                    ),
                     "start_effect": model.palette.combined_start,
                 }
             }
@@ -154,7 +179,7 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
             else {}
         ),
         "start_effect": model.palette.start_effect,
-        "speed_min": 0,
+        "speed_min": model.palette.combined_speed_min,
         "speed_max": PERCENT_MAX,
     }
 
@@ -167,11 +192,11 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "family": family.code,
             "category": "single_layer",
             "rate": family.rate,
-            "rate_min": family.fixed_speed or palette.minimum_speed(family),
+            "rate_min": family.speed_min if family.fixed_speed is None else family.fixed_speed,
             "rate_default": family.speed_default,
             **({"palette_default": [*map(list, family.colours_default)]} if family.colours_default else {}),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
-            "rate_max": family.fixed_speed or PERCENT_MAX,
+            "rate_max": PERCENT_MAX if family.fixed_speed is None else family.fixed_speed,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **(
                 {
@@ -214,8 +239,29 @@ def _layer_limits(limits: LayerLimits | None) -> dict[str, Any] | None:
         "brightness_patterns": limits.brightness_patterns,
         "brightness_orders": list(limits.brightness_orders),
         "movement_directions": list(limits.movement_directions),
-        "blank_layer": preset_layer_content(limits.blank),
+        "brightness_types": list(limits.brightness_types),
+        "distributions": [{"label": label, "directed": directed} for label, directed in limits.distributions],
+        "blank_layer": _blank_layer(limits),
+        "move_distance": asdict(limits.move_distance),
+        "fill_patterns": [asdict(pattern) for pattern in limits.fill_patterns],
+        "editor_lights": limits.editor_lights,
     }
+
+
+def _blank_layer(limits: LayerLimits) -> dict[str, Any]:
+    """The lamp's blank layer, its fill pattern holding what that pattern starts with."""
+    content = preset_layer_content(limits.blank)
+    selection = content["selection"]
+    for pattern in limits.fill_patterns:
+        if pattern.type != selection["type"]:
+            continue
+        for parameter in pattern.parameters:
+            value = parameter.opening(limits.editor_lights)
+            if parameter.key == "quantity":  # spans both bytes
+                selection["param_1"], selection["param_2"] = divmod(value, 256)
+            else:
+                selection[parameter.key] = value
+    return content
 
 
 def _layered(model: Resolved) -> dict[str, Any] | None:
@@ -223,7 +269,7 @@ def _layered(model: Resolved) -> dict[str, Any] | None:
         return None
     assert model.layer_limits is not None
     return {
-        "default_layer": preset_layer_content(model.layer_limits.blank),
+        "default_layer": _blank_layer(model.layer_limits),
         "templates": [
             {
                 "id": f"template:native-diy:{preset.preset_id}",
@@ -256,9 +302,10 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
         "available": True,
         "colour": "specified" in mode.colour_modes,
         **({"colour_default": list(mode.default_colour)} if mode.default_colour else {}),
+        "starts_fixed": mode.default_colour_mode == "specified",
         **({"colour_fixed": True} if mode.colour_modes == ("specified",) else {}),
         **(
-            {"colour_targets": [{"id": key, "label": key.replace("_", " ").title()} for key in mode.colour_targets]}
+            {"colour_targets": [{"id": key, "label": mode.colour_target_labels[key]} for key in mode.colour_targets]}
             if mode.colour_targets
             else {}
         ),
@@ -304,13 +351,11 @@ def _music_parameter(mode: MusicMode, name: str, spec: MusicParameterSpec) -> di
         "kind": spec.kind,
         "label": label,
         "default": default,
-        "min": spec.minimum,
-        "max": spec.maximum,
         "options": list(spec.options),
         "option_labels": [choice.label for choice in parts]
         if parts
-        else [spec.labels.get(option, _words(option)) for option in spec.options],
-        **({"counted": spec.counted} if spec.kind == "number" else {}),
+        else [spec.labels[option] for option in spec.options],
+        **({"min": spec.minimum, "max": spec.maximum, "counted": spec.counted} if spec.kind == "number" else {}),
     }
 
 
@@ -372,11 +417,11 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         label = "Capture region"
         if captures := video.contract.captures:
             label, field_label, partial = captures.title, captures.label, captures.partial
-            choices = tuple((name, name.title()) for name, _value in captures.choices)
+            choices = tuple((name, captures.labels[name]) for name, _value in captures.choices)
             key, default = "capture_mode", captures.start
         else:
             field_label = "Capture area"
-            key, default, partial = "full_screen", bool(defaults.whole_screen), video.fresh is not None
+            key, default, partial = "full_screen", bool(defaults.whole_screen), video.contract.partial_edits
             assert video.contract.area_labels
             choices = tuple(zip((True, False), video.contract.area_labels, strict=True))
         return scalar(
@@ -409,7 +454,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                     "max": video.contract.levels[1],
                 },
             },
-            partial=video.fresh is not None,
+            partial=video.contract.partial_edits,
         )
     if setting is VideoSetting.WHOLE_RELATIVE_BRIGHTNESS:
         level = video.contract.brightness or video.whole_brightness
@@ -466,7 +511,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         return scalar(
             "Saturation",
             number(setting.value, "Saturation", defaults.saturation, *video.contract.levels),
-            partial=video.fresh is not None,
+            partial=video.contract.partial_edits,
         )
     if setting is VideoSetting.WHITE_BALANCE:
         balance = video.white_balance

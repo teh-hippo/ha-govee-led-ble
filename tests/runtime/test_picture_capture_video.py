@@ -12,8 +12,9 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.video import PictureVideo
-from custom_components.ha_govee_led_ble.models.vocab import SAME_TONE_DETECTION, Pacing
+from custom_components.ha_govee_led_ble.models.vocab import ACK, SAME_TONE_DETECTION, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -25,6 +26,7 @@ from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
 from tests.identified import resolve_for
 from tests.lamps import PARTS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.connection import PACING, scheduled
 from tests.lamps.picture import BLANK_SCREEN_TIMERS, CAPTURE_REGION_VIDEO
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
@@ -41,24 +43,29 @@ def _picture(unit, spec, via, read, *, settings=False):
         white=via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False),
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        brightness=via.percent(confirm=read.ack),
+        confirm_power=read.power,
     )
     yield spec.video(
-        ("movie", "game"),
+        (("movie", "Movie"), ("game", "Game")),
         _FORGETFUL,
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if settings else None,
+        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if settings else None,
         blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
         if settings
         else None,
         border=None,
+        mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
+        confirm=read.mode,
     )
     yield spec.reports(read.mode, read.video)
+    yield spec.reports(*scheduled(read, Read.POWER, Read.COLOUR_MODE))
 
 
 def _product(*, settings=False):
     return paced(
         replace(PARTS, sku="HPICTURE", describe=partial(_picture, settings=settings)),
-        Pacing(reply=0.05, read=0.05, identity_interval=0.0),
+        replace(PACING, reply=0.05, read=0.05),
     )
 
 

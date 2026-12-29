@@ -27,6 +27,7 @@ export type ScenePreviewRequest =
       scene: SceneSummary;
       speedIndex: number | null;
       direction?: number;
+      colourOffset?: number;
     }
   | {
       kind: "snapshot";
@@ -214,7 +215,7 @@ export function nativeSceneActions(
 }
 
 export function sceneHasParameterSurface(scene: SceneSummary): boolean {
-  return scene.speed !== null || scene.directions.length > 0;
+  return scene.speed !== null || scene.directions.length > 0 || Boolean(scene.recolouring);
 }
 
 export function clonePaletteSceneContent(content: PaletteSceneContent): PaletteSceneContent {
@@ -239,6 +240,12 @@ export function cloneSceneContent(content: SceneContent): SceneContent {
     return cloneLayeredSceneContent(content);
   }
   return { ...content, template: { ...content.template } };
+}
+
+// The lamp's start is left unnamed, as the server leaves it.
+export function sceneContentAtColour(content: SceneContent, offset: number, start: number): SceneContent {
+  const { colour_offset: _previous, ...copy } = cloneSceneContent(content);
+  return (offset === start ? copy : { ...copy, colour_offset: offset }) as SceneContent;
 }
 
 export function sceneContentAtSpeed(content: SceneContent, speedIndex: number | null): SceneContent {
@@ -296,6 +303,9 @@ export function buildScenePreviewRequest(
         scene: state.selectedScene,
         speedIndex: state.speedIndex,
         ...(content.direction === undefined ? {} : { direction: content.direction }),
+        ...(state.selectedScene.recolouring
+          ? { colourOffset: content.colour_offset ?? state.selectedScene.recolouring.start }
+          : {}),
       }
     : {
         kind: "snapshot",

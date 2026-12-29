@@ -140,8 +140,8 @@ def test_name_chosen_controller_has_no_inline_music_settings() -> None:
 @pytest.mark.parametrize("firmware", ["2.03.99", "2.04.00"])
 def test_gbk_dynamic_and_soft_use_onboard_rhythm_styles(protocol_id: tuple[int, int], firmware: str) -> None:
     model = _lamp("GBK_", protocol_id, firmware, "2.01.00")
-    assert frames(model, MusicIntent("dynamic", 42, colour=(12, 34, 56)))[1:] == [_frame("330513002a00010c2238")]
-    assert frames(model, MusicIntent("soft", 50))[1:] == [_frame("3305130132")]
+    assert frames(model, MusicIntent("dynamic", 42, colour=(12, 34, 56))) == [_frame("330513002a00010c2238")]
+    assert frames(model, MusicIntent("soft", 50)) == [_frame("3305130132")]
 
 
 @pytest.mark.parametrize(
@@ -157,7 +157,7 @@ def test_v24_effect_upload_has_the_reference_palette_and_style_before_start(
     mode: str, calm: bool | None, code: str, tail: str
 ) -> None:
     model = _lamp("GBK_", (10, 1), "2.04.00", "2.01.00")
-    assert frames(model, MusicIntent(mode, calm=calm))[1:] == [
+    assert frames(model, MusicIntent(mode, calm=calm)) == [
         _frame(f"a300010241{code}07ff0000ff7f00ffff0000ff00"),
         _frame(f"a3ff0000ff00ffff8b00ff{tail}"),
         _frame(f"330513{code}63"),
@@ -222,7 +222,7 @@ async def test_device_picker_ack_then_conflicting_style_clears_saved_name(
     await saved(client, "Gentle", {"kind": "music", "mode": "soft", "sensitivity": 50})
     lamp.written.clear()
     state = await call(hass, entity, effect="Gentle")
-    assert lamp.written == [_frame("330101"), _frame("3305130132")]
+    assert lamp.written == [_frame("3305130132")]
     assert state.attributes["effect"] == "Gentle" and not state.attributes.get("assumed_state")
     lamp.clients[-1].notify(_frame("aa051300320100"))
     await hass.async_block_till_done()

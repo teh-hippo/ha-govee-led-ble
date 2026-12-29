@@ -100,6 +100,7 @@ SOUNDS = (
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     ),
     Setting(
         "local_sound_enabled",
@@ -110,6 +111,7 @@ SOUNDS = (
         recover=True,
         readable=True,
         trusts_ack=False,
+        required=False,
     ),
     Setting(
         "local_sound_playback",
@@ -120,6 +122,7 @@ SOUNDS = (
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     ),
     Setting(
         "local_volume",
@@ -129,5 +132,6 @@ SOUNDS = (
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     ),
 )

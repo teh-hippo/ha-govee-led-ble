@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..own_protocol import OwnProtocol, OwnSetting, Recall
-from ..vocab import LevelSwitchSpec
+from ..vocab import ACK, LevelSwitchSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -61,6 +61,7 @@ OWN = OwnProtocol(
             _shows,
             recall=Recall("level", _LEVEL, PERCENT_MAX),
             spec=LevelSwitchSpec("low_blue_light", _ENABLED, _LEVEL, (1, PERCENT_MAX)),
+            confirm=ACK,
         )
     },
     queries={"low_blue_light": _query},

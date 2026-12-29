@@ -7,7 +7,7 @@ from typing import Any
 from .. import load_generated_class
 from ..converters import Rgb
 from ..frame import SharedValues, child, parse, parse_child, parse_exact, rgb_node, serialize
-from ..transport import Upload, fragment_byte_indexed, fragment_counted
+from ..transport import Transfer, Upload, fragment_byte_indexed, fragment_counted
 
 EffectBodies = load_generated_class("effect_bodies", "EffectBodies")
 Selectors = load_generated_class("selectors", "Selectors")
@@ -30,7 +30,7 @@ SelectType = SharedValues.SelectType
 @dataclass(frozen=True)
 class QuantitySelection:
     quantity: int
-    continuous: bool = False
+    continuous: bool
 
 
 @dataclass(frozen=True)
@@ -90,23 +90,6 @@ class SpeedPage:
     ripple_colour: tuple[int, ...] = ()
 
 
-@dataclass(frozen=True, kw_only=True)
-class LayerFit:
-    """How far a lamp's authored layers reach on the ICs it has installed."""
-
-    most_random: int  # most ICs a random selection lights
-    lights_per_segment: int  # a segment selection needs this many ICs per segment
-    spare_lights: int  # a custom gap or a movement interval spans every IC but these
-
-
-@dataclass(frozen=True)
-class SceneGeometry:
-    """Installed geometry an authored layered effect is fitted to, and the lamp's rules for fitting it."""
-
-    physical_ic_count: int
-    fit: LayerFit
-
-
 def apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> None:
     """Each value a speed option lists replaces the layer's; a list without that option leaves it."""
     for page in pages:
@@ -124,31 +107,7 @@ def apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> No
                 layer.brightness_blocks[block].speed = values[index]
 
 
-def _area_ics(layer: Any, ic: int) -> int:
-    width = layer.applied_area.width_tenths or FULL_WIDTH_TENTHS
-    return ic if width == FULL_WIDTH_TENTHS else ic // FULL_WIDTH_TENTHS * width
-
-
-def _fit(layer: Any, ic: int, fit: LayerFit) -> None:
-    """Clamp selections and movement to the installed ICs."""
-    area_ic = max(0, _area_ics(layer, ic))
-    params = layer.selection.parameters
-    if isinstance(params, SharedValues.QuantitySelection):
-        limit = area_ic // fit.lights_per_segment if layer.selection.select_type == SelectType.segment else area_ic
-        params.quantity = min(params.quantity, limit)
-    elif isinstance(params, SharedValues.RandomSelection) and params.maximum > min(area_ic, fit.most_random):
-        params.maximum = min(area_ic, fit.most_random)
-        params.minimum = min(params.minimum, params.maximum)
-    elif isinstance(params, SharedValues.CustomSelection):
-        params.piece_ics = min(params.piece_ics, area_ic)
-        params.gap_ics = min(params.gap_ics, max(0, area_ic - fit.spare_lights))
-    for movement in (layer.selected_area_movement, layer.overall_movement):
-        movement.interval = min(movement.interval, max(0, area_ic - fit.spare_lights))
-
-
-def layered_scene(
-    param: bytes, pages: Sequence[SpeedPage], speed_index: int | None, *, compose: bool = False
-) -> Upload:
+def layered_scene(param: bytes, pages: Sequence[SpeedPage], speed_index: int | None, *, compose: bool) -> Upload:
     """Compose carries its upload subtype as the catalogue body's first byte."""
     if compose:
         container = parse(EffectBodies.ComposeScene, param)
@@ -157,12 +116,25 @@ def layered_scene(
         root, size, subtype = parse(EffectBodies.LayeredEffect, param), len(param), Subtype.layered_effect
     if speed_index is not None:
         apply_speed([record.body for record in root.records], pages, speed_index)
-    return Upload(subtype, serialize(root, size))
+    return Upload(
+        subtype,
+        serialize(root, size),
+        Transfer.BYTE_INDEX,
+    )
+
+
+def composed_scene(param: bytes, pages: Sequence[SpeedPage], speed: int | None) -> Upload:
+    """A composed scene's catalogue body as it stands, at the chosen speed."""
+    return layered_scene(param, pages, speed, compose=True)
 
 
 def graffiti_scene(param: bytes) -> Upload:
     root = parse(EffectBodies.GraffitiScene, param)
-    return Upload(Subtype.graffiti_scene, serialize(root.body, len(root._raw_body)))
+    return Upload(
+        Subtype.graffiti_scene,
+        serialize(root.body, len(root._raw_body)),
+        Transfer.BYTE_INDEX,
+    )
 
 
 @dataclass(frozen=True)
@@ -189,12 +161,12 @@ class Layer:
     excess: bytes
 
 
-def layered_effect(layers: Sequence[Layer], geometry: SceneGeometry | None) -> list[bytes]:
-    """Upload authored layers, fitted to the installed geometry."""
-    return fragment_byte_indexed(Subtype.layered_effect, layered_effect_body(layers, geometry))
+def layered_effect(layers: Sequence[Layer]) -> list[bytes]:
+    """Upload authored layers as they are."""
+    return fragment_byte_indexed(Subtype.layered_effect, layered_effect_body(layers))
 
 
-def layered_effect_body(layers: Sequence[Layer], geometry: SceneGeometry | None) -> bytes:
+def layered_effect_body(layers: Sequence[Layer]) -> bytes:
     """Serialise authored layers without the upload envelope."""
     root = EffectBodies.LayeredEffect()
     root.num_records = len(layers)
@@ -225,9 +197,6 @@ def layered_effect_body(layers: Sequence[Layer], geometry: SceneGeometry | None)
         record.len_body = body.encoded_size
         root.records.append(record)
     root.padding = []
-    if geometry is not None:
-        for record in root.records:
-            _fit(record.body, geometry.physical_ic_count, geometry.fit)
     return serialize(root, root.header_size + sum(record.encoded_size for record in root.records))
 
 
@@ -238,7 +207,7 @@ def paint_diy(
     background: Rgb,
     groups: Sequence[tuple[Rgb, Sequence[int]]],
     *,
-    wrap: bool = False,
+    wrap: bool,
 ) -> list[bytes]:
     """Upload a painted DIY body: groups of zero-based segments sharing one fill.  With `wrap`, each count and
     segment keeps only its low byte, so one past 255 is sent as its remainder after 256."""
@@ -338,7 +307,11 @@ def _fill_palette(
 
 def palette_scene(param: bytes) -> Upload:
     """Upload a type-1 catalogue scene."""
-    return Upload(Subtype.palette_scene, serialize(parse(EffectBodies.PaletteScene, param), len(param)))
+    return Upload(
+        Subtype.palette_scene,
+        serialize(parse(EffectBodies.PaletteScene, param), len(param)),
+        Transfer.BYTE_INDEX,
+    )
 
 
 def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | str | Rgb]) -> list[bytes]:

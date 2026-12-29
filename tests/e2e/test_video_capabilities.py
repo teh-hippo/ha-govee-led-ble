@@ -25,6 +25,7 @@ from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import Captures, PictureVideo
+from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
@@ -117,14 +118,32 @@ def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
 )
 def test_selectable_video_catalogue(title, label, names, partial) -> None:
     captures = Captures(
-        tuple((name.lower(), name) for name in names), title, label, partial=bool(partial), start=names[0].lower()
+        tuple((name.lower(), name) for name in names),
+        title,
+        label,
+        partial=bool(partial),
+        start=names[0].lower(),
+        labels={name.lower(): name for name in names},
     )
 
     def selectable(unit, spec, via, read):
-        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+        yield spec.light(
+            power=via.power,
+            confirm_rgb=None,
+            confirm_white=None,
+            brightness=via.percent(confirm=read.ack),
+            confirm_power=read.power,
+        )
         fresh = replace(cast(PictureVideo, CAPTURE_REGION_VIDEO.fresh), start=captures.start_value)
         contract = replace(CAPTURE_REGION_VIDEO, captures=captures, fresh=fresh, area_labels=None)
-        yield spec.video(("movie",), contract, border=None, sound=False)
+        yield spec.video(
+            (("movie", "Movie"),),
+            contract,
+            border=None,
+            sound=False,
+            confirm=read.mode,
+            mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
+        )
         yield spec.reports(read.mode, read.video)
 
     model = resolve_for(replace(MODEL, describe=selectable))
@@ -732,7 +751,7 @@ async def test_a_video_write_keeps_what_the_lamp_reports(
     lamp.power = True
     lamp.mode = reported
     if reported is not None:
-        lamp.blank_screen = bytes([1, 1, 5, 0, 60, 0])  # on, low brightness after 5 s, same tone after 60 s
+        lamp.blank_screen = bytes([1, 1, 5, 0, 240, 0])  # on, low brightness after 5 s, same tone after 240 s
     await setup_loaded(setup_entry, MODEL)
 
     await call(hass, ENTITY, effect="Game")
@@ -742,7 +761,7 @@ async def test_a_video_write_keeps_what_the_lamp_reports(
         client = await hass_ws_client(hass)
         await saved(client, "Film night", {**MOVIE, "blank_screen": True})
         await apply_custom_effect(hass, ENTITY, effect="film night")
-        assert lamp.blank_screen == bytes([1, 1, 5, 0, 60, 0])
+        assert lamp.blank_screen == bytes([1, 1, 5, 0, 240, 0])
 
 
 @pytest.mark.parametrize(

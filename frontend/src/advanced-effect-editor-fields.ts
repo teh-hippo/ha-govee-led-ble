@@ -5,37 +5,28 @@ import {
   type AdvancedHelpKey,
 } from "./advanced-help";
 import {
-  isKnownSelectionType,
-  KNOWN_SELECTION_TYPES,
+  fillBounds,
   selectionQuantity,
   withSelectionQuantity,
 } from "./advanced-effect-model";
 import {
   DISTRIBUTION_COLOUR_FIELDS,
-  FILL_PATTERN_LABELS,
-  fillPatternParameters,
 } from "./advanced-effect-editor-model";
 import "./info-control";
 import type { SliderControlChange } from "./slider-control";
-import type { EffectLayer } from "./types";
+import type { EffectLayer, LayerLimits } from "./types";
 import { clampInteger } from "./ui-utils";
-
-export {
-  FILL_PATTERN_LABELS,
-  FILL_PATTERN_PARAMETERS,
-  fillPatternParameters,
-  type FillPatternParameter,
-  type FillPatternParameterKey,
-} from "./advanced-effect-editor-model";
 
 export function renderFillPatternControls(
   layer: EffectLayer,
+  patterns: LayerLimits["fill_patterns"],
+  lights: number | null,
   disabled: boolean,
   update: (update: Partial<EffectLayer["selection"]>) => void,
+  choose: (pattern: LayerLimits["fill_patterns"][number]) => void,
 ): TemplateResult {
   const selection = layer.selection;
-  const knownType = isKnownSelectionType(selection.type);
-  const parameters = fillPatternParameters(selection.type);
+  const chosen = patterns.find((pattern) => pattern.type === selection.type);
   return html`
     <div class="fill-pattern-controls parameter-stack">
       <div class="subsection-heading">
@@ -46,36 +37,41 @@ export function renderFillPatternControls(
         ${renderFieldLabel("Type", "fillPatternType")}
         <select
           aria-label="Fill pattern type"
-          .value=${knownType ? String(selection.type) : ""}
+          .value=${chosen ? String(selection.type) : ""}
           ?disabled=${disabled}
-          @change=${(event: Event) => update({ type: Number((event.target as HTMLSelectElement).value) })}
+          @change=${(event: Event) => {
+            const type = Number((event.target as HTMLSelectElement).value);
+            const pattern = patterns.find((each) => each.type === type);
+            if (pattern) choose(pattern);
+          }}
         >
-          ${knownType
+          ${chosen
             ? nothing
             : html`<option value="" disabled .selected=${true}>Choose a type</option>`}
-          ${KNOWN_SELECTION_TYPES.map((value) => html`
-            <option value=${value} .selected=${selection.type === value}>${FILL_PATTERN_LABELS[value]}</option>
+          ${patterns.map((pattern) => html`
+            <option value=${pattern.type} .selected=${selection.type === pattern.type}>${pattern.label}</option>
           `)}
         </select>
       </label>
-      ${parameters.map(([key, label, help]) =>
-        renderNumberField(
+      ${chosen?.parameters.map((parameter) => {
+        const { key, label } = parameter;
+        return renderNumberField(
           label,
-          key === "quantity" ? selectionQuantity(selection) : selection[key],
+          key === "quantity" ? selectionQuantity(selection) : selection[key as "param_1" | "param_2"],
           (value) => update(key === "quantity" ? withSelectionQuantity(value) : { [key]: value }),
           disabled,
-          { help, maximum: key === "quantity" ? 65535 : 255 },
-        ),
-      )}
+          fillBounds(parameter, layer, lights),
+        );
+      })}
     </div>
   `;
 }
 
 export function renderDistribution(
-  layer: EffectLayer, disabled: boolean, updateDistribution: (update: Partial<EffectLayer["distribution"]>) => void, updateLayer: (update: Partial<EffectLayer>) => void,
+  layer: EffectLayer, methods: LayerLimits["distributions"], disabled: boolean, updateDistribution: (update: Partial<EffectLayer["distribution"]>) => void, updateLayer: (update: Partial<EffectLayer>) => void,
 ): TemplateResult {
   const method = layer.distribution.method;
-  const knownMethod = method >= 0 && method <= 3;
+  const knownMethod = Object.hasOwn(methods, method);
   return html`
     <section class="card">
       <div class="section-heading">
@@ -93,13 +89,10 @@ export function renderDistribution(
             ${knownMethod
               ? nothing
               : html`<option value="" disabled .selected=${true}>Choose a method</option>`}
-            <option value="0">Unified</option>
-            <option value="1">By IC</option>
-            <option value="2">By Segment</option>
-            <option value="3">By Segment with Gradient</option>
+            ${methods.map(({ label }, value) => html`<option value=${value}>${label}</option>`)}
           </select>
         </label>
-        ${method >= 1 && method <= 3
+        ${methods[method]?.directed
           ? html`
               <label class="field">
                 <span>Direction</span>

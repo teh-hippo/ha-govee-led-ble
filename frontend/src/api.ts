@@ -288,6 +288,7 @@ export class EffectStudioApi {
     scene: SceneSummary,
     speedIndex: number | null,
     direction?: number,
+    colourOffset?: number,
   ): Promise<void> {
     await this.call("preview/apply", {
       session_id: sessionId,
@@ -297,6 +298,7 @@ export class EffectStudioApi {
       effect_id: scene.effect_id,
       ...(speedIndex === null ? {} : { speed_index: speedIndex }),
       ...(direction === undefined ? {} : { direction }),
+      ...(colourOffset === undefined ? {} : { colour_offset: colourOffset }),
       updated_at: new Date().toISOString(),
     });
   }

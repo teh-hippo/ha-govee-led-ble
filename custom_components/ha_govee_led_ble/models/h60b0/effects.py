@@ -7,12 +7,13 @@ from typing import Any
 
 from ...protocol.converters import PERCENT_MAX, Rgb
 from ...protocol.frame import child, parse_child, parse_exact, rgb_node, schema_root, serialize
-from ...protocol.transport import Upload
+from ...protocol.transport import Transfer, Upload
 from ...protocol.writers.effect_bodies import EffectBodies, SpeedPage, Subtype, apply_speed, layered_scene
-from ..catalogue import SceneOperation
+from ..catalogue import SceneOperation, SceneType
 from ..editing import Editor, EffectError, integer, rgb
-from ..music import MUSIC_PALETTE
-from ..scenes import SceneRoute
+from ..scenes import SceneColours, SceneRoute
+from .music import MUSIC_PALETTE
+from .recolour import RIPPLE_SCENE
 
 _WIRE = schema_root("h60b0")
 _MAX_COLOURS = 8
@@ -172,7 +173,11 @@ def _is_ripple(param: bytes) -> bool:
 
 def _scene(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> Upload:
     if _is_ripple(param):
-        return Upload(Subtype.ripple_scene, _ripple(param, pages, option))
+        return Upload(
+            Subtype.ripple_scene,
+            _ripple(param, pages, option),
+            Transfer.BYTE_INDEX,
+        )
     return layered_scene(param, pages, option, compose=True)
 
 
@@ -181,8 +186,14 @@ SCENES = SceneRoute(
     uploads=True,
     selects_every_scene=False,
     confirm_start=False,
+    upload_reply="status",
     operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}),
     compose=_scene,
+    recolouring=SceneColours(
+        offsets=range(0, 331, 30),
+        start=0,
+        by_type={SceneType.COMPOSE: RIPPLE_SCENE},
+    ),
 )
 
 
@@ -275,6 +286,8 @@ def _template(kind: _Kind, target: str) -> dict[str, Any]:
         template["flow_rate"] = 50
     if _base(target) == "gleam":
         template["background"] = list(kind.gleam_background)
+    if kind is _SECTION and target == "meteor":
+        template["colourful"] = False
     return template
 
 
@@ -294,6 +307,7 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
         "target": target,
         "palette": [kind.least(target), _MAX_COLOURS],
         "speed": [_SLOWEST, PERCENT_MAX],
+        "speed_start": kind.speeds.get(target, 50),
         "flow_rate": [0, PERCENT_MAX],
     }
     if _directions(target):
@@ -303,7 +317,7 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
     if _base(target) == "gleam":
         item["background"] = list(kind.gleam_background)
     if kind is _SECTION and target == "meteor":
-        item["colourful"] = False
+        item["colourful"] = True  # beside a top effect it starts colourful; on its own it does not
     if target in _TOP:
         item["companions"] = list(kind.companions)
     return item

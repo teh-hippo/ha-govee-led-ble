@@ -2,10 +2,12 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..music_replies import described_music
 from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
-from ..status import Connection, ConnectRead, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
 from ..vocab import (
+    RED,
     RGB_WHITE,
     Span,
     colour_from_mode_reply,
@@ -22,15 +24,29 @@ from .scenes import SCENES
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
     yield spec.layout(lights=520)
@@ -47,6 +63,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     yield spec.settings(CURTAIN_DIRECTION)
 
@@ -55,7 +72,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         SCENES,
         confirm=read.mode,
         speed_names=(),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         EXTENDED_MUSIC if unit.firmware.at_least("1.00.23") else MUSIC,
         sensitivity=Span(0, 99, 99),
@@ -64,21 +84,48 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="meteor_shower",
+        start=None,
+        upload_reply="status",
     )
     yield spec.design(
-        unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.drawing(editor=DRAWING),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).sent_as("a3"),
+        confirm=read.mode,
     )
     yield spec.design(
-        unit.menu.palettes(PALETTE, combined=False), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=False),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).sent_as("a3"),
+        confirm=read.mode,
     )
-    yield spec.design(Menu("gif", editor=GIF), via.upload_then_start("a3 batched", slots=DIY_SLOTS), confirm=read.mode)
+    yield spec.design(
+        Menu("gif", editor=GIF),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).sent_as("a3 batched"),
+        confirm=read.mode,
+    )
 
-    on_connect = read.on_connect(
-        ConnectRead(Read.BRIGHTNESS, optional=False, unless_known=False),
-        ConnectRead(Read.POWER, optional=False, unless_known=False),
-        ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),
+    yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.BRIGHTNESS, Read.POWER, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
     )
-    yield spec.reports(read.mode, on_connect)
 
 
 def identify(evidence: Advertised) -> Decision:

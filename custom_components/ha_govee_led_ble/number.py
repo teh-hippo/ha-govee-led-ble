@@ -1,7 +1,5 @@
 """Installation numbers, such as the light count of a cuttable strip."""
 
-from collections.abc import Sequence
-
 from homeassistant.components.number import NumberEntity, NumberMode, RestoreNumber
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
@@ -49,42 +47,41 @@ class GoveeNumber(GoveeEntity, NumberEntity):
 
     _attr_entity_category = EntityCategory.CONFIG
     _attr_mode = NumberMode.BOX
-    _attr_native_min_value = 1.0
-    _attr_native_step = 1.0
     _attr_native_unit_of_measurement = None
 
     def __init__(self, coordinator: GoveeCoordinator, control: ControlName, spec: NumberSpec) -> None:
         super().__init__(coordinator)
         self._control = control
         self._register = spec.register
-        self._bounds = spec.bounds
-        if spec.bounds:
-            self._attr_native_min_value = float(spec.bounds[0])
+        if spec.register is None:  # the counts the lamp's installation takes
+            declared = (variant.installation for variant in coordinator.model.variants)
+            installed = next(each for each in declared if each is not None and each.control == control)
+            self._declared = installed.counts
+        else:
+            assert spec.bounds is not None
+            self._declared = range(spec.bounds[0], spec.bounds[1] + 1)
         self._attr_translation_key = control
         self._attr_unique_id = f"{self.addr}_{control}"
         self._attr_entity_registry_enabled_default = spec.enabled_default
 
     @property
-    def _counts(self) -> Sequence[int] | None:
-        if self._register is not None or (installation := self.coordinator.resolved.installation) is None:
-            return None
-        return installation.counts
+    def _values(self) -> range:
+        installation = self.coordinator.resolved.installation
+        counts = installation.counts if self._register is None and installation else self._declared
+        assert isinstance(counts, range)
+        return counts
 
     @property
     def native_min_value(self) -> float:
-        counts = self._counts
-        return float(counts[0]) if counts else self._attr_native_min_value
+        return float(self._values[0])
 
     @property
     def native_step(self) -> float:
-        counts = self._counts
-        return float(counts.step) if isinstance(counts, range) else self._attr_native_step
+        return float(self._values.step)
 
     @property
     def native_max_value(self) -> float:
-        if counts := self._counts:
-            return float(counts[-1])
-        return float(self._bounds[1]) if self._bounds else super().native_max_value
+        return float(self._values[-1])
 
     @property
     def available(self) -> bool:

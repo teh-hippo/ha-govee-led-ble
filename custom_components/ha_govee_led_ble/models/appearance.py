@@ -2,10 +2,13 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .status import ReadName
 from .vocab import NumberSpec, SelectSpec, SwitchSpec
+
+if TYPE_CHECKING:
+    from .layered_presets import LayeredReply
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,7 @@ class Appearance:
     observe: Callable[[bytes], Mapping[str, object]]
     edit: Callable[[bytes, AppearanceEdit], bytes]
     activate: Callable[[bytes], list[bytes]]
+    upload_reply: LayeredReply = field(kw_only=True)  # the acknowledgement of the upload an edit starts
     # Unreadable: edits change Home Assistant's copy, which starts as this.
     remembered: Callable[[], bytes] | None = None
     controls: Mapping[str, AppearanceControl] = field(default_factory=dict)

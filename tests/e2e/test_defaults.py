@@ -82,7 +82,7 @@ async def _with_defaults(hass, hass_storage, setup_entry):
 
 
 def _saved_forest() -> list[str]:
-    upload = effect_bodies.layered_scene(AURORA.param, FOREST.speed_pages, SAVED_SPEED)
+    upload = effect_bodies.layered_scene(AURORA.param, FOREST.speed_pages, SAVED_SPEED, compose=False)
     return [frame.hex()[:10] for frame in upload.frames]
 
 

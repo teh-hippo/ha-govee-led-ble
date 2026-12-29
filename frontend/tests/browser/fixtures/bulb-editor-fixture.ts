@@ -16,9 +16,13 @@ const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> =
   }],
 });
 const catalogue: DeviceCatalogue = {
-  grouped_positions: 10, bulb_colours: true,
+  grouped_positions: 10, brush_colour: [255, 69, 58],
+  bulbs: {
+    brush: [[255, 69, 58], [255, 159, 10], [255, 214, 10]], zones: ["Top", "Middle", "Bottom"],
+    looks: { off: "Off", one: "One colour", three: "Three colours", moving: "Effect", drawing: "Draw" },
+  },
   ...location.search.includes("no-drawing") ? {} : {
-    grouped_canvas: true, grouped_starts: { colours: [[255, 159, 10], [255, 69, 58], [94, 92, 230]], background: [0, 0, 0] },
+    grouped_canvas: true, grouped_starts: { colours: [[255, 159, 10], [255, 69, 58], [94, 92, 230]], background: [0, 0, 0], still: { speed: 0, action: 0 } },
   },
   custom_kinds: ["grouped", "palette", "static_rgb", ...location.search.includes("no-drawing") ? [] : ["drawing" as const]], painted: null, music: null, video: null, layered: null, layer_limits: null,
   drawing: location.search.includes("no-drawing") ? undefined : bulb(drawing(0)),

@@ -440,6 +440,7 @@ test("edits wait for Live recovery before starting a new preview epoch", async (
     scene.scene,
     null,
     undefined,
+    undefined,
   );
 });
 

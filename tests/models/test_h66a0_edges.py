@@ -8,11 +8,11 @@ from custom_components.ha_govee_led_ble.defaults import Defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, EdgeBrightness, VideoIntent
 from tests.fake_lamp import ADDRESS, frame, heard, lamp_for
+from tests.lamps.connection import PACING
 from tests.models.test_h66a0_video import SPEAKS
 
 PRODUCT = MODELS["H66A0"]
@@ -27,7 +27,7 @@ async def test_edges_read_merge_and_confirm(hass, lamp, monkeypatch) -> None:
             ADDRESS,
             replace(
                 product,
-                connection=replace(product.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+                connection=replace(product.connection, pacing=replace(PACING, reply=0.02, read=0.02)),
             ),
         )
     )
@@ -81,7 +81,7 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
             ADDRESS,
             replace(
                 PRODUCT,
-                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0)),
+                connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.02, read=0.02)),
             ),
         )
     )
@@ -119,7 +119,7 @@ async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> N
 )
 async def test_an_edge_left_alone_keeps_the_lamps_own_level(hass, lamp, monkeypatch) -> None:
     model = lamp.speaks.model
-    connection = replace(model.product.connection, pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0))
+    connection = replace(model.product.connection, pacing=replace(PACING, reply=0.02, read=0.02))
     device = heard(Device(hass, ADDRESS, replace(model.product, connection=connection)))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     movie = video_template(model, "movie")

@@ -2,6 +2,8 @@
 
 from collections.abc import Iterator
 
+from ...protocol.writers.effect_bodies import composed_scene
+from ..catalogue import SceneOperation
 from ..identity import (
     Advertised,
     Decision,
@@ -10,13 +12,15 @@ from ..identity import (
     ProtocolRules,
     Rejected,
     RejectReason,
+    as_reported,
     awaiting,
     connect_reads,
     name_form,
     unnamed,
 )
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, ConnectRead, Pacing, Read
+from ..scenes import EVERY_SCENE_OPERATION
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, ConnectRead, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
     Span,
@@ -35,6 +39,7 @@ from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("2/1",)
 name_chosen = True
 # The name-chosen controller may miss the first firmware request but answer once the hardware read has completed.
@@ -45,7 +50,19 @@ name_chosen_reads = (
 )
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
 )
 
 
@@ -61,9 +78,21 @@ def _picker_palettes(unit: Unit) -> bool:
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, listed = unit.firmware, not unit.name_chosen
     upload = (
-        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        via.counted_upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(0.12, authored=0.12)
         if unit.hardware_1x and not listed
-        else via.strip_palette_upload(slots=DIY_SLOTS)
+        else via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(0.0, authored=None)
     )
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
@@ -81,22 +110,37 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if listed or fw.at_least("1.03.00"):
         yield spec.scenes(
             unit.menu.scenes,
-            via.select_or_upload.with_before_write_interval(scene_wait),
+            via.scenes_by_upload(
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=frozenset({0, 1}),
+                compose=composed_scene,
+                confirm_start=False,
+                upload_reply="status",
+            ).with_before_write_interval(scene_wait),
             local=(0, 1, 4, 5, 7, 8, 9),
             confirm=read.mode,
             speed_names=(),
+            start=via.scene_selector,
+            edited_start=None,
         )
     else:
         yield spec.scenes(
             unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9),
-            via.select_scene,
+            via.scenes_by_code(
+                operations=frozenset({SceneOperation.PLAIN}),
+                scene_formats=frozenset(),
+                selects_every_scene=False,
+            ),
             confirm=read.mode,
             speed_names=(),
+            start=via.scene_selector,
+            edited_start=None,
         )
     uploaded_music = _picker_palettes(unit) if listed else fw.at_least("1.07.00")
     if listed and uploaded_music:
@@ -119,6 +163,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="dynamic",
+        upload_reply="status",
     )
     yield spec.design(
         unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=listed or fw.at_least("1.02.03")), upload, confirm=read.mode
@@ -127,6 +172,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.music(reply),
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
     )
 
 

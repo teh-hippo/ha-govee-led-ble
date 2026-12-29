@@ -62,16 +62,16 @@ def test_advertised_music_picker_uses_its_own_style_byte(firmware, hardware, pal
     identity.observe((2, 1), "Govee_H6195_EEFF")
     identity.update({"firmware": firmware, "hardware": hardware})
     model = identity.current
-    assert frames(model, MusicIntent("soft", 37, colour=(17, 34, 51)))[1:] == [_packet("33 05 13 01 25 00 01 11 22 33")]
+    assert frames(model, MusicIntent("soft", 37, colour=(17, 34, 51))) == [_packet("33 05 13 01 25 00 01 11 22 33")]
     reply = status.decode(model, _packet("aa 05 13 01 25 00 01 11 22 33"))
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("music", 1 if palette else 0)
-    assert reply.inline_music == status.InlineMusicObservation(37, (17, 34, 51), style=int(palette))
+    assert reply.inline_music == status.InlineMusicObservation(37, (17, 34, 51), style=int(palette), complete=True)
     assert model.music is not None
     modes = [mode.slug for mode in model.music.modes]
     assert modes == (["dynamic", "soft", "bloom", "shiny"] if palette else ["dynamic", "soft"])
     if palette:
-        upload, *rest = frames(model, MusicIntent("bloom", 37))[1:]
+        upload, *rest = frames(model, MusicIntent("bloom", 37))
         assert upload.startswith(bytes.fromhex("a3 00 01 02 41 30"))
         assert rest[-1] == _packet("33 05 13 30 25")
 
@@ -82,11 +82,11 @@ def test_music_aliases_use_the_picker_layout_not_the_selector() -> None:
     for selector in ("03", "0c", "0e", "11", "13"):
         soft = status.decode(fw_1_06_99, _packet(f"aa 05 {selector} 01 25 01 11 22 33"))
         assert isinstance(soft, status.Reply)
-        assert soft.inline_music == status.InlineMusicObservation(37, (17, 34, 51))
+        assert soft.inline_music == status.InlineMusicObservation(37, (17, 34, 51), complete=True, style=0)
         unknown = status.decode(later, _packet(f"aa 05 {selector} ff 25 00 02 11 22 33"))
         assert isinstance(unknown, status.Reply)
         assert unknown.fields["mode"] == ("music", 255)
-        assert unknown.inline_music == status.InlineMusicObservation(37, (17, 34, 51), style=255)
+        assert unknown.inline_music == status.InlineMusicObservation(37, (17, 34, 51), style=255, complete=True)
 
 
 @pytest.mark.parametrize(
@@ -121,11 +121,13 @@ def test_advertised_brightness_uses_percentages_in_both_directions() -> None:
 )
 def test_styled_music_reply_by_controller(pair, firmware, hardware, palette) -> None:
     model = _strip(firmware, hardware, pair)
-    incomplete = status.InlineMusicObservation(37, None, complete=False)
+    incomplete = status.InlineMusicObservation(37, None, complete=False, style=0)
     soft = status.decode(model, _packet("aa 05 0e 01 25 01 11 22 33"))
     bloom = status.decode(model, _packet("aa 05 0e 30 25"))
     assert isinstance(soft, status.Reply) and isinstance(bloom, status.Reply)
-    assert soft.inline_music == (incomplete if palette else status.InlineMusicObservation(37, (17, 34, 51)))
+    assert soft.inline_music == (
+        incomplete if palette else status.InlineMusicObservation(37, (17, 34, 51), complete=True, style=0)
+    )
     assert bloom.inline_music == (incomplete if palette else None)
 
 

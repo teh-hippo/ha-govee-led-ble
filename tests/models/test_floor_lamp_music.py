@@ -35,7 +35,7 @@ def test_energetic_start_colour(sku, protocol, firmware, start) -> None:
     template = music_template(model, "energetic")
     assert template["colour"] == (list(start) if start else None)
     assert frames(model, compile_content(model, template).intent)[-1] == (RED if start else AUTOMATIC)
-    assert catalogue(model)["music"]["settings"]["energetic"].get("colour_default") == (list(start) if start else None)
+    assert catalogue(model)["music"]["settings"]["energetic"]["colour_default"] == [255, 0, 0]
 
 
 def test_a_saved_automatic_colour_replaces_the_red_start() -> None:

@@ -7,51 +7,32 @@ from pathlib import Path
 from custom_components.ha_govee_led_ble.models import product
 
 SHARED = Path(product.__file__).parent
-NOT_OFFERED = {"None", "()", "frozenset()", "dict", "b''", "MappingProxyType({})"}
-# Defaults that describe shared code itself, by module, owner and field.  A choice between lamps never belongs here.
+WRITERS = SHARED.parent / "protocol" / "writers"
+NOT_OFFERED = {"None", "()", "frozenset()", "list", "dict", "set", "b''", "MappingProxyType({})"}
+# The only other defaults shared code may hold, by module, owner and field.  A choice between lamps never belongs here.
 SHARED_FACTS: dict[tuple[str, str, str], str] = {
     # What was observed or asked, not what a lamp is.
     ("catalogue", "Scene", "scene_format"): "0",
     ("identity", "Advertised", "name"): "''",
     ("identity", "Advertised", "settled"): "False",
-    ("music_replies", "InlineMusicObservation", "complete"): "True",
-    ("music_replies", "InlineMusicObservation", "style"): "0",
     ("preset_list", "_page_query", "page"): "0",
-    ("static_colour", "Reading", "confirms_mode"): "True",
-    ("static_colour", "Reading", "shown_only"): "False",
-    # A step or bound that is not there unless a lamp states it.
-    ("effects", "EffectRoute", "upload_destination"): "False",
-    ("effects", "EffectRoute", "confirm_start"): "False",
-    ("music", "MusicParameterSpec", "minimum"): "0",
-    ("music", "MusicParameterSpec", "maximum"): "0",
-    ("music", "MusicParameterSpec", "allow_none"): "False",
-    ("product", "Upload.__call__", "numbered"): "False",
-    ("product", "Upload.__call__", "confirm_start"): "False",
-    ("product", "SlotUpload.__call__", "numbered"): "False",
-    ("product", "SlotUpload.__call__", "confirm_start"): "False",
-    # The wire form named by the route or mode; the few that differ have their own.
-    ("effects", "EffectRoute", "upload_reply"): "'status'",
-    ("music", "MusicMode", "upload"): "effect_bodies.music_body",
     # A layer part that a pattern does not use is zero in the shared layer format.
     ("layered_presets", "LayeredDistributionSpec", "unknown_extensions"): "0",
     ("layered_presets", "LayeredMovementSpec", "unknown_high"): "0",
     ("layered_presets", "LayeredMovementSpec", "unknown_middle"): "0",
-    ("layered_presets", "LayeredLayerSpec", "brightness_algorithm"): "0",
     ("layered_presets", "LayeredLayerSpec", "unknown_type_high"): "0",
     ("layered_presets", "LayeredLayerSpec", "unknown_type_low"): "0",
     # The name every reply of that kind goes by.
-    ("product", "PaletteMenu", "name"): "'palettes'",
-    ("product", "SectionReport", "name"): "'sections'",
+    ("product", "BulkReport", "name"): "'bulk'",
+    ("product", "CameraReport", "name"): "'camera_status'",
     ("product", "ModeReport", "name"): "'mode'",
     ("product", "MusicReport", "name"): "'music'",
-    # How this integration paces itself; a lamp states only what the reference does differently.
-    ("status", "Pacing", "reply"): "6.0",
-    ("status", "Pacing", "read"): "3.0",
-    ("status", "Pacing", "idle_release"): "3.0",
-    ("status", "Pacing", "hold_poll"): "2.0",
-    ("status", "Pacing", "state_poll"): "15.0",
-    ("status", "Pacing", "segment_poll"): "60.0",
-    ("status", "Pacing", "handshake"): "6.0",
+    ("product", "PaletteMenu", "name"): "'palettes'",
+    ("product", "SectionReport", "name"): "'sections'",
+    # Where a scene body is being read, and how its next value is laid out.
+    ("recolour", "Cursor.__init__", "at"): "0",
+    ("recolour", "Cursor.word", "big"): "False",
+    ("recolour", "Cursor.colour", "listed"): "True",
 }
 
 
@@ -86,7 +67,7 @@ def _defaults(node: ast.AST, owner: str = "") -> Iterator[tuple[str, str, ast.ex
 def test_shared_declarations_never_choose_for_a_lamp() -> None:
     found = {
         (path.stem, owner, name): value
-        for path in SHARED.glob("*.py")
+        for path in (*SHARED.glob("*.py"), *WRITERS.glob("*.py"))
         for owner, name, stated in _defaults(ast.parse(path.read_text()))
         if (value := _default(stated)) not in NOT_OFFERED
     }

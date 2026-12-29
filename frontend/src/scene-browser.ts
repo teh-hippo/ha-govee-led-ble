@@ -35,6 +35,7 @@ import type {
   DeviceCapabilities,
   LibraryItem,
   LibrarySnapshot,
+  SceneColours,
   SceneSummary,
 } from "./types";
 import { scrollSelectedIntoView } from "./ui-utils";
@@ -55,6 +56,13 @@ function categorySelection(value: string): CategorySelection {
     return value;
   }
   return Number(value);
+}
+
+// Equal bands, one for each preview colour.
+function swatch(colours: SceneColours["options"][number]["colours"]): string {
+  const step = 100 / colours.length;
+  const bands = colours.map(([r, g, b], index) => `rgb(${r}, ${g}, ${b}) ${index * step}% ${(index + 1) * step}%`);
+  return `linear-gradient(90deg, ${bands.join(", ")})`;
 }
 
 export class GoveeSceneBrowser extends LitElement {
@@ -507,7 +515,7 @@ export class GoveeSceneBrowser extends LitElement {
       </header>
 
       ${sceneHasParameterSurface(scene)
-        ? this.renderParameters(speed, speedIndex, scene.directions)
+        ? this.renderParameters(speed, speedIndex, scene.directions, scene.recolouring)
         : nothing}
     `;
   }
@@ -540,6 +548,7 @@ export class GoveeSceneBrowser extends LitElement {
     speed: SceneSummary["speed"],
     speedIndex: number | undefined,
     directions: SceneSummary["directions"],
+    recolouring: SceneSummary["recolouring"],
   ) {
     const content = this.viewState.content;
     return html`
@@ -587,6 +596,26 @@ export class GoveeSceneBrowser extends LitElement {
                     this.sceneParameterChanged();
                   }}
                 ></govee-segmented-control>
+              `
+            : nothing}
+          ${recolouring && content && "speed_index" in content
+            ? html`
+                <div class="colour-choices" role="group" aria-label="Colour">
+                  <span>Colour</span>
+                  ${recolouring.options.map(
+                    (option, index) => html`<button
+                      type="button"
+                      aria-label=${`Colour ${index + 1}`}
+                      aria-pressed=${String(option.offset === (content.colour_offset ?? recolouring.start))}
+                      style=${`background: ${swatch(option.colours)}`}
+                      ?disabled=${!this.canControl || this.viewState.saving}
+                      @click=${() => {
+                        this.workflow.setColourOffset(option.offset);
+                        this.sceneParameterChanged();
+                      }}
+                    ></button>`,
+                  )}
+                </div>
               `
             : nothing}
         </div>
@@ -721,6 +750,17 @@ export class GoveeSceneBrowser extends LitElement {
         background: var(--primary-background-color);
       }
       .parameter-list { display: grid; gap: var(--studio-spacing-lg); }
+      .colour-choices { display: flex; flex-wrap: wrap; align-items: center; gap: var(--studio-spacing-lg); }
+      .colour-choices > span { flex-basis: 100%; }
+      .colour-choices button {
+        width: var(--studio-swatch-size);
+        height: var(--studio-swatch-size);
+        border: var(--studio-border-width) solid var(--studio-border);
+        border-radius: var(--studio-swatch-radius);
+        cursor: pointer;
+      }
+      .colour-choices button[aria-pressed="true"] { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+      .colour-choices button:disabled { cursor: default; opacity: 0.5; }
       .empty p {
         margin-bottom: 0;
         color: var(--studio-muted);

@@ -4,22 +4,35 @@ from collections.abc import Mapping
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, schema_root, serialize_frame
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
     BLUE,
+    CYAN,
     GREEN,
-    MUSIC_PALETTE,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
     counted_palette,
 )
 
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+
 _WIRE = schema_root("h6042")
 
-_BASS = {"heavy_bass": MusicParameterSpec("switch", False)}
+_BASS = {
+    "heavy_bass": MusicParameterSpec(
+        "switch",
+        False,
+        allow_none=False,
+    )
+}
 
 _PALETTE = MusicPreset(MUSIC_PALETTE, {"heavy_bass": 0})
 
@@ -51,14 +64,21 @@ MUSIC = counted_palette(
         label=music_labels.VIVID,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
         _MODES.rhythm,
         MusicPreset(MUSIC_PALETTE, {"style": _DYNAMIC, "heavy_bass": 0}),
         parameters={
-            "style": MusicParameterSpec.choice(_DYNAMIC, _WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.soft),
+            "style": MusicParameterSpec.choice(
+                _DYNAMIC,
+                _WIRE.MusicStyle.dynamic,
+                _WIRE.MusicStyle.soft,
+                labels={"dynamic": "Dynamic", "soft": "Soft"},
+            ),
             **_BASS,
         },
         colour_modes=(),
@@ -67,7 +87,9 @@ MUSIC = counted_palette(
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "jumping_ball",
@@ -80,7 +102,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label="Bouncing Ball",
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "luminous",
@@ -93,7 +117,9 @@ MUSIC = counted_palette(
         label=music_labels.LUMINOUS,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "beat",
@@ -106,7 +132,9 @@ MUSIC = counted_palette(
         label=music_labels.BEAT,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "torch",
@@ -119,7 +147,9 @@ MUSIC = counted_palette(
         label=music_labels.TORCH,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rainbow_ring",
@@ -132,7 +162,9 @@ MUSIC = counted_palette(
         label=music_labels.RAINBOW_CIRCLE,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "glitter",
@@ -145,7 +177,9 @@ MUSIC = counted_palette(
         label=music_labels.SHINY,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     starts=selector,
     upload=music_body,

@@ -6,7 +6,7 @@ from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.frame import child, rgb_node, schema_root, serialize
-from ..protocol.transport import Upload
+from ..protocol.transport import Transfer, Upload
 from ..protocol.writers import standard_commands
 from ..protocol.writers.effect_bodies import Subtype
 from .actions import Action, Option
@@ -88,7 +88,11 @@ def upload(programme: Programme, session: Session) -> Upload:
         body.steps.append(record)
         size += 2 + record.len_step
     root.len_programme, root.padding = size, []
-    return Upload(Subtype.breathing, serialize(root, 2 + size))
+    return Upload(
+        Subtype.breathing,
+        serialize(root, 2 + size),
+        Transfer.BYTE_INDEX,
+    )
 
 
 def _recoloured(programme: Programme, chosen: dict[str, Any]) -> Programme:

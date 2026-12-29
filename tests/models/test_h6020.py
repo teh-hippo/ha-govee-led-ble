@@ -456,6 +456,7 @@ def test_speaker_writes_wait_on_what_is_playing(player: str, switched_off: int, 
     settings = {each.name: each for each in resolve_for(MODEL, protocol="1/3").setting_operations}
     for name, value, allowed in (("white_noise", 1, choose), ("speaker_volume", 40, volume)):
         prepare = settings[name].prepare
+        assert prepare is not None
         if allowed:
             assert prepare(value, fresh)
         else:

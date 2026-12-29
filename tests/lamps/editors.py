@@ -5,23 +5,33 @@ from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
+from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from custom_components.ha_govee_led_ble.models.scenes import (
+    ANY_FORMAT,
+    EVERY_SCENE_OPERATION,
+    FORMAT_ZERO_LAYERED_OPERATIONS,
+    SceneMenu,
+)
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import (
+    RED,
     MusicMode,
     Span,
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
 from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import BLANK_LAYER, twinkles
+from tests.lamps.connection import PACING, PLAIN
+from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import BLOOM, ENERGETIC_WITH_PALETTE, SHINY, STANDARD_MUSIC_MODES, strip_music
 from tests.lamps.recipes import LONG_STRIP, day_and_night_mode, fountain_mode, hopping_mode, piano_mode, separation_mode
 
@@ -87,6 +97,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -94,6 +105,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         15,
         rgb=SECTIONED,
@@ -101,13 +113,32 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
     yield spec.scenes(
         _FOREST,
-        via.select_or_upload if unit.firmware.at_least("1.06.00") else via.layered_scenes(any_scene_format=False),
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        )
+        if unit.firmware.at_least("1.06.00")
+        else via.scenes_by_upload(
+            operations=FORMAT_ZERO_LAYERED_OPERATIONS,
+            scene_formats=ANY_FORMAT,
+            compose=None,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         strip_music,
         via.music,
@@ -117,17 +148,31 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.design(
-        unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(choices.PALETTE, combined=True),
+        via.upload_then_start(
+            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ),
+        confirm=read.mode,
     )
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(fixed=800), confirm=read.mode)
+    yield spec.design(
+        unit.menu.paint(15, choices.paint()),
+        via.upload_then_start(
+            fixed=800, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ),
+        confirm=read.mode,
+    )
     yield spec.layer_limits(
         layers=5,
         colours=6,
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=15,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -135,61 +180,94 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
-    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
-    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
+    yield spec.design(
+        unit.menu.layers(twinkles),
+        via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="prefix_status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
         confirm_rgb=read.ack,
         confirm_white=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         _COMPACT_MUSIC,
+        None,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
 def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
         confirm_rgb=read.ack,
         confirm_white=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         _COUNTED_MUSIC,
+        None,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         kept_sensitivity=None,
         keeps_choices=False,
         keeps_colour=False,
         start_mode="stippling",
+        upload_reply="status",
     )
     yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
 def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=15)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
         confirm_rgb=read.ack,
         confirm_white=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         _music_by_speed,
         via.music,
@@ -199,27 +277,39 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
         confirm_rgb=read.ack,
         confirm_white=None,
     )
-    yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254), confirm=read.mode)
+    yield spec.design(
+        unit.menu.accumulation(_ACCUMULATION),
+        via.upload_then_start(
+            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ).sent_as("a3"),
+        confirm=read.mode,
+    )
     yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
-_LIVE = Connection(
-    section_pages_report_static_appearance_in_any_mode=False,
-    pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0, identity_interval=0.0),
-    bulk_partial=False,
-)
+_LIVE = replace(PLAIN, pacing=replace(PACING, reply=0.05, read=0.1, state_poll=0, segment_poll=0))
 COMPACT = replace(HRGBIC, sku="HZCOMPACT", describe=_compact, connection=_LIVE)
 COUNTED = replace(HRGBIC, describe=_counted, connection=_LIVE)
 STUDIO = replace(HRGBIC, describe=_studio)
@@ -227,9 +317,5 @@ STANDARD = replace(HRGBIC, describe=_standard, connection=_LIVE)
 PRESET = replace(
     HRGBIC,
     describe=_accumulation,
-    connection=Connection(
-        section_pages_report_static_appearance_in_any_mode=False,
-        pacing=Pacing(identity_interval=0.0),
-        bulk_partial=False,
-    ),
+    connection=PLAIN,
 )

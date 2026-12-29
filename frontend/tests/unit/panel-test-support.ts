@@ -15,6 +15,7 @@ import { blankLayer, layerLimits } from "../advanced-content";
 export function testCatalogue(): ModelEffectCatalogue {
   return {
     custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
+    brush_colour: [255, 0, 0],
     painted: {
       count: 15,
       background: [0, 0, 0],
@@ -45,9 +46,9 @@ export function testCatalogue(): ModelEffectCatalogue {
       modes: [{ id: "energetic", label: "Energetic" }, { id: "rhythm", label: "Rhythm" }],
       start_mode: "energetic",
       settings: {
-        energetic: { available: true, style: false, calm_default: false, colour: true,
+        energetic: { available: true, style: false, calm_default: false, starts_fixed: false, colour: true, colour_default: [255, 0, 0],
           evidence: "fixture", palette_size: 0, parameters: {} },
-        rhythm: { available: true, style: true, calm_default: false, colour: true,
+        rhythm: { available: true, style: true, calm_default: false, starts_fixed: false, colour: true, colour_default: [255, 0, 0],
           evidence: "fixture", palette_size: 0, parameters: {} },
       },
       sensitivity_min: 0,

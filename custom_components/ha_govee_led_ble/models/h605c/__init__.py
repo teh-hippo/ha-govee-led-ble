@@ -2,20 +2,29 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
-from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing, Read
+from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
+from ..catalogue import SceneType
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
 from ..vocab import (
+    ACK,
+    RED,
     RGB_WHITE,
     SAME_TONE_DETECTION,
+    Register,
+    SensorSpec,
     Slider,
     Span,
+    SwitchSpec,
+    VideoSetting,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
-from .blank_layer import BLANK_LAYER
+from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .direction import OWN as DIRECTION_PROTOCOL
 from .direction import SETTING as STRIP_DIRECTION
 from .effects import PALETTE
@@ -25,6 +34,7 @@ from .video import BLANK_SCREEN_TIMERS, EDGE_LEVELS, WHITE_BALANCE, video
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(
@@ -34,12 +44,34 @@ identity_reads = connect_reads(
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}),
-    pacing=Pacing(identity_interval=0.0),
-    bulk_partial=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
+)
+
+
+GRADUAL_CONTROL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in=Register.GRADUAL)
+CAMERA_STATUS_SENSOR = SensorSpec(
+    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown"
+)
+
+
+SCENE_COLOURS = SceneColours(
+    offsets=range(0, 331, 30), start=0, by_type={SceneType.PALETTE: PALETTE_SCENE, SceneType.LAYERED: LAYERED_SCENE}
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     fw, wifi = unit.firmware, unit.wifi_firmware
     edges = fw.at_least("1.00.12") and wifi.at_least("1.00.08")
     whole = not edges and fw.at_least("1.00.09") and wifi.at_least("1.00.04") and unit.wifi_hardware.at_least("1.03.30")
@@ -59,6 +91,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=lights.count,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -66,8 +101,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
-    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -75,6 +111,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     yield spec.sections(
         14,
@@ -82,15 +119,37 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.set_section_levels.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(STRIP_DIRECTION, via.gradual(recover=True))
+    yield spec.settings(
+        STRIP_DIRECTION,
+        via.gradual(
+            GRADUAL_CONTROL,
+            recover=True,
+            required=True,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        ),
+    )
     yield DIRECTION_PROTOCOL
 
     yield spec.scenes(
         unit.menu.scenes,
-        via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_on_1x_or_2_01),
+        via.scenes_by_upload(
+            operations=ALL_LAYERED_OPERATIONS,
+            scene_formats=ANY_FORMAT,
+            compose=None,
+            confirm_start=False,
+            upload_reply="status",
+        )
+        .with_recolouring(SCENE_COLOURS)
+        .with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
     yield spec.music(
         MUSIC,
@@ -101,43 +160,90 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         kept_sensitivity=None,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply=None,
     )
     yield spec.video(
-        ("movie", "game"),
+        (("movie", "Movie"), ("game", "Game")),
         video(three_styles=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, editor=EDGE_LEVELS) if edges else None,
+        edges=via.edge_levels(
+            preserve_pair=False,
+            editor=EDGE_LEVELS,
+            confirm=ACK,
+        )
+        if edges
+        else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, start=False)
         if wifi.at_least("1.00.08")
         else None,
         border=None,
+        confirm=read.mode,
+        mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
     )
     if unit.protocol == "1/2":
-        yield spec.sync(via.video_group, max_members=7, same_brightness=True)
+        yield spec.sync(
+            via.video_group,
+            max_members=7,
+            same_brightness=True,
+            confirm=ACK,
+        )
     else:
-        yield spec.sync(via.separate_group, max_members=5, same_brightness=True)
+        yield spec.sync(
+            via.separate_group,
+            max_members=5,
+            same_brightness=True,
+            confirm=ACK,
+        )
     yield spec.design(
-        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=True),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
     )
     yield spec.design(
         unit.menu.paint(lights, PAINT),
-        via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
         confirm=read.mode,
     )
     yield spec.design(
         unit.menu.layers,
-        via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
+        via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="prefix_status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
         confirm=read.mode,
     )
 
     yield spec.reports(
         read.mode,
-        read.camera_status,
-        read.sections(4, colour=read.steady_reply_fills_sections_white, colour_only=False, combined=False),
+        read.camera_status(CAMERA_STATUS_SENSOR),
+        read.sections(
+            4,
+            colour=read.steady_reply_fills_sections_white,
+            colour_only=False,
+        ),
         read.video,
         read.music(music_reply),
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
     )
 
 

@@ -214,8 +214,9 @@ export async function pngFrame(pixels: Uint8Array, width: number, bits: GifCatal
   for (let row = 0; row < height; row++) {
     for (let index = 0; index < width * 3; index++) {
       const value = pixels[row * width * 3 + index];
-      const depth = bits[index % 3];
-      rows[row * (width * 3 + 1) + 1 + index] = (value >> (8 - depth) << (8 - depth)) + (value >> depth);
+      const levels = (1 << bits[index % 3]) - 1;
+      // The light's colour depth rounds to the nearest level, both going in and coming back to eight bits.
+      rows[row * (width * 3 + 1) + 1 + index] = Math.round(Math.round(value * levels / 255) * 255 / levels);
     }
   }
   const header = new Uint8Array(13);

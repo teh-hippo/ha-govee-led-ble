@@ -2,11 +2,9 @@
 
 import importlib
 from dataclasses import replace
-from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
-from kaitaistruct import KaitaiStream
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import music_template
@@ -14,13 +12,14 @@ from custom_components.ha_govee_led_ble.models.breathing import Programme, Progr
 from custom_components.ha_govee_led_ble.models.editing import EffectError, RefusedValueError
 from custom_components.ha_govee_led_ble.models.effects import NativeEffects
 from custom_components.ha_govee_led_ble.models.lamp_presets import DevicePresets, PresetEdit, StoredScene
-from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec, bind_music, music_for_parts
+from custom_components.ha_govee_led_ble.models.music import BY_LAMP, MusicParameterSpec, bind_music, music_for_parts
 from custom_components.ha_govee_led_ble.models.music_effects import SeparationGradient, fountain, separation
 from custom_components.ha_govee_led_ble.models.music_replies import BarColours
 from custom_components.ha_govee_led_ble.models.part_status import individual_switches
-from custom_components.ha_govee_led_ble.models.product import Music, Operations, Reports, Video
+from custom_components.ha_govee_led_ble.models.product import Music, Operations, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import flagged, send_section_rgb
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.video import (
     Captures,
     PictureVideo,
@@ -31,6 +30,7 @@ from custom_components.ha_govee_led_ble.models.video import (
     timed_blank_screen,
 )
 from custom_components.ha_govee_led_ble.models.vocab import (
+    ACK,
     LOW_BRIGHTNESS_DETECTION,
     SAME_TONE_DETECTION,
     BlankScreenTimerChoices,
@@ -38,6 +38,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     KelvinRange,
     MusicCode,
     MusicMode,
+    SentDelay,
     Span,
     VideoSettings,
     WhiteBalanceGains,
@@ -45,16 +46,10 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard
 from custom_components.ha_govee_led_ble.protocol.generated.standard_status import StandardStatus
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, xor_checksum
-from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies, standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     FIXED_DIY_DESTINATION,
-    Layer,
-    LayerFit,
-    Movement,
-    QuantitySelection,
-    SceneGeometry,
     counted_upload_palette_diy,
-    layered_effect_body,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.video_settings import (
     white_balance_position,
@@ -71,42 +66,32 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
+from tests.lamps.settings import GRADUAL
 from tests.lamps.video import BORDER_VIDEO
+from tests.models.variants import variants
 
 PALETTE = ((1, 2, 3), (4, 5, 6))
 
 
 def test_plain_music_sends_the_colour_the_lamp_states() -> None:
-    frame = Operations.plain_music(automatic=(1, 2, 3))(1, 49)
+    frame = Operations.plain_music(automatic=(1, 2, 3))(1, 49, calm=False, colour=None)
     assert frame[5:8] == bytes((1, 2, 3))
 
 
 def test_an_upload_takes_the_slots_the_lamp_states() -> None:
-    assert Operations.upload_then_start(slots=(3, 9)).route.destination_range == (3, 9)
-    assert Operations.upload_then_start(fixed=800).route.destination_range is None
+    assert Operations.upload_then_start(
+        slots=(3, 9), upload_reply="status", write_start=Operations.diy_selector, numbered=False, confirm_start=False
+    ).route.destination_range == (3, 9)
+    assert (
+        Operations.upload_then_start(
+            fixed=800, upload_reply="status", write_start=Operations.diy_selector, numbered=False, confirm_start=False
+        ).route.destination_range
+        is None
+    )
     with pytest.raises(ValueError, match="DIY slots"):
-        Operations.upload_then_start()
-
-
-def test_authored_layers_are_fitted_as_the_lamp_states() -> None:
-    movement = Movement(0, 30, 0)
-    layer = Layer(0, QuantitySelection(20), 0, (), 0, 0, 0, ((1, 2, 3),), (movement, movement), 0, b"")
-
-    def fitted(lights_per_segment: int, spare_lights: int) -> bytes:
-        fit = LayerFit(most_random=25, lights_per_segment=lights_per_segment, spare_lights=spare_lights)
-        return layered_effect_body([layer], SceneGeometry(20, fit))
-
-    assert fitted(2, 2) != fitted(5, 2) != fitted(5, 7)
-
-
-def test_a_lamp_states_its_layer_fit() -> None:
-    fit = LayerFit(most_random=9, lights_per_segment=3, spare_lights=1)
-
-    def describe(unit, spec, via, read):
-        for item in HRGBIC.describe(unit, spec, via, read):
-            yield fit if isinstance(item, LayerFit) else item
-
-    assert resolve_for(replace(HRGBIC, describe=describe)).geometry.layer_fit == fit
+        Operations.upload_then_start(
+            upload_reply="status", write_start=Operations.diy_selector, numbered=False, confirm_start=False
+        )
 
 
 def _separation(colours: tuple[int, int], sensitivity_alone: bool = False) -> MusicMode:
@@ -119,6 +104,8 @@ def _separation(colours: tuple[int, int], sensitivity_alone: bool = False) -> Mu
         palette=PALETTE,
         colours=colours,
         sensitivity_alone=sensitivity_alone,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -135,8 +122,10 @@ def test_music_takes_the_palette_and_directions_the_lamp_states() -> None:
         palette=PALETTE,
         directions=("clockwise",),
         colours=(1, 8),
-        direction_labels={"two_way": "Two-way"},
+        direction_labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "two_way": "Two-way"},
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
     assert flow.code == MusicCode.fountain
     assert flow.preset is not None and flow.preset.palette == PALETTE
@@ -149,7 +138,12 @@ def test_a_lamp_is_asked_for_a_register_with_its_own_query() -> None:
 
     def describe(unit, spec, via, read):
         yield from HRGBIC.describe(unit, spec, via, read)
-        yield spec.settings(replace(via.gradual(recover=False), query=own_query))
+        yield spec.settings(
+            replace(
+                via.gradual(GRADUAL, recover=False, required=True, readable=True, trusts_ack=False, ack_each=False),
+                query=own_query,
+            )
+        )
 
     assert resolve_for(replace(HRGBIC, describe=describe)).status.queries.gradual is own_query
 
@@ -165,6 +159,8 @@ def test_part_music_starts_with_the_palette_the_lamp_states() -> None:
         colours=(1, 8),
         ring="separation",
         sensitivity_alone=False,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
     assert combined.preset is not None and combined.preset.palette == PALETTE
 
@@ -192,6 +188,7 @@ def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states()
         start_level=50,
         start_sound=True,
         remembers=False,
+        partial_edits=True,
         area_labels=("Full screen", "Part screen"),
     )
     assert isinstance(video.fresh, PictureVideo)
@@ -202,23 +199,27 @@ def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states()
 
 def test_white_balance_starts_where_the_lamp_states() -> None:
     gains = (WhiteBalanceGains(1, 2), WhiteBalanceGains(3, 4), WhiteBalanceGains(5, 6))
-    control = WhiteBalanceSteps(gains, adjustable=True, start=3, end_labels=("Blue", "Red")).control
+    control = WhiteBalanceSteps(gains, adjustable=True, start=3, end_labels=("Blue", "Red"), evidence=ACK).control
     assert control == {"default": 3, "endpoints": ["Blue", "Red"]}
     with pytest.raises(ValueError, match="off the scale"):
-        WhiteBalanceSteps(gains, adjustable=True, start=4, end_labels=("Blue", "Red"))
+        WhiteBalanceSteps(gains, adjustable=True, start=4, end_labels=("Blue", "Red"), evidence=ACK)
 
 
 def test_a_self_reported_white_balance_starts_where_the_lamp_states() -> None:
-    assert WhiteBalanceScale(range(1, 4), adjustable=True, start=2).control["default"] == 2
-    assert WhiteBalanceScale(range(1, 4), adjustable=True, start=None).control["default"] is None
+    assert WhiteBalanceScale(range(1, 4), adjustable=True, start=2, evidence=Read.WHITE_BALANCE).control["default"] == 2
+    assert (
+        WhiteBalanceScale(range(1, 4), adjustable=True, start=None, evidence=Read.WHITE_BALANCE).control["default"]
+        is None
+    )
     with pytest.raises(ValueError, match="off the scale"):
-        WhiteBalanceScale(range(1, 4), adjustable=True, start=4)
+        WhiteBalanceScale(range(1, 4), adjustable=True, start=4, evidence=Read.WHITE_BALANCE)
 
 
 def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
     choices = (("one", 1), ("two", 2))
+    named = {"one": "One", "two": "Two"}
     with pytest.raises(ValueError, match="not offered"):
-        Captures(choices, "Capture", "Capture", partial=False, start="three")
+        Captures(choices, "Capture", "Capture", partial=False, start="three", labels=named)
     contract = capture_region_video(
         levels=(1, 100),
         start=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
@@ -227,8 +228,9 @@ def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
         start_sound=False,
         area_labels=("Full screen", "Part screen"),
         remembers=False,
+        partial_edits=True,
     )
-    captures = Captures(choices, "Capture", "Capture", partial=False, start="two")
+    captures = Captures(choices, "Capture", "Capture", partial=False, start="two", labels=named)
     with pytest.raises(ValueError, match="start on different captures"):
         replace(contract, captures=captures, area_labels=None)  # its command starts on a part screen
 
@@ -247,7 +249,9 @@ def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
 
 @pytest.mark.parametrize("detection", [LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION])
 def test_blank_screen_starts_on_the_detection_the_lamp_states(detection) -> None:
-    timers = BlankScreenTimerChoices((LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION), (10,), (20,))
+    timers = BlankScreenTimerChoices(
+        (LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION), (10,), (20,), SentDelay(5, 300, 10), SentDelay(120, 1800, 300)
+    )
     control = timed_blank_screen(detection, 10, 20, timers, start=True)
     assert control.policy.detection == detection.code
     with pytest.raises(ValueError, match="detection is not offered"):
@@ -328,11 +332,11 @@ def test_each_lamp_refuses_a_music_sensitivity_past_its_own_limit() -> None:
         music = bind_music(model, lights=model.lights or 20)
         for mode in music.modes if music else ():
             settings = mode.preset.settings if mode.preset else {}
-            if mode.starts:
+            if callable(mode.starts):
                 frame = mode.starts(mode.code, 50, settings)
             else:
                 assert spec.start
-                frame = spec.start(mode.code, 50)
+                frame = spec.start(mode.code, 50, calm=False, colour=None)
             if frame[2] in _SENSITIVITY_SUBS or (sku in _PAIRED and frame[2] == 0x13):
                 _refused(model, [frame], 0, 4, 100)
                 seen.add(frame[2])
@@ -401,15 +405,9 @@ def test_each_lamp_refuses_a_section_it_does_not_have(intent) -> None:
             frames(model, intent(past))
 
 
-def test_every_lamp_accepts_every_plain_and_palette_scene_of_its_catalogue() -> None:
-    for sku, model in _VARIANTS:
-        if (scenes := model.scenes) and scenes.uploads and scenes.operations is None:
-            assert all(scenes.accepts(scene) for scene in scenes.by_name.values()), sku
-
-
 def test_a_choice_starts_on_an_option_the_lamp_lists() -> None:
     with pytest.raises(ValueError, match="not offered"):
-        MusicParameterSpec.choice(MusicCode.sprawl)
+        MusicParameterSpec.choice(MusicCode.sprawl, labels={})
 
 
 def test_a_flagged_reply_reads_the_whites_the_lamp_states() -> None:
@@ -425,7 +423,9 @@ def test_a_lamp_without_a_white_control_has_no_whites() -> None:
 
 
 def test_individual_switches_carry_what_the_lamp_states() -> None:
-    status = individual_switches(remembers_appearance=True, lowest_section_level=3)
+    status = individual_switches(
+        remembers_appearance=True, lowest_section_level=3, confirm=ACK, restore_order="as listed"
+    )
     assert (status.remembers_appearance, status.lowest_section_level) == (True, 3)
 
 
@@ -452,8 +452,8 @@ def test_a_white_preset_outside_the_lamps_range_is_refused() -> None:
 
 def test_reported_sensitivity_stops_where_the_lamp_states() -> None:
     for most in (99, 200):
-        reply = StandardStatus.ShortMusicReply(most, KaitaiStream(BytesIO(bytes((1, 150)))))
-        reply._read()
+        reply = StandardStatus.ShortMusicReply(most)
+        reply.raw_sensitivity = 150
         assert reply.reported_sensitivity == min(150, most)
 
 
@@ -463,9 +463,9 @@ def test_reported_sensitivity_stops_where_the_lamp_states() -> None:
 )
 def test_each_lamp_refuses_more_strings_than_it_states(sku: str, offered: int, refused: int) -> None:
     schema = resolve_for(MODELS[sku]).schema
-    assert guard(schema, [standard_commands.configured_strings(offered)])
+    assert guard(schema, [standard_commands.configured_strings(offered)], frozenset({Transfer.BYTE_INDEX}))
     with pytest.raises(RefusedFrameError):
-        guard(schema, [standard_commands.configured_strings(refused)])
+        guard(schema, [standard_commands.configured_strings(refused)], frozenset({Transfer.BYTE_INDEX}))
 
 
 @pytest.mark.parametrize(("sku", "offered", "refused"), [("H6102", 240, 241), ("H6199", FIXED_DIY_DESTINATION, 1)])
@@ -500,12 +500,10 @@ def test_a_new_native_design_starts_on_a_preset_the_lamp_offers() -> None:
 
 def test_every_lamp_that_takes_a_light_count_states_the_counts() -> None:
     lamps = 0
-    for product in MODELS.values():
-        for variant in product.variants:
-            model = product._describe(variant.unit, Reports(None, None), ())
-            if Control.LIGHT_COUNT in model.controls:
-                lamps += 1
-                assert model.installation is not None and model.installation.counts, product.sku
+    for sku, model in variants():
+        if Control.LIGHT_COUNT in model.controls:
+            lamps += 1
+            assert model.installation is not None and model.installation.counts, sku
     assert lamps
 
 

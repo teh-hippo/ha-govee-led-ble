@@ -50,7 +50,7 @@ UPLOAD = palette_diy([(1, 0)], 50, [(255, 0, 0), (0, 0, 255)], combined=False)
 )
 def test_graffiti_upload_strips_only_its_parsed_header(body: bytes) -> None:
     sent = graffiti_scene(body).frames
-    assert guard(SCHEMA, sent) == sent
+    assert guard(SCHEMA, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     [(end, envelope)] = uploads(sent)
     assert end == len(sent) - 1
     assert envelope[2 : 3 + len(body) - 2] == b"\x07" + body[2:]
@@ -84,7 +84,7 @@ def test_graffiti_accepts_reference_final_record_overrun() -> None:
 def test_graffiti_upload_is_not_granted_by_the_shared_block() -> None:
     sent = graffiti_scene(bytes.fromhex("01000000000000000100000000")).frames
     with pytest.raises(RefusedFrameError):
-        guard(HVIDEO.schema, sent)
+        guard(HVIDEO.schema, sent, frozenset({Transfer.BYTE_INDEX}))
 
 
 def _with(frame: bytes, position: int, value: int) -> bytes:
@@ -95,7 +95,7 @@ def _with(frame: bytes, position: int, value: int) -> bytes:
 
 
 def test_a_whole_upload_passes() -> None:
-    assert guard(SCHEMA, UPLOAD) == UPLOAD
+    assert guard(SCHEMA, UPLOAD, frozenset({Transfer.BYTE_INDEX})) == UPLOAD
 
 
 def test_an_upload_of_300_frames_wraps_its_count_and_indices_and_still_joins() -> None:
@@ -120,7 +120,7 @@ def test_an_upload_of_300_frames_wraps_its_count_and_indices_and_still_joins() -
 )
 def test_a_broken_upload_is_refused(frames: list[bytes], reason: str) -> None:
     with pytest.raises(RefusedFrameError, match=reason):
-        guard(SCHEMA, frames)
+        guard(SCHEMA, frames, frozenset({Transfer.BYTE_INDEX}))
 
 
 @pytest.mark.parametrize(
@@ -223,7 +223,7 @@ def test_broken_word_indexed_uploads_are_refused() -> None:
         with pytest.raises(RefusedFrameError):
             guard("htransfer", broken, frozenset({Transfer.WORD_INDEX}))
     with pytest.raises(RefusedFrameError):
-        guard("htransfer", sent)
+        guard("htransfer", sent, frozenset({Transfer.BYTE_INDEX}))
 
 
 def test_counted_upload_requires_ordered_data_between_header_and_trailer() -> None:
@@ -272,15 +272,15 @@ def test_counted_upload_requires_the_matching_full_ack_after_the_trailer() -> No
 
 
 def test_rhythm_flag_music_selector_encodes_inline_rhythm_and_companion_modes() -> None:
-    rhythm = parse(Cmd, rhythm_flag_music_selector(0x04, 99, calm=False)).body.sub_body
+    rhythm = parse(Cmd, rhythm_flag_music_selector(0x04, 99, calm=False, colour=None)).body.sub_body
     assert (int(rhythm.mode_id), rhythm.sensitivity, rhythm.dynamic, rhythm.has_fixed_colour) == (0x04, 99, 1, 0)
     rhythm_calm = parse(Cmd, rhythm_flag_music_selector(0x04, 50, calm=True, colour=(1, 2, 3))).body.sub_body
     assert (rhythm_calm.dynamic, rhythm_calm.has_fixed_colour) == (0, 1)
     assert (rhythm_calm.rgb.red, rhythm_calm.rgb.green, rhythm_calm.rgb.blue) == (1, 2, 3)
-    energetic = parse(Cmd, rhythm_flag_music_selector(0x00, 99, colour=(4, 5, 6))).body.sub_body
+    energetic = parse(Cmd, rhythm_flag_music_selector(0x00, 99, colour=(4, 5, 6), calm=False)).body.sub_body
     assert (int(energetic.mode_id), energetic.has_fixed_colour) == (0x00, 1)
     assert (energetic.rgb.red, energetic.rgb.green, energetic.rgb.blue) == (4, 5, 6)
-    companion = parse(Cmd, rhythm_flag_music_selector(0x50, 99)).body.sub_body
+    companion = parse(Cmd, rhythm_flag_music_selector(0x50, 99, calm=False, colour=None)).body.sub_body
     assert (int(companion.mode_id), companion.sensitivity, companion.has_inline_colour) == (0x50, 99, False)
     decoded = decode(HRGBIC, frame(0xAA, 0x05, 0x0F, 0x50, 99))
     assert isinstance(decoded, Reply) and decoded.fields == {"mode": ("music", 0x50)}
@@ -294,14 +294,14 @@ def test_rhythm_flag_music_selector_encodes_inline_rhythm_and_companion_modes() 
     ],
 )
 def test_music_selector_carries_dynamic_and_soft_styles_inline(mode: int, colour: Rgb | None, expected: str) -> None:
-    assert music_selector(mode, 99, colour=colour).hex() == expected
+    assert music_selector(mode, 99, colour=colour, calm=False).hex() == expected
     decoded = decode(HRGBIC, frame(0xAA, bytes.fromhex(expected)[1:-1]))
     assert isinstance(decoded, Reply) and decoded.fields["mode"] == ("music", mode)
 
 
 def test_palette_only_music_body_writes_empty_tail() -> None:
     frames = music_body(0x50, [(255, 0, 0), (0, 255, 0)], {})
-    assert guard(SCHEMA, frames) == frames
+    assert guard(SCHEMA, frames, frozenset({Transfer.BYTE_INDEX})) == frames
     assert frames[0][4:13] == bytes([0x41, 0x50, 0x02, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00])
 
 
@@ -316,10 +316,10 @@ def test_palette_music_preserves_the_unedited_zero_suffix(code: int, count: int)
 @pytest.mark.parametrize("code", [0x51, 0x84, 0x85, 0x92, 0xA3])
 def test_palette_only_music_selectors_round_trip(code: int) -> None:
     uploaded = music_body(code, [(255, 0, 0)], {})
-    assert guard(SCHEMA, uploaded) == uploaded
+    assert guard(SCHEMA, uploaded, frozenset({Transfer.BYTE_INDEX})) == uploaded
     assert uploaded[0][4:10] == bytes([0x41, code, 1, 255, 0, 0])
-    command = music_selector(code, 99)
-    assert guard(SCHEMA, [command]) == [command]
+    command = music_selector(code, 99, calm=False, colour=None)
+    assert guard(SCHEMA, [command], frozenset({Transfer.BYTE_INDEX})) == [command]
     decoded = decode(HRGBIC, frame(0xAA, 0x05, 0x13, code, 99))
     assert isinstance(decoded, Reply) and decoded.fields == {"mode": ("music", code)}
 
@@ -328,15 +328,15 @@ def test_palette_only_music_selectors_round_trip(code: int) -> None:
 def test_piano_selectors_share_a_tail_without_changing_the_wire_selector(code: int) -> None:
     settings = {"gradient": 0, "key_count": 15, "speed": 10, "off_minimum": 5, "off_maximum": 7}
     uploaded = music_body(code, [(255, 0, 0)], settings)
-    assert guard(SCHEMA, uploaded) == uploaded
+    assert guard(SCHEMA, uploaded, frozenset({Transfer.BYTE_INDEX})) == uploaded
     assert uploaded[0][4:15] == bytes([0x41, code, 1, 255, 0, 0, 0, 15, 10, 5, 7])
-    assert guard(SCHEMA, [music_selector(code, 99)])
+    assert guard(SCHEMA, [music_selector(code, 99, calm=False, colour=None)], frozenset({Transfer.BYTE_INDEX}))
 
 
 @pytest.mark.parametrize(("code", "settings", "tail"), [(0x7C, {"start_point": "out"}, b"\x01"), (0x7D, {}, b"")])
 def test_new_music_modes_use_their_observed_tails(code: int, settings: dict[str, int | str], tail: bytes) -> None:
     frames = music_body(code, [(255, 0, 0)], settings)
-    assert guard(SCHEMA, frames) == frames
+    assert guard(SCHEMA, frames, frozenset({Transfer.BYTE_INDEX})) == frames
     assert frames[0][4 : 10 + len(tail)] == bytes([0x41, code, 0x01, 0xFF, 0x00, 0x00]) + tail
 
 
@@ -345,4 +345,4 @@ def test_sprawl_rejects_an_undefined_start_point_on_the_wire() -> None:
     broken = [_with(frames[0], 10, 3)]
 
     with pytest.raises(RefusedFrameError):
-        guard(SCHEMA, broken)
+        guard(SCHEMA, broken, frozenset({Transfer.BYTE_INDEX}))

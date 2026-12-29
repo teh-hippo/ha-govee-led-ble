@@ -1,15 +1,24 @@
 """The camera backlight's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
     MusicCode,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
     PianoKeyCount,
+    Rgb,
     SeparationGradient,
     Span,
     counted_palette,
@@ -19,6 +28,8 @@ from ..vocab import (
     piano_keys,
     separation,
 )
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
 
@@ -36,6 +47,8 @@ _BLOOM = MusicMode(
     label=music_labels.BLOOM,
     palette_range=(1, 8),
     sensitivity_alone=True,
+    upload=effect_bodies.music_body,
+    starts=BY_LAMP,
 )
 
 _CHANGE = _WIRE.ColourChange
@@ -50,6 +63,8 @@ _LIVE = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -60,6 +75,8 @@ _LIVE = (
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -70,6 +87,8 @@ _LIVE = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -80,6 +99,8 @@ _LIVE = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 _OWN = counted_palette(
@@ -93,7 +114,9 @@ _OWN = counted_palette(
         label=music_labels.SPLASH,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spring",
@@ -105,20 +128,31 @@ _OWN = counted_palette(
         label=music_labels.SPRING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "painting",
         _WIRE.CameraMode.painting,
         MusicPreset(MUSIC_PALETTE, {"colour_change": _CHANGE.multi}),
-        parameters={"colour_change": MusicParameterSpec.choice(_CHANGE.multi, _CHANGE.single, _CHANGE.multi)},
+        parameters={
+            "colour_change": MusicParameterSpec.choice(
+                _CHANGE.multi,
+                _CHANGE.single,
+                _CHANGE.multi,
+                labels={"single": "Single", "multi": "Multi"},
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.COLOR_PAINTING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "beat",
@@ -130,6 +164,7 @@ _OWN = counted_palette(
                 _WIRE.BeatDirection.clockwise,
                 _WIRE.BeatDirection.counterclockwise,
                 _WIRE.BeatDirection.centre,
+                labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "centre": "Centre"},
             )
         },
         colour_modes=(),
@@ -138,7 +173,9 @@ _OWN = counted_palette(
         label=music_labels.BEAT,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "windmill",
@@ -150,7 +187,9 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.WINDMILL,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "flowing_light",
@@ -158,7 +197,10 @@ _OWN = counted_palette(
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.right}),
         parameters={
             "direction": MusicParameterSpec.choice(
-                _WIRE.FlowDirection.right, _WIRE.FlowDirection.left, _WIRE.FlowDirection.right
+                _WIRE.FlowDirection.right,
+                _WIRE.FlowDirection.left,
+                _WIRE.FlowDirection.right,
+                labels={"left": "Left", "right": "Right"},
             )
         },
         colour_modes=(),
@@ -167,7 +209,9 @@ _OWN = counted_palette(
         label=music_labels.FLOWING_LIGHT,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     upload=music_body,
     starts=selector,
@@ -188,6 +232,8 @@ def _separation(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -203,6 +249,8 @@ def _hopping(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -221,11 +269,13 @@ def _fountain(lights: int) -> MusicMode:
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
         directions=FOUNTAIN_DIRECTIONS,
         direction="two_way",
-        direction_labels={"two_way": "Two-way"},
+        direction_labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "two_way": "Two-way"},
         speed=speed,
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -247,6 +297,8 @@ def _piano_keys(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -266,6 +318,8 @@ def _day_and_night(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 

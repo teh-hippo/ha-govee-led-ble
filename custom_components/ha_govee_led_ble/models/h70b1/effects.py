@@ -7,8 +7,14 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
+from ..authoring import SAME_FAMILIES
 from ..editing import EffectError, integer, rgb
-from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteSpec, PaletteSubstyle
+from ..vocab import (
+    OwnPaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _WIRE = schema_root("h70b1")
 _RGB_SIZE = 3
@@ -795,9 +801,9 @@ _LINEARITY = _CurtainFamily(
 PALETTE = PaletteSpec(
     families=(_UNDULATE, _SPIN, _FLOW, _RANDOM, _STACKING, _LINEARITY, _SMUDGE),
     own_subtype=Subtype.curtain_animation,
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=1,
+    combined_families=SAME_FAMILIES,
 )

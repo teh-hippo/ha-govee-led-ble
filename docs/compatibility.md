@@ -82,6 +82,8 @@ Search scripts and automations for these removed `ha_govee_led_ble` actions:
 
 Studio no longer saves edits automatically.  Use Save to keep a draft and Apply to change the light.
 Turning Live off leaves the light and draft unchanged.
+Applying a saved music effect from Studio or with `apply_custom_effect` no longer turns the light on.
+H6020 drawing speed starts at 1.  Saved H6020 drawings with speed 0 no longer apply; open them, set a speed and save.
 Movie and Game share current Video settings instead of loading separate defaults on a source switch.
 A partial video change while another mode runs now starts from the last shown or first-use video settings instead of being refused.
 H66A0 starts a partial video change from another mode with the last video settings it showed.
@@ -221,6 +223,9 @@ H605C, H6099, H66A0 and H8604 section brightness now sets the whole side holding
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
 H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 H605C, H6097, H6099 and H6199 blank screen now uses a five-minute same-tone delay when the lamp's current delay is unknown.
+If H605C, H6097, H6099, H6199 or H66A0 reports a delay outside 5 seconds to 5 minutes for low brightness,
+the next blank-screen command sends 10 seconds; one outside 2 to 30 minutes for same tone becomes 5 minutes.
+H8604 sends 30 seconds for a delay outside 15 seconds to 5 minutes.
 H605C on protocol 1/2 now leads a DreamView group of up to seven members with the module commands.
 H605C, H6097, H6099, H66A0 and H8604 scene lists now leave out graffiti, native and composed catalogue scenes.
 
@@ -555,7 +560,7 @@ H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03
 Earlier hardware skips the Gradual query during connection and recovery, even when firmware enables the switch.
 On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
 H612A reads every section after calibration without changing the logical segment count.
-When H612A reports lights but no sections on its outputs, it reads one section.  With no light count it reads ten.
+When H612A reports no sections, it reads one section if both outputs report lights, and ten otherwise.
 On strips cut to one light, Piano Keys offers one key and starts at none.
 H6102 offers the **Current limit** switch from firmware 1.01.20 on hardware 1.00.02 or later.
 

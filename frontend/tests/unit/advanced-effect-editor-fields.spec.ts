@@ -5,33 +5,8 @@ import {
   advancedLayerActions,
   advancedLayerItems,
   DISTRIBUTION_COLOUR_FIELDS,
-  FILL_PATTERN_LABELS,
-  fillPatternParameters,
 } from "../../src/advanced-effect-editor-model";
 import { priorityOptions } from "../../src/advanced-effect-model";
-
-test("fill pattern labels retain the wire selection mappings", () => {
-  expect(FILL_PATTERN_LABELS).toEqual({
-    0: "Segment",
-    1: "Continuous",
-    2: "Random",
-    3: "Custom",
-  });
-  expect(fillPatternParameters(0)).toEqual([
-    ["quantity", "Selection Quantity"],
-  ]);
-  expect(fillPatternParameters(1)).toEqual([
-    ["quantity", "IC Quantity"],
-  ]);
-  expect(fillPatternParameters(2)).toEqual([
-    ["param_2", "Random Minimum IC Count"],
-    ["param_1", "Random Maximum IC Count"],
-  ]);
-  expect(fillPatternParameters(3)).toEqual([
-    ["param_1", "Piece IC Count"],
-    ["param_2", "Gap IC Count"],
-  ]);
-});
 
 test("Distribution presents retention before speed with matching help", () => {
   expect(DISTRIBUTION_COLOUR_FIELDS).toEqual([
@@ -46,10 +21,6 @@ test("Distribution presents retention before speed with matching help", () => {
       help: "colourSpeed",
     },
   ]);
-});
-
-test("unknown fill pattern values remain unsupported rather than remapped", () => {
-  expect(fillPatternParameters(255)).toEqual([]);
 });
 
 test("layer and brightness pattern items use numeric labels and exact accessible names", () => {

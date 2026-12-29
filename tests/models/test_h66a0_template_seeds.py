@@ -34,7 +34,7 @@ def test_untouched_template_bodies(ic_count: int, digest: str) -> None:
     for seed in seeds:
         intent = compile_content(model, layered_template(model, seed.preset_id)).intent
         assert isinstance(intent, LayeredEffect)
-        bodies.append(layered_effect_body(intent.layers, None))
+        bodies.append(layered_effect_body(intent.layers))
     assert [len(body) for body in bodies] == [46, 46, 94, 94, 130, 130, 127, 79, 79]
     # Independent reference bytes after default updates, in menu order.
     assert sha256(b"".join(bodies)).hexdigest() == digest

@@ -6,6 +6,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.models.authoring import SAME_FAMILIES
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h607c.effects import PALETTE
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -137,10 +138,11 @@ def test_paired_section_editor_leaves_either_section_dark_but_not_both() -> None
 def test_section_editor_drip_keeps_two_palettes_and_fixed_speed() -> None:
     content = catalogue_template(MODEL, "template:native:113:0")
     content.update(palette=[[1, 2, 3], [4, 5, 6]], secondary=[[7, 8, 9], [10, 11, 12]])
-    [(_, envelope)] = uploads(frames(MODEL, compile_content(MODEL, content, diy_code=1).intent))
+    sent = frames(MODEL, compile_content(MODEL, content, diy_code=1).intent)
+    [(_, envelope)] = uploads(sent)
     assert envelope[2:].startswith(bytes.fromhex("560b710032 020708090a0b0c 02010203040506"))
-    with pytest.raises(EffectError, match="requires speed"):
-        compile_content(MODEL, {**content, "speed": 51}, diy_code=1)
+    # The family states the speed it sends, whatever a design holds.
+    assert frames(MODEL, compile_content(MODEL, {**content, "speed": 51}, diy_code=1).intent) == sent
 
 
 def test_a_palette_without_the_lamps_own_body_is_never_sent() -> None:
@@ -223,7 +225,9 @@ def test_reported_parts_decide_whether_the_lamp_is_on(flags: int, on: bool) -> N
 
 
 def test_sections_are_each_checked_with_shared_defaults() -> None:
-    family = PALETTE.combined_families[0]
+    families = PALETTE.combined_families
+    assert families != SAME_FAMILIES
+    family = families[0]
     part = {"family": family.code, "style": family.substyles[0].code}
     draft = {"kind": "palette_combined", "speed": 50, "palette": [[255, 0, 0]] * family.palette_min}
     for parts, reason in (

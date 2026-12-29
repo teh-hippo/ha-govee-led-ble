@@ -6,7 +6,7 @@ from typing import Any
 
 from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.music_replies import style_by_flag
-from custom_components.ha_govee_led_ble.models.product import Product
+from custom_components.ha_govee_led_ble.models.product import Product, as_picked
 from custom_components.ha_govee_led_ble.models.static_colour import (
     Reading,
     StaticColour,
@@ -15,13 +15,15 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     white_or_its_reported_rgb,
 )
 from custom_components.ha_govee_led_ble.models.status import Pacing, Read
+from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, Rgb, kelvin_report_rgb, shown_rgb
-from custom_components.ha_govee_led_ble.protocol.writers import paired_music, standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from tests.frames import frame
 from tests.identified import synthetic
 from tests.lamps import choices
+from tests.lamps.connection import PLAIN
 
-_PAIR_MUSIC = choices.music("spray", start=paired_music.music)
+_PAIR_MUSIC = choices.music("spray", start=choices.music_start("both_bars_selector"))
 
 
 def _pair_colour(rgb: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
@@ -34,7 +36,7 @@ def _pair_read(data: Any) -> Reading:
         kelvin = int(source.kelvin)
         known = not kelvin or kelvin_report_rgb(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None
-    return Reading(fields=colours)
+    return Reading(fields=colours, confirms_mode=True, shown_only=False)
 
 
 def paced(product: Product, pacing: Pacing) -> Product:
@@ -51,10 +53,21 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply=None,
     )
     if music_only:
-        yield spec.light(confirm_rgb=None, confirm_white=None)
+        yield spec.light(
+            confirm_rgb=None,
+            confirm_white=None,
+            power=via.power,
+            brightness=via.percent(confirm=read.ack),
+            confirm_power=read.power,
+        )
         yield spec.reports(read.music(style_by_flag))
+        yield spec.reports(
+            read.on_connect(Read.POWER),
+            read.polled(every_poll=(Read.POWER,), state=(), segments=()),
+        )
         return
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     bars = spec.parts(left=(1, 2), right=(3, 4))
@@ -71,18 +84,31 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         size,
         rgb=colour,
         white=white.together(bars) if grouped else white,
         confirm=Read.SEGMENTS,
         confirm_brightness=None,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
     yield spec.reports(read.mode)
-    if size != 2:
-        yield spec.reports(read.sections(page, colour_only=False, combined=False, colour=None))
+    paged = size != 2
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, *((Read.SEGMENTS,) if paged else ())),
+        read.polled(
+            every_poll=(Read.POWER,),
+            state=(Read.BRIGHTNESS, Read.COLOUR_MODE),
+            segments=(*((Read.SEGMENTS,) if paged else ()),),
+        ),
+    )
+    if paged:
+        yield spec.reports(read.sections(page, colour_only=False, colour=None))
 
 
 def pair(**options) -> Product:
-    return synthetic("HPAIR", partial(_pair, **options), reads=())
+    return synthetic("HPAIR", partial(_pair, **options), reads=(), connection=PLAIN)

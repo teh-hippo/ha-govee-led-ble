@@ -5,11 +5,22 @@ from typing import cast
 from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.writers.drawing import Layer
 from ...protocol.writers.effect_bodies import Subtype
-from ..drawing import Canvas, Drawing
+from ..drawing import (
+    Area,
+    Canvas,
+    Direction,
+    Drawing,
+    Gradient,
+)
 from ..vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
     NATIVE_BODY_SUBTYPE,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     EffectKind,
     NativeEffects,
     NativeFamily,
@@ -21,6 +32,9 @@ from ..vocab import (
 )
 from . import bodies
 from .native import painted, read_diy, read_paint
+from .recolour import MOVING_LAYERS, POINT_LAYERS
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _BLUE_BACKGROUND = ((0, 0, 255),)
 
@@ -181,6 +195,7 @@ _FAMILIES = {
         bodies.layer_speeds,
         marked=True,
         before_write_interval=0.0,
+        recolour=MOVING_LAYERS,
     ),
     798: NativeFamily(
         EffectKind.NATIVE_PAINT,
@@ -192,6 +207,7 @@ _FAMILIES = {
         rewrite_scene=bodies.paint_scene,
         marked=True,
         before_write_interval=LARGE_PACKET_GAP,
+        recolour=POINT_LAYERS,
     ),
 }
 
@@ -219,13 +235,96 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
     return bodies.PaintBody(painted, background, brightness, int(mode)).encode()
 
 
+# The cells each gradient colour takes, first to last.
+_OUTWARD = tuple(tuple(range(sum(_RINGS[:ring]), sum(_RINGS[: ring + 1]))) for ring in range(len(_RINGS)))
+_DOWN = (
+    (*range(73, 77), *range(117, 122), 132),
+    (*range(13, 16), *range(34, 43), *range(67, 73), *range(77, 82), *range(112, 117), 122, 131),
+    (
+        *range(4),
+        *range(10, 13),
+        *range(16, 19),
+        *range(31, 34),
+        *range(43, 46),
+        *range(64, 67),
+        *range(82, 85),
+        *range(109, 112),
+        123,
+        130,
+    ),
+    (
+        *range(4, 10),
+        *range(19, 22),
+        *range(28, 31),
+        *range(46, 49),
+        *range(61, 64),
+        *range(85, 88),
+        *range(106, 109),
+        124,
+        129,
+    ),
+    (*range(22, 28), *range(49, 61), *range(88, 93), *range(101, 106), 125, 128),
+    (*range(93, 101), 126, 127),
+)
+_RIGHT = (
+    (*range(105, 113), 129, 130),
+    (*range(28, 34), *range(58, 70), *range(100, 105), *range(113, 118), 128, 131),
+    (
+        0,
+        *range(7, 13),
+        *range(25, 28),
+        *range(34, 37),
+        *range(55, 58),
+        *range(70, 73),
+        *range(97, 100),
+        *range(118, 121),
+        127,
+        132,
+    ),
+    (
+        *range(1, 7),
+        *range(13, 16),
+        *range(22, 25),
+        *range(37, 40),
+        *range(52, 55),
+        *range(73, 76),
+        *range(94, 97),
+        121,
+        126,
+    ),
+    (*range(16, 22), *range(40, 52), *range(76, 81), *range(89, 94), 122, 125),
+    (*range(81, 89), 123, 124),
+)
+_GRADIENT = Gradient(
+    colours=(RED, GREEN, BLUE),
+    fewest=2,
+    most=3,
+    areas=(
+        Area(
+            0,
+            0,
+            48,
+            len(_RINGS),
+            smallest=None,
+            directions=(
+                Direction("Inward", "gamma_groups", _OUTWARD[::-1]),
+                Direction("Outward", "gamma_groups", _OUTWARD),
+                Direction("Up", "gamma_groups", _DOWN[::-1]),
+                Direction("Down", "gamma_groups", _DOWN),
+                Direction("Left", "gamma_groups", _RIGHT[::-1]),
+                Direction("Right", "gamma_groups", _RIGHT),
+                Direction("Along the drag", "along_line"),
+            ),
+        ),
+    ),
+)
+
 DRAWING = Drawing(
     Canvas(48, 6, 5, cells=len(PAINT.wire_indices), rows=_RINGS, speed_min=0),
     _body,
     duration=Slider(100, 30000, 10000),
     durations=(*range(100, 1000, 100), *range(1000, 30001, 1000)),
     start_action=1,
-    retarget_actions={"all": 1},
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,
     slowest=0,
@@ -239,4 +338,6 @@ DRAWING = Drawing(
     moving_speed=None,
     subtype=Subtype.native_layers,
     pictures=False,
+    apply_to_all=False,
+    gradient=_GRADIENT,
 ).editor

@@ -1,10 +1,11 @@
 """What a lamp supplies to play a different scene on each stretch of its lights."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .catalogue import Scene
 from .geometry import SceneGroupLayout
+from .vocab import Evidence, ReadName
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,3 +16,6 @@ class SceneGrouping:
     assign: Callable[[int, Scene, bytes], list[bytes]]  # to the groups in a mask; no body plays a stored scene
     start: Callable[[int], bytes]
     arrange: Callable[[SceneGroupLayout], list[bytes]]
+    confirm: Evidence = field(kw_only=True)  # an assignment's
+    layout_confirm: Evidence = field(kw_only=True)
+    layout_reread: tuple[ReadName, ...] = field(kw_only=True)

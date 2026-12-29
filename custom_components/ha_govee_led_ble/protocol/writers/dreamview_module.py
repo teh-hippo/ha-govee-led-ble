@@ -11,7 +11,7 @@ Module = load_generated_class("dreamview_module", "DreamviewModule")
 MusicGroup = load_generated_class("music_group", "MusicGroup")
 
 
-def _root(header: int, setting: str, body_type: Any, schema: Any = Module) -> Any:
+def _root(header: int, setting: str, body_type: Any, schema: Any) -> Any:
     root = schema()
     root.header = header
     root.body = child(body_type, root)
@@ -30,7 +30,7 @@ def query(setting: str, *, music_group: bool) -> bytes:
     return serialize_frame(root)
 
 
-def _command(setting: str, body_type: Any, *, schema: Any = Module, **fields: Any) -> bytes:
+def _command(setting: str, body_type: Any, *, schema: Any, **fields: Any) -> bytes:
     root = _root(COMMAND_PREFIX, setting, schema.Command, schema)
     body = child(body_type, root.body)
     for key, value in fields.items():
@@ -43,24 +43,26 @@ def _command(setting: str, body_type: Any, *, schema: Any = Module, **fields: An
 def switch(enabled: bool, *, music_group: bool) -> bytes:
     if music_group:
         return _command("switch", Dreamview.Flag, schema=MusicGroup, value=int(enabled))
-    return _command("switch", Module.SwitchWrite, value=int(enabled), group_id=Module.SwitchWrite.group_id)
+    return _command(
+        "switch", Module.SwitchWrite, schema=Module, value=int(enabled), group_id=Module.SwitchWrite.group_id
+    )
 
 
 def member_brightness(position: int, level: int) -> bytes:
-    return _command("brightness", Dreamview.MemberLevel, level=level, position=position)
+    return _command("brightness", Dreamview.MemberLevel, schema=Module, level=level, position=position)
 
 
 def member_connection(member: int, connected: bool) -> bytes:
-    return _command("members", Dreamview.MemberConnection, member=member, connected=int(connected))
+    return _command("members", Dreamview.MemberConnection, schema=Module, member=member, connected=int(connected))
 
 
 def saturation(percent: int) -> bytes:
-    return _command("saturation", Dreamview.Flag, value=percent)
+    return _command("saturation", Dreamview.Flag, schema=Module, value=percent)
 
 
 def sample(area: str, content: str, *, movie_first: bool) -> bytes:
-    return _command("sample", Dreamview.Sample, **sample_values(area, content, movie_first=movie_first))
+    return _command("sample", Dreamview.Sample, schema=Module, **sample_values(area, content, movie_first=movie_first))
 
 
 def sound(enabled: bool, softness: int) -> bytes:
-    return _command("sound", Dreamview.Sound, is_on=int(enabled), softness=softness)
+    return _command("sound", Dreamview.Sound, schema=Module, is_on=int(enabled), softness=softness)

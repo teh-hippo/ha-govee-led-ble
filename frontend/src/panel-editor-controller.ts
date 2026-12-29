@@ -4,6 +4,9 @@ import { serialiseEditableContent, type EditorOwner } from "./editor-state";
 import {
   blankCustomEffect,
   blankPainted,
+  captureChoices,
+  carryChoices,
+  type CarriedChoices,
   cloneCustomEffect,
   cloneEditableEffect,
   customEffectCategoryForItem,
@@ -35,6 +38,7 @@ import type {
   LibraryItem,
   MusicProfileContent,
   PaintedContent,
+  PaletteContent,
   RGB,
   VideoProfileContent,
 } from "./types";
@@ -59,6 +63,9 @@ export class PanelEditorController {
     private readonly options: PanelEditorOptions,
   ) {}
 
+  /** What the user changed, until the editor opens something that was not reached by switching effect. */
+  public carried: CarriedChoices = {};
+
   public beginTransition(releaseSession = true): number {
     this.clearUndo();
     this.modal.closeForEditorTransition();
@@ -67,6 +74,7 @@ export class PanelEditorController {
   public beginSelectionTransition(): number { return this.beginTransition(false); }
   public reset(releaseSession = true): void {
     this.beginTransition(releaseSession);
+    this.carried = {};
     this.model.patch({
       sceneEditorOpen: false,
       sceneInitialSelection: undefined,
@@ -123,6 +131,7 @@ export class PanelEditorController {
       return;
     }
     if (entry.kind === "paint") {
+      captureChoices(this.carried, catalogue, this.model.editorSource.kind === "none" ? undefined : this.model.content);
       this.openEditableDraft("Paint", blankCustomEffect(
         "painted", catalogue, this.model.paintedSegmentCount), entry.key,
         { section: "custom", category: "single-layer" });
@@ -130,7 +139,8 @@ export class PanelEditorController {
     }
     if (entry.kind === "single") {
       this.openEditableDraft(entry.label,
-        blankCustomEffect("palette", catalogue, entry.family, entry.style),
+        carryChoices(this.carried, catalogue, this.model.editorSource.kind === "none" ? undefined : this.model.content,
+          blankCustomEffect("palette", catalogue, entry.family, entry.style) as PaletteContent),
         entry.key, { section: "custom", category: "single-layer" });
       return;
     }
@@ -159,9 +169,10 @@ export class PanelEditorController {
   ): void {
     if (existingTransitionEpoch !== undefined && existingTransitionEpoch !== this.model.editorTransitionEpoch) return;
     if (existingTransitionEpoch === undefined) this.beginSelectionTransition();
+    this.carried = {};
     const installed = cloneEditableEffect(content);
     if (installed.kind === "painted") {
-      this.model.paintColour = [255, 0, 0];
+      this.model.paintColour = undefined;
       this.model.paintBrushOff = false;
     }
     this.model.patch({
@@ -188,6 +199,7 @@ export class PanelEditorController {
   ): void {
     if (existingTransitionEpoch !== undefined && existingTransitionEpoch !== this.model.editorTransitionEpoch) return;
     if (existingTransitionEpoch === undefined) this.beginSelectionTransition();
+    if (content.kind !== "palette" && content.kind !== "painted") this.carried = {};
     const installed = cloneEditableEffect(content);
     this.model.patch({
       currentItem: undefined,
@@ -228,6 +240,7 @@ export class PanelEditorController {
           kind === "painted" ? this.model.paintedSegmentCount : undefined) : undefined
     );
     if (!content) return;
+    this.carried = {};
     const name = initial?.name ?? (kind === "static_rgb" || kind === "grouped" ? "New Canvas" : `New ${customKindLabel(kind)} effect`);
     this.model.patch({
       currentItem: undefined,
@@ -249,6 +262,7 @@ export class PanelEditorController {
   }
 
   public applyLibraryItem(item: LibraryItem): boolean {
+    this.carried = {};
     const owner: EditorOwner = item.content.kind === "video" ? { section: "video" } :
       { section: "custom", category: customEffectCategoryForItem(item) };
     if (item.content.kind === "opaque") {
@@ -291,6 +305,7 @@ export class PanelEditorController {
     const catalogueContent = detail.catalogue_content ?? content;
     if (!this.model.canControlSelectedDevice || detail.config_entry_id !== this.model.selectedDeviceId) return;
     this.beginTransition();
+    this.carried = {};
     this.model.patch({
       currentItem: detail.item,
       editorSource: { kind: "scene", owner: { section: "scenes" }, ...(detail.item ? { itemId: detail.item.id } : {}) },
@@ -335,7 +350,7 @@ export class PanelEditorController {
   }
   public paintColourChanged(colour: RGB): void {
     if (this.model.paintBlendActive) {
-      const colours = structuredClone(this.model.paintBlendColours);
+      const colours = structuredClone(this.model.brushBlend);
       colours[this.model.paintZone] = [...colour];
       this.model.patch({ paintBlendColours: colours, paintBrushOff: false });
     } else this.model.patch({ paintColour: [...colour], paintBrushOff: false });
@@ -350,21 +365,17 @@ export class PanelEditorController {
       return;
     }
     if (!family || this.model.content.kind === "palette_combined" || this.model.content.kind === "layered") return;
-    const next = this.model.content.kind === "painted" ? this.switchedCustomMode("palette") : this.model.content;
-    if (next?.kind === "palette") {
-      const { secondary, line_width, enabled, ...current } = next;
-      const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
-      for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
-      const speed = next.speed === previous?.rate_default ? family.rate_default : next.speed;
-      const pair = { family: family.family, style: family.start_style };
-      const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
-      this.installEditedContent(normalisePaletteContent(family, {
-        ...current,
-        ...pair,
-        palette,
-        speed: Math.max(family.rate_min, Math.min(speed, family.rate_max)),
-      }));
+    const current = this.model.content;
+    if (current.kind !== "palette" && current.kind !== "painted") return;
+    let next = carryChoices(this.carried, catalogue, current, blankCustomEffect("palette", catalogue, family.family) as PaletteContent);
+    if (current.kind === "painted") {
+      const painted = uniquePaintedPalette(current, catalogue.palette!.palette_max);
+      if (painted.length) {
+        const palette = fitPalette(painted, paletteBounds(catalogue.palette!, [next]), catalogue.palette!.default_palette);
+        next = normalisePaletteContent(family, { ...next, palette });
+      }
     }
+    this.installEditedContent(next);
   }
   public setSegmentColour(index: number, interaction: LivePreviewInteraction): boolean {
     const content = this.model.content;
@@ -385,6 +396,7 @@ export class PanelEditorController {
     const name = this.model.editorSource.kind === "new" ? this.model.resetNameBaseline ?? this.model.name : this.model.name;
     const contentChanged = this.model.resetContentDirty;
     if (this.model.resetBaseline.kind === "painted") this.model.patch({ paintBrushOff: false });
+    this.carried = {};
     this.installDraft(cloneEditableEffect(this.model.resetBaseline), name, "committed");
     if (contentChanged) this.preview.scheduleEdited("committed", undefined);
   }
@@ -401,6 +413,7 @@ export class PanelEditorController {
   public clearSelection(epoch?: number, transition = true): void {
     if (epoch !== undefined && epoch !== this.model.editorTransitionEpoch) return;
     if (epoch === undefined && transition) this.beginTransition();
+    this.carried = {};
     this.model.patch({
       currentItem: undefined, editorSource: { kind: "none" }, name: "",
       content: blankPainted(), savedBaseline: undefined,
@@ -420,14 +433,16 @@ export class PanelEditorController {
     if (kind === "painted") {
       const painted = catalogue.painted;
       if (!painted) return;
+      captureChoices(this.carried, catalogue, current);
       return {
         ...(blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount) as PaintedContent),
         speed: Math.max(painted.speed_min, Math.min(current.speed, painted.speed_max)),
       };
     } else if (current.kind === "painted" && catalogue.palette) {
       const painted = uniquePaintedPalette(current, catalogue.palette.palette_max);
-      const blank = blankCustomEffect(kind, catalogue) as import("./types").PaletteContent |
+      let blank = blankCustomEffect(kind, catalogue) as import("./types").PaletteContent |
         import("./types").PaletteCombinedContent;
+      if (blank.kind === "palette") blank = carryChoices(this.carried, catalogue, current, blank);
       return {
         ...blank,
         palette: painted.length ? painted : blank.palette,
@@ -458,6 +473,7 @@ export class PanelEditorController {
     if (!this.canUndo || !this.previousDraft) return;
     const draft = this.previousDraft;
     this.clearUndo();
+    this.carried = {};
     this.preview.discardDraftPreview();
     this.model.patch(draft);
   }
@@ -496,7 +512,7 @@ export class PanelEditorController {
       kind: "music",
       mode,
       sensitivity: catalogue.music.sensitivity_start,
-      colour: settings.colour_default ?? null,
+      colour: settings.starts_fixed ? settings.colour_default ?? null : null,
       calm: settings.style ? settings.calm_default : null,
       parameters: Object.fromEntries(Object.entries(settings.parameters).map(([key, spec]) => [key, spec.default])),
       ...(settings.palette ? { palette: settings.palette.default.map(colour => [...colour] as RGB) } : {}),

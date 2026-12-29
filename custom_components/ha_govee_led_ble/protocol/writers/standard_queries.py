@@ -11,24 +11,35 @@ PowerOn = load_generated_class("power_on", "PowerOn")
 _ANY_GROUP_COUNT = 0xFF  # the model's schema checks the group when the frame is guarded
 
 
-def query(domain: str, group: int = 0, colour_mode_selector: int = 0, setting: str = "", selector: int = 0) -> bytes:
-    """Query one domain by its block enum name; `group` selects a segment page."""
+def query(
+    domain: str,
+    group: int | None = None,
+    colour_mode_selector: int | None = None,
+    setting: str | None = None,
+    selector: int | None = None,
+) -> bytes:
+    """Query one domain by its block enum name; a domain whose query carries a value must be given it."""
     root = Query()
     root.domain = Query.Domain[domain]
     if root.domain in (Query.Domain.segments, Query.Domain.colour_segments):
         body = child(Query.SegmentQueryBody, root, _ANY_GROUP_COUNT)
+        assert group is not None
         body.group = group
     elif root.domain == Query.Domain.colour_mode:
         body = child(Query.ColourModeQueryBody, root)
+        assert colour_mode_selector is not None
         body.selector = Query.ColourRequest(colour_mode_selector)
     elif root.domain == Query.Domain.power_on_behaviour:
         body = child(PowerOn.QueryBody, root)
+        assert selector is not None
         body.selector = PowerOn.Request(selector)
     elif root.domain == Query.Domain.display_setting:
         body = child(Video.DisplaySettingQuery, root)
+        assert setting is not None
         body.setting = Video.DisplaySettingId[setting]
     elif root.domain == Query.Domain.dreamview_module:
         body = child(Dreamview.ModuleQuery, root)
+        assert setting is not None
         body.setting = Dreamview.ModuleSetting[setting]
     elif root.domain == Query.Domain.relative_brightness:
         body = child(Video.RelativeBrightnessQuery, root)
@@ -46,7 +57,7 @@ def power() -> bytes:
 
 
 def colour_mode() -> bytes:
-    return query("colour_mode")
+    return query("colour_mode", colour_mode_selector=Query.ColourRequest.unflagged)
 
 
 def flagged_colour_mode() -> bytes:
@@ -70,7 +81,7 @@ def gradual_14() -> bytes:
 
 
 def power_on_behaviour() -> bytes:
-    return query("power_on_behaviour")
+    return query("power_on_behaviour", selector=PowerOn.Request.default_read)
 
 
 def power_on_state() -> bytes:

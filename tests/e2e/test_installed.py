@@ -24,6 +24,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
@@ -37,6 +38,8 @@ from tests.fake_lamp import ADDRESS, Domain, Lamp, Speaks, lamp_for
 from tests.identified import resolve_for, synthetic
 from tests.lamps import PARTS, SYNTHETIC_MODELS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.connection import PLAIN
+from tests.lamps.settings import LIGHT_COUNT
 
 LIGHTS = 72  # 18 segments, past what two mask bytes address
 
@@ -44,7 +47,14 @@ LIGHTS = 72  # 18 segments, past what two mask bytes address
 def _counted(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, round_up: bool = True
 ) -> Iterator[Declaration]:
-    installation = via.light_count(1, LIGHTS, nominal=LIGHTS)
+    installation = via.locate_last_light(
+        1,
+        LIGHTS,
+        nominal=LIGHTS,
+        spec=LIGHT_COUNT,
+        confirm=Read.PHYSICAL_IC_COUNT,
+        reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
+    )
     yield spec.settings(installation)
     yield spec.layout(lights=installation.lights)
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
@@ -55,6 +65,7 @@ def _counted(
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     yield spec.sections(
         installation.lights.groups(4, limit=56, round_up=round_up),
@@ -63,19 +74,46 @@ def _counted(
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
 def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=50)
-    yield spec.light(power=via.power, rgb=SECTIONED, confirm_rgb=read.ack, confirm_white=None)
-    yield spec.sections(14, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
-    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.ack),
+        rgb=SECTIONED,
+        confirm_power=read.power,
+        confirm_rgb=read.ack,
+        confirm_white=None,
+    )
+    yield spec.sections(
+        14,
+        rgb=SECTIONED,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=None,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
 COUNTED = synthetic(
-    PARTS.sku, _counted, reads=connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
+    PARTS.sku,
+    _counted,
+    reads=connect_reads(query="physical_ic_count", versions=("firmware", "hardware")),
+    connection=PLAIN,
 )
 COUNTED_LAMP = Speaks(
     resolve_for(COUNTED, firmware="1.00.00", hardware="1.00.00"),

@@ -8,7 +8,7 @@ Music = load_generated_class("masked_music", "MaskedMusic")
 _BODY_BYTES = 16
 
 
-def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
     root = Music()
     body = root.body = child(Music.MusicSelector, root)
     body.mode_id = mode_id

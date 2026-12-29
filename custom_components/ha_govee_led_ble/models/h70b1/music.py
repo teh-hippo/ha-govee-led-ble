@@ -4,9 +4,25 @@ from collections.abc import Mapping, Sequence
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
-from ..vocab import BLUE, MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..music import BY_LAMP
+from ..vocab import (
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
+    counted_palette,
+)
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WIRE = schema_root("h70b1")
 
@@ -25,14 +41,23 @@ _MODES = (
         "meteor_shower",
         _MODE.meteor_shower,
         MusicPreset(MUSIC_PALETTE, {"direction": _LEFT}),
-        parameters={"direction": MusicParameterSpec.choice(_LEFT, _WIRE.FlowDirection.left, _WIRE.FlowDirection.right)},
+        parameters={
+            "direction": MusicParameterSpec.choice(
+                _LEFT,
+                _WIRE.FlowDirection.left,
+                _WIRE.FlowDirection.right,
+                labels={"left": "Left", "right": "Right"},
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.METEOR_SHOWER,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "cross_star",
@@ -44,7 +69,9 @@ _MODES = (
         label="Crossing",
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "dream_colour",
@@ -52,7 +79,12 @@ _MODES = (
         MusicPreset(MUSIC_PALETTE, {"shape": _MIXED}),
         parameters={
             "shape": MusicParameterSpec.choice(
-                _MIXED, _WIRE.Outline.circle, _WIRE.Outline.rectangle, _WIRE.Outline.diamond, _WIRE.Outline.mixed
+                _MIXED,
+                _WIRE.Outline.circle,
+                _WIRE.Outline.rectangle,
+                _WIRE.Outline.diamond,
+                _WIRE.Outline.mixed,
+                labels={"circle": "Circle", "rectangle": "Rectangle", "diamond": "Diamond", "mixed": "Mixed"},
             )
         },
         colour_modes=(),
@@ -61,7 +93,9 @@ _MODES = (
         label="Dream color",
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "floating_mist",
@@ -80,6 +114,18 @@ _MODES = (
                 _WIRE.MistPosition.middle_right,
                 _WIRE.MistPosition.bottom_right,
                 _WIRE.MistPosition.random,
+                labels={
+                    "top_left": "Top left",
+                    "middle_left": "Middle left",
+                    "bottom_left": "Bottom left",
+                    "top_centre": "Top centre",
+                    "centre": "Centre",
+                    "bottom_centre": "Bottom centre",
+                    "top_right": "Top right",
+                    "middle_right": "Middle right",
+                    "bottom_right": "Bottom right",
+                    "random": "Random",
+                },
             )
         },
         colour_modes=(),
@@ -88,16 +134,31 @@ _MODES = (
         label="Floating Mist",
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
         _MODE.spectrum,
         MusicPreset(MUSIC_PALETTE, {"ball_colour": (255, 255, 255), "direction": _UP, "colourful_effect": 1}),
         parameters={
-            "direction": MusicParameterSpec.choice(_UP, _WIRE.VerticalDirection.up, _WIRE.VerticalDirection.down),
-            "colourful_effect": MusicParameterSpec("switch", True),
-            "ball_colour": MusicParameterSpec("colour", (255, 255, 255)),
+            "direction": MusicParameterSpec.choice(
+                _UP,
+                _WIRE.VerticalDirection.up,
+                _WIRE.VerticalDirection.down,
+                labels={"up": "Up", "down": "Down"},
+            ),
+            "colourful_effect": MusicParameterSpec(
+                "switch",
+                True,
+                allow_none=False,
+            ),
+            "ball_colour": MusicParameterSpec(
+                "colour",
+                (255, 255, 255),
+                allow_none=False,
+            ),
         },
         colour_modes=(),
         default_colour_mode=None,
@@ -105,7 +166,9 @@ _MODES = (
         label=music_labels.SPECTRUM,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "falling_sand",
@@ -117,7 +180,9 @@ _MODES = (
         label="Falling Sand",
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
 )
 
@@ -133,20 +198,30 @@ _EXTENDED = (
         label="Color Flip",
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "christmas_night",
         _MODE.christmas_night,
         MusicPreset(MUSIC_PALETTE, {"base_colour": BLUE}),
-        parameters={"base_colour": MusicParameterSpec("colour", BLUE)},
+        parameters={
+            "base_colour": MusicParameterSpec(
+                "colour",
+                BLUE,
+                allow_none=False,
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
         label="Christmas Night",
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
 )
 

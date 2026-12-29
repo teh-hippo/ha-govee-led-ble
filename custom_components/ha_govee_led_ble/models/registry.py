@@ -23,7 +23,7 @@ def _models() -> dict[str, Product]:
                 connection=package.connection,
                 identity_reads=package.identity_reads,
                 name_chosen_reads=getattr(package, "name_chosen_reads", None),
-                hardware=getattr(package, "hardware", None),
+                hardware=package.hardware,
             )
     return products
 

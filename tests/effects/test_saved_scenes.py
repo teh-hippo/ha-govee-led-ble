@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Operations, Reports, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
-from custom_components.ha_govee_led_ble.protocol.transport import Upload, uploads
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, Upload, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
 from custom_components.ha_govee_led_ble.protocol.writers.standard_commands import scene_selector
 from custom_components.ha_govee_led_ble.runtime.intents import Scene, frames
@@ -55,7 +55,7 @@ def _saved(scene_id: int, effect_id: int, speed: int | None = None) -> dict[str,
 
 
 def _upload(param: bytes) -> Upload:
-    return Upload(0x58, b"\x5a" + param[1:])
+    return Upload(0x58, b"\x5a" + param[1:], Transfer.BYTE_INDEX)
 
 
 async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(hass, monkeypatch) -> None:
@@ -83,7 +83,13 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
         LISTED_CEILING_MODEL,
         product=replace(CEILING_MODEL, sku="HMATRIXSCENE"),
         declarations=(
-            Specification.light(power=Operations.power, confirm_rgb=Reports.ack, confirm_white=Reports.ack),
+            Specification.light(
+                power=Operations.power,
+                brightness=Operations.percent(confirm=Reports.ack),
+                confirm_power=Reports.power,
+                confirm_rgb=Reports.ack,
+                confirm_white=Reports.ack,
+            ),
             Specification.scenes(
                 SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue),
                 SceneRoute(
@@ -94,9 +100,12 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
                     operations=frozenset({SceneOperation.NATIVE}),
                     native_upload=_upload,
                     native_speeds=choices.scene_speeds(),
+                    upload_reply="status",
                 ),
                 confirm=Reports.mode,
                 speed_names=(),
+                start=Operations.scene_selector,
+                edited_start=None,
             ),
         ),
     )
@@ -128,7 +137,7 @@ def test_preset_and_scene_layers_share_one_content_shape() -> None:
     body = (
         parse(
             EffectBodies.LayeredEffect,
-            layered_effect_body((layer_from_content(expected),), None),
+            layered_effect_body((layer_from_content(expected),)),
         )
         .records[0]
         .body
@@ -139,7 +148,7 @@ def test_preset_and_scene_layers_share_one_content_shape() -> None:
 
 def test_unknown_catalogue_selection_preserves_parameters_and_layer_alignment() -> None:
     expected = preset_layer_content(BLANK_LAYER)
-    encoded = layered_effect_body((layer_from_content(expected),), None)
+    encoded = layered_effect_body((layer_from_content(expected),))
     record = parse(EffectBodies.LayeredEffect, encoded).records[0]
     raw = serialize(record.body, record.len_body)
     unknown = raw[:1] + bytes.fromhex("fe 12 34") + raw[4:]

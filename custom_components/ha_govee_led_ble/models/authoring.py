@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Final, Literal
 
 from .music import Rgb
 
@@ -80,7 +80,8 @@ class PaletteFamily:
     fixed_speed: int | None = None  # Studio offers only this; a saved speed is still sent as it is
     secondary_default: Rgb | Literal["palette"] | None = None  # "palette": they start as the main palette
     secondary_label: str | None = None
-    speed_min: int | None = None
+    speed_min: int = field(kw_only=True)
+    sent_speed: int | None = None  # sent whatever speed a design holds
     speed_default: int = field(kw_only=True)
     start_style: int = field(kw_only=True)  # the style a new effect takes
     style_label: str = field(kw_only=True)  # what the styles are a choice of
@@ -100,7 +101,6 @@ class OwnPaletteFamily(PaletteFamily, ABC):
     """A palette effect whose settings and body are the lamp's own."""
 
     controls: ClassVar[frozenset[str]] = frozenset()  # content settings beyond the shared ones
-    speed_min: int
 
     @abstractmethod
     def body(self, style: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
@@ -126,8 +126,9 @@ class PaletteEffect:
         *styles: str,
         colours: tuple[int, int],
         combines: bool,
-        label: str | None = None,
         fixed_speed: int | None = None,
+        speed_min: int,
+        sent_speed: int | None = None,
         speed_default: int,
         start: str,
         style_label: str,
@@ -137,12 +138,14 @@ class PaletteEffect:
         return PaletteFamily(
             self.code,
             self.key,
-            label or self.label,
+            self.label,
             tuple(named[key] for key in styles),
             palette_min=colours[0],
             palette_max=colours[1],
             supports_multi=combines,
             fixed_speed=fixed_speed,
+            speed_min=speed_min,
+            sent_speed=sent_speed,
             speed_default=speed_default,
             start_style=named[start].code,
             style_label=style_label,
@@ -199,13 +202,15 @@ class PaletteDesign:
     body: bytes
 
 
+SAME_FAMILIES: Final = "the same"  # combined effects offer what a single one does
+
+
 @dataclass(frozen=True)
 class PaletteSpec:
     families: tuple[PaletteFamily, ...]
-    basic_speed_min: int = field(kw_only=True)
     combined_speed_min: int = field(kw_only=True)
     default_colours: tuple[Rgb, ...] = field(kw_only=True)
-    combined_families: tuple[PaletteFamily, ...] = ()  # offered when effects are combined; none: the same ones
+    combined_families: tuple[PaletteFamily, ...] | Literal["the same"] = field(kw_only=True)  # for combined effects
     combined_names: tuple[str, ...] = ()  # the part each combined effect plays on, where that is what they are for
     combined_max: int = field(kw_only=True)  # how many effects one design can combine
     encode: Callable[[Mapping[str, Any], Sequence[Any]], PaletteDesign] | None = None  # saved content and its effects
@@ -213,11 +218,6 @@ class PaletteSpec:
     own_subtype: int | None = None  # what a body the lamp builds itself travels as
     start_effect: int = field(kw_only=True)  # the effect a new design takes
     combined_start: int | None = None  # the effect each named part takes, where parts are named
-
-    def minimum_speed(self, family: PaletteFamily) -> int:
-        if family.speed_min is not None:
-            return family.speed_min
-        return self.basic_speed_min
 
     def own_body(self, pairs: tuple[tuple[int, int], ...]) -> bool:
         """Whether the lamp builds the body itself."""
@@ -269,7 +269,8 @@ def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
         raise ValueError("palette family codes must be unique")
     if palette.start_effect not in {family.code for family in families}:
         raise ValueError("the starting palette effect is not offered")
-    parts = {family.code for family in palette.combined_families or families} if palette.combined_names else {None}
+    combined = families if palette.combined_families == SAME_FAMILIES else palette.combined_families
+    parts = {family.code for family in combined} if palette.combined_names else {None}
     if palette.combined_start not in parts:
         raise ValueError("named parts, and no others, state an offered starting effect")
     return palette

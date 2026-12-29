@@ -155,22 +155,22 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
         PALETTE_COMBINED_KIND: EffectKind.PALETTE_COMBINED,
     }.get(kind)
     if uploaded is not None:
-        if route is None:
+        if route is None or (uploaded is not EffectKind.PAINTED and model.palette is None):
             raise EffectError(f"{model.sku} cannot run {kind} effects")
         code = _diy_code(model, route, diy_code)
         if uploaded is EffectKind.PAINTED:
             return _paint(content, model, code)
-        low = (
-            (model.palette.basic_speed_min if uploaded is EffectKind.PALETTE else model.palette.combined_speed_min)
-            if model.palette is not None
-            else 0
-        )
+        assert model.palette is not None
+        low = model.palette.combined_speed_min
+        if uploaded is EffectKind.PALETTE:
+            families = model.palette.families
+            chosen = [option for option in families if option.code == content.get("family")]
+            low = min(option.speed_min for option in chosen or families)  # an unknown effect is refused below
+        speed = integer(content, "speed", low, PERCENT_MAX)
         if uploaded is EffectKind.PALETTE and model.palette:
             for option in model.palette.families:
-                if option.code == content.get("family"):
-                    low = model.palette.minimum_speed(option)
-                    break
-        speed = integer(content, "speed", low, PERCENT_MAX)
+                if option.code == content.get("family") and option.sent_speed is not None:
+                    speed = option.sent_speed
         return _palette(content, model, speed, code)
     if kind in NATIVE_KINDS:
         return _native(model, content, diy_code)
@@ -548,8 +548,7 @@ def _advanced(
         tuple(records),
         code,
         scene_code is not None,
-        preset.reply if preset and preset.reply else route.upload_reply,
-        template=template,
+        reply=preset.reply if preset and preset.reply else route.upload_reply,
     )
 
 
@@ -594,6 +593,7 @@ def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> in
     speed = content.get("speed_index")
     if speed is not None and (not isinstance(speed, int) or not found[1].accepts_speed(speed)):
         raise EffectError("scene speed index is outside its catalogue range")
+    colour = _scene_colour(model, content, found[1])
     body = (
         scenes.encode(model, content, found[1])
         if editable
@@ -606,7 +606,24 @@ def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> in
             [scenes.layer_from_content(layer) for layer in content["layers"]],
             [scenes.layer_from_content(layer) for layer in original],
         )
-    return intents.Scene(found[0], speed, body)
+    return intents.Scene(found[0], speed, body, colour)
+
+
+def _scene_colour(model: Resolved, content: Mapping[str, Any], scene: Scene) -> int | None:
+    """The hue turn the content runs at; None: the lamp offers none on this scene.  Content that names none runs at
+    the lamp's start, not at the saved default's."""
+    colour = content.get("colour_offset")
+    if model.scene_recolour(scene) is None:
+        if colour is not None:
+            raise EffectError("the scene offers no colour shift")
+        return None
+    assert model.scenes is not None and model.scenes.recolouring is not None
+    offered = model.scenes.recolouring
+    if colour is None:
+        return offered.start
+    if type(colour) is not int or colour not in offered.offsets:
+        raise EffectError("the scene does not offer this colour shift")
+    return colour
 
 
 def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple[str, Scene] | None:
@@ -648,6 +665,7 @@ def _native(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -
     route = model.effects.get(kind) if kind is not None else None
     code = 0 if scene else _diy_code(model, route, diy_code)
     speeds: tuple[int, ...] = ()
+    colour: int | None = None
     speed = content.get("speed_index")
     if speed is not None and (not isinstance(speed, int) or isinstance(speed, bool)):
         raise EffectError("a native scene speed index must be an integer")
@@ -665,12 +683,13 @@ def _native(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -
         if found.native_family != content["family"] or not model.scenes.accepts(found):
             raise EffectError("native scene identity is not in the catalogue")
         code = found.code
+        colour = _scene_colour(model, content, found)
         if speed is not None:
             index = integer(content, "speed_index", 0, found.speed_options - 1)
             speeds = tuple(found.native_speeds[index])
         if model.scenes.by_selector(found) and found.param == model.native_families[family].to_catalogue(body.upload()):
-            return intents.Scene(key)
-    return intents.NativeEffect(body, code, family, scene, speeds)
+            return intents.Scene(key, colour=colour)
+    return intents.NativeEffect(body, code, family, scene, speeds, colour=colour)
 
 
 def _segment_colour(model: Resolved, value: object, scale: int) -> Rgb | intents.BulbColours:

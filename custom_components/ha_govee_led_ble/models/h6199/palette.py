@@ -1,10 +1,11 @@
 """H6199 palette effects."""
 
-from ..authoring import PALETTE_MUSIC
+from ..authoring import PALETTE_MUSIC, SAME_FAMILIES
 from ..vocab import (
     BLUE,
+    CYAN,
     GREEN,
-    MUSIC_PALETTE,
+    ORANGE,
     PALETTE_BLINKING,
     PALETTE_CHASE,
     PALETTE_FADE,
@@ -13,8 +14,13 @@ from ..vocab import (
     PALETTE_MARQUEE,
     PALETTE_STREAM,
     RED,
+    VIOLET,
+    YELLOW,
     PaletteSpec,
+    Rgb,
 )
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 PALETTE = PaletteSpec(
     families=(
@@ -27,6 +33,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -36,6 +43,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -46,6 +54,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -56,6 +65,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="all",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_STREAM.offer(
             "clockwise",
@@ -65,6 +75,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="clockwise",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_FLOW.offer(
             "clockwise",
@@ -74,6 +85,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="clockwise",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_CHASE.offer(
             "default",
@@ -83,6 +95,7 @@ PALETTE = PaletteSpec(
             colours_default=(RED, GREEN, BLUE),
             start="default",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_MUSIC.offer(
             "rhythm",
@@ -94,11 +107,12 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="rhythm",
             style_label="Style",
+            speed_min=1,
         ),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

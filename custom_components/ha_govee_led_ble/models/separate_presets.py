@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..protocol.frame import schema_root, serialize, serialize_frame
-from ..protocol.transport import BODY_SIZE, COMMAND_PREFIX, QUERY_PREFIX, Upload
+from ..protocol.transport import BODY_SIZE, COMMAND_PREFIX, QUERY_PREFIX, Transfer, Upload
 from ..protocol.writers.effect_bodies import Subtype
 from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours, StoredScene
 from .preset_list import COLOUR, COLOUR_BYTES, SCENE, colour_preset, describe, scene_preset, store
@@ -23,7 +23,11 @@ def _frame(prefix: int, opcode: int, body: bytes) -> bytes:
 def _colour_list(colours: tuple[LampPreset, ...]) -> list[bytes]:
     edit = _WIRE.SeparateColours()
     edit.num_colours, edit.colours = len(colours), [colour.payload for colour in colours]
-    return Upload(Subtype.lamp_presets, serialize(edit, 2 + COLOUR_BYTES * len(colours))).frames
+    return Upload(
+        Subtype.lamp_presets,
+        serialize(edit, 2 + COLOUR_BYTES * len(colours)),
+        Transfer.BYTE_INDEX,
+    ).frames
 
 
 def as_uploaded(upload: Upload) -> Upload:
@@ -87,7 +91,11 @@ def separate_presets(
             edit.scene_code, edit.music_code = value.code, scene_sound(value.code).to_bytes(music_code_bytes)
             size = store(edit, StoredScene(value.code, value.upload and stored(value.upload)))
             size += 1 + SCENE_CODE_BYTES + music_code_bytes
-            return (*current, record), Upload(Subtype.lamp_presets, serialize(edit, size)).frames
+            return (*current, record), Upload(
+                Subtype.lamp_presets,
+                serialize(edit, size),
+                Transfer.BYTE_INDEX,
+            ).frames
         if len(kept_colours) >= colours:
             raise ValueError("Lamp preset inventory is full")
         kept_colours = (*kept_colours, colour_preset(value))

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
-import { blankCustomEffect, fitPalette, normalisePaletteContent, paletteBounds, secondaryBounds, visibleSettings } from "./effect-editor-model";
+import { blankCustomEffect, carryChoices, type CarriedChoices, fitPalette, normalisePaletteContent, paletteBounds, secondaryBounds, visibleSettings } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import "./palette-editor";
 import type { SliderControlChange } from "./slider-control";
@@ -49,6 +49,7 @@ const withMixedPairs = (content: PaletteCombinedContent, effects: EffectPair[]):
 export class GoveeCustomEffectEditor extends LitElement {
   @property({ attribute: false }) public content?: PaletteContent | PaletteCombinedContent;
   @property({ attribute: false }) public catalogue?: ModelEffectCatalogue;
+  @property({ attribute: false }) public carried: CarriedChoices = {};
   @property({ type: Boolean }) public disabled = false;
   @state() private openRowMenuIndex?: number;
   private draggedEffectIndex?: number;
@@ -128,11 +129,14 @@ export class GoveeCustomEffectEditor extends LitElement {
     const palette = this.catalogue.palette!;
     // A saved effect the lamp does not offer bounds nothing.
     const families = pairs.flatMap((pair) => this.effectFamily(pair) ?? []);
-    const minimum = Math.max(
-      combined ? palette.speed_min : 0,
-      ...families.map((family) => combined ? family.multi_rate_min : family.rate_min),
-    );
-    const maximum = Math.min(combined ? palette.speed_max : 100, ...families.map((family) => family.rate_max));
+    const lows = families.map((family) => combined ? family.multi_rate_min : family.rate_min);
+    const highs = families.map((family) => family.rate_max);
+    if (combined) {
+      lows.push(palette.speed_min);
+      highs.push(palette.speed_max);
+    }
+    const minimum = Math.max(...lows);
+    const maximum = Math.min(...highs);
 
     return html`
       ${this.content?.kind === "palette_combined"
@@ -156,7 +160,7 @@ export class GoveeCustomEffectEditor extends LitElement {
             ${this.renderPalette()}
             ${this.content.kind === "palette" ? this.renderSecondary(this.content) : nothing}
           </div>
-          ${minimum === maximum ? nothing : html`<govee-slider-control
+          ${!lows.length || minimum === maximum ? nothing : html`<govee-slider-control
             .label=${rateLabel}
             .value=${this.content.speed}
             .minimum=${minimum}
@@ -191,7 +195,7 @@ export class GoveeCustomEffectEditor extends LitElement {
             <select aria-label=${`${label} effect`} ?disabled=${this.disabled} @change=${(event: Event) => {
               const code = Number((event.target as HTMLSelectElement).value);
               const selected = blankCustomEffect("palette", catalogue, code);
-              if (selected.kind === "palette") change(selected);
+              if (selected.kind === "palette") change(carryChoices((this.carried.parts ??= [])[index] ??= {}, catalogue, section, selected));
             }}>
               ${effects.map(effect => html`<option value=${effect.family} .selected=${effect.family === pair.family}>${effect.label}</option>`)}
             </select>
@@ -438,7 +442,7 @@ export class GoveeCustomEffectEditor extends LitElement {
           </select>
         </label>
         <label class="field effect-field">
-          <span class="field-label">Style</span>
+          <span class="field-label">${family?.style_label}</span>
           <select
             aria-label="Layer ${index + 1} style"
             data-style-index=${index}

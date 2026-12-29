@@ -2,18 +2,27 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
-from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing, Read
+from ...protocol.writers.effect_bodies import composed_scene
+from ...protocol.writers.recolour import LAYERED_SCENE
+from ..catalogue import SceneType
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..music_replies import described_music
+from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..scenes import EVERY_SCENE_OPERATION, SceneColours
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
 from ..vocab import (
+    ACK,
+    RED,
     RGB_WHITE,
+    Register,
+    SelectSpec,
     Span,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
     white_swatch_sent_as_kelvin,
 )
-from .blank_layer import BLANK_LAYER
+from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .effects import NATIVE
 from .music import MUSIC
 from .parts import OWN_PROTOCOL, PARTS
@@ -21,15 +30,49 @@ from .sections import KELVIN
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True, pacing=Pacing(identity_interval=0.0)
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
+)
+
+
+POWER_ON_CONTROL = SelectSpec(
+    Register.POWER_ON_BEHAVIOUR,
+    (
+        ("previous", 0),
+        ("on", 1),
+        ("off", 2),
+    ),
+    visible_default=False,
+    enabled_default=True,
+    reported_in=Register.POWER_ON_BEHAVIOUR,
+)
+
+
+SCENE_COLOURS = SceneColours(
+    offsets=range(0, 331, 30),
+    start=0,
+    by_type={SceneType.LAYERED: LAYERED_SCENE},
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(*KELVIN, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
@@ -43,6 +86,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=4,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -50,6 +96,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
     yield spec.light(
         power=via.power,
@@ -58,6 +106,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=Read.SEGMENTS,
         confirm_white=Read.SEGMENTS,
+        confirm_power=read.power,
     )
     yield spec.parts(source_0=(1, 2, 3), source_1=(4,)).controls(
         power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
@@ -69,15 +118,37 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
+    yield spec.settings(
+        via.power_return(
+            POWER_ON_CONTROL,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
 
     yield spec.scenes(
         unit.menu.scenes,
-        via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01),
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        )
+        .with_recolouring(SCENE_COLOURS)
+        .with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         MUSIC,
         sensitivity=Span(0, 99, 99),
@@ -86,13 +157,38 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="rhythm",
+        start=None,
+        upload_reply="status",
     )
-    yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
+    yield spec.sync(
+        via.music_group,
+        max_members=10,
+        same_brightness=True,
+        confirm=ACK,
+    )
+    yield spec.design(
+        unit.menu.dual_section(NATIVE),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
+    )
 
     yield PARTS
     yield OWN_PROTOCOL
-    yield spec.reports(read.mode, read.sections(4, colour_only=False, combined=False, colour=None))
+    yield spec.reports(
+        read.mode,
+        read.bulk(Read.POWER_ON_BEHAVIOUR, Read.PARTS, Read.SEGMENTS, partial=True),
+        read.sections(4, colour_only=False, colour=None),
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

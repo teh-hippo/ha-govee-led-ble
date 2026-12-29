@@ -70,8 +70,6 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
         if sections is None or not isinstance(step, SegmentColourTemp | SegmentBrightness):
             return step
         reach = sections.white_reach if isinstance(step, SegmentColourTemp) else sections.brightness_reach
-        if reach is None:
-            return step
         return replace(step, segments=reach(step.segments, lambda section: self._value(("colour", section))))
 
     async def _submit(

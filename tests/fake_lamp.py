@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import Flagged, FlaggedOrLowest
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION, Read
 from custom_components.ha_govee_led_ble.models.vocab import Control, OwnPaletteFamily, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.encryption import (
@@ -173,7 +173,7 @@ class Speaks:
 
     def count_reply(self, lights: int) -> bytes:
         """A lamp whose count reply gives its sections reports them all on its first output."""
-        if self.model.product.connection.sections_to_read is None:
+        if self.model.product.connection.sections_to_read == EVERY_SECTION:
             return lights.to_bytes(2)
         sections = self.model.geometry.sections
         records = sections.count(lights) if isinstance(sections, SectionLayout) else self.model.segments
@@ -301,7 +301,8 @@ class Lamp:
         self.bulk_omissions: dict[int, int] = {}
         self.bulk_settings = {
             0x41: b"\x00"
-            if isinstance(speaks.model.control_spec(Control.POWER_ON_BEHAVIOUR), SwitchSpec)
+            if Control.POWER_ON_BEHAVIOUR in speaks.model.controls
+            and isinstance(speaks.model.control_spec(Control.POWER_ON_BEHAVIOUR), SwitchSpec)
             else bytes([2, 0]),
             0x42: bytes(4),
         }

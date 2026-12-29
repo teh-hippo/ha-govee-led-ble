@@ -43,15 +43,19 @@ def bind_designs(model: Resolved) -> Editors:
     menus = [design.editor for design in model.designs]
     choices = [menu.choices for menu in menus]
     native = [choice for choice in choices if isinstance(choice, NativeEffects)]
+    layered = next(
+        (_layers(model, design.editor) for design in model.designs if EffectKind.LAYERED in design.kinds), ()
+    )
+    edits_scenes = any(preset.scene_code is not None for preset in layered)
+    if model.scenes and edits_scenes is (model.scenes.edited_start is None):
+        raise ValueError(f"{model.sku} states how an edited scene starts when it offers scene layers, and only then")
     return Editors(
         paint=next((choice for choice in choices if isinstance(choice, PaintSpec)), None),
         palette=next(
             (resolve_palette(menu.choices) for menu in menus if isinstance(menu.choices, PaletteSpec)),
             None,
         ),
-        layered_presets=next(
-            (_layers(model, design.editor) for design in model.designs if EffectKind.LAYERED in design.kinds), ()
-        ),
+        layered_presets=layered,
         native_presets=tuple(preset for effects in native for preset in effects.presets),
         native_starts=tuple(
             preset for effects in native for preset in effects.presets if preset.preset_id == effects.start

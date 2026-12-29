@@ -1,26 +1,38 @@
 """H6093 Star Light Projector."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, Pacing
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Clock, Connection, Pacing, Read
+from ..vocab import ConnectRead, PolledRead
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
-from .scenes import SCENES
+from .scenes import SCENES, start_scene
 from .sounds import SOUNDS
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
-    part_poll=Clock.EVERY_POLL,
-    pacing=Pacing(identity_interval=0.0),
-    bulk_partial=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
 )
 
 
@@ -30,7 +42,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.colour_pieces(1)
     yield spec.light(
-        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        confirm_rgb=None,
+        confirm_white=None,
+        confirm_power=read.power,
     )
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(
@@ -48,18 +64,37 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         SCENES.with_before_write_interval(scene_wait),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"),),
+        start=start_scene,
+        edited_start=None,
     )
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),
-        via.upload_then_start("a3", require=read.prefix_status, confirm_start=True, slots=DIY_SLOTS),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="prefix_status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=True,
+        ).sent_as("a3"),
         confirm=read.mode,
     )
 
     yield PRESETS
-    yield status.PARTS
+    # An appearance the lamp does not remember is read after the parts.
+    appearance = (ConnectRead(Read.APPEARANCE, optional=True, unless_known=False),) if live else ()
+    yield replace(status.PARTS, connect=(*status.PARTS.connect, *appearance))
     yield status.REPORTS
     yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(
+            every_poll=(Read.POWER,),
+            state=(Read.BRIGHTNESS, Read.COLOUR_MODE),
+            segments=(),
+            then=(PolledRead(Read.PARTS, Clock.EVERY_POLL),),
+        ),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

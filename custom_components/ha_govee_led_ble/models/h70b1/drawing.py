@@ -9,8 +9,19 @@ from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
 from .. import action_labels
 from ..authoring import Slider
-from ..drawing import Canvas, Drawing, TextRules
-from ..vocab import RED
+from ..drawing import (
+    Area,
+    Canvas,
+    Direction,
+    Drawing,
+    Gradient,
+    TextRules,
+)
+from ..vocab import (
+    BLUE,
+    GREEN,
+    RED,
+)
 
 _WIRE = schema_root("h70b1")
 _WORD = 2
@@ -84,6 +95,34 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
     return serialize(root, size)
 
 
+_GRADIENT = Gradient(
+    colours=(RED, GREEN, BLUE),
+    fewest=2,
+    most=3,
+    areas=(
+        Area(
+            0,
+            0,
+            20,
+            26,
+            smallest=(5, 5),
+            directions=(
+                Direction("Up", "up"),
+                Direction("Down", "down"),
+                Direction("Left", "left"),
+                Direction("Right", "right"),
+                Direction("Up and left", "up_left"),
+                Direction("Up and right", "up_right"),
+                Direction("Down and left", "down_left"),
+                Direction("Down and right", "down_right"),
+                Direction("Outward", "outward"),
+                Direction("Inward", "inward"),
+                Direction("Along the drag", "along_line"),
+            ),
+        ),
+    ),
+)
+
 DRAWING = Drawing(
     Canvas(20, 26, 5, max_upload_frames=97, speed_min=0),
     _body,
@@ -91,7 +130,6 @@ DRAWING = Drawing(
     speed=0,
     moving_speed=50,
     start_action=0,
-    retarget_actions={"all": 0},
     actions={"all": tuple(range(9))},
     action_names=_ACTION_NAMES,
     modes=("overlay", "animation"),
@@ -110,8 +148,10 @@ DRAWING = Drawing(
         colour=(255, 0, 0),
     ),
     pictures=True,
+    apply_to_all=True,
     slowest=1,
     colour=RED,
     background=RGB_WHITE,
     brightness=Slider(1, 100, 100),
+    gradient=_GRADIENT,
 ).editor

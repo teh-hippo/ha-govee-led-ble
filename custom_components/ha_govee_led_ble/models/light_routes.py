@@ -2,14 +2,6 @@
 
 from typing import TYPE_CHECKING
 
-from ..protocol.converters import (
-    brightness_percent,
-)
-from ..protocol.writers import (
-    parts,
-    register_brightness_commands,
-    standard_commands,
-)
 from .vocab import StandardCommands, Writers
 
 if TYPE_CHECKING:
@@ -18,23 +10,20 @@ if TYPE_CHECKING:
 
 def bind_commands(model: Resolved) -> StandardCommands:
     light, sections = model.light, model.sections
-    register = light.brightness.register if light.brightness else None
     switch = next((part.controls.power for part in model.parts if part.controls.power), None)
-    enable = switch.writer if switch else None
-    combined = bool(switch and switch.combined)
     writers = Writers(
-        power=light.power or standard_commands.power,
-        brightness=register_brightness_commands.brightness if register else standard_commands.brightness,
-        music_selector=(spec.start if (spec := model.music_spec) else None) or standard_commands.music_selector,
-        part_enable=enable if enable and not combined else parts.enable,
-        part_mask=enable if combined else None,
+        power=light.power,
+        brightness=light.brightness.write,
+        music_selector=spec.start if (spec := model.music_spec) else None,
+        part_enable=switch.writer if switch and not switch.combined else None,
+        part_mask=switch.writer if switch and switch.combined else None,
     )
     white = light.white or (sections.white if sections else None)
     bars = sections.white.groups if sections and sections.white else None
     groups = sections.brightness.groups if sections and sections.brightness else ()
     return StandardCommands(
         whites=model.kelvin,
-        brightness=register.to_wire if register else brightness_percent,
+        brightness=light.brightness.scale.to_wire,
         writers=writers,
         direct_rgb=white.direct_rgb if white else None,
         brightness_groups=groups,

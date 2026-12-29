@@ -12,14 +12,16 @@ from ..models.part_status import packed_switches
 from ..models.product import Resolved
 from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
-from ..models.status import SCHEMA_READS
+from ..models.status import EVERY_SECTION, SCHEMA_READS
 from ..models.video import VIDEO_ZONES
 from ..models.vocab import (
     ACK,
     BlankScreenPolicy,
+    Control,
     Geometry,
     Read,
     SectionLayout,
+    SensorSpec,
     Start,
     part_mask_bits,
 )
@@ -112,7 +114,7 @@ def decode(
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             return _installed_lights(geometry, body.body, key)
-        if done := next((each.name for each in model.actions if each.finished and each.finished(body)), None):
+        if done := next((each.name for each in model.actions if each.completion and each.completion.ended(body)), None):
             return Reply((REPORT, done))
         return Reply(key, _report(model, body) | _own_fields(model, report, body.body))
     if notify.header != QUERY_PREFIX:
@@ -242,7 +244,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case Read.PHYSICAL_IC_COUNT:
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             reply = _installed_lights(geometry, data, (domain, 0))
-            if reply and reply.fields and (sections := model.product.connection.sections_to_read):
+            if reply and reply.fields and (sections := model.product.connection.sections_to_read) != EVERY_SECTION:
                 return replace(reply, read_sections=sections.reported(data))
             return reply
         case Read.CONFIGURED_STRINGS if (layout := model.geometry.configured_strings) is not None:
@@ -271,7 +273,9 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case "preset_colours" | "preset_scenes":
             return Reply((domain, int(data.group)), {Read.LAMP_PRESETS.value: data})
         case Read.CAMERA_STATUS:
-            return Reply((domain, 0), {domain: getattr(data.status, "name", CAMERA_UNKNOWN)})
+            camera = model.control_spec(Control.CAMERA_STATUS)
+            assert isinstance(camera, SensorSpec)
+            return Reply((domain, 0), {domain: getattr(data.status, "name", camera.unread)})
         case "display_setting":
             return Reply((domain, int(data.setting)), _display_setting(model, data))
         case "dreamview_module":
@@ -369,7 +373,6 @@ def _first(width: int, group: int) -> int:
     return (group - 1) * width + 1
 
 
-CAMERA_UNKNOWN = "unknown"
 _MODE_NAMES = {
     "static_02": "static",
     "static_0b": "static",
@@ -408,7 +411,7 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
     if getattr(data, "selector", data.mode) in model.status.unused_modes:
         return _unknown_mode()
     mode, body = data.mode, data.mode_body
-    if _names(mode, body, "music"):
+    if model.status.read_music and _names(mode, body, "music"):
         music = model.status.read_music(data)
         return Reply(
             (Read.COLOUR_MODE.value, 0), {"mode": ("music", music.mode), **music.fields}, inline_music=music.detail
@@ -587,7 +590,7 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
                     if (major or minor or patch) and min(major, minor, patch) >= 0:
                         identity[prefix + kind] = f"{major}.{minor:02d}.{patch:02d}"
         elif (detail := _bulk_fields(model, name, body)) is not None:
-            if name == Read.COLOUR_MODE:
+            if name == Read.COLOUR_MODE and model.status.read_music:
                 music = model.status.read_music(body).detail
             if "power" in fields and "power" in detail and fields["power"] != detail["power"]:
                 raise ValueError("conflicting master power")

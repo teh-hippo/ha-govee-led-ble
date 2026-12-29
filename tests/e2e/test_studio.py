@@ -110,7 +110,13 @@ async def test_apply_custom_effect_uploads_activates_and_confirms(hass, setup_en
 
 def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield from PRESET.describe(unit, spec, via, read)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start("a4", fixed=254), confirm=read.mode)
+    yield spec.design(
+        unit.menu.layers(twinkles),
+        via.upload_then_start(
+            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ).sent_as("a4"),
+        confirm=read.mode,
+    )
 
 
 @pytest.mark.parametrize("lamp", [editor_lamp(replace(MODEL, describe=_mixed_editors))], indirect=True)
@@ -124,7 +130,7 @@ async def test_incompatible_editor_routes_are_rejected_before_upload(setup_entry
     with pytest.raises(ValueError, match="takes no spatial effects"):
         await coordinator.submit(replace(intent, spatial=True))
     with pytest.raises(ValueError, match="layered effects have no a4 writer"):
-        await coordinator.submit(LayeredEffect((), 254))
+        await coordinator.submit(LayeredEffect((), 254, reply="status"))
     assert not [data for data in lamp.written[mark:] if data[0] != QUERY_PREFIX]
 
 

@@ -1,7 +1,7 @@
 """Plan command replies, expected state and confirmation reads without opening a connection."""
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..models.appearance import SettingEdit, SourceEdit
 from ..models.product import Resolved
@@ -22,24 +22,46 @@ class Operation:
     intent: Intent
     frames: tuple[bytes, ...] = ()
     keys: tuple[ReplyKey | None, ...] = ()
-    upload_reply: LayeredReply = "status"
-    confirm_start: bool = False
+    upload_reply: LayeredReply | None = field(kw_only=True)  # None: not an upload
+    confirm_start: bool = field(kw_only=True)
 
     @classmethod
     def from_frames(cls, m: Resolved, intent: Intent, frames: list[bytes]) -> Operation:
-        reply: LayeredReply = "status"
         authored = m.effects[intent.kind] if isinstance(intent, intents.AuthoredUpload) else None
-        if authored is not None:
-            reply = authored.upload_reply
-        elif isinstance(intent, intents.LayeredEffect):
-            reply = intent.reply
         activate = (
             (authored is not None and authored.confirm_start)
             or isinstance(intent, SourceEdit | SettingEdit)
             or (isinstance(intent, intents.RunAction) and len(frames) > 1)
             or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.confirm_start)
         )
-        return cls(intent, tuple(frames), tuple(status.reply_keys(m, frames)), reply, activate)
+        return cls(
+            intent,
+            tuple(frames),
+            tuple(status.reply_keys(m, frames)),
+            upload_reply=_upload_reply(m, intent),
+            confirm_start=activate,
+        )
+
+
+def _upload_reply(m: Resolved, intent: Intent) -> LayeredReply | None:
+    """The form the lamp's declaration gives the acknowledgement of this request's upload; None: it uploads nothing."""
+    match intent:
+        case intents.LayeredEffect():
+            return intent.reply
+        case intents.AuthoredUpload() | intents.PaintDiy() | intents.PaletteDiy() | intents.NativeEffect(scene=False):
+            kind = intents.effect_kind(intent)
+            assert kind is not None
+            return m.effects[kind].upload_reply
+        case intents.Scene() | intents.SceneGroups() | intents.NativeEffect():
+            assert m.scenes is not None
+            return m.scenes.upload_reply
+        case intents.MusicIntent():
+            assert m.music is not None
+            return m.music.upload_reply
+        case SourceEdit() | SettingEdit():
+            assert m.appearance is not None
+            return m.appearance.upload_reply
+    return None
 
 
 def expected_state(m: Resolved, intent: Intent, steps: list[Operation]) -> dict[FieldKey, object]:

@@ -1,4 +1,5 @@
 import { cropBox, type GifCrop } from "./gif-model";
+import { gradientCells, gradientShapes, selection, type DrawingGradient, type GradientArea } from "./drawing-gradient";
 import type { RGB } from "./types";
 import { clamp } from "./ui-utils";
 
@@ -54,6 +55,9 @@ export interface DrawingCatalogue {
   moving_speed: number | null;
   brightness_min: number;
   layer_brightness: boolean;
+  /** The colour the brush starts with. */
+  ink: RGB;
+  gradient: DrawingGradient;
   cells: number | null;
   rows: number[] | null;
   modes: Mode[];
@@ -61,12 +65,15 @@ export interface DrawingCatalogue {
   mixed_roles: Role[];
   actions: Record<Target, number[]>;
   action_names: Record<string, string>;
-  retarget_actions: Record<Target, number>;
   targets: Record<Target, [first: number, end: number]>;
+  /** A layer moved to another part keeps its action and paint. */
+  kept_on_move: boolean;
   single_actions: number[];
   ordered: [Mode, Role][];
   text: TextRules | null;
   pictures: boolean;
+  /** One layer's speed, action and duration can be copied to all of them. */
+  apply_to_all: boolean;
   content: DrawingContent;
 }
 
@@ -187,12 +194,25 @@ export function allowedText(value: string, { characters, max_length }: TextRules
 }
 
 export function retarget(layer: DrawingLayer, target: Target, catalogue: DrawingCatalogue) {
-  if (layer.pixels.some((pixel, i) => pixel !== null && !editable(target, i, catalogue))) return undefined;
-  const choices = actions(target, catalogue);
-  return { ...layer, target, action: choices.includes(layer.action) ? layer.action : catalogue.retarget_actions[target] };
+  const fits = actions(target, catalogue).includes(layer.action)
+    && layer.pixels.every((pixel, i) => pixel === null || editable(target, i, catalogue));
+  return catalogue.kept_on_move || fits ? { ...layer, target } : undefined;
 }
 
-export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: number, colour: RGB | null, stop?: RGB) {
+/** The layer moving and lasting as another does, where it offers that action. */
+export function movingAs(layer: DrawingLayer, from: DrawingLayer, catalogue: DrawingCatalogue): DrawingLayer {
+  const offered = layer.text ? catalogue.text!.actions : actions(layer.target, catalogue);
+  const { speed, duration, action } = from;
+  return { ...layer, speed, duration, action: offered.includes(action) ? action : layer.action };
+}
+
+function mix(colours: RGB[], t: number) {
+  const part = Math.min(Math.floor(t * (colours.length - 1)), colours.length - 2);
+  const into = t * (colours.length - 1) - part;
+  return colours[part].map((channel, k) => Math.round(channel + into * (colours[part + 1][k] - channel))) as RGB;
+}
+
+export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: number, colour: RGB | null, ...stops: RGB[]) {
   const { width } = grid;
   const pixels = layer.pixels.slice();
   const y = Math.floor(start / width);
@@ -207,9 +227,19 @@ export function paintLine(layer: DrawingLayer, grid: Grid, start: number, end: n
     if (column < 0 || column >= width) continue;
     const index = row * width + column;
     if (!editable(layer.target, index, grid)) continue;
-    pixels[index] = colour && stop
-      ? colour.map((channel, k) => Math.round(channel + t * (stop[k] - channel))) as RGB
-      : colour;
+    pixels[index] = colour && stops.length ? mix([colour, ...stops], t) : colour;
+  }
+  return pixels;
+}
+
+/** The layer with a gradient over the cells between two, as the direction lays it. */
+export function fillGradient(layer: DrawingLayer, grid: Grid, area: GradientArea, label: string, colours: RGB[], start: number, end: number) {
+  const direction = area.directions.find(offered => offered.label === label);
+  if (!direction) return layer.pixels;
+  if (direction.shape === "along_line") return paintLine(layer, grid, start, end, colours[0], ...colours.slice(1));
+  const pixels = layer.pixels.slice();
+  for (const [index, colour] of gradientCells(direction, colours, selection(area, grid.width, start, end), grid.width)) {
+    if (editable(layer.target, index, grid)) pixels[index] = colour;
   }
   return pixels;
 }
@@ -295,10 +325,38 @@ export function decodeDrawing(value: unknown): DrawingContent {
   return structuredClone(value as unknown as DrawingContent);
 }
 
+function decodeGradient(value: unknown, size: number) {
+  fields(value, ["colours", "fewest", "most", "areas"]);
+  integer(value.fewest, 2, byteMax);
+  integer(value.most, Number(value.fewest), byteMax);
+  check(Array.isArray(value.colours) && value.colours.length >= Number(value.fewest) && value.colours.length <= Number(value.most));
+  value.colours.forEach(rgb);
+  check(Array.isArray(value.areas) && value.areas.length > 0);
+  for (const area of value.areas) {
+    fields(area, ["left", "top", "columns", "rows", "smallest", "directions"]);
+    for (const key of ["left", "top"]) integer(area[key], 0, size);
+    for (const key of ["columns", "rows"]) integer(area[key], 1, size);
+    if (area.smallest !== null) {
+      check(Array.isArray(area.smallest) && area.smallest.length === 2);
+      integer(area.smallest[0], 1, Number(area.columns));
+      integer(area.smallest[1], 1, Number(area.rows));
+    }
+    check(Array.isArray(area.directions) && area.directions.length > 0);
+    for (const direction of area.directions) {
+      fields(direction, ["label", "shape", "groups"]);
+      check(typeof direction.label === "string" && gradientShapes.includes(String(direction.shape)) && Array.isArray(direction.groups));
+      for (const group of direction.groups) {
+        check(Array.isArray(group));
+        for (const index of group) integer(index, 0, size - 1);
+      }
+    }
+  }
+}
+
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "moving_speed",
-    "brightness_min", "layer_brightness", "cells", "rows",
-    "modes", "roles", "mixed_roles", "actions", "retarget_actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
+    "brightness_min", "layer_brightness", "ink", "gradient", "cells", "rows",
+    "modes", "roles", "mixed_roles", "actions", "action_names", "targets", "kept_on_move", "single_actions", "ordered", "text", "pictures", "apply_to_all", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_min, 10, durationMax);
   integer(value.duration_max, Number(value.duration_min), durationMax);
@@ -311,8 +369,10 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   integer(value.speed_min, 0, 100);
   if (value.moving_speed !== null) integer(value.moving_speed, 0, 100);
   integer(value.brightness_min, 0, 100);
-  check(typeof value.layer_brightness === "boolean" && typeof value.pictures === "boolean");
+  rgb(value.ink);
+  check(["layer_brightness", "pictures", "kept_on_move", "apply_to_all"].every(key => typeof value[key] === "boolean"));
   const size = Number(value.width) * Number(value.height);
+  decodeGradient(value.gradient, size);
   if (value.cells !== null) integer(value.cells, 1, size);
   if (value.rows !== null) {
     check(Array.isArray(value.rows) && value.rows.length === value.height);
@@ -337,9 +397,6 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(Array.isArray(choices) && (target === "all" || Object.hasOwn(value.targets as object, target)));
     for (const action of choices) integer(action, 0, byteMax);
   }
-  const retargets = value.retarget_actions as Record<string, unknown> | null;
-  check(typeof retargets === "object" && retargets !== null);
-  for (const target of Object.keys(value.actions)) integer(retargets[target], 0, byteMax);
   check(typeof value.action_names === "object" && value.action_names !== null
     && Object.entries(value.action_names).every(([action, name]) => /^\d+$/.test(action) && typeof name === "string"));
   check(Array.isArray(value.ordered) && value.ordered.every(pair =>

@@ -2,27 +2,40 @@
 
 from functools import partial
 
-from ...protocol.writers import camera_controls, standard_commands
+from ...protocol.writers import camera_controls, standard_commands, standard_queries
 from ..product import Setting
 from ..vocab import Register, SelectSpec
 
 GRADIENT = Setting(
     "gradient",
     writer=standard_commands.gradual,
-    spec=SelectSpec(Register.GRADUAL, (("off", 0), ("on", 1)), enabled_default=False, visible_default=True),
-    recover=True,
-    readable=True,
-    trusts_ack=False,
-    ack_each=False,
-)
-STRIP_DIRECTION = Setting(
-    "strip_direction",
-    writer=partial(camera_controls.control, "strip_direction"),
+    query=standard_queries.gradual,
     spec=SelectSpec(
-        Register.STRIP_DIRECTION, (("clockwise", 0), ("anticlockwise", 1)), enabled_default=False, visible_default=True
+        Register.GRADUAL,
+        (("off", 0), ("on", 1)),
+        enabled_default=False,
+        visible_default=True,
+        reported_in=Register.GRADUAL,
     ),
     recover=True,
     readable=True,
     trusts_ack=False,
     ack_each=False,
+    required=False,
+)
+STRIP_DIRECTION = Setting(
+    "strip_direction",
+    writer=partial(camera_controls.control, "strip_direction"),
+    spec=SelectSpec(
+        Register.STRIP_DIRECTION,
+        (("clockwise", 0), ("anticlockwise", 1)),
+        enabled_default=False,
+        visible_default=True,
+        reported_in=Register.STRIP_DIRECTION,
+    ),
+    recover=True,
+    readable=True,
+    trusts_ack=False,
+    ack_each=False,
+    required=False,
 )

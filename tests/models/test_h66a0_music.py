@@ -42,7 +42,7 @@ def test_three_light_fountain_edit_to_two_way_emits_zero_pieces(monkeypatch) -> 
         vars(model), "music", replace(model.music, modes=(replace(fountain, preset=clockwise),), start_mode="fountain")
     )
     intent = MusicIntent("fountain", parameters=(("direction", "two_way"),))
-    assert frames(model, intent)[1:-1] == fragment_byte_indexed(0x41, b"\x35" + _DEFAULT + bytes((1, 1, 0, 80)))
+    assert frames(model, intent)[:-1] == fragment_byte_indexed(0x41, b"\x35" + _DEFAULT + bytes((1, 1, 0, 80)))
 
 
 @pytest.mark.parametrize("lights", [1, 30, 60, None])
@@ -63,7 +63,7 @@ def test_companion_bytes(lights, slug, code, initial, edits, edited) -> None:
         (None, (), _DEFAULT + initial),
         (_EDIT, edits, bytes.fromhex("02010203040506") + edited),
     ]:
-        packets = frames(model, MusicIntent(slug, 71, parameters=parameters, palette=palette))[1:]
+        packets = frames(model, MusicIntent(slug, 71, parameters=parameters, palette=palette))
         assert packets[:-1] == fragment_byte_indexed(0x41, bytes([code]) + body)
         assert packets[-1][:-1] == bytes((0x33, 5, 0x13, code, 71)) + bytes(14)
 
@@ -81,7 +81,7 @@ def test_fountain_direction_geometry(lights, two, one, speed) -> None:
         ("counterclockwise", 2, 3, one),
     ]:
         edits = (("direction", direction),) if direction else ()
-        packets = frames(model, MusicIntent("fountain", parameters=edits))[1:]
+        packets = frames(model, MusicIntent("fountain", parameters=edits))
         assert packets[:-1] == fragment_byte_indexed(
             0x41, b"\x35" + _DEFAULT + bytes((start, 1 if speed == 80 else length, count, speed))
         )
@@ -92,7 +92,7 @@ def test_rhythm_and_bloom_start_soft(calm, style, speed) -> None:
     model = resolve_for(PRODUCT)
     settings = catalogue(model)["music"]["settings"]
     assert all(settings[mode]["calm_default"] for mode in ("rhythm", "bloom"))
-    rhythm = frames(model, MusicIntent("rhythm", 50, calm=calm))[1:]
+    rhythm = frames(model, MusicIntent("rhythm", 50, calm=calm))
     assert rhythm == [frame(0x33, 5, 0x13, 3, 50, style, 0)]
-    bloom = frames(model, MusicIntent("bloom", 50, calm=calm))[1:]
+    bloom = frames(model, MusicIntent("bloom", 50, calm=calm))
     assert bloom[:-1] == fragment_byte_indexed(0x41, b"\x30" + _DEFAULT + bytes((10, speed)))

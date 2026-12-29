@@ -13,6 +13,7 @@ Shared library and default changes remain administrator-only.
 ## Live preview and Apply
 
 Live preview runs only while the light is on.
+Applying a music effect does not turn the light on.  Choosing it in the light's **Effect** list does.
 Turning Live off stops previewing and leaves both the light and draft as they are.
 If Live fails, Studio tells you when nothing was sent or the light may have changed.  In the latter case, check the light before retrying.
 Leaving the editor does not restore the light.
@@ -44,6 +45,15 @@ Variants share a playback number, so the strip cannot report which variant is pl
 
 **Speed** has no unit.  Higher is faster, but the light sets the real timing for each effect, so previews show only a relative pace.
 Frame durations are real seconds.
+While you edit, switching effect or style keeps the speed and colours you changed; the rest take the new choice's starting values.
+
+In the layer editor, fill patterns and move distance are limited by the area's size.  Studio lowers values that no longer fit
+in your own effects when you open them or change the area.  An effect you apply without opening it is sent as saved.
+
+### Scene colour
+
+On a built-in scene with colours of its own, **Colour** shifts its hues in twelve steps.
+H6006, H6008, H600A, H600B, H6093, H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 do not offer it.
 
 ### Retained music
 
@@ -86,6 +96,9 @@ Saving does not write to the light.  Applying the same design to another light a
 Editing a design keeps its number reserved, even if the new effect type does not use it.
 Switching back reuses that number.  To free the design's numbers on all lights, delete it from the shared library.
 Deletion does not erase the design from the light.  Uploads can replace designs written by another app.
+
+On H6020, H6022, H60A6, H7046 and H70B1 drawings, **Gradient** fills cells with two or three colours, starting with red,
+green and blue.  The directions offered depend on the light and the cells.
 
 ## Model notes
 
@@ -131,6 +144,7 @@ Colour remains individually selectable, and so does colour temperature where the
 On H60B2, turn on the bottom, middle or top light to wake just that head.
 Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
+On H6020, a drawing layer moved between the top and base keeps its effect.
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block, Fade or Spin.
 Spin 1 and Spin 2 send meteors around the ring; set their lights, trail length and duration.
 Each Spatial motion also has a background colour, blue by default.
@@ -198,6 +212,7 @@ On a single H70B1 curtain, draw on a 20 × 26 grid with up to five layers or fra
 Each frame starts at 0.5 seconds unless you change the default.  **Effect Speed** controls movement or flashing
 within a frame, not the time before the next frame.  Choose **Still** for no movement.
 **Play** previews frame order and timing locally, without simulating movement or brightness or writing to the light.
+**Apply speed, effect and duration changes to all layers** copies each of those changes to every layer.
 On H70B1, **Advanced → Import GIF** crops a GIF of up to 4 MB to the 20 × 26 grid and keeps its frame timing.
 Frames shorter than 20 ms last 100 ms.
 **Zoom**, **Horizontal position** and **Vertical position** choose the part of the picture.  Saved effects keep the cropped frames, so choose the GIF again to change the crop.

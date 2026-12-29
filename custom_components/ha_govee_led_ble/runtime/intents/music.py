@@ -57,7 +57,7 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
         raise ValueError("this music selector cannot target a fixed colour")
     if intent.sensitivity_only and not mode.sensitivity_alone:
         raise ValueError("this music format has no sensitivity-only selector")
-    if mode.starts is not None:
+    if not isinstance(mode.starts, str):
         selector = mode.starts(mode.code, value, preset.settings if preset else {})
     else:
         assert m.music is not None
@@ -68,6 +68,7 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
             calm = intent.kept_calm
         if intent.kept_colour is not None:
             options["kept_colour"] = intent.kept_colour
+        assert m.commands.writers.music_selector is not None
         selector = m.commands.writers.music_selector(mode.code, level, calm=calm, colour=colour, **options)
     if intent.sensitivity_only:
         return [selector]
@@ -76,8 +77,8 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     elif intent.part_palettes:
         raise ValueError("part palettes require music with separate parts")
     else:
-        upload = mode.upload(mode.code, preset.palette, preset.settings) if preset else []
-    return [m.commands.writers.power(True), *upload, selector]
+        upload = mode.upload(mode.code, preset.palette, preset.settings) if preset and callable(mode.upload) else []
+    return [*upload, selector]
 
 
 def _music_colour_target(mode: MusicMode, target: str | None, colour: Rgb | None) -> int | None:
@@ -111,7 +112,7 @@ def _music(
     if calm is None and mode.default_calm:
         calm = True
     if colour is None and not auto_colour:
-        colour = mode.default_colour
+        colour = mode.starting_colour
     if colour is not None and "specified" not in mode.colour_modes:
         raise ValueError(f"music mode {slug} has no fixed colour")
     if palette is not None:

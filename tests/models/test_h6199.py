@@ -85,9 +85,9 @@ def test_the_strip_direction_and_camera_position_are_read_back(protocol) -> None
 @pytest.mark.parametrize("protocol", [2, 3, 4])
 def test_music_defaults_to_maximum_sensitivity(protocol) -> None:
     model = resolve_for(MODEL, firmware="1.10.04", hardware="3.02.01", protocol=f"{protocol}/1")
-    (selector,) = intents.frames(model, intents.MusicIntent("rhythm"))[1:]
+    (selector,) = intents.frames(model, intents.MusicIntent("rhythm"))
     assert selector[2:5] == bytes.fromhex("13 03 63")
-    (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0))[1:]
+    (quiet,) = intents.frames(model, intents.MusicIntent("rhythm", sensitivity=0))
     assert quiet[2:5] == bytes.fromhex("13 03 00")
     with pytest.raises(EffectError, match="sensitivity"):
         compile_content(model, {"kind": "music", "mode": "rhythm", "sensitivity": 100})

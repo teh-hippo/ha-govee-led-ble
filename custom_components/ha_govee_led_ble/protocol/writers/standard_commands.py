@@ -120,7 +120,7 @@ def scene_selector(code: int) -> bytes:
     return serialize_frame(root)
 
 
-def music_selector(mode_id: int, sensitivity: int, /, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, /, *, calm: bool, colour: Rgb | None) -> bytes:
     root, body = _multi(Cmd.MultiSub.music, Selectors.MusicSelector)
     body.mode_id = Selectors.MusicMode(mode_id)
     body.sensitivity = sensitivity
@@ -132,9 +132,7 @@ def music_selector(mode_id: int, sensitivity: int, /, *, calm: bool = False, col
     return serialize_frame(root)
 
 
-def rhythm_flag_music_selector(
-    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None
-) -> bytes:
+def rhythm_flag_music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
     root, body = _multi(Cmd.MultiSub.rhythm_flag_music, Selectors.RhythmFlagMusicSelector)
     body.mode_id = Selectors.RhythmFlagMusicMode(mode_id)
     body.sensitivity = sensitivity

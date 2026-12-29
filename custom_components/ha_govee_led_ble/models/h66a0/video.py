@@ -8,10 +8,17 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import standard_queries, video_settings
-from ..actions import Action
+from ..actions import Action, Completion
 from ..own_protocol import OwnProtocol
 from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
-from ..vocab import LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION, BlankScreenTimerChoices, SensorSpec, VideoSettings
+from ..vocab import (
+    LOW_BRIGHTNESS_DETECTION,
+    SAME_TONE_DETECTION,
+    BlankScreenTimerChoices,
+    SensorSpec,
+    SentDelay,
+    VideoSettings,
+)
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -20,6 +27,8 @@ BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(10, 60), *range(60, 301, 60)),
     same_tone=tuple(range(120, 1801, 60)),
+    low_brightness_sent=SentDelay(5, 300, 10),
+    same_tone_sent=SentDelay(120, 1800, 300),
 )
 _LEVELS = (1, 100)  # saturation and softness
 _CONTRAST_POSITIONS = range(1, 5)
@@ -71,6 +80,7 @@ _STYLES = Captures(
     "Picture style",
     partial=True,
     start="vivid",
+    labels={"solid": "Solid", "vivid": "Vivid", "smooth": "Smooth", "delicate": "Delicate"},
 )
 VIDEO = VideoContract(
     observe=_observe,
@@ -80,6 +90,7 @@ VIDEO = VideoContract(
     captures=_STYLES,
     area_labels=None,
     brightness=None,
+    partial_edits=True,
 )
 
 
@@ -151,7 +162,7 @@ def _calibration_finished(report: Any) -> bool:
 CALIBRATE_WHITE_BALANCE = Action(
     "calibrate_white_balance",
     partial(video_settings.calibrate, "calibrate_white_balance"),
-    finished=_calibration_finished,
+    completion=Completion(_calibration_finished, within=15.0),
     rearranges=False,
     button=True,
 )

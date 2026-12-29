@@ -5,7 +5,7 @@ from typing import Any
 
 from ..protocol.converters import Rgb
 from ..protocol.frame import child, parse, rgb_node, schema_root, serialize, serialize_frame
-from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, QUERY_PREFIX, Upload
+from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, QUERY_PREFIX, Transfer, Upload
 from ..protocol.writers.effect_bodies import Subtype
 from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours, StoredScene
 
@@ -111,7 +111,11 @@ def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: StoredScene
         details = edit.scene = child(_WIRE.PresetSceneAdd, edit)
         details.music_code = 0
         size += 2 + store(details, scene)
-    return Upload(Subtype.lamp_presets, serialize(edit, size)).frames
+    return Upload(
+        Subtype.lamp_presets,
+        serialize(edit, size),
+        Transfer.BYTE_INDEX,
+    ).frames
 
 
 def _segments(colours: tuple[Rgb, ...]) -> LampPreset:

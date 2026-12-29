@@ -60,6 +60,8 @@ _.current_option  # select.py
 _.async_select_option  # select.py
 _.native_min_value  # number.py
 _.native_step  # number.py
+_.native_max_value  # number.py
+_._attr_native_min_value  # number.py
 _._attr_native_max_value  # number.py, Home Assistant reads entity bounds
 _.async_set_native_value  # number.py
 
@@ -124,6 +126,8 @@ _.zero  # h8604.ksy sends it between the music style and the fixed-colour flag
 overwrite_confirmed  # existing automations still pass it to apply_custom_effect
 
 _.__call__  # model folders call the shared menus and operations with their options
+_.not_above  # Studio gets every field of a fill parameter
+_.not_below
 _.line_width
 _.density
 _.unknown_first  # generated breathing programme writer

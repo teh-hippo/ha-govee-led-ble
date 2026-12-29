@@ -6,8 +6,14 @@ from functools import partial
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.authoring import Slider
+from custom_components.ha_govee_led_ble.models.catalogue import SceneOperation
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
-from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music import (
+    BY_LAMP,
+    RED,
+    Span,
+)
+from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
@@ -15,32 +21,62 @@ from custom_components.ha_govee_led_ble.models.product import (
     Setting,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneMenu
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
+    ACK,
     SAME_TONE_DETECTION,
     Mode0cMusicCode,
     MusicMode,
     Register,
     SelectSpec,
+    SensorSpec,
+    VideoSetting,
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
-from custom_components.ha_govee_led_ble.protocol.writers import camera_controls, standard_commands
+from custom_components.ha_govee_led_ble.protocol.writers import camera_controls, standard_commands, standard_queries
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import BLANK_LAYER
+from tests.lamps.connection import PACING, PLAIN
+from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from tests.lamps.music import STANDARD_MUSIC_MODES
 from tests.lamps.picture import BLANK_SCREEN_TIMERS
 
 DIY_SLOTS = (1, 240)
+_MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION})
+_CAMERA_POSITION = SelectSpec(
+    Register.CAMERA_POSITION,
+    (("top", 0), ("bottom", 1)),
+    enabled_default=False,
+    visible_default=True,
+    reported_in=Register.CAMERA_POSITION,
+)
+_DIAGRAMS = SelectSpec(
+    Register.STRIP_DIRECTION,
+    (("diagram_1", 3), ("diagram_2", 4), ("diagram_3", 2), ("diagram_4", 5)),
+    enabled_default=False,
+    visible_default=True,
+    reported_in=Register.STRIP_DIRECTION,
+)
+_CAMERA_SENSOR = SensorSpec(Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown")
 
 _GRADIENT = Setting(
     "gradient",
     writer=standard_commands.gradual,
-    spec=SelectSpec(Register.GRADUAL, (("off", 0), ("on", 1)), enabled_default=False, visible_default=True),
+    query=standard_queries.gradual,
+    spec=SelectSpec(
+        Register.GRADUAL,
+        (("off", 0), ("on", 1)),
+        enabled_default=False,
+        visible_default=True,
+        reported_in=Register.GRADUAL,
+    ),
+    required=True,
     recover=True,
     readable=True,
     trusts_ack=False,
@@ -50,8 +86,13 @@ _STRIP_DIRECTION = Setting(
     "strip_direction",
     writer=partial(camera_controls.control, "strip_direction"),
     spec=SelectSpec(
-        Register.STRIP_DIRECTION, (("clockwise", 0), ("anticlockwise", 1)), enabled_default=False, visible_default=True
+        Register.STRIP_DIRECTION,
+        (("clockwise", 0), ("anticlockwise", 1)),
+        enabled_default=False,
+        visible_default=True,
+        reported_in=Register.STRIP_DIRECTION,
     ),
+    required=False,
     recover=True,
     readable=True,
     trusts_ack=False,
@@ -83,6 +124,7 @@ _PROTOCOL_1_1_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label="Energetic",
+        starts=BY_LAMP,
         default_calm=False,
         sensitivity_alone=False,
     ),
@@ -93,8 +135,10 @@ _PROTOCOL_1_1_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label="Rhythm",
+        starts=BY_LAMP,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
     ),
     MusicMode(
         "spectrum",
@@ -103,8 +147,10 @@ _PROTOCOL_1_1_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label="Spectrum",
+        starts=BY_LAMP,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
     ),
     MusicMode(
         "rolling",
@@ -113,8 +159,10 @@ _PROTOCOL_1_1_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label="Rolling",
+        starts=BY_LAMP,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
     ),
 )
 
@@ -138,6 +186,7 @@ def describe(
 
     yield spec.layout(lights=15)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
         if protocol_1_1
@@ -147,6 +196,7 @@ def describe(
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         15,
         white=white,
@@ -154,26 +204,59 @@ def describe(
         brightness=None if protocol_1_1 else via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
     yield spec.settings(
-        via.camera_position("top", "bottom"),
+        via.camera_position(
+            _CAMERA_POSITION,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        ),
         _GRADIENT,
-        via.installation_diagram(1, 2, 3, 4) if diagrams else _STRIP_DIRECTION,
+        via.installation_diagram(
+            _DIAGRAMS,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+        if diagrams
+        else _STRIP_DIRECTION,
     )
     if expanded:
         yield spec.scenes(
             _SCENES,
-            via.select_or_upload,
+            via.scenes_by_upload(
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=frozenset({0, 1}),
+                compose=composed_scene,
+                confirm_start=False,
+                upload_reply="status",
+            ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            start=via.scene_selector,
+            edited_start=None,
         )
     else:
         yield spec.scenes(
             _SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
-            via.select_scene,
+            via.scenes_by_code(
+                operations=frozenset({SceneOperation.PLAIN}),
+                scene_formats=frozenset(),
+                selects_every_scene=False,
+            ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            start=via.scene_selector,
+            edited_start=None,
         )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         _PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES,
         via.music_0c if protocol_1_1 else via.music,
@@ -183,6 +266,7 @@ def describe(
         keeps_choices=False,
         keeps_colour=False,
         start_mode=(_PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES)[0].slug,
+        upload_reply=None,
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
     edges = (
@@ -195,23 +279,37 @@ def describe(
         fw.at_least("1.08.11") and hw.at_least("3.02.01") and wifi.at_least("1.00.23") and board.at_least("1.03.00")
     )
     yield spec.video(
-        ("movie", "game"),
+        (("movie", "Movie"), ("game", "Game")),
         _CAMERA.contract,
         sound=expanded,
-        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if edges else None,
+        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
         blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
         if edges
         else None,
         border=None,
+        confirm=read.mode,
+        mode_settings=_MODE_SETTINGS,
     )
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
-    yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
+    yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness, confirm=ACK)
     yield spec.design(
         unit.menu.narrowed_palettes(choices.PALETTE, combined=True, listed_families=frozenset({"video"})),
-        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        via.counted_upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(0.12, authored=0.12)
         if protocol_1_1
-        else via.upload_then_start(slots=DIY_SLOTS),
+        else via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
         confirm=read.mode,
     )
     if expanded:
@@ -221,6 +319,9 @@ def describe(
             fewest_colours=1,
             brightness_patterns=3,
             blank=BLANK_LAYER,
+            fill_patterns=FILL_PATTERNS,
+            move_distance=MOVE_DISTANCE,
+            editor_lights=15,
             brightness_orders=(
                 "Brightest to Darkest",
                 "Brightest, Darkest, Brightest",
@@ -228,19 +329,40 @@ def describe(
                 "Darkest, Brightest, Darkest",
             ),
             movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+            brightness_types=("0", "1", "2", "3"),
+            distributions=(
+                ("Unified", False),
+                ("By IC", True),
+                ("By Segment", True),
+                ("By Segment with Gradient", True),
+            ),
         )
-        yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
-        yield spec.design(unit.menu.layers, via.upload_then_start_as_scene(default=402), confirm=read.mode)
+        yield spec.design(
+            unit.menu.layers,
+            via.upload_then_start_as_scene(
+                default=402,
+                upload_reply="prefix_status",
+                write_start=via.scene_selector,
+                numbered=False,
+                confirm_start=False,
+            ),
+            confirm=read.mode,
+        )
     yield spec.reports(
         read.mode,
-        read.camera_status,
-        read.sections(4, colour_only=protocol_1_1, combined=False, colour=None),
+        read.camera_status(_CAMERA_SENSOR),
+        read.sections(4, colour_only=protocol_1_1, colour=None),
         read.video,
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
     )
 
 
 def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -248,27 +370,38 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    yield spec.brush(RED)
     yield spec.sections(
-        15, rgb=SECTIONED, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+        15,
+        rgb=SECTIONED,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
     yield spec.video(
-        ("movie", "game"),
+        (("movie", "Movie"), ("game", "Game")),
         _CAMERA.contract,
         border=via.black_border(start=False) if border else None,
         blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
         if border
         else None,
-        white_balance=None if border else WhiteBalanceScale(scale=range(1, 101), adjustable=True, start=None),
+        white_balance=None
+        if border
+        else WhiteBalanceScale(scale=range(1, 101), adjustable=True, start=None, evidence=Read.WHITE_BALANCE),
         sound=False,
+        confirm=read.mode,
+        mode_settings=_MODE_SETTINGS,
     )
-    yield spec.reports(read.mode, read.sections(4, colour_only=False, combined=False, colour=None), read.video)
+    yield spec.reports(read.mode, read.sections(4, colour_only=False, colour=None), read.video)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
-HVIDEO = synthetic("HVIDEO", describe, protocols=_PROTOCOLS, reads=_READS)
-_FAST = Connection(
-    section_pages_report_static_appearance_in_any_mode=False,
-    pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0),
-    bulk_partial=False,
-)
+HVIDEO = synthetic("HVIDEO", describe, PLAIN, protocols=_PROTOCOLS, reads=_READS)
+_FAST = replace(PLAIN, pacing=replace(PACING, reply=0.02, read=0.02))
 BORDER_VIDEO = synthetic("HVIDEO", partial(_picture, border=True), _FAST, protocols=_PROTOCOLS, reads=_READS)
 DIRECT_VIDEO = synthetic("HVIDEO", partial(_picture, border=False), _FAST, protocols=_PROTOCOLS, reads=_READS)

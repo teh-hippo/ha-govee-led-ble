@@ -16,7 +16,7 @@ from custom_components.ha_govee_led_ble.models.h605c import connection
 from custom_components.ha_govee_led_ble.models.h605c.video import CaptureRegion, CaptureStyle, InlineVideoState, video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import (
-    Pacing,
+    ACK,
     Read,
     VideoSetting,
 )
@@ -33,6 +33,7 @@ from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
 from tests.identified import resolve_for
 from tests.lamps import HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
+from tests.lamps.connection import PACING
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
@@ -44,20 +45,28 @@ def _inline(unit, spec, via, read, *, three=True):
         white=via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False),
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        brightness=via.percent(confirm=read.ack),
+        confirm_power=read.power,
     )
     yield spec.video(
-        ("movie", "game"),
+        (("movie", "Movie"), ("game", "Game")),
         video(three_styles=three, zones=True),
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)),
+        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK),
         border=None,
+        mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
+        confirm=read.mode,
     )
     yield spec.reports(read.mode, read.video)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.COLOUR_MODE,), segments=()),
+    )
 
 
 def _product(**options):
     described = replace(PARTS, sku="HINLINE", describe=partial(_inline, **options), connection=connection)
-    return paced(described, Pacing(reply=0.05, read=0.05, identity_interval=0.0))
+    return paced(described, replace(PACING, reply=0.05, read=0.05))
 
 
 MODEL = resolve_for(_product())

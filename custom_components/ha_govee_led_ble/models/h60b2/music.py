@@ -1,9 +1,27 @@
 """The lamp heads' music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
-from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..music import BY_LAMP
+from ..vocab import (
+    BLUE,
+    CYAN,
+    GREEN,
+    NO_COLOUR,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
+    Rgb,
+    counted_palette,
+)
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WIRE = schema_root("h60b2")
 
@@ -12,7 +30,12 @@ _PALETTE = MusicPreset(MUSIC_PALETTE, {})
 _STYLE = MusicPreset(MUSIC_PALETTE, {"style": _WIRE.MusicStyle.dynamic})
 
 _STYLE_PARAMETERS = {
-    "style": MusicParameterSpec.choice(_WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.dynamic, _WIRE.MusicStyle.soft)
+    "style": MusicParameterSpec.choice(
+        _WIRE.MusicStyle.dynamic,
+        _WIRE.MusicStyle.dynamic,
+        _WIRE.MusicStyle.soft,
+        labels={"dynamic": "Dynamic", "soft": "Soft"},
+    )
 }
 
 MUSIC = counted_palette(
@@ -26,7 +49,9 @@ MUSIC = counted_palette(
         label=music_labels.STIPPLING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -39,15 +64,28 @@ MUSIC = counted_palette(
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "hopping",
         _WIRE.HeadsMode.hopping,
         MusicPreset(MUSIC_PALETTE, {"base_colour": NO_COLOUR, "relative_brightness": 25}),
         parameters={
-            "base_colour": MusicParameterSpec("colour", NO_COLOUR),
-            "relative_brightness": MusicParameterSpec("number", 25, minimum=1, maximum=100, counted=False),
+            "base_colour": MusicParameterSpec(
+                "colour",
+                NO_COLOUR,
+                allow_none=False,
+            ),
+            "relative_brightness": MusicParameterSpec(
+                "number",
+                25,
+                minimum=1,
+                maximum=100,
+                counted=False,
+                allow_none=False,
+            ),
         },
         colour_modes=(),
         default_colour_mode=None,
@@ -55,7 +93,9 @@ MUSIC = counted_palette(
         label=music_labels.HOPPING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "colourful",
@@ -67,7 +107,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label="Colorful",
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "luminous",
@@ -79,7 +121,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.LUMINOUS,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -91,7 +135,9 @@ MUSIC = counted_palette(
         label=music_labels.ROLLING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "bloom",
@@ -104,7 +150,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.BLOOM,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     upload=music_body,
     starts=selector,

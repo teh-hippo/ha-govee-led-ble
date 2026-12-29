@@ -5,8 +5,14 @@ from typing import Any
 from ...protocol.converters import Rgb
 from ...protocol.writers import register_brightness_commands
 from .. import music_labels
+from ..music import BY_LAMP
 from ..music_replies import MusicReading, described, keeping_choices
-from ..vocab import Mode0cMusicCode, MusicCode, MusicMode
+from ..vocab import (
+    RED,
+    Mode0cMusicCode,
+    MusicCode,
+    MusicMode,
+)
 
 PROTOCOL_1_1_MUSIC = (
     MusicMode(
@@ -18,6 +24,7 @@ PROTOCOL_1_1_MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -28,6 +35,8 @@ PROTOCOL_1_1_MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -38,6 +47,8 @@ PROTOCOL_1_1_MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -48,6 +59,8 @@ PROTOCOL_1_1_MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 # Every effect starts with style 1, which is calm here.
@@ -61,6 +74,7 @@ STANDARD_MUSIC = (
         supports_calm=False,
         label=music_labels.ENERGIC,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -71,6 +85,8 @@ STANDARD_MUSIC = (
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -81,6 +97,8 @@ STANDARD_MUSIC = (
         supports_calm=False,
         label=music_labels.SPECTRUM,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -91,13 +109,13 @@ STANDARD_MUSIC = (
         supports_calm=False,
         label=music_labels.ROLLING,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 
 
-def reversed_rhythm_style_selector(
-    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None
-) -> bytes:
+def reversed_rhythm_style_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None = None) -> bytes:
     """Its rhythm style is 1 for dynamic and 0 for calm, the reverse of other lamps with this command."""
     reverse = mode_id == Mode0cMusicCode.rhythm
     return register_brightness_commands.music_selector(mode_id, sensitivity, calm=calm != reverse, colour=colour)

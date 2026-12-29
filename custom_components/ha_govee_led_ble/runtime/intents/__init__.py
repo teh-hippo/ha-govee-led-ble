@@ -124,8 +124,8 @@ def _build(m: Resolved, intent: Intent) -> list[bytes]:
     if own := m.own.commands.get(type(intent).__name__):
         return own(m, intent)
     match intent:
-        case Scene(key, speed, body):
-            return _scene(m, key, speed, body)
+        case Scene(key, speed, body, colour):
+            return _scene(m, key, speed, body, colour)
         case SceneGroups():
             return scene_group_frames(m, intent)
         case SetSceneGroupLayout():
