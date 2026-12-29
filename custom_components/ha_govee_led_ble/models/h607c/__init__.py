@@ -52,7 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(
         unit.menu.layers(blank=BLANK_LAYER),
-        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x_or_2_01),
+        via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
     )
 
     yield PARTS

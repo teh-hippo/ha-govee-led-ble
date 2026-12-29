@@ -6,9 +6,9 @@ from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
 from ..effects.templates import native_template_id
-from ..models.music import MUSIC_PALETTE_MAX, NO_MUSIC, MusicMode, MusicParameterSpec
+from ..models.music import NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
-from ..models.video import Video, VideoControl
+from ..models.video import VIDEO_ZONES, Video, VideoControl
 from ..models.vocab import (
     Capability,
     EffectKind,
@@ -107,7 +107,6 @@ def _painted(model: Resolved) -> dict[str, Any] | None:
     paint = model.paint
     painted: dict[str, Any] = {
         "count": model.paint_count,
-        "addressing": paint.addressing,
         "background": list(paint.background),
         "effects": [{"id": style.key, "label": style.label} for style in paint.styles],
         "defaults": {"effect": paint.default_style, "speed": paint.speed.start, "brightness": paint.brightness.start},
@@ -131,7 +130,7 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
         "effects": _effects(model.palette, model.palette.families),
         "default_palette": [list(colour) for colour in model.palette.default_colours],
         "palette_min": min(family.palette_min for family in model.palette.families),
-        "palette_max": max((family.palette_max for family in model.palette.families), default=MUSIC_PALETTE_MAX),
+        "palette_max": max(family.palette_max for family in model.palette.families),
         "multi_max": model.palette.combined_max,
         **(
             {
@@ -429,7 +428,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         "label": "Relative brightness",
         "kind": "zones",
         "key": "relative_brightness",
-        "zones": list(video.zones),
+        "zones": list(VIDEO_ZONES),
         "min": 1,
         "max": PERCENT_MAX,
         "default": PERCENT_MAX,

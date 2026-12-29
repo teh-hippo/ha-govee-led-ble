@@ -57,7 +57,7 @@ def describe(
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
-    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
     yield spec.reports(read.mode, read.sections(4 if four else 3))
 
 

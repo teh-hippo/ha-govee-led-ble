@@ -40,7 +40,6 @@ export type LibraryItemSyncResult =
   | { action: "removed" }
   | { action: "conflict"; summary: LibrarySummary }
   | { action: "reload"; summary: LibrarySummary };
-export const PAINTED_SEGMENT_COUNT = 15;
 export type PaintedSegmentDraft = PaintedContent["segments"][number];
 export type StaticSegmentDraft = StaticRgbContent["segments"][number];
 
@@ -57,7 +56,7 @@ export function effectOriginDescription(origin: LibraryItem["origin"] | undefine
   return source ?? origin.kind;
 }
 
-export function blankPainted(segmentCount = PAINTED_SEGMENT_COUNT): PaintedContent {
+export function blankPainted(segmentCount = 0): PaintedContent {
   return {
     kind: "painted",
     effect: "clockwise",
@@ -73,7 +72,7 @@ export function paintedBackgroundBrightness(content: PaintedContent, catalogue: 
   return content.background_brightness ?? painted.defaults.background_brightness;
 }
 
-export function blankPaintedSegments(segmentCount = PAINTED_SEGMENT_COUNT): PaintedSegmentDraft[] {
+function blankPaintedSegments(segmentCount: number): PaintedSegmentDraft[] {
   return Array.from({ length: segmentCount }, () => null);
 }
 
@@ -110,9 +109,9 @@ export function blankCustomEffect(
     return structuredClone(preset.content);
   }
   if (kind === "painted") {
-    const segmentCount = familyOrSegmentCount ?? PAINTED_SEGMENT_COUNT;
     const painted = catalogue.painted;
     if (!painted) throw new Error("The device catalogue has no painted effect capability.");
+    const segmentCount = familyOrSegmentCount ?? painted.count;
     return {
       kind,
       effect: painted.defaults.effect,
@@ -121,7 +120,6 @@ export function blankCustomEffect(
       segments: blankPaintedSegments(segmentCount),
       background: cloneRgb(painted.background),
       ...(painted.defaults.background_brightness === undefined ? {} : { background_brightness: painted.defaults.background_brightness }),
-      addressing: painted.addressing,
     };
   }
   if (kind === "layered") {
@@ -209,7 +207,7 @@ export function fitPalette(colours: RGB[], bounds: { min: number; max: number },
   return palette;
 }
 
-export function defaultPalette(catalogue?: ModelEffectCatalogue): RGB[] {
+function defaultPalette(catalogue?: ModelEffectCatalogue): RGB[] {
   if (catalogue?.palette) {
     const palette = catalogue.palette;
     const count = Math.max(palette.palette_min, Math.min(
@@ -329,7 +327,7 @@ export function customKindLabel(kind: unknown): string {
   } as Record<string, string>)[String(kind)] ?? "Custom";
 }
 
-export function customEffectCategoryForKind(kind: unknown): CustomEffectCategory {
+function customEffectCategoryForKind(kind: unknown): CustomEffectCategory {
   if (kind === "static_rgb" || kind === "drawing" || kind === "grouped") return "static";
   if (singleLayerKinds.includes(String(kind))) return "single-layer";
   if (kind === "palette_combined" || kind === "scene_groups") return "multi-layer";

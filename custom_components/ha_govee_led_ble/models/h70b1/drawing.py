@@ -7,6 +7,7 @@ from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
+from ..authoring import Slider
 from ..drawing import Canvas, Drawing, TextRules
 from ..vocab import RED
 
@@ -70,7 +71,7 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 DRAWING = Drawing(
     Canvas(20, 26, 5, max_upload_frames=97, speed_min=0),
     _body,
-    duration=(500, 30000),
+    duration=Slider(100, 30000, 500),
     speed=0,
     still=True,
     actions={"all": tuple(range(9))},

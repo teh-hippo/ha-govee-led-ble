@@ -233,7 +233,7 @@ def _templates(model: Resolved) -> list[str]:
 def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
     authored = dict(templates(model))
     if model.paint is not None and EffectKind.PAINTED in model.effects:
-        capacity = model.lights if model.paint.addressing == "lights" else model.segments
+        capacity = model.lights
         if capacity is not None:
             authored["painted"] = {
                 "kind": PAINTED_KIND,
@@ -323,8 +323,6 @@ def _video(model: Resolved, settings: frozenset[str]) -> list[str]:
     errors = []
     if VideoSetting.WHITE_BALANCE in settings and not (video.white_balance and video.white_balance.positions):
         errors.append("white balance needs its positions")
-    if VideoSetting.RELATIVE_BRIGHTNESS in settings and not video.zones:
-        errors.append("relative brightness needs its brightness zones")
     if VideoSetting.BLANK_SCREEN in settings and video.blank_screen is None:
         errors.append("blank screen needs a default policy")
     return errors
@@ -581,12 +579,11 @@ def _authoring(model: Resolved) -> list[str]:
     if (
         EffectKind.PAINTED in model.effects
         and model.paint is not None
-        and model.paint.addressing == "lights"
         and (not isinstance(model.lights, int) or model.lights < 1)
     ):
-        errors.append("light-addressed paint needs at least one physical light")
+        errors.append("paint needs at least one physical light")
     if model.paint is not None and model.paint.wire_indices:
-        capacity = model.lights if model.paint.addressing == "lights" else model.segments
+        capacity = model.lights
         if not isinstance(capacity, int) or sorted(model.paint.wire_indices) != list(range(capacity)):
             errors.append("paint wire indices must address every position exactly once")
     if {EffectKind.PALETTE, EffectKind.PALETTE_COMBINED} & model.effects.keys() and model.palette is None:
@@ -725,7 +722,7 @@ def _identity(model: Product) -> list[str]:
         or raw.geometry.fit_layered
         or any(callable(design.editor.choices) for design in raw.designs)
         or (raw.music_spec is not None and not isinstance(raw.music_spec.programmes, tuple))
-        or (raw.paint is not None and raw.paint.addressing == "lights")
+        or raw.paint is not None
         for raw in variants
     ):
         justified |= {Read.PHYSICAL_IC_COUNT}

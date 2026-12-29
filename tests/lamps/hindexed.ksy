@@ -5,7 +5,6 @@ meta:
     - /protocol/blocks/parts
     - /protocol/blocks/effect_bodies
     - /protocol/blocks/framing
-    - /protocol/blocks/indexed_parts
     - /protocol/blocks/standard_commands
     - /protocol/blocks/standard_queries
     - /protocol/blocks/standard_status
@@ -174,15 +173,6 @@ types:
         type: u1
       - id: switches
         type: switches_reply
-    instances:
-      part_2:
-        value: switches.part_2
-      part_1:
-        value: switches.part_1
-      part_0:
-        value: switches.part_0
-      is_on:
-        value: switches.is_on
   switches_reply:
     seq:
       - id: unknown_flags

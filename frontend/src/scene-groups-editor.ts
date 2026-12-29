@@ -54,7 +54,7 @@ export function renderSceneGroups(
   </section>`;
 }
 
-export function sameLayout(left: readonly SceneGroup[], right: readonly SceneGroup[]): boolean {
+function sameLayout(left: readonly SceneGroup[], right: readonly SceneGroup[]): boolean {
   return left.length === right.length &&
     left.every((group, index) => group.lights === right[index]?.lights && group.reversed === right[index]?.reversed);
 }
@@ -68,7 +68,7 @@ export function splitSceneGroup(groups: readonly SceneGroup[], index: number, sp
   return [...groups.slice(0, index), { ...group, lights: first }, { ...group, lights: group.lights - first }, ...groups.slice(index + 1)];
 }
 
-export function mergeSceneGroup(groups: readonly SceneGroup[], index: number): SceneGroup[] | undefined {
+function mergeSceneGroup(groups: readonly SceneGroup[], index: number): SceneGroup[] | undefined {
   const group = groups[index];
   const next = groups[index + 1];
   if (!group || !next) return undefined;

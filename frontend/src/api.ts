@@ -489,7 +489,7 @@ export class EffectStudioApi {
   }
 }
 
-export class EffectSaveCancelledError extends Error {
+class EffectSaveCancelledError extends Error {
   public readonly code = "save_cancelled";
 
   public constructor() {
@@ -497,7 +497,7 @@ export class EffectSaveCancelledError extends Error {
   }
 }
 
-export class EffectNameUnavailableError extends Error {
+class EffectNameUnavailableError extends Error {
   public readonly code = "reserved_name";
 
   public constructor(name: string) {

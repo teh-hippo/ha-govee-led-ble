@@ -66,7 +66,7 @@ VIDEO = VideoContract(
     observe=_observe,
     levels=(1, 100),
     authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
-    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, (1, 100), compose, remembers=True),
+    fresh=PictureVideo("capture", "picture_style", PictureStyle.VIVID, 50, (1, 100), compose),
     captures=Captures(
         tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
     ),

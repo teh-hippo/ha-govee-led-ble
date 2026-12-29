@@ -134,7 +134,6 @@ _PRESETS = (
 )
 
 PAINT = PaintSpec(
-    addressing="lights",
     body=painted,
     background=(255, 255, 255),
     default_style="flash",
@@ -217,7 +216,7 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
 DRAWING = Drawing(
     Canvas(48, 6, 5, cells=len(PAINT.wire_indices), rows=_RINGS, speed_min=0),
     _body,
-    duration=(10000, 30000),
+    duration=Slider(100, 30000, 10000),
     durations=(*range(100, 1000, 100), *range(1000, 30001, 1000)),
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,

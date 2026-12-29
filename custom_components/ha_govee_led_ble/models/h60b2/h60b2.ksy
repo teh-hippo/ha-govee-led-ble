@@ -847,15 +847,6 @@ types:
         type: u1
       - id: switches
         type: switches_reply
-    instances:
-      part_2:
-        value: switches.part_2
-      part_1:
-        value: switches.part_1
-      part_0:
-        value: switches.part_0
-      is_on:
-        value: switches.is_on
   switches_reply:
     seq:
       - id: unknown_flags

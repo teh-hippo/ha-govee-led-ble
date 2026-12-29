@@ -94,7 +94,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     yield spec.music(strip_music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(fixed=800))
-    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
+    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
     yield spec.reports(read.mode, read.sections(3))
 
 

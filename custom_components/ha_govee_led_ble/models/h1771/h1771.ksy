@@ -983,6 +983,10 @@ types:
           switch-on: kind
           cases:
             'lamp_reports::detail_kind::light_status': switches_reply
+    instances:
+      switches:
+        value: body
+        if: kind == lamp_reports::detail_kind::light_status
   switches_reply:
     seq:
       - id: unknown_flags

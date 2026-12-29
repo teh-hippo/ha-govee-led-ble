@@ -43,6 +43,7 @@ export interface DrawingCatalogue {
   width: number;
   height: number;
   max_layers: number;
+  duration_min: number;
   duration_max: number;
   durations: number[] | null;
   speed_min: number;
@@ -81,29 +82,30 @@ function durationStep(milliseconds: number) {
   return milliseconds >= 10000 ? 1000 : milliseconds >= 1000 ? 500 : 10;
 }
 
-export function adjacentDuration(duration: number, increase: boolean, maximum: number) {
+function adjacentDuration(duration: number, increase: boolean, minimum: number, maximum: number) {
   const step = durationStep(increase ? duration : duration - 1);
   const next = increase ? Math.floor(duration / step) + 1 : Math.ceil(duration / step) - 1;
-  return Math.min(maximum, Math.max(100, next * step));
+  return Math.min(maximum, Math.max(minimum, next * step));
 }
 
-export function durationAt(percent: number, maximum: number) {
-  const milliseconds = 100 + (maximum - 100) * (percent / 100) ** durationCurve;
+export function durationAt(percent: number, minimum: number, maximum: number) {
+  const milliseconds = minimum + (maximum - minimum) * (percent / 100) ** durationCurve;
   const step = durationStep(milliseconds);
   return step * Math.round(milliseconds / step);
 }
 
-export function durationPosition(duration: number, maximum: number) {
-  return 100 * ((duration - 100) / (maximum - 100)) ** (1 / durationCurve);
+export function durationPosition(duration: number, minimum: number, maximum: number) {
+  return 100 * ((duration - minimum) / (maximum - minimum)) ** (1 / durationCurve);
 }
 
-export function durationScale({ duration_max: maximum, durations }: Pick<DrawingCatalogue, "duration_max" | "durations">) {
+export function durationScale({ duration_min: minimum, duration_max: maximum, durations }:
+  Pick<DrawingCatalogue, "duration_min" | "duration_max" | "durations">) {
   if (!durations) {
     return {
       maximum: 100, step: 0.01,
-      position: (duration: number) => durationPosition(duration, maximum),
-      at: (position: number) => durationAt(position, maximum),
-      adjacent: (duration: number, increase: boolean) => adjacentDuration(duration, increase, maximum),
+      position: (duration: number) => durationPosition(duration, minimum, maximum),
+      at: (position: number) => durationAt(position, minimum, maximum),
+      adjacent: (duration: number, increase: boolean) => adjacentDuration(duration, increase, minimum, maximum),
     };
   }
   const nearest = (duration: number) => durations.reduce((best, listed, index) =>
@@ -268,7 +270,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
     const written = Object.hasOwn(layer, "text");
     integer(layer.action, 0, actionMax);
     integer(layer.speed, 0, 100);
-    integer(layer.duration, 100, durationMax);
+    integer(layer.duration, 10, durationMax);
     check(Number(layer.duration) % 10 === 0);
     integer(layer.priority, 1, 255);
     check(Array.isArray(layer.pixels));
@@ -288,15 +290,16 @@ export function decodeDrawing(value: unknown): DrawingContent {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
+  fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "still", "layer_brightness", "cells", "rows",
     "modes", "roles", "actions", "action_names", "targets", "single_actions", "ordered", "text", "pictures", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
-  integer(value.duration_max, 100, durationMax);
+  integer(value.duration_min, 10, durationMax);
+  integer(value.duration_max, Number(value.duration_min), durationMax);
   const durations = value.durations;
   if (durations !== null) {
     check(Array.isArray(durations) && durations.length > 1);
     durations.forEach((duration: unknown, index: number) =>
-      integer(duration, index ? Number(durations[index - 1]) + 1 : 100, Number(value.duration_max)));
+      integer(duration, index ? Number(durations[index - 1]) + 1 : Number(value.duration_min), Number(value.duration_max)));
   }
   integer(value.speed_min, 0, 100);
   check(typeof value.still === "boolean" && typeof value.layer_brightness === "boolean" && typeof value.pictures === "boolean");

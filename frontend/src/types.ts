@@ -6,7 +6,6 @@ export type RGB = [number, number, number];
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 export interface JsonObject { [key: string]: JsonValue }
 
-export type ModelSku = string;
 export type ObservationConfidence =
   | "exact_session"
   | "activation_match"
@@ -84,7 +83,6 @@ export interface SceneGroupsCatalogue {
 
 export interface PaintedCatalogue {
   count: number;
-  addressing: "segments" | "lights";
   background: RGB;
   effects: PaintedEffectTemplate[];
   defaults: { effect: string; speed: number; brightness: number; background_brightness?: number };
@@ -139,7 +137,6 @@ export interface PaintedContent {
   segments: (RGB | null)[];
   background?: RGB;
   background_brightness?: number;
-  addressing?: "segments" | "lights";
 }
 export interface PaletteContent {
   enabled?: boolean;

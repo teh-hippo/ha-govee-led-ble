@@ -189,7 +189,7 @@ def _templates(sku: str, lights: int | None = None) -> dict[str, Any]:
                 "palette": [list(colour) for colour in MUSIC_PALETTE],
             }
         if resolved.paint is not None:
-            capacity = resolved.lights if resolved.paint.addressing == "lights" else resolved.segments
+            capacity = resolved.lights
             if capacity:
                 authored["template:paint"] = {
                     "kind": PAINTED_KIND,

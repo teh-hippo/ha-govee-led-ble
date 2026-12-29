@@ -1,10 +1,7 @@
 """Decide which operations need current device state or strict acknowledgements."""
 
 from ..models.product import Resolved
-from ..models.vocab import (
-    Register,
-    SectionLayout,
-)
+from ..models.vocab import Register, SectionLayout
 from . import intents
 from .intents import Intent
 
@@ -34,7 +31,4 @@ def uses_scene_groups(intent: Intent) -> bool:
 
 
 def changes_scene_layout(intent: Intent) -> bool:
-    return isinstance(intent, intents.SetLightCount) or (
-        isinstance(intent, intents.SetRegister)
-        and intent.register in {Register.CONFIGURED_STRINGS, Register.STRIP_DIRECTION}
-    )
+    return isinstance(intent, intents.SetRegister) and intent.register == Register.CONFIGURED_STRINGS

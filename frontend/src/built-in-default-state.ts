@@ -22,7 +22,7 @@ export function cloneBuiltInDefaultBaselines(
   };
 }
 
-export function builtInContentEquals(
+function builtInContentEquals(
   left: EditableEffectContent,
   right: EditableEffectContent,
 ): boolean {

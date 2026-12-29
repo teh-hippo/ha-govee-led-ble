@@ -1220,6 +1220,10 @@ types:
             'detail_kind::light_status': light_status_reply
             'detail_kind::speaker_status': speaker_status_reply
             'detail_kind::battery': battery_status
+    instances:
+      switches:
+        value: body
+        if: kind == detail_kind::light_status
   speaker_status_reply:
     seq:
       - id: speaker

@@ -8,7 +8,7 @@ from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
 from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
-from ..models.video import BlankScreenControl, Video, VideoNumber
+from ..models.video import VIDEO_ZONES, BlankScreenControl, Video, VideoNumber
 from ..models.vocab import (
     BlankScreenPolicy,
     BlankScreenTimerChoices,
@@ -205,7 +205,7 @@ def _paint(content: Mapping[str, Any], model: Resolved, code: int) -> intents.Pa
     segments = content.get("segments")
     capacity = model.paint_count
     if not isinstance(segments, Sequence) or len(segments) != capacity:
-        raise EffectError(f"painted effects need {capacity} {'lights' if paint.addressing == 'lights' else 'segments'}")
+        raise EffectError(f"painted effects need {capacity} lights")
     groups: dict[tuple[int, int, int], list[int]] = {}
     for index, colour in enumerate(segments):
         if colour is not None:
@@ -441,11 +441,11 @@ def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
         return None
     if not isinstance(levels, Mapping):
         raise EffectError("relative brightness must give a level for each zone")
-    if any(zone not in video.zones for zone in levels):
+    if any(zone not in VIDEO_ZONES for zone in levels):
         raise EffectError("relative brightness contains an unknown zone")
     return tuple(
         None if video.inline_zones and zone not in levels else integer(levels, zone, 1, PERCENT_MAX)
-        for zone in video.zones
+        for zone in VIDEO_ZONES
     )
 
 

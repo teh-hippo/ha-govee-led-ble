@@ -34,7 +34,6 @@ from .editing import Editor
 from .effects import (
     COUNTED_EDITOR_ROUTE,
     EDITOR_ROUTE,
-    SCENE_402_START_ROUTE,
     SCENE_START_ROUTE,
     EffectKind,
     EffectName,
@@ -532,7 +531,6 @@ class Operations(SceneRoutes):
 
     bar_switch = PartSwitch("part_switch", writer=parts.combined, combined=True)
 
-    batched_upload_then_start = Upload(replace(EDITOR_ROUTE, transfer=Transfer.BATCHED))
     blank_screen = staticmethod(timed_blank_screen)
 
     camera_position = Operation("camera_position", writer=partial(camera_controls.control, "camera_position"))
@@ -544,7 +542,6 @@ class Operations(SceneRoutes):
     counted_upload_then_start = Upload(COUNTED_EDITOR_ROUTE)
     edge_levels = Operation("edge_levels")
     fill_sections = Operation("fill_sections")
-    upload_then_start_as_scene_402 = Upload(SCENE_402_START_ROUTE)
     gradual = Setting("gradual", writer=standard_commands.gradual, query=standard_queries.gradual)
     indexed_switch = PartSwitch("part_switch", writer=parts.indexed_enable)
 

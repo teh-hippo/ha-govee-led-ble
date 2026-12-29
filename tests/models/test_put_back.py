@@ -10,6 +10,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.video import VIDEO_ZONES
 from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
@@ -97,13 +98,12 @@ def test_edge_level_requests_are_limited(sku: str) -> None:
 @pytest.mark.parametrize("sku", ["H6199", "H8604"])
 def test_a_profile_cannot_ask_for_an_unlit_edge(sku: str) -> None:
     model = _with(sku, setting=VideoSetting.RELATIVE_BRIGHTNESS)[0]
-    assert model.video is not None
-    levels = dict.fromkeys(model.video.zones, 50)
+    levels = dict.fromkeys(VIDEO_ZONES, 50)
     content = {"kind": "video", "mode": "movie", "relative_brightness": levels}
     compile_content(model, content)
     with pytest.raises(EffectError, match="unknown zone"):
         compile_content(model, {**content, "relative_brightness": {**levels, "extra": 50}})
-    levels[model.video.zones[0]] = 0
+    levels[VIDEO_ZONES[0]] = 0
     with pytest.raises(EffectError, match="must be"):
         compile_content(model, content)
 

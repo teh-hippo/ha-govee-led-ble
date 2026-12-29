@@ -5,6 +5,7 @@ from typing import Any
 from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
+from ..authoring import Slider
 from ..drawing import Canvas, Drawing
 from ..vocab import RED
 
@@ -39,7 +40,7 @@ def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: 
 DRAWING = Drawing(
     Canvas(12, 11, 3, speed_min=1, max_upload_frames=24),
     _body,
-    duration=(10000, 30000),
+    duration=Slider(100, 30000, 10000),
     actions={"all": (*range(9), *_ROTATION)},
     single_actions=frozenset(_ROTATION),
     ordered=(("mixed", "overlay"),),

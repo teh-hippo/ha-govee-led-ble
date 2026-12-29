@@ -129,7 +129,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
         yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-        yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene)
+        yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
     else:
         installation = via.light_count(1, capacity, nominal=capacity)
         lights = installation.lights

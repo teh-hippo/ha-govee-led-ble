@@ -4,20 +4,20 @@ import { DEFAULT_CROP } from "../../src/gif-model";
 import { bulb, cells, picture, targeted, words } from "../drawing-catalogues";
 
 it("gives short frames more slider travel and snaps long frames to whole seconds", () => {
-  expect(Math.abs(durationPosition(1000, 30000) - 25)).toBeLessThan(2);
-  expect(Math.abs(durationPosition(5000, 30000) - 50)).toBeLessThan(2);
+  expect(Math.abs(durationPosition(1000, 100, 30000) - 25)).toBeLessThan(2);
+  expect(Math.abs(durationPosition(5000, 100, 30000) - 50)).toBeLessThan(2);
   for (const maximum of [25000, 30000]) {
-    expect(durationAt(durationPosition(16810, maximum), maximum)).toBe(17000);
-    expect(durationAt(durationPosition(9810, maximum), maximum)).toBe(10000);
-    expect(durationAt(durationPosition(1720, maximum), maximum)).toBe(1500);
+    expect(durationAt(durationPosition(16810, 100, maximum), 100, maximum)).toBe(17000);
+    expect(durationAt(durationPosition(9810, 100, maximum), 100, maximum)).toBe(10000);
+    expect(durationAt(durationPosition(1720, 100, maximum), 100, maximum)).toBe(1500);
     for (const duration of [100, 110, 500, 990, 1000, 1500, 5000, 10000, maximum]) {
-      expect(durationAt(durationPosition(duration, maximum), maximum)).toBe(duration);
+      expect(durationAt(durationPosition(duration, 100, maximum), 100, maximum)).toBe(duration);
     }
   }
 });
 
 it("steps through only the durations a lamp lists", () => {
-  const scale = durationScale({ duration_max: 3000, durations: [100, 200, 900, 1000, 2000, 3000] });
+  const scale = durationScale({ duration_min: 100, duration_max: 3000, durations: [100, 200, 900, 1000, 2000, 3000] });
   expect([scale.maximum, scale.step, scale.position(1000), scale.at(2)]).toEqual([5, 1, 3, 900]);
   expect([scale.adjacent(900, true), scale.adjacent(1000, false), scale.adjacent(3000, true)]).toEqual([1000, 900, 3000]);
 });

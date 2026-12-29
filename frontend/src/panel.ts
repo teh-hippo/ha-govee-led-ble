@@ -1624,7 +1624,7 @@ export class GoveeLedEffectStudio extends LitElement {
         .content=${advancedEditorContent(this.content)}
         .disabled=${this.editorDisabled}
         .defaultLayer=${this.model.modelCatalogue?.layered?.default_layer}
-        .segmentCount=${this.model.selectedDevice?.segment_count ?? 15}
+        .segmentCount=${this.model.selectedDevice?.segment_count ?? 1}
         @content-changed=${(
           event: CustomEvent<{
             content: AdvancedContent;
@@ -1687,7 +1687,7 @@ export class GoveeLedEffectStudio extends LitElement {
     }
     const content = this.content;
     const isStatic = content.kind === "static_rgb";
-    const physical = isPaintedEffectContent(content) && content.addressing === "lights";
+    const physical = isPaintedEffectContent(content);
     const blend = this.model.paintBlendActive;
     return html`
       ${this.renderEditorHeading()}

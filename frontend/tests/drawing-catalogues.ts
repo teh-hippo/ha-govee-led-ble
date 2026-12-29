@@ -3,7 +3,7 @@ import type { DrawingCatalogue, DrawingContent } from "../src/drawing-model";
 const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const plain = {
   speed_min: 1, still: false, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: {},
-  layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_max: 30000, durations: null, text: null, pictures: false,
+  layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, durations: null, text: null, pictures: false,
 } satisfies Partial<DrawingCatalogue>;
 
 export const picture = (content: DrawingContent): DrawingCatalogue =>
@@ -13,7 +13,7 @@ export const cells = (content: DrawingContent): DrawingCatalogue => ({
   ordered: [["mixed", "overlay"]], content,
 });
 export const targeted = (content: DrawingContent): DrawingCatalogue => ({
-  ...plain, width: 21, height: 11, max_layers: 10, duration_max: 25000, speed_min: 0,
+  ...plain, width: 21, height: 11, max_layers: 10, duration_min: 100, duration_max: 25000, speed_min: 0,
   roles: { background: 5, frame: 10, foreground: 5 },
   actions: { all: [11, ...directions], lamp: [11, ...directions], base: [11, 0, 3, 4] }, targets: { lamp: [0, 210], base: [210, 231] }, content,
 });

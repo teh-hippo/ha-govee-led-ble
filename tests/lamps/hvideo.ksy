@@ -752,6 +752,10 @@ types:
           switch-on: kind
           cases:
             'lamp_reports::detail_kind::light_status': light_status_reply
+    instances:
+      switches:
+        value: body
+        if: kind == lamp_reports::detail_kind::light_status
   light_status_reply:
     seq:
       - id: unknown_flags
@@ -759,9 +763,15 @@ types:
       - id: is_on
         type: b1
       - id: parts
-        doc: On a lamp with parts, each part's state by its part number; on other lamps nothing reads these bytes.
         type: part_status_reply
         repeat: eos
+    instances:
+      part_0:
+        value: parts[0].enabled
+      part_1:
+        value: parts[1].enabled
+      part_2:
+        value: parts[2].enabled
   part_status_reply:
     seq:
       - id: unknown_flags

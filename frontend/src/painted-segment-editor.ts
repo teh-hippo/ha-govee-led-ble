@@ -17,7 +17,7 @@ export function fillActions(disabled: boolean, fill: () => void, clear: () => vo
     <button class="paint-off" type="button" ?disabled=${disabled} @click=${clear}>Clear all</button>`;
 }
 
-export function isBulbColours(value: RGB | BulbColours): value is BulbColours {
+function isBulbColours(value: RGB | BulbColours): value is BulbColours {
   return Array.isArray(value[0]);
 }
 

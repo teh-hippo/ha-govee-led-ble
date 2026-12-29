@@ -5,7 +5,6 @@ import type { SelectionType } from "./types";
 
 export const AUTHORING_LAYER_LIMIT = 5;
 export const AUTHORING_PALETTE_LIMIT = 8;
-export const DEFAULT_SEGMENT_COUNT = 15;
 
 export const FILL_PATTERN_LABELS: Record<SelectionType, string> = {
   0: "Segment",

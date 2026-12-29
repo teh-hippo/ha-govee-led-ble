@@ -84,10 +84,10 @@ def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
     return packets
 
 
-def fragment_batched(type_byte: int, body: bytes, stamp: int | None = None) -> list[bytes]:
+def fragment_batched(type_byte: int, body: bytes) -> list[bytes]:
     """Split a large body into numbered batches of at most 97 frames, each its own A3 upload that opens with the
     batch count, its number from 1 and eight check bytes every batch repeats: six of the time, then two of those."""
-    clock = (time.time_ns() // 1_000_000 if stamp is None else stamp) % (1 << (8 * _BATCH_STAMP_SIZE))
+    clock = time.time_ns() // 1_000_000 % (1 << (8 * _BATCH_STAMP_SIZE))
     check = clock.to_bytes(_BATCH_STAMP_SIZE, "big")
     check += bytes(secrets.choice(check) for _ in range(_BATCH_CHECK_SIZE - _BATCH_STAMP_SIZE))
     batches = [body[index : index + _BATCH_SIZE] for index in range(0, len(body), _BATCH_SIZE)]

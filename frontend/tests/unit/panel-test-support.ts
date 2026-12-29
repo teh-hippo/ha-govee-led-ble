@@ -17,7 +17,6 @@ export function testCatalogue(): ModelEffectCatalogue {
     custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
     painted: {
       count: 15,
-      addressing: "segments",
       background: [0, 0, 0],
       effects: [{ id: "cycle", label: "Cycle" }],
       defaults: { effect: "cycle", speed: 50, brightness: 100 },

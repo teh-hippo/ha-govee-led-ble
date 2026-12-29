@@ -40,7 +40,7 @@ function preview(child: Group["child"] | undefined, catalogue: DeviceCatalogue) 
 const ARROWS = { up: "↑", down: "↓", both: "↕", still: "" };
 
 /** Speed only sets a relative pace: the light takes a number, not a time. Only directions the light defines are drawn as movement; other effects change colour in place. */
-export function motionDirection(child: PaletteContent, catalogue: DeviceCatalogue): keyof typeof ARROWS {
+function motionDirection(child: PaletteContent, catalogue: DeviceCatalogue): keyof typeof ARROWS {
   const id = catalogue.palette?.effects.find(effect => effect.family === child.family)
     ?.styles.find(option => option.style === child.style)?.id;
   return id === "up" || id === "down" || id === "both" ? id : "still";
@@ -610,7 +610,6 @@ class BulbEditor extends PaintedStrip {
     .choices { align-items: end; }
     .tools .section-title { margin: 0 auto 0 0; align-self: center; }
     .tools svg { width: var(--studio-icon-size); height: var(--studio-icon-size); fill: none; stroke: currentColor; stroke-width: 1.75; }
-    .brushes { align-items: stretch; margin-top: var(--studio-control-gap); margin-bottom: var(--studio-control-gap); }
     .choices .field { flex: 1 1 auto; }
     .choices .field select { text-overflow: ellipsis; }
     .choices > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; margin: 0; }
@@ -620,7 +619,6 @@ class BulbEditor extends PaintedStrip {
       .tools .section-title { width: 100%; }
       .choices button { padding-inline: var(--studio-tight-gap); font-size: var(--studio-subheading-size); }
       .choices > button { flex: 1 1 auto; justify-content: center; }
-      .brushes > button { flex: 1 1 42%; }
     }
     .choices [aria-pressed=true] { border-color: var(--studio-blue); background: var(--studio-blue-soft); box-shadow: inset 0 0 0 1px var(--studio-blue); }
     p { margin: var(--studio-control-gap) 0 0; color: var(--studio-muted); font-size: var(--studio-subheading-size); line-height: var(--studio-body-line-height); overflow-wrap: anywhere; }

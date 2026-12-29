@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 
 
 def _switches(m: Resolved, data: Any) -> Mapping[Any, object] | None:
-    return packed_switches(m, data.status) if hasattr(data, "status") else None
+    return packed_switches(m, data.status.switches) if hasattr(data, "status") else None
 
 
 PARTS = PartStatus(

@@ -13,6 +13,7 @@ from ..models.product import Resolved
 from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
 from ..models.status import SCHEMA_READS
+from ..models.video import VIDEO_ZONES
 from ..models.vocab import (
     ACK,
     BlankScreenPolicy,
@@ -282,7 +283,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case _ if domain.startswith(Read.DREAMVIEW) and model.dreamview:
             return Reply((domain, 0), _dreamview_fields(model.dreamview.commands, domain, data))
         case Read.RELATIVE_BRIGHTNESS if model.video is not None:
-            edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(model.video.zones)])}
+            edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(VIDEO_ZONES)])}
             if model.video.preserve_edge_pair:
                 edge_fields["retained_edge_pair"] = data.retained_edge_pair
                 edge_fields["edge_count"] = getattr(data, "num_edges", len(data.edges))
@@ -327,20 +328,10 @@ def _own_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey, 
 
 def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     report = getattr(body.report, "name", None)
-    if report == "detail" and hasattr(body.body, "switches") and not hasattr(body.body, "is_on"):
-        return dict(packed_switches(model, body.body.switches))
-    if report == "detail" and model.status.part_status.replies and hasattr(body.body, "is_on"):
-        return dict(packed_switches(model, body.body))
+    if report == "detail" and (switches := getattr(body.body, "switches", None)) is not None:
+        return dict(packed_switches(model, switches))
     if report == Read.BRIGHTNESS:
         return {"brightness": model.status.brightness_reply(body.body.value)}
-    if report == "detail" and getattr(body.body.kind, "name", None) == "light_status":
-        status = body.body.body
-        if hasattr(status, "part_0"):
-            return dict(packed_switches(model, status))
-        parts = getattr(status, "parts", ())
-        fields: dict[FieldKey, object] = {"power": bool(status.is_on)}
-        fields.update((("part", p.enable), bool(parts[p.enable].enabled)) for p in model.parts if p.enable < len(parts))
-        return fields
     if report == "members" and model.dreamview:
         return {"dreamview_members": tuple(body.body.connected)}
     if report == Read.DREAMVIEW and model.dreamview and getattr(body.body.kind, "name", None) == "switch":
@@ -392,7 +383,7 @@ _MODE_NAMES = {
 }
 
 
-def _mode(model: Resolved, mode: Any, body: Any) -> tuple[str, int | None]:
+def _mode(mode: Any, body: Any) -> tuple[str, int | None]:
     if (name := getattr(mode, "name", None)) == DAY_SYNC[0]:
         return DAY_SYNC
     # A number the shared list does not name, or one it names but this lamp's schema does not describe.
@@ -437,7 +428,7 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
         if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
             return replace(reply, fields={**reply.fields, Read.GRADUAL.value: int(body.gradual == 1)})
         return reply
-    reported = _mode(model, mode, body)
+    reported = _mode(mode, body)
     fields: dict[FieldKey, object] = {"mode": reported, **_video_settings(model, data)}
     if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
         fields[Read.GRADUAL.value] = int(body.gradual == 1)
@@ -548,7 +539,7 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
         case Read.COLOUR_MODE:
             if model.static_colour and _names(body.mode, body.mode_body, "static"):
                 return dict(_static_reply(model.static_colour, body).fields)
-            return {"mode": _mode(model, body.mode, body.mode_body)}
+            return {"mode": _mode(body.mode, body.mode_body)}
         case Read.SEGMENTS:
             return _segment_fields(model, body) if Read.SEGMENTS in model.reads else {}
         case Read.PARTS:

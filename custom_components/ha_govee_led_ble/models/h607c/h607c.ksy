@@ -11,7 +11,6 @@ meta:
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/power_on
@@ -1217,16 +1216,6 @@ types:
         type: u1
       - id: switches
         type: switches_reply
-    instances:
-      part_2:
-        value: switches.part_2
-      part_1:
-        value: switches.part_1
-      part_0:
-        value: switches.part_0
-      is_on:
-        doc: The lamp is on while either part is, whatever its own flag says.
-        value: switches.part_0 or switches.part_1
   switches_reply:
     seq:
       - id: unknown_flags
@@ -1237,10 +1226,14 @@ types:
         type: b1
       - id: part_0
         type: b1
-      - id: is_on
+      - id: own_is_on
         type: b1
       - id: unknown_tail
         size-eos: true
+    instances:
+      is_on:
+        doc: The lamp is on while either part is, whatever its own flag says.
+        value: part_0 or part_1
   ack_reply:
     params:
       - id: protocol

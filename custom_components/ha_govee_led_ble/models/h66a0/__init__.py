@@ -68,7 +68,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     yield spec.design(
         unit.menu.layers(layers, blank=BLANK_LAYER),
-        via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x),
+        via.upload_then_start_as_scene(fixed=402).with_before_write_interval(wait_on_1x),
     )
 
     sections = read.sections(4, colour=read.steady_reply_fills_sections_white)

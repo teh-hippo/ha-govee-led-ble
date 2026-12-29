@@ -8,12 +8,12 @@ import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { activeStudioContext, editorDevicePath, synchroniseDeviceSelect } from "../../src/studio-navigation";
 import { blankPainted } from "../../src/effect-editor-model";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
-import type { CatalogueTemplateDefaultDetail, DeviceCapabilities, DeviceLiveState, EffectCompatibility, LibraryItem, ModelSku, PaletteContent } from "../../src/types";
+import type { CatalogueTemplateDefaultDetail, DeviceCapabilities, DeviceLiveState, EffectCompatibility, LibraryItem, PaletteContent } from "../../src/types";
 import { device, painted, videoProfile, installTestCatalogue, item, panelModal, installFlowCatalogue, panelControllerHarness } from "./panel-test-support";
 
 function templateDefaultDetail(
   templateId: string,
-  model: ModelSku = "TEST-DEST",
+  model: string = "TEST-DEST",
 ): CatalogueTemplateDefaultDetail {
   const content =
     templateId.startsWith("template:video:")

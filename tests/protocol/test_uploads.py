@@ -1,8 +1,11 @@
 """Uploads that do not join up are refused before anything is sent."""
 
+from unittest.mock import patch
+
 import pytest
 from kaitaistruct import KaitaiStructError
 
+from custom_components.ha_govee_led_ble.protocol import transport
 from custom_components.ha_govee_led_ble.protocol.converters import Rgb
 from custom_components.ha_govee_led_ble.protocol.frame import RefusedFrameError, guard, parse
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -177,7 +180,8 @@ def test_word_indexed_upload_round_trip_has_no_padding_and_a_short_terminator(si
 @pytest.mark.parametrize(("size", "frames"), [(4, [2]), (21, [2]), (22, [3]), (1636, [97]), (4908, [97] * 3)])
 def test_a_batched_upload_numbers_each_batch_and_repeats_its_check(size: int, frames: list[int]) -> None:
     body = bytes(i % 251 for i in range(size))
-    sent = fragment_batched(0x5C, body, stamp=0x0102030405060708)
+    with patch.object(transport.time, "time_ns", return_value=0x030405060708 * 1_000_000):
+        sent = fragment_batched(0x5C, body)
     batches = list(uploads(sent))
     assert [end for end, _ in batches] == [sum(frames[: index + 1]) - 1 for index in range(len(frames))]
     heads = [envelope[2:5] for _, envelope in batches]

@@ -91,8 +91,8 @@ def _hex(raw: Mapping[str, Any], key: str) -> bytes:
         raise EffectError(f"{key} must be hexadecimal") from error
 
 
-def _optional(raw: Mapping[str, Any], key: str, default: int = 0, high: int = _BYTE) -> int:
-    return integer({key: raw.get(key, default)}, key, 0, high)
+def _optional(raw: Mapping[str, Any], key: str, default: int = 0) -> int:
+    return integer({key: raw.get(key, default)}, key, 0, _BYTE)
 
 
 def _indices(value: object, high: int, count: int = _WORD, low: int = 0) -> tuple[int, ...]:

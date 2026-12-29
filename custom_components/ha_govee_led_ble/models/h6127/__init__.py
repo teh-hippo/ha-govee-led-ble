@@ -207,7 +207,7 @@ def _editors(
 
 
 def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -> Declaration:
-    layers = via.upload_then_start_as_scene.with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
+    layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
     if levels:
         layers = layers.with_authored_brightness_algorithm(1)
     return spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)

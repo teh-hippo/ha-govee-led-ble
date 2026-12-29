@@ -8,7 +8,7 @@ from ...models.appearance import AppearanceEdit
 from ...models.editing import OwnBody
 from ...models.geometry import SceneGroupLayout
 from ...models.product import Resolved
-from ...models.video import VideoRequest
+from ...models.video import VIDEO_ZONES, VideoRequest
 from ...models.vocab import (
     BlankScreenPolicy,
     EffectName,
@@ -161,8 +161,8 @@ class EdgeBrightness:
         assert m.video is not None
         if m.video.inline_zones:
             raise ValueError("inline video brightness requires a fresh mode reply")
-        if len(self.levels) != len(m.video.zones):
-            raise ValueError(f"relative brightness needs a level for each of {', '.join(m.video.zones)}")
+        if len(self.levels) != len(VIDEO_ZONES):
+            raise ValueError(f"relative brightness needs a level for each of {', '.join(VIDEO_ZONES)}")
         if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in self.levels):
             raise ValueError("relative brightness needs one percentage per edge")
         if m.edge_evidence == Read.RELATIVE_BRIGHTNESS and retained is None:

@@ -30,7 +30,7 @@ import { cloneRgb } from "./ui-utils";
 
 type JsonRecord = Record<string, unknown>;
 
-export const INTEGRATION_VERSION = integrationManifest.version;
+const INTEGRATION_VERSION = integrationManifest.version;
 
 export function isCompatibleIntegrationVersion(version: string | null): boolean {
   return version === INTEGRATION_VERSION;
@@ -169,7 +169,6 @@ function decodePaintedCatalogue(value: unknown, name: string): NonNullable<Devic
   };
   return {
     count: number(painted.count, `${name}.count`),
-    addressing: choice(painted.addressing, ["segments", "lights"], `${name}.addressing`),
     background: rgb(painted.background, `${name}.background`),
     effects: array(painted.effects, `${name}.effects`).map((item, index) => {
       const effect = record(item, `${name}.effects[${index}]`);
@@ -513,7 +512,7 @@ function decodeVideoBlankScreenPolicy(value: unknown, name: string): import("./t
   };
 }
 
-export function decodeVideoProfileContent(value: unknown): VideoProfileContent {
+function decodeVideoProfileContent(value: unknown): VideoProfileContent {
   const content = record(value, "video profile content");
   const decoded: VideoProfileContent = {
     kind: choice(content.kind, ["video"], "video profile content kind"),
@@ -675,7 +674,7 @@ export function decodeSceneCatalogue(value: unknown): SceneCatalogue {
   };
 }
 
-export function decodeSceneSummary(value: unknown): SceneSummary {
+function decodeSceneSummary(value: unknown): SceneSummary {
   const scene = record(value, "scene summary");
   return {
     scene_id: number(scene.scene_id, "scene ID"),

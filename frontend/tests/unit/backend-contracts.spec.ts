@@ -59,7 +59,7 @@ manifest = json.loads(Path("custom_components/ha_govee_led_ble/manifest.json").r
 items = [
     Item.new("Painted contract", {
         "kind": "painted", "effect": "cycle", "speed": 50, "brightness": 100,
-        "segments": [[255, 0, 0]], "background": [0, 0, 0], "addressing": "segments",
+        "segments": [[255, 0, 0]], "background": [0, 0, 0],
     }),
     Item.new("Palette contract", {
         "kind": "palette", "family": 1, "style": 0, "speed": 50,
@@ -148,7 +148,7 @@ print(json.dumps({
 
 const content: EffectContent[] = [
   { kind: "static_rgb", segments: [[255, 0, 0], null], rgb_scale: 100 },
-  { kind: "painted", effect: "cycle", speed: 50, brightness: 80, segments: [[255, 0, 0]], addressing: "segments" },
+  { kind: "painted", effect: "cycle", speed: 50, brightness: 80, segments: [[255, 0, 0]] },
   { kind: "palette", family: 1, style: 0, speed: 50, palette: [[255, 0, 0]] },
   { kind: "palette_combined", effects: [{ family: 1, style: 0 }], speed: 50, palette: [[255, 0, 0]] },
   { kind: "layered", preset_id: 501, layers: [] },

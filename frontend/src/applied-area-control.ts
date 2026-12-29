@@ -14,7 +14,6 @@ import { studioActionStyles, studioBaseStyles } from "./studio-styles";
 import type { EffectLayer } from "./types";
 import { rgbToHex } from "./ui-utils";
 
-const DEFAULT_SEGMENT_COUNT = 15;
 type AppliedAreaControl = "left" | "move" | "right";
 
 interface AppliedAreaDrag {
@@ -39,7 +38,7 @@ export class GoveeAppliedAreaControl extends LitElement {
   public disabled = false;
 
   @property({ type: Number })
-  public segmentCount = DEFAULT_SEGMENT_COUNT;
+  public segmentCount = 1;
 
   @state()
   private activeControl?: AppliedAreaControl;
@@ -378,7 +377,7 @@ export class GoveeAppliedAreaControl extends LitElement {
   private get validSegmentCount(): number {
     return Number.isInteger(this.segmentCount) && this.segmentCount > 0
       ? this.segmentCount
-      : DEFAULT_SEGMENT_COUNT;
+      : 1;
   }
 
   static override styles = [

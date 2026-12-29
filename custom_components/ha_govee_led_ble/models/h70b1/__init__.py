@@ -52,7 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.upload_then_start("a3"),
     )
     yield spec.design(unit.menu.palettes(PALETTE), via.upload_then_start("a3"))
-    yield spec.design(Menu("gif", editor=GIF), via.batched_upload_then_start)
+    yield spec.design(Menu("gif", editor=GIF), via.upload_then_start("a3 batched"))
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))
     yield spec.reports(read.mode, on_connect)

@@ -4,6 +4,7 @@ from copy import deepcopy
 from typing import Any
 
 from ..models.product import Resolved
+from ..models.video import VIDEO_ZONES
 from ..models.vocab import NativePreset
 from .layers import preset_layer_content
 from .native import content as native_content
@@ -53,7 +54,7 @@ def video_template(model: Resolved, slug: str) -> dict[str, Any]:
         "sound_effects_softness": None if video.fresh else defaults.softness,
         "white_balance_position": None,
         "relative_brightness": (
-            dict.fromkeys(video.zones, video.edge_start)
+            dict.fromkeys(VIDEO_ZONES, video.edge_start)
             if "relative_brightness" in settings and video.edge_start is not None
             else None
         ),

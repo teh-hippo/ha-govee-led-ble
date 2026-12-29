@@ -7,7 +7,7 @@ import { PanelPreviewController } from "../../src/panel-preview-controller";
 import { blankAdvancedContent } from "../../src/advanced-effect-model";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
 import {
-  blankCustomEffect, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paintedBackgroundBrightness, paletteBounds,
+  blankCustomEffect, blankPainted, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paintedBackgroundBrightness, paletteBounds,
 } from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
 import type { EffectContent, LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
@@ -451,9 +451,8 @@ test("a lamp without editors offers no single-layer effects", async () => {
   expect(buildCustomEffectEntries(model.customEffectListContext, "single-layer")).toEqual([]);
 });
 
-test("painted light addressing uses the catalogue's painted count", () => {
+test("paint uses the catalogue's light count", () => {
   const catalogue = structuredClone(testCatalogue());
-  catalogue.painted!.addressing = "lights";
   catalogue.painted!.count = 30;
   catalogue.painted!.background = [255, 255, 255];
   const model = new PanelModel(() => undefined);
@@ -467,7 +466,6 @@ test("painted light addressing uses the catalogue's painted count", () => {
     kind: "painted",
     segments: Array.from({ length: 30 }, () => null),
     background: [255, 255, 255],
-    addressing: "lights",
   });
   controller.newEffect("painted");
   expect(model.content).toMatchObject({
@@ -476,7 +474,7 @@ test("painted light addressing uses the catalogue's painted count", () => {
   });
   const fallback = blankCustomEffect("painted", catalogue);
   if (fallback.kind !== "painted") throw new Error("painted content changed kind");
-  expect(fallback.segments).toHaveLength(15);
+  expect(fallback.segments).toHaveLength(30);
 });
 
 test("native static RGB uses the normal workspace without a DIY catalogue and saves only complete geometry", () => {
@@ -622,6 +620,7 @@ test("installs saved content as an isolated editable baseline", () => {
 
 test("paint editing applies colour and off as distinct draft states", () => {
   const model = new PanelModel(() => undefined);
+  model.content = blankPainted(15);
   const controller = editor(model);
 
   controller.paintColourChanged([12, 34, 56]);
@@ -661,6 +660,7 @@ test("paint editing applies colour and off as distinct draft states", () => {
 
 test("paint gestures commit after their live segment update", () => {
   const model = new PanelModel(() => undefined);
+  model.content = blankPainted(15);
   const preview = new PanelPreviewController(model);
   const scheduleEdited = vi.spyOn(preview, "scheduleEdited");
   const controller = editor(model, preview);

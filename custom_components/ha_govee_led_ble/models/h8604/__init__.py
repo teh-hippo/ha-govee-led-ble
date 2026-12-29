@@ -62,7 +62,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.video_group, max_members=10, same_brightness=True)
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(
-        unit.menu.layers(blank=BLANK_LAYER), via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x)
+        unit.menu.layers(blank=BLANK_LAYER),
+        via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
     )
 
     yield spec.reports(read.mode, read.sections(4), read.video, read.music(music_reply))

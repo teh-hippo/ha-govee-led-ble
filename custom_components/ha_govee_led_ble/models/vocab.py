@@ -16,7 +16,6 @@ from ..protocol.converters import (
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     parts,
-    register_brightness_commands,
     standard_commands,
 )
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
@@ -148,7 +147,6 @@ from .status import (
 )
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
-REGISTER_BRIGHTNESS_COMMANDS = register_brightness_commands
 
 
 class VideoSetting(StrEnum):
@@ -445,7 +443,6 @@ __all__ = [
     "PALETTE_MARQUEE",
     "PALETTE_STREAM",
     "RED",
-    "REGISTER_BRIGHTNESS_COMMANDS",
     "STANDARD_CONFIRM",
     "STRING_COUNTS",
     "VIOLET",

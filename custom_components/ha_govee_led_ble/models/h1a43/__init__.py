@@ -47,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(music, via.music, sensitivity=(0, 99))
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
-    layers = via.upload_then_start_as_scene_402.with_before_write_interval(wait_on_1x)
+    layers = via.upload_then_start_as_scene(fixed=402).with_before_write_interval(wait_on_1x)
     yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))

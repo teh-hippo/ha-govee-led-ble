@@ -56,7 +56,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start(fixed=800))
     yield spec.design(
         unit.menu.layers(templates, blank=BLANK_LAYER),
-        via.upload_then_start_as_scene.with_before_write_interval(wait_on_1x),
+        via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
     )
 
     on_connect = read.on_connect(ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.POWER), ConnectRead(Read.COLOUR_MODE))

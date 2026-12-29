@@ -356,21 +356,6 @@ export const effectStudioPanelStyles = [
         infinite;
     }
 
-    .live-apply-status.warning {
-      border-color: var(--error-color, #db4437);
-    }
-
-    .live-apply-status.warning::after {
-      position: absolute;
-      inset: calc(0px - var(--studio-border-width)) 0 0;
-      color: var(--error-color, #db4437);
-      content: "!";
-      font-size: var(--studio-caption-size);
-      font-weight: var(--studio-font-weight-alert);
-      line-height: var(--studio-live-status-line-height);
-      text-align: center;
-    }
-
     @keyframes live-apply-spin {
       to {
         transform: rotate(360deg);

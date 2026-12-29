@@ -4,7 +4,6 @@ meta:
   imports:
     - /protocol/blocks/standard_status
     - /protocol/blocks/shared_values
-    - /protocol/blocks/whole_colour
 types:
   notify:
     params:

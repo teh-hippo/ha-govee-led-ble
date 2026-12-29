@@ -24,7 +24,6 @@ import {
   advancedLayerItems,
   AUTHORING_LAYER_LIMIT,
   AUTHORING_PALETTE_LIMIT,
-  DEFAULT_SEGMENT_COUNT,
 } from "./advanced-effect-editor-model";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import type { AppliedAreaChange } from "./applied-area-control";
@@ -89,7 +88,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   public disabled = false;
 
   @property({ type: Number })
-  public segmentCount = DEFAULT_SEGMENT_COUNT;
+  public segmentCount = 1;
 
   @property({ attribute: false })
   public defaultLayer?: EffectLayer;

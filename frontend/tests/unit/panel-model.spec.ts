@@ -13,11 +13,10 @@ function modelWithDevice(id = "entry-a") {
 test("uses the selected device catalogue without a global catalogue", () => {
   const model = modelWithDevice();
   const other = device("other", "Other Strip");
-  other.catalogue.painted!.addressing = "lights";
   model.devices.push(other);
   expect(model.modelCatalogue).toBe(model.devices[0].catalogue);
   model.selectedDeviceId = "other";
-  expect(model.modelCatalogue?.painted?.addressing).toBe("lights");
+  expect(model.modelCatalogue).toBe(other.catalogue);
   expect(model.paintedSegmentCount).toBe(other.catalogue.painted!.count);
 });
 

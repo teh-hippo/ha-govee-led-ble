@@ -160,7 +160,7 @@ export class PanelEditorController {
     if (existingTransitionEpoch !== undefined && existingTransitionEpoch !== this.model.editorTransitionEpoch) return;
     if (existingTransitionEpoch === undefined) this.beginSelectionTransition();
     const installed = cloneEditableEffect(content);
-    if (installed.kind === "painted" && installed.addressing === "lights") {
+    if (installed.kind === "painted") {
       this.model.paintColour = [255, 0, 0];
       this.model.paintBrushOff = false;
     }

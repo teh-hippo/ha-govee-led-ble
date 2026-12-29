@@ -8,7 +8,7 @@ import integrationManifest from "../../../custom_components/ha_govee_led_ble/man
 const testCatalogue = {
   custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
   painted: {
-    count: 15, addressing: "segments", background: [0, 0, 0],
+    count: 15, background: [0, 0, 0],
     effects: [{ id: "cycle", label: "Cycle" }],
     defaults: { effect: "cycle", speed: 50, brightness: 100 },
     speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
@@ -525,7 +525,6 @@ async function openDesignWorkspace(page: Page) {
     const { GoveeLedEffectStudio } = await import(modulePath);
     const contracts = (window as unknown as { studioContracts: any }).studioContracts;
     const device = contracts.responses.devices.find((item: { model: string }) => item.model === "TEST-PAINT");
-    device.catalogue.painted.addressing = "lights";
     const userState = {
       owner_id: "test-owner", recent_colours: [], selected_config_entry_id: device.config_entry_id,
       navigation: { section: "custom", custom_category: "single-layer" },
@@ -604,7 +603,6 @@ test("Paint preserves the last physical light and applies the saved version", as
   const colour = await last.getAttribute("aria-label");
   await button("Save").click();
   await expect(panel).toHaveAttribute("data-saved", /"kind":"painted"/);
-  expect(JSON.parse((await panel.getAttribute("data-saved"))!)).toMatchObject({ addressing: "lights" });
   await button("Flow").click();
   await button(/Paint User-created effect/).click();
   await expect(last).toHaveAttribute("aria-label", colour!);

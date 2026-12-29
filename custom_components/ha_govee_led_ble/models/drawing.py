@@ -8,6 +8,7 @@ from ..protocol.converters import Rgb
 from ..protocol.transport import BODY_SIZE
 from ..protocol.writers.drawing import DrawingMode, Layer, Text
 from ..protocol.writers.effect_bodies import Subtype
+from .authoring import Slider
 from .editing import Editor, EffectError, integer, rgb
 
 _UPLOAD_HEADER = 3  # marker, frame count and subtype
@@ -93,7 +94,7 @@ def _pixels(value: object, canvas: Canvas, covers: tuple[int, int] | None) -> tu
 class Drawing:
     canvas: Canvas
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
-    duration: tuple[int, int]  # default and longest
+    duration: Slider  # in milliseconds
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
     speed: int
     slowest: int  # the least speed the editor offers
@@ -119,13 +120,12 @@ class Drawing:
 
     def studio(self) -> dict[str, Any]:
         canvas = self.canvas
-        duration, duration_max = self.duration
         layer = {
             "role": "overlay",
             "target": "all",
             "action": min(self.actions["all"]),
             "speed": self.speed,
-            "duration": duration,
+            "duration": self.duration.start,
             "priority": 1,
             "pixels": [list(self.colour), *([None] * (canvas.width * canvas.height - 1))],
         } | ({"brightness": self.layer_brightness} if self.layer_brightness is not None else {})
@@ -134,7 +134,8 @@ class Drawing:
                 "width": canvas.width,
                 "height": canvas.height,
                 "max_layers": canvas.layers,
-                "duration_max": duration_max,
+                "duration_min": self.duration.low,
+                "duration_max": self.duration.high,
                 "durations": list(self.durations) or None,
                 "speed_min": self.slowest,
                 "still": self.still,
@@ -175,7 +176,7 @@ class Drawing:
         action = integer(raw, "action", 0, max(actions))
         if action not in actions:
             raise EffectError("invalid drawing action")
-        duration = integer(raw, "duration", 100, self.duration[1])
+        duration = integer(raw, "duration", self.duration.low, self.duration.high)
         if self.durations and duration not in self.durations:
             raise EffectError("This light does not offer that drawing duration")
         if duration % _DURATION_STEP:

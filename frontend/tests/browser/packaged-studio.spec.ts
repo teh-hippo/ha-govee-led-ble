@@ -414,7 +414,7 @@ for (const legacyCss of [false, true]) {
       const catalogue = {
         custom_kinds: ["static_rgb", "painted"],
         painted: {
-          count: 15, addressing: "segments", background: [0, 0, 0],
+          count: 15, background: [0, 0, 0],
           effects: [{ id: "cycle", label: "Cycle" }],
           defaults: { effect: "cycle", speed: 50, brightness: 100 },
           speed_min: 0, speed_max: 100, brightness_min: 0, brightness_max: 100,
@@ -601,7 +601,6 @@ test("off light shows dark Live card, allows Disable Live, and confirms Apply", 
         custom_kinds: ["static_rgb", "painted"],
         painted: {
           count: 15,
-          addressing: "segments",
           background: [0, 0, 0],
           effects: [{ id: "cycle", label: "Cycle" }],
           defaults: { effect: "cycle", speed: 50, brightness: 100 },

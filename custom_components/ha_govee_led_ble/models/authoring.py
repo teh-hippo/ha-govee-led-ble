@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar
 
 from ..protocol.writers import effect_bodies
 from .music import Rgb
@@ -40,7 +40,6 @@ class Slider:
 
 @dataclass(frozen=True, kw_only=True)
 class PaintSpec:
-    addressing: Literal["segments", "lights"]
     background: Rgb
     styles: tuple[PaintStyle, ...]
     default_style: str
