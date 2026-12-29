@@ -52,10 +52,15 @@ Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#fro
 
 ## Testing
 
-While working, run only the tests for the area you are changing, even in shared code.
-Once the work is ready, run all of `make check` before calling it finished.
-If that leads to an edit, use spot tests until it is fixed, then run it all once more.
+Make the planned edits first, then check them.
+While working, run only quick checks on the area you are changing: lint, types and its own tests, even in shared code.
+Save anything slow for the end: every test, every lamp, the browser, or a long script of your own.
+Before starting one, check that the code loads.
+
+Once the work is ready, run all of `make check`.
+If it fails, fix it using quick checks, then run it all once more.
 Report anything that failed or was skipped.
+
 Run one pytest invocation at a time per checkout.  When agents share a checkout, one coordinates testing.
 
 ## Public communication
