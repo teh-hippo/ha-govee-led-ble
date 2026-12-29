@@ -6,7 +6,7 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.
 
 ## Approval boundaries
 
-For `add`, cover every reachable capability within the [repository's runtime scope](../CONTRIBUTING.md#repository-non-goals)
+For a new model, cover every reachable capability within the [repository's runtime scope](../CONTRIBUTING.md#repository-non-goals)
 across the model's registered identities.  Do not substitute a partial implementation without operator approval.
 
 **Investigate before asking.**  Trace the [reachable reference behaviour](evidence.md#reference-code-that-counts)
@@ -20,9 +20,7 @@ cannot yet represent, not a new name or byte layout.
 | New preset or protocol ID using existing concepts | Proceed |
 | Refactoring, including fields that only represent an existing decision differently | Proceed |
 | Fixing a confirmed defect within the existing contract | Proceed |
-| Moving a model's limits, menus, starting values, labels or presets into shared code | Never |
-| Adding an option, kind or branch to shared code because one lamp differs | Never: [let the lamp supply it](#what-only-one-lamp-does) |
-| New shared `Capability`, `Control`, `Register`, `Read` or `EffectKind` name | Gate review |
+| New shared `Capability`, `Control`, `Register`, `Read` or `EffectKind` name | Another agent [reviews](review.md) it first |
 | New geometry source, identity input or architectural responsibility | Ask first |
 | Change of scope | Ask first |
 
@@ -30,7 +28,6 @@ Ask about the change in behaviour, not the name or number of fields.
 The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
 
 A refactor preserves observable behaviour; it does not prove the old behaviour was correct.
-Migrate related declarations and callers together.
 
 ## A model's files
 
@@ -51,7 +48,6 @@ Copying a similar lamp's folder is a fine start, but not evidence: check each me
 
 A change anywhere else is a **shared change**.  The [layer guide](architecture.md#2-layers) says where it belongs, and the
 [sharing rules](architecture.md#what-is-common-and-what-belongs-to-a-model) say what it may hold.
-No SKU appears in `protocol/`, `runtime/`, `effects/`, `studio/`, the Home Assistant layer or the panel.
 Keep the change, its callers and its tests in one commit.
 
 ### Scene catalogues
@@ -79,8 +75,8 @@ Use small typed declarations.  See [H6008](../custom_components/ha_govee_led_ble
 In `describe(unit, spec, via, read)`, use `unit` for identity, `spec` for what the lamp offers, `via` for how it is sent
 and `read` for what it reports.
 
-- State every limit and starting value, such as `hopping(lights, brightness=Span(0, 50, 25), ...)`.  If one is missing the
-  type checker refuses it.  Never add a shared default, or an entry in `test_declarations.py`, to make it pass.
+- The type checker refuses a missing limit or starting value.  Never add a shared default, or an entry in
+  `test_declarations.py`, to make it pass.
 - State `spec.layer_limits(...)` when Studio can edit the lamp's layered effects or scenes.
 - State every setting a layer template offers in the lamp's `TemplateEditor`.
 - Pair each editor with its apply operation.  Declaration order is not command order.
@@ -96,7 +92,7 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
 | Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
 | Wait before each write of a music request | `spec.music(..., before_write_interval=seconds)` |
-| Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>.with_before_write_interval(seconds)`; a `counted_upload` transfer keeps its fixed 120 ms wait |
+| Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>.with_before_write_interval(seconds)` |
 | Brightness algorithm in every layer of an authored layered effect | `via.<upload>.with_authored_brightness_algorithm(n)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
 | Setting with several values | `OwnProtocol(settings=...)`, sent as `SetOwn` |
@@ -124,15 +120,13 @@ A name says what happens on the wire or to state, so the lamp's folder reads wit
 | `retained_palette` | `section_pages_report_static_appearance_in_any_mode` |
 | `rgbic_layers_with_variants` | A menu in the lamp's folder, named for its entries |
 
-Another agent [reviews](review.md) new and renamed shared names.
-
 ## Named fields, not byte strings
 
 Every value sent to a lamp is a named setting, never a hex or byte string to decode.  Colours are named (`RED`,
 `MUSIC_PALETTE`), and a music preset names its settings as the lamp's schema does:
 
 ```python
-MusicMode("rhythm", _WIRE.BacklightMode.rhythm, MusicPreset(MUSIC_PALETTE, {"style": 0}))
+MusicMode("rhythm", _WIRE.BacklightMode.rhythm, MusicPreset(MUSIC_PALETTE, {"style": _WIRE.BacklightStyle.soft}), ...)
 ```
 
 The schema owns the layout and writes the bytes.  A field the schema lacks is a schema change first.

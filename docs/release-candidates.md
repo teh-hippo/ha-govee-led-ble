@@ -1,11 +1,11 @@
 # Release candidates
 
 Start from an exact published candidate that contains the change.
-This guide covers installation and hardware qualification, not publication.
+This guide covers installation and hardware qualification.  [Release publication](release-publication.md) covers publishing and recovery.
 
 ## Installing and qualifying a candidate
 
-1. Confirm the target Home Assistant instance, approved actions and each device's firmware and hardware.
+1. Confirm the target Home Assistant instance, [approved actions](../AGENTS.md#devices) and each device's firmware and hardware.
    Record the running version and enough of the device's current state to put it back.
    Include the saved mode and settings when the light is off.
    If you cannot restore the starting state, stop before changing it.
@@ -24,8 +24,6 @@ This guide covers installation and hardware qualification, not publication.
    Report the exact running version, commit, checks, blocked or unverified items, and cleanup result.
    Keep diagnostics private.
 
-For publication and recovery procedures, follow [release publication](release-publication.md).
-
 ## Checking Effect Studio
 
 Use the same procedure on mounted development source and on an installed candidate.
@@ -38,7 +36,7 @@ Record which build you tested.  Detach development source before checking an ins
    browser errors and Home Assistant logs.  Record disabled controls separately.
 3. Establish a restorable static appearance.  Customise two different kinds of effect, save uniquely named
    copies and reopen each after a page reload.  Check the edited values before applying.
-   An upload may replace an effect the Govee app stored under the same number; tell the light's owner first.
+   An upload may replace an effect another app stored under the same number; tell the light's owner first.
 4. For each copy, check **Apply** against device readback, then restore and verify the static appearance.
    Preview with **Live** and check the device again.  Turn Live off and verify the last preview remains on the lamp.
    Restore the original appearance explicitly.  If a result is uncertain, check diagnostics before

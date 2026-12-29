@@ -2,23 +2,15 @@
 
 How to represent behaviour already [proven from the reference](evidence.md).  These are not evidence of device behaviour.
 
-## Declarations
-
-- `Product.resolve` evaluates `describe` for one identity, and `Resolved.capabilities` follows from the selected operations.
-- An editor, a start command and an observable result are three separate claims.
-- Each control needs evidence from a reachable screen or settings page.  Check existing controls before
-  [proposing a new name](models.md#approval-boundaries).
-- Values that merely match are not shared: repeat them in each lamp.
-
 ## Status and confirmation
 
-- **Identity reads:** every folder states `identity_reads`; `connect_reads()` asks for firmware, then hardware.
-  Append only the extra reads a rule needs.  Use `optional=True` only where the reference goes on without a reply.
-  Where the lamp must answer but the value can be empty, give a `reply_interval` in seconds; the read repeats on the same
-  connection, and an empty version keeps the last known one.
+- **Identity reads:** every folder states `identity_reads`; `connect_reads(versions=...)` asks for the versions it names, in order.
+  Append only the extra reads a rule needs.  Name a version in `optional` only where the reference goes on without a reply.
+  Where the lamp must answer but the hardware version can be empty, give `hardware_wait_seconds`; the read repeats on the
+  same connection, and an empty version keeps the last known one.
 - **State reads:** the reads after identity are worked out from what the lamp declares it reports.  `read.on_connect` states
   them where the lamp needs its own order.  Readable settings follow and are optional, except blending.
-  Name a setting that is written but never read in `write_only_registers`.  Do not read values we do not use.
+  Declare a setting that is written but never read with `readable=False`.  Do not read values we do not use.
 - **Combined reads:** `StandardStatus.bulk` names what one combined reply carries.  A reply missing a declared record fails,
   unless `bulk_partial=True`, which leaves missing fields unchanged.
   Where one request gives identity and state together, use `bulk_connect` and `identity_reads = connect_reads(versions=())`.
@@ -58,7 +50,6 @@ An unanswered write here is never replayed, because a late acknowledgement does 
 - **Black-border removal:** `via.black_border(start=...)`, only where the reference offers it.
 - **White balance:** `WhiteBalanceSteps` holds a table of gains, `WhiteBalanceScale` a direct position.
   Direct positions need a fresh matching reply to a read made after the write.
-- **Settings a profile leaves out stay unchanged.**  This includes black border, white balance and the lamp's own `VideoControl`s.
 - **Whole mode commands:** `VideoContract.fresh` is for a lamp whose Movie or Game command repeats every picture setting.
   The lamp says how a reply reads, which capture values exist and what a new source starts from.
   A partial change needs a fresh usable mode reply; a complete selection does not.  Each write needs a matching mode reply.
@@ -79,7 +70,7 @@ Declare communication for each operation, not one mode for the lamp.  Sending, r
 - **Steady colour:** `StaticColour.write` builds the command, `read` turns a reply into a `Reading` and `agrees` decides
   whether a reported colour satisfies the request.  Give the reply an `ambiguous_reply` when two identities lay out the same
   selector differently.  Decoding a colour does not establish that it can be restored.
-- **Modes a controller does not use:** name them in `read.mode(unused=...)` when one schema serves two controllers.
+- **Modes a controller does not use:** name them in `read.mode_without(...)` when one schema serves two controllers.
 - **Uploads:** wait for the final acknowledgement before sending the start command.  A refused or unanswered upload is never
   started.  The lamp states any wait between frames.
 
@@ -104,7 +95,7 @@ Declare communication for each operation, not one mode for the lamp.  Sending, r
 
 ## Scenes and installation
 
-- Where the reference selects scenes by operation, declare `Scenes.operations` instead of `scene_formats`:
+- Where the reference selects scenes by operation, build the scene route with `SceneRoute.of(operations)`:
 
   | Operation | Scene |
   |---|---|

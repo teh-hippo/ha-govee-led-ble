@@ -5,14 +5,12 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 ## Unbuilt features and known defects
 
 - **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.
-  The lamp holds at most 97 frames in a drawing.  Reduce the number of colours or layers in a longer drawing.
+  A drawing's upload can be at most 97 Bluetooth packets.  If one is too large, reduce its colours or layers.
 - **H1A42:** Illumination and White Light can be refused on firmware 1.01.07
   ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).  We have not found the fault yet.
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
-- **H6093:** Protocols 1/2 and 2/1 do not report their appearance,
-  so **Stars**, aurora and projection control edits change the last look edited in Home Assistant.  Before any, that is
-  green and blue aurora with flickering, moving stars.
-  Changes made elsewhere are not seen.
+- **H6093:** Protocols 1/2 and 2/1 do not report their appearance, so changes made elsewhere are not seen.
+  Edits [start from the last look edited in Home Assistant](effect-studio.md#star-light-projector-h6093).
 - **White balance:** Home Assistant cannot reset the gains to the lamp's defaults.
 
 ## Brightness and segment controls
@@ -34,7 +32,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
   Hold mode can prevent DreamView from connecting to a member.  Release the member's Bluetooth connection first.
 - **Other controllers:** While a phone or another controller holds a lamp's Bluetooth connection, Home Assistant may be unable to connect.  Close the other connection first.
 - **H6159 and H6182:** Features that require a firmware version stay unavailable until the lamp reports it.
-- **Large uploads:** An acknowledgement arriving more than six seconds after the last packet can cause the upload to fail.
-- **Segment reads:** A lamp that returns the wrong page number can cause the read to time out.
+- **Large uploads:** An upload fails if the lamp takes longer than three seconds for every four packets to acknowledge it.
 - **Four-zone video:** A partial change needs the lamp to report its current mode.  Avoid changing the lamp from another controller while applying an update.
 - **Picture and capture video:** If the current picture or softness is unknown or invalid, select all settings together.

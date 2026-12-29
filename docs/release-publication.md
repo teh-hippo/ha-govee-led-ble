@@ -1,10 +1,9 @@
 # Release publication
 
 Use this for exceptional publication tasks.
-For normal installation and testing, see [release candidates](release-candidates.md).
-The `govee-rc` workflow owns normal master RC dispatch and publication verification.
+[govee-rc](../.github/skills/govee-rc/SKILL.md) covers normal master RC dispatch and verification, and
+[release candidates](release-candidates.md) covers installation and testing.
 
-Continue the current series unless the operator deliberately chooses another.
 Preview the normal tag with the [workflow's pinned Semantic Release command](../.github/workflows/release.yml)
 using `version --no-changelog --no-vcs-release --as-prerelease --prerelease-token rc --print`
 on the validated revision with the same tag history (exclude PR candidates in a disposable clone).
@@ -30,11 +29,11 @@ Subsequent manually dispatched candidates continue normal RC numbering.
 When that candidate is ready for stable, select `release_type=stable` and `force_major=true` again.
 Repeat the override because ordinary stable calculation can select a lower version.
 The workflow rejects downgrades and existing forced versions.
-Recover failed publication at its existing immutable tag.
+[Recover a failed publication](#recovering-a-failed-publication) at its existing tag.
 
 ## Building an optional PR candidate
 
-Push the reviewed commit after the [verification gate](../CONTRIBUTING.md#development), obtain approval for publication and public notes, then dispatch **Prerelease Package** on the branch.
+Push the reviewed commit after [all checks pass](../AGENTS.md#testing), obtain approval for publication and public notes, then dispatch **Prerelease Package** on the branch.
 The branch requires an open same-repository PR targeting `master`.
 
 | Input | Meaning |
@@ -50,7 +49,6 @@ Build-only runs leave numbers available.
 PR preview numbering is independent of stable version calculation.
 Download build-only artefacts with `gh run download <run id>`.
 
-Existing published tags remain unchanged.
 The Marketplace lists both master and PR candidates when prerelease updates are enabled.
 The version numbers do not separate the two into different update channels.
 
