@@ -2,7 +2,6 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.effects import grouped
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content, content_route
 from custom_components.ha_govee_led_ble.effects.content import MAX_EFFECT_DOCUMENT_BYTES, Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template, video_template
@@ -61,12 +60,12 @@ def test_removed_templates_cannot_be_recreated_from_another_lamp() -> None:
         layered_template(HRGBIC, -1)
 
 
-def test_grouped_editor_requires_every_colour_group() -> None:
+def test_a_template_needs_every_setting() -> None:
     model = METEORS
-    draft = layered_template(model, model.layered_presets[0].preset_id)
-    draft["grouped"]["palettes"].pop()
-    with pytest.raises(EffectError, match="number of template colour groups"):
-        grouped.materialise(draft, model)
+    draft = layered_template(model, 19)
+    del draft["template"]["settings"]["Speed"]
+    with pytest.raises(EffectError, match="this template's settings are Colours, Speed"):
+        compile_content(model, draft)
 
 
 def test_drawing_refuses_an_unknown_mode_before_encoding() -> None:

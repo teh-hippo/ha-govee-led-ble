@@ -15,14 +15,13 @@ from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import music
 from .paint import PAINT
-from .presets import TEMPLATES, layers
+from .presets import layers
 from .video import BLANK_SCREEN_TIMERS, CALIBRATE_WHITE_BALANCE, CONTRAST, OWN, OWN_WITH_CALIBRATION, VIDEO
 
 protocols = ("1/1", "2/1")
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))
-layer_templates = TEMPLATES
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:

@@ -23,7 +23,7 @@ const testCatalogue = {
     palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
   },
   layered: { default_layer: blankLayer(), templates: [] },
-  layer_limits: { layers: 5, colours: 6, brightness_patterns: 3, template_colours: 8 },
+  layer_limits: { layers: 5, colours: 6, brightness_patterns: 3 },
   music: null,
   video: { modes: [{ id: "movie", label: "Movie" }], settings: [] },
 };

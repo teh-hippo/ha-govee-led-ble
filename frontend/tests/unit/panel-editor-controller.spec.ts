@@ -585,6 +585,7 @@ test("lazy presets are offered from the selected device catalogue", () => {
     id: "template:native-diy:501",
     label: "Native DIY 501",
     category: "advanced",
+    settings: [],
   }];
   const entries = buildCustomEffectEntries(model.customEffectListContext, "all");
   expect(entries.map(entry => entry.key).sort()).toEqual([

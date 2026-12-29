@@ -1625,6 +1625,7 @@ export class GoveeLedEffectStudio extends LitElement {
         .disabled=${this.editorDisabled}
         .defaultLayer=${this.model.modelCatalogue?.layered?.default_layer}
         .limits=${this.model.modelCatalogue?.layer_limits ?? undefined}
+        .templates=${this.model.modelCatalogue?.layered?.templates ?? []}
         .segmentCount=${this.model.selectedDevice?.segment_count ?? 1}
         @content-changed=${(
           event: CustomEvent<{

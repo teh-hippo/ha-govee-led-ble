@@ -1,4 +1,4 @@
-"""Grouped template bodies, editor inputs and grants."""
+"""Template bodies, editor settings and grants."""
 
 import json
 from hashlib import sha256
@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
-from custom_components.ha_govee_led_ble.effects.grouped import materialise
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -41,12 +40,12 @@ def test_untouched_template_bodies(ic_count: int, digest: str) -> None:
     assert sha256(b"".join(bodies)).hexdigest() == digest
 
 
-def test_saved_grouped_presets_keep_upload_but_start_their_own_scene() -> None:
+def test_templates_start_their_own_scene_and_another_while_edited() -> None:
     model = resolve_for(PRODUCT)
     for preset, selector in enumerate((503, 503, 504, 504, 506, 506, 506, 507, 507), start=17):
         draft = layered_template(model, preset)
-        preview = frames(model, compile_content(model, draft).intent)
-        saved = frames(model, compile_content(model, materialise(draft)).intent)
+        preview = frames(model, compile_content(model, draft, draft=True).intent)
+        saved = frames(model, compile_content(model, draft).intent)
         assert saved[:-1] == preview[:-1]
         assert preview[-1][:5] == bytes.fromhex("33 05 04 d2 07")
         assert saved[-1][:5] == bytes.fromhex("33 05 04") + selector.to_bytes(2, "little")
@@ -57,36 +56,33 @@ def test_edited_palettes_and_controls_reach_the_selected_layers() -> None:
     wire = bytearray()
     for preset in range(17, 26):
         draft = layered_template(model, preset)
-        assert "directions" not in draft["editor"] and "direction" not in draft["grouped"]
-        draft["grouped"].update(
-            palettes=[[[group, i, 71] for i in range(5 + group)] for group in range(1 if preset <= 20 else 2)],
-            value=211 if preset <= 20 else 99,
-        )
-        wire.extend(b"".join(frames(model, compile_content(model, draft).intent)))
+        settings = draft["template"]["settings"]
+        *palettes, value = settings
+        for group, label in enumerate(palettes):
+            settings[label] = [[group, i, 71] for i in range(5 + group)]
+        settings[value] = 211 if value == "Speed" else 99
+        wire.extend(b"".join(frames(model, compile_content(model, draft, draft=True).intent)))
     assert sha256(wire).hexdigest() == "c88a13571673f193dd24d42a64a61d894b511461acb6073ba7720100531adf55"
 
 
 @pytest.mark.parametrize(
     ("preset", "patch"),
-    [(19, {"palettes": [[[1, 2, 3]]]}), (21, {"direction": 1}), (24, {"value": 24})],
+    [(19, {"Colours": [[1, 2, 3]]}), (21, {"Direction": "Clockwise"}), (24, {"Brightness": 24})],
 )
-def test_invalid_grouped_fields_are_not_uploaded(preset, patch) -> None:
+def test_invalid_settings_are_not_uploaded(preset, patch) -> None:
     model = resolve_for(PRODUCT)
     draft = layered_template(model, preset)
-    draft["grouped"].update(patch)
+    draft["template"]["settings"].update(patch)
     with pytest.raises(EffectError):
         compile_content(model, draft)
 
 
-def test_fresh_grouped_input_requires_matching_geometry_and_grant() -> None:
+def test_a_template_needs_a_usable_light_count_and_a_lamp_that_offers_it() -> None:
     with pytest.raises(ValueError, match="two-byte IC count"):
         _ = resolve_for(PRODUCT, lights=65536).layered_presets
-    model = resolve_for(PRODUCT, lights=81)
-    draft = layered_template(model, 19)
-    with pytest.raises(EffectError, match="geometry"):
-        compile_content(resolve_for(PRODUCT, lights=90), draft)
-    with pytest.raises(EffectError, match="recipe"):
-        materialise(draft, resolve_for(MODELS["H617A"], lights=81))
+    draft = layered_template(resolve_for(PRODUCT, lights=81), 17)
+    with pytest.raises(EffectError, match="H1AB2 does not offer this template"):
+        compile_content(resolve_for(MODELS["H1AB2"]), draft)
 
 
 def test_replay_pre_extraction_stored_layers() -> None:

@@ -12,12 +12,11 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER
-from .effects import LAYERED_PRESETS, MUSIC, PALETTE, TEMPLATES
+from .effects import LAYERED_PRESETS, MUSIC, PALETTE
 from .installation import REFRESH_INSTALLATION
 from .paint import PAINT
 
 protocols = ("1/1", "1/2")
-layer_templates = TEMPLATES
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 identity_reads = connect_reads(query="physical_ic_count")

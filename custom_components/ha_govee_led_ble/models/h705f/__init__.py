@@ -13,12 +13,11 @@ from ..vocab import (
 )
 from .blank_layer import BLANK_LAYER
 from .brightness import BRIGHTNESS_MODE
-from .effects import LAYERED_PRESETS, MUSIC, PALETTE, TEMPLATES
+from .effects import LAYERED_PRESETS, MUSIC, PALETTE
 from .groups import GROUPS, OWN
 from .paint import PAINT
 
 protocols = ("1/1", "1/2", "2/1")
-layer_templates = TEMPLATES
 name_chosen = False
 connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
 identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware", "wifi_hardware"))

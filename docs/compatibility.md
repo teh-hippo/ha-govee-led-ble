@@ -490,6 +490,9 @@ H1AB2 names Shine as Sparkle, Meteor Shower as Colorful meteor shower and Accumu
 H70C2 offers seven templates, IDs 21–27: Brilliant, Colorful starry sky, Colorful meteor, Colorful meteor shower, Sparkle,
 Bloom and Stack.  They start from the chosen DIY number.
 Automations and saved effects that name an old template must use the new name.
+Layer templates now open on simple settings such as colours and speed instead of separate layers, as in the app.
+Each colour setting takes up to 8 colours and some need at least 2 to 5.  Saved templates keep these settings.
+On H1AB2, the first three meteors in Colorful meteor shower are now a fifth of the strip long.
 
 H6199 offers layered effects on protocol 4/1, or from firmware 1.06.01 on hardware 1.x and 1.07.02 on other known
 hardware.  On hardware 1.x and 2.01.xx it waits 120 ms before each write of a scene request.  Palette packets never wait except on protocol 1/1.

@@ -173,8 +173,10 @@ against its schema, including reports the lamp sends without a request.
   `sections` is a fixed count or a `SectionLayout` resolved from the installed light count or configured strings times
   lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to
   the resolved light count.  Layered presets that follow the light count are a function of it.
-  Normal templates use the current count without free-form fitting.  Grouped seeds keep their saved geometry.
-  Once its layers differ from the template's own, an effect is fitted like any other built effect.
+  Templates use the current count without free-form fitting, edited or not.
+- **Layer templates:** each `LayeredPreset` holds a `TemplateEditor`: the lamp's base layers, a function that applies the
+  settings, and each setting (`Colours`, `Level`, `Interval` or `Choice`) with its range and start.  The lamp's folder
+  states them all.  Studio draws only those settings, and a saved template keeps the settings rather than the layers.
 - **Music effects:** each lamp lists its own, as a tuple or as a function of its installed light count.  Tools such as
   `fountain(lights, fewest_pieces=...)` build common effects; a lamp picks one, changes it with `replace` or writes its own.
   An effect carries its colours, limits, settings, `upload` and, where it differs from the lamp's, its `starts` command.

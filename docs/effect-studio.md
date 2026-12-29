@@ -37,6 +37,9 @@ On H1A42, H1A43, H6102, H6117, H6125, H6127, H6144, H612A, H617A, H617C, H617E, 
 H70C2 offers one template from each family.
 On H612A, H617A, H617C, H617E, H617F, H618A and H619A, authored layered effects are always sent with brightness algorithm 1;
 templates keep their own.
+A template opens on the settings its own light offers: colours, and where it has them background, speed, brightness, star
+size or direction.  Its layers are not edited one by one.  A saved template reopens on the same settings and follows the
+light's current length.
 Colorful meteor 2 and Colorful meteor shower 2 start near the far end of the strip.  Bloom 2 and Stack 2 move the other way.
 Variants share a playback number, so the strip cannot report which variant is playing.
 

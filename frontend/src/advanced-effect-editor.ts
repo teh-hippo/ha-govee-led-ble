@@ -53,8 +53,11 @@ import type {
   BrightnessPattern,
   EffectLayer,
   LayerLimits,
+  LayerTemplate,
   Movement,
   RGB,
+  TemplateSetting,
+  TemplateSettingValue,
 } from "./types";
 
 const PRIORITY_OPTIONS = [
@@ -95,6 +98,9 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   @property({ attribute: false })
   public limits?: LayerLimits;
 
+  @property({ attribute: false })
+  public templates: LayerTemplate[] = [];
+
   @state()
   private movementAnnouncement = "";
 
@@ -119,25 +125,47 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     }
   }
 
+  private renderTemplate(template: NonNullable<AdvancedContent["template"]>) {
+    const offered = this.templates.find(({ id, label }) =>
+      id === `template:native-diy:${this.content!.preset_id}` && label === template.name);
+    if (!offered) return html`<p class="read-only-copy">This light has no ${template.name} template.</p>`;
+    return html`<section class="card">
+      ${offered.settings.map(setting => this.renderSetting(setting, template.settings[setting.label], value =>
+        this.applyContentChange({ ...this.content!, template: { ...template, settings: { ...template.settings, [setting.label]: value } } })))}
+    </section>`;
+  }
+
+  private renderSetting(setting: TemplateSetting, value: TemplateSettingValue, change: (value: TemplateSettingValue) => void) {
+    const { label } = setting;
+    switch (setting.type) {
+      case "colours":
+        return html`<h3>${label}</h3>
+          <govee-palette-editor .palette=${value} .minColours=${setting.minimum} .maxColours=${setting.maximum} .disabled=${this.disabled}
+            @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change(event.detail.palette)}>
+          </govee-palette-editor>`;
+      case "choice":
+        return html`<h3>${label}</h3>
+          <govee-segmented-control label=${label} .hideLabel=${true} .value=${value}
+            .options=${setting.options.map(option => ({ value: option, label: option }))} .disabled=${this.disabled}
+            @value-changed=${(event: CustomEvent<SegmentedControlChange<string>>) => change(event.detail.value)}>
+          </govee-segmented-control>`;
+      case "interval": {
+        const [low, high] = value as [number, number];
+        return html`<h3>${label}</h3>
+          ${renderNumberField("Lowest", low, next => change([next, high]), this.disabled, { minimum: setting.minimum, maximum: high })}
+          ${renderNumberField("Highest", high, next => change([low, next]), this.disabled, { minimum: low, maximum: setting.maximum })}`;
+      }
+      case "level":
+        return renderNumberField(label, value as number, change, this.disabled, { minimum: setting.minimum, maximum: setting.maximum });
+    }
+  }
+
   protected override render() {
     if (!this.content) {
       return nothing;
     }
-    if (this.content.grouped && this.content.editor) {
-      const { grouped, editor } = this.content;
-      const change = (patch: Partial<typeof grouped>) => this.applyContentChange({ ...this.content!, grouped: { ...grouped, ...patch } });
-      return html`<section class="card">
-        ${editor.groups.map(([label, minimum, maximum], index) => html`<h3>${label}</h3>
-          <govee-palette-editor .palette=${grouped.palettes[index]} .minColours=${minimum} .maxColours=${maximum ?? 8} .disabled=${this.disabled}
-            @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => change({ palettes: grouped.palettes.map((p, i) => i === index ? event.detail.palette : p) })}>
-          </govee-palette-editor>`)}
-        ${editor.directions ? html`<h3>Direction</h3>
-          <govee-segmented-control label="Direction" .hideLabel=${true} .value=${grouped.direction ?? editor.directions[0]}
-            .options=${editor.directions.map(value => ({ value, label: value }))} .disabled=${this.disabled}
-            @value-changed=${(event: CustomEvent<SegmentedControlChange<string>>) => change({ direction: event.detail.value })}>
-          </govee-segmented-control>` : nothing}
-        ${editor.control ? renderNumberField(editor.control, grouped.value, value => change({ value }), this.disabled, { minimum: editor.minimum, maximum: editor.maximum ?? 255 }) : nothing}
-      </section>`;
+    if (this.content.template) {
+      return this.renderTemplate(this.content.template);
     }
     if (this.content.layers.length === 0) {
       return this.renderEmptyLayers();

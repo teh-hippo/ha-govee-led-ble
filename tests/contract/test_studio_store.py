@@ -1,22 +1,20 @@
 """Studio service and storage contracts."""
 
 import asyncio
-from hashlib import sha256
-from typing import Any
 
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import Item
+from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
-from custom_components.ha_govee_led_ble.runtime.intents import (
-    frames,
-)
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import QuantitySelection
+from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect
 from custom_components.ha_govee_led_ble.storage import Document
 from custom_components.ha_govee_led_ble.studio import SavedNameError, Studio
 from custom_components.ha_govee_led_ble.studio.store import LIBRARY, STORES, ConflictError, Library, NotFoundError
 from tests.effects.fixtures import METEORS
+from tests.identified import resolve_for
 from tests.lamps import choices
 
 
@@ -112,38 +110,22 @@ async def test_a_linked_design_cannot_become_another_kind(hass) -> None:
         await studio.saved.update(design.id, "Stars", music, design.version, design.updated_at, None)
 
 
-async def test_offline_grouped_create_and_update_reopen_as_expanded_records(hass) -> None:
+async def test_a_saved_template_reopens_with_its_settings_and_follows_the_light_count(hass) -> None:
     studio = Studio(hass)
     await studio.load()
-    draft: dict[str, Any] = {
-        "kind": "layered",
-        "preset_id": 19,
-        "layers": [],
-        "grouped": {
-            "recipe": "grouped_meteors",
-            "lights": 81,
-            "value": 253,
-            "palettes": [[[1, 0, 0], [0, 2, 0], [0, 0, 3]]],
-        },
-        "editor": {},
-    }
+    draft = layered_template(METEORS, 19)
     item = await studio.saved.create("Rain", draft, None)
-    draft["grouped"]["value"] = 211
-    updated = await studio.saved.update(item.id, item.name, draft, item.version, item.updated_at, None)
+    draft["template"]["settings"].update(Colours=[[1, 0, 0], [0, 2, 0], [0, 0, 3]], Speed=211)
+    await studio.saved.update(item.id, item.name, draft, item.version, item.updated_at, None)
     reopened = Studio(hass)
     await reopened.load()
     content = reopened.library.get(item.id).content
-    assert content == updated.content != item.content
-    assert set(content) == {"kind", "preset_id", "layers"}
-    assert content["preset_id"] == 19
-    assert [layer["overall_movement"]["speed"] for layer in content["layers"]] == [211] * 3
-    assert [layer["selection"]["param_2"] for layer in content["layers"]] == [16] * 3
-    replay = frames(METEORS, compile_content(METEORS, content).intent)
-    assert replay[-1] == standard_commands.scene_selector(504)
-    original = b"".join(replay[:-1]) + standard_commands.scene_selector(2002)
-    assert sha256(original).hexdigest() == "2752a6c97f079ae8bbba839ea9468c37a543fe5af42572131f74a49b8d155821"
-    with pytest.raises(EffectError, match="fresh"):
-        await studio.saved.create("Ambiguous", {**draft, "layers": content["layers"]}, None)
+    assert content == draft
+    for lights in (81, 90):
+        intent = compile_content(resolve_for(METEORS.product, lights=lights), content).intent
+        assert isinstance(intent, LayeredEffect)
+        assert [layer.selection for layer in intent.layers] == [QuantitySelection(lights // 5, continuous=True)] * 3
+        assert [layer.movements[1].speed for layer in intent.layers] == [211] * 3
 
 
 async def test_concurrent_library_writes_keep_every_item(hass) -> None:

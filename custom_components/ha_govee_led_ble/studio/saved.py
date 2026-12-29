@@ -11,7 +11,6 @@ from homeassistant.core import HomeAssistant
 
 from ..const import DOMAIN, EFFECT_CATEGORIES, EFFECT_CUSTOM, EFFECT_OFF
 from ..effect_names import entries, normalise, reserved_template_names
-from ..effects import grouped
 from ..effects.compiler import Compiled, compile_content, content_route
 from ..effects.content import Item
 from ..models.editing import EffectError
@@ -233,7 +232,7 @@ class SavedEffects:
         self, name: str, content: dict[str, Any], labels: list[int] | None, *, entry: ConfigEntry | None = None
     ) -> Item:
         self._check_name(name)
-        item = Item.new(name, self.resolve_designs(grouped.materialise(content)))
+        item = Item.new(name, self.resolve_designs(content))
         item = replace(item, extensions=_labels(item, {}, labels))
 
         def check() -> None:
@@ -256,7 +255,7 @@ class SavedEffects:
     ) -> Item:
         current = self.library.expect(item_id, version, updated_at)
         self._check_name(name, item_id, current.name)
-        draft = Item.new(name, self.resolve_designs(grouped.materialise(content)))
+        draft = Item.new(name, self.resolve_designs(content))
         item = Item(
             id=current.id,
             version=current.version + 1,

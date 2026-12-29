@@ -315,7 +315,6 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
         "layers": 5,
         "colours": 6,
         "brightness_patterns": 3,
-        "template_colours": 8,
     }
     assert device["catalogue"]["layered"]["default_layer"] == {
         "area": {"start_tenths": 0, "width_tenths": 10},
@@ -369,7 +368,7 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
     validation = await ws(client, "validate", config_entry_id=entry.entry_id, content=PAINT)
     assert validation["result"]["compatibility"]["state"] == "compatible"
     preset = device["catalogue"]["layered"]["templates"][0]
-    assert set(preset) == {"id", "label", "category"}
+    assert set(preset) == {"id", "label", "category", "settings"}
     assert preset["category"] == "advanced"
     defaults = get_defaults(hass)
     assert defaults is not None
@@ -523,10 +522,8 @@ async def test_library_layer_labels_survive_reopen(hass, setup_entry, hass_ws_cl
     entry = await setup_entry(MODEL.sku)
     client = await hass_ws_client(hass)
     device = (await ws(client, "device", config_entry_id=entry.entry_id))["result"]["device"]
-    preset = device["catalogue"]["layered"]["templates"][0]
-    detail = await ws(client, "template/default/get", config_entry_id=entry.entry_id, template_id=preset["id"])
-    content = detail["result"]["content"]
-    labels = list(range(1, len(content["layers"]) + 1))
+    content = {"kind": "layered", "layers": [device["catalogue"]["layered"]["default_layer"]] * 2}
+    labels = [1, 2]
     invalid = await ws(client, "library/create", name="Layers", content=content, layer_labels=labels[:-1])
     assert invalid["error"]["code"] == "invalid_format"
     created = await ws(client, "library/create", name="Layers", content=content, layer_labels=labels)

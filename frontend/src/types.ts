@@ -110,12 +110,11 @@ export interface LayerLimits {
   layers: number;
   colours: number;
   brightness_patterns: number;
-  template_colours: number | null;
 }
 
 export interface LayeredCatalogue {
   default_layer: EffectLayer;
-  templates: CatalogueTemplate[];
+  templates: LayerTemplate[];
 }
 
 export interface MusicCatalogue {
@@ -267,17 +266,15 @@ export interface EffectLayer {
   priority: number;
   excess: string;
 }
-export interface GroupedTemplate {
-  recipe: string;
-  lights?: number;
-  value: number;
-  palettes: RGB[][];
-  direction?: string;
-}
+export type TemplateSetting =
+  | { type: "colours" | "level" | "interval"; label: string; minimum: number; maximum: number }
+  | { type: "choice"; label: string; options: string[] };
+export type TemplateSettingValue = RGB[] | number | [number, number] | string;
+export interface LayerTemplate extends CatalogueTemplate { settings: TemplateSetting[] }
 
 export interface LayeredContent {
-  grouped?: GroupedTemplate;
-  editor?: { groups: [string, number, number?][]; control?: string; minimum: number; maximum?: number; directions?: string[] };
+  /** A lamp's template, saved as its settings; the layers stay empty. */
+  template?: { name: string; settings: Record<string, TemplateSettingValue> };
   kind: "layered";
   preset_id?: number;
   layers: EffectLayer[];

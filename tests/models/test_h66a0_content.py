@@ -81,7 +81,7 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
             assert not any(packet.startswith(selector) for packet in lamp.written)
             lamp.clients[-1].notify(accepted)
             assert await task
-            assert [packet[3:5] for packet in lamp.written if packet.startswith(selector)] == [b"\xd2\x07"]
+            assert [packet[3:5] for packet in lamp.written if packet.startswith(selector)] == [b"\xf8\x01"]
             assert lamp.clients == [client]
         finally:
             task.cancel()

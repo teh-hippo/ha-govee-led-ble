@@ -1,8 +1,8 @@
 """H705A menus: music, palettes and layered presets."""
 
 from .. import music_labels
-from ..layer_patterns import spin_look
-from ..layered_presets import shared_look_templates
+from ..layer_patterns import edit_spin
+from ..layered_presets import Colours, Level, TemplateEditor
 from ..music import MusicCode
 from ..vocab import (
     MUSIC_PALETTE,
@@ -38,14 +38,23 @@ PALETTE = PaletteSpec(
     combined_max=4,
     default_colours=MUSIC_PALETTE,
 )
+_COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
+_SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))
 LAYERED_PRESETS = (
-    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
-    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
-)
-TEMPLATES = shared_look_templates(
-    "h705a_looks",
-    (spin_look(LAYERED_PRESETS[0], speeds=(150, 250, 248)), spin_look(LAYERED_PRESETS[1], speeds=(150, 250, 248))),
-    colours=(1, 8),
+    LayeredPreset(
+        17,
+        "Spin 1",
+        "advanced",
+        TemplateEditor(bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
+        scene_code=508,
+    ),
+    LayeredPreset(
+        18,
+        "Spin 2",
+        "advanced",
+        TemplateEditor(bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
+        scene_code=508,
+    ),
 )
 MUSIC = counted_palette(
     MusicMode(

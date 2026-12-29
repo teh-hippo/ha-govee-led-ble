@@ -1,19 +1,27 @@
 """A made-up layer-template menu for synthetic lamps."""
 
-from custom_components.ha_govee_led_ble.models.layered_presets import LayeredLayerSpec
+from dataclasses import replace
+
+from custom_components.ha_govee_led_ble.models.layered_presets import Colours, LayeredLayerSpec, TemplateEditor
 from custom_components.ha_govee_led_ble.models.vocab import (
     BLUE,
     RED,
     LayeredMovementSpec,
     LayeredPreset,
     QuantitySelection,
+    Rgb,
     brightness_block,
     preset_layer,
 )
 
 
 def twinkles(lights: int) -> tuple[LayeredPreset, ...]:
-    return (LayeredPreset(501, "Drifting sparks", "advanced", _twinkle(lights)),)
+    colours = (Colours("Colours", 1, 8, start=(RED, (255, 255, 0))),)
+    return (LayeredPreset(501, "Drifting sparks", "advanced", TemplateEditor(_twinkle(lights), _recolour, colours)),)
+
+
+def _recolour(layers: tuple[LayeredLayerSpec, ...], colours: tuple[Rgb, ...]) -> tuple[LayeredLayerSpec, ...]:
+    return layers[0], replace(layers[1], palette=colours)
 
 
 def _twinkle(lights: int) -> tuple[LayeredLayerSpec, ...]:

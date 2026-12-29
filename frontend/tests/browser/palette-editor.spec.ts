@@ -415,3 +415,42 @@ async function settle(page: Page): Promise<void> {
       }),
   );
 }
+
+test("a layer template shows only its light's settings and sends each change", async ({ page }) => {
+  const editor = page.locator("govee-advanced-effect-editor");
+  await editor.evaluate(element => {
+    const target = element as HTMLElementTagNameMap["govee-advanced-effect-editor"];
+    target.templates = [{
+      id: "template:native-diy:27", label: "Sparkle", category: "effects",
+      settings: [
+        { type: "colours", label: "Colours", minimum: 1, maximum: 8 },
+        { type: "level", label: "Speed", minimum: 200, maximum: 245 },
+        { type: "interval", label: "Brightness", minimum: 0, maximum: 255 },
+        { type: "choice", label: "Direction", options: ["Clockwise", "Anticlockwise"] },
+      ],
+    }];
+    target.addEventListener("content-changed", event => {
+      target.content = (event as CustomEvent).detail.content;
+      event.stopImmediatePropagation();
+    }, { capture: true });
+    target.content = {
+      kind: "layered", preset_id: 27, layers: [],
+      template: { name: "Sparkle", settings: { Colours: [[255, 0, 0]], Speed: 240, Brightness: [0, 255], Direction: "Clockwise" } },
+    };
+  });
+  await expect(editor.getByRole("heading", { level: 3 })).toHaveText(["Colours", "Brightness", "Direction"]);
+  for (const [label, value] of [["Speed", "210"], ["Lowest", "20"], ["Highest", "90"]]) {
+    const field = editor.getByRole("spinbutton", { name: label });
+    await field.fill(value);
+    await field.press("Tab");
+  }
+  await expect(editor.getByRole("spinbutton", { name: "Lowest" })).toHaveAttribute("max", "90");
+  await editor.getByRole("button", { name: "Anticlockwise" }).click();
+  expect(await editor.evaluate(element => (element as HTMLElementTagNameMap["govee-advanced-effect-editor"]).content))
+    .toEqual({
+      kind: "layered", preset_id: 27, layers: [],
+      template: { name: "Sparkle", settings: { Colours: [[255, 0, 0]], Speed: 210, Brightness: [20, 90], Direction: "Anticlockwise" } },
+    });
+  await editor.evaluate(element => { (element as HTMLElementTagNameMap["govee-advanced-effect-editor"]).templates = []; });
+  await expect(editor).toContainText("This light has no Sparkle template.");
+});

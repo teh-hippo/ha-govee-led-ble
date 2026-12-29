@@ -190,15 +190,14 @@ test("exact segment bounds survive clones while serialising nearest wire values"
   expect(JSON.parse(JSON.stringify(layer)).area).toEqual(layer.area);
 });
 
-test("grouped drafts keep independent palettes and do not send labels for unexpanded layers", () => {
+test("template settings are copied whole and send no labels for layers they do not carry", () => {
   const draft: AdvancedContent = {
-    kind: "layered", preset_id: 23, layers: [],
-    grouped: { recipe: "grouped_meteors", lights: 81, value: 255, palettes: [[[1, 2, 3]], [[4, 5, 6]]] },
-    editor: { groups: [["Bloom", 2], ["Moving", 2]], control: "Brightness", minimum: 50 },
+    kind: "layered", preset_id: 28, layers: [],
+    template: { name: "Bloom1", settings: { "Bloom colours": [[1, 2, 3]], "Moving colours": [[4, 5, 6]], Brightness: 255 } },
   };
   const edited = cloneAdvancedContent(draft);
-  edited.grouped!.palettes[1][0][0] = 77;
-  expect(draft.grouped!.palettes[1][0]).toEqual([4, 5, 6]);
+  (edited.template!.settings["Moving colours"] as number[][])[0][0] = 77;
+  expect(draft.template!.settings["Moving colours"]).toEqual([[4, 5, 6]]);
   expect(editableLayerLabels(edited)).toBeUndefined();
   expect(editableLayerLabels(blankAdvancedContent())).toEqual([1]);
 });

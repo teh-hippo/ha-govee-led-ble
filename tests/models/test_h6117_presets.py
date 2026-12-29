@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind, QuantitySelection, Register
@@ -76,13 +77,12 @@ def test_bloom_reapplies_saved_edits_at_the_current_light_count(
         STRIP, firmware="1.06.10", hardware="1.00.05", protocol=str(max(protocol_ids(STRIP))), lights=99
     )
     content = layered_template(fifty_lights, variant)
-    content["layers"][2]["colour_speed"] = 73
-    content["layers"][2]["selection"]["type"] = 2
+    content["template"]["settings"]["Moving colours"] = [[7, 7, 7], [8, 8, 8]]
     before = json.dumps(content)
     compiled = compile_content(current, content, draft=draft)
     assert compiled.mode == ("scene", 2002 if draft else 506)
     assert isinstance(compiled.intent, LayeredEffect)
-    assert compiled.intent.layers[2].colour_speed == 73
+    assert (7, 7, 7) in compiled.intent.layers[2].palette
     assert tuple(layer.selection for layer in compiled.intent.layers[2:]) == tuple(
         QuantitySelection(width, continuous=True) for width in widths
     )
@@ -200,14 +200,16 @@ async def test_strip_gradual_requires_fresh_ble_readback(hass, lamp) -> None:
         await device.link.release()
 
 
-def test_an_edited_template_is_fitted_like_a_built_effect() -> None:
+def test_a_template_is_sent_as_stated_but_a_built_effect_is_fitted() -> None:
     model = resolve_for(MODELS["H61E5"], firmware="1.06.10", hardware="1.00.05", protocol="1/1", lights=36)
     content = layered_template(model, 20)
-    unedited = compile_content(model, content).intent
-    content["layers"][0]["selection"]["param_1"] = 200
+    content["template"]["settings"]["Speed"] = 99
     edited = compile_content(model, content).intent
-    built = compile_content(model, {"kind": "layered", "layers": content["layers"]}, diy_code=37).intent
-    assert isinstance(unedited, LayeredEffect) and isinstance(edited, LayeredEffect)
-    assert unedited.template and not edited.template
-    assert frames(model, edited)[:-1] == frames(model, built)[:-1]
-    assert frames(model, edited)[0] != frames(model, replace(edited, template=True))[0]
+    assert isinstance(edited, LayeredEffect) and edited.template
+    layers = [preset_layer_content(layer) for layer in model.layered_presets[0].layers]
+    layers[0]["selection"]["param_1"] = 200
+    raw = compile_content(model, {"kind": "layered", "preset_id": 20, "layers": layers}).intent
+    built = compile_content(model, {"kind": "layered", "layers": layers}, diy_code=37).intent
+    assert isinstance(raw, LayeredEffect) and not raw.template
+    assert frames(model, raw)[:-1] == frames(model, built)[:-1]
+    assert frames(model, raw)[0] != frames(model, replace(raw, template=True))[0]

@@ -69,7 +69,8 @@ def test_spin_editor_sets_every_layer_and_keeps_its_directions(sku: str) -> None
     for preset in (17, 18):
         draft = layered_template(model, preset)
         _, untouched = next(uploads(frames(model, compile_content(model, draft).intent)))
-        draft["grouped"].update(palettes=[[[1, 2, 3], [4, 5, 6]]], value=160)
+        settings = draft["template"]["settings"]
+        settings.update(Colours=[[1, 2, 3], [4, 5, 6]], Speed=160)
         _, body = next(uploads(frames(model, compile_content(model, draft).intent)))
         palette = bytes.fromhex("02 010203 040506")
         before = [
@@ -77,16 +78,12 @@ def test_spin_editor_sets_every_layer_and_keeps_its_directions(sku: str) -> None
             for layer in untouched.split(bytes.fromhex("07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff"))[1:]
         ]
         assert [layer[:3] for layer in body.split(palette)[1:]] == [bytes((flag, 0, 160)) for flag, _, _ in before]
-        draft["grouped"]["value"] = 251
+        settings["Speed"] = 251
         with pytest.raises(EffectError, match="150 to 250"):
             compile_content(model, draft)
-        for palettes, error in (
-            ([[[1, 2, 3]], [[1, 2, 3]]], "one template colour group"),
-            ([[]], "1 to 8 colours"),
-            ([[[1, 2, 3]] * 9], "1 to 8 colours"),
-        ):
-            draft["grouped"].update(palettes=palettes, value=160)
-            with pytest.raises(EffectError, match=error):
+        for colours in ([], [[1, 2, 3]] * 9):
+            settings.update(Colours=colours, Speed=160)
+            with pytest.raises(EffectError, match="1 to 8 colours"):
                 compile_content(model, draft)
 
 
@@ -100,7 +97,7 @@ def test_ribbon_starts_in_the_editor_colours_and_speed(sku: str) -> None:
         f"32 00 020a05 02 02 ff1900ca0000 ff1900ca0000 02 ca 0a {rainbow} 000080 000000 04"
         f"2c 00 000001 00 01 c47400ca1414 00 ca 0a {rainbow} 000080 000080 01 0000"
     )
-    draft["grouped"].update(palettes=[[[9, 9, 9]]], value=253)
+    draft["template"]["settings"].update(Colours=[[9, 9, 9]], Speed=253)
     _, body = next(uploads(frames(model, compile_content(model, draft).intent)))
     assert body.count(bytes.fromhex("fd 0a 01 090909")) == 2
 

@@ -36,7 +36,7 @@ export function cloneAdvancedContent(
 ): AdvancedContent {
   return {
     ...content,
-    ...(content.grouped ? { grouped: structuredClone(content.grouped), editor: structuredClone(content.editor) } : {}),
+    ...(content.template ? { template: structuredClone(content.template) } : {}),
     layers: content.layers.map(cloneLayer),
   };
 }
