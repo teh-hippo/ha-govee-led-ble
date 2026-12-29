@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar, cast
 
 from ..protocol.converters import PERCENT_MAX
@@ -79,7 +79,7 @@ class Captures:
     choices: tuple[tuple[str, object], ...]
     title: str
     label: str
-    partial: bool = False
+    partial: bool
 
 
 @dataclass(frozen=True)
@@ -106,7 +106,7 @@ class VideoNumber:
 class VideoSwitch:
     key: str
     label: str
-    default: bool = False
+    default: bool
 
     @property
     def control(self) -> dict[str, Any]:
@@ -124,7 +124,7 @@ class VideoControl:
     label: str
     fields: tuple[VideoNumber | VideoSwitch, ...]
     encode: Callable[[Any], bytes]
-    partial: bool = False  # a profile may leave it alone
+    partial: bool  # a profile may leave it alone
 
     def accepts(self, value: object) -> bool:
         values = value if isinstance(value, tuple) else (value,)
@@ -144,7 +144,8 @@ class VideoContract:
     unsaid: VideoSettings | None = None  # what `compose` is given for the settings a request leaves out
     fresh: FreshVideo | None = None
     captures: Captures | None = None
-    offers_brightness: bool = False  # the mode command carries an editable whole-strip level
+    # Where the whole-strip level in the mode command starts; None: the command has no level to edit.
+    brightness_start: int | None = field(kw_only=True)
     confirms: tuple[str, ...] = ()  # settings the mode reply must match
     carried: tuple[str, ...] = ()  # further reported fields the command repeats
     apart: tuple[VideoControl, ...] = ()  # settings kept in a register of their own, named by its field
@@ -158,8 +159,8 @@ class WhiteBalance(ABC):
     """A lamp's cool-to-warm calibration scale."""
 
     setting: ClassVar[str]  # the display setting that holds it
-    evidence: ClassVar[Evidence] = ACK
-    adjustable: bool = True
+    evidence: ClassVar[Evidence]
+    adjustable: bool
 
     @property
     @abstractmethod
@@ -181,6 +182,7 @@ class WhiteBalanceSteps(WhiteBalance):
     """Positions the lamp keeps as red and blue gains."""
 
     setting: ClassVar[str] = "white_balance"
+    evidence: ClassVar[Evidence] = ACK
     gains: tuple[WhiteBalanceGains, ...]
     adjustable: bool
 
@@ -208,6 +210,7 @@ class WhiteBalanceScale(WhiteBalance):
     setting: ClassVar[str] = "white_balance_position"
     evidence: ClassVar[Evidence] = Read.WHITE_BALANCE
     scale: range
+    adjustable: bool
 
     @property
     def positions(self) -> range:
@@ -235,14 +238,14 @@ class BlankScreenControl:
     policy: BlankScreenPolicy  # sent when a profile names none
     timers: BlankScreenTimerChoices | None = None  # None: it takes one delay instead
     delay: VideoNumber | None = None  # one delay in place of a detection and its timers
-    encode: Callable[[bool, BlankScreenPolicy], bytes] = _timed_blank_screen
-    evidence: Evidence = ACK
+    encode: Callable[[bool, BlankScreenPolicy], bytes] = field(kw_only=True)
+    evidence: Evidence = field(kw_only=True)
 
 
 def timed_blank_screen(low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices) -> BlankScreenControl:
     """A blank screen is one tone by default, after a delay for each detection."""
     policy = BlankScreenPolicy(int(video_settings.Video.BlankScreenDetection.same_tone), low_brightness, same_tone)
-    return BlankScreenControl(policy, timers)
+    return BlankScreenControl(policy, timers, encode=_timed_blank_screen, evidence=ACK)
 
 
 @dataclass(frozen=True)
@@ -253,10 +256,12 @@ class Video:
     contract: VideoContract
     white_balance: WhiteBalance | None = None
     blank_screen: BlankScreenControl | None = None
-    sound_effects: bool = False
+    sound_effects: bool = field(kw_only=True)
     registers: frozenset[VideoSetting] = frozenset()
+    whole_brightness: int | None = None  # where the whole-strip level starts
     controls: tuple[VideoControl, ...] = ()
-    preserve_edge_pair: bool = False
+    preserve_edge_pair: bool = field(kw_only=True)
+    edge_editor_start: int | None = None
     edge_start: int | None = None  # where every edge starts; None: the lamp's own level
 
     @property
@@ -380,4 +385,5 @@ def capture_region_video(
         levels=levels,
         authoring=start,
         fresh=PictureVideo("whole_screen", "whole_screen", whole_screen, start_level, levels, _region, remembers),
+        brightness_start=None,
     )

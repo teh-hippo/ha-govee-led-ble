@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
+    RGB_WHITE,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -18,7 +19,7 @@ from .sections import KELVIN
 
 protocols = ("1/1", "1/2")
 name_chosen = False
-identity_reads = connect_reads()
+identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False, bulk_partial=True, pacing=Pacing(identity_interval=0.0)
 )
@@ -26,7 +27,7 @@ connection = Connection(
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    white = via.kelvin(*KELVIN, palette_aliases=True)
+    white = via.kelvin(*KELVIN, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
@@ -35,7 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(
         power=via.power,
-        brightness=via.percent,
+        brightness=via.percent(confirm=read.brightness),
         rgb=colour,
         white=white,
         confirm_rgb=Read.SEGMENTS,
@@ -44,17 +45,28 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.parts(source_0=(1, 2, 3), source_1=(4,)).controls(
         power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
     )
-    yield spec.sections(4, rgb=colour, white=white, brightness=via.set_section_levels)
-    yield spec.settings(via.power_return)
+    yield spec.sections(
+        4,
+        rgb=colour,
+        white=white,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+    )
+    yield spec.settings(via.power_return(readable=True))
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
-    yield spec.music(MUSIC, sensitivity=(0, 99))
+    yield spec.scenes(
+        unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+    )
+    yield spec.music(
+        MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+    )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start)
+    yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start, confirm=read.mode)
 
     yield PARTS
     yield OWN_PROTOCOL
-    yield spec.reports(read.mode, read.sections(4))
+    yield spec.reports(read.mode, read.sections(4, colour_only=False, combined=False, colour=None))
 
 
 def identify(evidence: Advertised) -> Decision:

@@ -27,7 +27,7 @@ class WhiteReport:
 @dataclass(frozen=True, slots=True)
 class SectionColour:
     show: Callable[[WhiteReport], Mapping[SectionField, object]]
-    only_steady: bool = False  # the temperature ends with steady colour, and section writes leave the mode known
+    only_steady: bool  # the temperature ends with steady colour, and section writes leave the mode known
 
 
 def _white_rgb(white: WhiteReport) -> Mapping[SectionField, object]:
@@ -41,5 +41,5 @@ def _refill(white: WhiteReport) -> Mapping[SectionField, object]:
     return {(field, n): value for n in range(1, white.sections + 1) for field, value in shown.items()}
 
 
-SECTIONS_SHOW_WHITE_RGB = SectionColour(_white_rgb)  # over the section pages
+SECTIONS_SHOW_WHITE_RGB = SectionColour(_white_rgb, only_steady=False)  # over the section pages
 STEADY_REPLY_FILLS_SECTIONS_WHITE = SectionColour(_refill, only_steady=True)  # with full levels, until the next pages

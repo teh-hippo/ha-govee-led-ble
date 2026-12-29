@@ -6,6 +6,7 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, serialize
+from ...protocol.writers.effect_bodies import Subtype
 from ..editing import Editor, EffectError, integer, rgb
 from .projector import Wire
 
@@ -133,7 +134,7 @@ def _choice(value: Mapping[str, Any], key: str, choices: tuple[str, ...]) -> str
 
 def _colours(value: object) -> tuple[Rgb, ...]:
     if not isinstance(value, list) or not 1 <= len(value) <= _MAX_COLOURS:
-        raise EffectError("projection requires 1 to 8 colours")
+        raise EffectError(f"projection requires 1 to {_MAX_COLOURS} colours")
     return tuple(rgb(c, "colours") for c in value)
 
 
@@ -208,7 +209,14 @@ def encode(content: Mapping[str, Any]) -> bytes:
 PROJECTION = Editor(
     lambda: {
         "projection": defaults(),
-        "projection_controls": {"patterns": list(PATTERNS), "directions": list(DIRECTIONS)},
+        "projection_controls": {
+            "patterns": list(PATTERNS),
+            "directions": list(DIRECTIONS),
+            "palette": [1, _MAX_COLOURS],
+            "speed": [0, 100],
+            "level": [1, 100],
+        },
     },
     encode,
+    subtype=Subtype.native_layers,
 )

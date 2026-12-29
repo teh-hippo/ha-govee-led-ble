@@ -1,6 +1,7 @@
 """The side and top music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..music import music_for_parts
 from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
@@ -25,6 +26,8 @@ _MODES = (
         supports_calm=False,
         label=music_labels.STIPPLING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "bloom",
@@ -36,6 +39,8 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.BLOOM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "shiny",
@@ -47,6 +52,8 @@ _MODES = (
         supports_calm=False,
         label=music_labels.SHINY,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -57,6 +64,8 @@ _MODES = (
         supports_calm=False,
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "flowing_light",
@@ -67,6 +76,8 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.FLOWING_LIGHT,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "luminous",
@@ -77,6 +88,8 @@ _MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "hopping",
@@ -102,6 +115,8 @@ _MODES = (
         supports_calm=False,
         label=music_labels.HOPPING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -114,6 +129,8 @@ _NONE = MusicMode(
     supports_calm=False,
     label=music_labels.NONE,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 _TOP = (*(mode for mode in _MODES if mode.slug in {"bloom", "rhythm", "shiny"}), _NONE)
@@ -129,6 +146,8 @@ _SIDE = (
         supports_calm=False,
         label=music_labels.WHIRLWIND,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     _NONE,
 )
@@ -144,4 +163,6 @@ MUSIC = counted_palette(
         label=music_labels.CUSTOM,
         colours=(1, 8),
     ),
+    upload=music_body,
+    starts=selector,
 )

@@ -20,7 +20,6 @@ from ..models.vocab import (
     VideoSetting,
 )
 from ..protocol.converters import PERCENT_MAX
-from ..runtime.intents.scene_groups import MIN_GROUP_LIGHTS
 
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
@@ -92,7 +91,11 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
     return {
         "groups": [{"lights": lights, "reversed": reverse} for lights, reverse in model.scene_groups],
         "scenes": scenes,
-        "layout": {"max_groups": model.scene_grouping.most, "min_group_lights": MIN_GROUP_LIGHTS},
+        "layout": {
+            "max_groups": model.scene_grouping.most,
+            "min_group_lights": model.scene_grouping.fewest_lights,
+            "min_lights_to_split": model.scene_grouping.fewest_to_split,
+        },
     }
 
 
@@ -156,9 +159,9 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "label": family.label,
             "family": family.code,
             "category": "single_layer",
-            "rate": "sensitivity" if family.key == "music" else "speed",
+            "rate": family.rate,
             "rate_min": family.fixed_speed or palette.minimum_speed(family),
-            **({"rate_default": family.speed_default} if family.speed_default is not None else {}),
+            "rate_default": family.speed_default,
             **({"palette_default": [*map(list, family.colours_default)]} if family.colours_default else {}),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
             "rate_max": family.fixed_speed or PERCENT_MAX,
@@ -363,9 +366,12 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
             partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHOLE_RELATIVE_BRIGHTNESS:
+        start = video.whole_brightness if video.contract.brightness_start is None else video.contract.brightness_start
+        if start is None:
+            raise ValueError("whole-strip brightness needs a starting level")
         return scalar(
             "Whole-strip brightness",
-            number(setting.value, "Whole-strip brightness", 50, 1, PERCENT_MAX),
+            number(setting.value, "Whole-strip brightness", start, 1, PERCENT_MAX),
             partial=True,
         )
     if setting is VideoSetting.BLACK_BORDER:
@@ -434,6 +440,6 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         "zones": list(VIDEO_ZONES),
         "min": 1,
         "max": PERCENT_MAX,
-        "default": PERCENT_MAX,
+        "default": video.edge_editor_start,
         **({"partial": True} if video.inline_zones else {}),
     }

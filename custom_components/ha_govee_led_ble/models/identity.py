@@ -126,7 +126,7 @@ class IdentityUnresolvedError(ValueError):
 
 def connect_reads(
     *,
-    versions: tuple[str, ...] = ("firmware", "hardware"),
+    versions: tuple[str, ...],
     optional: tuple[str, ...] = (),
     query: str | None = None,
     hardware_wait_seconds: float | None = None,
@@ -134,11 +134,14 @@ def connect_reads(
     """The reads that say what the lamp is, in their order, on every connection."""
     reads = tuple(
         ConnectRead(
-            Read(key), optional=key in optional, reply_interval=hardware_wait_seconds if key == "hardware" else None
+            Read(key),
+            optional=key in optional,
+            unless_known=False,
+            reply_interval=hardware_wait_seconds if key == "hardware" else None,
         )
         for key in dict.fromkeys((*versions, *optional))
     )
-    return (*reads, ConnectRead(Read(query))) if query else reads
+    return (*reads, ConnectRead(Read(query), optional=False, unless_known=False)) if query else reads
 
 
 class IdentityValue(StrEnum):

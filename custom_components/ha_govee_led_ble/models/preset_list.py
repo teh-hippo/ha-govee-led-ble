@@ -192,4 +192,4 @@ def preset_list(*, limit: int) -> DevicePresets:
 
 def paged_presets(*, limit: int) -> DevicePresets:
     """Read as a count and then pages of colours and scenes."""
-    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, _reorder, _delete)
+    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, _reorder, _delete, combined=False)

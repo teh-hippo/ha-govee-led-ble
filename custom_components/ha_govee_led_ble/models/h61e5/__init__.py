@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from ...models.status import Read
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
@@ -14,8 +15,10 @@ from .templates import templates
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-identity_reads = connect_reads(query="physical_ic_count")
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))
+identity_reads = connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -31,20 +34,43 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(-(-read.reported_lights // 3))
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(sections, rgb=colour, brightness=via.set_section_levels)
-    yield spec.settings(via.gradual, via.power_return)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
+    yield spec.sections(
+        sections, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+    )
+    yield spec.settings(via.gradual(recover=True), via.power_return(readable=True))
 
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
+    yield spec.scenes(
+        unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+    )
     yield spec.device_presets(limit=6)
-    yield spec.music(music, via.music, sensitivity=(0, 99))
+    yield spec.music(
+        music,
+        via.music,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
+    )
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
-    yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
+    yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=read.mode)
 
-    yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))
+    yield spec.reports(
+        read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white, colour_only=False, combined=False)
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

@@ -13,8 +13,8 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     white_by_bar,
     white_or_its_reported_rgb,
 )
-from custom_components.ha_govee_led_ble.models.status import Pacing
-from custom_components.ha_govee_led_ble.protocol.converters import Rgb, kelvin_report_rgb, shown_rgb
+from custom_components.ha_govee_led_ble.models.status import Pacing, Read
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, Rgb, kelvin_report_rgb, shown_rgb
 from custom_components.ha_govee_led_ble.protocol.writers import paired_music, standard_commands
 from tests.frames import frame
 from tests.identified import synthetic
@@ -46,12 +46,15 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         _PAIR_MUSIC.start,
         sensitivity=(0, 99),
         confirm=read.ack if music_only else None,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     if music_only:
-        yield spec.light()
+        yield spec.light(confirm_rgb=None, confirm_white=None)
         yield spec.reports(read.music(style_by_flag))
         return
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     bars = spec.parts(left=(1, 2), right=(3, 4))
     colour = (
         StaticColour(_pair_colour, _pair_read, white_or_its_reported_rgb)
@@ -59,11 +62,24 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         else white_by_bar(standard_commands.static_colour, bars.members)
     )
     yield spec.layout(lights=size)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
-    yield spec.sections(size, rgb=colour, white=white.together(bars) if grouped else white)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
+    yield spec.sections(
+        size,
+        rgb=colour,
+        white=white.together(bars) if grouped else white,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=None,
+    )
     yield spec.reports(read.mode)
     if size != 2:
-        yield spec.reports(read.sections(page))
+        yield spec.reports(read.sections(page, colour_only=False, combined=False, colour=None))
 
 
 def pair(**options) -> Product:

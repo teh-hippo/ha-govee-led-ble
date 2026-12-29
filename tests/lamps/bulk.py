@@ -15,9 +15,14 @@ from tests.lamps import parts
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield from parts.describe(unit, spec, via, read)
-    yield spec.settings(via.power_return)
-    yield PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))
+    status = PartStatus(
+        bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
+        individual=False,
+        remembers_appearance=False,
+        lowest_section_level=0,
+    )
+    yield from parts.describe(unit, spec, via, read, status=status)
+    yield spec.settings(via.power_return(readable=True))
 
 
 BULK = replace(parts.PARTS, sku="HBULK", describe=describe)

@@ -56,7 +56,12 @@ class DualBody(OwnBody):
     def studio(self) -> dict[str, Any]:
         section = self.first or self.second
         assert section is not None
-        return {"speed_min": section.speed_min(first=self.first is not None), "kelvin": list(KELVIN)}
+        return {
+            "speed": [section.speed_min(first=self.first is not None), _PERCENT],
+            "kelvin": list(KELVIN),
+            "palette": [1, _PALETTE_MAX],
+            "brightness": [1, _PERCENT],
+        }
 
 
 def _section(parent: Any, section: Section | None, *, first: bool) -> Any:

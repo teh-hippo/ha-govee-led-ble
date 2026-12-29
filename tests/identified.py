@@ -65,7 +65,7 @@ def synthetic(
     connection: Connection | None = None,
     *,
     protocols: tuple[str, ...] = ("1/1",),
-    reads: tuple[ConnectRead, ...] = connect_reads(),
+    reads: tuple[ConnectRead, ...] = connect_reads(versions=("firmware", "hardware")),
 ) -> Product:
     """A made-up lamp whose listed `protocols` select their rules."""
     return Product(
@@ -75,7 +75,11 @@ def synthetic(
         identify=partial(listed_rules, protocols=protocols),
         describe=describe,
         connection=connection
-        or Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0)),
+        or Connection(
+            section_pages_report_static_appearance_in_any_mode=False,
+            pacing=Pacing(identity_interval=0.0),
+            bulk_partial=False,
+        ),
         identity_reads=reads,
     )
 

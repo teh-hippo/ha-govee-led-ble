@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.product import (
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
@@ -43,28 +44,50 @@ def describe(
 ) -> Iterator[Declaration]:
     four = unit.protocol == "3/1" and unit.hardware.at_least("3.00.00")
     versioned = unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.02")
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(6, 254) if scaled else via.percent,
+        brightness=via.scaled(6, 254, confirm=read.brightness) if scaled else via.percent(confirm=read.brightness),
         rgb=SECTIONED,
         white=white,
         confirm_white=Read.SEGMENTS if confirm_white else None,
+        confirm_rgb=read.ack,
     )
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
-    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned))
-    yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start)
+    yield spec.sections(
+        15,
+        rgb=SECTIONED,
+        white=white,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+    )
+    yield spec.scenes(_SCENES, via.layered_scenes(any_scene_format=versioned), confirm=read.mode)
+    yield spec.music(
+        strip_music,
+        via.music,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start, confirm=read.mode)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
-    yield spec.reports(read.mode, read.sections(4 if four else 3))
+    yield spec.design(
+        unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402), confirm=read.mode
+    )
+    yield spec.reports(read.mode, read.sections(4 if four else 3, colour_only=False, combined=False, colour=None))
 
 
 HPAGES = synthetic(
     "HPAGES",
     describe,
-    Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0)),
+    Connection(
+        section_pages_report_static_appearance_in_any_mode=True,
+        pacing=Pacing(identity_interval=0.0),
+        bulk_partial=False,
+    ),
     protocols=("2/1", "3/1"),
 )

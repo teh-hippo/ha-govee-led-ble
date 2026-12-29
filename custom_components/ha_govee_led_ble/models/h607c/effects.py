@@ -33,15 +33,46 @@ _NUMBERED_STYLES = (PaletteSubstyle(89, "first", "1"), PaletteSubstyle(88, "seco
 
 _STREAM = (PaletteSubstyle(13, "first", "1"), PaletteSubstyle(14, "second", "2"))
 
-_LAVA = PaletteFamily(114, "lava", "Lava", _DEFAULT, palette_min=3, palette_max=8, supports_multi=True)
-
-_WALL = PaletteFamily(109, "colour_wall", "Graffiti", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True)
-
-_GLOW = PaletteFamily(
-    110, "glow", "Gleam", _DEFAULT, secondary_bounds=(1, 1), palette_max=8, supports_multi=True, palette_min=1
+_LAVA = PaletteFamily(
+    114, "lava", "Lava", _DEFAULT, palette_min=3, palette_max=8, supports_multi=True, speed_default=50, rate="speed"
 )
 
-_CHASE = PaletteFamily(111, "chase", "Crossing", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True)
+_WALL = PaletteFamily(
+    109,
+    "colour_wall",
+    "Graffiti",
+    _DEFAULT,
+    palette_min=2,
+    palette_max=8,
+    supports_multi=True,
+    speed_default=50,
+    rate="speed",
+)
+
+_GLOW = PaletteFamily(
+    110,
+    "glow",
+    "Gleam",
+    _DEFAULT,
+    secondary_bounds=(1, 1),
+    palette_max=8,
+    supports_multi=True,
+    palette_min=1,
+    speed_default=50,
+    rate="speed",
+)
+
+_CHASE = PaletteFamily(
+    111,
+    "chase",
+    "Crossing",
+    _DEFAULT,
+    palette_min=2,
+    palette_max=8,
+    supports_multi=True,
+    speed_default=50,
+    rate="speed",
+)
 
 
 def _palette(parent: Any, colours: tuple[Rgb, ...]) -> Any:
@@ -80,12 +111,52 @@ def _body(sections: tuple[_Section | None, ...], paired: bool) -> bytes:
 
 
 _WHOLE = (
-    PaletteFamily(106, "fade", "Gradient", _NUMBERED_STYLES, palette_min=2, palette_max=8, supports_multi=True),
-    PaletteFamily(107, "breathe", "Breathe", _NUMBERED_STYLES, palette_min=2, palette_max=8, supports_multi=True),
-    PaletteFamily(108, "stream", "Rainbow", _STREAM, palette_min=2, palette_max=8, supports_multi=True),
+    PaletteFamily(
+        106,
+        "fade",
+        "Gradient",
+        _NUMBERED_STYLES,
+        palette_min=2,
+        palette_max=8,
+        supports_multi=True,
+        speed_default=50,
+        rate="speed",
+    ),
+    PaletteFamily(
+        107,
+        "breathe",
+        "Breathe",
+        _NUMBERED_STYLES,
+        palette_min=2,
+        palette_max=8,
+        supports_multi=True,
+        speed_default=50,
+        rate="speed",
+    ),
+    PaletteFamily(
+        108,
+        "stream",
+        "Rainbow",
+        _STREAM,
+        palette_min=2,
+        palette_max=8,
+        supports_multi=True,
+        speed_default=50,
+        rate="speed",
+    ),
     _LAVA,
     _WALL,
-    PaletteFamily(112, "shock", "Strike", _NUMBERED_STYLES, supports_multi=False, palette_max=8, palette_min=1),
+    PaletteFamily(
+        112,
+        "shock",
+        "Strike",
+        _NUMBERED_STYLES,
+        supports_multi=False,
+        palette_max=8,
+        palette_min=1,
+        speed_default=50,
+        rate="speed",
+    ),
     _GLOW,
     PaletteFamily(
         113,
@@ -97,6 +168,8 @@ _WHOLE = (
         secondary_bounds=(2, 8),
         fixed_speed=50,
         palette_max=8,
+        speed_default=50,
+        rate="speed",
     ),
     _CHASE,
 )
@@ -109,8 +182,20 @@ _COMBINED = (
         palette_min=2,
         palette_max=8,
         supports_multi=True,
+        speed_default=50,
+        rate="speed",
     ),
-    PaletteFamily(107, "breathe", "Breathe", _DEFAULT, palette_min=2, palette_max=8, supports_multi=True),
+    PaletteFamily(
+        107,
+        "breathe",
+        "Breathe",
+        _DEFAULT,
+        palette_min=2,
+        palette_max=8,
+        supports_multi=True,
+        speed_default=50,
+        rate="speed",
+    ),
     PaletteFamily(
         108,
         "stream",
@@ -119,12 +204,24 @@ _COMBINED = (
         palette_min=2,
         palette_max=8,
         supports_multi=True,
+        speed_default=50,
+        rate="speed",
     ),
     _LAVA,
     _WALL,
     _GLOW,
     _CHASE,
-    PaletteFamily(_NONE, "none", "None", _DEFAULT, palette_max=8, supports_multi=True, palette_min=1),
+    PaletteFamily(
+        _NONE,
+        "none",
+        "None",
+        _DEFAULT,
+        palette_max=8,
+        supports_multi=True,
+        palette_min=1,
+        speed_default=50,
+        rate="speed",
+    ),
 )
 
 

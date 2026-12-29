@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
-from ...protocol.writers.counted_palette_music import music_body
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import BLUE, MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
@@ -31,6 +31,8 @@ _MODES = (
         supports_calm=False,
         label=music_labels.METEOR_SHOWER,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "cross_star",
@@ -41,6 +43,8 @@ _MODES = (
         supports_calm=False,
         label="Crossing",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "dream_colour",
@@ -52,6 +56,8 @@ _MODES = (
         supports_calm=False,
         label="Dream color",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "floating_mist",
@@ -63,6 +69,8 @@ _MODES = (
         supports_calm=False,
         label="Floating Mist",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -78,6 +86,8 @@ _MODES = (
         supports_calm=False,
         label=music_labels.SPECTRUM,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "falling_sand",
@@ -88,6 +98,8 @@ _MODES = (
         supports_calm=False,
         label="Falling Sand",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -102,6 +114,8 @@ _EXTENDED = (
         supports_calm=False,
         label="Color Flip",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "christmas_night",
@@ -113,6 +127,8 @@ _EXTENDED = (
         supports_calm=False,
         label="Christmas Night",
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -131,5 +147,5 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
     return music_body(code, palette, settings)
 
 
-MUSIC = counted_palette(*_MODES, upload=_write_body)
-EXTENDED_MUSIC = counted_palette(*_EXTENDED, upload=_write_body)
+MUSIC = counted_palette(*_MODES, upload=_write_body, starts=selector)
+EXTENDED_MUSIC = counted_palette(*_EXTENDED, upload=_write_body, starts=selector)

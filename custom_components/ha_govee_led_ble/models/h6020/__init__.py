@@ -2,11 +2,13 @@
 
 from collections.abc import Iterator
 
+from ...models.status import Read
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
     INDIVIDUAL_SWITCHES,
+    RGB_WHITE,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -26,12 +28,13 @@ connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     bulk_connect=("device_settings", "battery", "temperature", "section_chunk"),
     pacing=Pacing(identity_interval=0.0),
+    bulk_partial=False,
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    white = via.kelvin(2700, 6500, palette_aliases=True)
+    white = via.kelvin(2700, 6500, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
@@ -39,7 +42,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield OWN_PROTOCOL
     yield spec.layout(lights=250)
     yield spec.colour_pieces(6)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
     yield spec.part("top", 0, power=via.part_switch)
     yield spec.part("base", 1, power=via.part_switch)
     yield INDIVIDUAL_SWITCHES
@@ -65,21 +75,33 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(*SPEAKER)
     yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.actions(FORGET_PHONE)
-    yield spec.sections(6, rgb=colour, brightness=via.set_section_levels)
-    yield spec.settings(via.gradual)
+    yield spec.sections(
+        6, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+    )
+    yield spec.settings(via.gradual(recover=True))
     if unit.protocol == "1/3":
         yield spec.settings(SWITCHES["touch_key"])
-    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait))
-    yield spec.music(MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25, sensitivity=(0, 99))
+    yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait), confirm=read.mode)
+    yield spec.music(
+        MUSIC if unit.firmware.at_least("1.00.25") else MUSIC_BELOW_1_00_25,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
         via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+        confirm=read.mode,
     )
-    yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"))
+    yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"), confirm=read.mode)
 
     yield spec.paged_presets(limit=9)
-    yield spec.reports(read.mode, read.sections(3, colour=KEPT_PALETTE), read.external_music)
+    yield spec.reports(
+        read.mode, read.sections(3, colour=KEPT_PALETTE, colour_only=False, combined=False), read.external_music
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

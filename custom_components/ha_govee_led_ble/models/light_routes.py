@@ -32,12 +32,12 @@ def bind_commands(model: Resolved) -> StandardCommands:
     )
     white = light.white or (sections.white if sections else None)
     bars = sections.white.groups if sections and sections.white else None
-    groups = sections.brightness.options.get("groups") if sections and sections.brightness else None
+    groups = sections.brightness.groups if sections and sections.brightness else ()
     return StandardCommands(
         kelvin=model.kelvin,
         brightness=register.to_wire if register else brightness_percent,
         writers=writers,
-        kelvin_direct_rgb=white.direct_rgb if white and white.direct_rgb else RGB_WHITE,
-        brightness_groups=groups if isinstance(groups, tuple) else (),
+        kelvin_direct_rgb=white.direct_rgb if white else RGB_WHITE,
+        brightness_groups=groups,
         kelvin_groups=tuple(bars.members.values()) if bars else (),
     )

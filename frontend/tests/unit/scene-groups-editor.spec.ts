@@ -5,7 +5,7 @@ import type { SceneGroupsCatalogue } from "../../src/types";
 const spec: SceneGroupsCatalogue = {
   groups: [{ lights: 10, reversed: false }, { lights: 10, reversed: true }, { lights: 10, reversed: false }],
   scenes: [{ scene_id: 1, effect_id: 2, name: "Sunrise" }],
-  layout: { max_groups: 5, min_group_lights: 1 },
+  layout: { max_groups: 5, min_group_lights: 1, min_lights_to_split: 10 },
 };
 const scene = { scene_id: 1, effect_id: 2 };
 

@@ -16,6 +16,7 @@ from ..scenes import SceneRoute
 
 _WIRE = schema_root("h60b0")
 _MAX_COLOURS = 8
+_SLOWEST = 1
 _FAMILY = _WIRE.SideFamily
 _BASIC = {
     "fade": 1,
@@ -175,7 +176,14 @@ def _scene(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> Uplo
     return layered_scene(param, pages, option, compose=True)
 
 
-SCENES = SceneRoute(operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}), compose=_scene)
+SCENES = SceneRoute(
+    scene_formats=frozenset(),
+    uploads=True,
+    selects_every_scene=False,
+    confirm_start=False,
+    operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}),
+    compose=_scene,
+)
 
 
 @dataclass(frozen=True)
@@ -213,7 +221,7 @@ def _part(content: Mapping[str, Any], kind: _Kind, targets: Mapping[str, str], *
         raise EffectError("only a section meteor can be colourful")
     return _Part(
         target,
-        integer(content, "speed", 1, PERCENT_MAX),
+        integer(content, "speed", _SLOWEST, PERCENT_MAX),
         tuple(rgb(item, "fade colour") for item in palette),
         directions[direction],
         rgb(content["background"], "background colour") if "background" in content else kind.gleam_background,
@@ -277,7 +285,14 @@ def _combined(kind: _Kind, target: str) -> dict[str, Any]:
 
 
 def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]:
-    item: dict[str, Any] = {"id": template, "label": label, "target": target, "palette_min": kind.least(target)}
+    item: dict[str, Any] = {
+        "id": template,
+        "label": label,
+        "target": target,
+        "palette": [kind.least(target), _MAX_COLOURS],
+        "speed": [_SLOWEST, PERCENT_MAX],
+        "flow_rate": [0, PERCENT_MAX],
+    }
     if _directions(target):
         item["directions"] = list(_directions(target))
     if _base(target) == "gleam":
@@ -304,6 +319,7 @@ def _fades(kind: _Kind, encode: Callable[[Mapping[str, Any]], bytes]) -> Editor:
             **{ids[target]: _template(kind, target) for target in kind.targets},
             **{pairs[target]: _combined(kind, target) for target in pairs},
         },
+        subtype=Subtype.native_layers,
     )
 
 

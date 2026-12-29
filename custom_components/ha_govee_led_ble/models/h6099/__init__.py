@@ -2,10 +2,12 @@
 
 from collections.abc import Iterator
 
+from ...models.status import Read
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
+    RGB_WHITE,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -19,12 +21,16 @@ from .video import BLANK_SCREEN_TIMERS, VIDEO, WHITE_BALANCE
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
-identity_reads = connect_reads(query="physical_ic_count", optional=("wifi_firmware",))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
+identity_reads = connect_reads(
+    query="physical_ic_count", optional=("wifi_firmware",), versions=("firmware", "hardware")
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    white = via.kelvin(2000, 9000, palette_aliases=True)
+    white = via.kelvin(2000, 9000, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
@@ -35,38 +41,64 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
     yield spec.sections(
         14,
         rgb=colour,
         white=white,
         brightness=via.set_section_levels.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual, via.power_return_state)
+    yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual(recover=True), via.power_return_state)
 
     yield spec.scenes(
         unit.menu.scenes,
         via.layered_scenes(any_scene_format=True).with_before_write_interval(wait_on_1x_or_2_01),
+        confirm=read.mode,
     )
-    yield spec.music(music, via.music, sensitivity=(0, 99))
+    yield spec.music(
+        music,
+        via.music,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     yield spec.video(
         ("movie", "game"),
         VIDEO,
         sound=True,
-        edges=via.edge_levels(preserve_pair=True, start=100),
+        edges=via.edge_levels(preserve_pair=True, start=100, editor_start=100),
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS),
         border=unit.wifi_firmware.at_least("1.00.11"),
     )
     yield spec.sync(via.movie_first_group, max_members=7, same_brightness=True)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
+    )
     yield spec.design(
         unit.menu.layers(blank=BLANK_LAYER),
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
+        confirm=read.mode,
     )
 
-    yield spec.reports(read.mode, read.camera_status, read.sections(4, colour=read.sections_show_white_rgb), read.video)
+    yield spec.reports(
+        read.mode,
+        read.camera_status,
+        read.sections(4, colour=read.sections_show_white_rgb, colour_only=False, combined=False),
+        read.video,
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

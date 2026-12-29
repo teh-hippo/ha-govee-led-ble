@@ -65,6 +65,7 @@ _FAMILIES = {
         NATIVE_BODY_SUBTYPE,
         set_speeds=_sprite_speed,
         directions=_SPRITE_DIRECTIONS,
+        marked=False,
     ),
     770: NativeFamily(
         EffectKind.NATIVE_PAINT,
@@ -73,6 +74,7 @@ _FAMILIES = {
         set_speeds=_painted_speeds,
         rewrite_scene=_number_layers,
         before_write_interval=LARGE_PACKET_GAP,
+        marked=False,
     ),
 }
 

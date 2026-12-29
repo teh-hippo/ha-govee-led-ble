@@ -1,6 +1,7 @@
 """The camera backlight's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import (
     LONG_STRIP_LIGHTS,
@@ -32,6 +33,7 @@ _BLOOM = MusicMode(
     default_colour_mode=None,
     label=music_labels.BLOOM,
     palette_range=(1, 8),
+    sensitivity_alone=False,
 )
 
 _CHANGE = _WIRE.ColourChange
@@ -44,6 +46,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -53,6 +57,7 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -61,6 +66,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -69,6 +76,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 _OWN = counted_palette(
@@ -81,6 +90,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.SPLASH,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spring",
@@ -91,6 +102,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.SPRING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "painting",
@@ -102,6 +115,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.COLOR_PAINTING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "beat",
@@ -113,6 +128,8 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.BEAT,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "windmill",
@@ -123,6 +140,8 @@ _OWN = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.WINDMILL,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "flowing_light",
@@ -134,7 +153,11 @@ _OWN = counted_palette(
         supports_calm=False,
         label=music_labels.FLOWING_LIGHT,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
+    upload=music_body,
+    starts=selector,
 )
 
 

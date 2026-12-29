@@ -4,8 +4,8 @@ from collections.abc import Iterator
 
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, Pacing, PolledRead, Read
-from ..vocab import bar_colours, send_section_rgb_and_kelvin, white_by_bar
+from ..status import Clock, Connection, Pacing, PartStatus, PolledRead, Read
+from ..vocab import RGB_WHITE, bar_colours, send_section_rgb_and_kelvin, white_by_bar
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER
 from .colour import BARS
@@ -14,11 +14,12 @@ from .music import music, protocol_1_1_selector
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-identity_reads = connect_reads()
+identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     part_poll=Clock.EVERY_POLL,
     pacing=Pacing(identity_interval=0.0),
+    bulk_partial=False,
 )
 
 
@@ -31,7 +32,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         if split
         else spec.parts(left_bar=(1,), right_bar=(2,))
     )
-    white = via.kelvin(2200, 6500)
+    white = via.kelvin(2200, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     rgb = white_by_bar(send_section_rgb_and_kelvin, bars.members) if split else BARS
 
     six_pieces = not protocol_1_1 or split
@@ -39,38 +40,59 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(
         power=via.power,
-        brightness=via.scaled(20, 254) if protocol_1_1 else via.percent,
+        brightness=via.scaled(20, 254, confirm=read.brightness)
+        if protocol_1_1
+        else via.percent(confirm=read.brightness),
         rgb=rgb,
         white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     yield bars.controls(
         power=via.bar_switch(left_bar=0, right_bar=4), rgb=via.fill_sections, brightness=via.part_level, white=white
     )
     if split:
-        yield spec.sections(12, rgb=rgb, brightness=via.set_section_levels, white=white.together(bars))
+        yield spec.sections(
+            12,
+            rgb=rgb,
+            brightness=via.set_section_levels,
+            white=white.together(bars),
+            confirm=Read.SEGMENTS,
+            confirm_brightness=Read.SEGMENTS,
+        )
     else:
-        yield spec.sections(2, rgb=rgb, white=white, confirm=Read.COLOUR_MODE)
+        yield spec.sections(2, rgb=rgb, white=white, confirm=Read.COLOUR_MODE, confirm_brightness=None)
     yield spec.actions(via.swap_bars)
     yield BAR_POWER
+    yield PartStatus(individual=False, remembers_appearance=False, lowest_section_level=0)
     if unit.firmware.at_least("1.01.00"):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01))
+        yield spec.scenes(
+            unit.menu.scenes, via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode
+        )
     else:
-        yield spec.scenes(unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene)
+        yield spec.scenes(
+            unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30), via.select_scene, confirm=read.mode
+        )
     yield spec.music(
         music(palette_modes=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
         protocol_1_1_selector if protocol_1_1 else via.paired_music,
         sensitivity=(0, 99),
         keeps_colour=True,
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
         via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
+        confirm=read.mode,
     )
     if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
         yield spec.design(
             unit.menu.layers(blank=BLANK_LAYER),
             via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
+            confirm=read.mode,
         )
 
     pages = (PolledRead(Read.SEGMENTS, Clock.SEGMENTS),) if split else ()
@@ -81,7 +103,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.polled(PolledRead(Read.BRIGHTNESS, Clock.STATE), PolledRead(Read.COLOUR_MODE, Clock.STATE), *pages),
     )
     if split:
-        yield spec.reports(read.sections(4))
+        yield spec.reports(read.sections(4, colour_only=False, combined=False, colour=None))
 
 
 def identify(evidence: Advertised) -> Decision:

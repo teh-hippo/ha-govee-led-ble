@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, NameForm, connect_reads, listed_rul
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
+    RGB_WHITE,
     signed,
     style_by_code,
     style_by_flag,
@@ -17,42 +18,60 @@ from .music import capped_styled_music
 
 protocols = ("1/1", "10/1", "10/2")
 name_chosen = False
-identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0))
+identity_reads = connect_reads(versions=("firmware", "hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
+
+
+def _picker_palettes(unit: Unit) -> bool:
+    hw = unit.hardware
+    return unit.firmware.at_least("2.04.00") and (
+        hw.in_half_open_range("2.01.00", "2.02.00")
+        or hw.in_half_open_range("3.00.00", "3.04.00")
+        or hw.in_half_open_range("3.05.00", "4.00.00")
+    )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, unit.protocol
     type_ten = pair in ("10/1", "10/2")
     upload = via.strip_palette_upload if type_ten else via.counted_upload_then_start.with_before_write_interval(0.12)
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
     yield spec.colour_pieces(1)
     yield spec.light(
         power=via.power,
-        brightness=via.percent if type_ten else via.scaled(20, 254),
+        brightness=via.percent(confirm=read.brightness) if type_ten else via.scaled(20, 254, confirm=read.brightness),
         rgb=white_swatch_sent_with_kelvin(
             white.kelvin, white_rgb_in_both_fields=True, read=signed, agrees=white_or_its_reported_rgb
         ),
         white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
     )
     if pair == "1/1":
-        yield spec.settings(via.current_limit)
+        yield spec.settings(via.current_limit(recover=True))
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if pair == "10/2" or (pair == "10/1" and fw.at_least("1.03.00")):
-        yield spec.scenes(unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait))
+        yield spec.scenes(
+            unit.menu.scenes, via.select_or_upload.with_before_write_interval(scene_wait), confirm=read.mode
+        )
     elif type_ten:
-        yield spec.scenes(unit.menu.scenes, via.select_any_scene)
+        yield spec.scenes(unit.menu.scenes, via.select_any_scene, confirm=read.mode)
     else:
-        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene)
-    palettes = type_ten and unit.picker_palettes
+        yield spec.scenes(unit.menu.scenes.only(4, 5, 7, 8, 9, 10, 16), via.select_scene, confirm=read.mode)
+    palettes = type_ten and _picker_palettes(unit)
     yield spec.music(
         (*DYNAMIC_AND_SOFT, BLOOM, SHINY) if palettes else DYNAMIC_AND_SOFT,
         via.music if type_ten else via.styled_music,
         sensitivity=(0, 99),
-        confirm=read.ack if type_ten and not palettes else None,
+        confirm=read.ack if type_ten and not palettes else read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload)
+    yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)
 
     yield spec.reports(
         read.mode, read.music(style_by_code if palettes else style_by_flag if type_ten else capped_styled_music)

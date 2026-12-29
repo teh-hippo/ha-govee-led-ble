@@ -11,6 +11,21 @@ Unproven means rejected.
 | **Model** | After changing a model's folder. |
 | **Second** | New models and behaviour changes spanning controllers. |
 
+## Self-review
+
+The author does this before calling any change finished, reading the whole diff rather than recalling it.
+
+1. **Lamp choices.**  For each changed line in shared code, name the lamp fact it relies on.  If another lamp could
+   answer differently, move it to the lamps.  Look for defaults, fallbacks, limits, lamp names and tests on a kind or option.
+2. **Every lamp.**  List the lamps using the touched code.  Show each one's bytes and state are unchanged, or trace the
+   change to the reference.
+3. **Studio.**  Limits, starting values and choices in `frontend/` come from the catalogue, not from the editor.
+4. **Reach.**  Search for the same fault in every other lamp, identity and editor.
+5. **Leftovers.**  Remove unused options, helpers, tests and documentation the change replaced.
+6. **Checks.**  Run `make check` after the last edit.  Report what failed, was skipped or is untraced.
+
+Self-review never replaces a gate, model or second review.
+
 ## Roles
 
 - **Author** supplies the proof below.

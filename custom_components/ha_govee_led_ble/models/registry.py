@@ -5,7 +5,7 @@ import re
 from importlib import import_module
 
 from .identity import discovery_sku
-from .product import Product, reported_hardware
+from .product import Product
 
 
 def _models() -> dict[str, Product]:
@@ -23,7 +23,7 @@ def _models() -> dict[str, Product]:
                 connection=package.connection,
                 identity_reads=package.identity_reads,
                 name_chosen_reads=getattr(package, "name_chosen_reads", None),
-                hardware=getattr(package, "hardware", reported_hardware),
+                hardware=getattr(package, "hardware", None),
             )
     return products
 

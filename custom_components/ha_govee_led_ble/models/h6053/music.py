@@ -33,6 +33,8 @@ _BASE_MODES = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIVID,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -42,6 +44,8 @@ _BASE_MODES = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "impact",
@@ -51,6 +55,8 @@ _BASE_MODES = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.STRIKE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spray",
@@ -60,6 +66,8 @@ _BASE_MODES = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIBRATE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -75,6 +83,8 @@ _WITH_PALETTE_MODES = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.BEAT,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "torch",
@@ -85,6 +95,8 @@ _WITH_PALETTE_MODES = (
             supports_calm=False,
             label=music_labels.TORCH,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "rainbow_ring",
@@ -95,6 +107,8 @@ _WITH_PALETTE_MODES = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.RAINBOW_CIRCLE,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "glitter",
@@ -105,6 +119,8 @@ _WITH_PALETTE_MODES = (
             supports_calm=False,
             label=music_labels.SHINY,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
     ),
 )

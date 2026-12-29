@@ -37,6 +37,8 @@ def _layers(model: Resolved, editor: Menu) -> tuple[LayeredPreset, ...]:
 
 def bind_designs(model: Resolved) -> Editors:
     """Bind only the editors admitted by the resolved product."""
+    from .product import PaletteMenu  # noqa: PLC0415 - product imports the design binder.
+
     menus = [design.editor for design in model.designs]
     choices = [menu.choices for menu in menus]
     native = [choice for choice in choices if isinstance(choice, NativeEffects)]
@@ -52,5 +54,7 @@ def bind_designs(model: Resolved) -> Editors:
         blank_layer=next((menu.blank_layer for menu in menus if menu.blank_layer), None),
         native_presets=tuple(preset for effects in native for preset in effects.presets),
         native_families={code: family for effects in native for code, family in effects.families.items()},
-        default_effect_families=frozenset({"video"}) if any(menu.options.get("video_only") for menu in menus) else None,
+        default_effect_families=frozenset({"video"})
+        if any(isinstance(menu, PaletteMenu) and menu.for_video for menu in menus)
+        else None,
     )

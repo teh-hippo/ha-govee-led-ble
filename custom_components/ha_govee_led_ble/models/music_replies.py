@@ -60,7 +60,7 @@ def described(body: Any) -> MusicReading:
     return MusicReading(_code(body), _detail(body, body))
 
 
-def keeping_choices(reading: MusicReading, *, colour: bool = False) -> MusicReading:
+def keeping_choices(reading: MusicReading, *, colour: bool) -> MusicReading:
     """Note the rhythm style, and any fixed colour, for the next effect to start with."""
     detail, fields = reading.detail, dict(reading.fields)
     if detail is None:

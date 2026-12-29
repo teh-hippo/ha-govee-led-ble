@@ -494,7 +494,7 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
         settings.append(intents.BlankScreen(blank, policy))
     if content.get("whole_relative_brightness") is not None:
         level = integer(content, "whole_relative_brightness", 1, PERCENT_MAX)
-        if video.contract.offers_brightness:
+        if video.contract.brightness_start is not None:
             given["brightness"] = level
         elif VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in video.registers:
             settings.append(intents.WholeRelativeBrightness(level))

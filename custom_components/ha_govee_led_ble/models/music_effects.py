@@ -3,7 +3,6 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from ..protocol.writers import counted_palette_music
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from . import music_labels
 from .music import (
@@ -53,6 +52,8 @@ def separation(lights: int, *, point: Span, gradient: bool, colours: tuple[int, 
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.SEPARATION,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -89,6 +90,8 @@ def hopping(lights: int, *, background: Rgb | None, brightness: Span, colours: t
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -127,6 +130,8 @@ def piano_keys(lights: int, *, keys: Span, gradient: bool, speed: int, colours: 
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.PIANO_KEYS,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -163,6 +168,8 @@ def fountain(lights: int, *, direction: str, fewest_pieces: int, colours: tuple[
         default_colour_mode=None,
         supports_calm=False,
         label="Fountain",
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -189,6 +196,8 @@ def day_and_night(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.DAY_AND_NIGHT,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -203,6 +212,8 @@ def panel_effect(slug: str, label: str, *, colours: tuple[int, int]) -> MusicMod
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -234,10 +245,8 @@ def _check_byte_settings(mode: MusicMode) -> None:
 
 def counted_palette(
     *modes: MusicMode,
-    upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = (
-        counted_palette_music.music_body
-    ),
-    starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] = counted_palette_music.selector,
+    upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]],
+    starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes],
 ) -> tuple[MusicMode, ...]:
     """Effects whose upload counts its colours, and whose start command holds only a code and a sensitivity."""
     for mode in modes:

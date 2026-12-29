@@ -347,7 +347,7 @@ def _controls(model: Resolved) -> list[str]:
         errors.append("light count control needs a section layout and a positive factory light count")
     if any(action.recounts for action in model.actions) and (
         STRING_COUNTS & model.controls
-        or ConnectRead(Read.PHYSICAL_IC_COUNT) not in model.identity_reads
+        or ConnectRead(Read.PHYSICAL_IC_COUNT, optional=False, unless_known=False) not in model.identity_reads
         or Read.SEGMENTS not in model.reads
     ):
         errors.append("installation refresh needs a required light count, section pages and no string selector")
@@ -360,7 +360,8 @@ def _controls(model: Resolved) -> list[str]:
             or strings.per_string < 1
             or max(strings.counts) * strings.per_string > factory_lights(model)
             or sum(
-                ConnectRead(read) in model.identity_reads for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
+                ConnectRead(read, optional=False, unless_known=False) in model.identity_reads
+                for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)
             )
             != 1
             or (Read.PHYSICAL_IC_COUNT in model.reads and Read.SEGMENTS not in model.reads)
@@ -684,7 +685,7 @@ def _identity(model: Product) -> list[str]:
         errors.append("identity queries belong in identity_reads, not status.connect")
     if model.connection.bulk_connect and {step.read for step in reads} - {Read.CONFIGURED_STRINGS}:
         errors.append("a combined identity reply replaces every identity read but the string count")
-    versions = connect_reads()
+    versions = connect_reads(versions=("firmware", "hardware"))
     prefix = reads[: len(versions)]
     used = model.required_reads | _version_checks(model)
     optional = {Read.HARDWARE} if Read.HARDWARE not in used else set()

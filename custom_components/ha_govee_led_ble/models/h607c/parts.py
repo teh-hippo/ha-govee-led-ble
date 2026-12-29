@@ -19,4 +19,6 @@ PARTS = PartStatus(
     query=parts.device_info,
     replies={Read.HARDWARE.value: _switches},
     individual=True,
+    remembers_appearance=False,
+    lowest_section_level=0,
 )

@@ -27,6 +27,7 @@ After confirming a fault, check every identity and model that makes the same cho
   [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
 - Models never talk to Home Assistant.
 - Follow the [naming rules](docs/models.md#names) and the [review standard](docs/review.md).
+- Before calling any change finished, do the [self-review](docs/review.md#self-review) and report its result.
 
 Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
 Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).

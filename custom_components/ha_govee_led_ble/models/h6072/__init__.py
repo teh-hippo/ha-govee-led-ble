@@ -2,10 +2,12 @@
 
 from collections.abc import Iterator
 
+from ...models.status import Read
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
+    RGB_WHITE,
     colour_from_section_pages,
     described_music,
     every_colour_inline,
@@ -22,8 +24,10 @@ from .paint import PAINT
 
 protocols = ("1/1", "2/1")
 name_chosen = False
-identity_reads = connect_reads()
-connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))
+identity_reads = connect_reads(versions=("firmware", "hardware"))
+connection = Connection(
+    section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+)
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
@@ -38,16 +42,31 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(8)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-    swatches = via.kelvin(2000, 9000).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
+    swatches = via.kelvin(
+        2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False
+    ).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin if levels else static_colour,
         swatches,
         read=colour_from_section_pages,
         agrees=white_or_its_reported_rgb,
     )
-    yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=WHITE)
-    yield spec.sections(8, rgb=colour, brightness=via.set_section_levels if levels else None)
-    yield spec.settings(via.gradual)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=colour,
+        white=WHITE,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
+    yield spec.sections(
+        8,
+        rgb=colour,
+        brightness=via.set_section_levels if levels else None,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS if levels else None,
+    )
+    yield spec.settings(via.gradual(recover=True))
     if unit.firmware.at_least("2.04.07"):
         yield LOW_BLUE_LIGHT
     yield spec.scenes(
@@ -55,23 +74,37 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         (
             via.select_or_upload if unit.firmware.at_least("1.01.00") else via.select_or_upload_palette
         ).with_before_write_interval(wait_on_1x_or_2_01),
+        confirm=read.mode,
     )
-    yield spec.music(music_with_uploaded_palettes if palette_music else MUSIC, via.rhythm_flag, sensitivity=(0, 99))
+    yield spec.music(
+        music_with_uploaded_palettes if palette_music else MUSIC,
+        via.rhythm_flag,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
+    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     if levels:
-        yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
+        yield spec.design(
+            unit.menu.paint(lights, PAINT),
+            via.upload_then_start.with_before_write_interval(wait_on_1x),
+            confirm=read.mode,
+        )
     if levels and unit.firmware.at_least("1.01.00"):
         yield spec.design(
             unit.menu.layers(blank=BLANK_LAYER),
             via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
+            confirm=read.mode,
         )
 
     yield spec.reports(
         read.mode,
         read.external_music,
         read.music(described_music if palette_music else every_colour_inline),
-        read.sections(3, colour=read.sections_show_white_rgb, colour_only=not levels),
+        read.sections(3, colour=read.sections_show_white_rgb, colour_only=not levels, combined=False),
     )
 
 

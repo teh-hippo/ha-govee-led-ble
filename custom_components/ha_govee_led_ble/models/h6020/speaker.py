@@ -89,14 +89,28 @@ SPEAKER = (
     Setting(
         "white_noise",
         writer=_play,
-        spec=SelectSpec("white_noise", (("off", _OFF), *_SOUNDS), reported_in="device_settings"),
+        spec=SelectSpec(
+            "white_noise",
+            (("off", _OFF), *_SOUNDS),
+            reported_in="device_settings",
+            visible_default=True,
+            enabled_default=True,
+        ),
         asks="device_settings",
         prepare=_choose,
+        recover=True,
+        readable=True,
+        trusts_ack=False,
+        ack_each=False,
     ),
     Setting(
         "white_noise_enabled",
         writer=_enable,
-        spec=SwitchSpec("white_noise_enabled", reported_in="device_settings"),
+        spec=SwitchSpec("white_noise_enabled", reported_in="device_settings", visible_default=True),
+        recover=True,
+        readable=True,
+        trusts_ack=False,
+        ack_each=False,
     ),
     Setting(
         "speaker_volume",
@@ -104,6 +118,10 @@ SPEAKER = (
         spec=NumberSpec("device_settings", enabled_default=True, register="speaker_volume", bounds=(1, 100)),
         asks="device_settings",
         prepare=_set_volume,
+        recover=True,
+        readable=True,
+        trusts_ack=False,
+        ack_each=False,
     ),
 )
 

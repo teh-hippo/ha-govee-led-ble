@@ -5,9 +5,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from ..protocol.converters import KelvinRange, brightness_percent
+from ..protocol.converters import KelvinRange
 from ..protocol.frame import schema_root
-from ..protocol.writers import standard_queries
 from .section_colour import SectionColour, SectionsShown
 
 if TYPE_CHECKING:
@@ -90,7 +89,7 @@ class Connection:
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()
     part_poll: Clock | None = None
-    bulk_partial: bool = False
+    bulk_partial: bool = field(kw_only=True)
     fresh_only: frozenset[ReadName] = frozenset()  # settings an earlier reading says nothing about
     sections_to_read: SectionsToRead | None = None  # None: all that the lamp has
     after_connect: tuple[bytes, ...] = ()  # commands sent once per connection, after its state reads
@@ -109,14 +108,17 @@ class ConnectRead:
     without it."""
 
     read: ReadName
-    optional: bool = False
+    optional: bool
     reply_interval: float | None = None  # wait for the opcode, not a usable identity value; repeat while connected
-    unless_known: bool = False  # asked again only while an earlier read of the same value went unanswered
+    unless_known: bool = field(kw_only=True)  # asked again only while an earlier read of the same value went unanswered
 
 
-connection_reads = (ConnectRead(Read.POWER), ConnectRead(Read.BRIGHTNESS), ConnectRead(Read.COLOUR_MODE))
-SEGMENT_READS = (ConnectRead(Read.SEGMENTS),)
-STANDARD_READS = (*connection_reads, *SEGMENT_READS)
+connection_reads = (
+    ConnectRead(Read.POWER, optional=False, unless_known=False),
+    ConnectRead(Read.BRIGHTNESS, optional=False, unless_known=False),
+    ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),
+)
+SEGMENT_READS = (ConnectRead(Read.SEGMENTS, optional=False, unless_known=False),)
 
 
 class Clock(StrEnum):
@@ -147,10 +149,10 @@ STANDARD_POLLED = (
 class Queries:
     """The standalone query each read uses, standard unless named; a rule swaps any of them by version."""
 
-    colour_mode: Callable[[], bytes] = standard_queries.colour_mode
-    segments: Callable[[int], bytes] = standard_queries.segments
-    gradual: Callable[[], bytes] = standard_queries.gradual
-    power_on_behaviour: Callable[[], bytes] = standard_queries.power_on_behaviour
+    colour_mode: Callable[[], bytes]
+    segments: Callable[[int], bytes]
+    gradual: Callable[[], bytes]
+    power_on_behaviour: Callable[[], bytes]
 
 
 type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
@@ -165,15 +167,19 @@ class PartStatus:
     combined: Mapping[str, _PartFields] = field(default_factory=dict)  # the same within the combined reply
     connect: tuple[ConnectRead, ...] = ()  # after the section pages
     bulk: frozenset[ReadName] = frozenset()
-    individual: bool = False  # each switch settles on its acknowledgement, and whole power follows the switches
+    individual: bool = field(
+        kw_only=True
+    )  # each switch settles on its acknowledgement, and whole power follows the switches
     refuses: Callable[[Sequence[bool], bool], str | None] | None = None  # why not, given the switches and the request
-    remembers_appearance: bool = False  # chosen section colours survive a restart; put-back includes the switches
+    remembers_appearance: bool = field(
+        kw_only=True
+    )  # chosen section colours survive a restart; put-back includes the switches
     put_back: Mapping[tuple[str, int], str] = field(default_factory=dict)  # more fields, each with its own setting
-    lowest_section_level: int = 0
+    lowest_section_level: int = field(kw_only=True)
     restore_order: tuple[int, ...] = ()  # part numbers, in the order a put-back switches them; off always goes first
 
 
-_TEMPERATURE_TABLE = KelvinRange(1000, 10000)
+NO_PART_STATUS = PartStatus(individual=False, remembers_appearance=False, lowest_section_level=0)  # no switched parts
 
 
 @dataclass(frozen=True)
@@ -181,29 +187,29 @@ class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
     read_music: Callable[[Any], MusicReading]
-    brightness_reply: Callable[[int], int] = brightness_percent
-    segment_group_size: int | None = None  # None: the lamp has no segment pages
-    minimum_page_lights: int | None = None
+    brightness_reply: Callable[[int], int]
+    segment_group_size: int | None  # None: the lamp has no segment pages
+    minimum_page_lights: int | None
     # Initial state after identity has been resolved.
-    connect: tuple[ConnectRead, ...] = STANDARD_READS
-    requires_blending: bool = True  # setup waits for the blending setting, where the lamp has one
+    connect: tuple[ConnectRead, ...]
+    requires_blending: bool  # setup waits for the blending setting, where the lamp has one
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep
     # values current too; a value may be read at connect, kept up to date, or both.
-    polled: tuple[PolledRead, ...] = STANDARD_POLLED
-    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
+    polled: tuple[PolledRead, ...]
+    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None  # reads after the lamp was switched; None: all
     # What the lamp's combined reply can carry beyond power, brightness and mode. Empty: no combined reply.
-    bulk: frozenset[ReadName] = frozenset()
-    bulk_connect: BulkReads = ()
-    bulk_partial: bool = False  # a well-framed combined reply answers the read even when records are absent
-    reports_light_count: bool = False
-    reads_unasked: bool = True
-    reported_kelvin: KelvinRange = _TEMPERATURE_TABLE
-    unused_modes: frozenset[int] = frozenset()  # tags the lamp's schema describes that this controller does not use
-    section_colour: SectionColour | None = None  # None: the section pages are always right
-    sections_shown: SectionsShown | None = None  # None: each section shows the colour it last reported
-    part_status: PartStatus = PartStatus()
-    part_mask_reply: bool = False
-    queries: Queries = Queries()
+    bulk: frozenset[ReadName]
+    bulk_connect: BulkReads
+    bulk_partial: bool  # a well-framed combined reply answers the read even when records are absent
+    reports_light_count: bool
+    reads_unasked: bool
+    reported_kelvin: KelvinRange
+    unused_modes: frozenset[int]  # tags the lamp's schema describes that this controller does not use
+    section_colour: SectionColour | None  # None: the section pages are always right
+    sections_shown: SectionsShown | None  # None: each section shows the colour it last reported
+    part_status: PartStatus
+    part_mask_reply: bool
+    queries: Queries
 
     @property
     def reads(self) -> frozenset[ReadName]:

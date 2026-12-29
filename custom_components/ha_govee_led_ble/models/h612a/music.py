@@ -36,6 +36,8 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.ENERGIC,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "rhythm",
@@ -44,6 +46,8 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             label=music_labels.RHYTHM,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "spectrum",
@@ -52,6 +56,8 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode="auto",
             supports_calm=False,
             label=music_labels.SPECTRUM,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "rolling",
@@ -60,6 +66,8 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode="auto",
             supports_calm=False,
             label=music_labels.ROLLING,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         *sensitivity_alone(
             separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
@@ -77,6 +85,8 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 default_colour_mode=None,
                 label=music_labels.BLOOM,
                 palette_range=(1, 8),
+                default_calm=False,
+                sensitivity_alone=False,
             ),
             MusicMode(
                 "shiny",
@@ -91,6 +101,8 @@ def music(lights: int) -> tuple[MusicMode, ...]:
                 default_colour_mode=None,
                 label=music_labels.SHINY,
                 palette_range=(1, 8),
+                default_calm=False,
+                sensitivity_alone=False,
             ),
         ),
     )

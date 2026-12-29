@@ -21,6 +21,9 @@ def _brightness_mode(value: int) -> bytes:
 BRIGHTNESS_MODE = Setting(
     "brightness_mode",
     writer=_brightness_mode,
-    spec=SelectSpec("brightness_mode", (("fixed", 1), ("smart", 2))),
+    spec=SelectSpec("brightness_mode", (("fixed", 1), ("smart", 2)), visible_default=True, enabled_default=True),
     trusts_ack=True,
+    recover=True,
+    readable=True,
+    ack_each=False,
 )

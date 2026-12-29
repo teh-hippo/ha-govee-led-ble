@@ -14,6 +14,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIVID,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -23,6 +25,8 @@ MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "impact",
@@ -32,6 +36,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.STRIKE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spray",
@@ -41,6 +47,8 @@ MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIBRATE,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     *sensitivity_alone(
         MusicMode(
@@ -52,6 +60,8 @@ MUSIC = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.BEAT,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "torch",
@@ -62,6 +72,8 @@ MUSIC = (
             supports_calm=False,
             label=music_labels.TORCH,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "rainbow_ring",
@@ -72,6 +84,8 @@ MUSIC = (
             default_colour_mode=None,
             supports_calm=False,
             label=music_labels.RAINBOW_CIRCLE,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "glitter",
@@ -82,6 +96,8 @@ MUSIC = (
             supports_calm=False,
             label=music_labels.SHINY,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
     ),
 )

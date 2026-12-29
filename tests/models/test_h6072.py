@@ -15,7 +15,7 @@ def test_big_endian_colour_uses_big_endian_mask() -> None:
 
 
 def test_big_endian_colour_keeps_kelvin_and_companion() -> None:
-    kelvin, preview = KelvinRange(2200, 6500)(2700)
+    kelvin, preview = KelvinRange(2200, 6500, palette_aliases=False)(2700)
     packet = big_endian_colour.static_colour(RGB_WHITE, kelvin, preview, 1)
     assert packet[:3] == bytes.fromhex("330514")
     assert packet[3:6] == bytes(RGB_WHITE)
@@ -27,7 +27,7 @@ def test_big_endian_colour_keeps_kelvin_and_companion() -> None:
 
 
 def test_colour_15_keeps_direct_white_for_kelvin() -> None:
-    kelvin, preview = KelvinRange(2200, 6500)(2700)
+    kelvin, preview = KelvinRange(2200, 6500, palette_aliases=False)(2700)
     packet = standard_commands.static_colour(RGB_WHITE, kelvin, preview, 1)
     assert packet[:3] == bytes.fromhex("330515")
     assert packet[4:7] == bytes(RGB_WHITE)
@@ -37,7 +37,7 @@ def test_colour_15_keeps_direct_white_for_kelvin() -> None:
 
 
 def test_raw_big_endian_colour_schema_keeps_zero_direct_rgb_for_a_kelvin_body() -> None:
-    kelvin, preview = KelvinRange(2200, 6500)(2700)
+    kelvin, preview = KelvinRange(2200, 6500, palette_aliases=False)(2700)
     packet = big_endian_colour.static_colour(RGB_WHITE, kelvin, preview, 1)
     raw = parse(schema_root("h6072").ColourWrite, packet)
     raw.body.rgb_direct.red = raw.body.rgb_direct.green = raw.body.rgb_direct.blue = 0

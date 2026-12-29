@@ -40,12 +40,12 @@ PAINT = PaintSpec(
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
-        PALETTE_BLINKING.offer("whole", "cycle", colours=(1, 8), combines=True),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
-        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
-        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_BLINKING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
     ),
     basic_speed_min=1,
     combined_speed_min=0,
@@ -53,7 +53,9 @@ PALETTE = PaletteSpec(
     default_colours=MUSIC_PALETTE,
 )
 
-_FAMILIES = {948: NativeFamily(EffectKind.ACCUMULATION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, read=read)}
+_FAMILIES = {
+    948: NativeFamily(EffectKind.ACCUMULATION, Transfer.BYTE_INDEX, NATIVE_BODY_SUBTYPE, read=read, marked=False)
+}
 
 _PRESETS = (
     NativePreset(0, "Stacking1", 948, AccumulationBody(50, 1, False, MUSIC_PALETTE)),

@@ -1,7 +1,7 @@
 """What a user can ask a lamp to do once, in the lamp's own commands."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
 
@@ -15,7 +15,7 @@ class Option:
     name: str
     default: int
     bounds: tuple[int, int] | None = None  # a switch without
-    sets_brightness: bool = False  # choosing it also sets the lamp's brightness at once
+    sets_brightness: bool = field(kw_only=True)  # choosing it also sets the lamp's brightness at once
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,8 +24,8 @@ class Action:
     write: Callable[..., bytes | list[bytes]]  # takes its options by name
     then: tuple[ReadName, ...] = ()  # read back once it is done, where the lamp reports it
     finished: Callable[[Any], bool] | None = None  # whether a report ends one that takes a while
-    rearranges: bool = False  # the appearance known before no longer holds
-    button: bool = True
+    rearranges: bool = field(kw_only=True)  # the appearance known before no longer holds
+    button: bool = field(kw_only=True)
     while_reported: str | None = None  # the field that must be reported true for its button to work
     options: tuple[Option, ...] = ()
     takes: tuple[str, ...] = ()  # further values a caller may give for one run; nothing keeps them

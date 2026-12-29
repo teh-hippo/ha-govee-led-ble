@@ -101,7 +101,7 @@ class KelvinRange:
 
     low: int
     high: int
-    palette_aliases: bool = False
+    palette_aliases: bool
 
     @property
     def display_bounds(self) -> tuple[int, int]:
@@ -135,7 +135,7 @@ class KelvinRange:
         return kelvin if kelvin is not None and self.low <= kelvin <= self.high else None
 
 
-WHITE_SWATCHES = KelvinRange(2700, 6500, palette_aliases=True)
+KELVIN_TABLE = KelvinRange(min(_KELVIN_RGB), max(_KELVIN_RGB), palette_aliases=False)  # every temperature with a colour
 
 
 def segment_mask_lsb(segments: Iterable[int], count: int) -> int:

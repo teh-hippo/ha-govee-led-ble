@@ -59,11 +59,9 @@ function sameLayout(left: readonly SceneGroup[], right: readonly SceneGroup[]): 
     left.every((group, index) => group.lights === right[index]?.lights && group.reversed === right[index]?.reversed);
 }
 
-const MIN_LIGHTS_TO_SPLIT = 10;
-
 export function splitSceneGroup(groups: readonly SceneGroup[], index: number, spec: SceneGroupsCatalogue): SceneGroup[] | undefined {
   const group = groups[index];
-  if (!group || groups.length >= spec.layout.max_groups || group.lights < MIN_LIGHTS_TO_SPLIT) return undefined;
+  if (!group || groups.length >= spec.layout.max_groups || group.lights < spec.layout.min_lights_to_split) return undefined;
   const first = Math.floor(group.lights / 2);
   return [...groups.slice(0, index), { ...group, lights: first }, { ...group, lights: group.lights - first }, ...groups.slice(index + 1)];
 }

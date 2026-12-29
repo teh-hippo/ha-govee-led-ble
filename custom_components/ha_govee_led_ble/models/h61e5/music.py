@@ -28,6 +28,8 @@ _LIVE = (
             supports_calm=False,
             label=music_labels.ENERGIC,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         )
     ),
     MusicMode(
@@ -37,6 +39,8 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -45,6 +49,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -53,6 +59,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -66,6 +74,8 @@ _BLOOM = MusicMode(
     default_colour_mode=None,
     label=music_labels.BLOOM,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 _SHINY = MusicMode(
     "shiny",
@@ -80,6 +90,8 @@ _SHINY = MusicMode(
     default_colour_mode=None,
     label=music_labels.SHINY,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 

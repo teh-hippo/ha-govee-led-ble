@@ -117,11 +117,8 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
     captures = Captures(tuple((name.lower(), name) for name in names), title, label, partial=bool(partial))
 
     def selectable(unit, spec, via, read):
-        yield spec.light(power=via.power)
-        yield spec.video(
-            ("movie",),
-            replace(CAPTURE_REGION_VIDEO, captures=captures),
-        )
+        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+        yield spec.video(("movie",), replace(CAPTURE_REGION_VIDEO, captures=captures), border=False, sound=False)
         yield spec.reports(read.mode, read.video)
 
     model = resolve_for(replace(MODEL, describe=selectable))

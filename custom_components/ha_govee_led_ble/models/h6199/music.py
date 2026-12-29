@@ -16,6 +16,8 @@ PROTOCOL_1_1_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -24,6 +26,8 @@ PROTOCOL_1_1_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -32,6 +36,8 @@ PROTOCOL_1_1_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -40,6 +46,8 @@ PROTOCOL_1_1_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 # Every effect starts with style 1, which is calm here.
@@ -52,6 +60,7 @@ STANDARD_MUSIC = (
         default_calm=True,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -61,6 +70,7 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -70,6 +80,7 @@ STANDARD_MUSIC = (
         default_calm=True,
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -79,6 +90,7 @@ STANDARD_MUSIC = (
         default_calm=True,
         supports_calm=False,
         label=music_labels.ROLLING,
+        sensitivity_alone=False,
     ),
 )
 
@@ -96,4 +108,4 @@ def protocol_1_1_music_reply(data: Any) -> MusicReading:
 
 
 def styled_music_reply(data: Any) -> MusicReading:
-    return keeping_choices(described(data.mode_body.styled_music))
+    return keeping_choices(described(data.mode_body.styled_music), colour=False)

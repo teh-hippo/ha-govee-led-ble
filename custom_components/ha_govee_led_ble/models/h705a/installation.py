@@ -15,4 +15,6 @@ def _refresh_installation() -> bytes:
     return serialize_frame(root)
 
 
-REFRESH_INSTALLATION = Action("refresh_installation", _refresh_installation, then=(Read.PHYSICAL_IC_COUNT,))
+REFRESH_INSTALLATION = Action(
+    "refresh_installation", _refresh_installation, then=(Read.PHYSICAL_IC_COUNT,), rearranges=False, button=True
+)

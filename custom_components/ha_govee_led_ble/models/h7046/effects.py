@@ -1,5 +1,6 @@
 """Palette effects for the bulb string."""
 
+from ...protocol.writers.effect_bodies import Subtype
 from ..vocab import (
     BLUE,
     MUSIC_PALETTE,
@@ -47,6 +48,7 @@ def _palette(
         style=style,
         speed_min=speed_min,
         speed_default=speed_default,
+        rate="speed",
         grouped=grouped,
         switch=switch,
         enabled=enabled,
@@ -61,6 +63,7 @@ def _palette(
 
 
 PALETTE = PaletteSpec(
+    own_subtype=Subtype.native_layers,
     families=(
         # Keep saved editor IDs separate from other bulb strings' overlapping wire codes.
         _palette(101, "fade_1", "Gradient 1", Effect.fade, 1, grouped=True),

@@ -1,5 +1,6 @@
 """H705A menus: music, palettes and layered presets."""
 
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..layer_patterns import edit_spin
 from ..layered_presets import Colours, Level, TemplateEditor
@@ -26,12 +27,14 @@ _DIRECTION = MusicParameterSpec.choice(CountedPaletteMusic.Rotation.clockwise)
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, label="Gradient"),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
-        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
-        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
-        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True),
+        PALETTE_FADE.offer(
+            "whole", "sections", "cycle", colours=(1, 8), combines=True, label="Gradient", speed_default=50
+        ),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_STREAM.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_FLOW.offer("clockwise", "counter_clockwise", colours=(1, 8), combines=True, speed_default=50),
     ),
     basic_speed_min=0,
     combined_speed_min=0,
@@ -64,6 +67,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "shiny",
@@ -74,6 +79,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.SHINY,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "jumping",
@@ -85,6 +92,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HEART_BEATING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "hopping",
@@ -99,6 +108,8 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.HOPPING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "firefly",
@@ -109,6 +120,8 @@ MUSIC = counted_palette(
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.LUMINOUS,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -120,5 +133,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.ROLLING,
         palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=False,
     ),
+    upload=music_body,
+    starts=selector,
 )

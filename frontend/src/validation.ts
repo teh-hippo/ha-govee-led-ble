@@ -3,6 +3,7 @@ import { decodeProjection, decodeProjectionControls } from "./projection-editor"
 import { decodeDrawing, decodeDrawingCatalogue } from "./drawing-model";
 import { decodeGifCatalogue, decodeGifContent } from "./gif-model";
 import type {
+  AccumulationTemplate,
   CatalogueTemplateDefaultDetail,
   DeviceCapabilities,
   DeviceCatalogue,
@@ -17,6 +18,7 @@ import type {
   FadePart,
   LibraryItem,
   LibrarySnapshot,
+  Limits,
   PreviewStatus,
   SceneCatalogue,
   SceneDetail,
@@ -78,7 +80,7 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     palette: catalogue.palette === null ? null : decodePaletteCatalogue(catalogue.palette, `${name}.palette`),
     layered: catalogue.layered === null ? null : decodeLayeredCatalogue(catalogue.layered, `${name}.layered`),
     layer_limits: catalogue.layer_limits === null ? null : decodeLayerLimits(catalogue.layer_limits, `${name}.layer_limits`),
-    ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeTemplates(catalogue.accumulations, `${name}.accumulations`) }),
+    ...(catalogue.accumulations === undefined ? {} : { accumulations: decodeAccumulations(catalogue.accumulations) }),
     ...(catalogue.fades === undefined ? {} : { fades: decodeFades(catalogue.fades, `${name}.fades`) }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
     ...(catalogue.gif === undefined ? {} : { gif: decodeGifCatalogue(catalogue.gif) }),
@@ -95,8 +97,8 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
       dual_sections: array(catalogue.dual_sections, "dual sections").map(value => {
         const item = record(value, "section preset");
         return { id: string(item.id, "template ID"), label: string(item.label, "template label"),
-          speed_min: number(item.speed_min, "minimum speed"),
-          kelvin: [number(array(item.kelvin, "kelvin")[0], "minimum kelvin"), number(array(item.kelvin, "kelvin")[1], "maximum kelvin")] as [number, number],
+          speed: limits(item.speed, "speed"), kelvin: limits(item.kelvin, "kelvin"),
+          palette: limits(item.palette, "colours"), brightness: limits(item.brightness, "brightness"),
           content: decodeDualSection(record(item.content, "section template")) };
       }),
     }),
@@ -106,6 +108,22 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
   };
 }
 
+function limits(value: unknown, name: string): Limits {
+  const [low, high] = array(value, name);
+  return [number(low, `lowest ${name}`), number(high, `highest ${name}`)];
+}
+
+function decodeAccumulations(value: unknown): AccumulationTemplate[] {
+  return array(value, "accumulations").map(each => {
+    const item = record(each, "accumulation");
+    return {
+      id: string(item.id, "template ID"), label: string(item.label, "template label"),
+      palette: limits(item.palette, "colours"), speed: limits(item.speed, "speed"),
+      directions: array(item.directions, "directions").map(direction => number(direction, "direction")),
+    };
+  });
+}
+
 export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue {
   const catalogue = record(value, "scene group catalogue");
   const layout = record(catalogue.layout, "scene group layout limits");
@@ -113,6 +131,7 @@ export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue
     layout: {
       max_groups: number(layout.max_groups, "maximum scene groups"),
       min_group_lights: number(layout.min_group_lights, "minimum scene group lights"),
+      min_lights_to_split: number(layout.min_lights_to_split, "minimum lights to split"),
     },
     groups: array(catalogue.groups, "scene groups").map(value => {
       const group = record(value, "scene group");
@@ -141,7 +160,8 @@ function decodeFades(value: unknown, name: string) {
     const item = record(entry, `${name}[${index}]`);
     return {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
-      target: string(item.target, "fade target"), palette_min: number(item.palette_min, "fade minimum colours"),
+      target: string(item.target, "fade target"), palette: limits(item.palette, "fade colours"),
+      speed: limits(item.speed, "fade speed"), flow_rate: limits(item.flow_rate, "fade flow rate"),
       ...(item.directions === undefined ? {} : {
         directions: array(item.directions, "fade directions").map(direction => choice(direction, fadeDirections, "fade direction")),
       }),
@@ -151,13 +171,6 @@ function decodeFades(value: unknown, name: string) {
         companions: array(item.companions, "fade companions").map(target => string(target, "fade companion")),
       }),
     };
-  });
-}
-
-function decodeTemplates(value: unknown, name: string) {
-  return array(value, name).map((entry, index) => {
-    const item = record(entry, `${name}[${index}]`);
-    return { id: string(item.id, "template ID"), label: string(item.label, "template label") };
   });
 }
 
@@ -414,7 +427,7 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
       settings: array(effect.settings, `${name}.settings`).map((item, index) => decodeDiyEffectSetting(item, `${name}.settings[${index}]`)),
     }),
     ...(effect.grouped === undefined ? {} : { grouped: boolean(effect.grouped, `${name}.grouped`) }),
-    ...(effect.rate_default === undefined ? {} : { rate_default: number(effect.rate_default, `${name}.rate_default`) }),
+    rate_default: number(effect.rate_default, `${name}.rate_default`),
     ...(effect.palette_default === undefined ? {} : {
       palette_default: array(effect.palette_default, `${name}.palette_default`).map((colour, index) =>
         rgb(colour, `${name}.palette_default[${index}]`)),
@@ -740,7 +753,7 @@ function decodeSpatialCatalogue(catalogue: JsonRecord) {
   const spatial_controls = Object.fromEntries([...motions].map(motion => {
     const spec = record(controls[motion], motion);
     return [motion, {
-      speed_min: number(spec.speed_min, "minimum speed"), palette_min: number(spec.palette_min, "minimum colours"),
+      speed: limits(spec.speed, "speed"), palette: limits(spec.palette, "colours"),
       advanced: boolean(spec.advanced, "advanced"), options: decodeSpatialOptions(spec.options),
       ranges: decodeSpatialRanges(spec.ranges), labels: decodeLabels(spec.labels),
     }];

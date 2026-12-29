@@ -34,16 +34,27 @@ def _gradual(
 ) -> Iterator[Declaration]:
     colour = WHOLE if sections == 1 else SECTIONED
     yield spec.light(
-        power=via.power, brightness=via.percent(confirm=read.brightness if strict else read.mode), rgb=colour
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness if strict else read.mode),
+        rgb=colour,
+        confirm_rgb=read.ack,
+        confirm_white=None,
     )
-    yield spec.sections(sections, rgb=colour, brightness=via.set_section_levels)
-    yield spec.settings(via.gradual)
-    yield spec.reports(read.mode, read.sections(3, combined=True))
+    yield spec.sections(
+        sections, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+    )
+    yield spec.settings(via.gradual(recover=True))
+    yield spec.reports(read.mode, read.sections(3, combined=True, colour_only=False, colour=None))
 
 
 def _empty(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power)
-    yield PartStatus(bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}))
+    yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+    yield PartStatus(
+        bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
+        individual=False,
+        remembers_appearance=False,
+        lowest_section_level=0,
+    )
 
 
 def _lamp(product: Product) -> pytest.MarkDecorator:

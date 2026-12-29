@@ -1,7 +1,7 @@
 """Catalogue scene selection and upload support."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from ..protocol.transport import Upload
@@ -18,17 +18,28 @@ ALL_LAYERED_OPERATIONS = FORMAT_ZERO_LAYERED_OPERATIONS | {SceneOperation.LAYERE
 
 @dataclass(frozen=True, kw_only=True)
 class SceneRoute:
-    scene_formats: frozenset[int] = frozenset({0})  # scene formats the lamp accepts for type-2 catalogue scenes
-    uploads: bool = True  # it takes scene uploads, which every other scene needs
-    selects_every_scene: bool = False  # without uploads, every catalogue scene is chosen by its code alone
+    scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
+    uploads: bool  # it takes scene uploads, which every other scene needs
+    selects_every_scene: bool  # without uploads, every catalogue scene is chosen by its code alone
     operations: frozenset[SceneOperation] | None = None
     native_upload: Callable[[bytes], Upload] | None = None
     native_speeds: Callable[[bytes, Any], bytes] | None = None  # takes the catalogue's own speed option
     # The lamp's own upload of a composed scene and its speed option.
     compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
     start: Callable[[int], bytes] | None = None  # the lamp's own command to start a scene by its code
-    confirm_start: bool = False  # the lamp must accept the upload before it is asked to start
+    confirm_start: bool  # the lamp must accept the upload before it is asked to start
     before_write_interval: float | None = None  # seconds before each write of a scene request
+
+    @classmethod
+    def of(cls, operations: frozenset[SceneOperation]) -> SceneRoute:
+        """The lamp uploads the scenes needing these operations."""
+        return cls(
+            scene_formats=frozenset(),
+            uploads=True,
+            selects_every_scene=False,
+            operations=operations,
+            confirm_start=False,
+        )
 
     def with_before_write_interval(self, seconds: float) -> SceneRoute:
         return replace(self, before_write_interval=seconds)
@@ -38,7 +49,7 @@ class SceneRoute:
 class Scenes(SceneRoute):
     catalogue: str
     selector_codes: frozenset[int] = frozenset()
-    confirm: Observation | None = None  # None: the mode reply
+    confirm: Observation = field(kw_only=True)
     names: tuple[tuple[int, str], ...] = ()  # what a short list calls the scenes it lists
 
     @property
@@ -93,24 +104,26 @@ class SceneMenu:
 
 
 class SceneRoutes:
-    select_scene = SceneRoute(uploads=False)
-    select_any_scene = SceneRoute(uploads=False, selects_every_scene=True)
-    select_or_upload = SceneRoute(scene_formats=frozenset({0, 1}))
-    select_or_upload_palette = SceneRoute(operations=RGB_SCENE_OPERATIONS)
+    select_scene = SceneRoute(scene_formats=frozenset(), uploads=False, selects_every_scene=False, confirm_start=False)
+    select_any_scene = SceneRoute(
+        scene_formats=frozenset(), uploads=False, selects_every_scene=True, confirm_start=False
+    )
+    select_or_upload = SceneRoute(
+        scene_formats=frozenset({0, 1}), uploads=True, selects_every_scene=False, confirm_start=False
+    )
+    select_or_upload_palette = SceneRoute.of(RGB_SCENE_OPERATIONS)
 
     @staticmethod
     def layered_scenes(*, any_scene_format: bool) -> SceneRoute:
-        return SceneRoute(operations=ALL_LAYERED_OPERATIONS if any_scene_format else FORMAT_ZERO_LAYERED_OPERATIONS)
+        return SceneRoute.of(ALL_LAYERED_OPERATIONS if any_scene_format else FORMAT_ZERO_LAYERED_OPERATIONS)
 
 
-def bind_scenes(
-    menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = (), confirm: Observation | None = None
-) -> Scenes:
+def bind_scenes(menu: SceneMenu, route: SceneRoute, *, local: tuple[int, ...] = (), confirm: Observation) -> Scenes:
     return Scenes(
         menu.catalogue,
         menu.codes or frozenset(local),
-        confirm,
         menu.names,
+        confirm=confirm,
         scene_formats=route.scene_formats,
         uploads=route.uploads,
         selects_every_scene=route.selects_every_scene,

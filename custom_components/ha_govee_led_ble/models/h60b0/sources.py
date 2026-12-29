@@ -18,7 +18,7 @@ _WIRE = schema_root("h60b0")
 Light = _WIRE.Light
 Setting = _WIRE.SourceSetting
 _TOP, _BOTTOM = 1, 3
-_REPORTED_KELVIN = KelvinRange(1000, 10000)
+_REPORTED_KELVIN = KelvinRange(1000, 10000, palette_aliases=False)
 _SIDE_SECTIONS = tuple(("colour", n) for n in range(1, 9))
 _TOP_SECTION = 9
 
@@ -183,5 +183,6 @@ PARTS = PartStatus(
     },
     lowest_section_level=1,
     restore_order=(3, 1, 2),  # the bottom before the top and side
+    individual=False,
 )
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)

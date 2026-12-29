@@ -1,6 +1,6 @@
 """Bind declared video controls to what the resolved lamp offers."""
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from .video import Video
 from .vocab import GAME, MOVIE, VideoSetting
@@ -23,7 +23,7 @@ def bind_video(model: Resolved) -> Video | None:
         for setting, offered in (
             (VideoSetting.WHITE_BALANCE, spec.white_balance),
             (VideoSetting.RELATIVE_BRIGHTNESS, spec.edges),
-            (VideoSetting.WHOLE_RELATIVE_BRIGHTNESS, spec.brightness),
+            (VideoSetting.WHOLE_RELATIVE_BRIGHTNESS, spec.whole_brightness),
             (VideoSetting.BLANK_SCREEN, spec.blank_screen),
             (VideoSetting.BLACK_BORDER, spec.border),
         )
@@ -36,7 +36,9 @@ def bind_video(model: Resolved) -> Video | None:
         blank_screen=spec.blank_screen,
         sound_effects=spec.sound,
         registers=frozenset(registers),
+        whole_brightness=spec.whole_brightness,
         controls=spec.controls,
-        preserve_edge_pair=bool(spec.edges and spec.edges.options.get("preserve_pair")),
-        edge_start=cast(int | None, spec.edges.options.get("start")) if spec.edges else None,
+        preserve_edge_pair=spec.edges.preserve_pair if spec.edges else False,
+        edge_editor_start=spec.edges.editor_start if spec.edges else None,
+        edge_start=spec.edges.start if spec.edges else None,
     )

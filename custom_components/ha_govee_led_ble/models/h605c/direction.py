@@ -49,7 +49,13 @@ SETTING = Setting(
     "strip_direction",
     tuple(name for name, _ in _DIAGRAMS),
     writer=_write,
-    spec=SelectSpec(Register.STRIP_DIRECTION, _DIAGRAMS, enabled_default=False, reported_in=_READ),
+    spec=SelectSpec(
+        Register.STRIP_DIRECTION, _DIAGRAMS, enabled_default=False, reported_in=_READ, visible_default=True
+    ),
+    recover=True,
+    readable=True,
+    trusts_ack=False,
+    ack_each=False,
 )
 
 OWN = OwnProtocol(queries={_READ: _query}, replies={_READ: _reported})

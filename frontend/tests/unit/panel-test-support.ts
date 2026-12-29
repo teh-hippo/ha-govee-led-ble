@@ -32,7 +32,7 @@ export function testCatalogue(): ModelEffectCatalogue {
         rate: "speed",
         rate_min: 0,
         rate_max: 100,
-        multi_rate_min: 0,
+        multi_rate_min: 0, rate_default: 50,
         category: "single_layer",
       }],
       default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]],

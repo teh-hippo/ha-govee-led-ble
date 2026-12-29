@@ -216,9 +216,6 @@ def _reverse_stack(stack: tuple[LayeredLayerSpec, ...]) -> tuple[LayeredLayerSpe
     )
 
 
-_DIMMEST_BACKGROUND = 20
-
-
 def _selected_speed(layer: LayeredLayerSpec, speed: int) -> LayeredLayerSpec:
     return replace(layer, selected_movement=replace(layer.selected_movement, speed=speed))
 
@@ -241,9 +238,11 @@ def _lit(layer: LayeredLayerSpec, brightness: tuple[int, int]) -> LayeredLayerSp
     return _blocks(layer, scope_low=low, scope_high=high)
 
 
-def _background(layer: LayeredLayerSpec, colour: tuple[Rgb, ...], brightness: tuple[int, int]) -> LayeredLayerSpec:
-    """A background is as bright as the dimmest part of the pattern over it, but never dark."""
-    level = max(_DIMMEST_BACKGROUND, brightness[0])
+def _background(
+    layer: LayeredLayerSpec, colour: tuple[Rgb, ...], brightness: tuple[int, int], dimmest: int
+) -> LayeredLayerSpec:
+    """A background is as bright as the dimmest part of the pattern over it, within the lamp's limit."""
+    level = max(dimmest, brightness[0])
     return replace(_lit(layer, (level, level)), palette=colour)
 
 
@@ -261,11 +260,13 @@ def edit_brilliant(
     background: tuple[Rgb, ...],
     speed: int,
     brightness: tuple[int, int],
+    *,
+    dimmest_background: int,
 ) -> tuple[LayeredLayerSpec, ...]:
     """The two sets of twinkles share the colours, speed and brightness."""
     twinkles = coloured(layers[1:], halves(colours))
     return (
-        _background(layers[0], background, brightness),
+        _background(layers[0], background, brightness, dimmest_background),
         *(replace(_lit(layer, brightness), colour_speed=speed) for layer in twinkles),
     )
 
@@ -305,10 +306,12 @@ def edit_sparkle(
     background: tuple[Rgb, ...],
     speed: int,
     brightness: tuple[int, int],
+    *,
+    dimmest_background: int,
 ) -> tuple[LayeredLayerSpec, ...]:
     sparkles, behind = layers
     sparkles = _lit(_selected_speed(changing(sparkles, speed), speed), brightness)
-    return replace(sparkles, palette=colours), _background(behind, background, brightness)
+    return replace(sparkles, palette=colours), _background(behind, background, brightness, dimmest_background)
 
 
 def edit_bloom(

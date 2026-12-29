@@ -6,6 +6,7 @@ from typing import Any
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
+from ...protocol.writers.effect_bodies import Subtype
 from ..vocab import MUSIC_PALETTE, OwnPaletteFamily, PaletteSpec, PaletteSubstyle
 
 _WIRE = schema_root("h60b2")
@@ -38,11 +39,14 @@ def _family(name: str, palette_min: int = 2, *, moving: bool = False) -> _HeadFa
         supports_multi=False,
         palette_min=palette_min,
         speed_min=1,
+        speed_default=50,
+        rate="speed",
         palette_max=8,
     )
 
 
 PALETTE = PaletteSpec(
+    own_subtype=Subtype.native_layers,
     families=(
         _family("gradient"),
         _family("breathe", 1),

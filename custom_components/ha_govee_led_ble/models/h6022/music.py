@@ -1,6 +1,7 @@
 """The matrix's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import MUSIC_PALETTE, MUSIC_PALETTE_MAX, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
 
@@ -32,6 +33,8 @@ def _mode(
         palette_range=(minimum_colours, MUSIC_PALETTE_MAX),
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -55,4 +58,6 @@ MUSIC = counted_palette(
         {"direction": MusicParameterSpec.choice(_LEFT)},
         direction=_LEFT,
     ),
+    upload=music_body,
+    starts=selector,
 )

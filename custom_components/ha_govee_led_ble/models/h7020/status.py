@@ -3,7 +3,7 @@
 from ..status import ConnectRead, Read
 
 ON_CONNECT = (
-    ConnectRead(Read.BRIGHTNESS),
-    ConnectRead(Read.POWER),
-    ConnectRead(Read.COLOUR_MODE),
+    ConnectRead(Read.BRIGHTNESS, optional=False, unless_known=False),
+    ConnectRead(Read.POWER, optional=False, unless_known=False),
+    ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),
 )

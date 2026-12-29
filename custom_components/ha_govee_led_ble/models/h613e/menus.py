@@ -11,6 +11,8 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.DYNAMIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "soft",
@@ -19,6 +21,8 @@ DYNAMIC_AND_SOFT: tuple[MusicMode, ...] = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SOFT,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 BLOOM = MusicMode(
@@ -32,6 +36,7 @@ BLOOM = MusicMode(
     default_colour_mode=None,
     label=music_labels.BLOOM,
     palette_range=(1, 8),
+    default_calm=False,
 )
 SHINY = MusicMode(
     "shiny",
@@ -47,14 +52,37 @@ SHINY = MusicMode(
     default_colour_mode=None,
     label=music_labels.SHINY,
     palette_range=(1, 8),
+    default_calm=False,
 )
 
 _WHOLE = (PaletteSubstyle(0, "whole", "Whole"),)
 WHOLE_BASIC_PALETTE = PaletteSpec(
     families=(
-        PaletteFamily(0, "fade", "Fade", _WHOLE, palette_max=8, supports_multi=True, palette_min=1),
-        PaletteFamily(1, "jumping", "Jumping", _WHOLE, palette_max=8, supports_multi=True, palette_min=1),
-        PaletteFamily(2, "blinking", "Twinkle", _WHOLE, palette_max=8, supports_multi=True, palette_min=1),
+        PaletteFamily(
+            0, "fade", "Fade", _WHOLE, palette_max=8, supports_multi=True, palette_min=1, speed_default=50, rate="speed"
+        ),
+        PaletteFamily(
+            1,
+            "jumping",
+            "Jumping",
+            _WHOLE,
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
+            speed_default=50,
+            rate="speed",
+        ),
+        PaletteFamily(
+            2,
+            "blinking",
+            "Twinkle",
+            _WHOLE,
+            palette_max=8,
+            supports_multi=True,
+            palette_min=1,
+            speed_default=50,
+            rate="speed",
+        ),
     ),
     basic_speed_min=0,
     combined_speed_min=0,

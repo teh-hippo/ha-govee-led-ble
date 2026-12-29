@@ -21,7 +21,7 @@ from tests.identified import resolve_for
 MODEL = resolve_for(MODELS["H61F5"])
 assert MODEL.device_presets is not None
 PRESETS = MODEL.device_presets
-WHITE = KelvinRange(2700, 6500)
+WHITE = KelvinRange(2700, 6500, palette_aliases=False)
 RGB = (1, 2, 3)
 STRIP = SegmentColours((RGB, (4, 5, 6), RGB))
 COLOUR = bytes.fromhex("00 04 00 01 02 03")

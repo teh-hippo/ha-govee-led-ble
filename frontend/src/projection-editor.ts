@@ -1,5 +1,5 @@
 import { html, nothing } from "lit";
-import type { RGB } from "./types";
+import type { Limits, RGB } from "./types";
 
 const starEffects = ["flicker", "movement"] as const;
 type Layer = { enabled: boolean; brightness: number; pattern: string; speed: number; colours: RGB[] };
@@ -7,7 +7,7 @@ type Stars = { enabled: boolean; brightness: number; flicker: boolean; flicker_s
 type Aurora = { enabled: boolean; speed: number; direction: string; coarse: Layer; fine: Layer };
 type Simple = { kind: "projection"; mode: "simple"; motion: string; layer: string; direction?: string; speed: number; colours: RGB[] };
 export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
-export interface ProjectionControls { patterns: string[]; directions: string[] }
+export interface ProjectionControls { patterns: string[]; directions: string[]; palette: Limits; speed: Limits; level: Limits }
 
 function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Malformed Effect Studio server payload: projection is invalid.");
@@ -28,16 +28,20 @@ function text(value: unknown): asserts value is string {
 }
 
 export function decodeProjectionControls(value: unknown): ProjectionControls {
-  const controls = fields(value, ["patterns", "directions"]);
+  const controls = fields(value, ["patterns", "directions", "palette", "speed", "level"]);
   for (const choices of [controls.patterns, controls.directions]) {
     check(Array.isArray(choices) && choices.length > 0);
     choices.forEach(text);
+  }
+  for (const range of [controls.palette, controls.speed, controls.level]) {
+    check(Array.isArray(range) && range.length === 2);
+    range.forEach(value => check(Number.isInteger(value)));
   }
   return structuredClone(controls) as unknown as ProjectionControls;
 }
 
 function palette(value: unknown) {
-  check(Array.isArray(value) && value.length >= 1 && value.length <= 8);
+  check(Array.isArray(value) && value.length > 0);
   for (const colour of value) {
     check(Array.isArray(colour) && colour.length === 3);
     for (const channel of colour) integer(channel, 0, 255);
@@ -99,9 +103,9 @@ export function projectionLabel(content: ProjectionContent): string {
 export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
   disabled: boolean, change: (content: ProjectionContent) => void) {
   if (!controls) return nothing;
-  const { patterns, directions } = controls;
-  function slider(label: string, value: number, update: (value: number) => void, minimum = 0) {
-    return html`<govee-slider-control .label=${label} .value=${value} .minimum=${minimum} .disabled=${disabled}
+  const { patterns, directions, palette, speed: speeds, level } = controls;
+  function slider(label: string, value: number, update: (value: number) => void, [minimum, maximum]: Limits = speeds) {
+    return html`<govee-slider-control .label=${label} .value=${value} .minimum=${minimum} .maximum=${maximum} .disabled=${disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: number }>) => update(detail.value)}
     ></govee-slider-control>`;
   }
@@ -112,7 +116,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     ></govee-segmented-control>`;
   }
   function colours(value: RGB[], update: (value: RGB[]) => void) {
-    return html`<govee-palette-editor .palette=${value} .minColours=${1} .maxColours=${8} .disabled=${disabled}
+    return html`<govee-palette-editor .palette=${value} .minColours=${palette[0]} .maxColours=${palette[1]} .disabled=${disabled}
       @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[] }>) => update(detail.palette)}
     ></govee-palette-editor>`;
   }
@@ -140,7 +144,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     return html`<section class="parameter-group">
       ${enabled(title(key), part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
       ${part.enabled ? html`
-        ${slider("Brightness", part.brightness, brightness => update({ brightness }), 1)}
+        ${slider("Brightness", part.brightness, brightness => update({ brightness }), level)}
         ${options("Pattern", patterns, part.pattern, pattern => update({ pattern }))}
         ${slider("Speed", part.speed, speed => update({ speed }))}
         ${colours(part.colours, colours => update({ colours }))}
@@ -153,10 +157,10 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
       <section class="parameter-group">
         ${enabled("Stars", stars.enabled, enabled => setStars({ enabled }), !aurora.enabled)}
         ${stars.enabled ? html`
-          ${slider("Brightness", stars.brightness, brightness => setStars({ brightness }), 1)}
+          ${slider("Brightness", stars.brightness, brightness => setStars({ brightness }), level)}
           ${starEffects.map(effect => html`
             ${enabled(title(effect), stars[effect], value => setStars({ [effect]: value }))}
-            ${stars[effect] ? slider(`${title(effect)} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), 1) : nothing}
+            ${stars[effect] ? slider(`${title(effect)} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), level) : nothing}
           `)}
         ` : nothing}
       </section>

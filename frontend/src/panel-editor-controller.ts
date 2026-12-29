@@ -423,12 +423,13 @@ export class PanelEditorController {
         ...(blankCustomEffect("painted", catalogue, this.model.paintedSegmentCount) as PaintedContent),
         speed: Math.max(painted.speed_min, Math.min(current.speed, painted.speed_max)),
       };
-    } else if (current.kind === "painted") {
+    } else if (current.kind === "painted" && catalogue.palette) {
+      const painted = uniquePaintedPalette(current, catalogue.palette.palette_max);
       const blank = blankCustomEffect(kind, catalogue) as import("./types").PaletteContent |
         import("./types").PaletteCombinedContent;
       return {
         ...blank,
-        palette: uniquePaintedPalette(current).length ? uniquePaintedPalette(current) : blank.palette,
+        palette: painted.length ? painted : blank.palette,
       };
     }
     return undefined;

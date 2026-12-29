@@ -75,7 +75,9 @@ Anything that can differ comes from the lamp.**
 - **The lamp decides and shared code does the work.**  A lamp supplies a value, a list or a small function.
 - **Do not ask in disguise.**  Branching on a kind, family or option name is still asking.  Take the reader itself, not
   a word that stands for one.
-- **State what differs.**  Where the reference shows lamps differ, there is no default: each lamp says which it is.
+- **State what differs.**  Shared declarations have no default for a choice, so a lamp never overrides one.
+  Leaving something out means the lamp does not offer it, or sends the shared wire layout.  `test_declarations.py`
+  lists the few exceptions.
 - **Repeat choices, not machinery.**  Two lamps may hold identical menus, limits and starting values.  Bluetooth,
   retries, confirmation and arithmetic stay in one place.
 - **Shared tools are optional.**  A lamp picks one or supplies its own, and shared code cannot tell which.

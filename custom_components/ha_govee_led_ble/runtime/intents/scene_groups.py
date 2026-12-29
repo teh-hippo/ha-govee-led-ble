@@ -4,7 +4,6 @@ from ...models.catalogue import Scene
 from ...models.product import Resolved
 from .requests import SceneGroups, SetSceneGroupLayout
 
-MIN_GROUP_LIGHTS = 1
 _SIGNED_CODE_LIMIT = 32768
 
 
@@ -86,8 +85,10 @@ def scene_group_layout_frames(model: Resolved, intent: SetSceneGroupLayout) -> l
     if not 1 <= len(groups) <= model.scene_grouping.most:
         raise ValueError(f"use between 1 and {model.scene_grouping.most} scene groups")
     for length, reversed_ in groups:
-        if type(length) is not int or length < MIN_GROUP_LIGHTS or type(reversed_) is not bool:
-            raise ValueError("each scene group needs at least one light and a direction")
+        if type(length) is not int or length < model.scene_grouping.fewest_lights or type(reversed_) is not bool:
+            raise ValueError(
+                f"each scene group needs a direction and at least {model.scene_grouping.fewest_lights} light(s)"
+            )
     total = sum(length for length, _reversed in current)
     if sum(length for length, _reversed in groups) != total:
         raise ValueError(f"scene groups must cover all {total} lights")

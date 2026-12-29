@@ -27,7 +27,6 @@ describe("projection documents", () => {
     { ...advanced, stars: { ...stars, enabled: false }, aurora: { ...aurora, enabled: false } },
     { ...fade, speed: 0.5 },
     { ...fade, colours: [] },
-    { ...fade, colours: Array(9).fill([0, 0, 0]) },
     { ...fade, colours: [[0, 256, 0]] },
     { ...advanced, stars: { ...stars, flicker_speed: 0 } },
     { ...advanced, stars: { ...stars, movement: 1 } },

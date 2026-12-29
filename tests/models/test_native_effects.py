@@ -16,8 +16,9 @@ from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60a6 import bodies
+from custom_components.ha_govee_led_ble.models.product import Reports
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import Scenes
+from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, uploads, word_indexed_uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
@@ -396,7 +397,10 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
     model = replace(
         NATIVE,
         declarations=tuple(
-            Scenes(NATIVE.product.folder) if isinstance(item, Scenes) else item for item in NATIVE.declarations
+            bind_scenes(SceneMenu(NATIVE.product.folder), SceneRoutes.select_or_upload, confirm=Reports.mode)
+            if isinstance(item, Scenes)
+            else item
+            for item in NATIVE.declarations
         ),
     )
     assert model.scenes is not None

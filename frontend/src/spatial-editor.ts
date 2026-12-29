@@ -25,7 +25,7 @@ export function renderSpatial(content: SpatialContent, defaults: SpatialContent[
   return html`<div class="parameter-stack">
     <div class="parameter-group">
       <span class="parameter-label">Colours</span>
-      <govee-palette-editor .palette=${content.palette} .minColours=${controls.palette_min} .maxColours=${8} .disabled=${disabled}
+      <govee-palette-editor .palette=${content.palette} .minColours=${controls.palette[0]} .maxColours=${controls.palette[1]} .disabled=${disabled}
         @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
           change({ ...content, palette: detail.palette }, detail.interaction)}
       ></govee-palette-editor>
@@ -34,7 +34,7 @@ export function renderSpatial(content: SpatialContent, defaults: SpatialContent[
       .disabled=${disabled} @colour-changed=${({ detail }: CustomEvent<{ colour: RGB; interaction?: LivePreviewInteraction }>) =>
         change({ ...content, background: detail.colour }, detail.interaction)}
     ></govee-single-colour-field>` : nothing}
-    ${slider("Speed", "speed", controls.speed_min, 100)}
+    ${slider("Speed", "speed", ...controls.speed)}
     ${Object.entries(controls.options).map(([field, values]) => html`<label class="field"><span>${label(field)}</span>
       <select ?disabled=${disabled} @change=${(event: Event) => {
         const value = values[(event.target as HTMLSelectElement).selectedIndex];

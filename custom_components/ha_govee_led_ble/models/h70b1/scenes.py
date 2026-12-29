@@ -18,4 +18,11 @@ def upload(param: bytes) -> Upload:
     return Upload(Subtype.curtain_scene, bytes((kind,)) + param[1:])
 
 
-SCENES = SceneRoute(operations=RGB_SCENE_OPERATIONS | {SceneOperation.NATIVE}, native_upload=upload)
+SCENES = SceneRoute(
+    scene_formats=frozenset(),
+    uploads=True,
+    selects_every_scene=False,
+    confirm_start=False,
+    operations=RGB_SCENE_OPERATIONS | {SceneOperation.NATIVE},
+    native_upload=upload,
+)

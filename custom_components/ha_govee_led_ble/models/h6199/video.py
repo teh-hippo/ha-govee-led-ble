@@ -40,15 +40,15 @@ def _compose(source: int, settings: VideoSettings, _carried: Mapping[str, object
     return serialize_frame(root)
 
 
-def video(*, offers_brightness: bool) -> VideoContract:
+def video(*, brightness_start: int | None) -> VideoContract:
     return VideoContract(
         observe=_observe,
         compose=_compose,
         unsaid=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
         levels=(1, 100),
         authoring=VideoSettings(whole_screen=True, saturation=50, sound_effects=False, softness=50, brightness=50),
-        offers_brightness=offers_brightness,
-        confirms=("brightness",) if offers_brightness else (),
+        brightness_start=brightness_start,
+        confirms=("brightness",) if brightness_start is not None else (),
     )
 
 

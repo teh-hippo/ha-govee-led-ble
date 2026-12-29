@@ -25,6 +25,8 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
 )
@@ -45,25 +47,36 @@ def _counted(
     installation = via.light_count(1, LIGHTS, nominal=LIGHTS)
     yield spec.settings(installation)
     yield spec.layout(lights=installation.lights)
-    white = via.kelvin(2700, 6500)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
+    white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
     yield spec.sections(
         installation.lights.groups(4, limit=56, round_up=round_up),
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.reports(read.mode, read.sections(3))
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
 
 
 def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=50)
-    yield spec.light(power=via.power, rgb=SECTIONED)
-    yield spec.sections(14, rgb=SECTIONED)
-    yield spec.reports(read.mode, read.sections(3))
+    yield spec.light(power=via.power, rgb=SECTIONED, confirm_rgb=read.ack, confirm_white=None)
+    yield spec.sections(14, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
 
 
-COUNTED = synthetic(PARTS.sku, _counted, reads=connect_reads(query="physical_ic_count"))
+COUNTED = synthetic(
+    PARTS.sku, _counted, reads=connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
+)
 COUNTED_LAMP = Speaks(
     resolve_for(COUNTED, firmware="1.00.00", hardware="1.00.00"),
     NAME,

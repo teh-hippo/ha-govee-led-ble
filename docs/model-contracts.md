@@ -25,7 +25,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
   positive `reply_interval` in seconds. It repeats on the same connection at that interval; an empty payload version
   preserves the last known identity.
 - **Initial state:** `StandardStatus.connect` runs after [identity resolution](architecture.md#31-identity-and-rules).
-  Its default `STANDARD_READS` comprises `status.connection_reads` and `SEGMENT_READS`, not identity reads.
+  It holds the lamp's state reads, not its identity reads.
   Controls in `Resolved.setting_reads` are read
   automatically after `connect`; do not list them there. Their replies are optional except blending. Use `write_only_registers` when a setting has an
   acknowledged write but no evidenced read. Do not query unused values,
@@ -47,7 +47,7 @@ These are integration contracts, not evidence of device behaviour.  Start with [
 - **After power changes outside:** `StandardStatus.power_refresh`, the reads once a poll finds power changed.
   `Reports.after_power_change` names them for either direction, otherwise `Connection.power_refresh` chooses by the new
   power.  Without either, everything is read again.
-- **Confirmation:** `STANDARD_CONFIRM` unless the lamp differs. Prefer a read the lamp answers; `ACK` only for
+- **Confirmation:** each lamp states it for every control. Prefer a read the lamp answers; `ACK` only for
   write-only values, values the reference never reads, or where a read costs too much (one comment says why).
   Segment colour temperature is confirmed by segment pages, except when a paired mode reply carries each section's colour and Kelvin. Where
   `StaticColour.white_bars` names two groups of sections, read the mode first:
@@ -142,7 +142,7 @@ against its schema, including reports the lamp sends without a request.
   `lamp_reports` and combined `bulk_status`, leaving non-goal records opaque.  `doc:` describes wire framing,
   not model rules.  Keep unknown bytes opaque (`unknown_*`), without invented validation.  Never edit `protocol/generated/`.
 - **Writers and queries:** where a command or standalone read has more than one frame layout, pick its writer in
-  `commands.writers` (`Writers`) or its query in `status.queries` (`Queries`). Both default to standard layouts.
+  `commands.writers` (`Writers`) or its query in `status.queries` (`Queries`). Leaving one out sends the shared layout.
   A rule changes the individual writer or query, not a bundled set of commands. Combined reads use `status.bulk`;
   uploaded effects name their transfer and start in `EffectRoute`.
   `via.plain_music` uses selector `01`, with RGB only for Spectrum and Rolling and no fixed-colour flag.

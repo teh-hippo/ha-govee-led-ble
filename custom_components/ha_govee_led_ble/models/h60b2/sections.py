@@ -14,4 +14,4 @@ def _white_sections(white: WhiteReport) -> Mapping[SectionField, object]:
     }
 
 
-WHITE_SECTIONS = SectionColour(_white_sections)
+WHITE_SECTIONS = SectionColour(_white_sections, only_steady=False)

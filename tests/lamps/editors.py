@@ -13,7 +13,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import Connection, Pacing
+from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
 from custom_components.ha_govee_led_ble.models.vocab import (
     LONG_STRIP_LIGHTS,
     MusicMode,
@@ -25,6 +25,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     sensitivity_alone,
     separation,
 )
+from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
@@ -83,54 +84,122 @@ def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
 
 
 def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    white = via.kelvin(2000, 9000)
+    white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED, white=white)
-    yield spec.sections(15, rgb=SECTIONED, white=white, brightness=via.set_section_levels)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        white=white,
+        confirm_rgb=read.ack,
+        confirm_white=read.ack,
+    )
+    yield spec.sections(
+        15,
+        rgb=SECTIONED,
+        white=white,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+    )
     yield spec.scenes(
         _FOREST,
         via.select_or_upload if unit.firmware.at_least("1.06.00") else via.layered_scenes(any_scene_format=False),
+        confirm=read.mode,
     )
-    yield spec.music(strip_music, via.music, sensitivity=(0, 99))
-    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start)
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(fixed=800))
+    yield spec.music(
+        strip_music,
+        via.music,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
+    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(fixed=800), confirm=read.mode)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
-    yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
-    yield spec.reports(read.mode, read.sections(3))
+    yield spec.design(
+        unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402), confirm=read.mode
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
-    yield spec.music(_COMPACT_MUSIC, sensitivity=(0, 99))
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        confirm_rgb=read.ack,
+        confirm_white=None,
+    )
+    yield spec.music(
+        _COMPACT_MUSIC,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     yield spec.reports(read.mode)
 
 
 def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
-    yield spec.music(_COUNTED_MUSIC, sensitivity=(0, 99))
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        confirm_rgb=read.ack,
+        confirm_white=None,
+    )
+    yield spec.music(
+        _COUNTED_MUSIC,
+        sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
+    )
     yield spec.reports(read.mode)
 
 
 def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=15)
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        confirm_rgb=read.ack,
+        confirm_white=None,
+    )
     yield spec.music(
         _music_by_speed,
         via.music,
         sensitivity=(0, 99),
+        confirm=read.mode,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     yield spec.reports(read.mode)
 
 
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, brightness=via.percent, rgb=SECTIONED)
-    yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254))
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        rgb=SECTIONED,
+        confirm_rgb=read.ack,
+        confirm_white=None,
+    )
+    yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254), confirm=read.mode)
     yield spec.reports(read.mode)
 
 
 _LIVE = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     pacing=Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0, identity_interval=0.0),
+    bulk_partial=False,
 )
 COMPACT = replace(HRGBIC, sku="HZCOMPACT", describe=_compact, connection=_LIVE)
 COUNTED = replace(HRGBIC, describe=_counted, connection=_LIVE)
@@ -140,6 +209,8 @@ PRESET = replace(
     HRGBIC,
     describe=_accumulation,
     connection=Connection(
-        section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0)
+        section_pages_report_static_appearance_in_any_mode=False,
+        pacing=Pacing(identity_interval=0.0),
+        bulk_partial=False,
     ),
 )

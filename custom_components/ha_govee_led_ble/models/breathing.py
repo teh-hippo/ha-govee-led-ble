@@ -116,11 +116,19 @@ def start_action(
     name: str, programme: Programme, session: Session, *, minutes: tuple[int, int], brightness: tuple[int, int]
 ) -> Action:
     options = (
-        Option("breathing_duration", session.minutes, minutes),
+        Option("breathing_duration", session.minutes, minutes, sets_brightness=False),
         Option("breathing_brightness", session.brightness, brightness, sets_brightness=True),
-        Option("breathing_light_off", int(not session.keeps_light_on)),
+        Option("breathing_light_off", int(not session.keeps_light_on), sets_brightness=False),
     )
-    return Action(name, partial(_start, programme), then=(Read.COLOUR_MODE,), options=options, takes=_STEP_COLOURS)
+    return Action(
+        name,
+        partial(_start, programme),
+        then=(Read.COLOUR_MODE,),
+        options=options,
+        takes=_STEP_COLOURS,
+        rearranges=False,
+        button=True,
+    )
 
 
-STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,))
+STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,), rearranges=False, button=True)

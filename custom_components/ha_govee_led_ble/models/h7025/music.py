@@ -1,6 +1,7 @@
 """The bulb string's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..music import MusicCode
 from ..music_effects import LONG_STRIP_LIGHTS, piano_off_maximum, piano_off_minimum
@@ -19,6 +20,8 @@ def _mode(slug: str, label: str, limits: tuple[int, int] = (1, 8), **settings: i
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -44,6 +47,8 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             label=music_labels.RHYTHM,
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         *counted_palette(
             _mode("sway", music_labels.SWAY),
@@ -101,5 +106,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                 ),
                 parameters={"direction": _SEPARATION},
             ),
+            upload=music_body,
+            starts=selector,
         ),
     )

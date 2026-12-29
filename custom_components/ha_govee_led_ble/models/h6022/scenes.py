@@ -32,5 +32,11 @@ def upload(param: bytes) -> Upload:
 
 
 SCENES = SceneRoute(
-    operations=ALL_LAYERED_OPERATIONS | {SceneOperation.NATIVE}, native_upload=upload, native_speeds=set_speed
+    scene_formats=frozenset(),
+    uploads=True,
+    selects_every_scene=False,
+    confirm_start=False,
+    operations=ALL_LAYERED_OPERATIONS | {SceneOperation.NATIVE},
+    native_upload=upload,
+    native_speeds=set_speed,
 )

@@ -1022,7 +1022,8 @@ export class GoveeLedEffectStudio extends LitElement {
   private renderNativePaletteEditor() {
     const content = this.content;
     if (content.kind === "source_fade" || content.kind === "section_fade") return this.renderFadeEditor(content);
-    if (content.kind !== "accumulation") return nothing;
+    const limits = this.model.modelCatalogue?.accumulations?.[0];
+    if (content.kind !== "accumulation" || !limits) return nothing;
     return html`
         ${this.renderEditorHeading()}
         <section class="card">
@@ -1030,13 +1031,13 @@ export class GoveeLedEffectStudio extends LitElement {
             <div class="parameter-group">
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
-                .palette=${content.palette} .minColours=${1} .maxColours=${8} .disabled=${this.editorDisabled}
+                .palette=${content.palette} .minColours=${limits.palette[0]} .maxColours=${limits.palette[1]} .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
                   this.editor.customContentChanged({ ...content, palette: event.detail.palette }, event.detail.interaction)}
               ></govee-palette-editor>
             </div>
             <govee-slider-control
-              label="Speed" .value=${content.speed} .minimum=${1} .maximum=${100}
+              label="Speed" .value=${content.speed} .minimum=${limits.speed[0]} .maximum=${limits.speed[1]}
               .disabled=${this.editorDisabled}
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 this.editor.customContentChanged({ ...content, speed: event.detail.value }, event.detail.interaction)}
@@ -1047,7 +1048,7 @@ export class GoveeLedEffectStudio extends LitElement {
                 @change=${(event: Event) => this.editor.customContentChanged({
                   ...content, direction: Number((event.target as HTMLSelectElement).value),
                 })}>
-                ${[1, 2].map(direction => html`<option value=${direction}>Direction ${direction}</option>`)}
+                ${limits.directions.map(direction => html`<option value=${direction}>Direction ${direction}</option>`)}
               </select>
             </label>
           </div>
@@ -1089,23 +1090,24 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderFadeFields(part: FadePart, item: FadeTemplate | undefined, change: (part: Partial<FadePart>, interaction: LivePreviewInteraction) => void) {
+    if (!item) return nothing;
     return html`
             <div class="parameter-group">
               <span class="parameter-label">Colours</span>
               <govee-palette-editor
-                .palette=${part.palette} .minColours=${item?.palette_min ?? 1} .maxColours=${8} .disabled=${this.editorDisabled}
+                .palette=${part.palette} .minColours=${item.palette[0]} .maxColours=${item.palette[1]} .disabled=${this.editorDisabled}
                 @palette-changed=${(event: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
                   change({ palette: event.detail.palette }, event.detail.interaction)}
               ></govee-palette-editor>
             </div>
             <govee-slider-control
-              label="Speed" .value=${part.speed} .minimum=${1} .maximum=${100}
+              label="Speed" .value=${part.speed} .minimum=${item.speed[0]} .maximum=${item.speed[1]}
               .disabled=${this.editorDisabled}
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 change({ speed: event.detail.value }, event.detail.interaction)}
             ></govee-slider-control>
             ${part.flow_rate === undefined ? nothing : html`<govee-slider-control
-              label="Flow rate" .value=${part.flow_rate} .minimum=${0} .maximum=${100}
+              label="Flow rate" .value=${part.flow_rate} .minimum=${item.flow_rate[0]} .maximum=${item.flow_rate[1]}
               .disabled=${this.editorDisabled}
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 change({ flow_rate: event.detail.value }, event.detail.interaction)}

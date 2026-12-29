@@ -23,7 +23,6 @@ class ChromaticFamily(OwnPaletteFamily):
     effect: int
     style: int = 0
     speed_min: int = 0
-    speed_default: int = 50
     switch: str | None = None
     enabled: bool = False
     width: int = 2

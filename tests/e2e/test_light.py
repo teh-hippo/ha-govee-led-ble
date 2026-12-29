@@ -32,6 +32,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call, setup_loaded
@@ -349,11 +350,19 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(
     hass, setup_entry, lamp, dim, rgb, sections, mode
 ) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-        yield spec.light(power=via.power, brightness=via.percent if dim else None, rgb=SECTIONED if rgb else None)
+        yield spec.light(
+            power=via.power,
+            brightness=via.percent(confirm=read.brightness) if dim else None,
+            rgb=SECTIONED if rgb else None,
+            confirm_rgb=read.ack,
+            confirm_white=None,
+        )
         if sections:
             yield spec.layout(lights=15)
-            yield spec.sections(15, brightness=via.set_section_levels)
-            yield spec.reports(read.sections(3))
+            yield spec.sections(
+                15, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+            )
+            yield spec.reports(read.sections(3, colour_only=False, combined=False, colour=None))
         elif rgb:
             yield spec.reports(read.mode)
 

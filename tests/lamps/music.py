@@ -25,6 +25,8 @@ STANDARD_MUSIC_MODES = (
         default_colour_mode=None,
         supports_calm=False,
         label="Energic",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -33,6 +35,8 @@ STANDARD_MUSIC_MODES = (
         default_colour_mode="auto",
         supports_calm=True,
         label="Rhythm",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -41,6 +45,8 @@ STANDARD_MUSIC_MODES = (
         default_colour_mode="auto",
         supports_calm=False,
         label="Spectrum",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -49,6 +55,8 @@ STANDARD_MUSIC_MODES = (
         default_colour_mode="auto",
         supports_calm=False,
         label="Rolling",
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 BLOOM = MusicMode(
@@ -61,6 +69,8 @@ BLOOM = MusicMode(
     colour_modes=(),
     default_colour_mode=None,
     label="Bloom",
+    default_calm=False,
+    sensitivity_alone=False,
 )
 SHINY = MusicMode(
     "shiny",
@@ -75,6 +85,8 @@ SHINY = MusicMode(
     colour_modes=(),
     default_colour_mode=None,
     label="Shiny",
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 ENERGETIC_WITH_PALETTE = MusicMode(
@@ -86,6 +98,8 @@ ENERGETIC_WITH_PALETTE = MusicMode(
     supports_calm=False,
     label="Energic",
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 

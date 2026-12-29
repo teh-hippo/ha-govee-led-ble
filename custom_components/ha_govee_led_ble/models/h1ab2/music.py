@@ -1,5 +1,6 @@
 """The strip's music effects, for its light count."""
 
+from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..vocab import (
     LONG_STRIP_LIGHTS,
@@ -28,6 +29,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -36,6 +39,8 @@ _LIVE = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -44,6 +49,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -52,6 +59,8 @@ _LIVE = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -65,6 +74,8 @@ _BLOOM = MusicMode(
     default_colour_mode=None,
     label=music_labels.BLOOM,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 _SHINY = MusicMode(
     "shiny",
@@ -79,6 +90,8 @@ _SHINY = MusicMode(
     default_colour_mode=None,
     label=music_labels.SHINY,
     palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=False,
 )
 
 
@@ -130,5 +143,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             panel_effect("ripple", music_labels.UFO, colours=(1, 8)),
             panel_effect("spring", music_labels.SPRING, colours=(1, 8)),
             panel_effect("meteor", music_labels.LUMINOUS, colours=(1, 8)),
+            upload=music_body,
+            starts=selector,
         ),
     )

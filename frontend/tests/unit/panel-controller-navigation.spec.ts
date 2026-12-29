@@ -117,7 +117,7 @@ test("opening an editor during device selection keeps the subscription and newer
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
     editorController.newCustomEffect("static");
     const groups = {
-      groups: [{ lights: 5, reversed: false }], scenes: [], layout: { max_groups: 2, min_group_lights: 5 },
+      groups: [{ lights: 5, reversed: false }], scenes: [], layout: { max_groups: 2, min_group_lights: 5, min_lights_to_split: 10 },
     };
     controller.sceneGroupsChanged(selected.config_entry_id, groups);
     finish({ ...selected, light_count: 15 });
@@ -191,7 +191,7 @@ test("Live sends complete scene groups without a destination and geometry update
   const spec = {
     groups: [{ lights: 4, reversed: false }, { lights: 5, reversed: true }],
     scenes: [{ ...scene, name: "Colour" }, { ...scene, effect_id: 3, name: "Rainbow" }],
-    layout: { max_groups: 5, min_group_lights: 5 },
+    layout: { max_groups: 5, min_group_lights: 5, min_lights_to_split: 10 },
   };
   selected.catalogue.custom_kinds.push("scene_groups");
   selected.catalogue.scene_groups = spec;

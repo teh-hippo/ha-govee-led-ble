@@ -32,6 +32,8 @@ STANDARD_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -40,6 +42,8 @@ STANDARD_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -48,6 +52,8 @@ STANDARD_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -56,6 +62,8 @@ STANDARD_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 MASKED_MUSIC = (
@@ -66,6 +74,8 @@ MASKED_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -74,6 +84,8 @@ MASKED_MUSIC = (
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -82,6 +94,8 @@ MASKED_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -90,6 +104,8 @@ MASKED_MUSIC = (
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 PLAIN_MUSIC = (
@@ -100,6 +116,8 @@ PLAIN_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.ENERGIC,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rhythm",
@@ -108,6 +126,8 @@ PLAIN_MUSIC = (
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.RHYTHM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "spectrum",
@@ -117,6 +137,8 @@ PLAIN_MUSIC = (
         default_colour=RED,
         supports_calm=False,
         label=music_labels.SPECTRUM,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
     MusicMode(
         "rolling",
@@ -126,6 +148,8 @@ PLAIN_MUSIC = (
         default_colour=RED,
         supports_calm=False,
         label=music_labels.ROLLING,
+        default_calm=False,
+        sensitivity_alone=False,
     ),
 )
 
@@ -157,6 +181,8 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode=None,
             label=music_labels.BLOOM,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
         MusicMode(
             "shiny",
@@ -171,17 +197,19 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             default_colour_mode=None,
             label=music_labels.SHINY,
             palette_range=(1, 8),
+            default_calm=False,
+            sensitivity_alone=False,
         ),
     )
 
 
 PALETTE = PaletteSpec(
     families=(
-        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True),
-        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True),
-        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True),
-        PALETTE_MUSIC.offer("rhythm", "spectrum", "rolling", colours=(1, 8), combines=False),
+        PALETTE_FADE.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_JUMPING.offer("whole", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_BLINKING.offer("whole", "sections", "cycle", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_MARQUEE.offer("all", "gathered", "dispersive", colours=(1, 8), combines=True, speed_default=50),
+        PALETTE_MUSIC.offer("rhythm", "spectrum", "rolling", colours=(1, 8), combines=False, speed_default=50),
     ),
     basic_speed_min=1,
     combined_speed_min=0,

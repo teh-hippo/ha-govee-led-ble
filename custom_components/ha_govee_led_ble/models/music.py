@@ -98,9 +98,9 @@ class MusicMode:
     code: int
     preset: MusicPreset | None = None
     default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for
-    default_calm: bool = False
+    default_calm: bool = field(kw_only=True)
     calm_settings: Mapping[bool, Mapping[str, int]] = field(default_factory=dict)  # what each style uploads
-    sensitivity_alone: bool = False  # the reference changes it without a new upload
+    sensitivity_alone: bool = field(kw_only=True)  # the reference changes it without a new upload
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
     palette_range: tuple[int, int] | None = None  # how many colours the preset may hold; None without one
     colour_targets: Mapping[str, int] = field(default_factory=dict)
@@ -170,6 +170,8 @@ def music_for_parts(
         default_colour_mode=None,
         supports_calm=False,
         label=label,
+        default_calm=False,
+        sensitivity_alone=False,
     )
 
 
@@ -179,9 +181,9 @@ class Music:
 
     modes: tuple[MusicMode, ...]
     sensitivity_max: int
-    keeps_sensitivity: bool = False  # the lamp never takes a new one, so starting an effect repeats what it reported
-    keeps_choices: bool = False  # an effect starts with the style, and colour, the lamp last reported
-    keeps_colour: bool = False  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
+    keeps_sensitivity: bool  # the lamp never takes a new one, so starting an effect repeats what it reported
+    keeps_choices: bool  # an effect starts with the style, and colour, the lamp last reported
+    keeps_colour: bool  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
 
     def __post_init__(self) -> None:
         count = len(self.modes)

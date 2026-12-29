@@ -33,7 +33,9 @@ OWN_PROTOCOL = OwnProtocol(
 PARTS = PartStatus(
     replies={_SWITCHES: listed_switches},
     combined={_SWITCHES: packed_switches, Read.PARTS.value: _ignored},
-    connect=(ConnectRead(Read.BULK_STATUS),),
+    connect=(ConnectRead(Read.BULK_STATUS, optional=False, unless_known=False),),
     bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS, Read.GRADUAL, Read.SEGMENTS}),
     remembers_appearance=True,
+    individual=False,
+    lowest_section_level=0,
 )

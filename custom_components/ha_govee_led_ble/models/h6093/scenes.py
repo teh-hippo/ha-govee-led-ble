@@ -58,6 +58,9 @@ def _start(code: int) -> bytes:
 
 
 SCENES = SceneRoute(
+    scene_formats=frozenset(),
+    uploads=True,
+    selects_every_scene=False,
     operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
     native_upload=scene,
     native_speeds=speeds,
