@@ -41,6 +41,9 @@ class SceneRoute:
     # by family, for native scenes the lamp uploads itself
     native_recolour: Mapping[int, Recolour] | None = field(default=None, hash=False)
     recolouring: SceneColours | None = None
+    # The fewest and most colours an edited palette scene may hold, as the lamp's own do; None: it has no such scenes.
+    # A scene that holds a colour in each step keeps its number of steps.
+    palette_colours: tuple[int, int] | None
     # The lamp's own upload of a composed scene and its speed option.
     compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
     confirm_start: bool  # the lamp must accept the upload before it is asked to start
@@ -135,6 +138,7 @@ class SceneRoutes:
             scene_formats=scene_formats,
             uploads=False,
             selects_every_scene=selects_every_scene,
+            palette_colours=None,
             confirm_start=False,
             upload_reply=None,
         )
@@ -144,6 +148,7 @@ class SceneRoutes:
         *,
         operations: frozenset[SceneOperation],
         scene_formats: frozenset[int] | Literal["any"],
+        palette_colours: tuple[int, int] | None,
         compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None,
         confirm_start: bool,
         upload_reply: LayeredReply,
@@ -154,6 +159,7 @@ class SceneRoutes:
             scene_formats=scene_formats,
             uploads=True,
             selects_every_scene=False,
+            palette_colours=palette_colours,
             compose=compose,
             confirm_start=confirm_start,
             upload_reply=upload_reply,
@@ -184,6 +190,7 @@ def bind_scenes(
         native_speeds=route.native_speeds,
         native_recolour=route.native_recolour,
         recolouring=route.recolouring,
+        palette_colours=route.palette_colours,
         compose=route.compose,
         start=start,
         edited_start=edited_start,

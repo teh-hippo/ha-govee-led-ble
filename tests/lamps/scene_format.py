@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
+from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
 from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
@@ -91,6 +92,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             operations=ALL_LAYERED_OPERATIONS if versioned else FORMAT_ZERO_LAYERED_OPERATIONS,
             scene_formats=ANY_FORMAT,
             compose=None,
+            palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
         ),
@@ -126,10 +128,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=read.mode,
     )
     yield spec.layer_limits(
-        layers=5,
-        colours=6,
+        effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
+        scenes=LayerCounts(layers=5, colours=6, brightness_patterns=3),
         fewest_colours=1,
-        brightness_patterns=3,
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,

@@ -422,12 +422,14 @@ H6046 and H6053 now read back a music colour shared by both bars.
 H607C and H6022 add buttons for guided breathing: **Start relaxing**, **balance**, **focus** and **quick breathing**, and **Stop breathing**.
 Their duration, maximum brightness and light off at the end can be chosen before starting.
 H70B1 built-in scenes are now uploaded as scenes rather than as drawings.  Fifteen painted H6020 scenes now number their layers in order.
+Scene defaults now keep only speed, direction and colour shift.  Save edited layers or colours as a new scene.  Defaults that already hold edited layers still play.
+H6053 no longer offers its own layered effects.  Its layered scenes can still be edited, and saved layered effects no longer apply.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
 On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
 
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
-H6042, H6046, H6076 and H607C now offer layered effects.  H6053 offers them from firmware 1.01.00, and H6072 only with section dimming from firmware 1.01.00.
+H6042, H6046, H6076 and H607C now offer layered effects.  H6072 offers them only with section dimming from firmware 1.01.00.
 
 H612A, H617A, H617C, H617E, H617F, H618A and H619A no longer pause between palette upload packets.
 On hardware 1.x they wait 120 ms before each Paint and layered effect write.

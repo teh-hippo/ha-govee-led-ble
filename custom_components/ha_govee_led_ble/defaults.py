@@ -15,6 +15,7 @@ from homeassistant.util.hass_dict import HassKey
 from .const import DOMAIN
 from .effects.compiler import compile_content
 from .effects.content import canonical_hash
+from .effects.scenes import contents_edited
 from .effects.templates import layered_template, music_template, native_template, own_templates, video_template
 from .models.catalogue import Scene as CatalogueScene
 from .models.editing import EffectError
@@ -122,13 +123,15 @@ class Defaults:
         *,
         check: Callable[[Intent], object] | None = None,
     ) -> bool:
-        """Save an encoded scene body when it differs from the catalogue."""
+        """Save the settings the scene offers when they differ from the catalogue's."""
         scene = _scene(model, scene_id, effect_id)
         if content.get("template") != {"scene_id": scene_id, "effect_id": effect_id}:
             raise EffectError("scene content is not for this catalogue entry")
         speed = content.get("speed_index")
         if speed is not None and not scene.accepts_speed(speed):
             raise EffectError("scene speed index is outside its catalogue range")
+        if contents_edited(model, content, scene):
+            raise EffectError("a scene with edited contents is saved as a new scene")
         intent = compile_content(model, content).intent
         for step in intents.steps(model, intent):
             intents.frames(model, step)

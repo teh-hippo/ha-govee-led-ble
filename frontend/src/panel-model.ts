@@ -23,6 +23,7 @@ import {
   type StaticSegmentDraft,
 } from "./effect-editor-model";
 import type { SceneInitialSelection } from "./scene-browser";
+import { sceneContentsEdited } from "./scene-browser-model";
 import { sceneGroupDraftError, sceneGroupsCatalogue } from "./scene-groups-editor";
 import {
   customEffectCategories,
@@ -51,6 +52,7 @@ export interface PendingTransitionDialog {
   saveName: string;
   requiresName: boolean;
   canSave: boolean;
+  saveAsOnly: boolean;
   busy: boolean;
   error?: string;
 }
@@ -135,6 +137,7 @@ export class PanelModel {
   public previewProgressVisible = false;
   public stateUpdatesUnavailable = false;
   public sceneWorkDirty = false;
+  public sceneWorkSaveAsOnly = false;
   public savedBaseline?: string;
   public resetBaseline?: EditableEffectContent;
   public resetNameBaseline?: string;
@@ -459,7 +462,7 @@ export class PanelModel {
       {
         resetAvailable: this.resetBaseline !== undefined,
         resetDirty: this.resetDirty,
-        defaultDirty: this.builtInDefaultDirty,
+        defaultDirty: this.builtInDefaultDirty && !this.sceneContentsEdited,
         liveApplyEnabled: this.liveApplyEnabled,
         canApply:
           this.canApplyCurrentContent &&
@@ -491,6 +494,14 @@ export class PanelModel {
       isEditableEffectContent(this.content) &&
       builtInDefaultDirty(this.content, this.builtInBaselines)
     );
+  }
+
+  /** A built-in scene's contents are never saved over it, only as a new scene. */
+  public get sceneContentsEdited(): boolean {
+    const catalogue = this.builtInBaselines?.catalogue;
+    return this.editorSource.kind === "scene" && this.editorSource.itemId === undefined &&
+      catalogue?.kind === "scene_layered" && this.content.kind === "scene_layered" &&
+      sceneContentsEdited(this.content, catalogue);
   }
 
   public get showSingleEffectSelector(): boolean {

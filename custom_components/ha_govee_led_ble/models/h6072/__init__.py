@@ -6,6 +6,7 @@ from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, RGB_SCENE_OPERATIONS, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
@@ -74,10 +75,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(8)
     yield spec.layer_limits(
-        layers=5,
-        colours=6,
+        effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
+        scenes=LayerCounts(layers=5, colours=16, brightness_patterns=3),
         fewest_colours=1,
-        brightness_patterns=3,
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
@@ -137,6 +137,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.scenes_by_upload(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset({0, 1}),
+                palette_colours=(2, 2),
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",
@@ -145,6 +146,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             else via.scenes_by_upload(
                 operations=RGB_SCENE_OPERATIONS,
                 scene_formats=frozenset(),
+                palette_colours=(2, 2),
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",

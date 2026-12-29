@@ -9,6 +9,7 @@ SCENES = SceneRoute(
     scene_formats=frozenset(),
     uploads=True,
     selects_every_scene=False,
+    palette_colours=None,
     confirm_start=False,
     upload_reply="status",
     operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}),

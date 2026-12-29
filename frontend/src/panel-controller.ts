@@ -792,6 +792,7 @@ export class PanelController {
       !saveWork && this.model.editorSource.kind === "new",
       returnFocus,
       this.model.isAdmin,
+      panelOwnsDirtyWork ? this.model.sceneContentsEdited : this.model.sceneWorkDirty && this.model.sceneWorkSaveAsOnly,
     );
     return false;
   }
@@ -1312,6 +1313,7 @@ export class PanelController {
       this.model.applying ||
       this.model.geometryPending ||
       !this.model.builtInDefaultDirty ||
+      this.model.sceneContentsEdited ||
       !isEditableEffectContent(this.model.content)
     ) {
       return false;

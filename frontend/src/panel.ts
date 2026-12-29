@@ -429,12 +429,13 @@ export class GoveeLedEffectStudio extends LitElement {
                 ) =>
                   this.modal.showError(event.detail.message, event.detail)}
                 @scene-work-state-changed=${(
-                  event: CustomEvent<{ dirty: boolean }>,
+                  event: CustomEvent<{ dirty: boolean; saveAsOnly: boolean }>,
                 ) =>
                   this.model.patch({
                     sceneWorkDirty: this.model.sceneEditorOpen
                       ? false
                       : event.detail.dirty,
+                    sceneWorkSaveAsOnly: event.detail.saveAsOnly,
                   })}
               ></govee-scene-browser>
             `
@@ -1482,6 +1483,8 @@ export class GoveeLedEffectStudio extends LitElement {
           <p>
             ${dialog.canSave
               ? "This effect has unsaved changes.  Save them before leaving, discard the local draft, or cancel to keep editing."
+              : dialog.saveAsOnly
+              ? "This scene has edited contents, which are kept only as a new scene.  Cancel and choose Save As, or discard them."
               : "This effect has local changes.  Your account can control this light but cannot save shared Studio content."}
           </p>
           ${dialog.requiresName
@@ -1629,6 +1632,7 @@ export class GoveeLedEffectStudio extends LitElement {
         .content=${advancedEditorContent(this.content)}
         .disabled=${this.editorDisabled}
         .limits=${this.model.modelCatalogue?.layer_limits ?? undefined}
+        .scene=${this.content.kind === "scene_layered"}
         .templates=${this.model.modelCatalogue?.layered?.templates ?? []}
         .segmentCount=${this.model.selectedDevice!.segment_count}
         @content-changed=${(
@@ -2130,6 +2134,10 @@ export class GoveeLedEffectStudio extends LitElement {
           return;
         }
         event.preventDefault();
+        if (this.model.sceneContentsEdited) {
+          this.modal.requestSaveAs(this, `${this.model.name.trim()} copy`);
+          return;
+        }
         this.modal.requestSave(() => void this.controller.save());
         return;
       }

@@ -77,7 +77,9 @@ and `read` for what it reports.
 
 - The type checker refuses a missing limit or starting value.  Never add a shared default, or an entry in
   `test_declarations.py`, to make it pass.
-- State `spec.layer_limits(...)` when Studio can edit the lamp's layered effects or scenes.
+- State `spec.layer_limits(...)` when Studio can edit the lamp's layered effects or scenes.  `effects` limits the user's own
+  effects and `scenes` limits edited scenes, to the most the lamp's own scenes hold.
+- State `palette_colours` with each scene upload: the fewest and most colours the lamp's own palette scenes hold.
 - State every setting a layer template offers in the lamp's `TemplateEditor`.
 - Pair each editor with its apply operation.  Declaration order is not command order.
 - Select operations with ordinary conditions on [identity](architecture.md#31-identity-and-rules).

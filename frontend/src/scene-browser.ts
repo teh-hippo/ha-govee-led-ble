@@ -4,12 +4,15 @@ import { property, state } from "lit/decorators.js";
 import type { EffectStudioApi } from "./api";
 import { effectOriginDescription } from "./effect-editor-model";
 import type { SegmentedControlChange } from "./segmented-control";
+import "./palette-editor";
 import "./segmented-control";
 import "./slider-control";
 import {
   nativeSceneActions,
   sceneBrowserCategories,
   sceneBrowserEntries,
+  sceneColours,
+  sceneContentsNote,
   sceneHasParameterSurface,
   sceneKey,
   sceneSelectionKey,
@@ -35,6 +38,7 @@ import type {
   DeviceCapabilities,
   LibraryItem,
   LibrarySnapshot,
+  RGB,
   SceneColours,
   SceneSummary,
 } from "./types";
@@ -146,8 +150,8 @@ export class GoveeSceneBrowser extends LitElement {
           ...options,
         });
       },
-      workStateChanged: (dirty) => {
-        this.emit("scene-work-state-changed", { dirty });
+      workStateChanged: (dirty, saveAsOnly) => {
+        this.emit("scene-work-state-changed", { dirty, saveAsOnly });
       },
     });
     this.viewState = this.workflow.state;
@@ -173,7 +177,8 @@ export class GoveeSceneBrowser extends LitElement {
       return false;
     }
     if (this.workflow.sceneDefaultDirty) {
-      void this.workflow.setCurrentDefault(true);
+      if (this.workflow.saveAsOnly) this.startCopy();
+      else void this.workflow.setCurrentDefault(true);
       return true;
     }
     if (this.viewState.saving) {
@@ -404,6 +409,7 @@ export class GoveeSceneBrowser extends LitElement {
       state.content?.kind === "scene_layered";
     const nativeSelection = state.selectedItem === undefined && !state.editingCopy;
     const savingCopy = state.selectedItem === undefined && state.editingCopy;
+    const note = state.content && sceneContentsNote(scene, state.content);
     const saveDisabled = !state.name.trim() || (state.selectedItem !== undefined && !this.workflow.sceneDirty);
     return html`
       <header class="editor-heading">
@@ -474,7 +480,7 @@ export class GoveeSceneBrowser extends LitElement {
           ${nativeSelection
             ? nativeSceneActions(
                 this.workflow.sceneCatalogueDirty,
-                this.workflow.sceneDefaultDirty,
+                this.workflow.sceneDefaultDirty && !this.workflow.saveAsOnly,
                 this.workflow.defaultWritePending,
                 state.selectedScene?.selector_only ?? false,
                 interactiveEditor,
@@ -515,8 +521,9 @@ export class GoveeSceneBrowser extends LitElement {
       </header>
 
       ${sceneHasParameterSurface(scene)
-        ? this.renderParameters(speed, speedIndex, scene.directions, scene.recolouring)
+        ? this.renderParameters(speed, speedIndex, scene)
         : nothing}
+      ${note ? html`<p class="scene-note">${note}</p>` : nothing}
     `;
   }
 
@@ -547,12 +554,25 @@ export class GoveeSceneBrowser extends LitElement {
   private renderParameters(
     speed: SceneSummary["speed"],
     speedIndex: number | undefined,
-    directions: SceneSummary["directions"],
-    recolouring: SceneSummary["recolouring"],
+    scene: SceneSummary,
   ) {
     const content = this.viewState.content;
+    const { directions, recolouring } = scene;
+    const colours = sceneColours(scene, content);
     return html`
       <div class="card scene-parameters">
+        ${colours && scene.palette
+          ? html`<govee-palette-editor
+              .palette=${colours}
+              .minColours=${scene.palette.fewest}
+              .maxColours=${scene.palette.most}
+              .disabled=${!this.canControl || this.viewState.saving}
+              @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) => {
+                this.workflow.setColours(event.detail.palette);
+                this.sceneParameterChanged();
+              }}
+            ></govee-palette-editor>`
+          : nothing}
         ${speed && "option_count" in speed && speedIndex === undefined
           ? html`<p>Layer speeds are customised.</p>`
           : nothing}
@@ -727,6 +747,7 @@ export class GoveeSceneBrowser extends LitElement {
         line-height: var(--studio-reading-line-height);
       }
       .scene-parameters { margin-top: var(--studio-section-gap); }
+      .scene-note { margin: var(--studio-section-gap) 0 0; color: var(--secondary-text-color); }
       .scenes {
         display: grid;
         min-height: 0;

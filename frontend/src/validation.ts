@@ -17,6 +17,7 @@ import type {
   EffectStudioModeOption,
   EffectUserState,
   FadePart,
+  LayerCounts,
   LibraryItem,
   LibrarySnapshot,
   Limits,
@@ -277,6 +278,16 @@ function decodeFillParameter(value: unknown, at: string): FillParameter {
   };
 }
 
+function decodeLayerCounts(value: unknown, name: string): LayerCounts | null {
+  if (value === null) return null;
+  const counts = record(value, name);
+  return {
+    layers: number(counts.layers, `${name}.layers`),
+    colours: number(counts.colours, `${name}.colours`),
+    brightness_patterns: number(counts.brightness_patterns, `${name}.brightness_patterns`),
+  };
+}
+
 function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCatalogue["layer_limits"]> {
   const limits = record(value, name);
   const blankLayer = decodeEffectLayer(limits.blank_layer, `${name}.blank_layer`);
@@ -296,10 +307,9 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
         parameters: array(pattern.parameters, `${at}.parameters`).map((item) => decodeFillParameter(item, `${at}.parameters`)),
       };
     }),
-    layers: number(limits.layers, `${name}.layers`),
-    colours: number(limits.colours, `${name}.colours`),
+    effects: decodeLayerCounts(limits.effects, `${name}.effects`),
+    scenes: decodeLayerCounts(limits.scenes, `${name}.scenes`),
     fewest_colours: number(limits.fewest_colours, `${name}.fewest_colours`),
-    brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
     brightness_orders: strings(limits.brightness_orders, `${name}.brightness_orders`),
     movement_directions: strings(limits.movement_directions, `${name}.movement_directions`),
     brightness_types: strings(limits.brightness_types, `${name}.brightness_types`),
@@ -848,7 +858,13 @@ function decodeSceneSummary(value: unknown): SceneSummary {
       return { value: number(direction.value, "scene direction code"), label: string(direction.label, "scene direction label") };
     }),
     ...(scene.recolouring === undefined || scene.recolouring === null ? {} : { recolouring: decodeSceneColours(scene.recolouring) }),
+    ...(scene.palette === undefined || scene.palette === null ? {} : { palette: decodePaletteChoices(scene.palette) }),
   };
+}
+
+function decodePaletteChoices(value: unknown): NonNullable<SceneSummary["palette"]> {
+  const choices = record(value, "scene palette");
+  return { fewest: number(choices.fewest, "fewest scene colours"), most: number(choices.most, "most scene colours") };
 }
 
 function decodeSceneColours(value: unknown): SceneColours {

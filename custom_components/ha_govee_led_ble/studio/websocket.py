@@ -360,8 +360,13 @@ def _scene_detail(hass: HomeAssistant, entry: ConfigEntry, scene_id: int, effect
             stored.get("colour_offset"),
         )
     )
+    model = entry.runtime_data.resolved
     return {
-        "scene": summary | {"recolouring": scene_content.colour_choices(entry.runtime_data.resolved, scene)},
+        "scene": summary
+        | {
+            "recolouring": scene_content.colour_choices(model, scene),
+            "palette": scene_content.palette_choices(model, scene),
+        },
         "content": content,
         "catalogue_content": catalogue,
         "has_default": stored is not None,

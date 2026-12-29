@@ -7,15 +7,21 @@ import {
   nativeSceneActions,
   sceneBrowserCategories,
   sceneBrowserEntries,
+  sceneColours,
+  sceneContentsEdited,
+  sceneContentsNote,
+  sceneContentWithColours,
   sceneHasParameterSurface,
   sceneKey,
   sceneSpeedOptions,
   visibleCategoryForBuiltin,
   visibleCategoryForCustom,
+  type SceneContent,
 } from "../../src/scene-browser-model";
 import type {
   LibrarySummary,
   PaletteSceneContent,
+  RGB,
   SceneCatalogue,
   SceneSummary,
 } from "../../src/types";
@@ -89,13 +95,9 @@ test("native default actions use the shared Save, Reset, and Save As model", () 
     .map(action => action.id)).toEqual(["save-as", "reset-default", "save-default"]);
 });
 
-test("palette inspection data does not create a parameter surface", () => {
-  const paletteScene: SceneSummary = {
-    ...scene,
-    parameter_kind: "palette",
-    speed: null,
-  };
+const paletteScene: SceneSummary = { ...scene, parameter_kind: "palette", speed: null };
 
+test("palette inspection data does not create a parameter surface", () => {
   expect(sceneHasParameterSurface(paletteScene)).toBe(false);
   expect(sceneHasParameterSurface({ ...paletteScene, speed: scene.speed })).toBe(true);
 });
@@ -222,4 +224,30 @@ test("preview requests use the current selection identity and editable speed", (
     name: "Editable",
     content: { ...content, speed_index: 1 },
   });
+});
+
+test("a scene's colours come from its palette or its steps, and other scenes say why they are closed", () => {
+  const step = { colour: [9, 9, 9] as RGB, value: 1, inline_colour: null, unknown_stride_tail: null };
+  const open = { ...paletteScene, palette: { fewest: 1, most: 7 } };
+  const base: PaletteSceneContent = {
+    kind: "scene_palette", template: { scene_id: 1, effect_id: 2 }, layout: 0, colour_stride: 3, brightness_flag: true,
+    unknown_flag: false, steps: [step], palette: [[1, 2, 3]], speed_index: null, padding_len: 0,
+  };
+  const inline: PaletteSceneContent = {
+    ...base, layout: 1, colour_stride: 5, palette: [], steps: [{ ...step, inline_colour: [4, 5, 6], unknown_stride_tail: 7 }],
+  };
+  expect(sceneHasParameterSurface(open)).toBe(true);
+  expect(sceneColours(paletteScene, base)).toBeUndefined();
+  expect(sceneColours(open, base)).toEqual([[1, 2, 3]]);
+  expect(sceneColours(open, inline)).toEqual([[4, 5, 6]]);
+  expect(sceneContentWithColours(base, [[7, 8, 9], [1, 1, 1]])).toEqual({ ...base, palette: [[7, 8, 9], [1, 1, 1]] });
+  const recoloured = sceneContentWithColours(inline, [[7, 8, 9]]);
+  expect(recoloured).toEqual({ ...inline, steps: [{ ...inline.steps[0], inline_colour: [7, 8, 9] }] });
+  expect(sceneContentsEdited(recoloured, inline)).toBe(true);
+  expect(sceneContentsEdited({ ...inline, speed_index: 2, colour_offset: 30 }, inline)).toBe(false);
+
+  const closed: SceneContent = { kind: "scene_builtin", template: base.template, speed_index: null };
+  expect(sceneContentsNote(open, base)).toBeUndefined();
+  expect(sceneContentsNote({ ...paletteScene, selector_only: true }, closed)).toContain("stored in the light");
+  expect(sceneContentsNote({ ...paletteScene, selector_only: false }, closed)).toContain("can't be edited yet");
 });

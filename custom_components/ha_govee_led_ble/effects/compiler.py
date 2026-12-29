@@ -7,7 +7,7 @@ from typing import Any
 from ..models.authoring import Slider
 from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
-from ..models.layered_presets import LayeredLayerSpec, LayeredPreset
+from ..models.layered_presets import LayerCounts, LayeredLayerSpec, LayeredPreset
 from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
 from ..models.video import VIDEO_ZONES, BlankScreenControl, Video, VideoNumber
@@ -541,7 +541,8 @@ def _advanced(
         source = [] if preset is None else _records(preset.layers)
         template = preset is not None and records == source
         if not template:
-            _check_layers(model, records, source, colours=0 if preset is None else preset.editor.most_colours)
+            limits = None if model.layer_limits is None else model.layer_limits.effects
+            _check_layers(records, limits, source, colours=0 if preset is None else preset.editor.most_colours)
     if preset is None and route.authored_brightness_algorithm is not None:
         records = [scenes.with_brightness_algorithm(record, route.authored_brightness_algorithm) for record in records]
     return intents.LayeredEffect(
@@ -566,11 +567,12 @@ def _template_layers(model: Resolved, preset: LayeredPreset | None, content: Map
     return _records(preset.editor.layers(template.get("settings")))
 
 
-def _check_layers(model: Resolved, layers: Sequence[Layer], source: Sequence[Layer], *, colours: int = 0) -> None:
-    """Hold edited layers to the lamp's limits, or to what their template or scene allows if that is more."""
-    limits = model.layer_limits
+def _check_layers(
+    layers: Sequence[Layer], limits: LayerCounts | None, source: Sequence[Layer] = (), *, colours: int = 0
+) -> None:
+    """Hold edited layers to the lamp's limits, or to what their template allows if that is more."""
     if limits is None:
-        raise EffectError(f"{model.sku} has no layer limits")
+        raise EffectError("this lamp states no limits for these layers")
     most = max(limits.layers, len(source))
     if len(layers) > most:
         raise EffectError(f"layered effects have at most {most} layers")
@@ -600,12 +602,8 @@ def _scene(model: Resolved, content: Mapping[str, Any], *, editable: bool) -> in
         else scenes.turned(model, found[1], content.get("direction"))
     )
     if content["kind"] == SCENE_LAYERED_KIND:
-        original = scenes.catalogue_content(model, found[1]).get("layers", ())
-        _check_layers(
-            model,
-            [scenes.layer_from_content(layer) for layer in content["layers"]],
-            [scenes.layer_from_content(layer) for layer in original],
-        )
+        limits = None if model.layer_limits is None else model.layer_limits.scenes
+        _check_layers([scenes.layer_from_content(layer) for layer in content["layers"]], limits)
     return intents.Scene(found[0], speed, body, colour)
 
 

@@ -44,6 +44,7 @@ SCENES = SceneRoute(
     scene_formats=ANY_FORMAT,
     uploads=True,
     selects_every_scene=False,
+    palette_colours=None,
     confirm_start=False,
     upload_reply="status",
     operations=ALL_LAYERED_OPERATIONS | {SceneOperation.NATIVE},

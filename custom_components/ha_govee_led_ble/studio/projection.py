@@ -233,10 +233,9 @@ def _layer_limits(limits: LayerLimits | None) -> dict[str, Any] | None:
     if limits is None:
         return None
     return {
-        "layers": limits.layers,
-        "colours": limits.colours,
+        "effects": None if limits.effects is None else asdict(limits.effects),
+        "scenes": None if limits.scenes is None else asdict(limits.scenes),
         "fewest_colours": limits.fewest_colours,
-        "brightness_patterns": limits.brightness_patterns,
         "brightness_orders": list(limits.brightness_orders),
         "movement_directions": list(limits.movement_directions),
         "brightness_types": list(limits.brightness_types),

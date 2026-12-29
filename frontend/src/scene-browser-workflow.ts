@@ -12,6 +12,8 @@ import {
   isSceneContent,
   sceneContentAtColour,
   sceneContentAtSpeed,
+  sceneContentsEdited,
+  sceneContentWithColours,
   sceneIsDirty,
   sceneKey,
   visibleCategoryForBuiltin,
@@ -28,6 +30,7 @@ import type {
   LibraryItem,
   LibrarySnapshot,
   LibrarySummary,
+  RGB,
   SceneDetail,
   SceneSummary,
 } from "./types";
@@ -143,7 +146,7 @@ export interface SceneBrowserWorkflowEffects {
     message: string,
     options?: { title?: string; key?: string },
   ) => void;
-  workStateChanged: (dirty: boolean) => void;
+  workStateChanged: (dirty: boolean, saveAsOnly: boolean) => void;
 }
 
 export class SceneBrowserWorkflow {
@@ -233,6 +236,15 @@ export class SceneBrowserWorkflow {
         !editingCopy &&
         JSON.stringify(sceneContentAtSpeed(content, speedIndex)) !==
           JSON.stringify(catalogueContent),
+    );
+  }
+
+  /** A built-in scene's contents are never saved over it, only as a new scene. */
+  public get saveAsOnly(): boolean {
+    const { catalogueContent, content, editingCopy, selectedItem } = this.stateValue;
+    return Boolean(
+      catalogueContent && content && selectedItem === undefined && !editingCopy &&
+        sceneContentsEdited(content, catalogueContent),
     );
   }
 
@@ -395,6 +407,15 @@ export class SceneBrowserWorkflow {
     }
     this.contentRevision += 1;
     this.patch({ content: sceneContentAtColour(content, offset, selectedScene.recolouring.start) });
+  }
+
+  public setColours(colours: RGB[]): void {
+    const { content, saving } = this.stateValue;
+    if (saving || !this.stateUpdatesAvailable || content?.kind !== "scene_palette") {
+      return;
+    }
+    this.contentRevision += 1;
+    this.patch({ content: sceneContentWithColours(content, colours) });
   }
 
   public async loadCatalogue(): Promise<void> {
@@ -734,6 +755,7 @@ export class SceneBrowserWorkflow {
       selectedItem !== undefined ||
       this.stateValue.editingCopy ||
       !this.sceneDefaultDirty ||
+      this.saveAsOnly ||
       !isAdmin ||
       !this.hasCurrentSceneContent()
     ) {
@@ -1123,8 +1145,6 @@ export class SceneBrowserWorkflow {
       ...(notice ? { notice: undefined } : {}),
     };
     this.effects.changed(this.stateValue);
-    this.effects.workStateChanged(
-      this.protectedWorkDirty,
-    );
+    this.effects.workStateChanged(this.protectedWorkDirty, this.saveAsOnly);
   }
 }
