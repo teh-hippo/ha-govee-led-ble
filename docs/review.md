@@ -20,7 +20,8 @@ The author does this before calling any change finished, reading the whole diff 
 2. **Every lamp.**  List the lamps using the touched code.  Show each one's bytes and state are unchanged, or trace the
    change to the reference.
 3. **Studio.**  Limits, starting values and choices in `frontend/` come from the catalogue, not from the editor.
-4. **Reach.**  Search for the same fault in every other lamp, identity and editor.
+   Nothing depends on the model's name, or on the name of an effect or setting.
+4. **Reach.**  Search for the same fault in every other lamp, identity and editor.  Repeat until a full pass finds none.
 5. **Leftovers.**  Remove unused options, helpers, tests and documentation the change replaced.
 6. **Checks.**  Run `make check` after the last edit.  Report what failed, was skipped or is untraced.
 
