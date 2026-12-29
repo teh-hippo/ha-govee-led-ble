@@ -10,7 +10,7 @@ from ..models.catalogue import Scene, SceneType
 from ..models.editing import EffectError, integer, rgb
 from ..models.product import Resolved
 from ..models.vocab import SceneDirections
-from ..protocol.frame import SharedValues, child, pack, parse, rgb_node, serialize
+from ..protocol.frame import SharedValues, pack, parse, rgb_node, serialize
 from ..protocol.writers.effect_bodies import (
     FULL_WIDTH_TENTHS,
     EffectBodies,
@@ -21,16 +21,16 @@ from ..protocol.writers.effect_bodies import (
 )
 from ..protocol.writers.recolour import turned as turned_colour
 from . import native
-from .content import NATIVE_KINDS, SCENE_BUILTIN_KIND, SCENE_LAYERED_KIND, SCENE_PALETTE_KIND
+from .content import NATIVE_KINDS, SCENE_BUILTIN_KIND, SCENE_LAYERED_KIND, SCENE_PALETTE_KIND, canonical_hash
 from .layers import scene_layer_content
 
 _BYTE_MAX = 0xFF
 _NIBBLE_MAX = 0x0F
 _DIRECTION_MAX = 3
-_SHORT_INLINE_COLOUR_STRIDE = 3
+_SCENE_SETTINGS = {"speed_index", "colour_offset", "direction"}
+_INLINE_LAYOUT = 1  # each step holds its own colour
+_LONG_INLINE_COLOUR_STRIDE = 5
 _RGB_CHANNELS = 3
-_PALETTE_STEP_SIZE = 5
-_PALETTE_HEADER_SIZE = 2
 
 
 def catalogue_content(
@@ -79,6 +79,17 @@ def _catalogue_content(model: Resolved, scene: Scene, body: bytes | None, speed:
     return {"kind": SCENE_BUILTIN_KIND, "template": template, "speed_index": speed_index}
 
 
+def contents_edited(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bool:
+    """Whether more than the settings the scene offers was changed."""
+    if content.get("kind") == SCENE_BUILTIN_KIND:
+        return False
+    chosen, own = (
+        canonical_hash({key: value for key, value in each.items() if key not in _SCENE_SETTINGS})
+        for each in (content, catalogue_content(model, scene))
+    )
+    return chosen != own
+
+
 def colour_choices(model: Resolved, scene: Scene) -> dict[str, Any] | None:
     """The colour shifts offered on one scene, each with a preview of its first colours."""
     recolour = model.scene_recolour(scene)
@@ -123,7 +134,7 @@ def encode(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bytes:
         family = model.native_families[scene.native_family]
         return family.to_catalogue(native.decode(model, content, scene=True).upload())
     if kind == SCENE_PALETTE_KIND and scene.scene_type is SceneType.PALETTE:
-        return _encode_palette(content)
+        return _encode_palette(model, content, scene)
     if kind == SCENE_LAYERED_KIND and scene.scene_type is SceneType.LAYERED:
         layers = content.get("layers")
         if not isinstance(layers, Sequence) or not layers:
@@ -133,76 +144,87 @@ def encode(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bytes:
     raise EffectError("scene content does not match the catalogue body")
 
 
-def _decode_palette(param: bytes) -> dict[str, Any]:
+def _palette_scene(param: bytes) -> Any:
     try:
-        root = parse(EffectBodies.PaletteScene, param)
+        return parse(EffectBodies.PaletteScene, param)
     except (EOFError, KaitaiStructError, TypeError, ValueError, ValidationFailedError) as err:
         raise EffectError("scene palette body is invalid") from err
-    if root.layout != 0:
-        raise EffectError("layout-1 palette scene uploads are not supported")
+
+
+def _decode_palette(param: bytes) -> dict[str, Any]:
+    root = _palette_scene(param)
+    inline = root.layout == _INLINE_LAYOUT
     return {
         "kind": SCENE_PALETTE_KIND,
-        "layout": 0,
+        "layout": int(root.layout),
         "colour_stride": int(root.colour_stride),
         "brightness_flag": bool(root.brightness_flag),
         "unknown_flag": bool(root.unknown_flag),
-        "steps": [
-            {"colour": _rgb(step.colour), "value": step.value, "inline_colour": None, "unknown_stride_tail": None}
-            for step in root.steps
-        ],
-        "palette": [_rgb(colour) for colour in root.palette],
+        "steps": [_inline_step(step, root.colour_stride) if inline else _step(step) for step in root.steps],
+        "palette": [] if inline else [_rgb(colour) for colour in root.palette],
         "padding_len": len(root.padding),
     }
 
 
-def _encode_palette(content: Mapping[str, Any]) -> bytes:
-    layout = integer(content, "layout", 0, 1)
-    if layout != 0:
-        raise EffectError("layout-1 palette scene uploads are not supported")
-    stride = integer(content, "colour_stride", 0, 7)
-    if stride != _SHORT_INLINE_COLOUR_STRIDE:
-        raise EffectError("scene palette colour stride does not match its layout")
-    brightness = content.get("brightness_flag")
-    if not isinstance(brightness, bool):
-        raise EffectError("brightness_flag must be true or false")
-    unknown_flag = content.get("unknown_flag", False)
-    if not isinstance(unknown_flag, bool):
-        raise EffectError("unknown_flag must be true or false")
-    root = EffectBodies.PaletteScene()
-    root.brightness_flag = brightness
-    root.layout = layout
-    root.unknown_flag = unknown_flag
-    root.colour_stride = stride
-    raw_steps = content.get("steps")
-    if not isinstance(raw_steps, Sequence) or len(raw_steps) > _BYTE_MAX:
-        raise EffectError("scene steps must be a sequence")
-    root.num_steps = len(raw_steps)
-    root.steps = []
-    for raw in raw_steps:
-        if not isinstance(raw, Mapping):
-            raise EffectError("scene step must be a mapping")
-        step = child(EffectBodies.PaletteStep, root)
-        step.colour = rgb_node(step, rgb(raw.get("colour"), "scene step colour"))
-        step.value = integer(raw, "value", 0, 0xFFFF)
-        root.steps.append(step)
-    palette_raw = content.get("palette", ())
-    if not isinstance(palette_raw, Sequence) or isinstance(palette_raw, str):
-        raise EffectError("scene palette must be a sequence")
-    root.palette = []
-    root.num_palette = len(palette_raw)
-    root.palette = [rgb_node(root, rgb(value, "scene palette colour")) for value in palette_raw]
-    root.padding = [0] * integer(content, "padding_len", 0, _BYTE_MAX)
-    size = (
-        _PALETTE_HEADER_SIZE
-        + _PALETTE_STEP_SIZE * len(root.steps)
-        + 1
-        + _RGB_CHANNELS * len(root.palette)
-        + len(root.padding)
-    )
-    try:
-        return serialize(root, size)
-    except (EOFError, KaitaiStructError, TypeError, ValueError, ValidationFailedError) as err:
-        raise EffectError("scene palette content is invalid") from err
+def _step(step: Any) -> dict[str, Any]:
+    return {"colour": _rgb(step.colour), "value": step.value, "inline_colour": None, "unknown_stride_tail": None}
+
+
+def _inline_step(step: Any, stride: int) -> dict[str, Any]:
+    return _step(step.param) | {
+        "inline_colour": _rgb(step.colour),
+        "unknown_stride_tail": step.unknown_stride_tail if stride == _LONG_INLINE_COLOUR_STRIDE else None,
+    }
+
+
+def palette_choices(model: Resolved, scene: Scene) -> dict[str, int] | None:
+    """How few and how many colours the scene may be edited to hold; None: its colours cannot be edited."""
+    if model.scenes is None or (limits := model.scenes.palette_colours) is None:
+        return None
+    content = catalogue_content(model, scene)
+    if content["kind"] != SCENE_PALETTE_KIND:
+        return None
+    steps = len(content["steps"])
+    fewest, most = (steps, steps) if content["layout"] == _INLINE_LAYOUT else limits
+    return {"fewest": fewest, "most": most}
+
+
+def _encode_palette(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bytes:
+    """The lamp's own scene in the chosen colours, which are all that may differ from it."""
+    limits = palette_choices(model, scene)
+    if limits is None:
+        raise EffectError("the scene's colours cannot be edited")
+    root = _palette_scene(scene.param)
+    inline = root.layout == _INLINE_LAYOUT
+    colours = _sequence(content, "palette")
+    if inline:
+        colours = [step.get("inline_colour") for step in _sequence(content, "steps") if isinstance(step, Mapping)]
+    chosen = [rgb(value, "scene colour") for value in colours]
+    if _without_colours(_decode_palette(scene.param)) != _without_colours(content):
+        raise EffectError("only a scene's colours can be edited")
+    if not limits["fewest"] <= len(chosen) <= limits["most"]:
+        raise EffectError(f"the scene takes {limits['fewest']} to {limits['most']} colours")
+    size = len(scene.param)
+    if inline:
+        for step, colour in zip(root.steps, chosen, strict=True):
+            step.colour = rgb_node(step, colour)
+    else:
+        size += _RGB_CHANNELS * (len(chosen) - root.num_palette)
+        root.num_palette = len(chosen)
+        root.palette = [rgb_node(root, colour) for colour in chosen]
+    return serialize(root, size)
+
+
+def _without_colours(content: Mapping[str, Any]) -> dict[str, Any]:
+    kept = {
+        key: content.get(key) for key in ("layout", "colour_stride", "brightness_flag", "unknown_flag", "padding_len")
+    }
+    return kept | {
+        "steps": [
+            {key: value for key, value in step.items() if key != "inline_colour"} if isinstance(step, Mapping) else step
+            for step in _sequence(content, "steps")
+        ]
+    }
 
 
 def with_brightness_algorithm(layer: Layer, algorithm: int) -> Layer:

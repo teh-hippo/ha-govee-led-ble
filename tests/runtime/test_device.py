@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import Scene as Catalog
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
+from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
 from custom_components.ha_govee_led_ble.models.music import Span
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
@@ -93,6 +94,7 @@ def _strip(unit, spec, via, read):
             operations=EVERY_SCENE_OPERATION,
             scene_formats=frozenset({0, 1}),
             compose=composed_scene,
+            palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
         ),
@@ -180,10 +182,9 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             upload_reply="status",
         )
         yield spec.layer_limits(
-            layers=5,
-            colours=6,
+            effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
+            scenes=LayerCounts(layers=5, colours=6, brightness_patterns=3),
             fewest_colours=1,
-            brightness_patterns=3,
             blank=BLANK_LAYER,
             fill_patterns=FILL_PATTERNS,
             editor_lights=15,

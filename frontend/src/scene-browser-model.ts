@@ -8,10 +8,11 @@ import type {
   LibraryItem,
   LibrarySummary,
   PaletteSceneContent,
+  RGB,
   SceneCatalogue,
   SceneSummary,
 } from "./types";
-import { compareLabels } from "./ui-utils";
+import { clonePalette, compareLabels } from "./ui-utils";
 
 export type CategorySelection = "all" | "custom" | number;
 export type SceneContent = BuiltinSceneContent | PaletteSceneContent | LayeredSceneContent | NativeSceneContent;
@@ -214,8 +215,39 @@ export function nativeSceneActions(
   return actions;
 }
 
+/** Whether more than the settings the scene offers was changed. */
+export function sceneContentsEdited(content: SceneContent, catalogue: SceneContent): boolean {
+  return JSON.stringify(withoutSettings(content)) !== JSON.stringify(withoutSettings(catalogue));
+}
+
+function withoutSettings(content: SceneContent) {
+  const { speed_index: _speed, colour_offset: _colour, direction: _direction, ...contents } =
+    { colour_offset: undefined, direction: undefined, ...content };
+  return contents;
+}
+
+/** The colours the user may edit; undefined when the scene offers none. */
+export function sceneColours(scene: SceneSummary, content: SceneContent | undefined): RGB[] | undefined {
+  if (!scene.palette || content?.kind !== "scene_palette") return undefined;
+  return content.palette.length ? content.palette : content.steps.flatMap(step => step.inline_colour ? [step.inline_colour] : []);
+}
+
+export function sceneContentWithColours(content: PaletteSceneContent, colours: RGB[]): PaletteSceneContent {
+  const copy = clonePaletteSceneContent(content);
+  if (copy.palette.length) return { ...copy, palette: clonePalette(colours) };
+  return { ...copy, steps: copy.steps.map((step, index) => ({ ...step, inline_colour: [...colours[index]] })) };
+}
+
+/** Why the scene's contents cannot be edited; undefined when they can. */
+export function sceneContentsNote(scene: SceneSummary, content: SceneContent): string | undefined {
+  if (content.kind === "scene_layered" || sceneColours(scene, content)) return undefined;
+  return scene.selector_only
+    ? "This scene is stored in the light, so its contents can't be edited."
+    : "Home Assistant sends this scene to the light. Its contents can't be edited yet.";
+}
+
 export function sceneHasParameterSurface(scene: SceneSummary): boolean {
-  return scene.speed !== null || scene.directions.length > 0 || Boolean(scene.recolouring);
+  return scene.speed !== null || scene.directions.length > 0 || Boolean(scene.recolouring || scene.palette);
 }
 
 export function clonePaletteSceneContent(content: PaletteSceneContent): PaletteSceneContent {

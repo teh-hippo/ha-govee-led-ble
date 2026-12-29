@@ -332,6 +332,38 @@ describe("SceneBrowserWorkflow", () => {
     });
   });
 
+  test("edited colours are kept only as a new scene", async () => {
+    const scene = { ...firstScene, parameter_kind: "palette" as const, palette: { fewest: 1, most: 4 } };
+    const paletteScene: PaletteSceneContent = {
+      kind: "scene_palette", template: content(scene).template, layout: 0, colour_stride: 3, brightness_flag: true,
+      unknown_flag: false, steps: [], palette: [[1, 2, 3]], speed_index: 1, padding_len: 0,
+    };
+    const setSceneDefault = vi.fn();
+    const api = {
+      sceneCatalogue: vi.fn().mockResolvedValue({ ...catalogue, scenes: [scene] }),
+      sceneDetail: vi.fn().mockResolvedValue({
+        scene, content: paletteScene, catalogue_content: paletteScene, has_default: false,
+      }),
+      setSceneDefault,
+    } as unknown as EffectStudioApi;
+    const { workflow, workStateChanged } = harness(api);
+    await workflow.loadCatalogue();
+    await workflow.selectBuiltin(scene);
+
+    workflow.setSpeedIndex(2);
+    expect(workflow.saveAsOnly).toBe(false);
+    workflow.setColours([[1, 2, 3], [4, 5, 6]]);
+    expect(workflow.saveAsOnly).toBe(true);
+    expect(workStateChanged).toHaveBeenLastCalledWith(true, true);
+    await workflow.setCurrentDefault(true);
+    expect(await workflow.savePendingWork(true, 0)).toBe(false);
+    expect(setSceneDefault).not.toHaveBeenCalled();
+
+    expect(workflow.startCopy(true)).toBe(true);
+    expect(workflow.saveAsOnly).toBe(false);
+    expect(workflow.state.content).toMatchObject({ palette: [[1, 2, 3], [4, 5, 6]], speed_index: 2 });
+  });
+
   test("a stale scene response cannot replace the latest selection", async () => {
     const first = deferred<SceneDetail>();
     const second = deferred<SceneDetail>();
@@ -363,11 +395,11 @@ describe("SceneBrowserWorkflow", () => {
     const { workflow, workStateChanged } = harness(api);
 
     await workflow.loadCatalogue();
-    expect(workStateChanged).toHaveBeenLastCalledWith(false);
+    expect(workStateChanged).toHaveBeenLastCalledWith(false, false);
 
     await workflow.selectBuiltin(firstScene);
     expect(workflow.protectedWorkDirty).toBe(false);
-    expect(workStateChanged).toHaveBeenLastCalledWith(false);
+    expect(workStateChanged).toHaveBeenLastCalledWith(false, false);
   });
 
   test("an initial saved selection opens once through the custom-scene path", async () => {
@@ -588,7 +620,7 @@ describe("SceneBrowserWorkflow", () => {
     await workflow.selectCustom(summary(original));
 
     workflow.setName("Changed");
-    expect(workStateChanged).toHaveBeenLastCalledWith(true);
+    expect(workStateChanged).toHaveBeenLastCalledWith(true, false);
 
     workflow.setStateUpdatesAvailable(false);
     workflow.setName("Ignored");

@@ -17,6 +17,7 @@ from ..identity import (
     name_form,
     unnamed,
 )
+from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import ColourRead, Declaration, Observation, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPERATIONS, SceneColours
@@ -151,10 +152,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15)
     yield spec.layer_limits(
-        layers=5,
-        colours=6,
+        effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
+        scenes=LayerCounts(layers=6, colours=11, brightness_patterns=3),
         fewest_colours=1,
-        brightness_patterns=3,
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
@@ -243,6 +243,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.scenes_by_upload(
                 operations=ALL_LAYERED_OPERATIONS if extended or unfiltered else FORMAT_ZERO_LAYERED_OPERATIONS,
                 scene_formats=ANY_FORMAT if extended or unfiltered else frozenset({0}),
+                palette_colours=(4, 4),
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",

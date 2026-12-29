@@ -192,6 +192,7 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
         operations=EVERY_SCENE_OPERATION,
         scene_formats=frozenset({0}),
         compose=composed_scene,
+        palette_colours=(1, 8),
         confirm_start=False,
         upload_reply="status",
     )
@@ -212,6 +213,7 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
             operations=frozenset({operation}),
             scene_formats=ANY_FORMAT,
             compose=composed_scene,
+            palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
         ),

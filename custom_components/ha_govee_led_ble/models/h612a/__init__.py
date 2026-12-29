@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
@@ -96,10 +97,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(min(max(-(-read.reported_lights // 2), 1), 10))
     yield spec.layer_limits(
-        layers=5,
-        colours=6,
+        effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
+        scenes=LayerCounts(layers=6, colours=11, brightness_patterns=3),
         fewest_colours=1,
-        brightness_patterns=3,
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
@@ -155,6 +155,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.scenes_by_upload(
             operations=ALL_LAYERED_OPERATIONS,
             scene_formats=ANY_FORMAT,
+            palette_colours=(4, 4),
             compose=None,
             confirm_start=False,
             upload_reply="status",

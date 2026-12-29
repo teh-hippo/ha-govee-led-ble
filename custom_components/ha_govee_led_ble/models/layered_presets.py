@@ -98,13 +98,19 @@ class FillPattern:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class LayerLimits:
-    """What a layered effect made or edited in Studio may hold, and what a new layer starts as."""
-
+class LayerCounts:
     layers: int
     colours: int  # in each layer
-    fewest_colours: int  # a user may leave a layer with
     brightness_patterns: int  # in each layer
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LayerLimits:
+    """What layers made or edited in Studio may hold, and what a new layer starts as."""
+
+    effects: LayerCounts | None  # the user's own layered effects; None: the lamp has no editor for them
+    scenes: LayerCounts | None  # edited scenes, the most the lamp's own hold; None: none of its scenes is layered
+    fewest_colours: int  # a user may leave a layer with
     blank: LayeredLayerSpec  # what a new layer starts as
     fill_patterns: tuple[FillPattern, ...]  # in menu order
     move_distance: FillParameter  # for either movement

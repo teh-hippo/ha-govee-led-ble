@@ -140,11 +140,18 @@ export interface FillPattern {
   parameters: FillParameter[];
 }
 
-export interface LayerLimits {
+export interface LayerCounts {
   layers: number;
   colours: number;
-  fewest_colours: number;
   brightness_patterns: number;
+}
+
+export interface LayerLimits {
+  /** For the user's own layered effects; null when the light has no editor for them. */
+  effects: LayerCounts | null;
+  /** For edited scenes; null when none of the light's scenes is layered. */
+  scenes: LayerCounts | null;
+  fewest_colours: number;
   brightness_orders: string[];
   movement_directions: string[];
   brightness_types: string[];
@@ -611,6 +618,8 @@ export interface SceneSummary {
   speed: ({ option_count: number; option_labels: string[] } | { minimum: number; maximum: number }) & { default_index: number } | null;
   directions: { value: number; label: string }[];
   recolouring?: SceneColours | null;
+  /** How many colours the scene may be edited to hold; absent when they cannot be edited. */
+  palette?: { fewest: number; most: number } | null;
 }
 export interface SceneColours { start: number; options: { offset: number; colours: RGB[] }[] }
 export interface SceneCatalogue {

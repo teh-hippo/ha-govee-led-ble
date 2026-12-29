@@ -109,6 +109,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.scenes_by_upload(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset({0, 1}),
+                palette_colours=(1, 7),
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",

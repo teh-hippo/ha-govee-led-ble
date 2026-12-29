@@ -22,6 +22,7 @@ def test_layered_groups_require_an_allowed_operation_and_a_selector_or_body(vers
             operations=ALL_LAYERED_OPERATIONS if versioned else FORMAT_ZERO_LAYERED_OPERATIONS,
             scene_formats=ANY_FORMAT,
             compose=None,
+            palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
         ),

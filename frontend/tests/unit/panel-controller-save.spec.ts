@@ -193,7 +193,7 @@ test("top-level transitions use the registered scene-work saver", async () => {
   expect(saveSceneWork).toHaveBeenCalledTimes(3);
 });
 
-test("external layered-scene transitions use the panel editor save", async () => {
+test("a scene with edited layers can be left only by discarding or Save As", async () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
   model.liveApplyEnabled = false;
@@ -227,35 +227,19 @@ test("external layered-scene transitions use the panel editor save", async () =>
   model.sceneWorkDirty = true;
   const execute = vi.fn();
   await controller.selectScene(execute);
-  const savedContent = {
-    ...scene,
-    layers: edited.layers,
-  };
-  const setSceneDefault = vi.fn().mockResolvedValue({
-    scene: {
-      scene_id: 1,
-      effect_id: 2,
-      category_id: 1,
-      category: "Natural",
-      display_name: "Layered",
-      selector_only: false,
-      directions: [],
-      parameter_kind: "layers",
-      speed: null,
-    },
-    content: savedContent,
-    catalogue_content: scene,
-    has_default: true,
-  });
+  const setSceneDefault = vi.fn();
   controller.api = { setSceneDefault } as unknown as EffectStudioApi;
 
+  expect(model.pendingTransitionDialog).toMatchObject({ canSave: false, saveAsOnly: true });
+  expect(model.editorAction("save")?.visible).toBe(false);
+  expect(model.editorAction("saveAs")?.visible).toBe(true);
   await controller.savePendingTransition();
-
-  expect(setSceneDefault).toHaveBeenCalledWith(
-    selected.config_entry_id,
-    savedContent,
-  );
+  await controller.save();
+  expect(setSceneDefault).not.toHaveBeenCalled();
   expect(saveSceneWork).not.toHaveBeenCalled();
+  expect(execute).not.toHaveBeenCalled();
+
+  await controller.declinePendingTransition();
   expect(execute).toHaveBeenCalledOnce();
 });
 

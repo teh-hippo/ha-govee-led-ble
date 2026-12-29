@@ -409,6 +409,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
                     operations=EVERY_SCENE_OPERATION,
                     scene_formats=frozenset({0, 1}),
                     compose=composed_scene,
+                    palette_colours=None,
                     confirm_start=False,
                     upload_reply="status",
                 ),

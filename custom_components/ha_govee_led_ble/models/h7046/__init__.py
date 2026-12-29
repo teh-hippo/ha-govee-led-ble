@@ -6,6 +6,7 @@ from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
@@ -95,10 +96,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(20)
     yield spec.layer_limits(
-        layers=5,
-        colours=6,
+        effects=None,
+        scenes=LayerCounts(layers=3, colours=3, brightness_patterns=1),
         fewest_colours=1,
-        brightness_patterns=3,
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
@@ -148,6 +148,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.scenes_by_upload(
             operations=EVERY_SCENE_OPERATION,
             scene_formats=frozenset({0, 1}),
+            palette_colours=None,
             compose=composed_scene,
             confirm_start=False,
             upload_reply="status",

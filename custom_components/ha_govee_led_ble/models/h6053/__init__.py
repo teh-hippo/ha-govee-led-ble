@@ -6,6 +6,7 @@ from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneOperation, SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Clock, Connection, Pacing, PartStatus, Read
@@ -62,10 +63,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     six_pieces = not protocol_1_1 or split
     yield spec.colour_pieces(6 if six_pieces else 1)
     yield spec.layer_limits(
-        layers=5,
-        colours=6,
+        effects=None,
+        scenes=LayerCounts(layers=5, colours=7, brightness_patterns=3),
         fewest_colours=1,
-        brightness_patterns=3,
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
@@ -131,6 +131,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             via.scenes_by_upload(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset({0, 1}),
+                palette_colours=None,
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",
@@ -191,19 +192,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ),
         confirm=read.mode,
     )
-    if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
-        yield spec.design(
-            unit.menu.layers,
-            via.upload_then_start_as_scene(
-                default=402,
-                upload_reply="prefix_status",
-                write_start=via.scene_selector,
-                numbered=False,
-                confirm_start=False,
-            ).with_before_write_interval(wait_on_1x_or_2_01, authored=wait_on_1x_or_2_01),
-            confirm=read.mode,
-        )
-
     pages = (Read.SEGMENTS,) if split else ()
     yield spec.reports(
         read.switch_mask,

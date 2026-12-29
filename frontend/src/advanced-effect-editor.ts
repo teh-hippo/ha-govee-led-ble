@@ -72,6 +72,10 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   @property({ attribute: false })
   public limits?: LayerLimits;
 
+  /** Whether the layers are a scene's rather than the user's own effect. */
+  @property({ type: Boolean })
+  public scene = false;
+
   @property({ attribute: false })
   public templates: LayerTemplate[] = [];
 
@@ -94,8 +98,8 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("content") || changed.has("disabled") || changed.has("limits")) {
-      this.controller.sync(this.content, this.disabled, this.limits);
+    if (changed.has("content") || changed.has("disabled") || changed.has("limits") || changed.has("scene")) {
+      this.controller.sync(this.content, this.disabled, this.limits, this.scene);
     }
   }
 
@@ -148,7 +152,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     const layerItems = advancedLayerItems(this.controller.layerLabels);
     const layerActions = advancedLayerActions(
       this.content.layers.length,
-      this.limits?.layers ?? 0,
+      this.controller.counts?.layers ?? 0,
       this.disabled,
     ).filter((action) => action.visible);
     return html`
@@ -637,7 +641,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           <govee-segmented-control
             label="Priority"
             .value=${layer.priority}
-            .options=${priorityOptions(this.limits?.layers ?? 0)}
+            .options=${priorityOptions(this.controller.counts?.layers ?? 0)}
             .disabled=${this.disabled}
             .hideLabel=${true}
             @value-changed=${(

@@ -64,6 +64,7 @@ SCENES = SceneRoute(
     operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
     native_upload=scene,
     native_speeds=speeds,
+    palette_colours=None,
     confirm_start=True,
     upload_reply="status",
 )

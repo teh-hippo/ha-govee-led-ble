@@ -69,7 +69,8 @@ export class PanelModalController {
     saveName: string,
     requiresName: boolean,
     returnFocus?: HTMLElement,
-    canSave = true,
+    isAdmin = true,
+    saveAsOnly = false,
   ): void {
     if (this.open) {
       return;
@@ -80,7 +81,8 @@ export class PanelModalController {
         kind: "pending-transition",
         saveName,
         requiresName,
-        canSave,
+        canSave: isAdmin && !saveAsOnly,
+        saveAsOnly: isAdmin && saveAsOnly,
         busy: false,
       },
     });

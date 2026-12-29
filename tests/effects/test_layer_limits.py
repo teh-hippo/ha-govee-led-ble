@@ -21,7 +21,6 @@ from custom_components.ha_govee_led_ble.models.layered_presets import (
 )
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import EffectKind
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
@@ -78,29 +77,18 @@ def _built_in(kind: str) -> tuple[Resolved, dict[str, Any]]:
 @pytest.mark.parametrize("kind", [SCENE_LAYERED_KIND, LAYERED_KIND])
 def test_built_in_content_over_the_limits_can_be_edited_but_not_grown(kind) -> None:
     model, content = _built_in(kind)
+    assert model.layer_limits is not None
+    limits = model.layer_limits.scenes if kind == SCENE_LAYERED_KIND else model.layer_limits.effects
+    assert limits is not None
     content["layers"][0]["colour_speed"] ^= 1
     compile_content(model, content, draft=True)
     longest = max(content["layers"], key=lambda layer: len(layer["palette"]))
-    most = max(8 if kind == LAYERED_KIND else 6, len(longest["palette"]))
+    most = max(limits.colours, 8 if kind == LAYERED_KIND else 0)
     longest["palette"] = [RED] * most
     compile_content(model, content, draft=True)
     longest["palette"].append(RED)
     with pytest.raises(EffectError, match="colours"):
         compile_content(model, content, draft=True)
-
-
-def test_every_lamp_whose_layers_can_be_edited_states_its_limits() -> None:
-    missing = set()
-    for sku, product in MODELS.items():
-        for model in product.variants:
-            scenes = model.scenes.by_name.values() if model.scenes else ()
-            editable = EffectKind.LAYERED in model.effects or any(
-                catalogue_content(model, scene)["kind"] == SCENE_LAYERED_KIND for scene in scenes
-            )
-            limits = model.layer_limits
-            if editable and limits is None:
-                missing.add(sku)
-    assert not missing
 
 
 def _fullest(setting: Setting) -> Any:

@@ -50,6 +50,15 @@ While you edit, switching effect or style keeps the speed and colours you change
 In the layer editor, fill patterns and move distance are limited by the area's size.  Studio lowers values that no longer fit
 in your own effects when you open them or change the area.  An effect you apply without opening it is sent as saved.
 
+### Edit a built-in scene
+
+Speed, direction and **Colour** are settings of the scene.  **Save** keeps them for that scene on this light.
+Changes to a scene's own colours or layers never replace it.  **Save As** keeps them as a new scene, which names the one it came from.
+
+- Scenes with a list of colours take as many as the light's own scenes use.  Scenes with a colour in each step keep their number of steps.
+- Layered scenes grow to the most layers, colours and brightness patterns that the light's own scenes use.
+- Other scenes say whether the light stores them or Home Assistant sends them.  Their contents cannot be edited.
+
 ### Scene colour
 
 On a built-in scene with colours of its own, **Colour** shifts its hues in twelve steps.

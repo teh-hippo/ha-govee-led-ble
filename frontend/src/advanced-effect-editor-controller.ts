@@ -7,7 +7,7 @@ import {
   setAdvancedLayerLabel,
   installAdvancedLayerLabels,
 } from "./advanced-effect-model";
-import type { AdvancedContent, BrightnessPattern, EffectLayer, LayerLimits, RGB } from "./types";
+import type { AdvancedContent, BrightnessPattern, EffectLayer, LayerCounts, LayerLimits, RGB } from "./types";
 import { clampInteger, clonePalette, relocatedIndex } from "./ui-utils";
 
 export type MovementKey = "selected_movement" | "overall_movement";
@@ -21,18 +21,20 @@ export class AdvancedEffectEditorController {
   private content?: AdvancedContent;
   private disabled = false;
   private limits?: LayerLimits;
+  private scene = false;
 
-  public sync(content: AdvancedContent | undefined, disabled: boolean, limits: LayerLimits | undefined): void {
+  public sync(content: AdvancedContent | undefined, disabled: boolean, limits: LayerLimits | undefined, scene = false): void {
     this.content = content;
     this.disabled = disabled;
     this.limits = limits;
+    this.scene = scene;
     if (!content?.layers.length) {
       this.activateLayer(0);
       return;
     }
     installAdvancedLayerLabels(content, advancedLayerLabels(content));
     // A user's own layers are cut to the lights installed on upload; a scene and a template are sent as stored.
-    if (limits && content.kind === "layered" && !content.template) {
+    if (limits && !scene && !content.template) {
       for (const layer of content.layers) {
         layer.selection = clampFillPattern(layer, limits.fill_patterns, limits.editor_lights);
         layer.selected_movement = clampDistance(layer, limits.move_distance, limits.editor_lights);
@@ -55,8 +57,13 @@ export class AdvancedEffectEditorController {
     return this.content === content;
   }
 
+  /** An edited scene and the user's own effect are each held to their own counts. */
+  public get counts(): LayerCounts | undefined {
+    return (this.scene ? this.limits?.scenes : this.limits?.effects) ?? undefined;
+  }
+
   public get canAddLayer(): boolean {
-    return !!this.content && !!this.limits && this.content.layers.length < this.limits.layers;
+    return !!this.content && !!this.counts && this.content.layers.length < this.counts.layers;
   }
 
   public get fewestColours(): number {
@@ -64,11 +71,11 @@ export class AdvancedEffectEditorController {
   }
 
   public get colourLimit(): number {
-    return this.limits?.colours ?? 0;
+    return this.counts?.colours ?? 0;
   }
 
   public get canAddBrightnessPattern(): boolean {
-    return !!this.limits && this.activeLayer.brightness_patterns.length < this.limits.brightness_patterns;
+    return !!this.counts && this.activeLayer.brightness_patterns.length < this.counts.brightness_patterns;
   }
 
   public updateLayer(update: Partial<EffectLayer>): AdvancedContent | undefined {

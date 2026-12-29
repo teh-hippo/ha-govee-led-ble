@@ -96,6 +96,7 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
                     scene_formats=frozenset(),
                     uploads=True,
                     selects_every_scene=False,
+                    palette_colours=None,
                     confirm_start=False,
                     operations=frozenset({SceneOperation.NATIVE}),
                     native_upload=_upload,
@@ -251,57 +252,12 @@ def test_a_scene_from_another_catalogue_is_refused(model: Resolved, saved: dict[
         compile_content(model, saved)
 
 
-def test_palette_scene_layout_zero_round_trips_but_layout_one_is_not_uploadable() -> None:
-    assert CURRENT_RGBIC_MODEL.scenes is not None
-    scene = next(
-        scene
-        for scene in CURRENT_RGBIC_MODEL.scenes.by_name.values()
-        if scene.scene_type is SceneType.PALETTE and CURRENT_RGBIC_MODEL.scenes.accepts(scene)
-    )
-    content = {
-        "kind": "scene_palette",
-        "layout": 0,
-        "colour_stride": 3,
-        "brightness_flag": False,
-        "unknown_flag": False,
-        "steps": [
-            {
-                "colour": [255, 0, 0],
-                "value": 1,
-                "inline_colour": None,
-                "unknown_stride_tail": None,
-            }
-        ],
-        "palette": [[255, 0, 0]],
-        "padding_len": 0,
-    }
-
-    decoded = catalogue_content(CURRENT_RGBIC_MODEL, scene, encode(CURRENT_RGBIC_MODEL, content, scene))
-
-    assert decoded["unknown_flag"] is False
-    assert decoded["steps"][0]["unknown_stride_tail"] is None
-    assert catalogue_content(CURRENT_RGBIC_MODEL, scene, b"\x03")["kind"] == "scene_builtin"
-    layout_one = bytes.fromhex("9301ff0000000100ff00")
-    assert catalogue_content(CURRENT_RGBIC_MODEL, scene, layout_one)["kind"] == "scene_builtin"
-    with pytest.raises(EffectError, match="layout-1 palette scene uploads are not supported"):
-        encode(CURRENT_RGBIC_MODEL, {**content, "layout": 1}, scene)
-
-
-@pytest.mark.parametrize(
-    ("field", "value", "reason"),
-    [
-        ("kind", "scene_layered", "does not match"),
-        ("colour_stride", 4, "stride"),
-        ("brightness_flag", 1, "brightness_flag"),
-        ("unknown_flag", 0, "unknown_flag"),
-        ("steps", [{}] * 256, "scene steps"),
-        ("steps", [None], "scene step must"),
-        ("palette", "red", "scene palette"),
-    ],
-)
-def test_saved_palette_refuses_incompatible_edits(field, value, reason) -> None:
+def test_a_palette_body_that_cannot_be_read_is_not_editable() -> None:
     assert CURRENT_RGBIC_MODEL.scenes is not None
     scene = next(s for s in CURRENT_RGBIC_MODEL.scenes.by_name.values() if s.scene_type is SceneType.PALETTE)
-    draft = {"kind": "scene_palette", "layout": 0, "colour_stride": 3, "brightness_flag": False, "steps": []}
-    with pytest.raises(EffectError, match=reason):
-        encode(CURRENT_RGBIC_MODEL, {**draft, field: value}, scene)
+    assert catalogue_content(CURRENT_RGBIC_MODEL, scene, b"\x03")["kind"] == "scene_builtin"
+    unreadable = replace(scene, param=b"\x03")
+    with pytest.raises(EffectError, match="colours cannot be edited"):
+        encode(CURRENT_RGBIC_MODEL, {"kind": "scene_palette", "steps": [], "palette": []}, unreadable)
+    with pytest.raises(EffectError, match="does not match"):
+        encode(CURRENT_RGBIC_MODEL, {"kind": "scene_layered"}, scene)

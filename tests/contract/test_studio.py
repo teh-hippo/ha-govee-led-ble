@@ -316,10 +316,9 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
         [139, 0, 255],
     ]
     assert device["catalogue"]["layer_limits"] == {
-        "layers": 5,
-        "colours": 6,
+        "effects": {"layers": 5, "colours": 6, "brightness_patterns": 3},
+        "scenes": {"layers": 5, "colours": 6, "brightness_patterns": 3},
         "fewest_colours": 1,
-        "brightness_patterns": 3,
         "blank_layer": device["catalogue"]["layered"]["default_layer"],
         "brightness_orders": [
             "Brightest to Darkest",

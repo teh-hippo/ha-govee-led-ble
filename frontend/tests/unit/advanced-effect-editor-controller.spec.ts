@@ -213,18 +213,21 @@ test("brightness pattern operations share selection state", () => {
 test("authoring limits and disabled state reject mutations", () => {
   const controller = new AdvancedEffectEditorController();
   const content = blankAdvancedContent();
-  while (content.layers.length < LIMITS.layers) {
+  while (content.layers.length < LIMITS.effects!.layers) {
     content.layers.push(blankLayer());
   }
   controller.sync(content, false, LIMITS);
   expect(controller.addLayer()).toBeUndefined();
   expect(controller.copyLayer()).toBeUndefined();
 
-  controller.sync(blankAdvancedContent(), false, layerLimits({ layers: 2, brightness_patterns: 1 }));
+  controller.sync(blankAdvancedContent(), false, layerLimits({ effects: { layers: 2, colours: 6, brightness_patterns: 1 } }));
   expect(controller.addBrightnessPattern()).toBeUndefined();
   expect(controller.addLayer()?.layers).toHaveLength(2);
 
   expect(controller.colourLimit).toBe(6);
+
+  controller.sync(blankAdvancedContent(), false, LIMITS, true);
+  expect(controller.colourLimit).toBe(7);
 
   controller.sync(blankAdvancedContent(), true, LIMITS);
   expect(controller.updateLayer({ priority: 2 })).toBeUndefined();
