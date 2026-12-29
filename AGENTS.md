@@ -33,6 +33,7 @@ After confirming a fault, check every identity and model that makes the same cho
 - A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
 - Shared code holds no lamp choice.  If a lamp differs, change its folder and follow the
   [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
+- Studio never knows which model it is showing.  It acts only on the capabilities the integration sends it.
 - Models never talk to Home Assistant.
 - Follow the [naming rules](docs/models.md#names) and the [review standard](docs/review.md).
 - Before calling any change finished, do the [self-review](docs/review.md#self-review) and report its result.

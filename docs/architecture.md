@@ -78,6 +78,8 @@ Anything that can differ comes from the lamp.**
 - **State what differs.**  Shared declarations have no default for a choice, so a lamp never overrides one.
   Leaving something out means the lamp does not offer it, or sends the shared wire layout.  `test_declarations.py`
   lists the few exceptions.
+- **A unit is not a choice.**  Shared code may know that a percentage runs from 0 to 100 or that a byte ends at 255.
+  A narrower limit, a starting value or a menu belongs to the lamp, even where every lamp has the same one.
 - **Repeat choices, not machinery.**  Two lamps may hold identical menus, limits and starting values.  Bluetooth,
   retries, confirmation and arithmetic stay in one place.
 - **Shared tools are optional.**  A lamp picks one or supplies its own, and shared code cannot tell which.
@@ -513,6 +515,20 @@ fields where the reference differs. Paint has no shared choice: each lamp declar
 in order, starting style, speed and brightness sliders, any background brightness slider, its wire positions and any
 upload of its own. A model repeats nothing shared. There are no starter drafts.  Studio offers what the
 reference offers that lamp, and more choices only where the [agent rules](../AGENTS.md#models-and-shared-code) allow them.
+
+**What can be edited in a scene.** The scene says what there is to edit, and the lamp says how far.
+
+| Scene | What is sent | Editable |
+|---|---|---|
+| Built-in | Only its number: the look is stored in the lamp | Nothing but a speed or direction it offers |
+| Scripted, colours | A list of colours and steps | Its colours |
+| Scripted, layers | Layers with colours, area and movement | Its layers and their colours |
+
+The kind comes from the scene's own data and what the reference sends to that identity, so the same scene can be scripted on
+one lamp and built-in on another. A scripted scene we cannot edit is called that, never built-in. The lamp's folder states the
+limits: the layers, colours and brightness patterns of layered scenes, and the colours of colour scenes. Without a limit,
+Studio does not offer the edit. A colour limit is the most colours in any such scene the reference sends to that identity,
+not the most the message can hold.
 
 **Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
 painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies are each a separate
