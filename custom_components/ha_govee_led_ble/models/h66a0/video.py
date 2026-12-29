@@ -70,7 +70,7 @@ VIDEO = VideoContract(
     captures=Captures(
         tuple((style.name.lower(), style) for style in PictureStyle), "Picture style", "Picture style", partial=True
     ),
-    brightness_start=None,
+    brightness=None,
 )
 
 

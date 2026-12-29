@@ -100,11 +100,12 @@ class Drawing:
     modes: tuple[str, ...]
     colour: Rgb  # of the first painted cell, over the background
     background: Rgb
-    brightness: int
+    brightness: Slider
     durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
     action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
-    still: bool = field(kw_only=True)  # a layer at speed zero holds still
+    # The speed a still layer takes when it starts moving; None where the lamp has no still layers.
+    moving_speed: int | None = field(kw_only=True)
     layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
@@ -137,7 +138,8 @@ class Drawing:
                 "duration_max": self.duration.high,
                 "durations": list(self.durations) or None,
                 "speed_min": self.slowest,
-                "still": self.still,
+                "brightness_min": self.brightness.low,
+                "moving_speed": self.moving_speed,
                 "layer_brightness": self.layer_brightness is not None,
                 "cells": canvas.cells,
                 "rows": list(canvas.rows) or None,
@@ -154,7 +156,7 @@ class Drawing:
                     "kind": "drawing",
                     "mode": "overlay",
                     "background": list(self.background),
-                    "brightness": self.brightness,
+                    "brightness": self.brightness.start,
                     "layers": [layer],
                 },
             }
@@ -209,7 +211,7 @@ class Drawing:
             raise EffectError("invalid drawing layer count")
         layers = tuple(self._layer(item, mode) for item in items)
         background = _colour(raw["background"])
-        brightness = integer(raw, "brightness", 1, 100)
+        brightness = integer(raw, "brightness", self.brightness.low, self.brightness.high)
         outside = set(range(canvas.width * canvas.height)).difference(canvas.positions)
         if any(layer.pixels[index] for layer in layers if layer.pixels for index in outside):
             raise EffectError(f"this drawing has only {len(canvas.positions)} cells")

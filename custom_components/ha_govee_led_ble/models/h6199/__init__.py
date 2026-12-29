@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
+    Slider,
     StaticColour,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
@@ -61,7 +62,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.colour_pieces(15)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
@@ -118,7 +119,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     if offers_layers:
         layers_wait = 0.12 if unit.hardware_1x else 0.0
         yield spec.design(
-            unit.menu.layers(blank=BLANK_LAYER),
+            unit.menu.layers,
             via.upload_then_start_as_scene(default=402).with_before_write_interval(layers_wait),
             confirm=read.mode,
         )
@@ -168,10 +169,10 @@ def _describe_video(
     )
     yield spec.video(
         ("movie", "game"),
-        video(brightness_start=50 if inline else None),
+        video(brightness=Slider(1, 100, 50) if inline else None),
         sound=uploads_scenes_and_plays_video_sound,
-        edges=via.edge_levels(preserve_pair=True, editor_start=50) if edges else None,
-        whole_brightness=50 if whole else None,
+        edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)) if edges else None,
+        whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if edges else None,
         border=False,

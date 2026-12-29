@@ -228,8 +228,8 @@ DRAWING = Drawing(
     speed=50,
     colour=RED,
     background=RGB_WHITE,
-    brightness=100,
-    still=False,
+    brightness=Slider(1, 100, 100),
+    moving_speed=None,
     subtype=Subtype.native_layers,
     pictures=False,
 ).editor

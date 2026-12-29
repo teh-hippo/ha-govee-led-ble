@@ -90,7 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=Lights(lights, physical_limit=reported))
     yield spec.colour_pieces(15 if segmented else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -244,7 +244,7 @@ def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(0.12 if unit.hardware_1x else 0.0)
     if levels:
         layers = layers.with_authored_brightness_algorithm(1)
-    return spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=Reports.mode)
+    return spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
 
 
 def _paint(

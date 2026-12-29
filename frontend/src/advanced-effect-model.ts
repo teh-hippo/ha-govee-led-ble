@@ -1,10 +1,8 @@
 import type {
   AdvancedContent,
   BrightnessOrder,
-  BrightnessPattern,
   EffectLayer,
   LayeredSceneContent,
-  Movement,
   SelectionType,
 } from "./types";
 import { clampInteger, clonePalette } from "./ui-utils";
@@ -21,14 +19,6 @@ interface EffectLayerWithAppliedAreaSegments extends EffectLayer {
     end: number;
   };
   [LAYER_LABEL]?: number;
-}
-
-export function blankAdvancedContent(presetId?: number): AdvancedContent {
-  return {
-    kind: "layered",
-    ...(presetId === undefined ? {} : { preset_id: presetId }),
-    layers: [blankLayer()],
-  };
 }
 
 export function cloneAdvancedContent(
@@ -51,63 +41,6 @@ export function cloneLayeredSceneContent(
       kind: "layered",
       layers: content.layers,
     }).layers,
-  };
-}
-
-export function blankLayer(defaultLayer?: EffectLayer): EffectLayer {
-  return defaultLayer ? cloneLayer(defaultLayer) : {
-    area: {
-      start_tenths: 0,
-      width_tenths: 10,
-    },
-    selection: {
-      type: 0,
-      param_1: 0,
-      param_2: 1,
-    },
-    brightness_algorithm: 0,
-    brightness_gradient: false,
-    unknown_type_high: 0,
-    unknown_type_low: 0,
-    brightness_patterns: [blankBrightnessPattern()],
-    distribution: {
-      method: 1,
-      backwards: false,
-      unknown_extensions: 0,
-    },
-    colour_speed: 128,
-    colour_retention: 20,
-    palette: [
-      [255, 0, 0],
-      [0, 0, 255],
-    ],
-    selected_movement: blankMovement(),
-    overall_movement: blankMovement(),
-    priority: 0,
-    excess: "",
-  };
-}
-
-export function blankBrightnessPattern(): BrightnessPattern {
-  return {
-    scope_high: 255,
-    scope_low: 0,
-    order: 0,
-    change_speed: 128,
-    brightest_retention: 20,
-    darkest_retention: 20,
-  };
-}
-
-function blankMovement(): Movement {
-  return {
-    enabled: false,
-    enter_exit: false,
-    direction: 0,
-    distance: 1,
-    speed: 128,
-    unknown_high: 0,
-    unknown_middle: 0,
   };
 }
 
@@ -243,7 +176,7 @@ interface AppliedAreaSegments extends AppliedAreaBounds {
 export function adjustAppliedAreaLeftEdge(
   end: number,
   nextStart: number,
-  maximum = 10,
+  maximum: number,
 ): AppliedAreaBounds {
   const boundedEnd = clampInteger(
     end,
@@ -259,7 +192,7 @@ export function adjustAppliedAreaLeftEdge(
 export function adjustAppliedAreaRightEdge(
   start: number,
   nextEnd: number,
-  maximum = 10,
+  maximum: number,
 ): AppliedAreaBounds {
   const boundedMaximum = Math.max(1, Math.round(maximum));
   const boundedStart = clampInteger(start, 0, boundedMaximum - 1);
@@ -273,7 +206,7 @@ export function moveAppliedArea(
   start: number,
   end: number,
   nextStart: number,
-  maximum = 10,
+  maximum: number,
 ): AppliedAreaBounds {
   const boundedMaximum = Math.max(1, Math.round(maximum));
   const currentStart = clampInteger(start, 0, boundedMaximum - 1);

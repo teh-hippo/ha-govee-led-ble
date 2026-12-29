@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
 import type { EffectStudioApi } from "../../src/api";
-import { blankLayer } from "../../src/advanced-effect-model";
+import { blankLayer } from "../advanced-content";
 import { SceneBrowserWorkflow } from "../../src/scene-browser-workflow";
 import {device as deviceFixture} from "./panel-test-support";
 import type {

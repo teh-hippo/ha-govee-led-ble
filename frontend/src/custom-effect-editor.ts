@@ -124,16 +124,15 @@ export class GoveeCustomEffectEditor extends LitElement {
       : this.content?.kind === "palette"
         ? [this.content]
         : [];
+    const combined = this.content.kind === "palette_combined";
+    const palette = this.catalogue.palette!;
+    // A saved effect the lamp does not offer bounds nothing.
+    const families = pairs.flatMap((pair) => this.effectFamily(pair) ?? []);
     const minimum = Math.max(
-      this.content.kind === "palette_combined" ? this.catalogue.palette!.speed_min : 0,
-      ...pairs.map((pair) => this.content?.kind === "palette_combined"
-        ? this.effectFamily(pair)?.multi_rate_min ?? this.effectFamily(pair)?.rate_min ?? 0
-        : this.effectFamily(pair)?.rate_min ?? 0),
+      combined ? palette.speed_min : 0,
+      ...families.map((family) => combined ? family.multi_rate_min : family.rate_min),
     );
-    const maximum = Math.min(
-      this.content.kind === "palette_combined" ? this.catalogue.palette!.speed_max : 100,
-      ...pairs.map((pair) => this.effectFamily(pair)?.rate_max ?? 100),
-    );
+    const maximum = Math.min(combined ? palette.speed_max : 100, ...families.map((family) => family.rate_max));
 
     return html`
       ${this.content?.kind === "palette_combined"

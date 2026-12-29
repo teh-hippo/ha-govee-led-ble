@@ -41,5 +41,9 @@ class Action:
 
     def frames(self, chosen: Mapping[str, Any] = MappingProxyType({})) -> list[bytes]:
         given = {name: chosen[name] for name in self.takes if name in chosen}
-        built = self.write(**{option.name: chosen.get(option.name, option.default) for option in self.options}, **given)
+        values = {option.name: chosen.get(option.name, option.default) for option in self.options}
+        for option in self.options:
+            if option.bounds and not option.bounds[0] <= values[option.name] <= option.bounds[1]:
+                raise ValueError(f"{option.name} must be from {option.bounds[0]} to {option.bounds[1]}")
+        built = self.write(**values, **given)
         return built if isinstance(built, list) else [built]

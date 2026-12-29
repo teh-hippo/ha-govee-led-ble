@@ -27,8 +27,9 @@ from ..protocol.writers import (
 from . import section_colour
 from .actions import Action
 from .appearance import Appearance
+from .authoring import Slider
 from .capabilities import Capability
-from .design_routes import Choices, Editors, Layers, bind_designs
+from .design_routes import Choices, Editors, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
@@ -50,7 +51,7 @@ from .identity import (
     Rejected,
 )
 from .lamp_presets import DevicePresets
-from .layered_presets import LayeredLayerSpec, LayerLimits
+from .layered_presets import LayerLimits
 from .light_routes import bind_commands
 from .music import bind_music
 from .music_replies import ReadMusic
@@ -142,7 +143,7 @@ class Levels:
 @dataclass(frozen=True, slots=True)
 class EdgeLevels:
     preserve_pair: bool
-    editor_start: int  # what Studio starts each edge at
+    editor: Slider  # each edge's level
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,7 +171,6 @@ class Menu:
     paint_count: int | None = None
     choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
     editor: Editor | None = None  # the lamp's own editor, where shared code has none
-    blank_layer: LayeredLayerSpec | None = None  # what a new layered effect starts with
 
     def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None) -> Menu:
         return replace(self, choices=choices, editor=editor)
@@ -371,7 +371,7 @@ class Video:
     contract: VideoContract
     blank_screen: BlankScreenControl | None = None
     border: bool = field(kw_only=True)
-    whole_brightness: int | None = None  # where the whole-strip level starts, on a lamp that has one
+    whole_brightness: Slider | None = None  # the whole-strip level, on a lamp that has one
     controls: tuple[VideoControl, ...] = ()
     edges: EdgeLevels | None = None
     sound: bool = field(kw_only=True)
@@ -613,14 +613,15 @@ class Operations(SceneRoutes):
     power = staticmethod(standard_commands.power)
 
     @staticmethod
-    def power_return(*, readable: bool) -> Setting:
-        return _setting(
-            "power_on_behaviour", power_on.setting, standard_queries.power_on_behaviour, recover=True, readable=readable
-        )
+    def power_return(*choices: str, readable: bool) -> Setting:
+        query = standard_queries.power_on_behaviour
+        return _setting("power_on_behaviour", power_on.setting, query, recover=True, readable=readable)(*choices)
 
-    power_return_state = _setting(
-        "power_on_behaviour", power_on.setting, standard_queries.power_on_state, recover=True, readable=True
-    )
+    @staticmethod
+    def power_return_state(*choices: str) -> Setting:
+        query = standard_queries.power_on_state
+        return _setting("power_on_behaviour", power_on.setting, query, recover=True, readable=True)(*choices)
+
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
     @staticmethod
@@ -677,9 +678,7 @@ class Menus:
     dual_section = Menu("dual_section")
     grouped = Menu("grouped")
 
-    @staticmethod
-    def layers(choices: Layers | None = None, *, blank: LayeredLayerSpec) -> Menu:
-        return Menu("layers", choices=choices, blank_layer=blank)
+    layers = Menu("layers")
 
     native_diy = Menu("native_diy")
     native_paint = Menu("native_paint")
@@ -1317,8 +1316,13 @@ class Resolved:
         if control in STRING_COUNTS and (layout := self.geometry.configured_strings) is not None:
             return SelectSpec(Register.CONFIGURED_STRINGS, layout.options, visible_default=True, enabled_default=True)
         route = next((each for each in self.setting_operations if each.name == control), None)
-        spec = (route.spec if isinstance(route, Setting) else None) or CONTROL_SPECS[control]
-        if route is None or not route.arguments or not isinstance(spec, SelectSpec):
+        own_spec = route.spec if isinstance(route, Setting) else None
+        spec = own_spec or CONTROL_SPECS[control]
+        if route is None or not isinstance(spec, SelectSpec):
+            return spec
+        if not route.arguments:
+            if own_spec is None:
+                raise ValueError(f"{self.sku} states no choices for {control}")
             return spec
         wires = dict(spec.options)
         return replace(spec, options=tuple((str(name), wires[str(name)]) for name in route.arguments))
@@ -1433,9 +1437,7 @@ class Resolved:
         if self.video is None:
             return frozenset()
         sound = {VideoSetting.SOUND_EFFECTS} if self.video.sound_effects else set()
-        brightness = (
-            {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.contract.brightness_start is not None else set()
-        )
+        brightness = {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.contract.brightness is not None else set()
         own = {control.read for control in self.video.controls}
         settings = VIDEO_MODE_SETTINGS | sound | brightness | self.video.registers | own
         balance = self.video.white_balance

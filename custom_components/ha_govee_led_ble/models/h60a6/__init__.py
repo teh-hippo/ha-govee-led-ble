@@ -79,7 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm_brightness=Read.SEGMENTS,
         )
         yield from map(spec.actions, RING_CALIBRATION)
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload.with_before_write_interval(plain_scene_wait), confirm=read.mode

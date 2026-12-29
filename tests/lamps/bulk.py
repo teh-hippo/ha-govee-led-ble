@@ -22,7 +22,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         lowest_section_level=0,
     )
     yield from parts.describe(unit, spec, via, read, status=status)
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
 
 BULK = replace(parts.PARTS, sku="HBULK", describe=describe)

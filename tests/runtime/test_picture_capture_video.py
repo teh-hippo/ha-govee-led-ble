@@ -10,6 +10,7 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.ha_govee_led_ble.defaults import get_defaults
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
+from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import Pacing
@@ -45,7 +46,7 @@ def _picture(unit, spec, via, read, *, settings=False):
         ("movie", "game"),
         _FORGETFUL,
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, editor_start=50) if settings else None,
+        edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if settings else None,
         blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
         border=False,
     )

@@ -116,6 +116,13 @@ test("frame time is independent of movement and can be copied without changing o
   await expect(time).toHaveAttribute("aria-valuetext", "5.5 s");
 });
 
+test("the light's own moving speed and lowest brightness are used", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/drawing-editor.html?unusual");
+  await page.getByRole("combobox", { name: "Effect" }).selectOption("1");
+  await expect(page.getByRole("slider", { name: "Effect Speed", exact: true })).toHaveValue("30");
+  await expect(page.getByRole("slider", { name: "Brightness", exact: true })).toHaveAttribute("min", "5");
+});
+
 test("paint and undo on the last row of a curtain", async ({ page }) => {
   await page.goto("/tests/browser/fixtures/drawing-editor.html");
   const grid = page.locator("canvas[aria-label='Drawing grid']");

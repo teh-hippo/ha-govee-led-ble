@@ -29,7 +29,6 @@ import "./applied-area-control";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import "./palette-editor";
 export {
-  blankAdvancedContent,
   cloneAdvancedContent,
   cloneLayeredSceneContent,
 } from "./advanced-effect-model";
@@ -92,8 +91,8 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   @property({ type: Number })
   public segmentCount = 1;
 
-  @property({ attribute: false })
-  public defaultLayer?: EffectLayer;
+  @property({ type: Boolean })
+  public inheritExcess = false;
 
   @property({ attribute: false })
   public limits?: LayerLimits;
@@ -686,7 +685,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   }
 
   private addLayer(): void {
-    this.applyLayerChange(this.controller.addLayer(this.defaultLayer));
+    this.applyLayerChange(this.controller.addLayer(this.inheritExcess));
   }
 
   private copyLayer(): void {

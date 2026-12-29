@@ -111,7 +111,7 @@ def _day_and_night(lights: int) -> MusicMode:
     return replace(
         mode,
         preset=MusicPreset(mode.preset.palette, {**mode.preset.settings, "speed": 50}),
-        parameters={**mode.parameters, "speed": MusicParameterSpec("number", 50, 1, 100)},
+        parameters={**mode.parameters, "speed": MusicParameterSpec("number", 50, 1, 100, counted=False)},
     )
 
 

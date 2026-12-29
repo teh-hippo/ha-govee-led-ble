@@ -2,12 +2,12 @@ import type { DrawingCatalogue, DrawingContent } from "../src/drawing-model";
 
 const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const plain = {
-  speed_min: 1, still: false, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: {},
+  speed_min: 1, moving_speed: null, brightness_min: 1, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: {},
   layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, durations: null, text: null, pictures: false,
 } satisfies Partial<DrawingCatalogue>;
 
 export const picture = (content: DrawingContent): DrawingCatalogue =>
-  ({ ...plain, width: 20, height: 26, max_layers: 5, still: true, modes: ["overlay", "animation"], content });
+  ({ ...plain, width: 20, height: 26, max_layers: 5, moving_speed: 50, modes: ["overlay", "animation"], content });
 export const cells = (content: DrawingContent): DrawingCatalogue => ({
   ...plain, width: 12, height: 11, max_layers: 3, actions: { all: [...directions, 9, 10] }, single_actions: [9, 10],
   ordered: [["mixed", "overlay"]], content,

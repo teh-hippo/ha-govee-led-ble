@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "./test";
 import type { HomeAssistant } from "../../src/types";
 import type { GoveeLedEffectStudio } from "../../src/panel";
 import type { GoveePaintedSegmentEditor } from "../../src/painted-segment-editor";
-import { blankLayer } from "../../src/advanced-effect-model";
+import { blankLayer, layerLimits } from "../advanced-content";
 import integrationManifest from "../../../custom_components/ha_govee_led_ble/manifest.json" with { type: "json" };
 
 const testCatalogue = {
@@ -23,7 +23,7 @@ const testCatalogue = {
     palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
   },
   layered: { default_layer: blankLayer(), templates: [] },
-  layer_limits: { layers: 5, colours: 6, brightness_patterns: 3 },
+  layer_limits: layerLimits(),
   music: null,
   video: { modes: [{ id: "movie", label: "Movie" }], settings: [] },
 };

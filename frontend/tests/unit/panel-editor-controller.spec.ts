@@ -4,10 +4,10 @@ import type { EffectStudioApi } from "../../src/api";
 import { PanelEditorController } from "../../src/panel-editor-controller";
 import { PanelModel } from "../../src/panel-model";
 import { PanelPreviewController } from "../../src/panel-preview-controller";
-import { blankAdvancedContent } from "../../src/advanced-effect-model";
+import { blankAdvancedContent } from "../advanced-content";
 import { buildCustomEffectEntries, newEffectKindForCategory } from "../../src/custom-effect-list";
 import {
-  blankCustomEffect, blankPainted, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paintedBackgroundBrightness, paletteBounds,
+  blankCustomEffect, cloneEditableEffect, isEditableEffectContent, normalisePaletteContent, paintedBackgroundBrightness, paletteBounds,
 } from "../../src/effect-editor-model";
 import { decodeEffectContent, decodeModelEffectCatalogue, effectContentToWire } from "../../src/validation";
 import type { EffectContent, LibraryItem, MusicProfileContent, SceneGroupsContent } from "../../src/types";
@@ -646,7 +646,7 @@ test("installs saved content as an isolated editable baseline", () => {
 
 test("paint editing applies colour and off as distinct draft states", () => {
   const model = new PanelModel(() => undefined);
-  model.content = blankPainted(15);
+  model.content = { kind: "painted", effect: "clockwise", speed: 50, brightness: 100, segments: Array<null>(15).fill(null) };
   const controller = editor(model);
 
   controller.paintColourChanged([12, 34, 56]);
@@ -686,7 +686,7 @@ test("paint editing applies colour and off as distinct draft states", () => {
 
 test("paint gestures commit after their live segment update", () => {
   const model = new PanelModel(() => undefined);
-  model.content = blankPainted(15);
+  model.content = { kind: "painted", effect: "clockwise", speed: 50, brightness: 100, segments: Array<null>(15).fill(null) };
   const preview = new PanelPreviewController(model);
   const scheduleEdited = vi.spyOn(preview, "scheduleEdited");
   const controller = editor(model, preview);
@@ -992,4 +992,13 @@ test("paint offers background brightness from the lamp's catalogue, even for des
   catalogue.painted!.defaults.background_brightness = 100;
   expect(paintedBackgroundBrightness(saved, catalogue)).toBe(100);
   expect(paintedBackgroundBrightness({ ...saved, background_brightness: 40 }, catalogue)).toBe(40);
+});
+
+test("nothing selected never counts as a draft of the wrong size", () => {
+  const model = new PanelModel(() => undefined);
+  const selected = device("entry-a");
+  selected.catalogue.painted = { ...selected.catalogue.painted!, count: selected.segment_count + 1 };
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  expect(model.compatibilityNotice).toBeUndefined();
 });

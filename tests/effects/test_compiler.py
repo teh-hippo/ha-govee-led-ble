@@ -101,9 +101,9 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
-        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
         yield spec.design(
-            unit.menu.layers(twinkles, blank=BLANK_LAYER),
+            unit.menu.layers(twinkles),
             via.upload_then_start_as_scene(default=402),
             confirm=read.mode,
         )
@@ -427,7 +427,7 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
         MusicPreset(((1, 2, 3),), {"background": (0, 0, 0), "relative_brightness": 15}),
         parameters={
             "background": MusicParameterSpec("colour", (0, 0, 0)),
-            "relative_brightness": MusicParameterSpec("number", 15, maximum=50),
+            "relative_brightness": MusicParameterSpec("number", 15, maximum=50, counted=False),
         },
         colour_modes=(),
         default_colour_mode=None,
@@ -452,7 +452,7 @@ def test_counted_palette_music_uses_mode_specific_palette_limits() -> None:
         "hopping",
         CountedPaletteMusic.OutdoorMode.hopping,
         MusicPreset(((1, 2, 3), (4, 5, 6)), {"background": (0, 0, 0), "relative_brightness": 25}),
-        parameters={"relative_brightness": MusicParameterSpec("number", 25, maximum=50)},
+        parameters={"relative_brightness": MusicParameterSpec("number", 25, maximum=50, counted=False)},
         palette_range=(2, 3),
         colour_modes=(),
         default_colour_mode=None,
@@ -1013,12 +1013,15 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
         frames(old, intent)
 
 
+_LEVEL = MusicParameterSpec("number", 5, 2, 8, counted=False)
+
+
 @pytest.mark.parametrize(
     ("spec", "value", "refusal"),
     [
-        pytest.param(MusicParameterSpec("number", 5, 2, 8), 1, "integer from 2 to 8", id="below-minimum"),
-        pytest.param(MusicParameterSpec("number", 5, 2, 8), 9, "integer from 2 to 8", id="above-maximum"),
-        pytest.param(MusicParameterSpec("number", 5, 2, 8), True, "integer from 2 to 8", id="bool-is-not-number"),
+        pytest.param(_LEVEL, 1, "integer from 2 to 8", id="below-minimum"),
+        pytest.param(_LEVEL, 9, "integer from 2 to 8", id="above-maximum"),
+        pytest.param(_LEVEL, True, "integer from 2 to 8", id="bool-is-not-number"),
         pytest.param(MusicParameterSpec("switch", False), 1, "true or false", id="not-switch"),
         pytest.param(MusicParameterSpec("select", "one", options=("one", "two")), "three", "one of", id="not-option"),
         pytest.param(MusicParameterSpec("colour", (1, 2, 3)), None, "cannot be null", id="colour-null"),

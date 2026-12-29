@@ -19,7 +19,7 @@ from ...models.vocab import (
     VideoSetting,
     VideoSettings,
 )
-from ...protocol.converters import PERCENT_MAX, Rgb
+from ...protocol.converters import Rgb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     effect_bodies,
@@ -169,8 +169,10 @@ class EdgeBrightness:
             raise ValueError("inline video brightness requires a fresh mode reply")
         if len(self.levels) != len(VIDEO_ZONES):
             raise ValueError(f"relative brightness needs a level for each of {', '.join(VIDEO_ZONES)}")
+        limits = m.video.edge_editor
+        assert limits is not None
         asked = [level for level in self.levels if level is not None]
-        if any(type(level) is not int or not 1 <= level <= PERCENT_MAX for level in asked):
+        if any(type(level) is not int or not limits.low <= level <= limits.high for level in asked):
             raise ValueError("relative brightness needs one percentage per edge")
         if m.edge_evidence == Read.RELATIVE_BRIGHTNESS and retained is None:
             return []

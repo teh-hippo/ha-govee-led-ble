@@ -7,6 +7,7 @@ from typing import Any, ClassVar, cast
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
+from ..authoring import Slider
 from ..video import VIDEO_ZONES, Captures, FreshVideo, VideoContract, VideoRequest, WhiteBalanceSteps
 from ..vocab import BlankScreenTimerChoices, VideoSettings, WhiteBalanceGains
 
@@ -32,6 +33,7 @@ TWO_REGIONS = Captures(
     (("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)), "Capture region", "Capture mode", partial=False
 )
 _FIELD = "inline"
+EDGE_LEVELS = Slider(1, 100, 50)
 _START_LEVEL = 50  # saturation and softness before the lamp has shown its own
 
 
@@ -85,8 +87,8 @@ class InlineVideo(FreshVideo):
         if len(asked.zones) != len(VIDEO_ZONES):
             raise ValueError("inline video needs four zone positions")
         levels = [value for value in asked.zones if value is not None]
-        if any(type(value) is not int or not 1 <= value <= PERCENT_MAX for value in levels):
-            raise ValueError("inline video zone levels must be between 1 and 100")
+        if any(type(value) is not int or not EDGE_LEVELS.low <= value <= EDGE_LEVELS.high for value in levels):
+            raise ValueError(f"inline video zone levels must be between {EDGE_LEVELS.low} and {EDGE_LEVELS.high}")
 
     def edit(self, source: int, asked: VideoRequest, current: InlineVideoState | None) -> InlineVideoState:
         given: dict[str, Any] = {
@@ -144,7 +146,7 @@ def video(*, three_styles: bool, zones: bool) -> VideoContract:
         authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
         fresh=InlineVideo(captures, zones),
         captures=captures,
-        brightness_start=None,
+        brightness=None,
     )
 
 

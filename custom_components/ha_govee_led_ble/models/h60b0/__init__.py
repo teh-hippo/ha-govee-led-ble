@@ -68,7 +68,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.settings(via.power_return(readable=True))
+    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
 
     yield spec.scenes(unit.menu.scenes, SCENES.with_before_write_interval(wait_on_1x_or_2_01), confirm=read.mode)
     yield spec.music(

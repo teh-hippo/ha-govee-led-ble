@@ -315,6 +315,7 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
         "layers": 5,
         "colours": 6,
         "brightness_patterns": 3,
+        "blank_layer": device["catalogue"]["layered"]["default_layer"],
     }
     assert device["catalogue"]["layered"]["default_layer"] == {
         "area": {"start_tenths": 0, "width_tenths": 10},

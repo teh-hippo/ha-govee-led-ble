@@ -1,14 +1,9 @@
 import { LitElement, css, html } from "lit";
 export { render } from "lit";
 
-import {
-  blankAdvancedContent,
-  type GoveeAdvancedEffectEditor,
-} from "../../../src/advanced-effect-editor";
-import {
-  blankLayer,
-  withAppliedAreaSegments,
-} from "../../../src/advanced-effect-model";
+import { type GoveeAdvancedEffectEditor } from "../../../src/advanced-effect-editor";
+import { withAppliedAreaSegments } from "../../../src/advanced-effect-model";
+import { blankAdvancedContent, blankLayer, layerLimits } from "../../advanced-content";
 import type { GoveeAppliedAreaControl } from "../../../src/applied-area-control";
 import type { GoveeColourPicker } from "../../../src/colour-picker";
 import type { GoveeCustomEffectEditor } from "../../../src/custom-effect-editor";
@@ -126,7 +121,7 @@ const CATALOGUE: ModelEffectCatalogue = {
     speed_max: 100,
   },
   layered: { default_layer: blankLayer(), templates: [] },
-  layer_limits: { layers: 5, colours: 6, brightness_patterns: 3 },
+  layer_limits: layerLimits(),
   music: null,
   video: null,
 };

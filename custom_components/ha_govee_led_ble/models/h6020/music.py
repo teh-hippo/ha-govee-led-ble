@@ -23,7 +23,7 @@ _Wire = schema_root("h6020")
 _CODE = _Wire.MusicMode
 
 _BLOOM_BASE = (255, 235, 36)
-_BRIGHTNESS = MusicParameterSpec("number", 20, minimum=5, maximum=30)
+_BRIGHTNESS = MusicParameterSpec("number", 20, minimum=5, maximum=30, counted=False)
 _RISING = _Wire.MusicVertical.up
 _UPWARD = _Wire.MusicSpread.up
 _CLOCKWISE = _Wire.MusicRotation.clockwise

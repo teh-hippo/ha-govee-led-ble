@@ -1,7 +1,5 @@
 import {
   advancedLayerLabels,
-  blankBrightnessPattern,
-  blankLayer,
   cloneLayer,
   nextAdvancedLayerLabel,
   setAdvancedLayerLabel,
@@ -108,12 +106,13 @@ export class AdvancedEffectEditorController {
     return this.updateLayer({ [key]: { ...this.activeLayer[key], ...update } } as Partial<EffectLayer>);
   }
 
-  public addLayer(defaultLayer?: EffectLayer): AdvancedContent | undefined {
+  /** Starts from the lamp's blank layer; a scene's new layer also keeps the active layer's `excess`. */
+  public addLayer(inheritExcess: boolean): AdvancedContent | undefined {
     if (!this.content || this.disabled || !this.canAddLayer) {
       return undefined;
     }
-    const layer = blankLayer(defaultLayer);
-    if (!defaultLayer) {
+    const layer = cloneLayer(this.limits!.blank_layer);
+    if (inheritExcess) {
       layer.excess = this.content.layers[this.activeLayerIndex]?.excess ?? "";
     }
     setAdvancedLayerLabel(layer, nextAdvancedLayerLabel(this.content));
@@ -171,7 +170,7 @@ export class AdvancedEffectEditorController {
     if (!this.canEditLayer() || !this.canAddBrightnessPattern) {
       return undefined;
     }
-    const patterns = [...this.activeLayer.brightness_patterns.map((pattern) => ({ ...pattern })), blankBrightnessPattern()];
+    const patterns = [...this.activeLayer.brightness_patterns.map((pattern) => ({ ...pattern })), { ...this.limits!.blank_layer.brightness_patterns[0] }];
     this.activePatternIndex = patterns.length - 1;
     return this.updateLayer({ brightness_patterns: patterns });
   }

@@ -1,22 +1,7 @@
 import { expect, test } from "vitest";
 
-import {
-  advancedLayerLabels,
-  adjustAppliedAreaLeftEdge,
-  adjustAppliedAreaRightEdge,
-  appliedAreaEffectiveWidth,
-  appliedAreaSegments,
-  appliedAreaWireBounds,
-  blankAdvancedContent,
-  blankLayer,
-  cloneAdvancedContent,
-  cloneLayer,
-  cloneLayeredSceneContent,
-  layerAppliedAreaSegments,
-  moveAppliedArea,
-  installAdvancedLayerLabels,
-  withAppliedAreaSegments,
-} from "../../src/advanced-effect-model";
+import { advancedLayerLabels, adjustAppliedAreaLeftEdge, adjustAppliedAreaRightEdge, appliedAreaEffectiveWidth, appliedAreaSegments, appliedAreaWireBounds, cloneAdvancedContent, cloneLayer, cloneLayeredSceneContent, layerAppliedAreaSegments, moveAppliedArea, installAdvancedLayerLabels, withAppliedAreaSegments } from "../../src/advanced-effect-model";
+import { blankAdvancedContent, blankLayer } from "../advanced-content";
 import type { AdvancedContent } from "../../src/types";
 import { editableLayerLabels, updateAdvancedEditorContent } from "../../src/effect-editor-model";
 
@@ -96,15 +81,15 @@ test("invalid layer metadata falls back to positional labels", () => {
 });
 
 test("applied area left edge resizes without moving the right edge", () => {
-  expect(adjustAppliedAreaLeftEdge(8, 1)).toEqual({
+  expect(adjustAppliedAreaLeftEdge(8, 1, 10)).toEqual({
     start: 1,
     end: 8,
   });
-  expect(adjustAppliedAreaLeftEdge(8, 3)).toEqual({
+  expect(adjustAppliedAreaLeftEdge(8, 3, 10)).toEqual({
     start: 3,
     end: 8,
   });
-  expect(adjustAppliedAreaLeftEdge(8, 9)).toEqual({
+  expect(adjustAppliedAreaLeftEdge(8, 9, 10)).toEqual({
     start: 7,
     end: 8,
   });
@@ -115,24 +100,24 @@ test("applied area left edge resizes without moving the right edge", () => {
 });
 
 test("applied area right edge resizes without moving the left edge", () => {
-  expect(adjustAppliedAreaRightEdge(3, 8)).toEqual({
+  expect(adjustAppliedAreaRightEdge(3, 8, 10)).toEqual({
     start: 3,
     end: 8,
   });
-  expect(adjustAppliedAreaRightEdge(3, 2)).toEqual({
+  expect(adjustAppliedAreaRightEdge(3, 2, 10)).toEqual({
     start: 3,
     end: 4,
   });
-  expect(adjustAppliedAreaRightEdge(3, 12)).toEqual({
+  expect(adjustAppliedAreaRightEdge(3, 12, 10)).toEqual({
     start: 3,
     end: 10,
   });
 });
 
 test("applied area movement preserves width and stops at strip edges", () => {
-  expect(moveAppliedArea(2, 8, 1)).toEqual({ start: 1, end: 7 });
-  expect(moveAppliedArea(2, 8, 9)).toEqual({ start: 4, end: 10 });
-  expect(moveAppliedArea(2, 8, -4)).toEqual({ start: 0, end: 6 });
+  expect(moveAppliedArea(2, 8, 1, 10)).toEqual({ start: 1, end: 7 });
+  expect(moveAppliedArea(2, 8, 9, 10)).toEqual({ start: 4, end: 10 });
+  expect(moveAppliedArea(2, 8, -4, 10)).toEqual({ start: 0, end: 6 });
 });
 
 test("applied area segments preserve visual length while moving", () => {

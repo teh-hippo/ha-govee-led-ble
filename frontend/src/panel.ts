@@ -1625,7 +1625,7 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-advanced-effect-editor
         .content=${advancedEditorContent(this.content)}
         .disabled=${this.editorDisabled}
-        .defaultLayer=${this.model.modelCatalogue?.layered?.default_layer}
+        .inheritExcess=${!this.model.modelCatalogue?.layered}
         .limits=${this.model.modelCatalogue?.layer_limits ?? undefined}
         .templates=${this.model.modelCatalogue?.layered?.templates ?? []}
         .segmentCount=${this.model.selectedDevice?.segment_count ?? 1}

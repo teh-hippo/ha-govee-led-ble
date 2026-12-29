@@ -4,9 +4,8 @@ from dataclasses import replace
 from typing import Any
 
 from ...models.product import Resolved
-from ...models.video import BlankScreenControl, FreshVideo, VideoControl
+from ...models.video import BlankScreenControl, FreshVideo, Video, VideoControl
 from ...models.vocab import Capability, ReadName, VideoSetting
-from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from ...protocol.writers import video_settings
 from ..status import FieldKey
@@ -37,10 +36,10 @@ def _video_setting(m: Resolved, intent: VideoSettingIntent) -> bytes:
             blank = blank_screen(m)
             return blank.encode(enabled, policy or blank.policy)
         case WholeRelativeBrightness(level):
-            if m.video is None or VideoSetting.WHOLE_RELATIVE_BRIGHTNESS not in m.video.registers:
+            if m.video is None or (limits := m.video.whole_brightness) is None:
                 raise ValueError(f"{m.sku} with this firmware does not support video whole_relative_brightness")
-            if type(level) is not int or not 1 <= level <= PERCENT_MAX:
-                raise ValueError("whole-strip video brightness must be 1 to 100")
+            if type(level) is not int or not limits.low <= level <= limits.high:
+                raise ValueError(f"whole-strip video brightness must be {limits.low} to {limits.high}")
             return video_settings.whole_relative_brightness(level)
         case BlackBorder(enabled):
             _require(m, VideoSetting.BLACK_BORDER)
@@ -75,13 +74,16 @@ def blank_screen(m: Resolved) -> BlankScreenControl:
     return m.video.blank_screen
 
 
-def _check_requested(intent: VideoIntent, levels: tuple[int, int]) -> None:
+def _check_requested(intent: VideoIntent, video: Video) -> None:
     """Limit what was asked for. A value repeated from the lamp was not."""
     for name in ("whole_screen", "sound_effects"):
         if name not in intent.reported and (value := getattr(intent, name)) is not None and type(value) is not bool:
             raise ValueError(f"video {name} must be Boolean")
-    low, high = levels
-    for name in ("saturation", "softness", "brightness"):
+    brightness = video.contract.brightness
+    ranges = dict.fromkeys(("saturation", "softness", "brightness"), video.contract.levels)
+    if brightness is not None:
+        ranges["brightness"] = (brightness.low, brightness.high)
+    for name, (low, high) in ranges.items():
         value = getattr(intent, name)
         if name not in intent.reported and value is not None and (type(value) is not int or not low <= value <= high):
             raise ValueError(f"video {name} must be between {low} and {high}")
@@ -93,7 +95,7 @@ def _video(m: Resolved, intent: VideoIntent) -> bytes:
         raise ValueError("this video layout requires a fresh mode reply")
     if intent.capture is not None or intent.zones is not None:
         raise ValueError("this video layout does not support inline settings")
-    _check_requested(intent, m.video.contract.levels)
+    _check_requested(intent, m.video)
     defaults = m.video.contract.unsaid
     settings = replace(
         defaults, **{name: value for name in VIDEO_MODE_FIELDS if (value := getattr(intent, name)) is not None}
@@ -118,7 +120,7 @@ def check_video(m: Resolved, intent: VideoIntent) -> tuple[VideoSettingIntent, .
     video_source(m, intent.mode)
     if intent.brightness is not None:
         raise ValueError("this video layout has no whole-strip brightness field")
-    _check_requested(intent, m.video.contract.levels)
+    _check_requested(intent, m.video)
     if intent.sound_effects:
         _require(m, VideoSetting.SOUND_EFFECTS)
     if intent.zones is not None and fresh.takes_zones:

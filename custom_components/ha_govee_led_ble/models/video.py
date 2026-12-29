@@ -7,6 +7,7 @@ from typing import Any, ClassVar, cast
 
 from ..protocol.converters import PERCENT_MAX
 from ..protocol.writers import standard_commands, video_settings
+from .authoring import Slider
 from .status import Read, ReadName
 from .vocab import (
     ACK,
@@ -144,8 +145,7 @@ class VideoContract:
     unsaid: VideoSettings | None = None  # what `compose` is given for the settings a request leaves out
     fresh: FreshVideo | None = None
     captures: Captures | None = None
-    # Where the whole-strip level in the mode command starts; None: the command has no level to edit.
-    brightness_start: int | None = field(kw_only=True)
+    brightness: Slider | None = field(kw_only=True)  # the whole-strip level in the mode command, where it has one
     confirms: tuple[str, ...] = ()  # settings the mode reply must match
     carried: tuple[str, ...] = ()  # further reported fields the command repeats
     apart: tuple[VideoControl, ...] = ()  # settings kept in a register of their own, named by its field
@@ -258,10 +258,10 @@ class Video:
     blank_screen: BlankScreenControl | None = None
     sound_effects: bool = field(kw_only=True)
     registers: frozenset[VideoSetting] = frozenset()
-    whole_brightness: int | None = None  # where the whole-strip level starts
+    whole_brightness: Slider | None = None  # the whole-strip level kept in a register
     controls: tuple[VideoControl, ...] = ()
     preserve_edge_pair: bool = field(kw_only=True)
-    edge_editor_start: int | None = None
+    edge_editor: Slider | None = None
 
     @property
     def fresh(self) -> FreshVideo | None:
@@ -384,5 +384,5 @@ def capture_region_video(
         levels=levels,
         authoring=start,
         fresh=PictureVideo("whole_screen", "whole_screen", whole_screen, start_level, levels, _region, remembers),
-        brightness_start=None,
+        brightness=None,
     )

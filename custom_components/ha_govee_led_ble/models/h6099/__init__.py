@@ -8,6 +8,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing
 from ..vocab import (
     RGB_WHITE,
+    Slider,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -40,7 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -57,7 +58,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
     )
-    yield spec.settings(via.installation_diagram(1, 2, 3, 4), via.gradual(recover=True), via.power_return_state)
+    yield spec.settings(
+        via.installation_diagram(1, 2, 3, 4), via.gradual(recover=True), via.power_return_state("previous", "on", "off")
+    )
 
     yield spec.scenes(
         unit.menu.scenes,
@@ -77,7 +80,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ("movie", "game"),
         VIDEO,
         sound=True,
-        edges=via.edge_levels(preserve_pair=True, editor_start=50),
+        edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)),
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS),
         border=unit.wifi_firmware.at_least("1.00.11"),
@@ -88,7 +91,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
     )
     yield spec.design(
-        unit.menu.layers(blank=BLANK_LAYER),
+        unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
         confirm=read.mode,
     )

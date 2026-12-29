@@ -1,12 +1,12 @@
 """Per-device Effect Studio facts derived from a resolved model."""
 
-from dataclasses import asdict
 from typing import Any
 
 from ..effects.content import NATIVE_KINDS, SCENE_GROUPS_KIND, STATIC_RGB_KIND
 from ..effects.layers import preset_layer_content
 from ..effects.native import content as native_content
 from ..effects.templates import native_template_id
+from ..models.layered_presets import LayerLimits
 from ..models.music import NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
 from ..models.video import VIDEO_ZONES, Video, VideoControl
@@ -63,7 +63,7 @@ def catalogue(model: Resolved) -> dict[str, Any]:
         "painted": _painted(model),
         "palette": _palette(model),
         "layered": _layered(model),
-        "layer_limits": None if model.layer_limits is None else asdict(model.layer_limits),
+        "layer_limits": _layer_limits(model.layer_limits),
         **({"bulb_colours": True} if model.static_colour and model.static_colour.write_bulbs else {}),
         **authored,
         **({SCENE_GROUPS_KIND: groups} if groups is not None else {}),
@@ -185,12 +185,23 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
     ]
 
 
+def _layer_limits(limits: LayerLimits | None) -> dict[str, Any] | None:
+    if limits is None:
+        return None
+    return {
+        "layers": limits.layers,
+        "colours": limits.colours,
+        "brightness_patterns": limits.brightness_patterns,
+        "blank_layer": preset_layer_content(limits.blank),
+    }
+
+
 def _layered(model: Resolved) -> dict[str, Any] | None:
     if EffectKind.LAYERED not in model.effects:
         return None
-    assert model.editors.blank_layer is not None
+    assert model.layer_limits is not None
     return {
-        "default_layer": preset_layer_content(model.editors.blank_layer),
+        "default_layer": preset_layer_content(model.layer_limits.blank),
         "templates": [
             {
                 "id": f"template:native-diy:{preset.preset_id}",
@@ -266,6 +277,7 @@ def _music_parameter(spec: MusicParameterSpec) -> dict[str, Any]:
         "min": spec.minimum,
         "max": spec.maximum,
         "options": list(spec.options),
+        **({"counted": spec.counted} if spec.kind == "number" else {}),
     }
 
 
@@ -366,12 +378,11 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
             partial=video.fresh is not None,
         )
     if setting is VideoSetting.WHOLE_RELATIVE_BRIGHTNESS:
-        start = video.whole_brightness if video.contract.brightness_start is None else video.contract.brightness_start
-        if start is None:
-            raise ValueError("whole-strip brightness needs a starting level")
+        level = video.contract.brightness or video.whole_brightness
+        assert level is not None
         return scalar(
             "Whole-strip brightness",
-            number(setting.value, "Whole-strip brightness", start, 1, PERCENT_MAX),
+            number(setting.value, "Whole-strip brightness", level.start, level.low, level.high),
             partial=True,
         )
     if setting is VideoSetting.BLACK_BORDER:
@@ -432,13 +443,15 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         )
     if setting is not VideoSetting.RELATIVE_BRIGHTNESS:
         raise ValueError(f"unknown video setting {setting}")
+    edges = video.edge_editor
+    assert edges is not None
     return {
         "id": setting.value,
         "label": "Relative brightness",
         "kind": "zones",
         "key": "relative_brightness",
         "zones": list(VIDEO_ZONES),
-        "min": 1,
-        "max": PERCENT_MAX,
-        "default": video.edge_editor_start,
+        "min": edges.low,
+        "max": edges.high,
+        "default": edges.start,
     }

@@ -64,10 +64,10 @@ export function decodeProjection(value: unknown): ProjectionContent {
     const advanced = fields(value, ["kind", "mode", "stars", "aurora"]);
     const stars = fields(advanced.stars, ["enabled", "brightness", "flicker", "flicker_speed", "movement", "movement_speed"]);
     check(typeof stars.enabled === "boolean");
-    integer(stars.brightness, 1);
+    integer(stars.brightness);
     for (const effect of starEffects) {
       check(typeof stars[effect] === "boolean");
-      integer(stars[`${effect}_speed`], 1);
+      integer(stars[`${effect}_speed`]);
     }
     const aurora = fields(advanced.aurora, ["enabled", "speed", "direction", "coarse", "fine"]);
     check(typeof aurora.enabled === "boolean");
@@ -76,7 +76,7 @@ export function decodeProjection(value: unknown): ProjectionContent {
     for (const key of ["coarse", "fine"]) {
       const layer = fields(aurora[key], ["enabled", "brightness", "pattern", "speed", "colours"]);
       check(typeof layer.enabled === "boolean");
-      integer(layer.brightness, 1);
+      integer(layer.brightness);
       text(layer.pattern);
       integer(layer.speed);
       palette(layer.colours);

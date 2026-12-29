@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Connection, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
+    Slider,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -18,7 +19,7 @@ from .direction import SETTING as STRIP_DIRECTION
 from .effects import PALETTE
 from .music import MUSIC, music_reply, selector
 from .paint import PAINT
-from .video import BLANK_SCREEN_TIMERS, WHITE_BALANCE, video
+from .video import BLANK_SCREEN_TIMERS, EDGE_LEVELS, WHITE_BALANCE, video
 
 protocols = ("1/1", "1/2")
 name_chosen = False
@@ -48,7 +49,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -85,8 +86,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ("movie", "game"),
         video(three_styles=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, editor_start=50) if edges else None,
-        whole_brightness=50 if whole else None,
+        edges=via.edge_levels(preserve_pair=False, editor=EDGE_LEVELS) if edges else None,
+        whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if wifi.at_least("1.00.08") else None,
         border=False,
@@ -100,7 +101,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
     )
     yield spec.design(
-        unit.menu.layers(blank=BLANK_LAYER),
+        unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x),
         confirm=read.mode,
     )

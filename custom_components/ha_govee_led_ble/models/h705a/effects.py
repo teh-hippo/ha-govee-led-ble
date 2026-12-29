@@ -101,7 +101,7 @@ MUSIC = counted_palette(
         MusicPreset(MUSIC_PALETTE, {"background": (0, 0, 0), "relative_brightness": 15}),
         parameters={
             "background": MusicParameterSpec("colour", (0, 0, 0)),
-            "relative_brightness": MusicParameterSpec("number", 15, minimum=0, maximum=50),
+            "relative_brightness": MusicParameterSpec("number", 15, minimum=0, maximum=50, counted=False),
         },
         colour_modes=(),
         default_colour_mode=None,

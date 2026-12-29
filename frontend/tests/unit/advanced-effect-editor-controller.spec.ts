@@ -3,15 +3,10 @@ import { expect, test } from "vitest";
 import {
   AdvancedEffectEditorController,
 } from "../../src/advanced-effect-editor-controller";
-import {
-  advancedLayerLabels,
-  blankAdvancedContent,
-  blankBrightnessPattern,
-  blankLayer,
-  installAdvancedLayerLabels,
-} from "../../src/advanced-effect-model";
+import { advancedLayerLabels, installAdvancedLayerLabels } from "../../src/advanced-effect-model";
+import { blankAdvancedContent, blankBrightnessPattern, blankLayer, layerLimits } from "../advanced-content";
 
-const LIMITS = { layers: 5, colours: 6, brightness_patterns: 3 };
+const LIMITS = layerLimits();
 
 test("content synchronisation keeps layer and pattern selections in range", () => {
   const controller = new AdvancedEffectEditorController();
@@ -113,7 +108,7 @@ test("adding and copying layers install content and move selection", () => {
   const controller = new AdvancedEffectEditorController();
   controller.sync(blankAdvancedContent(), false, LIMITS);
 
-  const added = controller.addLayer()!;
+  const added = controller.addLayer(false)!;
   expect(controller.isCurrentContent(added)).toBe(true);
   expect(added.layers).toHaveLength(2);
   expect(advancedLayerLabels(added)).toEqual([1, 2]);
@@ -136,7 +131,7 @@ test("new layers retain the selected native zone trailer without copying visible
   controller.sync(content, false, LIMITS);
   controller.selectLayer(1);
 
-  const added = controller.addLayer()!;
+  const added = controller.addLayer(true)!;
 
   expect(added.layers[2]).toEqual({ ...blankLayer(), excess: "00020001ff" });
   expect(content.layers).toHaveLength(2);
@@ -199,7 +194,7 @@ test("renumbering and reuse preserve stable numeric identities", () => {
   expect(advancedLayerLabels(deleted)).toEqual([1, 3]);
 
   controller.sync(deleted, false, LIMITS);
-  const added = controller.addLayer()!;
+  const added = controller.addLayer(false)!;
   expect(advancedLayerLabels(added)).toEqual([1, 3, 2]);
 
   const renumbered = controller.renumberLayers()!;
@@ -229,12 +224,12 @@ test("authoring limits and disabled state reject mutations", () => {
     content.layers.push(blankLayer());
   }
   controller.sync(content, false, LIMITS);
-  expect(controller.addLayer()).toBeUndefined();
+  expect(controller.addLayer(false)).toBeUndefined();
   expect(controller.copyLayer()).toBeUndefined();
 
-  controller.sync(blankAdvancedContent(), false, { layers: 2, colours: 6, brightness_patterns: 1 });
+  controller.sync(blankAdvancedContent(), false, layerLimits({ layers: 2, brightness_patterns: 1 }));
   expect(controller.addBrightnessPattern()).toBeUndefined();
-  expect(controller.addLayer()?.layers).toHaveLength(2);
+  expect(controller.addLayer(false)?.layers).toHaveLength(2);
 
   expect(controller.colourLimit).toBe(6);
 
@@ -242,4 +237,16 @@ test("authoring limits and disabled state reject mutations", () => {
   expect(controller.updateLayer({ priority: 2 })).toBeUndefined();
   expect(controller.addBrightnessPattern()).toBeUndefined();
   expect(controller.deleteLayer()).toBeUndefined();
+});
+
+test("a new layer and brightness pattern start as the lamp's blank layer", () => {
+  const blank = blankLayer();
+  blank.brightness_patterns[0].change_speed = 64;
+  const controller = new AdvancedEffectEditorController();
+  controller.sync(blankAdvancedContent(), false, layerLimits({ blank_layer: blank }));
+
+  const added = controller.addLayer(false)!;
+  expect(added.layers[1]).toEqual(blank);
+  controller.sync(added, false, layerLimits({ blank_layer: blank }));
+  expect(controller.addBrightnessPattern()!.layers[1].brightness_patterns[1].change_speed).toBe(64);
 });

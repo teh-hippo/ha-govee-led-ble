@@ -73,7 +73,7 @@ DRAWING = Drawing(
     _body,
     duration=Slider(100, 30000, 500),
     speed=0,
-    still=True,
+    moving_speed=50,
     actions={"all": tuple(range(9))},
     modes=("overlay", "animation"),
     subtype=Subtype.curtain_picture,
@@ -90,5 +90,5 @@ DRAWING = Drawing(
     slowest=1,
     colour=RED,
     background=RGB_WHITE,
-    brightness=100,
+    brightness=Slider(1, 100, 100),
 ).editor

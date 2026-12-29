@@ -1,4 +1,3 @@
-import { blankAdvancedContent } from "./advanced-effect-model";
 import { cloneBuiltInDefaultBaselines } from "./built-in-default-state";
 import { newEffectKindForCategory, type CustomEffectListEntry } from "./custom-effect-list";
 import { serialiseEditableContent, type EditorOwner } from "./editor-state";
@@ -75,7 +74,7 @@ export class PanelEditorController {
       savedSceneSelection: undefined,
       editorSource: { kind: "none" },
       name: "",
-      content: blankPainted(this.model.selectedDevice?.segment_count),
+      content: blankPainted(),
       savedBaseline: undefined,
       resetBaseline: undefined,
       resetNameBaseline: undefined,
@@ -221,7 +220,7 @@ export class PanelEditorController {
         kind,
         segments: Array.from({ length: this.model.selectedDevice!.segment_count }, (): RGB => [0, 0, 0]),
         rgb_scale: 100,
-      } : kind === "layered" ? catalogue ? blankCustomEffect("layered", catalogue) : blankAdvancedContent() :
+      } :
         kind === "music" ? this.musicTemplateContent(catalogue?.music?.modes[0]?.id ?? "") :
         kind === "video" || kind === "scene_layered" ? undefined :
         catalogue ? blankCustomEffect(kind as CustomEffectContent["kind"], catalogue,
@@ -403,7 +402,7 @@ export class PanelEditorController {
     if (epoch === undefined && transition) this.beginTransition();
     this.model.patch({
       currentItem: undefined, editorSource: { kind: "none" }, name: "",
-      content: blankPainted(this.model.selectedDevice?.segment_count), savedBaseline: undefined,
+      content: blankPainted(), savedBaseline: undefined,
       resetBaseline: undefined, resetNameBaseline: undefined, builtInBaselines: undefined, notice: undefined,
     });
   }

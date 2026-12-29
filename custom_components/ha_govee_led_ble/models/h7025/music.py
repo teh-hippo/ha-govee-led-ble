@@ -62,7 +62,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                 ),
                 parameters={
                     "direction": MusicParameterSpec.choice(_WIRE.FlowDirection.forward),
-                    "groups": MusicParameterSpec("number", 2, 1, 3),
+                    "groups": MusicParameterSpec("number", 2, 1, 3, counted=True),
                 },
             ),
             replace(
@@ -85,7 +85,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                     pieces=3,
                     speed=20 if long else 10,
                 ),
-                parameters={"pieces": MusicParameterSpec("number", 3, 1, 3)},
+                parameters={"pieces": MusicParameterSpec("number", 3, 1, 3, counted=True)},
             ),
             _mode(
                 "piano_keys",

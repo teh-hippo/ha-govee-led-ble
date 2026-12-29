@@ -8,16 +8,6 @@ from ..protocol.writers.effect_bodies import LayerSelection
 from .editing import EffectError, integer, rgb
 from .music import Rgb
 
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class LayerLimits:
-    """The most a layered effect made or edited in Studio may hold."""
-
-    layers: int
-    colours: int  # in each layer
-    brightness_patterns: int  # in each layer
-
-
 type LayeredReply = Literal["status", "prefix_status"]
 
 
@@ -72,6 +62,16 @@ class LayeredLayerSpec:
     unknown_type_high: int = 0
     unknown_type_low: int = 0
     excess: bytes = b""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LayerLimits:
+    """What a layered effect made or edited in Studio may hold, and what a new layer starts as."""
+
+    layers: int
+    colours: int  # in each layer
+    brightness_patterns: int  # in each layer
+    blank: LayeredLayerSpec  # what a new layer starts as
 
 
 @dataclass(frozen=True, slots=True)

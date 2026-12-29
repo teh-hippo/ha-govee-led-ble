@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+from ..models.authoring import Slider
 from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
 from ..models.layered_presets import LayeredLayerSpec, LayeredPreset
@@ -18,7 +19,6 @@ from ..models.vocab import (
     EffectRoute,
     OwnPaletteFamily,
     Start,
-    VideoSetting,
 )
 from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
@@ -439,14 +439,16 @@ def _video_blank_policy(content: Mapping[str, Any], blank: BlankScreenControl | 
     return replace(blank.policy, low_brightness_seconds=seconds)
 
 
-def _video_zones(levels: object) -> tuple[int | None, ...] | None:
+def _video_zones(levels: object, limits: Slider | None) -> tuple[int | None, ...] | None:
     if levels is None or levels == {}:
         return None
     if not isinstance(levels, Mapping):
         raise EffectError("relative brightness must give a level for each zone")
     if any(zone not in VIDEO_ZONES for zone in levels):
         raise EffectError("relative brightness contains an unknown zone")
-    return tuple(integer(levels, zone, 1, PERCENT_MAX) if zone in levels else None for zone in VIDEO_ZONES)
+    if limits is None:
+        raise EffectError("this light does not support relative brightness")
+    return tuple(integer(levels, zone, limits.low, limits.high) if zone in levels else None for zone in VIDEO_ZONES)
 
 
 def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
@@ -471,7 +473,7 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
         given["sound_effects"] = _flag(content, "sound_effects")
     if content.get("sound_effects_softness") is not None:
         given["softness"] = integer(content, "sound_effects_softness", *video.contract.levels)
-    zones = _video_zones(content.get("relative_brightness"))
+    zones = _video_zones(content.get("relative_brightness"), video.edge_editor)
     blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
     policy = _video_blank_policy(content, video.blank_screen)
     settings = _own_settings(content, video)
@@ -490,13 +492,14 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
     if blank is not None:
         settings.append(intents.BlankScreen(blank, policy))
     if content.get("whole_relative_brightness") is not None:
-        level = integer(content, "whole_relative_brightness", 1, PERCENT_MAX)
-        if video.contract.brightness_start is not None:
-            given["brightness"] = level
-        elif VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in video.registers:
-            settings.append(intents.WholeRelativeBrightness(level))
-        else:
+        limits = video.contract.brightness or video.whole_brightness
+        if limits is None:
             raise EffectError("this light does not support whole-strip video brightness")
+        level = integer(content, "whole_relative_brightness", limits.low, limits.high)
+        if video.contract.brightness is not None:
+            given["brightness"] = level
+        else:
+            settings.append(intents.WholeRelativeBrightness(level))
     if content.get("black_border") is not None:
         settings.append(intents.BlackBorder(_flag(content, "black_border")))
     return intents.VideoIntent(content["mode"], **given, settings=tuple(settings))

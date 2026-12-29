@@ -85,7 +85,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -106,7 +106,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
         yield spec.settings(via.gradual(recover=shared_reader and not heartbeat_only))
     if shared_reader and pair == "3/1":
-        yield spec.settings(via.power_return(readable=False))
+        yield spec.settings(via.power_return("previous", "on", "off", readable=False))
     if shared_reader:
         upload = (
             via.select_or_upload if fw.at_least("1.06.00") else via.layered_scenes(any_scene_format=fw.below("1.04.00"))
@@ -206,7 +206,7 @@ def _editors(
         layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
-        yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers, confirm=Reports.mode)
+        yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
 
 
 def identify(evidence: Advertised) -> Decision:
