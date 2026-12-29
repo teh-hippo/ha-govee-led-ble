@@ -15,6 +15,9 @@ After confirming a fault, check every identity and model that makes the same cho
 
 ## Models and shared code
 
+- The reference understands every model.  Never doubt it.  If a real lamp seems to disagree, we have made a
+  mistake: in what we send, how we read the reply, or which lamp we think it is.  Find the mistake.
+- The reference may not offer everything its own messages can do.  We may offer more, within the limits below.
 - Every reachable route matches the reference and is traced on both sides.
   An untraced route is unfinished: report the missing link; never mark it matching.
 - Match everything the reference offers.  Anything we lack is a defect: implement it, unless it is a
@@ -31,8 +34,14 @@ After confirming a fault, check every identity and model that makes the same cho
 - A model is done only when [every check in govee-model](.github/skills/govee-model/SKILL.md#when-a-model-is-done) holds.
   Passing tests, hardware tests, "matches except untraced" and "missing but recorded" are not done.
 - A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
-- Shared code holds no lamp choice.  If a lamp differs, change its folder and follow the
-  [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
+- Models own their behaviour.  Everything particular to a lamp is written in its folder: limits, starting
+  values, menus, labels and rules.  Write them there even when every lamp has the same ones.
+- Shared code is a set of verbs, such as "send this colour" or "upload these layers".  A model picks a
+  verb and gives it every particular.  A verb never supplies, guesses or falls back to one, and never
+  asks which lamp it is working for.
+  Example: `hopping(lights, brightness=Span(0, 50, 25), ...)` — "hopping" is the verb.  The range 0 to 50, starting at 25,
+  belongs to the lamp.
+- Follow the [sharing rules](docs/architecture.md#what-is-common-and-what-belongs-to-a-model).
 - Studio never knows which model it is showing.  It acts only on the capabilities the integration sends it.
 - Models never talk to Home Assistant.
 - Follow the [naming rules](docs/models.md#names) and the [review standard](docs/review.md).

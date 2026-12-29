@@ -51,7 +51,7 @@ PR preview numbering is independent of stable version calculation.
 Download build-only artefacts with `gh run download <run id>`.
 
 Existing published tags remain unchanged.
-HACS (also called Marketplace) lists both master and PR candidates when prerelease updates are enabled.
+The Marketplace lists both master and PR candidates when prerelease updates are enabled.
 The version numbers do not separate the two into different update channels.
 
 The prerelease workflow verifies branch membership, installs the repository-pinned Kaitai compiler and stamps the packaged manifest.

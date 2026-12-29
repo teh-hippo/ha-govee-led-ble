@@ -9,7 +9,7 @@ This guide covers installation and hardware qualification, not publication.
    Record the running version and enough of the device's current state to put it back.
    Include the saved mode and settings when the light is off.
    If you cannot restore the starting state, stop before changing it.
-2. Open **Govee LED BLE** in **HACS** (shown as **Marketplace** on some setups), refresh the release list and select
+2. Open **Govee LED BLE** in the **Marketplace**, refresh the release list and select
    the exact published tag under **Download** or **Redownload**.
    For automated installation, call `update.install` with that tag as `version`.
    The prerelease preference changes update prompts, not exact-version selection.
