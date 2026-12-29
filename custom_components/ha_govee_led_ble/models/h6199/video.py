@@ -7,7 +7,13 @@ from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..authoring import Slider
 from ..video import VideoContract, WhiteBalanceSteps
-from ..vocab import BlankScreenTimerChoices, VideoSettings, WhiteBalanceGains
+from ..vocab import (
+    LOW_BRIGHTNESS_DETECTION,
+    SAME_TONE_DETECTION,
+    BlankScreenTimerChoices,
+    VideoSettings,
+    WhiteBalanceGains,
+)
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -85,5 +91,7 @@ def white_balance(*, adjustable: bool) -> WhiteBalanceSteps:
 
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
-    low_brightness=(*range(5, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+    detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
+    low_brightness=(*range(5, 60), *range(60, 301, 60)),
+    same_tone=tuple(range(120, 1801, 60)),
 )

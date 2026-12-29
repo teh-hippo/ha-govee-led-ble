@@ -64,6 +64,7 @@ class PaletteSubstyle:
     key: str
     label: str
     palette_min: int | None = None  # None: its effect's own fewest
+    motion: Literal["up", "down", "both"] | None = None  # which way a preview moves; None: colours change in place
 
 
 @dataclass(frozen=True)
@@ -82,6 +83,10 @@ class PaletteFamily:
     speed_default: int = field(kw_only=True)
     rate: Literal["speed", "sensitivity"] = field(kw_only=True)  # what the speed setting means to the user
     colours_default: tuple[Rgb, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.secondary_bounds and self.secondary_bounds[1] == 1 and self.secondary_default is None:
+            raise ValueError(f"{self.label} takes one secondary colour, so it states where that starts")
 
 
 @dataclass(frozen=True, kw_only=True)

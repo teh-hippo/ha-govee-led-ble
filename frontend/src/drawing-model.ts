@@ -20,6 +20,7 @@ export interface DrawingText { value: string; colour: RGB; size: string; positio
 
 export interface TextRules {
   characters: string;
+  hint: string;
   max_length: number;
   sizes: string[];
   positions: string[];
@@ -337,8 +338,8 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
   if (value.text !== null) {
     const text = value.text;
-    fields(text, ["characters", "max_length", "sizes", "positions", "actions", "action", "colour"]);
-    check(typeof text.characters === "string");
+    fields(text, ["characters", "hint", "max_length", "sizes", "positions", "actions", "action", "colour"]);
+    check(typeof text.characters === "string" && typeof text.hint === "string");
     integer(text.max_length, 1, 255);
     for (const names of [text.sizes, text.positions]) {
       check(Array.isArray(names) && names.length > 0 && names.every(name => typeof name === "string"));

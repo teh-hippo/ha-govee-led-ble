@@ -19,6 +19,8 @@ from .gif import GIF
 from .music import EXTENDED_MUSIC, MUSIC
 from .scenes import SCENES
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -56,9 +58,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
     )
-    yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"), confirm=read.mode)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=False), via.upload_then_start("a3"), confirm=read.mode)
-    yield spec.design(Menu("gif", editor=GIF), via.upload_then_start("a3 batched"), confirm=read.mode)
+    yield spec.design(
+        unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+    )
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=False), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+    )
+    yield spec.design(Menu("gif", editor=GIF), via.upload_then_start("a3 batched", slots=DIY_SLOTS), confirm=read.mode)
 
     on_connect = read.on_connect(
         ConnectRead(Read.BRIGHTNESS, optional=False, unless_known=False),

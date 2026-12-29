@@ -17,12 +17,15 @@ const drawing = (pattern: number): Extract<EffectContent, { kind: "drawing" }> =
 });
 const catalogue: DeviceCatalogue = {
   grouped_positions: 10, bulb_colours: true,
+  ...location.search.includes("no-drawing") ? {} : {
+    grouped_canvas: true, grouped_starts: { colours: [[255, 159, 10], [255, 69, 58], [94, 92, 230]], background: [0, 0, 0] },
+  },
   custom_kinds: ["grouped", "palette", "static_rgb", ...location.search.includes("no-drawing") ? [] : ["drawing" as const]], painted: null, music: null, video: null, layered: null, layer_limits: null,
   drawing: location.search.includes("no-drawing") ? undefined : bulb(drawing(0)),
   palette: {
     effects: ["Flow", "Chase"].map((label, i) => ({
       id: label.toLowerCase(), label, family: i + 1, styles: i ? [{ id: "cycle", label: "Cycle", style: 0 }]
-        : [{ id: "down", label: "Down", style: 0 }, { id: "up", label: "Up", style: 3 }],
+        : [{ id: "down", label: "Down", style: 0, motion: "down" }, { id: "up", label: "Up", style: 3, motion: "up" }],
       supports_multi: false, rate: "speed", rate_min: 0, multi_rate_min: 0, rate_default: 50, rate_max: 100, category: "single_layer",
     })),
     default_palette: [[38, 215, 197], [51, 103, 238]], palette_min: 1, palette_max: 8, multi_max: 5, speed_min: 0, speed_max: 100,

@@ -319,7 +319,7 @@ export class GoveeMusicProfileEditor extends LitElement {
       ? typeof selected === "string" ? this.settings.part_palettes?.[target]?.[selected] : undefined
       : this.settings.palette;
     if (!bounds) return nothing;
-    const label = target ? `${parameterLabel(target)} colours` : "Music colours";
+    const label = target ? `${this.settings.parameters[target]?.label} colours` : "Music colours";
     const current = (target && this.content.part_palettes?.[target]) || this.content.palette;
     const change = (palette?: RGB[], interaction: LivePreviewInteraction = "committed") => {
       this.updateContent(content => {
@@ -355,7 +355,7 @@ export class GoveeMusicProfileEditor extends LitElement {
     update = (key: string, value: boolean | number | string | RGB | null) => this.updateParameter(key, value)) {
     if (!settings) return nothing;
     return Object.entries(settings.parameters).map(([key, spec]) => {
-      const label = parameterLabel(key);
+      const { label } = spec;
       if (spec.kind === "colour") {
         const raw = content.parameters[key];
         const colour = raw === null || Array.isArray(raw) ? raw as RGB | null : spec.default;
@@ -367,7 +367,7 @@ export class GoveeMusicProfileEditor extends LitElement {
         return html`
           <div class="field">
             <govee-single-colour-field
-              label=${key === "background" ? "Background colour" : label}
+              label=${label}
               .colour=${colour ?? [0, 0, 0]}
               .disabled=${this.disabled}
               @colour-changing=${(event: CustomEvent<{ colour: RGB }>) => change(event, "changing")}
@@ -404,7 +404,7 @@ export class GoveeMusicProfileEditor extends LitElement {
             @change=${(event: Event) => update(key, (event.target as HTMLSelectElement).value)}
           >
             ${spec.options.map((option, index) => html`
-              <option value=${option} .selected=${option === selected}>${(spec.kind === "select" && spec.option_labels?.[index]) || parameterLabel(option)}</option>
+              <option value=${option} .selected=${option === selected}>${spec.kind === "select" ? spec.option_labels[index] : option}</option>
             `)}
           </select>
         </label>
@@ -553,11 +553,6 @@ function booleanParameter(
   fallback: boolean,
 ): boolean {
   return typeof parameters[key] === "boolean" ? (parameters[key] as boolean) : fallback;
-}
-
-function parameterLabel(key: string): string {
-  if (key === "two_way") return "Two-way";
-  return key.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
 }
 
 declare global {

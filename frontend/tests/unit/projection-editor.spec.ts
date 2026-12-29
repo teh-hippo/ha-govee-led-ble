@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeProjection, projectionLabel } from "../../src/projection-editor";
+import { decodeProjection, projectionLabel, type ProjectionControls } from "../../src/projection-editor";
 
 const sky = { kind: "projection", mode: "simple", motion: "starry_sky", layer: "movement", speed: 0, colours: [[0, 255, 0]] };
 const fade = { ...sky, motion: "gradient", layer: "unified", direction: "down" };
@@ -8,11 +8,18 @@ const coarse = { enabled: false, brightness: 100, pattern: "rainbow", speed: 0, 
 const aurora = { enabled: true, speed: 100, direction: "up", coarse, fine: { ...coarse, enabled: true, pattern: "twinkle" } };
 const advanced = { kind: "projection", mode: "advanced", stars, aurora };
 
+const controls: ProjectionControls = {
+  patterns: ["twinkle"], directions: ["up"], palette: [1, 8], speed: [0, 100], level: [1, 100],
+  labels: { coarse: "Waves" }, headings: {},
+};
+const label = (value: unknown) => projectionLabel(decodeProjection(value), controls);
+
 describe("projection documents", () => {
   it("distinguishes simple presets without inventing a sky direction", () => {
     expect(decodeProjection(sky)).toStrictEqual(sky);
-    expect(projectionLabel(decodeProjection(fade))).toBe("Gradient · Unified");
-    expect(projectionLabel(decodeProjection({ ...fade, motion: "alternate", layer: "movement" }))).toBe("Alternate · Movement");
+    expect(label(fade)).toBe("Gradient · Unified");
+    expect(label({ ...fade, motion: "alternate", layer: "movement" })).toBe("Alternate · Movement");
+    expect(label({ ...fade, layer: "coarse" })).toBe("Gradient · Waves");
   });
 
   it("keeps inactive component settings independent of the catalogue", () => {

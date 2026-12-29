@@ -1,6 +1,7 @@
 """Each music selector keeps its own colour and style positions."""
 
 from collections.abc import Callable
+from functools import partial
 
 import pytest
 from kaitaistruct import KaitaiStructError
@@ -41,13 +42,15 @@ def test_masked_music_rhythm_style_is_not_added_to_companion_modes() -> None:
     ("mode", "prefix"), [(0, "3305010031"), (3, "3305010331"), (1, "3305010131123456"), (2, "3305010231123456")]
 )
 def test_plain_music_has_no_colour_flag(mode: int, prefix: str) -> None:
-    packet = plain_music.music_selector(mode, 49, colour=(18, 52, 86))
+    packet = plain_music.music_selector(mode, 49, automatic=(1, 2, 3), colour=(18, 52, 86))
     expected = bytes.fromhex(prefix)
     assert packet[:-1] == expected + bytes(19 - len(expected))
     assert parse(plain_music.Music, packet).body.mode_id == mode
 
 
-@pytest.mark.parametrize("writer", [plain_music.music_selector, masked_music.music_selector])
+@pytest.mark.parametrize(
+    "writer", [partial(plain_music.music_selector, automatic=(1, 2, 3)), masked_music.music_selector]
+)
 def test_music_selectors_refuse_out_of_range_sensitivity(writer: Callable[..., bytes]) -> None:
     with pytest.raises(KaitaiStructError):
         writer(1, 100)

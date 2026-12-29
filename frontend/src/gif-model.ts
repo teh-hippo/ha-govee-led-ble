@@ -1,5 +1,5 @@
 /** The light's grid, and the bytes the kept pictures may add up to. */
-export interface GifCatalogue { width: number; height: number; budget: number }
+export interface GifCatalogue { width: number; height: number; budget: number; bits: [number, number, number] }
 /** A frame as the light stores it: a PNG in base64, and its milliseconds. */
 export interface GifFrame { image: string; duration: number }
 export interface GifContent { kind: "gif"; frames: GifFrame[] }
@@ -207,14 +207,15 @@ function chunk(kind: string, body: Uint8Array): Uint8Array {
   return out;
 }
 
-/** The picture as the light's drawing surface keeps it: RGB565, exported as an unfiltered 8-bit RGB PNG. */
-export async function pngFrame(pixels: Uint8Array, width: number): Promise<Uint8Array> {
+/** The picture at the colour depth the light keeps, exported as an unfiltered 8-bit RGB PNG. */
+export async function pngFrame(pixels: Uint8Array, width: number, bits: GifCatalogue["bits"]): Promise<Uint8Array> {
   const height = pixels.length / 3 / width;
   const rows = new Uint8Array(height * (width * 3 + 1));
   for (let row = 0; row < height; row++) {
     for (let index = 0; index < width * 3; index++) {
       const value = pixels[row * width * 3 + index];
-      rows[row * (width * 3 + 1) + 1 + index] = index % 3 === 1 ? (value >> 2 << 2) + (value >> 6) : (value >> 3 << 3) + (value >> 5);
+      const depth = bits[index % 3];
+      rows[row * (width * 3 + 1) + 1 + index] = (value >> (8 - depth) << (8 - depth)) + (value >> depth);
     }
   }
   const header = new Uint8Array(13);
@@ -259,7 +260,7 @@ function thinFrames(frames: Picture[], delays: number[], catalogue: Pick<GifCata
 /** The crop of every frame as the light's pictures, keeping as many as fit in one upload. */
 export async function gifContent(gif: DecodedGif, catalogue: GifCatalogue, crop: GifCrop): Promise<GifContent> {
   const pictures = await Promise.all(cropFrames(gif, catalogue, crop).map(async ({ pixels, delay }) => ({
-    image: await pngFrame(pixels, catalogue.width), duration: delay,
+    image: await pngFrame(pixels, catalogue.width, catalogue.bits), duration: delay,
   })));
   return {
     kind: "gif",
@@ -287,7 +288,8 @@ export function decodeGifContent(value: Record<string, unknown>): GifContent {
 }
 
 export function decodeGifCatalogue(value: unknown): GifCatalogue {
-  const { width, height, budget } = (value ?? {}) as Record<string, unknown>;
+  const { width, height, budget, bits } = (value ?? {}) as Record<string, unknown>;
   if (![width, height, budget].every(number => Number.isInteger(number) && Number(number) >= 1)) throw new Error("The GIF catalogue needs a width, height and budget.");
-  return { width: Number(width), height: Number(height), budget: Number(budget) };
+  if (!Array.isArray(bits) || bits.length !== 3 || !bits.every(depth => Number.isInteger(depth) && depth >= 4 && depth <= 8)) throw new Error("The GIF catalogue needs a colour depth.");
+  return { width: Number(width), height: Number(height), budget: Number(budget), bits: bits as GifCatalogue["bits"] };
 }

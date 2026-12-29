@@ -68,6 +68,8 @@ def _body(speed: int, direction: str, stars: Stars, coarse: Aurora, fine: Aurora
 
 _CHANNELS = ("unified", "coarse", "fine")
 _STARS = ("flicker", "movement")
+_LABELS = {"coarse": "Waves", "fine": "Flows"}  # choices not called by their own names
+_HEADINGS = {**dict.fromkeys(_STARS, "Stars"), **dict.fromkeys(_CHANNELS, "Aurora")}
 _MAX_COLOURS = 8
 _RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255), (139, 0, 255))
 
@@ -215,6 +217,8 @@ PROJECTION = Editor(
             "palette": [1, _MAX_COLOURS],
             "speed": [0, 100],
             "level": [1, 100],
+            "labels": _LABELS,
+            "headings": _HEADINGS,
         },
     },
     encode,

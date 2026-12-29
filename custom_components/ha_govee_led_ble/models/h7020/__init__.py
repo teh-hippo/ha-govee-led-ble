@@ -18,6 +18,8 @@ from .effects import LAYERS, MUSIC, PALETTE
 from .power import POWER_MEMORY
 from .status import ON_CONNECT
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1")
 name_chosen = False
 connection = Connection(
@@ -39,6 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=bulbs)
     yield spec.colour_pieces((bulbs.count or 0) if read.configured else 0)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.settings(installation)
 
     yield spec.light(
@@ -66,7 +69,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
     layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)
     yield spec.design(unit.menu.layers(LAYERS), layers.with_authored_before_write_interval(0.0), confirm=read.mode)
 

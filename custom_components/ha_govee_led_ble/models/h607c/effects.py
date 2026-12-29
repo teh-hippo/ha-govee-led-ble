@@ -55,6 +55,7 @@ _GLOW = PaletteFamily(
     "Gleam",
     _DEFAULT,
     secondary_bounds=(1, 1),
+    secondary_default=NO_COLOUR,
     palette_max=8,
     supports_multi=True,
     palette_min=1,

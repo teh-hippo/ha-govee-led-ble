@@ -62,6 +62,9 @@ export interface DeviceCatalogue {
   gif?: GifCatalogue;
   bulb_colours?: boolean;
   grouped_positions?: number;
+  grouped_canvas?: boolean;  // the Canvas edits groups of bulbs, not the whole string
+  /** Where a drawn bulb look starts: its one or three colours, top first, and what lies behind them. */
+  grouped_starts?: { colours: [RGB, RGB, RGB]; background: RGB };
   scene_groups?: SceneGroupsCatalogue;
   music: MusicCatalogue | null;
   video: VideoCatalogue | null;
@@ -344,10 +347,10 @@ export interface MusicProfileContent {
   colour_target?: string | null;
 }
 export type MusicParameterSpec =
-  | { kind: "number"; default: number; min: number; max: number; options: []; counted: boolean }
-  | { kind: "switch"; default: boolean; min: 0; max: 0; options: [] }
-  | { kind: "select"; default: string; min: 0; max: 0; options: string[]; option_labels?: string[] }
-  | { kind: "colour"; default: RGB | null; allow_none?: boolean };
+  | { kind: "number"; label: string; default: number; min: number; max: number; options: []; counted: boolean }
+  | { kind: "switch"; label: string; default: boolean; min: 0; max: 0; options: [] }
+  | { kind: "select"; label: string; default: string; min: 0; max: 0; options: string[]; option_labels: string[] }
+  | { kind: "colour"; label: string; default: RGB | null; allow_none?: boolean };
 export interface MusicPalette {
   min: number;
   max: number;
@@ -377,6 +380,7 @@ export interface RetainedMusicEdit {
 export type RelativeBrightness = Record<string, number>;
 export type VideoRelativeBrightnessEdge = "left" | "top" | "right" | "bottom";
 export interface VideoBlankScreenPolicySpec {
+  detections: { value: number; label: string }[];
   timer_choices: { low_brightness: number[]; same_tone: number[] };
   default_detection: number;
   default_low_brightness_seconds: number;
@@ -586,7 +590,8 @@ export interface DiyEffectFamily {
   switch_label?: string;
   switch_default?: boolean;
   secondary?: [number, number];
-  line_width?: boolean;
+  line_width?: { options: { value: number; label: string }[]; default: number };
+  style_label?: string;
   secondary_default?: RGB;
   secondary_label?: string;
   secondary_styles?: number[];
@@ -602,7 +607,7 @@ export interface DiyEffectFamily {
   supports_multi: boolean;
   palette_max?: number;
   palette_min?: number;
-  styles: { id: string; label: string; style: number; palette_min?: number }[];
+  styles: { id: string; label: string; style: number; palette_min?: number; motion?: "up" | "down" | "both" }[];
 }
 export interface EffectStudioModeOption { id: string; label: string }
 export interface CatalogueTemplate {

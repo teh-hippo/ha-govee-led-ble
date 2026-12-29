@@ -4,6 +4,7 @@ from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, DrawingMode, Layer, colour_groups
 from ...protocol.writers.effect_bodies import Subtype
+from .. import action_labels
 from ..authoring import Slider
 from ..drawing import Canvas, Drawing
 from ..vocab import RED
@@ -12,6 +13,21 @@ _WIRE = schema_root("h7046")
 _WORD = 2
 _HEADER = 1 + RGB_SIZE + 3  # discriminator, background, brightness, mode, count
 _RECORD = 1 + _WORD + 5 + _WORD + 4  # kind, data length, controls, duration, reserved
+_ACTION_NAMES = dict(
+    enumerate(
+        (
+            action_labels.FLASH,
+            action_labels.UP,
+            action_labels.DOWN,
+            action_labels.LEFT,
+            action_labels.RIGHT,
+            action_labels.UPPER_LEFT,
+            action_labels.UPPER_RIGHT,
+            action_labels.LOWER_LEFT,
+            action_labels.LOWER_RIGHT,
+        )
+    )
+)
 
 
 def _body(_canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: tuple[Layer, ...]) -> bytes:
@@ -35,6 +51,7 @@ DRAWING = Drawing(
     _body,
     duration=Slider(100, 30000, 2000),
     actions={"all": tuple(range(9))},
+    action_names=_ACTION_NAMES,
     slowest=0,
     modes=("overlay", "animation"),
     ordered=(("animation", "frame"),),

@@ -11,6 +11,8 @@ from .projection import PROJECTION
 from .scenes import SCENES
 from .sounds import SOUNDS
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -45,7 +47,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(*SOUNDS)
     yield spec.design(
         unit.menu.projection(editor=PROJECTION),
-        via.upload_then_start("a3", require=read.prefix_status, confirm_start=True),
+        via.upload_then_start("a3", require=read.prefix_status, confirm_start=True, slots=DIY_SLOTS),
         confirm=read.mode,
     )
 

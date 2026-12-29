@@ -17,6 +17,8 @@ from ..vocab import (
     separation,
 )
 
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
 _SPRAWL = MusicMode(
     "sprawl",
     MusicCode.sprawl,
@@ -123,12 +125,19 @@ def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_INLINE,
         *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
-            piano_keys(lights, keys=Span(9, 120, 60), gradient=False, speed=35, colours=(1, 8)),
-            fountain(lights, fewest_pieces=0, direction="two_way", colours=(1, 8)),
+            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
+            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
+            piano_keys(lights, keys=Span(9, 120, 60), gradient=False, speed=35, palette=MUSIC_PALETTE, colours=(1, 8)),
+            fountain(
+                lights,
+                fewest_pieces=0,
+                direction="two_way",
+                palette=MUSIC_PALETTE,
+                directions=FOUNTAIN_DIRECTIONS,
+                colours=(1, 8),
+            ),
             # The piece count is fixed by the strip; only the speed can be changed.
-            day_and_night(28, count=None, speed=Span(1, 40, 28), gradient=False, colours=(1, 8)),
+            day_and_night(28, count=None, speed=Span(1, 40, 28), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
             _BLOOM,
             _SHINY,
         ),

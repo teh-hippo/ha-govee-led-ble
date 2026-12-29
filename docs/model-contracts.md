@@ -169,10 +169,11 @@ against its schema, including reports the lamp sends without a request.
   family is offered only where the family's body format is also in `effects`, with its start; Studio's categories for
   it come from the templates whose family the identity runs, never granted wholesale.
   A palette effect with the lamp's own body is an `OwnPaletteFamily` in the lamp's ordinary `PaletteSpec`.
-- **Geometry and recipes:** `Resolved.geometry` holds `Geometry(sections, lights, fit_layered, configured_strings)`, where
+- **Geometry and recipes:** `Resolved.geometry` holds `Geometry(sections, lights, layer_fit, configured_strings)`, where
   `sections` is a fixed count or a `SectionLayout` resolved from the installed light count or configured strings times
-  lights per string. `lights` is the nominal physical light count, and `fit_layered` fits authored layered uploads to
-  the resolved light count.  Layered presets that follow the light count are a function of it.
+  lights per string. `lights` is the nominal physical light count, and `layer_fit` is the lamp's
+  own rules for fitting authored layers to the resolved light count; without them, layers are sent as they are.
+  Layered presets that follow the light count are a function of it.
   Templates use the current count without free-form fitting, edited or not.
 - **Layer templates:** each `LayeredPreset` holds a `TemplateEditor`: the lamp's base layers, a function that applies the
   settings, and each setting (`Colours`, `Level`, `Interval` or `Choice`) with its range and start.  The lamp's folder

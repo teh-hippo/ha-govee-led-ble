@@ -17,6 +17,8 @@ from .effects import PALETTE
 from .music import MUSIC
 from .own import BAR_POWER, OWN
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1")
 name_chosen = False
 
@@ -44,6 +46,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=14)
     yield spec.colour_pieces(5)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -69,7 +72,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
     yield spec.design(
         unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),

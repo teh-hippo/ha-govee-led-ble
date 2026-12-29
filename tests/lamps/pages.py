@@ -20,6 +20,8 @@ from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import strip_music
 
+DIY_SLOTS = (1, 240)
+
 
 def _scene_menu() -> SceneMenu:
     models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
@@ -72,9 +74,12 @@ def describe(
         keeps_choices=False,
         keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
+    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(read.mode, read.sections(4 if four else 3, colour_only=False, combined=False, colour=None))
 

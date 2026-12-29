@@ -9,9 +9,9 @@ from ..vocab import (
 )
 from .palette import ChromaticFamily, Effect
 
-_UP = PaletteSubstyle(3, "up", "Up")
+_UP = PaletteSubstyle(3, "up", "Up", motion="up")
 
-_DOWN = PaletteSubstyle(4, "down", "Down")
+_DOWN = PaletteSubstyle(4, "down", "Down", motion="down")
 
 _CYCLE = PaletteSubstyle(9, "cycle", "Cycle")
 
@@ -128,7 +128,7 @@ PALETTE = PaletteSpec(
             "Graffiti",
             Effect.colour_wall,
             substyles=(
-                PaletteSubstyle(5, "both", "Both directions"),
+                PaletteSubstyle(5, "both", "Both directions", motion="both"),
                 _UP,
                 _DOWN,
                 PaletteSubstyle(6, "random", "Random"),

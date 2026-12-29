@@ -124,8 +124,8 @@ def _recipes(model: Resolved) -> list[str]:
             errors.append("section layout max_lights must be positive")
         if not has_lights and not (lights is None and Read.PHYSICAL_IC_COUNT in model.product.required_reads):
             errors.append("section layout needs a positive nominal light count")
-    if model.geometry.fit_layered and lights is not None and not has_lights:
-        errors.append("fit_layered needs a positive light count")
+    if model.geometry.layer_fit and lights is not None and not has_lights:
+        errors.append("layer_fit needs a positive light count")
     if any(callable(design.editor.choices) for design in model.designs) and not has_lights:
         errors.append("layered recipe needs a positive light count")
     return errors
@@ -597,8 +597,8 @@ def _authoring(model: Resolved) -> list[str]:
         errors.append("palette specification has no palette effect route")
     if model.layered_presets and EffectKind.LAYERED not in model.effects:
         errors.append("layered presets have no layered effect route")
-    if model.geometry.fit_layered and EffectKind.LAYERED not in model.effects:
-        errors.append("fit_layered has no layered effect route")
+    if model.geometry.layer_fit and EffectKind.LAYERED not in model.effects:
+        errors.append("layer_fit has no layered effect route")
     for kind, route in model.effects.items():
         destination = route.destination_range is not None and route.fixed_code is None
         if route.editor is not None and (
@@ -720,7 +720,7 @@ def _identity(model: Product) -> list[str]:
     justified = used | {Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID}
     if any(
         isinstance(raw.geometry.sections, SectionLayout)
-        or raw.geometry.fit_layered
+        or raw.geometry.layer_fit
         or any(callable(design.editor.choices) for design in raw.designs)
         or (raw.music_spec is not None and not isinstance(raw.music_spec.programmes, tuple))
         or raw.paint is not None

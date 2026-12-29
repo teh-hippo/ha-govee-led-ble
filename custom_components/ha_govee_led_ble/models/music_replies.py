@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import Rgb
-from .music import RED, MusicCode
+from .music import MusicCode
 from .static_colour import rgb
 from .status import ColourMode
 
@@ -84,25 +84,31 @@ def every_colour_inline(data: Any) -> MusicReading:
     return MusicReading(_code(body), _detail(body, fixed))
 
 
-def bar_colours(data: Any) -> MusicReading:
+@dataclass(frozen=True, slots=True)
+class BarColours:
     """The reply names a colour for each bar, black for one without, so it names one only when they agree.
 
-    The next effect starts in the left bar's colour, or in automatic colour if that is what the lamp reports.
+    The next effect starts in the left bar's colour, `black_left` where that bar has none, or in automatic colour
+    if that is what the lamp reports.
     """
-    body = data.mode_body
-    reading = described(body)
-    detail = reading.detail
-    fixed = getattr(body, "has_fixed_colour", None)
-    if detail is None or fixed is None:
-        return reading
-    if not fixed:
-        return replace(reading, fields={"music_colour_kept": None})
-    left = rgb(body.bar_colours[0])
-    reading = replace(reading, fields={"music_colour_kept": RED if left == _BLACK else left})
-    colours = {rgb(colour) for colour in body.bar_colours} - {_BLACK}
-    if len(colours) != 1:
-        return reading
-    return replace(reading, detail=replace(detail, colour=colours.pop(), complete=True))
+
+    black_left: Rgb
+
+    def __call__(self, data: Any) -> MusicReading:
+        body = data.mode_body
+        reading = described(body)
+        detail = reading.detail
+        fixed = getattr(body, "has_fixed_colour", None)
+        if detail is None or fixed is None:
+            return reading
+        if not fixed:
+            return replace(reading, fields={"music_colour_kept": None})
+        left = rgb(body.bar_colours[0])
+        reading = replace(reading, fields={"music_colour_kept": self.black_left if left == _BLACK else left})
+        colours = {rgb(colour) for colour in body.bar_colours} - {_BLACK}
+        if len(colours) != 1:
+            return reading
+        return replace(reading, detail=replace(detail, colour=colours.pop(), complete=True))
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:

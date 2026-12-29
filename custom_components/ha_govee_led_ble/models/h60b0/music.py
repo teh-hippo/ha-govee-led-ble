@@ -161,6 +161,7 @@ MUSIC = counted_palette(
         top="bloom",
         side="stippling",
         label=music_labels.CUSTOM,
+        palette=MUSIC_PALETTE,
         colours=(1, 8),
     ),
     upload=music_body,

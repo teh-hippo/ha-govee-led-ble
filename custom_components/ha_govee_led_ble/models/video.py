@@ -245,6 +245,8 @@ class BlankScreenControl:
 def timed_blank_screen(low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices) -> BlankScreenControl:
     """A blank screen is one tone by default, after a delay for each detection."""
     policy = BlankScreenPolicy(int(video_settings.Video.BlankScreenDetection.same_tone), low_brightness, same_tone)
+    if policy.detection not in {detection.code for detection in timers.detections}:
+        raise ValueError("the default blank-screen detection is not offered")
     return BlankScreenControl(policy, timers, encode=_timed_blank_screen, evidence=ACK)
 
 

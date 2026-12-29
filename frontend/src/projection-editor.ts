@@ -7,7 +7,13 @@ type Stars = { enabled: boolean; brightness: number; flicker: boolean; flicker_s
 type Aurora = { enabled: boolean; speed: number; direction: string; coarse: Layer; fine: Layer };
 type Simple = { kind: "projection"; mode: "simple"; motion: string; layer: string; direction?: string; speed: number; colours: RGB[] };
 export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
-export interface ProjectionControls { patterns: string[]; directions: string[]; palette: Limits; speed: Limits; level: Limits }
+export interface ProjectionControls {
+  patterns: string[]; directions: string[]; palette: Limits; speed: Limits; level: Limits;
+  /** Choices not called by their own names. */
+  labels: Record<string, string>;
+  /** The heading over each simple layer choice. */
+  headings: Record<string, string>;
+}
 
 function check(valid: boolean): asserts valid {
   if (!valid) throw new Error("Malformed Effect Studio server payload: projection is invalid.");
@@ -28,7 +34,11 @@ function text(value: unknown): asserts value is string {
 }
 
 export function decodeProjectionControls(value: unknown): ProjectionControls {
-  const controls = fields(value, ["patterns", "directions", "palette", "speed", "level"]);
+  const controls = fields(value, ["patterns", "directions", "palette", "speed", "level", "labels", "headings"]);
+  for (const names of [controls.labels, controls.headings]) {
+    check(typeof names === "object" && names !== null);
+    Object.values(names).forEach(text);
+  }
   for (const choices of [controls.patterns, controls.directions]) {
     check(Array.isArray(choices) && choices.length > 0);
     choices.forEach(text);
@@ -90,20 +100,18 @@ export function decodeProjection(value: unknown): ProjectionContent {
   return result;
 }
 
-const channelNames: Record<string, string> = { coarse: "Waves", fine: "Flows" };
-
-function title(value: string) {
-  return channelNames[value] ?? value.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
+function title(value: string, labels?: Record<string, string>) {
+  return labels?.[value] ?? value.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
-export function projectionLabel(content: ProjectionContent): string {
-  return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.layer)}`;
+export function projectionLabel(content: ProjectionContent, controls: ProjectionControls): string {
+  return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.layer, controls.labels)}`;
 }
 
 export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
   disabled: boolean, change: (content: ProjectionContent) => void) {
   if (!controls) return nothing;
-  const { patterns, directions, palette, speed: speeds, level } = controls;
+  const { patterns, directions, palette, speed: speeds, level, labels, headings } = controls;
   function slider(label: string, value: number, update: (value: number) => void, [minimum, maximum]: Limits = speeds) {
     return html`<govee-slider-control .label=${label} .value=${value} .minimum=${minimum} .maximum=${maximum} .disabled=${disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: number }>) => update(detail.value)}
@@ -111,7 +119,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
   }
   function options<T extends string>(label: string, values: readonly T[], value: T, update: (value: T) => void, locked = false) {
     return html`<govee-segmented-control .label=${label} .value=${value} .disabled=${disabled || locked}
-      .options=${values.map(item => ({ value: item, label: title(item) }))}
+      .options=${values.map(item => ({ value: item, label: title(item, labels) }))}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}
     ></govee-segmented-control>`;
   }
@@ -126,7 +134,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
   if (content.mode === "simple") {
     const layers = defaults.flatMap(item => item.mode === "simple" && item.motion === content.motion ? [item.layer] : []);
     return html`<section class="editor">
-      ${options(starEffects.some(effect => effect === content.layer) ? "Stars" : "Aurora", layers, content.layer,
+      ${options(headings[content.layer], layers, content.layer,
         layer => change({ ...content, layer }))}
       ${content.direction === undefined ? nothing
         : options("Direction", directions, content.direction, direction => change({ ...content, direction }))}
@@ -142,7 +150,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     const part = aurora[key];
     const update = (patch: Partial<Layer>) => setAurora({ [key]: { ...part, ...patch } });
     return html`<section class="parameter-group">
-      ${enabled(title(key), part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
+      ${enabled(title(key, labels), part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
       ${part.enabled ? html`
         ${slider("Brightness", part.brightness, brightness => update({ brightness }), level)}
         ${options("Pattern", patterns, part.pattern, pattern => update({ pattern }))}

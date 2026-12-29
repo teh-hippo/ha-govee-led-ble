@@ -102,7 +102,7 @@ from .music_effects import (
     separation,
 )
 from .music_replies import (
-    bar_colours,
+    BarColours,
     described_music,
     every_colour_inline,
     single_music,
@@ -373,9 +373,21 @@ class BlankScreenPolicy:
     same_tone_seconds: int
 
 
-class BlankScreenTimerChoices(NamedTuple):
-    """Delays offered for explicit edits, in seconds; not limits on register values."""
+class BlankDetection(NamedTuple):
+    """One way of telling that the screen is blank: its number in the policy and its name."""
 
+    code: int
+    label: str
+
+
+LOW_BRIGHTNESS_DETECTION = BlankDetection(1, "Low brightness")
+SAME_TONE_DETECTION = BlankDetection(2, "Same tone")
+
+
+class BlankScreenTimerChoices(NamedTuple):
+    """What an explicit edit offers: the detections, and the delays in seconds, which are not limits on the register."""
+
+    detections: tuple[BlankDetection, ...]
     low_brightness: tuple[int, ...]
     same_tone: tuple[int, ...]
 
@@ -401,6 +413,7 @@ __all__ = [
     "INDIVIDUAL_SWITCHES",
     "INSTALLATION_DIAGRAMS",
     "LONG_STRIP_LIGHTS",
+    "LOW_BRIGHTNESS_DETECTION",
     "MOVIE",
     "MUSIC_PALETTE",
     "MUSIC_PALETTE_MAX",
@@ -422,10 +435,13 @@ __all__ = [
     "PALETTE_STREAM",
     "RED",
     "RGB_WHITE",
+    "SAME_TONE_DETECTION",
     "STRING_COUNTS",
     "VIOLET",
     "YELLOW",
+    "BarColours",
     "BarMask",
+    "BlankDetection",
     "BlankScreenTimerChoices",
     "Capability",
     "Clock",
@@ -489,7 +505,6 @@ __all__ = [
     "VideoSettings",
     "WhiteBalanceGains",
     "Writers",
-    "bar_colours",
     "brightness_block",
     "bulb_spin_layers",
     "calm_by_default",

@@ -21,6 +21,8 @@ from .music import MUSIC, music_reply, selector
 from .paint import PAINT
 from .video import BLANK_SCREEN_TIMERS, EDGE_LEVELS, WHITE_BALANCE, video
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(
@@ -50,6 +52,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -96,9 +99,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.sync(via.video_group, max_members=7, same_brightness=True)
     else:
         yield spec.sync(via.separate_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     yield spec.design(
-        unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
+    yield spec.design(
+        unit.menu.paint(lights, PAINT),
+        via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
+        confirm=read.mode,
     )
     yield spec.design(
         unit.menu.layers,

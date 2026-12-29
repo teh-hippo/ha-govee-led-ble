@@ -17,6 +17,8 @@ from .music import MUSIC
 from .presets import PRESETS
 from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, shown_sections
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
@@ -76,9 +78,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     if unit.protocol == "1/3":
-        yield spec.design(Menu("section_fade", editor=SECTION_FADES), via.upload_then_start, confirm=read.mode)
+        yield spec.design(
+            Menu("section_fade", editor=SECTION_FADES), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        )
     else:
-        yield spec.design(Menu("source_fade", editor=SOURCE_FADES), via.upload_then_start, confirm=read.mode)
+        yield spec.design(
+            Menu("source_fade", editor=SOURCE_FADES), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        )
     yield PARTS_WITH_EXCHANGE if unit.protocol == "1/1" else PARTS
     yield PRESETS
     yield spec.reports(read.sections(4, shown=shown_sections, colour_only=False, combined=False, colour=None))

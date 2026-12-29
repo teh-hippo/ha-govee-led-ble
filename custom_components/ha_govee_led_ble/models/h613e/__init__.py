@@ -21,6 +21,8 @@ from ..vocab import (
 )
 from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("10/1", "10/2", "65535/255")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -41,7 +43,11 @@ def _picker_palettes(unit: Unit) -> bool:
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, pair = unit.firmware, unit.protocol
     ten = pair in ("10/1", "10/2")
-    upload = via.strip_palette_upload if ten else via.counted_upload_then_start.with_before_write_interval(0.12)
+    upload = (
+        via.strip_palette_upload(slots=DIY_SLOTS)
+        if ten
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+    )
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
     yield spec.colour_pieces(1)

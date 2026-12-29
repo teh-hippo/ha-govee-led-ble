@@ -23,6 +23,8 @@ from .paint import PAINT
 from .palette import PALETTE
 from .templates import templates
 
+DIY_SLOTS = (1, 240)
+
 # What its short list calls the scenes that the catalogue names with a variant letter.
 _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
@@ -57,6 +59,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
@@ -102,12 +105,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1 else via.upload_then_start,
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        if protocol_1
+        else via.upload_then_start(slots=DIY_SLOTS),
         confirm=read.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     # The sketch tab starts Paint as number 800 on every firmware; with section brightness the DIY page offers any slot.
-    paint = via.upload_then_start if levels else via.upload_then_start(fixed=800)
+    paint = via.upload_then_start(slots=DIY_SLOTS) if levels else via.upload_then_start(fixed=800)
     yield spec.design(unit.menu.paint(lights, PAINT), paint.with_before_write_interval(wait_on_1x), confirm=read.mode)
     if levels or fw.at_least("1.04.00") or pair == "1/2":
         layers = via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x)

@@ -38,6 +38,7 @@ class TextRules:
     """The text layers a lamp draws."""
 
     characters: str
+    hint: str  # what those characters are, in words
     max_length: int
     sizes: tuple[str, ...]  # the first of each is where a new layer starts
     positions: tuple[str, ...]
@@ -48,6 +49,7 @@ class TextRules:
     def studio(self) -> dict[str, Any]:
         return {
             "characters": self.characters,
+            "hint": self.hint,
             "max_length": self.max_length,
             "sizes": list(self.sizes),
             "positions": list(self.positions),
@@ -102,7 +104,7 @@ class Drawing:
     background: Rgb
     brightness: Slider
     durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
-    action_names: Mapping[int, str] = field(default_factory=dict)  # where the lamp names its actions differently
+    action_names: Mapping[int, str] = field(kw_only=True)  # what the lamp calls each action it offers
     targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
     # The speed a still layer takes when it starts moving; None where the lamp has no still layers.
     moving_speed: int | None = field(kw_only=True)
@@ -113,6 +115,12 @@ class Drawing:
     subtype: int = field(kw_only=True)
     text: TextRules | None = None
     pictures: bool = field(kw_only=True)  # a still picture can fill a painted layer
+
+    def __post_init__(self) -> None:
+        offered = {action for actions in self.actions.values() for action in actions}
+        offered.update(self.text.actions if self.text else ())
+        if unnamed := offered - self.action_names.keys():
+            raise ValueError(f"drawing actions {sorted(unnamed)} have no name")
 
     @property
     def editor(self) -> Editor:

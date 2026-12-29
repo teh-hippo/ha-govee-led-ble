@@ -21,6 +21,7 @@ from ..models.vocab import (
 )
 from ..protocol.converters import PERCENT_MAX
 
+_OPTION_WORDS = {"two_way": "Two-way"}  # option names that are not just their words
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
     VideoSetting.SOUND_EFFECTS,
@@ -176,6 +177,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
                     "id": style.key,
                     "label": style.label,
                     "style": style.code,
+                    **({"motion": style.motion} if style.motion else {}),
                     **({"palette_min": style.palette_min} if (style.palette_min or 0) > family.palette_min else {}),
                 }
                 for style in family.substyles
@@ -250,13 +252,7 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
         **({"palette": _music_palette(mode)} if mode.preset else {}),
         "style": mode.supports_calm,
         "calm_default": mode.default_calm,
-        "parameters": {
-            key: {
-                **_music_parameter(spec),
-                **({"option_labels": [choice.label for choice in mode.parts[key]]} if key in mode.parts else {}),
-            }
-            for key, spec in mode.parameters.items()
-        },
+        "parameters": {key: _music_parameter(mode, key, spec) for key, spec in mode.parameters.items()},
         "evidence": "model music preset",
     }
 
@@ -267,16 +263,29 @@ def _music_palette(mode: MusicMode) -> dict[str, Any]:
     return {"min": minimum, "max": maximum, "default": [list(colour) for colour in mode.preset.palette]}
 
 
-def _music_parameter(spec: MusicParameterSpec) -> dict[str, Any]:
+def _words(name: str) -> str:
+    if name in _OPTION_WORDS:
+        return _OPTION_WORDS[name]
+    text = name.replace("_", " ")
+    return text[:1].upper() + text[1:]
+
+
+def _music_parameter(mode: MusicMode, name: str, spec: MusicParameterSpec) -> dict[str, Any]:
     default = list(spec.default) if isinstance(spec.default, tuple) else spec.default
+    label = _words(name)
     if spec.kind == "colour":
-        return {"kind": spec.kind, "default": default, "allow_none": spec.allow_none}
+        # A colour setting says that it is one.
+        label = label if "colour" in label.lower() else f"{label} colour"
+        return {"kind": spec.kind, "label": label, "default": default, "allow_none": spec.allow_none}
+    parts = mode.parts.get(name)
     return {
         "kind": spec.kind,
+        "label": label,
         "default": default,
         "min": spec.minimum,
         "max": spec.maximum,
         "options": list(spec.options),
+        "option_labels": [choice.label for choice in parts] if parts else [_words(option) for option in spec.options],
         **({"counted": spec.counted} if spec.kind == "number" else {}),
     }
 
@@ -414,7 +423,16 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                 "default_detection": policy.detection,
                 "default_low_brightness_seconds": policy.low_brightness_seconds,
                 "default_same_tone_seconds": policy.same_tone_seconds,
-                "timer_choices": blank.timers._asdict() if blank.timers else None,
+                "detections": [
+                    {"value": offered.code, "label": offered.label}
+                    for offered in (blank.timers.detections if blank.timers else ())
+                ],
+                "timer_choices": {
+                    "low_brightness": blank.timers.low_brightness,
+                    "same_tone": blank.timers.same_tone,
+                }
+                if blank.timers
+                else None,
             },
         )
     if setting is VideoSetting.SATURATION:

@@ -28,6 +28,8 @@ from .palette import PALETTE
 from .settings import GRADIENT, STRIP_DIRECTION
 from .video import BLANK_SCREEN_TIMERS, video, white_balance
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1", "3/1", "4/1")
 name_chosen = False
 identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"), versions=("firmware", "hardware"))
@@ -63,6 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.colour_pieces(15)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
@@ -109,7 +112,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.video_palettes(PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        if protocol_1_1
+        else via.upload_then_start(slots=DIY_SLOTS),
         confirm=read.mode,
     )
     hardware_reported = hw.at_least("0.00.01")

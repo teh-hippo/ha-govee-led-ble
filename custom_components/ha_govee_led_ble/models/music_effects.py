@@ -6,7 +6,6 @@ from dataclasses import dataclass, replace
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from . import music_labels
 from .music import (
-    MUSIC_PALETTE,
     NO_COLOUR,
     MusicCode,
     MusicMode,
@@ -37,12 +36,14 @@ class SeparationGradient:
         return {"gradient": int(gradient), "speed": 94 if gradient else 97}
 
 
-def separation(lights: int, *, point: Span, gradient: bool, colours: tuple[int, int]) -> MusicMode:
+def separation(
+    lights: int, *, palette: tuple[Rgb, ...], point: Span, gradient: bool, colours: tuple[int, int]
+) -> MusicMode:
     fade = SeparationGradient(lights)
     return MusicMode(
         "separation",
         MusicCode.separation,
-        MusicPreset(MUSIC_PALETTE, {"point": point.start, **fade(gradient)}),
+        MusicPreset(palette, {"point": point.start, **fade(gradient)}),
         palette_range=colours,
         parameters={
             "point": MusicParameterSpec.number(point, counted=True),
@@ -65,12 +66,14 @@ def _hopping_brightness(level: int) -> Mapping[str, int]:
     return {"rel_brightness": level}
 
 
-def hopping(lights: int, *, background: Rgb | None, brightness: Span, colours: tuple[int, int]) -> MusicMode:
+def hopping(
+    lights: int, *, palette: tuple[Rgb, ...], background: Rgb | None, brightness: Span, colours: tuple[int, int]
+) -> MusicMode:
     return MusicMode(
         "hopping",
         MusicCode.hopping,
         MusicPreset(
-            MUSIC_PALETTE,
+            palette,
             {
                 **_hopping_background(background),
                 **_hopping_brightness(brightness.start),
@@ -115,12 +118,14 @@ class PianoKeyCount:
         }
 
 
-def piano_keys(lights: int, *, keys: Span, gradient: bool, speed: int, colours: tuple[int, int]) -> MusicMode:
+def piano_keys(
+    lights: int, *, palette: tuple[Rgb, ...], keys: Span, gradient: bool, speed: int, colours: tuple[int, int]
+) -> MusicMode:
     count = PianoKeyCount(piano_off_minimum(lights))
     return MusicMode(
         "piano_keys",
         MusicCode.piano_keys,
-        MusicPreset(MUSIC_PALETTE, {"gradient": int(gradient), "speed": speed, **count(keys.start)}),
+        MusicPreset(palette, {"gradient": int(gradient), "speed": speed, **count(keys.start)}),
         parameters={
             "gradient": MusicParameterSpec("switch", gradient),
             "key_count": MusicParameterSpec.number(keys, count, counted=True),
@@ -152,17 +157,21 @@ class FountainDirection:
         return {"start_point": start, "piece_len": length, "piece_num": count}
 
 
-def fountain(lights: int, *, direction: str, fewest_pieces: int, colours: tuple[int, int]) -> MusicMode:
+def fountain(
+    lights: int,
+    *,
+    palette: tuple[Rgb, ...],
+    directions: tuple[str, ...],
+    direction: str,
+    fewest_pieces: int,
+    colours: tuple[int, int],
+) -> MusicMode:
     flow = FountainDirection(lights, fewest_pieces)
     return MusicMode(
         "fountain",
         MusicCode.fountain,
-        MusicPreset(MUSIC_PALETTE, {**flow(direction), "speed": 85 if lights >= LONG_STRIP_LIGHTS else 80}),
-        parameters={
-            "direction": MusicParameterSpec(
-                "select", direction, options=("clockwise", "counterclockwise", "two_way"), writes=flow
-            )
-        },
+        MusicPreset(palette, {**flow(direction), "speed": 85 if lights >= LONG_STRIP_LIGHTS else 80}),
+        parameters={"direction": MusicParameterSpec("select", direction, options=directions, writes=flow)},
         palette_range=colours,
         colour_modes=(),
         default_colour_mode=None,
@@ -178,14 +187,14 @@ def _segment_count(count: int) -> Mapping[str, int]:
 
 
 def day_and_night(
-    pieces: int, *, count: Span | None, speed: Span, gradient: bool, colours: tuple[int, int]
+    pieces: int, *, palette: tuple[Rgb, ...], count: Span | None, speed: Span, gradient: bool, colours: tuple[int, int]
 ) -> MusicMode:
     """`count` limits a chosen number of pieces; without it the number stays as it starts."""
     counted = {} if count is None else {"segment_count": MusicParameterSpec.number(count, _segment_count, counted=True)}
     return MusicMode(
         "day_and_night",
         MusicCode.day_and_night,
-        MusicPreset(MUSIC_PALETTE, {"piece_count": pieces, "speed": speed.start, "gradient": int(gradient)}),
+        MusicPreset(palette, {"piece_count": pieces, "speed": speed.start, "gradient": int(gradient)}),
         parameters={
             **counted,
             "speed": MusicParameterSpec.number(speed, counted=False),
@@ -201,12 +210,12 @@ def day_and_night(
     )
 
 
-def panel_effect(slug: str, label: str, *, colours: tuple[int, int]) -> MusicMode:
+def panel_effect(slug: str, label: str, *, palette: tuple[Rgb, ...], colours: tuple[int, int]) -> MusicMode:
     code = CountedPaletteMusic.PanelMode[slug]
     return MusicMode(
         slug,
         code,
-        MusicPreset(MUSIC_PALETTE, {}),
+        MusicPreset(palette, {}),
         palette_range=colours,
         colour_modes=(),
         default_colour_mode=None,

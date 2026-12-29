@@ -39,11 +39,10 @@ function preview(child: Group["child"] | undefined, catalogue: DeviceCatalogue) 
 
 const ARROWS = { up: "↑", down: "↓", both: "↕", still: "" };
 
-/** Speed only sets a relative pace: the light takes a number, not a time. Only directions the light defines are drawn as movement; other effects change colour in place. */
+/** Speed only sets a relative pace: the light takes a number, not a time. Only a style the light says moves is drawn moving. */
 function motionDirection(child: PaletteContent, catalogue: DeviceCatalogue): keyof typeof ARROWS {
-  const id = catalogue.palette?.effects.find(effect => effect.family === child.family)
-    ?.styles.find(option => option.style === child.style)?.id;
-  return id === "up" || id === "down" || id === "both" ? id : "still";
+  return catalogue.palette?.effects.find(effect => effect.family === child.family)
+    ?.styles.find(option => option.style === child.style)?.motion ?? "still";
 }
 
 function face(child: Group["child"], catalogue: DeviceCatalogue) {
@@ -224,8 +223,8 @@ class BulbEditor extends PaintedStrip {
     const surface = this.catalogue.drawing!;
     const child = blankDrawing(surface);
     child.layers.length = 1;
-    child.background = [0, 0, 0];
-    child.layers[0].speed = 0;
+    child.background = this.catalogue.grouped_starts!.background;
+    child.layers[0].speed = surface.speed_min;
     child.layers[0].pixels = child.layers[0].pixels.map((_, i) => editable(child.layers[0].target, i, surface)
       ? blend(colours, Math.floor(i / surface.width) / (surface.height - 1)) : null);
     return child;
@@ -270,12 +269,14 @@ class BulbEditor extends PaintedStrip {
 
   private fresh(look: Look, group: Group | undefined): Group["child"] {
     const colours = group && this.colours(group.child);
-    const first: RGB = colours?.[0] ?? (group?.child.kind === "palette" ? group.child.palette[0] : [255, 159, 10]);
-    if (look === "one") return this.still([first]);
-    if (look === "three") return this.still([first, [255, 69, 58], [94, 92, 230]]);
+    if (look === "one" || look === "three") {
+      const [top, middle, bottom] = this.catalogue.grouped_starts!.colours;
+      const first = colours?.[0] ?? (group?.child.kind === "palette" ? group.child.palette[0] : top);
+      return this.still(look === "one" ? [first] : [first, middle, bottom]);
+    }
     const effect = blankCustomEffect("grouped", this.catalogue);
     if (look === "moving" && effect.kind === "grouped") return effect.groups[0].child;
-    return { ...blankDrawing(this.catalogue.drawing!), background: [0, 0, 0] };
+    return { ...blankDrawing(this.catalogue.drawing!), background: this.catalogue.grouped_starts!.background };
   }
 
   private compatible(item: LibraryItem): item is LibraryItem & { content: Group["child"] } {

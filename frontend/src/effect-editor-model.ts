@@ -175,7 +175,7 @@ export function normalisePaletteContent(family: DiyEffectFamily | undefined, con
   const bounds = secondaryBounds(family, content);
   if (!bounds) delete next.secondary;
   else {
-    const defaults = bounds[1] === 1 ? [family.secondary_default ?? [1, 1, 1] as RGB] : content.palette;
+    const defaults = bounds[1] === 1 ? [family.secondary_default!] : content.palette;
     next.secondary = fitPalette(content.secondary ?? defaults, { min: bounds[0], max: bounds[1] }, defaults);
   }
   return next as unknown as PaletteContent;

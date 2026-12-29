@@ -24,6 +24,7 @@ from ..protocol.writers import (
     standard_queries,
     whole_music,
 )
+from ..protocol.writers.effect_bodies import LayerFit
 from . import section_colour
 from .actions import Action
 from .appearance import Appearance
@@ -33,8 +34,8 @@ from .design_routes import Choices, Editors, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
-    COUNTED_EDITOR_ROUTE,
-    EDITOR_ROUTE,
+    COUNTED_DIY_ROUTE,
+    DIY_ROUTE,
     SCENE_START_ROUTE,
     EffectKind,
     EffectName,
@@ -305,7 +306,6 @@ class Upload:
                 transfer=Transfer(transfer) if transfer else self.route.transfer,
                 fixed_code=fixed,
                 default_code=default,
-                destination_range=self.route.destination_range if fixed is None else None,
                 upload_destination=numbered,
                 confirm_start=confirm_start,
                 upload_reply="prefix_status" if require is not None else self.route.upload_reply,
@@ -323,6 +323,28 @@ class Upload:
     def with_authored_brightness_algorithm(self, algorithm: int) -> Upload:
         """Layers authored without a template travel with this brightness algorithm, whatever the content says."""
         return Upload(replace(self.route, authored_brightness_algorithm=algorithm))
+
+
+@dataclass(frozen=True, slots=True)
+class SlotUpload:
+    """An upload saved in one of the lamp's DIY slots, or under the one code it names."""
+
+    route: EffectRoute
+
+    def __call__(
+        self,
+        transfer: str | None = None,
+        *,
+        slots: tuple[int, int] | None = None,  # the first and last slot
+        fixed: int | None = None,
+        require: Observation | None = None,
+        numbered: bool = False,
+        confirm_start: bool = False,
+    ) -> Upload:
+        if (slots is None) is (fixed is None):
+            raise ValueError("An upload names either the lamp's DIY slots or one fixed code")
+        upload = Upload(replace(self.route, destination_range=slots))
+        return upload(transfer, fixed=fixed, require=require, numbered=numbered, confirm_start=confirm_start)
 
 
 @dataclass(frozen=True, slots=True)
@@ -561,7 +583,7 @@ class Operations(SceneRoutes):
         return _setting("gradual", _gradual_14, standard_queries.gradual_14, recover=recover, readable=True)
 
     music_0c = staticmethod(register_brightness_commands.music_selector)
-    counted_upload_then_start = Upload(COUNTED_EDITOR_ROUTE)
+    counted_upload_then_start = SlotUpload(COUNTED_DIY_ROUTE)
     edge_levels = EdgeLevels
     fill_sections = Operation("fill_sections", recover=True, readable=True)
 
@@ -609,7 +631,8 @@ class Operations(SceneRoutes):
     def percent(*, confirm: Observation) -> Brightness:
         return Brightness(None, confirm)
 
-    plain_music = staticmethod(plain_music.music_selector)
+    plain_music = plain_music.Selector
+
     power = staticmethod(standard_commands.power)
 
     @staticmethod
@@ -632,8 +655,8 @@ class Operations(SceneRoutes):
     single_music = staticmethod(whole_music.single_music_selector)
     styled_music = staticmethod(whole_music.music_selector)
     swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
-    strip_palette_upload = Upload(replace(EDITOR_ROUTE, before_write_interval=0.0))
-    upload_then_start = Upload(EDITOR_ROUTE)
+    strip_palette_upload = SlotUpload(replace(DIY_ROUTE, before_write_interval=0.0))
+    upload_then_start = SlotUpload(DIY_ROUTE)
 
     upload_then_start_as_scene = Upload(SCENE_START_ROUTE)
 
@@ -744,6 +767,7 @@ type Declaration = (
     | PartStatus
     | ColourPieces
     | LayerLimits
+    | LayerFit
 )
 
 
@@ -752,6 +776,7 @@ class Specification:
 
     design = Design
     device_presets = staticmethod(preset_list)
+    layer_fit = LayerFit
     layer_limits = LayerLimits
     paged_presets = staticmethod(paged_presets)
     light = Controls
@@ -1096,9 +1121,10 @@ class Resolved:
         count = self.sections.count if self.sections else 1
         if isinstance(count, Lights):
             count = count.groups(1, limit=count.maximum or count.count or 1, round_up=True)
-        fit = any(EffectKind.LAYERED in design.kinds for design in self.designs)
+        layered = any(EffectKind.LAYERED in design.kinds for design in self.designs)
+        fit = self._one(LayerFit) if layered else None
         if layout is None:
-            return Geometry(count, fit_layered=fit)
+            return Geometry(count, layer_fit=fit)
         return Geometry(count, layout.count, fit, layout.strings, layout.physical_limit)
 
     @property

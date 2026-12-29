@@ -16,6 +16,8 @@ from .colour import PANEL, RING, brightness_reach, section_colour, white_reach
 from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
 from .spatial import SPATIAL
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2", "1/3", "1/4")
 name_chosen = False
 
@@ -97,10 +99,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
-        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+        via.upload_then_start("a4", slots=DIY_SLOTS).with_before_write_interval(LARGE_PACKET_GAP),
         confirm=read.mode,
     )
-    yield spec.design(unit.menu.spatial(editor=SPATIAL), via.upload_then_start, confirm=read.mode)
+    yield spec.design(unit.menu.spatial(editor=SPATIAL), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
 
     yield PartStatus(
         bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),

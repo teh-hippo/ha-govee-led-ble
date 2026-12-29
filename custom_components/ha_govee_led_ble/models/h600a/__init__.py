@@ -13,6 +13,8 @@ from ..vocab import (
 )
 from .effects import PALETTE
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -39,7 +41,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.scenes(
         unit.menu.scenes, via.select_or_upload_palette.with_before_write_interval(wait), confirm=read.mode
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
 
     yield spec.reports(read.power, read.brightness, read.static_mode, read.scene, read.external_music)
 

@@ -26,3 +26,9 @@ test("switching companion fills the new target's minimum colours and caps at eig
   const many: FadePart = { ...single, palette: Array.from({ length: 9 }, (_, index) => [index, 0, 0] as [number, number, number]) };
   expect(fadeCompanion(many, "fade", item("fade")).palette).toHaveLength(8);
 });
+
+test("a new companion's colour switch starts where the lamp states", () => {
+  const side: FadePart = { target: "fade", speed: 40, palette: [[9, 8, 7]] };
+  expect(fadeCompanion(side, "meteor", item("meteor", { colourful: true })).colourful).toBe(true);
+  expect(fadeCompanion(side, "fade", item("fade"))).not.toHaveProperty("colourful");
+});

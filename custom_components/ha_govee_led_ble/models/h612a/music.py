@@ -15,16 +15,20 @@ from ..vocab import (
     separation,
 )
 
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
 
 def _piano_keys(lights: int) -> MusicMode:
     keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
-    return piano_keys(lights, keys=keys, gradient=False, speed=10, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=10, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _day_and_night(lights: int) -> MusicMode:
     pieces = lights // 2
     count = Span(low=min(pieces, 1), high=pieces, start=pieces)
-    return day_and_night(pieces, count=count, speed=Span(1, 100, 20), gradient=False, colours=(1, 8))
+    return day_and_night(
+        pieces, count=count, speed=Span(1, 100, 20), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)
+    )
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
@@ -70,10 +74,17 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             sensitivity_alone=False,
         ),
         *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
+            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
             _piano_keys(lights),
-            fountain(lights, fewest_pieces=0, direction="two_way", colours=(1, 8)),
+            fountain(
+                lights,
+                fewest_pieces=0,
+                direction="two_way",
+                palette=MUSIC_PALETTE,
+                directions=FOUNTAIN_DIRECTIONS,
+                colours=(1, 8),
+            ),
             _day_and_night(lights),
             MusicMode(
                 "bloom",

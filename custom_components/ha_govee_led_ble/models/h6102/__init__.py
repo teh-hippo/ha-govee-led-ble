@@ -40,6 +40,8 @@ from .scenes import SCENES_BELOW_1_03_01
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
+DIY_SLOTS = (1, 240)
+
 FOUR_COLOUR_PALETTE = PaletteSpec(
     families=tuple(replace(family, palette_max=4) for family in PALETTE.families),
     default_colours=MUSIC_PALETTE[:4],
@@ -98,7 +100,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield from _layer_rules(spec)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -198,7 +200,9 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
         else unit.menu.palettes(FOUR_COLOUR_PALETTE, combined=False)
     )
     yield spec.design(
-        palettes, via.counted_upload_then_start(numbered=True).with_before_write_interval(0.3), confirm=confirm
+        palettes,
+        via.counted_upload_then_start(numbered=True, slots=DIY_SLOTS).with_before_write_interval(0.3),
+        confirm=confirm,
     )
 
 
@@ -206,7 +210,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     return spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=read.ack,
     )
 
@@ -239,14 +243,16 @@ def _editors(
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
-        via.upload_then_start if ten else via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.upload_then_start(slots=DIY_SLOTS)
+        if ten
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=Reports.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:
         yield spec.design(
             unit.menu.paint(lights, PAINT),
-            via.upload_then_start.with_before_write_interval(wait_on_1x),
+            via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
             confirm=Reports.mode,
         )
     if fw.at_least("1.04.00") or ten or pair == "1/2":
@@ -254,6 +260,11 @@ def _editors(
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
+
+
+def _layer_rules(spec: Specification) -> Iterator[Declaration]:
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
 
 
 def identify(evidence: Advertised) -> Decision:

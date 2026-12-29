@@ -106,15 +106,12 @@ export class AdvancedEffectEditorController {
     return this.updateLayer({ [key]: { ...this.activeLayer[key], ...update } } as Partial<EffectLayer>);
   }
 
-  /** Starts from the lamp's blank layer; a scene's new layer also keeps the active layer's `excess`. */
-  public addLayer(inheritExcess: boolean): AdvancedContent | undefined {
+  /** Starts as a copy of the lamp's blank layer. */
+  public addLayer(): AdvancedContent | undefined {
     if (!this.content || this.disabled || !this.canAddLayer) {
       return undefined;
     }
     const layer = cloneLayer(this.limits!.blank_layer);
-    if (inheritExcess) {
-      layer.excess = this.content.layers[this.activeLayerIndex]?.excess ?? "";
-    }
     setAdvancedLayerLabel(layer, nextAdvancedLayerLabel(this.content));
     const layers = [...this.content.layers.map(cloneLayer), layer];
     this.activateLayer(layers.length - 1);

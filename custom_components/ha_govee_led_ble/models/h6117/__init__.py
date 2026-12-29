@@ -17,6 +17,7 @@ from ..identity import (
 from ..product import ColourRead, Declaration, Observation, Operations, Reports, Specification, Unit
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
+    RED,
     RGB_WHITE,
     StaticColour,
     calm_by_default,
@@ -34,6 +35,8 @@ from .music import MASKED_MUSIC, PALETTE, PLAIN_MUSIC, STANDARD_MUSIC, uploaded_
 from .paint import PAINT
 from .palette import PALETTE as DEVICE_PAGE_PALETTE
 from .templates import templates
+
+DIY_SLOTS = (1, 240)
 
 # What its short list calls the scenes that the catalogue names with a variant letter.
 _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"))
@@ -86,6 +89,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15 if segmented else 1)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -140,7 +144,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
     """The lamp's own music and palettes, which mix colours from 1.02.03."""
     yield spec.music(
         PLAIN_MUSIC,
-        via.plain_music,
+        via.plain_music(automatic=RED),
         sensitivity=(0, 99),
         confirm=Reports.mode,
         keeps_sensitivity=False,
@@ -150,7 +154,9 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.02.03"))
     yield spec.design(
         palettes,
-        via.strip_palette_upload if protocol_2_or_3 else via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.strip_palette_upload(slots=DIY_SLOTS)
+        if protocol_2_or_3
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=Reports.mode,
     )
 
@@ -159,7 +165,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     return spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=read.ack,
     )
 
@@ -192,14 +198,16 @@ def _editors(
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
-        via.upload_then_start if protocol_2_or_3 else via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.upload_then_start(slots=DIY_SLOTS)
+        if protocol_2_or_3
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=Reports.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:
         yield spec.design(
             unit.menu.paint(lights, PAINT),
-            via.upload_then_start.with_before_write_interval(wait_on_1x),
+            via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
             confirm=Reports.mode,
         )
     if protocol_2_or_3 or fw.at_least("1.04.00"):

@@ -377,3 +377,8 @@ function appliedAreaSegmentsFromWire(
     segmentCount,
   );
 }
+
+export const priorityOptions = (layers: number): { value: number; label: string; ariaLabel?: string }[] => [
+  { value: 0, label: "-", ariaLabel: "No priority" },
+  ...Array.from({ length: layers }, (_, index) => ({ value: index + 1, label: String(index + 1) })),
+];

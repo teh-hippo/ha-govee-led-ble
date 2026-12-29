@@ -149,6 +149,7 @@ def music_for_parts(
     parts: Mapping[str, tuple[MusicMode, ...]],
     *,
     label: str,
+    palette: tuple[Rgb, ...],
     colours: tuple[int, int],
     **defaults: str,
 ) -> MusicMode:
@@ -157,7 +158,7 @@ def music_for_parts(
     return MusicMode(
         slug,
         code,
-        MusicPreset(MUSIC_PALETTE, {part: mode.code for part, mode in selected.items()}),
+        MusicPreset(palette, {part: mode.code for part, mode in selected.items()}),
         parameters={
             part: MusicParameterSpec(
                 "select",

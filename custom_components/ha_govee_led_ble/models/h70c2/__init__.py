@@ -19,6 +19,8 @@ from .music import music, music_with_sprawl_and_graffiti
 from .paint import PAINT
 from .templates import templates
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -39,6 +41,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(10)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -69,7 +72,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.palettes(
             PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE if unit.firmware.at_least("1.00.14") else PALETTE, combined=True
         ),
-        via.upload_then_start,
+        via.upload_then_start(slots=DIY_SLOTS),
         confirm=read.mode,
     )
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start(fixed=800), confirm=read.mode)
