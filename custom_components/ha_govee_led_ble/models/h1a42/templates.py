@@ -6,14 +6,30 @@ from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
 from ..layer_patterns import (
     bloom_layers,
     brilliant_layers,
+    edit_bloom,
+    edit_brilliant,
+    edit_meteor,
+    edit_shower,
+    edit_sparkle,
+    edit_stack,
+    edit_starry_sky,
     meteor_layers,
     shower_layers,
     sparkle_layers,
     stack_layers,
     starry_sky_layers,
 )
-from ..layered_presets import LayeredAreaSpec, LayeredBrightnessBlock, LayeredLayerSpec, LayeredPreset, refit_bloom
-from ..music import BLUE, GREEN, RED
+from ..layered_presets import (
+    Colours,
+    Interval,
+    LayeredAreaSpec,
+    LayeredBrightnessBlock,
+    LayeredLayerSpec,
+    LayeredPreset,
+    Level,
+    TemplateEditor,
+)
+from ..music import BLUE, GREEN, MUSIC_PALETTE, RED
 
 STARTED_WHILE_EDITING = 2002
 
@@ -108,30 +124,63 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
     sweep = (RED, GREEN, BLUE)
     bloom, bloom_reverse, bloom_out = bloom_layers(lights, sweep=sweep)
     stack, stack_reverse = stack_layers(sweep=sweep)
+    brilliant, brilliant_sharp = _brilliant(gradual=True), _brilliant(gradual=False)
+
+    background = Colours("Background", 1, 1, start=(BLUE,))
+    brilliant_settings = (
+        Colours("Colours", 4, 8, start=MUSIC_PALETTE),
+        background,
+        Level("Speed", 1, 255, start=250),
+        Interval("Brightness", 0, 255, start=(25, 255)),
+    )
+    sky_settings = (
+        Colours("Colours", 2, 8, start=MUSIC_PALETTE),
+        Interval("Star size", 1, max(1, min(25, lights * 4 // 5)), start=(1, max(1, min(25, lights * 2 // 5)))),
+        Level("Speed", 150, 255, start=200),
+        Level("Brightness", 50, 255, start=255),
+    )
+    meteor_speed = Level("Speed", 200, 255, start=253)
+    meteor_settings = (Colours("Colours", 1, 8, start=MUSIC_PALETTE), meteor_speed)
+    shower_settings = (Colours("Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed)
+    sparkle_settings = (
+        Colours("Colours", 1, 8, start=MUSIC_PALETTE),
+        background,
+        Level("Speed", 200, 245, start=240),
+        Interval("Brightness", 0, 255, start=(0, 255)),
+    )
+    bloom_settings = (
+        Colours("Bloom colours", 2, 8, start=MUSIC_PALETTE),
+        Colours("Moving colours", 2, 8, start=sweep),
+        Level("Brightness", 50, 255, start=152),
+    )
+    stack_settings = (
+        Colours("Stack colours", 1, 8, start=MUSIC_PALETTE),
+        Colours("Moving colours", 1, 8, start=sweep),
+        Level("Brightness", 25, 255, start=140),
+    )
     return tuple(
         LayeredPreset(
             identifier,
             name,
             "effects",
-            layers,
+            editor,
             scene,
             editor_scene_code=STARTED_WHILE_EDITING,
             reply="prefix_status",
-            refit=refit,
         )
-        for identifier, scene, name, layers, refit in (
-            (20, 501, "Brilliant1", _brilliant(gradual=True), None),
-            (21, 501, "Brilliant2", _brilliant(gradual=False), None),
-            (22, 502, "Colorful starry sky", starry_sky_layers(lights, most_stars=25), None),
-            (23, 503, "Colorful meteor1", meteor, None),
-            (24, 503, "Colorful meteor2", meteor_reverse, None),
-            (25, 504, "Colorful meteor shower1", shower, None),
-            (26, 504, "Colorful meteor shower2", shower_reverse, None),
-            (27, 505, "Sparkle", _sparkle(), None),
-            (28, 506, "Bloom1", _bloom(bloom, spread=False), refit_bloom),
-            (29, 506, "Bloom2", _bloom(bloom_reverse, spread=False), refit_bloom),
-            (30, 506, "Bloom3", _bloom(bloom_out, spread=True), refit_bloom),
-            (31, 507, "Stack1", stack, None),
-            (32, 507, "Stack2", stack_reverse, None),
+        for identifier, scene, name, editor in (
+            (20, 501, "Brilliant1", TemplateEditor(brilliant, edit_brilliant, brilliant_settings)),
+            (21, 501, "Brilliant2", TemplateEditor(brilliant_sharp, edit_brilliant, brilliant_settings)),
+            (22, 502, "Colorful starry sky", TemplateEditor(starry_sky_layers(), edit_starry_sky, sky_settings)),
+            (23, 503, "Colorful meteor1", TemplateEditor(meteor, edit_meteor, meteor_settings)),
+            (24, 503, "Colorful meteor2", TemplateEditor(meteor_reverse, edit_meteor, meteor_settings)),
+            (25, 504, "Colorful meteor shower1", TemplateEditor(shower, edit_shower, shower_settings)),
+            (26, 504, "Colorful meteor shower2", TemplateEditor(shower_reverse, edit_shower, shower_settings)),
+            (27, 505, "Sparkle", TemplateEditor(_sparkle(), edit_sparkle, sparkle_settings)),
+            (28, 506, "Bloom1", TemplateEditor(_bloom(bloom, spread=False), edit_bloom, bloom_settings)),
+            (29, 506, "Bloom2", TemplateEditor(_bloom(bloom_reverse, spread=False), edit_bloom, bloom_settings)),
+            (30, 506, "Bloom3", TemplateEditor(_bloom(bloom_out, spread=True), edit_bloom, bloom_settings)),
+            (31, 507, "Stack1", TemplateEditor(stack, edit_stack, stack_settings)),
+            (32, 507, "Stack2", TemplateEditor(stack_reverse, edit_stack, stack_settings)),
         )
     )

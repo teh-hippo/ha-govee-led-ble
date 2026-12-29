@@ -3,9 +3,9 @@ from typing import Any
 
 import pytest
 
-from custom_components.ha_govee_led_ble.effects import grouped
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
+from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
@@ -143,8 +143,9 @@ def test_paint_always_starts_as_number_800(slot: int | None) -> None:
 def test_meteor_shower_spreads_colours_and_lights_over_its_layers() -> None:
     model = _at("1.00.14")
     content = layered_template(model, 24)
-    content["grouped"]["palettes"] = [[[10, 20, 30], [40, 50, 60], [70, 80, 90], [100, 110, 120]]]
-    content["grouped"]["value"] = 201
+    content["template"]["settings"].update(
+        Colours=[[10, 20, 30], [40, 50, 60], [70, 80, 90], [100, 110, 120]], Speed=201
+    )
     expected = bytes.fromhex(
         "010602031d200100280201ff0a0200000000fa64020a141e646e780000fa1001c900"
         "1a240100280201ff0a0200000000fa640128323c0000fa1001c900"
@@ -169,7 +170,7 @@ def test_meteor_shower_spreads_colours_and_lights_over_its_layers() -> None:
 def test_templates_move_the_way_chosen(preset_id: int, direction: str, sent: list[str]) -> None:
     model = _at("1.00.14")
     content = layered_template(model, preset_id)
-    content["grouped"]["direction"] = direction
+    content["template"]["settings"]["Direction"] = direction
 
     _, body = next(uploads(frames(model, compile_content(model, content).intent)))
 
@@ -186,8 +187,8 @@ def test_brilliant_keeps_its_random_range_unfitted() -> None:
 @pytest.mark.parametrize("edited_preset", [False, True])
 def test_an_effect_built_from_brilliant_is_fitted_to_the_strip(edited_preset: bool) -> None:
     model = _at("1.00.14")
-    template = layered_template(model, 21)
-    built = {"kind": template["kind"], "layers": grouped.materialise(template, model)["layers"]}
+    brilliant = next(preset for preset in model.layered_presets if preset.preset_id == 21)
+    built: dict[str, Any] = {"kind": "layered", "layers": [preset_layer_content(layer) for layer in brilliant.layers]}
     if edited_preset:
         built["preset_id"] = 21
         built["layers"][0]["colour_speed"] += 1
@@ -199,17 +200,17 @@ def test_an_effect_built_from_brilliant_is_fitted_to_the_strip(edited_preset: bo
 @pytest.mark.parametrize(
     ("preset_id", "change", "message"),
     [
-        (25, {"palettes": [[[255, 0, 0]], [[0, 0, 0], [1, 1, 1]]]}, "Background needs 1 to 1 colours"),
-        (25, {"value": 199}, "value must be an integer from 200 to 245"),
-        (21, {"palettes": [[[255, 0, 0]] * 3, [[0, 0, 255]]]}, "Colours needs 4 to 8 colours"),
-        (21, {"direction": "Clockwise"}, "cannot move that way"),
-        (27, {"direction": "Two-way"}, "cannot move that way"),
+        (25, {"Background": [[0, 0, 0], [1, 1, 1]]}, "Background needs 1 to 1 colours"),
+        (25, {"Speed": 199}, "Speed must be an integer from 200 to 245"),
+        (21, {"Colours": [[255, 0, 0]] * 3}, "Colours needs 4 to 8 colours"),
+        (21, {"Direction": "Clockwise"}, "settings are Colours, Background, Speed"),
+        (27, {"Direction": "Two-way"}, "Direction must be one of Clockwise, Anticlockwise"),
     ],
 )
 def test_templates_keep_the_app_limits(preset_id: int, change: dict[str, Any], message: str) -> None:
     model = _at("1.00.14")
     content = layered_template(model, preset_id)
-    content["grouped"].update(change)
+    content["template"]["settings"].update(change)
 
     with pytest.raises(EffectError, match=message):
         compile_content(model, content)

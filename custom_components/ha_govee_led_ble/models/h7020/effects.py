@@ -1,8 +1,8 @@
 """Music, palette and layered effects for the bulb string."""
 
 from .. import music_labels
-from ..layer_patterns import ribbon_look, spin_look
-from ..layered_presets import shared_look_templates
+from ..layer_patterns import edit_ribbon, edit_spin
+from ..layered_presets import Colours, Level, TemplateEditor
 from ..music import MusicCode
 from ..vocab import (
     BLUE,
@@ -55,19 +55,25 @@ PALETTE = PaletteSpec(
     combined_max=4,
     default_colours=MUSIC_PALETTE,
 )
+_COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
+_SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))
+_RIBBON = (_COLOURS, Level("Speed", 150, 253, start=202))
 LAYERS = (
-    LayeredPreset(17, "Spin 1", "advanced", bulb_spin_layers((3, 1, 3, 1, 3), brightness_order=3), scene_code=508),
-    LayeredPreset(18, "Spin 2", "advanced", bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), scene_code=508),
-    LayeredPreset(19, "Ribbon", "advanced", BULB_RIBBON, scene_code=509),
-)
-TEMPLATES = shared_look_templates(
-    "h7020_looks",
-    (
-        spin_look(LAYERS[0], speeds=(150, 250, 248)),
-        spin_look(LAYERS[1], speeds=(150, 250, 248)),
-        ribbon_look(LAYERS[2], speeds=(150, 253, 202)),
+    LayeredPreset(
+        17,
+        "Spin 1",
+        "advanced",
+        TemplateEditor(bulb_spin_layers((3, 1, 3, 1, 3), brightness_order=3), edit_spin, _SPIN),
+        scene_code=508,
     ),
-    colours=(1, 8),
+    LayeredPreset(
+        18,
+        "Spin 2",
+        "advanced",
+        TemplateEditor(bulb_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
+        scene_code=508,
+    ),
+    LayeredPreset(19, "Ribbon", "advanced", TemplateEditor(BULB_RIBBON, edit_ribbon, _RIBBON), scene_code=509),
 )
 MUSIC = (
     MusicMode(

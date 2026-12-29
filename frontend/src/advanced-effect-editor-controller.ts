@@ -53,8 +53,7 @@ export class AdvancedEffectEditorController {
   }
 
   public get colourLimit(): number {
-    const own = this.limits?.colours ?? 0;
-    return this.content?.preset_id === undefined ? own : this.limits?.template_colours ?? own;
+    return this.limits?.colours ?? 0;
   }
 
   public get canAddBrightnessPattern(): boolean {

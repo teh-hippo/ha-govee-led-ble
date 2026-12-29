@@ -219,8 +219,15 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
     layers: number(limits.layers, `${name}.layers`),
     colours: number(limits.colours, `${name}.colours`),
     brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
-    template_colours: limits.template_colours === null ? null : number(limits.template_colours, `${name}.template_colours`),
   };
+}
+
+function decodeTemplateSetting(value: unknown): import("./types").TemplateSetting {
+  const setting = record(value, "template setting");
+  const label = string(setting.label, "template setting label");
+  const type = choice(setting.type, ["colours", "level", "interval", "choice"], "template setting type");
+  if (type === "choice") return { type, label, options: strings(setting.options, "template setting options") };
+  return { type, label, minimum: number(setting.minimum, "template setting minimum"), maximum: number(setting.maximum, "template setting maximum") };
 }
 
 function decodeLayeredCatalogue(value: unknown, name: string): NonNullable<DeviceCatalogue["layered"]> {
@@ -233,6 +240,7 @@ function decodeLayeredCatalogue(value: unknown, name: string): NonNullable<Devic
         id: string(template.id, `${name}.templates[${index}].id`),
         label: string(template.label, `${name}.templates[${index}].label`),
         category: choice(template.category, ["effects", "advanced"], `${name}.templates[${index}].category`),
+        settings: array(template.settings, `${name}.templates[${index}].settings`).map(decodeTemplateSetting),
       };
     }),
   };

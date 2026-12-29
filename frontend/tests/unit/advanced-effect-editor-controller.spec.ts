@@ -11,7 +11,7 @@ import {
   installAdvancedLayerLabels,
 } from "../../src/advanced-effect-model";
 
-const LIMITS = { layers: 5, colours: 6, brightness_patterns: 3, template_colours: 8 };
+const LIMITS = { layers: 5, colours: 6, brightness_patterns: 3 };
 
 test("content synchronisation keeps layer and pattern selections in range", () => {
   const controller = new AdvancedEffectEditorController();
@@ -232,13 +232,11 @@ test("authoring limits and disabled state reject mutations", () => {
   expect(controller.addLayer()).toBeUndefined();
   expect(controller.copyLayer()).toBeUndefined();
 
-  controller.sync(blankAdvancedContent(), false, { layers: 2, colours: 6, brightness_patterns: 1, template_colours: 8 });
+  controller.sync(blankAdvancedContent(), false, { layers: 2, colours: 6, brightness_patterns: 1 });
   expect(controller.addBrightnessPattern()).toBeUndefined();
   expect(controller.addLayer()?.layers).toHaveLength(2);
 
   expect(controller.colourLimit).toBe(6);
-  controller.sync({ ...blankAdvancedContent(), preset_id: 27 }, false, LIMITS);
-  expect(controller.colourLimit).toBe(8);
 
   controller.sync(blankAdvancedContent(), true, LIMITS);
   expect(controller.updateLayer({ priority: 2 })).toBeUndefined();

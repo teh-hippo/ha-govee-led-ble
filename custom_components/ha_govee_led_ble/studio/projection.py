@@ -193,6 +193,7 @@ def _layered(model: Resolved) -> dict[str, Any] | None:
                 "id": f"template:native-diy:{preset.preset_id}",
                 "label": preset.name,
                 "category": preset.category,
+                "settings": [setting.studio() for setting in preset.editor.settings],
             }
             for preset in model.layered_presets
         ],

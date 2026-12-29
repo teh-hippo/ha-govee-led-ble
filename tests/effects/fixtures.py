@@ -3,4 +3,8 @@
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests.identified import resolve_for
 
-METEORS = resolve_for(next(product for product in MODELS.values() if product.layer_templates), lights=90)
+METEORS = next(
+    model
+    for model in (resolve_for(product, lights=90) for product in MODELS.values())
+    if any((preset.preset_id, preset.scene_code) == (19, 504) for preset in model.layered_presets)
+)

@@ -6,6 +6,7 @@ from typing import Any
 
 from ..models.catalogue import Scene
 from ..models.editing import EffectError, NativeDesign, integer, rgb
+from ..models.layered_presets import LayeredLayerSpec, LayeredPreset
 from ..models.music import MusicMode, bind_music, check_music_palette, check_music_parameters
 from ..models.product import Resolved
 from ..models.video import VIDEO_ZONES, BlankScreenControl, Video, VideoNumber
@@ -23,7 +24,7 @@ from ..protocol.converters import PERCENT_MAX, Rgb
 from ..protocol.transport import Transfer
 from ..protocol.writers.effect_bodies import Layer
 from ..runtime import intents
-from . import grouped, native, scenes
+from . import native, scenes
 from .content import (
     LAYERED_KIND,
     MUSIC_KIND,
@@ -524,19 +525,21 @@ def _advanced(
     if model.segments < 1 and (model.lights is None or model.lights < 1):
         raise EffectError("advanced effects need light geometry")
     scene_code = None if preset is None else preset.scene_code
-    if (draft or "grouped" in content) and preset is not None and preset.editor_scene_code is not None:
+    if draft and preset is not None and preset.editor_scene_code is not None:
         scene_code = preset.editor_scene_code
     code = scene_code if scene_code is not None else _diy_code(model, route, diy_code)
-    layers = grouped.materialise(content, model).get("layers")
-    if not isinstance(layers, Sequence) or not layers:
-        raise EffectError("advanced effects need layers")
-    records = [scenes.layer_from_content(layer) for layer in layers]
-    source = [] if preset is None else [scenes.layer_from_content(preset_layer_content(it)) for it in preset.layers]
-    template = preset is not None and ("grouped" in content or records == source)
-    if not template:
-        _check_layers(model, records, source, template=preset is not None)
-    if preset is not None and preset.refit is not None and model.lights:
-        records = preset.refit(records, model.lights)
+    template = "template" in content
+    if template:
+        records = _template_layers(model, preset, content)
+    else:
+        layers = content.get("layers")
+        if not isinstance(layers, Sequence) or not layers:
+            raise EffectError("advanced effects need layers")
+        records = [scenes.layer_from_content(layer) for layer in layers]
+        source = [] if preset is None else _records(preset.layers)
+        template = preset is not None and records == source
+        if not template:
+            _check_layers(model, records, source, colours=0 if preset is None else preset.editor.most_colours)
     if preset is None and route.authored_brightness_algorithm is not None:
         records = [scenes.with_brightness_algorithm(record, route.authored_brightness_algorithm) for record in records]
     return intents.LayeredEffect(
@@ -548,16 +551,29 @@ def _advanced(
     )
 
 
-def _check_layers(model: Resolved, layers: Sequence[Layer], source: Sequence[Layer], *, template: bool = False) -> None:
-    """Hold edited layers to the lamp's limits, or to what their template or scene already had if that is more."""
+def _records(layers: Sequence[LayeredLayerSpec]) -> list[Layer]:
+    return [scenes.layer_from_content(preset_layer_content(layer)) for layer in layers]
+
+
+def _template_layers(model: Resolved, preset: LayeredPreset | None, content: Mapping[str, Any]) -> list[Layer]:
+    """The layers a template's saved settings make on this lamp."""
+    template = content["template"]
+    if preset is None or not isinstance(template, Mapping) or template.get("name") != preset.name:
+        raise EffectError(f"{model.sku} does not offer this template")
+    if content.get("layers"):
+        raise EffectError("a template carries its settings, not its layers")
+    return _records(preset.editor.layers(template.get("settings")))
+
+
+def _check_layers(model: Resolved, layers: Sequence[Layer], source: Sequence[Layer], *, colours: int = 0) -> None:
+    """Hold edited layers to the lamp's limits, or to what their template or scene allows if that is more."""
     limits = model.layer_limits
     if limits is None:
         raise EffectError(f"{model.sku} has no layer limits")
     most = max(limits.layers, len(source))
     if len(layers) > most:
         raise EffectError(f"layered effects have at most {most} layers")
-    colours = limits.template_colours if template and limits.template_colours else limits.colours
-    most = max(colours, *(len(layer.palette) for layer in source), 0)
+    most = max(limits.colours, colours, *(len(layer.palette) for layer in source))
     if any(len(layer.palette) > most for layer in layers):
         raise EffectError(f"each layer has at most {most} colours")
     most = max(limits.brightness_patterns, *(len(layer.brightness) for layer in source), 0)

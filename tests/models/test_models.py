@@ -1222,7 +1222,7 @@ def test_authored_layers_use_their_own_default_destination(model: Resolved) -> N
 def test_h1ab2_five_band_editor_starts(
     preset: int, mode: tuple[str, int], selector: str, movement: tuple[int, ...]
 ) -> None:
-    model = resolve_for(registry.MODELS["H1AB2"], lights=1)
+    model = resolve_for(registry.MODELS["H1AB2"], lights=40)
     effect = compile_content(model, layered_template(model, preset), draft=True)
     saved = compile_content(model, layered_template(model, preset))
     assert saved.mode == ("scene", 504 if preset == 16 else 508)
@@ -1231,9 +1231,10 @@ def test_h1ab2_five_band_editor_starts(
     assert packets[-1][:5] == bytes.fromhex(selector)
     assert packets[0][4:6] == bytes.fromhex("0205")
     body = b"".join(packet[2:-1] for packet in packets[:-1])[4:]
-    for area, flags in zip(range(0x20, 0x2A, 2), movement, strict=True):
+    quantities = (8, 8, 8, 1, 1) if preset == 16 else (1,) * 5
+    for area, flags, quantity in zip(range(0x20, 0x2A, 2), movement, quantities, strict=True):
         record, body = body[1 : body[0] + 1], body[body[0] + 1 :]
-        assert record[:4] == bytes((area, 0, 0, 1))
+        assert record[:4] == bytes((area, 0, 0, quantity))
         assert (record[-4:-1] if preset == 16 else record[-7:-4]) == bytes((flags, 0, 252))
 
 
@@ -1539,10 +1540,10 @@ def test_authored_layers_keep_their_brightness_algorithm_and_wait_as_templates_d
     sku: str, protocol: str, hardware: str, layer_wait: float, scene_wait: float, music_wait: float
 ) -> None:
     model = resolve_for(registry.MODELS[sku], protocol=protocol, firmware="1.06.00", hardware=hardware)
-    template = layered_template(model, model.layered_presets[0].preset_id)
-    layers = [{**layer, "brightness_algorithm": 3} for layer in template["layers"]]
-    authored = compile_content(model, {"kind": template["kind"], "layers": layers}).intent
-    applied = compile_content(model, {**template, "layers": layers}).intent
+    preset = model.layered_presets[0]
+    layers = [{**preset_layer_content(layer), "brightness_algorithm": 3} for layer in preset.layers]
+    authored = compile_content(model, {"kind": "layered", "layers": layers}).intent
+    applied = compile_content(model, {"kind": "layered", "preset_id": preset.preset_id, "layers": layers}).intent
     assert isinstance(authored, LayeredEffect) and isinstance(applied, LayeredEffect)
     assert {layer.layer_flags >> 4 for layer in authored.layers} == {3}
     assert {layer.layer_flags >> 4 for layer in applied.layers} == {3}
@@ -1740,7 +1741,7 @@ def test_h6127_studio_offers_normal_variants_from_editor_gate() -> None:
     current = resolve_for(base, protocol="1/1", firmware="1.04.00", hardware="1.00.02")
     templates = projection.catalogue(current)["layered"]["templates"]
     assert [item["id"] for item in templates] == [f"template:native-diy:{i}" for i in range(20, 33)]
-    assert layered_template(current, 20)["layers"] != layered_template(current, 21)["layers"]
+    assert current.layered_presets[0].layers != current.layered_presets[1].layers
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])

@@ -11,9 +11,18 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.layered_presets import (
+    Choice,
+    Colours,
+    Interval,
+    LayeredPreset,
+    Level,
+    Setting,
+)
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind
+from custom_components.ha_govee_led_ble.runtime.intents import frames
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.lamps.layered import BLANK_LAYER
@@ -46,6 +55,11 @@ def _over(layers) -> bool:
     return len(layers) > 5 or any(len(layer["palette"]) > 6 for layer in layers)
 
 
+def _as_layers(preset: LayeredPreset) -> dict[str, Any]:
+    layers = [preset_layer_content(layer) for layer in preset.layers]
+    return {"kind": LAYERED_KIND, "preset_id": preset.preset_id, "layers": layers}
+
+
 def _built_in(kind: str) -> tuple[Resolved, dict[str, Any]]:
     """The first built-in scene or template of this kind that is over the limits."""
     for product in MODELS.values():
@@ -54,9 +68,9 @@ def _built_in(kind: str) -> tuple[Resolved, dict[str, Any]]:
             presets = model.layered_presets if kind == LAYERED_KIND else ()
             for content in (
                 *(catalogue_content(model, scene) for scene in scenes),
-                *(layered_template(model, preset.preset_id) for preset in presets),
+                *(_as_layers(preset) for preset in presets),
             ):
-                if content["kind"] == kind and "grouped" not in content and _over(content["layers"]):
+                if content["kind"] == kind and _over(content["layers"]):
                     return model, content
     raise AssertionError(f"no {kind} is over the limits")
 
@@ -77,7 +91,6 @@ def test_built_in_content_over_the_limits_can_be_edited_but_not_grown(kind) -> N
 
 def test_every_lamp_whose_layers_can_be_edited_states_its_limits() -> None:
     missing = set()
-    by_layer_unlike = set()
     for sku, product in MODELS.items():
         for model in product.variants:
             scenes = model.scenes.by_name.values() if model.scenes else ()
@@ -87,9 +100,45 @@ def test_every_lamp_whose_layers_can_be_edited_states_its_limits() -> None:
             limits = model.layer_limits
             if editable and limits is None:
                 missing.add(sku)
-            by_layer = any("grouped" not in layered_template(model, it.preset_id) for it in model.layered_presets)
-            stated = limits is not None and limits.template_colours is not None
-            if EffectKind.LAYERED in model.effects and by_layer != stated:
-                by_layer_unlike.add(sku)
     assert not missing
-    assert not by_layer_unlike
+
+
+def _fullest(setting: Setting) -> Any:
+    match setting:
+        case Colours():
+            return [RED] * setting.most
+        case Level():
+            return setting.highest
+        case Interval():
+            return [setting.highest, setting.highest]
+        case Choice():
+            return setting.options[-1]
+
+
+def test_every_template_plays_previewed_and_saved_at_its_fullest_settings() -> None:
+    checked = 0
+    for product in MODELS.values():
+        for model in product.variants:
+            for preset in model.layered_presets:
+                content = layered_template(model, preset.preset_id)
+                content["template"]["settings"] = {item.label: _fullest(item) for item in preset.editor.settings}
+                preview, saved = (compile_content(model, content, diy_code=37, draft=draft) for draft in (True, False))
+                assert frames(model, preview.intent)[:-1] == frames(model, saved.intent)[:-1]
+                checked += 1
+    assert checked
+
+
+def test_a_template_is_refused_with_layers_or_under_another_name() -> None:
+    model = resolve_for(HRGBIC)
+    content = layered_template(model, 501)
+    with pytest.raises(EffectError, match="not its layers"):
+        compile_content(model, {**content, "layers": [preset_layer_content(BLANK_LAYER)]})
+    content["template"]["name"] = "Other"
+    with pytest.raises(EffectError, match="does not offer this template"):
+        compile_content(model, content)
+
+
+@pytest.mark.parametrize("value", [[1], [30, 20], [0, 256], 5])
+def test_an_interval_needs_a_low_and_a_high_number_in_order(value) -> None:
+    with pytest.raises(EffectError):
+        Interval("Brightness", 0, 255, start=(0, 255)).read({"Brightness": value})

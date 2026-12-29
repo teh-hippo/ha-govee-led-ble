@@ -7,7 +7,7 @@ from custom_components.ha_govee_led_ble.effects.templates import (
     native_template_id,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import layered_effect_body
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import QuantitySelection, layered_effect_body
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, frames
 from tests.identified import resolve_for
 
@@ -46,3 +46,16 @@ def test_accumulation_presets_upload_the_rainbow_with_and_without_return() -> No
         assert first[:5] == bytes.fromhex("a300010258")
         assert body == bytes.fromhex(f"223201{returning}07 {_RAINBOW}").ljust(len(body), b"\0")
         assert start[:5] == bytes.fromhex("33050afe00")
+
+
+def test_meteor_shower_settings_change_only_the_first_three_meteors() -> None:
+    model = resolve_for(MODELS["H1AB2"], lights=40)
+    content = layered_template(model, 16)
+    before = compile_content(model, content).intent
+    content["template"]["settings"].update(Speed=210, Direction="Anticlockwise")
+    after = compile_content(model, content).intent
+    assert isinstance(before, LayeredEffect) and isinstance(after, LayeredEffect)
+    assert [layer.selection for layer in before.layers] == [QuantitySelection(8)] * 3 + [QuantitySelection(1)] * 2
+    assert [layer.applied_area & 0x0F for layer in after.layers] == [9, 5, 2, 6, 8]
+    assert [layer.movements[1].speed for layer in after.layers] == [210] * 3 + [252] * 2
+    assert after.layers[3:] == before.layers[3:]

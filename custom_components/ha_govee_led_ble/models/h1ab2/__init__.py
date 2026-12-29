@@ -13,8 +13,9 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER
-from .effects import LAYERS, NATIVE, PAINT, PALETTE
+from .effects import NATIVE, PAINT, PALETTE
 from .music import music
+from .templates import templates
 
 protocols = ("1/1", "1/2")
 name_chosen = False
@@ -34,7 +35,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(min(read.reported_lights, 10))
-    yield spec.layer_limits(layers=5, colours=6, template_colours=8, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(lights.groups(1, limit=10, round_up=True), rgb=colour, brightness=via.set_section_levels)
     yield spec.settings(via.gradual, via.power_return, via.cut_length(lights, _WHOLE_METRES, CutLength.Form.listed))
@@ -50,7 +51,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start)
     yield spec.design(unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x))
     layers = via.upload_then_start_as_scene(fixed=402).with_before_write_interval(wait_on_1x)
-    yield spec.design(unit.menu.layers(LAYERS, blank=BLANK_LAYER), layers)
+    yield spec.design(unit.menu.layers(templates, blank=BLANK_LAYER), layers)
     yield spec.design(unit.menu.accumulation(NATIVE), via.upload_then_start("a3", fixed=254))
 
     yield spec.reports(read.mode, read.sections(4, colour=read.steady_reply_fills_sections_white))

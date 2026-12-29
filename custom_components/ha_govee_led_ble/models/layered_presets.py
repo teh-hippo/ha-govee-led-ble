@@ -1,10 +1,10 @@
 """Family-specific layered effect presets."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any, Literal
 
-from ..protocol.writers.effect_bodies import Layer, LayerSelection, QuantitySelection
+from ..protocol.writers.effect_bodies import LayerSelection
 from .editing import EffectError, integer, rgb
 from .music import Rgb
 
@@ -16,12 +16,9 @@ class LayerLimits:
     layers: int
     colours: int  # in each layer
     brightness_patterns: int  # in each layer
-    template_colours: int | None = None  # in each layer of a template edited layer by layer
 
 
 type LayeredReply = Literal["status", "prefix_status"]
-
-_BLOOM_LAYERS = 4
 
 
 @dataclass(frozen=True)
@@ -77,87 +74,126 @@ class LayeredLayerSpec:
     excess: bytes = b""
 
 
+@dataclass(frozen=True, slots=True)
+class Colours:
+    """A list of colours a template's editor offers."""
+
+    label: str
+    fewest: int
+    most: int
+    start: tuple[Rgb, ...]
+
+    def studio(self) -> dict[str, Any]:
+        return {"type": "colours", "label": self.label, "minimum": self.fewest, "maximum": self.most}
+
+    def read(self, settings: Mapping[str, Any]) -> tuple[Rgb, ...]:
+        value = settings[self.label]
+        if not isinstance(value, list) or not self.fewest <= len(value) <= self.most:
+            raise EffectError(f"{self.label} needs {self.fewest} to {self.most} colours")
+        return tuple(rgb(colour, self.label) for colour in value)
+
+
+@dataclass(frozen=True, slots=True)
+class Level:
+    """One number a template's editor offers."""
+
+    label: str
+    lowest: int
+    highest: int
+    start: int
+
+    def studio(self) -> dict[str, Any]:
+        return {"type": "level", "label": self.label, "minimum": self.lowest, "maximum": self.highest}
+
+    def read(self, settings: Mapping[str, Any]) -> int:
+        return integer(settings, self.label, self.lowest, self.highest)
+
+
+@dataclass(frozen=True, slots=True)
+class Interval:
+    """A low and a high number a template's editor offers together."""
+
+    label: str
+    lowest: int
+    highest: int
+    start: tuple[int, int]
+
+    def studio(self) -> dict[str, Any]:
+        return {"type": "interval", "label": self.label, "minimum": self.lowest, "maximum": self.highest}
+
+    def read(self, settings: Mapping[str, Any]) -> tuple[int, int]:
+        value = settings[self.label]
+        if not isinstance(value, list) or len(value) != len(self.start):
+            raise EffectError(f"{self.label} needs a low and a high number")
+        ends = {"low": value[0], "high": value[1]}
+        low = integer(ends, "low", self.lowest, self.highest)
+        return low, integer(ends, "high", low, self.highest)
+
+
+@dataclass(frozen=True, slots=True)
+class Choice:
+    """Named choices a template's editor offers, starting at the first."""
+
+    label: str
+    options: tuple[str, ...]
+
+    @property
+    def start(self) -> str:
+        return self.options[0]
+
+    def studio(self) -> dict[str, Any]:
+        return {"type": "choice", "label": self.label, "options": list(self.options)}
+
+    def read(self, settings: Mapping[str, Any]) -> str:
+        value = settings[self.label]
+        if value not in self.options:
+            raise EffectError(f"{self.label} must be one of {', '.join(self.options)}")
+        return str(value)
+
+
+type Setting = Colours | Level | Interval | Choice
+
+
+@dataclass(frozen=True, slots=True)
+class TemplateEditor:
+    """What a lamp lets the user change in a template, and the layers those settings make."""
+
+    base: tuple[LayeredLayerSpec, ...]
+    apply: Callable[..., Sequence[LayeredLayerSpec]]  # the base layers, then each setting's value in order
+    settings: tuple[Setting, ...]
+
+    @property
+    def most_colours(self) -> int:
+        return max(setting.most for setting in self.settings if isinstance(setting, Colours))
+
+    def start(self) -> dict[str, Any]:
+        return {setting.label: _plain(setting.start) for setting in self.settings}
+
+    def layers(self, settings: object) -> tuple[LayeredLayerSpec, ...]:
+        labels = [setting.label for setting in self.settings]
+        if not isinstance(settings, Mapping) or set(settings) != set(labels):
+            raise EffectError(f"this template's settings are {', '.join(labels)}")
+        return tuple(self.apply(self.base, *(setting.read(settings) for setting in self.settings)))
+
+
+def _plain(value: Any) -> Any:
+    return [_plain(item) for item in value] if isinstance(value, tuple) else value
+
+
 @dataclass(frozen=True)
 class LayeredPreset:
     preset_id: int
     name: str
     category: Literal["effects", "advanced"]
-    layers: tuple[LayeredLayerSpec, ...]
+    editor: TemplateEditor
     scene_code: int | None = None
     editor_scene_code: int | None = None
     reply: LayeredReply | None = None
-    refit: Callable[[Sequence[Layer], int], list[Layer]] | None = None  # edited layers, for the lamp's light count
 
-
-@dataclass(frozen=True)
-class LayerTemplates:
-    """Templates a lamp's own editor changes in groups before they become layers."""
-
-    recipe: str  # names these templates in saved content
-    template: Callable[[int, int], dict[str, Any]]  # a preset's fresh content at a light count
-    # The layers of edited content, refused when a lamp's light count is given and differs.
-    expand: Callable[[Mapping[str, Any], int | None], tuple[LayeredLayerSpec, ...]]
-
-
-@dataclass(frozen=True)
-class SharedLook:
-    """A preset whose editor sets one colour list and one speed on every layer."""
-
-    preset: LayeredPreset
-    speeds: tuple[int, int, int]  # lowest, highest and starting speed
-    speed: Callable[[LayeredLayerSpec, int], LayeredLayerSpec]
-
-
-def shared_look_templates(recipe: str, looks: Sequence[SharedLook], *, colours: tuple[int, int]) -> LayerTemplates:
-    """Templates whose editor gives every layer of a preset the same colours and speed."""
-    by_id = {look.preset.preset_id: look for look in looks}
-    fewest, most = colours
-
-    def template(preset_id: int, _lights: int) -> dict[str, Any]:
-        look = by_id[preset_id]
-        lowest, highest, start = look.speeds
-        return {
-            "kind": "layered",
-            "preset_id": preset_id,
-            "layers": [],
-            "grouped": {
-                "recipe": recipe,
-                "value": start,
-                "palettes": [[list(colour) for colour in look.preset.layers[0].palette]],
-            },
-            "editor": {"groups": [("Colours", 1)], "control": "Speed", "minimum": lowest, "maximum": highest},
-        }
-
-    def expand(content: Mapping[str, Any], _installed: int | None) -> tuple[LayeredLayerSpec, ...]:
-        look = by_id.get(integer(content, "preset_id", min(by_id), max(by_id)))
-        if look is None:
-            raise EffectError("no template has this preset")
-        draft = content["grouped"]
-        lowest, highest, _ = look.speeds
-        value = integer(draft, "value", lowest, highest)
-        palettes = draft.get("palettes")
-        if not isinstance(palettes, list) or len(palettes) != 1:
-            raise EffectError("expected one template colour group")
-        palette = palettes[0]
-        if not isinstance(palette, list) or not fewest <= len(palette) <= most:
-            raise EffectError(f"Colours needs {fewest} to {most} colours")
-        chosen = tuple(rgb(colour, "Colours") for colour in palette)
-        return tuple(replace(look.speed(layer, value), palette=chosen) for layer in look.preset.layers)
-
-    return LayerTemplates(recipe, template, expand)
-
-
-def refit_bloom(layers: Sequence[Layer], lights: int) -> list[Layer]:
-    """The last two layers share the lights, or one covers them all."""
-    first = _BLOOM_LAYERS - 2
-    if len(layers) < _BLOOM_LAYERS:
-        return list(layers)
-    widths = (lights // 2,) * 2 if layers[first].applied_area else (lights, 1)
-    swept = (
-        replace(layer, selection=QuantitySelection(width, continuous=True))
-        for layer, width in zip(layers[first:_BLOOM_LAYERS], widths, strict=True)
-    )
-    return [*layers[:first], *swept, *layers[_BLOOM_LAYERS:]]
+    @property
+    def layers(self) -> tuple[LayeredLayerSpec, ...]:
+        """The layers before anything is edited."""
+        return self.editor.layers(self.editor.start())
 
 
 _NO_MOVEMENT = LayeredMovementSpec(0, 0, False, False, 0)

@@ -1031,6 +1031,7 @@ test.each([
     id: entry.key,
     label: "Native DIY 501",
     category: "advanced",
+    settings: [],
   }];
   const { controller } = panelControllerHarness(model);
   const templateDefault = vi.fn().mockImplementation(

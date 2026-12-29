@@ -6,7 +6,6 @@ from typing import Any
 from ..models.product import Resolved
 from ..models.video import VIDEO_ZONES
 from ..models.vocab import NativePreset
-from .layers import preset_layer_content
 from .native import content as native_content
 
 
@@ -69,13 +68,11 @@ def layered_template(model: Resolved, preset_id: int) -> dict[str, Any]:
     preset = next((candidate for candidate in model.layered_presets if candidate.preset_id == preset_id), None)
     if preset is None:
         raise KeyError(f"{model.sku} has no layered preset {preset_id}")
-    templates = model.product.layer_templates
-    if templates is not None and model.lights is not None:
-        return templates.template(preset_id, model.lights)
     return {
         "kind": "layered",
         "preset_id": preset.preset_id,
-        "layers": [preset_layer_content(layer) for layer in preset.layers],
+        "layers": [],
+        "template": {"name": preset.name, "settings": preset.editor.start()},
     }
 
 

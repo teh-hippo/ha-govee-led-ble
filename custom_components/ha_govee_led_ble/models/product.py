@@ -50,7 +50,7 @@ from .identity import (
     Rejected,
 )
 from .lamp_presets import DevicePresets
-from .layered_presets import LayeredLayerSpec, LayerLimits, LayerTemplates
+from .layered_presets import LayeredLayerSpec, LayerLimits
 from .light_routes import bind_commands
 from .music import bind_music
 from .music_replies import ReadMusic
@@ -814,7 +814,6 @@ class Product:
     identify: Callable[[Advertised], Decision]
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
     connection: Connection
-    layer_templates: LayerTemplates | None = None
     identity_reads: tuple[ConnectRead, ...]
     name_chosen_reads: tuple[ConnectRead, ...] | None = None
     hardware: Callable[[str | None, str | None], str | None] = reported_hardware

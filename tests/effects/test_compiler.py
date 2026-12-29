@@ -1,6 +1,5 @@
 """Saved-effect content that would set protocol bits outside its own fields, or settings its model lacks, is refused."""
 
-import copy
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -11,14 +10,12 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
 from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
-from custom_components.ha_govee_led_ble.effects.scenes import layer_from_content
 from custom_components.ha_govee_led_ble.effects.templates import music_template, video_template
 from custom_components.ha_govee_led_ble.models.authoring import (
     PaletteSpec,
     resolve_palette,
 )
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.layered_presets import refit_bloom
 from custom_components.ha_govee_led_ble.models.music import (
     MUSIC_PALETTE,
     MusicCode,
@@ -69,7 +66,6 @@ from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import STANDARD_MUSIC_MODES, strip_music
 from tests.lamps.picture import CAPTURE_REGION_VIDEO
-from tests.templates import templates
 
 type Menu = tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]
 
@@ -89,7 +85,7 @@ def _music_product(
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED)
-        yield spec.layer_limits(layers=5, colours=6, template_colours=8, brightness_patterns=3)
+        yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
         yield spec.design(unit.menu.layers(twinkles, blank=BLANK_LAYER), via.upload_then_start_as_scene(default=402))
         yield spec.music(selected, via.paired_music if sku == "HPAIR" else via.music, sensitivity=(0, 99))
         yield spec.reports(read.mode)
@@ -444,8 +440,7 @@ def test_music_body_format_follows_resolved_identity() -> None:
 
 @pytest.mark.parametrize("field", ["brightness_algorithm", "unknown_type_high", "unknown_type_low"])
 def test_named_layer_flags_are_range_checked(field: str) -> None:
-    content = copy.deepcopy(templates(MODEL)[ADVANCED])
-    content["layers"][0][field] = 16
+    content = {"kind": "layered", "layers": [{**preset_layer_content(BLANK_LAYER), field: 16}]}
 
     with pytest.raises(EffectError):
         compile_content(MODEL, content, diy_code=0)
@@ -1319,8 +1314,3 @@ def test_music_effects_reject_impossible_colour_choices(changes, message) -> Non
             **{"colour_modes": (), "default_colour_mode": None, "supports_calm": False, **changes},
             label="Made Up",
         )
-
-
-def test_a_bloom_without_its_moving_layers_keeps_the_rest_as_edited() -> None:
-    layers = [layer_from_content(preset_layer_content(BLANK_LAYER))] * 2
-    assert refit_bloom(layers, 20) == layers

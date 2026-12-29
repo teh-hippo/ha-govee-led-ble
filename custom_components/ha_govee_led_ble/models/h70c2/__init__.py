@@ -16,10 +16,9 @@ from .effects import PALETTE, PALETTE_WITH_STACKING_COLORFUL_AND_STRIKE
 from .game import OWN as GAMES
 from .music import music, music_with_sprawl_and_graffiti
 from .paint import PAINT
-from .templates import TEMPLATES, templates
+from .templates import templates
 
 protocols = ("1/1", "2/1")
-layer_templates = TEMPLATES
 name_chosen = False
 identity_reads = connect_reads()
 connection = Connection(section_pages_report_static_appearance_in_any_mode=True, pacing=Pacing(identity_interval=0.0))

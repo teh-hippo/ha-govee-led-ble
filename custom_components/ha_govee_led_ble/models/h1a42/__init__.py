@@ -36,7 +36,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(min(read.reported_lights, 5))
-    yield spec.layer_limits(layers=5, colours=6, template_colours=8, brightness_patterns=3)
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3)
     yield spec.light(power=via.power, brightness=via.percent, rgb=colour, white=white)
     yield spec.sections(
         lights.groups(1, limit=5, round_up=True), rgb=colour, white=white, brightness=via.set_section_levels
