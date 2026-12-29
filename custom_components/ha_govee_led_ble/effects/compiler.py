@@ -439,17 +439,14 @@ def _video_blank_policy(content: Mapping[str, Any], blank: BlankScreenControl | 
     return replace(blank.policy, low_brightness_seconds=seconds)
 
 
-def _video_zones(video: Video, levels: object) -> tuple[int | None, ...] | None:
-    if levels is None:
+def _video_zones(levels: object) -> tuple[int | None, ...] | None:
+    if levels is None or levels == {}:
         return None
     if not isinstance(levels, Mapping):
         raise EffectError("relative brightness must give a level for each zone")
     if any(zone not in VIDEO_ZONES for zone in levels):
         raise EffectError("relative brightness contains an unknown zone")
-    return tuple(
-        None if video.inline_zones and zone not in levels else integer(levels, zone, 1, PERCENT_MAX)
-        for zone in VIDEO_ZONES
-    )
+    return tuple(integer(levels, zone, 1, PERCENT_MAX) if zone in levels else None for zone in VIDEO_ZONES)
 
 
 def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
@@ -474,7 +471,7 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
         given["sound_effects"] = _flag(content, "sound_effects")
     if content.get("sound_effects_softness") is not None:
         given["softness"] = integer(content, "sound_effects_softness", *video.contract.levels)
-    zones = _video_zones(video, content.get("relative_brightness"))
+    zones = _video_zones(content.get("relative_brightness"))
     blank = None if content.get("blank_screen") is None else _flag(content, "blank_screen")
     policy = _video_blank_policy(content, video.blank_screen)
     settings = _own_settings(content, video)
@@ -489,7 +486,7 @@ def _video(content: Mapping[str, Any], model: Resolved) -> intents.VideoIntent:
         if video.inline_zones:
             given["zones"] = zones
         else:
-            settings.append(intents.EdgeBrightness(tuple(level for level in zones if level is not None)))
+            settings.append(intents.EdgeBrightness(zones))
     if blank is not None:
         settings.append(intents.BlankScreen(blank, policy))
     if content.get("whole_relative_brightness") is not None:

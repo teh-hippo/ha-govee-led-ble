@@ -976,6 +976,8 @@ class Commands:
         attempts = self._exchange.mutation_attempts
         try:
             frames, expected = await self._prepare_step(m, intent, frames, values)
+            if isinstance(intent, intents.EdgeBrightness):
+                self.state.complete(generations, expected)
             op = op if tuple(frames) == op.frames else operations.Operation.from_frames(m, intent, frames)
             indexed = m.status.part_status.individual and isinstance(intent, intents.PartPower | intents.Power)
             events = await self._send_step(
@@ -1138,9 +1140,14 @@ class Commands:
         if isinstance(intent, intents.EdgeBrightness) and not frames:
             (query,) = intents.frames(m, Query(Read.RELATIVE_BRIGHTNESS))
             reply, retained = await self._read_retained_edges(m, query)
-            count = reply.fields["edge_count"]
-            assert isinstance(count, int)
-            return intent.frames(m, retained, count), {**values, "retained_edge_pair": retained, "edge_count": count}
+            count, reported = reply.fields["edge_count"], reply.fields[Read.RELATIVE_BRIGHTNESS.value]
+            assert isinstance(count, int) and isinstance(reported, tuple)
+            return intent.frames(m, reported, retained, count), {
+                **values,
+                Read.RELATIVE_BRIGHTNESS.value: intent.over(reported),
+                "retained_edge_pair": retained,
+                "edge_count": count,
+            }
         if (
             isinstance(intent, intents.SetOwn)
             and (recall := intents.recall(m, intent))

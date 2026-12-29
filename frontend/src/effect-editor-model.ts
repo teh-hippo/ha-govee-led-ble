@@ -136,10 +136,11 @@ export function blankCustomEffect(
   if (!palette) throw new Error("The device catalogue has no palette effect capability.");
   if (kind === "palette_combined" && palette.sections?.effects.length) {
     const first = palette.sections.effects[0];
+    const speed = first.rate_default;
     const effects = Array.from({ length: palette.multi_max }, () => ({
-      family: first.family, style: first.styles[0].style, speed: 50, palette: defaultPalette(catalogue),
+      family: first.family, style: first.styles[0].style, speed, palette: defaultPalette(catalogue),
     }));
-    return { kind, effects, speed: 50, palette: defaultPalette(catalogue) };
+    return { kind, effects, speed, palette: defaultPalette(catalogue) };
   }
   const selected = palette.effects.find(effect => effect.family === familyOrSegmentCount) ?? palette.effects[0];
   if (!selected) throw new Error("The device catalogue has no palette effects.");

@@ -48,7 +48,7 @@ def _inline(unit, spec, via, read, *, three=True):
         ("movie", "game"),
         video(three_styles=three, zones=True),
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, start=None, editor_start=100),
+        edges=via.edge_levels(preserve_pair=False, editor_start=50),
         border=False,
     )
     yield spec.reports(read.mode, read.video)
@@ -610,7 +610,6 @@ def test_inline_profile_bounds_follow_its_wire_fields(lamp) -> None:
     assert (saturation["min"], saturation["max"]) == (1, 100)
     assert (softness["min"], softness["max"]) == (1, 100)
     assert settings[VideoSetting.SOUND_EFFECTS]["partial"] is True
-    assert settings[VideoSetting.RELATIVE_BRIGHTNESS]["partial"] is True
 
 
 def test_profile_cannot_ask_for_an_unavailable_capture_mode_or_zone(lamp) -> None:

@@ -408,7 +408,6 @@ export interface VideoZonesSetting {
   min: number;
   max: number;
   default: number;
-  partial?: boolean;
 }
 export type VideoSettingDescriptor = VideoScalarSetting | VideoZonesSetting;
 export interface VideoProfileContent {

@@ -170,7 +170,7 @@ def _describe_video(
         ("movie", "game"),
         video(brightness_start=50 if inline else None),
         sound=uploads_scenes_and_plays_video_sound,
-        edges=via.edge_levels(preserve_pair=True, start=100, editor_start=100) if edges else None,
+        edges=via.edge_levels(preserve_pair=True, editor_start=50) if edges else None,
         whole_brightness=50 if whole else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if edges else None,

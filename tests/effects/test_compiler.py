@@ -555,7 +555,7 @@ def test_video_template_omits_settings_without_runtime_registers() -> None:
     [
         pytest.param({"hdmi_input": 1}, "no video setting hdmi_input", id="another-lamp-setting"),
         pytest.param({"white_balance_position": 21}, "white_balance_position", id="off-the-scale"),
-        pytest.param({"relative_brightness": {"left": 100}}, "top", id="missing-edge"),
+        pytest.param({"relative_brightness": {"left": 0}}, "left", id="unlit-edge"),
         ({"relative_brightness": [100]}, "each zone"),
         ({"capture_mode": "smooth"}, "no video capture mode"),
         pytest.param({"blank_screen": None, "blank_screen_detection": 1}, "needs blank_screen", id="orphan-policy"),

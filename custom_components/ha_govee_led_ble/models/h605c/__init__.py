@@ -85,7 +85,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ("movie", "game"),
         video(three_styles=fw.at_least("1.00.15") and wifi.at_least("1.00.09"), zones=edges),
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, start=None, editor_start=100) if edges else None,
+        edges=via.edge_levels(preserve_pair=False, editor_start=50) if edges else None,
         whole_brightness=50 if whole else None,
         white_balance=WHITE_BALANCE,
         blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if wifi.at_least("1.00.08") else None,

@@ -45,7 +45,7 @@ def _picture(unit, spec, via, read, *, settings=False):
         ("movie", "game"),
         _FORGETFUL,
         sound=True,
-        edges=via.edge_levels(preserve_pair=False, start=None, editor_start=100) if settings else None,
+        edges=via.edge_levels(preserve_pair=False, editor_start=50) if settings else None,
         blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
         border=False,
     )

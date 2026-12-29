@@ -473,7 +473,6 @@ function decodeVideoSettingDescriptor(value: unknown, name: string): VideoSettin
       min: number(setting.min, `${name}.min`),
       max: number(setting.max, `${name}.max`),
       default: number(setting.default, `${name}.default`),
-      ...(setting.partial === undefined ? {} : { partial: boolean(setting.partial, `${name}.partial`) }),
     };
   }
   return {

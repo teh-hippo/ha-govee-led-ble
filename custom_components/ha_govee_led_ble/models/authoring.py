@@ -76,7 +76,7 @@ class PaletteFamily:
     supports_multi: bool = field(kw_only=True)
     palette_min: int = field(kw_only=True)
     secondary_bounds: tuple[int, int] | None = None
-    fixed_speed: int | None = None
+    fixed_speed: int | None = None  # Studio offers only this; a saved speed is still sent as it is
     secondary_default: Rgb | None = None
     speed_min: int | None = None
     speed_default: int = field(kw_only=True)

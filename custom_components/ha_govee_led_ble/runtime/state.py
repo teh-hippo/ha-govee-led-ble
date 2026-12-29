@@ -210,6 +210,12 @@ class DeviceState:
         for item in self._current(generations):
             item.required = dict(values)
 
+    def complete(self, generations: Mapping[FieldKey, int], values: Mapping[FieldKey, object]) -> None:
+        """Fill in what a request left to the lamp, once the lamp has been read."""
+        for key in generations:
+            if (item := self.field(key)).generation == generations[key]:
+                item.requested = values[key]
+
     def confirmed(self, generations: Mapping[FieldKey, int]) -> bool:
         """Whether every value of a request that no later one replaced has its evidence."""
         current = self._current(generations)

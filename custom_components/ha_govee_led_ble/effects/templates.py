@@ -4,7 +4,6 @@ from copy import deepcopy
 from typing import Any
 
 from ..models.product import Resolved
-from ..models.video import VIDEO_ZONES
 from ..models.vocab import NativePreset
 from .native import content as native_content
 
@@ -52,12 +51,8 @@ def video_template(model: Resolved, slug: str) -> dict[str, Any]:
         "sound_effects": None if video.fresh else defaults.sound_effects,
         "sound_effects_softness": None if video.fresh else defaults.softness,
         "white_balance_position": None,
-        "relative_brightness": (
-            dict.fromkeys(VIDEO_ZONES, video.edge_start)
-            if "relative_brightness" in settings and video.edge_start is not None
-            else None
-        ),
-        "blank_screen": False if "blank_screen" in settings and not video.fresh else None,
+        "relative_brightness": None,
+        "blank_screen": None,
         **{item.key: None for control in video.controls if control.partial for item in control.fields},
         **({"whole_relative_brightness": None} if "whole_relative_brightness" in settings else {}),
         **({"black_border": None} if "black_border" in settings else {}),

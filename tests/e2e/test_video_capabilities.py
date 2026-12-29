@@ -98,8 +98,10 @@ MOVIE_SELECTOR = 0  # the video mode sub-command
 DETAIL_REPORT, LIGHT_STATUS = 0x30, 0x01  # lamp_reports.ksy
 MEMBERS_REPORT, DREAMVIEW_REPORT, DREAMVIEW_SWITCH = 0x40, 0x60, 0x01
 PART, MOVIE_CONTENT = 1, 1  # dreamview.ksy sample
-# The untouched Movie template on the wire: mode, every zone at 100 %, blank screen off (white balance left unset).
-MOVIE_FRAMES = ("3305000100320032", "33ae010464646464", "33a90a0600020a007800")
+MOVIE_FRAME = "3305000100320032"
+EDGES = {"left": 100, "top": 55, "right": 100, "bottom": 100}
+FILM = {**MOVIE, "relative_brightness": EDGES, "blank_screen": False}
+FILM_FRAMES = (MOVIE_FRAME, "33ae010464376464", "33a90a0600020a007800")
 
 
 def _lamps(*speaks: Speaks) -> pytest.MarkDecorator:
@@ -550,17 +552,23 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
             "zones": ["left", "top", "right", "bottom"],
             "min": 1,
             "max": 100,
-            "default": 100,
+            "default": 50,
         },
     ]
     assert "video_control_states" not in device
-    await saved(client, "Film night", MOVIE)
+    await saved(client, "Plain film", MOVIE)
+    mark = len(lamp.written)
+    await apply_custom_effect(hass, ENTITY, effect="plain film")
+    (sent_frame,) = [frame.hex() for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
+    assert sent_frame.startswith(MOVIE_FRAME)  # untouched, it leaves the edges and blank screen alone
+
+    await saved(client, "Film night", FILM)
 
     mark = len(lamp.written)
     record = await apply_custom_effect(hass, ENTITY, effect="film night")
 
     sent = [frame.hex() for frame in lamp.written[mark:] if frame[0] != QUERY_PREFIX]
-    assert [frame[: len(expected)] for frame, expected in zip(sent, MOVIE_FRAMES, strict=True)] == list(MOVIE_FRAMES)
+    assert [frame[: len(expected)] for frame, expected in zip(sent, FILM_FRAMES, strict=True)] == list(FILM_FRAMES)
     assert (record["phase"], record["target_mode"]) == ("confirmed", "video")
     assert hass.states.get(ENTITY).attributes["effect"] == "Film night"
 
@@ -884,7 +892,7 @@ async def test_a_video_profile_is_refused_where_its_settings_are_not_taken(
         "capture_region",
         "saturation",
     }
-    item = await saved(client, "Film night", MOVIE)
+    item = await saved(client, "Film night", FILM)
     (device,) = (await ws(client, "devices"))["result"]["devices"]
     assert device["effect_compatibilities"][item["id"]]["state"] == "incompatible"  # this identity, not the model
     assert "Film night" not in hass.states.get(ENTITY).attributes["effect_list"]

@@ -355,13 +355,14 @@ export class PanelEditorController {
       const { secondary, line_width, enabled, ...current } = next;
       const previous = catalogue.palette?.effects.find(candidate => candidate.family === next.family);
       for (const setting of previous?.settings ?? []) delete (current as Record<string, unknown>)[setting.name];
+      const speed = next.speed === previous?.rate_default ? family.rate_default : next.speed;
       const pair = { family: family.family, style: family.styles[0].style };
       const palette = fitPalette(family.palette_default ?? current.palette, paletteBounds(catalogue.palette!, [pair]), catalogue.palette!.default_palette);
       this.installEditedContent(normalisePaletteContent(family, {
         ...current,
         ...pair,
         palette,
-        speed: Math.max(family.rate_min, Math.min(next.speed, family.rate_max)),
+        speed: Math.max(family.rate_min, Math.min(speed, family.rate_max)),
       }));
     }
   }
